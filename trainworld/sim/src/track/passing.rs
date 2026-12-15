@@ -26,6 +26,23 @@ fn passing_run(net: &Network, e: u32) -> f64 {
     run_out(net, e, net.edge_kind[e as usize], here, tracks.n())
 }
 
+/// Whole-metre wanted parting length when station `n`'s passing track sits 10 m out beside a faced outward platform
+/// edge; 0 when the new track keeps the piece's own spacing (so 4 m and unfaced stations keep master's `run_out`
+/// exactly).
+fn passing_parting(net: &Network, n: u32, e: u32) -> f64 {
+    let Some(d) = net.edge_data(e) else { return 0.0 };
+    let (tracks, keys, _, strip) = passing_tracks(net, Some(n), e, &d, d.built);
+    if !strip[0] && !strip[1] {
+        return 0.0;
+    }
+    let old_n = d.tracks.n() as usize;
+    let jump = keys
+        .iter()
+        .map(|&(_, slot)| (tracks.slot_off_m(slot) - d.tracks.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
+        .fold(0.0_f64, f64::max);
+    if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, || false)[0].ceil() } else { 0.0 }
+}
+
 /// Where station `n`'s passing tracks go: the pieces cut and the stretch of each they take (from end a, m).
 /// `l` is the reach of the spread past an anchor's platforms.
 fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64))>, Issue> {
@@ -41,10 +58,10 @@ fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64)
         return Err(here);
     }
     // another station's platforms inside the cut, on its piece or run on onto it, would stand on the passing tracks too
-    let crowded = |e: u32, a: f64, b: f64| {
+    let crowded = |e: u32, a: f64, b: f64, clear: f64| {
         let len = net.edge_len[e as usize];
         let hit_anchor = net.anchors_near(&[e]).into_iter().filter(|&m| m != n).any(|m| {
-            net.anchor_stretch(m, net.platform_len(m) as f64 / 2.0, &|_| true).into_iter().any(|(p, (pa, pb))| p == e && pb > a && pa < b)
+            net.anchor_stretch(m, net.platform_len(m) as f64 / 2.0 + clear, &|_| true).into_iter().any(|(p, (pa, pb))| p == e && pb > a && pa < b)
         });
         let hit_end = (0..2u32).any(|w| {
             let m = net.end_node(e, w);
@@ -63,14 +80,38 @@ fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64)
                 return Err(here);
             }
             // along the platform across each joint passing tracks run on over, as on one piece (T-5410); where one
-            // can't, they end there as they would at the piece's end
+            // can't, they end there as they would at the piece's end. A 10 m parting is wanted, never required: where
+            // it doesn't fit (with 1 m clearance to neighbor platforms), take the longest whole-metre room down to
+            // `base` (judged with 0 extra clearance, exact master rule) so nothing master accepts is refused.
             let spread = if l > 0.0 { l + SPREAD_CLEAR_M + 1.0 } else { 0.0 };
-            let out = net.platform_len(n) as f64 / 2.0 + passing_run(net, e).max(spread);
-            let wins: Vec<(u32, (f64, f64))> = net.anchor_stretch(n, out, &|j| passing_joint(net, j)).into_iter().map(|(e, w)| (e, snap_window(net.edge_len[e as usize], w))).collect();
-            if wins.iter().any(|&(e, (a, b))| !fits(net, e) || crowded(e, a, b)) {
-                return Err(here);
+            let half = net.platform_len(n) as f64 / 2.0;
+            let base = passing_run(net, e).max(spread);
+            let want = base.max(passing_parting(net, n, e));
+            let try_run = |r: f64, clear: f64| -> Option<Vec<(u32, (f64, f64))>> {
+                let wins: Vec<(u32, (f64, f64))> = net.anchor_stretch(n, half + r, &|j| passing_joint(net, j)).into_iter().map(|(e, w)| (e, snap_window(net.edge_len[e as usize], w))).collect();
+                (!wins.iter().any(|&(e, (a, b))| !fits(net, e) || crowded(e, a, b, clear))).then_some(wins)
+            };
+            if want > base {
+                if let Some(wins) = try_run(want, 1.0) {
+                    return Ok(wins);
+                }
+                let base_wins = try_run(base, 0.0).ok_or(here)?;
+                let (mut lo, mut hi) = (base.ceil() as u32, (want.ceil() as u32).saturating_sub(1));
+                let mut best = base_wins;
+                while lo <= hi {
+                    let mid = lo + (hi - lo) / 2;
+                    if let Some(w) = try_run(f64::from(mid), 1.0) {
+                        best = w;
+                        lo = mid + 1;
+                    } else if mid == 0 {
+                        break;
+                    } else {
+                        hi = mid - 1;
+                    }
+                }
+                return Ok(best);
             }
-            Ok(wins)
+            try_run(base, 0.0).ok_or(here)
         }
         None => {
             if !passing_joint(net, n) {
@@ -78,7 +119,7 @@ fn passing_windows(net: &Network, n: u32, l: f64) -> Result<Vec<(u32, (f64, f64)
             }
             let wants = |m: u32| m == n;
             let wins: Vec<(u32, (f64, f64))> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).map(|e| (e, super::loops::station_windows(net, e, passing_run(net, e), &wants)[0])).collect();
-            if wins.iter().any(|&(e, (a, b))| crowded(e, a, b)) || net.axis_platform_slots(n).iter().any(|s| s.is_none()) {
+            if wins.iter().any(|&(e, (a, b))| crowded(e, a, b, 0.0)) || net.axis_platform_slots(n).iter().any(|s| s.is_none()) {
                 return Err(here);
             }
             Ok(wins)
@@ -102,7 +143,7 @@ fn passing_joint(net: &Network, j: u32) -> bool {
         let e = p.end[k] >> 1;
         let d = net.edge_data(e).filter(|_| fits(net, e))?;
         let old = d.tracks.n() as usize;
-        let (tracks, keys, left) = passing_tracks(net, e, &d, d.built);
+        let (tracks, keys, left, _) = passing_tracks(net, None, e, &d, d.built);
         let count = tracks.n() as usize;
         let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
         let axis_left = if as_is { left as usize } else { count - old - left as usize };
@@ -137,7 +178,7 @@ fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
 /// Piece `e`'s tracks with its passing tracks (`passing_sides`, by the ways its tracks run), each track's way as laid kept, the
 /// new ones laid their way, partners of each other, meeting the ends across by `Auto`'s rule, `planned` on constructed
 /// track. Also the new tracks' keys and whether one went on the left (the old slots then one on).
-fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool) {
+fn passing_tracks(net: &Network, node: Option<u32>, e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool, [bool; 2]) {
     let rh = net.right_hand;
     let mut all = d.tracks.ways(rh);
     let mut recs: Vec<TrackRec> = d.tracks.recs().to_vec();
@@ -165,7 +206,8 @@ fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Track
         }
     }
     let slots = keys.iter().map(|&k| (k, recs.iter().position(|r| r.key == k).unwrap_or(0))).collect();
-    (d.tracks.laid_beside(recs), slots, left)
+    let (tracks, strip) = net.beside_faced(e, &d.tracks, d.tracks.laid_beside(recs), node);
+    (tracks, slots, left, strip)
 }
 
 impl Network {
@@ -181,12 +223,25 @@ impl Network {
         };
         let Ok(wins) = passing_windows(self, n, l) else { return f64::NAN };
         let mut total = 0.0;
+        let mut widened: Vec<(u32, Tracks)> = Vec::with_capacity(wins.len());
         for (e, (a, b)) in wins {
             let Some(d) = self.edge_data(e) else { return f64::NAN };
-            let (tracks, _, _) = passing_tracks(self, e, &d, d.built);
+            let (tracks, _, _, _) = passing_tracks(self, Some(n), e, &d, d.built);
             let delta = (super::cost::tracks_share(tracks.n()) - self.edge_share(e)).max(0.0);
             let i = e as usize;
             total += super::cost::track_cost_span(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), a, b, delta, self.edge_kind[i]);
+            widened.push((e, tracks));
+        }
+        // T-6554: new passing tracks copy their neighbour's stored pushes, so include the push price delta.
+        for st in self.stations.iter().flatten() {
+            if !st.spread.iter().any(|p| widened.iter().any(|&(e, _)| p.piece == e)) {
+                continue;
+            }
+            let mut after = st.spread.clone();
+            for (e, tracks) in &widened {
+                after = Network::pushes_for_tracks(&after, *e, Some(&self.edge_recs[*e as usize]), tracks);
+            }
+            total += (self.pushes_price(&after).0 - self.pushes_price(&st.spread).0).max(0.0);
         }
         total
     }
@@ -198,7 +253,7 @@ impl TrackWorld {
     /// their tracks; `free` lays the new tracks as built as their piece (an old save's). Also the node and edge ids
     /// the cuts take, which the caller gives back where the edit is not made.
     pub(crate) fn passing_ops(&mut self, n: u32, free: bool) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
-        let l = self.spread_room(n, free)?;
+        let l = self.spread_room(n)?;
         let wins = passing_windows(&self.net, n, l)?;
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (e, w) in wins {
@@ -248,20 +303,13 @@ impl TrackWorld {
         }
     }
 
-    /// The spread can change with passing tracks, so measure it with those tracks laid on the whole
-    /// pieces, those its platforms run on onto too (`compute_station_spread_full`); 0 where its platforms take no room
-    /// or it stands on a node. Refused where the spread has no room on them.
-    fn spread_room(&mut self, n: u32, free: bool) -> Result<f64, Issue> {
+    /// Stored spread reach past station `n`'s platforms (T-6554: passing tracks inherit the stored curve rather than
+    /// recomputing it); 0 where its platforms take no room or it stands on a node.
+    fn spread_room(&self, n: u32) -> Result<f64, Issue> {
         if self.net.anchor_of(n).is_none() || !self.net.station_faced(n) {
             return Ok(0.0);
         }
-        // (the checks `passing_windows` makes come first)
-        let pieces: Vec<u32> = passing_windows(&self.net, n, 0.0)?.into_iter().map(|w| w.0).collect();
-        let ops = self.passing_parts(n, &pieces, free)?;
-        let (inv, _, _) = self.apply_and_derive(Op::Batch(ops)).map_err(|v| v.into_iter().next().unwrap_or(Issue::PassingHere { node: n }))?;
-        let spread = self.net.compute_station_spread_full(n, false).1;
-        let _ = self.apply_and_derive(inv);
-        Ok(spread_reach(&spread?))
+        Ok(spread_reach(&self.net.station_spread(n)?))
     }
 
     /// `passing_ops` after the cuts: `parts` (the stretches cut out around station `n`) with their passing tracks and the
@@ -271,14 +319,27 @@ impl TrackWorld {
         let here = Issue::PassingHere { node: n };
         let sd = net.station_data(n).ok_or(here.clone())?;
         let mut ops = vec![];
-        let mut laid: Vec<(u32, Vec<(u8, usize)>)> = vec![];
+        let mut built_parts: Vec<(u32, EdgeData, Vec<(u8, usize)>, [bool; 2])> = Vec::with_capacity(parts.len());
         for &e in parts {
             let d = net.edge_data(e).ok_or(here.clone())?;
-            let (tracks, keys, _) = passing_tracks(net, e, &d, d.built && !free);
-            laid.push((e, keys));
-            ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
+            let (tracks, keys, _, strip) = passing_tracks(net, Some(n), e, &d, d.built && !free);
+            built_parts.push((e, EdgeData { tracks, ..d }, keys, strip));
         }
-        ops.push(Op::Laid(crate::track::ends::LaidEnds::of(parts)));
+        // Decide 4 or 10 m once from the station and carry it to every part in the passing stretch.
+        if built_parts.len() > 1 && built_parts.iter().any(|x| x.3[0] || x.3[1]) {
+            let mut refs: Vec<(u32, &mut EdgeData, [bool; 2])> = built_parts.iter_mut().map(|x| (x.0, &mut x.1, x.3)).collect();
+            net.carry_platform_strip_all(&mut refs);
+        }
+        let mut laid: Vec<(u32, Vec<(u8, usize)>)> = Vec::with_capacity(built_parts.len());
+        for (e, d, keys, _) in built_parts {
+            laid.push((e, keys));
+            ops.push(Op::Edge { id: e, data: Some(d) });
+        }
+        let laid_tracks: Vec<(u32, u8)> = laid
+            .iter()
+            .flat_map(|(e, ks)| ks.iter().flat_map(move |&(k, _)| [(e << 1, k), (e << 1 | 1, k)]))
+            .collect();
+        ops.push(Op::Laid(crate::track::ends::LaidEnds { tracks: laid_tracks, ..Default::default() }));
         let mut at = sd.at.clone();
         let Some((e, w)) = net.home_of(n) else { return Err(here) };
         let Some((_, keys)) = laid.iter().find(|x| x.0 == e) else { return Err(here) };

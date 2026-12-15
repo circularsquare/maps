@@ -2506,7 +2506,7 @@ impl TrackApi {
         // (the far half's outer end is the piece's: laid only if the route still marks it, R7)
         let outer = ops.iter().any(|o| matches!(o, Op::Laid(l) if l.ends.contains(&(piece << 1 | (1 - w) as u32))));
         let far_ends = [far_id << 1 | w as u32].into_iter().chain(outer.then_some(far_id << 1 | (1 - w) as u32));
-        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), joints: vec![], runs: vec![] }));
+        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), ..Default::default() }));
         for (id, d) in laid {
             if !self.route_pieces.contains(&id) {
                 self.route_pieces.push(id);

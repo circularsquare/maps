@@ -263,12 +263,13 @@ impl Network {
     /// long enough for the span), chained outward according to `lane_gap_max`.
     /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
     pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
-        self.lanes_around_in(e, s, span, None)
+        self.lanes_around_in(e, s, span, None, false)
     }
 
     /// T-5170: `lanes_around`, optionally restricted to pieces in `allowed` (so S-only refreshes and stored-subset
-    /// pricing never pull in parallel track drawn since the spread was stored).
-    fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&Covered>) -> (Vec<Lane>, [Option<f64>; 2]) {
+    /// pricing never pull in parallel track drawn since the spread was stored). When `keep_own`, a gap between two
+    /// tracks of `e` itself never ends the group (a first-row add or middle-track delete leaves a wide gap inside `e`).
+    fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&Covered>, keep_own: bool) -> (Vec<Lane>, [Option<f64>; 2]) {
         let len = self.edge_len[e as usize];
         let s = s.clamp(0.0, len);
         let (x, y, th) = geom::pos_at(self.edge_pieces(e), s);
@@ -333,6 +334,7 @@ impl Network {
         // its neighbour dropped
         let joined = |a: &Lane, b: &Lane| spans.iter().any(|(p, ps)| *p == a.piece && ps.contains(&b.piece));
         let gap_max = |a: &Lane, b: &Lane| self.lane_gap_max(a, b, joined(a, b), k);
+        let e_min = lanes.iter().filter(|l| l.piece == e).map(|l| l.off).fold(f64::INFINITY, f64::min);
         let mut run: Vec<Lane> = vec![];
         let mut out = [None; 2];
         for l in lanes {
@@ -342,7 +344,7 @@ impl Network {
                         *run.last_mut().unwrap() = l;
                     }
                 }
-                Some(p) if p.off - l.off > gap_max(p, &l) => {
+                Some(p) if p.off - l.off > gap_max(p, &l) && !(keep_own && run.iter().any(|r| r.piece == e) && l.off >= e_min) => {
                     if run.iter().any(|r| r.piece == e) {
                         out[1] = Some(l.off);
                         break;
@@ -422,7 +424,7 @@ impl Network {
             }
             seen_pieces.push(pe);
             let (sample, ds) = self.cover_sample(pe, mid, half);
-            let (lanes, _) = self.lanes_around(pe, sample, half * 2.0);
+            let (lanes, _) = self.lanes_around_in(pe, sample, half * 2.0, None, true);
             if lanes.iter().any(|l| l.piece != pe) {
                 has_neighbor_lane = true;
             }
@@ -751,7 +753,7 @@ impl Network {
             }
             scanned_pieces.push(e);
             let (sample, ds) = self.cover_sample(e, mid, half);
-            let (lanes, _) = self.lanes_around_in(e, sample, half * 2.0, allowed);
+            let (lanes, _) = self.lanes_around_in(e, sample, half * 2.0, allowed, true);
             if lanes.len() < 2 || !has_inward_face(&lanes, &all_plats) {
                 continue;
             }
@@ -805,7 +807,7 @@ impl Network {
     /// platforms. None when no lane has a platform face.
     fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], allowed: Option<&Covered>) -> Option<LaneShifts> {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
-        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed);
+        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed, true);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
         let (mut slo, mut shi) = (-plen / 2.0, plen / 2.0);
         for l in &lanes {
@@ -1729,7 +1731,7 @@ impl Network {
     }
 
     /// `spread_split` of the moved tracks `pushes`.
-    fn pushes_price(&self, pushes: &[Push]) -> (f64, f64) {
+    pub(crate) fn pushes_price(&self, pushes: &[Push]) -> (f64, f64) {
         let mut pieces: Vec<(u32, [(f64, f64); 2])> = Vec::new();
         for p in pushes {
             let i = p.piece as usize;

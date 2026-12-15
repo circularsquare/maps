@@ -4,7 +4,6 @@ use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
 use crate::track::ends::MEET_M;
 use crate::track::lateral::{ramp_lens, Shape, TrackEase};
-use crate::track::net::{face_plan, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
@@ -233,11 +232,12 @@ impl TrackApi {
         }
         let ring = nodes.first() == nodes.last();
         let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
-        let mut ops = vec![];
+        let mut items: Vec<(u32, EdgeData, usize, u8, [bool; 2])> = Vec::with_capacity(run.len());
         for &(e, rev) in run {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
-            let s = if left != rev { 0 } else { n };
+            let left_side = left != rev;
+            let s = if left_side { 0 } else { n };
             // a bundle's ways as laid: a track held both ways until Construct by the way it takes then
             let ways = if n == 1 { net.slot_ways(e) } else { d.tracks.ways(rh) };
             let beside = ways[if s == 0 { 0 } else { n - 1 }];
@@ -269,16 +269,43 @@ impl TrackApi {
                 (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] == 2)
             };
             let clear = [clear_end(0), clear_end(1)];
-            let (widened, ..) = self.widen_piece(e, d, left != rev, join, &all, hold, clear, true)?;
-            ops.extend(Op::lay(e, widened));
+            let (widened, new_slot, new_key, _, strip) = self.widen_piece(e, d, left_side, join, &all, hold, clear)?;
+            items.push((e, widened, new_slot, new_key, strip));
+        }
+        // T-6554: a piece too short for the spacing ramp keeps the 10 m spacing so the next piece carries the ramp.
+        if n >= 2 && items.iter().any(|x| x.4[0] || x.4[1]) {
+            let was: Vec<[bool; 2]> = items.iter().map(|x| x.4).collect();
+            let now: Vec<[bool; 2]> = {
+                let mut refs: Vec<(u32, &mut EdgeData, [bool; 2])> = items.iter_mut().map(|x| (x.0, &mut x.1, x.4)).collect();
+                net.carry_platform_strip(&mut refs);
+                refs.into_iter().map(|r| r.2).collect()
+            };
+            for (x, r) in items.iter_mut().zip(now) {
+                x.4 = r;
+            }
+            for ((e, d, slot, _, now), prev) in items.iter().zip(was) {
+                if *now != prev {
+                    self.tight_for(*e, net.edge_recs[*e as usize].outer_off_m(), d.tracks.slot_off_m(*slot), kind_min_radius(d.kind))?;
+                }
+            }
+        }
+        let mut ops = vec![];
+        for (e, widened, _, new_key, _) in items {
+            if n >= 2 {
+                ops.push(Op::Edge { id: e, data: Some(widened) });
+                ops.push(Op::Laid(LaidEnds::tracks(e, &[new_key])));
+            } else {
+                ops.extend(Op::lay(e, widened));
+            }
         }
         Ok(ops)
     }
 
     /// One more track laid beside piece `e`'s tracks on `left_side` (slot 0 vs slot n): picks the first unused key,
-    /// turns a single's side joins `Auto`, marks the new track `planned = d.built` (T-4085), lays it a pitch outside via
-    /// `Tracks::laid_beside` (optionally clearing station platform boxes), writes `all_ways` (and `hold_old` on a single
-    /// made double), and checks `tight_for`. Returns `(widened EdgeData, new_slot, new_key, new_off_m)`.
+    /// turns a single's side joins `Auto`, marks the new track `planned = d.built` (T-4085), lays it beside existing
+    /// tracks via `Network::beside` (keeping `pitch_m()`, at least 10 m clear of outward station platforms, copying the
+    /// neighbour's stored ramps), writes `all_ways` (and `hold_old` on a single made double), and checks `tight_for`.
+    /// Returns `(widened EdgeData, new_slot, new_key, new_off_m, platform_widened)`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn widen_piece(
         &self,
@@ -289,8 +316,7 @@ impl TrackApi {
         all_ways: &[u8],
         hold_old: bool,
         clear_ends: [bool; 2],
-        station_clear: bool,
-    ) -> Result<(EdgeData, usize, u8, f64), Issue> {
+    ) -> Result<(EdgeData, usize, u8, f64, [bool; 2]), Issue> {
         let n = d.tracks.n() as usize;
         let s = if left_side { 0 } else { n };
         let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
@@ -310,21 +336,9 @@ impl TrackApi {
             .collect();
         // T-4085: on constructed track it waits in the blueprint for Construct
         recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, set: false, opened: 0, off: None });
-        let mut tracks = d.tracks.laid_beside(recs);
+        let (mut tracks, widened) = self.w.net.beside(e, &d.tracks, d.tracks.laid_beside(recs));
+        let clear_off = tracks.slot_off_m(s);
         let recs = tracks.recs_mut();
-        let m = n + 1;
-        let def_m = |slot: usize| ((m - 1) as f64 / 2.0 - slot as f64) * TRACK_PITCH_M;
-        let base_new_off = recs[s].off.map_or(def_m(s), |c| c as f64 / 100.0);
-        let clear_off = if station_clear {
-            // T-5240: the new track clear of any station platform box on side `s`
-            let off = self.station_clear_off(e, &d, s == 0, base_new_off);
-            let def_cm = (def_m(s) * 100.0).round() as i16;
-            let clear_cm = (off * 100.0).round() as i16;
-            recs[s].off = (clear_cm != def_cm).then_some(clear_cm);
-            off
-        } else {
-            base_new_off
-        };
         for (r, &w) in recs.iter_mut().zip(all_ways) {
             r.way = w;
         }
@@ -332,7 +346,7 @@ impl TrackApi {
             recs[1 - s.min(1)].held = true;
         }
         self.tight_for(e, d.tracks.outer_off_m(), clear_off, kind_min_radius(d.kind))?;
-        Ok((EdgeData { tracks, ..d }, s, key, clear_off))
+        Ok((EdgeData { tracks, ..d }, s, key, clear_off, widened))
     }
 
     /// T-6186 (R70): a single drawn with no corners between the two end nodes of an existing piece `P` whose centre line
@@ -465,7 +479,7 @@ impl TrackApi {
         let adj_key = d.tracks.recs()[if cand.left { 0 } else { n - 1 }].key;
         let mut all_ways = if n == 1 { self.w.net.slot_ways(p) } else { d.tracks.ways(self.w.net.right_hand) };
         all_ways.insert(if cand.left { 0 } else { n }, 0);
-        let (mut widened, new_slot, new_key, new_own_off) = match self.widen_piece(
+        let (mut widened, new_slot, new_key, new_own_off, _) = match self.widen_piece(
             p,
             d.clone(),
             cand.left,
@@ -473,14 +487,13 @@ impl TrackApi {
             &all_ways,
             false,
             [false; 2],
-            false,
         ) {
             Ok(v) => v,
             Err(issue) => return Some(Err(issue)),
         };
 
-        // Copy every stored ramp of the adjacent kept track under `new_key`, plus a Smooth remainder ramp for any extra
-        // end widening beyond `TRACK_PITCH_M` (0 when picks are side by side).
+        // `widen_piece` already copied the adjacent kept track's stored ramps via `Network::beside`; add a Smooth
+        // remainder ramp for any extra end widening beyond `TRACK_PITCH_M` (0 when picks are side by side).
         let p_len = self.w.net.edge_len[p as usize];
         let ease_d = [cand.laid_in_p[0] - new_own_off, cand.laid_in_p[1] - new_own_off];
         let adj_own = self.w.net.track_own(p, adj_key);
@@ -488,15 +501,12 @@ impl TrackApi {
             ease_d[0] - (self.w.net.track_laid_at(p, adj_key, 0.0) - adj_own),
             ease_d[1] - (self.w.net.track_laid_at(p, adj_key, p_len) - adj_own),
         ];
-        let mut eases = widened.tracks.eases().to_vec();
-        for r in d.tracks.eases().iter().filter(|r| r.key == adj_key) {
-            eases.push(TrackEase { key: new_key, ..*r });
-        }
         let rlen = ramp_lens(rem.map(f64::abs), p_len, || true);
         if rem.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&x| x > 1e-6) {
+            let mut eases = widened.tracks.eases().to_vec();
             eases.push(TrackEase::from_m(new_key, rem, [0.0, p_len], rlen, Shape::Smooth));
+            widened.tracks.set_eases(eases);
         }
-        widened.tracks.set_eases(eases);
 
         let mut ops: Vec<Op> = vec![Op::Edge { id: p, data: Some(widened) }];
         let mut ids = self.w.net.next_end;
@@ -530,7 +540,7 @@ impl TrackApi {
                 rec.set = new_set;
             }
         }
-        ops.push(Op::Laid(crate::track::ends::LaidEnds::of(&[p])));
+        ops.push(Op::Laid(if n >= 2 { LaidEnds::tracks(p, &[new_key]) } else { LaidEnds::of(&[p]) }));
 
         let mut verts = vertices_of(&self.w.net, &d, &[]);
         if cand.rev {
@@ -553,69 +563,6 @@ impl TrackApi {
         self.route_express_first = None;
         self.preview_dots.clear();
         Some(Ok((Op::Batch(ops), verts, vec![], vec![])))
-    }
-
-    /// T-5240: lateral offset (m left of piece `e` looking a to b) for a track added on `left_side` of `d`,
-    /// clear of any station platform box on that outer track without shifting existing tracks.
-    fn station_clear_off(&self, e: u32, d: &EdgeData, left_side: bool, base_off: f64) -> f64 {
-        let net = &self.w.net;
-        let n = d.tracks.n() as usize;
-        // Single-to-double (n == 1) joins the new track into the pair (and its island spread, t4941);
-        // on 2+ tracks the added track sits outside the station platform box without shifting existing tracks.
-        if n < 2 {
-            return base_off;
-        }
-        let outer_slot = if left_side { 0 } else { n - 1 };
-        let outer_key = d.tracks.recs()[outer_slot].key;
-        let outer_off = d.tracks.slot_off_m(outer_slot);
-        let clear_strip = TRACK_PITCH_M + PLATFORM_STRIP_M;
-        let mut need_strip = false;
-        for p in net.platforms_on(e, 0.0) {
-            let Some(idx) = p.keys.iter().position(|&k| k == outer_key) else { continue };
-            let own_key = p.own[idx];
-            let Some((pe, _)) = net.anchor_of(p.node) else { continue };
-            for (_, q) in net.node_platforms(p.node) {
-                if let Some(PlatformAt::On { piece, key, face, .. }) = q.at() {
-                    if piece == pe && key == own_key {
-                        let raw = (face & FACE_SIDES) | (face_plan(face) & FACE_SIDES);
-                        let all_faces = if p.flip { crate::track::net::spread_face_swap(raw) } else { raw };
-                        let outward = if left_side {
-                            (all_faces & FACE_LEFT) != 0 || all_faces == 0
-                        } else {
-                            (all_faces & FACE_RIGHT) != 0 || all_faces == 0
-                        };
-                        if outward {
-                            need_strip = true;
-                        }
-                    }
-                }
-            }
-        }
-        if !need_strip && n >= 2 {
-            for m in [d.a, d.b] {
-                if net.platform_len(m) == 0 || net.node_ports[m as usize].n == 0 {
-                    continue;
-                }
-                let p = &net.node_ports[m as usize];
-                if !p.ends().iter().any(|&c| c >> 1 == e) {
-                    continue;
-                }
-                let covered = !net.by_track(m)
-                    || net.piece_tracks(e).find(|&t| net.track(t).key == outer_key).is_some_and(|t| net.platform_on(m, t).is_some());
-                if covered {
-                    need_strip = true;
-                    break;
-                }
-            }
-        }
-        if !need_strip {
-            return base_off;
-        }
-        if left_side {
-            base_off.max(outer_off + clear_strip)
-        } else {
-            base_off.min(outer_off - clear_strip)
-        }
     }
 
     /// T-4024, T-5240: refused (`AddTrack` "Tight") where a curve of piece `e` bending toward `new_off`'s side

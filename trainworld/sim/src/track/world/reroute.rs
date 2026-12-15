@@ -136,7 +136,8 @@ impl TrackWorld {
         let followed_stations: Vec<u32> = ops
             .iter()
             .filter_map(|o| match o {
-                Op::Station { node, .. } => Some(*node),
+                Op::Station { node, data: Some(d) } if !only_lost_gone_tracks(&self.net, *node, d) => Some(*node),
+                Op::Station { node, data: None } => Some(*node),
                 _ => None,
             })
             .collect();
@@ -637,11 +638,28 @@ impl TrackWorld {
     }
 }
 
+/// T-6554: whether `anchor_follow_ops`'s update to `node` only dropped platforms on tracks no longer on their piece.
+fn only_lost_gone_tracks(net: &Network, node: u32, next: &StationData) -> bool {
+    let Some(old) = net.station_data(node) else { return false };
+    if old.platform != next.platform || old.one != next.one {
+        return false;
+    }
+    let same = |a: &PlatformAt, b: &PlatformAt| a == b;
+    let kept_ok = next.at.all().all(|p| old.at.all().any(|o| same(o, p)));
+    let lost_gone = old.at.all().all(|o| {
+        next.at.all().any(|p| same(o, p))
+            || match *o {
+                PlatformAt::On { piece, key, .. } => net.edge_ok(piece) && net.edge_recs[piece as usize].slot_of(key).is_none(),
+            }
+    });
+    kept_ok && lost_gone
+}
+
 /// T-5724, T-5871: what `op` marks laid (`Op::Laid`) and outer-platform stations (`Op::Outer`, by `through`), put together.
 pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
+            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.tracks.extend(&l.tracks); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}

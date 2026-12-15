@@ -171,7 +171,7 @@ impl TrackWorld {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn apply_spread_updates(
         &mut self,
-        plan: SpreadPlan,
+        mut plan: SpreadPlan,
         followed_stations: &[u32],
         validate: bool,
         note: bool,
@@ -180,25 +180,33 @@ impl TrackWorld {
         der: &mut super::net::Derived,
     ) -> Vec<Issue> {
         let mut spread_issues = vec![];
+        for drop in std::mem::take(&mut plan.pending_track_drops) {
+            let all_gone = self.net.node_ok(drop.node)
+                && self.net.home_of(drop.node).is_some_and(|(pe, _)| {
+                    self.net.edge_ok(pe)
+                        && drop.lost_keys.iter().all(|&k| self.net.edge_recs[pe as usize].slot_of(k).is_none())
+                });
+            if all_gone {
+                continue;
+            }
+            if drop.laid_changed {
+                plan.laid_validate.push(drop.node);
+            }
+            if drop.planned_changed {
+                plan.planned_validate.push(drop.node);
+            }
+            plan.old_partners.extend(drop.old_partners);
+            plan.s_refresh.extend(drop.s_refresh);
+            plan.planned_neighbors.extend(drop.planned_neighbors);
+        }
         let mut soft: Vec<u32> = followed_stations.to_vec();
         soft.extend_from_slice(&plan.surviving_nodes);
-        let mut resized_refresh: Vec<u32> = vec![];
-        for &e in &plan.resized_edges {
-            if self.net.edge_ok(e) {
-                for m in self.net.stops_cut_on(e) {
-                    if !self.net.stored_spread(m).is_empty() {
-                        resized_refresh.push(m);
-                    }
-                }
-            }
-        }
         if plan.laid_validate.is_empty()
             && plan.opened.is_empty()
             && plan.refused.is_empty()
             && soft.is_empty()
             && plan.old_partners.is_empty()
             && plan.s_refresh.is_empty()
-            && resized_refresh.is_empty()
             && plan.planned_validate.is_empty()
             && plan.planned_neighbors.is_empty()
         {
@@ -324,13 +332,12 @@ impl TrackWorld {
             }
         }
         // Second pass (after edited stations' spreads are stored): refresh overlapped neighbors (strict, S-only),
-        // former cluster partners (restricted to old cluster pieces), shortened/seamed/resized neighbors (S-only),
+        // former cluster partners (restricted to old cluster pieces), shortened/seamed neighbors (S-only),
         // and stations newly seamed onto (S-only). None of these pull in parallel track drawn since.
         if spread_issues.is_empty()
             && (!hit_others.is_empty()
                 || !plan.old_partners.is_empty()
                 || !plan.s_refresh.is_empty()
-                || !resized_refresh.is_empty()
                 || !seamed_neighbors.is_empty())
         {
             let mut adj_ops = vec![];
@@ -352,9 +359,6 @@ impl TrackWorld {
                 }
                 if !plan.s_refresh.is_empty() {
                     process(&self.net, &plan.s_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues, &fit_s_only);
-                }
-                if !resized_refresh.is_empty() {
-                    process(&self.net, &resized_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues, &fit_s_only);
                 }
                 seamed_neighbors.extend(extra_seamed);
             }
@@ -516,8 +520,9 @@ impl TrackWorld {
         Ok(match op {
             Op::Node { id, data } => Op::Node { id, data: n.set_node(id, data)? },
             Op::Edge { id, data } => {
-                // T-5170: prune stored spread pushes referencing a deleted edge or removed track key (so reused IDs
-                // never inherit stale pushes, and undo restores them cleanly).
+                // T-5170, T-6554: prune stored spread pushes referencing a deleted edge or removed track key, and copy
+                // the nearest old track's pushes onto any newly added track; record the old list whenever the piece's set
+                // of tracks changes so undo of a delete does not copy a push the track never had.
                 let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = match &data {
                     None => n
                         .stations
@@ -532,24 +537,28 @@ impl TrackWorld {
                             Some((leader, st.spread.clone(), next))
                         })
                         .collect(),
-                    Some(d) => n
-                        .stations
-                        .iter()
-                        .flatten()
-                        .filter_map(|st| {
-                            if !st.spread.iter().any(|p| p.piece == id && d.tracks.slot_of(p.key).is_none()) {
-                                return None;
-                            }
-                            let &leader = st.nodes.first()?;
-                            let next: Vec<_> = st
-                                .spread
-                                .iter()
-                                .copied()
-                                .filter(|p| p.piece != id || d.tracks.slot_of(p.key).is_some())
-                                .collect();
-                            Some((leader, st.spread.clone(), next))
-                        })
-                        .collect(),
+                    Some(d) => {
+                        let old_tracks = n.edge_ok(id).then(|| &n.edge_recs[id as usize]);
+                        let set_changed = old_tracks.is_some_and(|ot| {
+                            d.tracks.n() != ot.n() || d.tracks.recs().iter().any(|r| ot.slot_of(r.key).is_none())
+                        });
+                        n.stations
+                            .iter()
+                            .flatten()
+                            .filter_map(|st| {
+                                if !st.spread.iter().any(|p| p.piece == id) {
+                                    return None;
+                                }
+                                let drops = st.spread.iter().any(|p| p.piece == id && d.tracks.slot_of(p.key).is_none());
+                                if !drops && !set_changed {
+                                    return None;
+                                }
+                                let &leader = st.nodes.first()?;
+                                let next = super::net::Network::pushes_for_tracks(&st.spread, id, old_tracks, &d.tracks);
+                                Some((leader, st.spread.clone(), next))
+                            })
+                            .collect()
+                    }
                 };
                 let old = n.set_edge(id, data)?;
                 if pruned.is_empty() {
@@ -975,6 +984,20 @@ impl TrackWorld {
     }
 }
 
+/// Station edit whose only platform changes were dropped keys; resolved after the edit on the station's piece
+/// as it is then so platforms lost with a deleted track skip all spread updates, while platforms removed on a
+/// staying track still trigger them.
+#[derive(Clone)]
+struct PendingTrackDrop {
+    node: u32,
+    lost_keys: Vec<u8>,
+    laid_changed: bool,
+    planned_changed: bool,
+    old_partners: Vec<(u32, super::net::Covered)>,
+    s_refresh: Vec<u32>,
+    planned_neighbors: Vec<u32>,
+}
+
 /// T-5170: pre-edit classification of which stations in an `Op` had platform edits vs pure track/join-carry ops.
 #[derive(Clone, Default)]
 pub(super) struct SpreadPlan {
@@ -983,7 +1006,6 @@ pub(super) struct SpreadPlan {
     /// Existing stations with held `face_plan` near edited stations whose pre-edit planned spread was valid;
     /// re-validated after the edit so Construct won't later fail with `NoRoomToSpread`.
     planned_neighbors: Vec<u32>,
-    resized_edges: Vec<u32>,
     /// Surviving stop nodes of a multi-node station that lost a stop node (full recompute).
     surviving_nodes: Vec<u32>,
     /// Capture coverage before a cluster member is deleted or its platforms change.
@@ -991,6 +1013,8 @@ pub(super) struct SpreadPlan {
     /// Already-spread neighboring stations whose stored S-curve was shortened, seamed, or span-extended by a
     /// deleted or platform-edited station (refreshed S-lengths only, never grabbing newly drawn lanes).
     s_refresh: Vec<u32>,
+    /// Candidate stations that only dropped platforms (deferred until post-edit track keys are known).
+    pending_track_drops: Vec<PendingTrackDrop>,
     /// Stations with a pushed track continuing or branching onto a laid piece, each with the laid pieces it meets.
     pub(super) opened: Vec<(u32, Vec<u32>)>,
     /// Nodes where one laid track would join multiple pushed tracks (refused `StationCurve`, E29).
@@ -1004,35 +1028,27 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     let mut has_edge_delete = false;
     let mut has_geom = false;
     let mut next_mp: Option<&MovePlan> = None;
-    let mut resized_edges: Vec<u32> = vec![];
     #[allow(clippy::too_many_arguments)]
     fn walk<'a>(
-        net: &Network,
         op: &'a Op,
         final_stations: &mut std::collections::BTreeMap<u32, Option<StationData>>,
         new_node_pos: &mut std::collections::HashMap<u32, (f64, f64)>,
         has_edge_delete: &mut bool,
         has_geom: &mut bool,
         next_mp: &mut Option<&'a MovePlan>,
-        resized_edges: &mut Vec<u32>,
     ) {
         match op {
-            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, final_stations, new_node_pos, has_edge_delete, has_geom, next_mp, resized_edges)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, final_stations, new_node_pos, has_edge_delete, has_geom, next_mp)),
             Op::Node { id, data } => {
                 *has_geom = true;
                 if let Some(d) = data {
                     new_node_pos.insert(*id, (d.x, d.y));
                 }
             }
-            Op::Edge { id, data } => {
+            Op::Edge { data, .. } => {
                 *has_geom = true;
-                match data {
-                    None => *has_edge_delete = true,
-                    Some(d) => {
-                        if net.edge_ok(*id) && d.tracks.n() != net.edge_recs[*id as usize].n() {
-                            resized_edges.push(*id);
-                        }
-                    }
+                if data.is_none() {
+                    *has_edge_delete = true;
                 }
             }
             Op::DeleteEdge { .. } => {
@@ -1047,12 +1063,10 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
             _ => {}
         }
     }
-    walk(net, op, &mut final_stations, &mut new_node_pos, &mut has_edge_delete, &mut has_geom, &mut next_mp, &mut resized_edges);
-    resized_edges.sort_unstable();
-    resized_edges.dedup();
+    walk(op, &mut final_stations, &mut new_node_pos, &mut has_edge_delete, &mut has_geom, &mut next_mp);
     let has_move_plan_apply = has_geom && next_mp.is_some() && !net.move_plan.is_empty();
 
-    let mut plan = SpreadPlan { resized_edges, ..Default::default() };
+    let mut plan = SpreadPlan::default();
 
     if has_move_plan_apply {
         if let Some(next) = next_mp {
@@ -1157,6 +1171,92 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         }
     };
 
+    let find_planned_neighbors = |edited: &[u32], surviving: &[u32]| -> Vec<u32> {
+        let mut edited_pos: Vec<(f64, f64)> = vec![];
+        let mut edited_roots: Vec<u32> = vec![];
+        for &n in edited {
+            if let Some(&pos) = new_node_pos.get(&n) {
+                edited_pos.push(pos);
+            } else if net.node_ok(n) {
+                edited_pos.push((net.node_x[n as usize], net.node_y[n as usize]));
+            }
+            let root = if net.node_ok(n) { net.spread_node(n) } else { n };
+            if !surviving.contains(&root) {
+                edited_roots.push(root);
+            }
+        }
+        edited_roots.sort_unstable();
+        edited_roots.dedup();
+        let mut out = vec![];
+        if !edited_pos.is_empty() {
+            for st in net.stations.iter().flatten() {
+                let Some(&leader) = st.nodes.first() else { continue };
+                if !net.node_ok(leader) || edited_roots.binary_search(&leader).is_ok() || !net.station_planned(leader) {
+                    continue;
+                }
+                let (lx, ly) = (net.node_x[leader as usize], net.node_y[leader as usize]);
+                let reach = 1000.0 * net.k_at(ly);
+                if edited_pos.iter().any(|&(ex, ey)| super::frame::wrap_dx(lx - ex).hypot(ly - ey) <= reach)
+                    && net.compute_station_spread_full(leader, true).1.is_ok()
+                {
+                    out.push(leader);
+                }
+            }
+        }
+        out
+    };
+
+    // Returns `Some(lost_keys)` when the only platform changes between `o` and `d` are dropped keys and/or
+    // platforms gained on newly laid tracks (not already on `o`'s piece).
+    let track_only_diff = |o: &StationData, d: &StationData, re_stationed: bool| -> Option<Vec<u8>> {
+        if has_move_plan_apply || o.platform != d.platform || o.one != d.one || re_stationed {
+            return None;
+        }
+        let old_all: Vec<PlatformAt> = o.at.all().copied().collect();
+        let new_all: Vec<PlatformAt> = d.at.all().copied().collect();
+        let old_piece = match old_all.first()? {
+            PlatformAt::On { piece, .. } => *piece,
+        };
+        let unique_keys = |v: &[PlatformAt]| {
+            let mut ks: Vec<u8> = v.iter().map(|&PlatformAt::On { key, .. }| key).collect();
+            ks.sort_unstable();
+            ks.windows(2).all(|w| w[0] != w[1])
+        };
+        if !unique_keys(&old_all) || !unique_keys(&new_all) {
+            return None;
+        }
+        let mut lost_keys = vec![];
+        for &PlatformAt::On { piece: op, key: ok, along: oa, face: of } in &old_all {
+            match new_all.iter().find(|&&PlatformAt::On { key, .. }| key == ok) {
+                Some(&PlatformAt::On { piece: dp, along: da, face: df, .. }) => {
+                    if (of & FACE_SIDES, face_plan(of), face_blueprint(of)) != (df & FACE_SIDES, face_plan(df), face_blueprint(df)) {
+                        return None;
+                    }
+                    if op == dp {
+                        let same_along = match (oa, da) {
+                            (Where::Mid(a), Where::Mid(b)) => (a * 1000.0).round() as i64 == (b * 1000.0).round() as i64,
+                            (Where::End(a), Where::End(b)) => a == b,
+                            _ => false,
+                        };
+                        if !same_along {
+                            return None;
+                        }
+                    }
+                }
+                None => lost_keys.push(ok),
+            }
+        }
+        for &PlatformAt::On { key: dk, .. } in &new_all {
+            if !old_all.iter().any(|&PlatformAt::On { key, .. }| key == dk)
+                && net.edge_ok(old_piece)
+                && net.edge_recs[old_piece as usize].slot_of(dk).is_some()
+            {
+                return None;
+            }
+        }
+        Some(lost_keys)
+    };
+
     for (node, final_data) in final_stations {
         let old = net.station_data(node);
         let old_sid: Option<StationId> = net.station_of(node);
@@ -1180,6 +1280,26 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 }
                 let laid_changed = o.platform != d.platform || o.one != d.one || re_stationed || laid_sig(&o.at) != laid_sig(&d.at);
                 let planned_changed = planned_sig(&o.at) != planned_sig(&d.at);
+                if let Some(lost_keys) = track_only_diff(&o, &d, re_stationed) {
+                    if lost_keys.is_empty() || (!laid_changed && !planned_changed) {
+                        continue;
+                    }
+                    let mut tmp = SpreadPlan::default();
+                    if laid_changed {
+                        record_neighbors(&mut tmp, node, old_sid, false);
+                    }
+                    let pn = find_planned_neighbors(&[node], &[]);
+                    plan.pending_track_drops.push(PendingTrackDrop {
+                        node,
+                        lost_keys,
+                        laid_changed,
+                        planned_changed,
+                        old_partners: tmp.old_partners,
+                        s_refresh: tmp.s_refresh,
+                        planned_neighbors: pn,
+                    });
+                    continue;
+                }
                 if laid_changed {
                     plan.laid_validate.push(node);
                     record_neighbors(&mut plan, node, old_sid, re_stationed);
@@ -1195,36 +1315,8 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     // T-5170: record nearby stations with valid held `face_plan` spreads before `op` so station placement/edits
     // re-validate them and refuse before Construct would fail with `NoRoomToSpread`.
     if !plan.laid_validate.is_empty() || !plan.planned_validate.is_empty() {
-        let mut edited_pos: Vec<(f64, f64)> = vec![];
-        let mut edited_roots: Vec<u32> = vec![];
-        for &n in plan.laid_validate.iter().chain(&plan.planned_validate) {
-            if let Some(&pos) = new_node_pos.get(&n) {
-                edited_pos.push(pos);
-            } else if net.node_ok(n) {
-                edited_pos.push((net.node_x[n as usize], net.node_y[n as usize]));
-            }
-            let root = if net.node_ok(n) { net.spread_node(n) } else { n };
-            if !plan.surviving_nodes.contains(&root) {
-                edited_roots.push(root);
-            }
-        }
-        edited_roots.sort_unstable();
-        edited_roots.dedup();
-        if !edited_pos.is_empty() {
-            for st in net.stations.iter().flatten() {
-                let Some(&leader) = st.nodes.first() else { continue };
-                if !net.node_ok(leader) || edited_roots.binary_search(&leader).is_ok() || !net.station_planned(leader) {
-                    continue;
-                }
-                let (lx, ly) = (net.node_x[leader as usize], net.node_y[leader as usize]);
-                let reach = 1000.0 * net.k_at(ly);
-                if edited_pos.iter().any(|&(ex, ey)| super::frame::wrap_dx(lx - ex).hypot(ly - ey) <= reach)
-                    && net.compute_station_spread_full(leader, true).1.is_ok()
-                {
-                    plan.planned_neighbors.push(leader);
-                }
-            }
-        }
+        let edited: Vec<u32> = plan.laid_validate.iter().chain(&plan.planned_validate).copied().collect();
+        plan.planned_neighbors = find_planned_neighbors(&edited, &plan.surviving_nodes);
     }
     plan
 }

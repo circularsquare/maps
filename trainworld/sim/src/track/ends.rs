@@ -46,6 +46,8 @@ type Owed = HashMap<(u32, u8), [f64; 2]>;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidEnds {
     pub ends: Vec<u32>,
+    /// Track-specific laid ends `(edge << 1 | end, track_key)`: only the named track(s) at that piece end are laid.
+    pub tracks: Vec<(u32, u8)>,
     pub joints: Vec<(u32, f64, usize)>,
     /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
     pub runs: Vec<Vec<u32>>,
@@ -54,12 +56,20 @@ pub struct LaidEnds {
 impl LaidEnds {
     /// Every end of `pieces`.
     pub fn of(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), joints: vec![], runs: vec![] }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), tracks: vec![], joints: vec![], runs: vec![] }
+    }
+
+    /// Both ends of specific tracks (`keys`) on piece `piece`.
+    pub fn tracks(piece: u32, keys: &[u8]) -> Self {
+        Self {
+            tracks: keys.iter().flat_map(|&k| [(piece << 1, k), (piece << 1 | 1, k)]).collect(),
+            ..Default::default()
+        }
     }
 
     /// T-6080: every end of `pieces`, also marked as one newly drawn run (`runs`) for lay-time way copying.
     pub fn run(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), tracks: vec![], joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
     }
 }
 
@@ -237,7 +247,14 @@ impl Network {
     pub fn end_eases(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<(u32, Vec<TrackEase>)> {
         let live = |e: u32| self.edge_ok(e);
         let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
-        let mut nodes: Vec<u32> = ends.iter().map(|&c| self.end_node(c >> 1, c & 1)).filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
+        let track_ends: HashSet<(u32, u8)> = laid.tracks.iter().copied().filter(|&(c, _)| live(c >> 1)).collect();
+        let mut nodes: Vec<u32> = ends
+            .iter()
+            .copied()
+            .chain(track_ends.iter().map(|&(c, _)| c))
+            .map(|c| self.end_node(c >> 1, c & 1))
+            .filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2)
+            .collect();
         nodes.sort_unstable();
         nodes.dedup();
         let push_free = self.ends_state == EndsState::PushFree;
@@ -248,7 +265,12 @@ impl Network {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let pairs = self.node_at(n);
             let single = |x: usize| self.edge_tracks[(p.end[nt.ends[x].port as usize] >> 1) as usize] == 1;
-            let mut order: Vec<usize> = (0..nt.ends.len()).filter(|&x| ends.contains(&p.end[nt.ends[x].port as usize])).collect();
+            let mut order: Vec<usize> = (0..nt.ends.len())
+                .filter(|&x| {
+                    let c = p.end[nt.ends[x].port as usize];
+                    ends.contains(&c) || track_ends.contains(&(c, self.track(nt.ends[x].track).key))
+                })
+                .collect();
             if push_free {
                 order.sort_by(|&a, &b| {
                     (!single(a)).cmp(&(!single(b))).then_with(|| {
@@ -264,8 +286,8 @@ impl Network {
             }
             for x in order {
                 let j = nt.ends[x].port as usize;
-                let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
+                let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed, frame);
                 let id = (p.end[j] >> 1, self.track(t).key);
                 owed.entry(id).or_insert([0.0; 2])[w] += by;
@@ -376,7 +398,12 @@ impl Network {
         let mut opened = std::collections::BTreeMap::<u32, Vec<u32>>::new();
         let mut carried: Vec<CarriedSpread> = vec![];
         let mut refused = vec![];
-        for &c in &laid.ends {
+        let ends_set: HashSet<u32> = laid.ends.iter().copied().collect();
+        let track_set: HashSet<(u32, u8)> = laid.tracks.iter().copied().collect();
+        let mut check_ends: Vec<u32> = laid.ends.iter().copied().chain(laid.tracks.iter().map(|&(c, _)| c)).collect();
+        check_ends.sort_unstable();
+        check_ends.dedup();
+        for c in check_ends {
             let (e, w) = (c >> 1, (c & 1) as usize);
             if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.is_crossover_single(e) {
                 continue;
@@ -403,6 +430,10 @@ impl Network {
                 })
             };
             for (i, x) in pairs.ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
+                let x_key = self.edge_recs[e as usize].recs()[x.slot].key;
+                if !ends_set.contains(&c) && !track_set.contains(&(c, x_key)) {
+                    continue;
+                }
                 let mut real_connected = pairs.conn[i].iter().filter_map(|&k| {
                     let y = pairs.ends[k];
                     if y.edge == e || !spreads.pieces.contains(&y.edge) {

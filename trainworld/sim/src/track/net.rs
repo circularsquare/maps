@@ -1661,6 +1661,7 @@ use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
 mod store;
+mod beside;
 mod stations;
 pub use stations::HomePick;
 mod edit;
