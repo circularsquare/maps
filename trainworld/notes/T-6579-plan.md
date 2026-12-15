@@ -170,4 +170,13 @@ trainworld/wiki/read/station-upgrades.md
 
 VERDICT: simplest
 
+**Settled 12-15 mid-build (orchestrator 11, from Neon's Diagnosis 2 in the tree's notes):** (a) crowded and the
+shortening search keep the 1.0 m platform clearance that placement checks (platform_clear), so quote and placement read
+one rule; 0.0 only at the base fallback. (b) A non-joint hit met only while extending past a crossed plain joint is
+treated as blocked, so the windows shorten down to base; only a hit inside the direct reach refuses. (c) A station's
+own auto-turnback crossover (net.auto_turnbacks, the game's, not the player's) never refuses passing tracks: the reach
+stops before it, as at a neighbour platform. The branch/crossover refusal stays for crossovers and branches the player
+built. Reason: GOALS Track 4 and her 12-14 "no new refusals"; precedence puts the player's act above the game's own
+automatic choices. The three failing tests keep their expected results.
+
 **Settled 12-15 (orchestrator 11, from the goals; replaces orchestrator 8's refusal call):** a passing-track station whose reach would run into another station's platform keeps today's behaviour (since 12-14): its passing tracks fit into the shorter room. No new refusal. The reach is worked out by the game, not drawn by the player, so Track 6 is not at stake; Track 4 says everything a player draws gets built unless it overlaps, runs into a platform or hits the place's limits, and her 12-14 "no new refusals". The two t6554 neighbor tests stay as they are.
