@@ -9,7 +9,7 @@ import { cityReach, clusterView, reachView, splitClusters, type PopView } from "
 import { ASIDE_MAX_ZONES, SNAP_MAX_BYTES, ShownPop, type AsideAnswer, type AsideRefusal, type AsideShown, type SnapIds, type SnapOn, type SnapPeriod, type SnapPop } from "./demandShown";
 import { disturbed, editedStations, fareOf, faresMoved, lastNet, nodeMap, NONE, RUN_SHIFT_MIN, WINDOW_EDIT_MIN } from "./demandWorkerNet";
 import { jobTools, type JobCtx } from "./demandWorkerTools";
-import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, sendMessage, shownIntact, state, sumsDays, sumsNow, trail, viewOf, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
+import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, fullTrail, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, sendMessage, shownIntact, state, sumsDays, sumsNow, trail, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
 
 /**
  * T-4220: copies of what this worker holds of the populations of `cs` whose figures are on screen, each period it holds,
@@ -193,8 +193,7 @@ export function planAside(msg: Extract<ToDemand, { kind: "aside" }>): { answer: 
     a.solve = EVERY_PERIOD.filter((q) => !(a.keep & (1 << q)));
     // (a frozen population's loads as each round was priced on, never the ended loads: T-1733's 6-16%)
     for (const q of a.solve) for (const p of frozen) {
-      const t = trail.get(p)?.[q], nr = viewOf(c, p).nodeGlobal.length;
-      for (let r = 0; r <= msg.rounds; r++) if (t?.[r]?.length !== 3 * nr) return no("trail", `${who(p)} has no full trail of period ${q}`); // i18n-ignore
+      if (!fullTrail(c, p, q, msg.rounds)) return no("trail", `${who(p)} has no full trail of period ${q}`); // i18n-ignore
     }
     a.ms = a.solve.reduce<number | null>((sum, q) => { const m = passPrior(a.fresh, q, "all", msg.rounds); return sum === null || m === null ? null : sum + m; }, 0);
   }

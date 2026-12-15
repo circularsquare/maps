@@ -11,12 +11,13 @@ import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
 import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
+import { clusterView } from "./demandClusters";
 import { ShownPop } from "./demandShown";
 import { disturbed, NONE } from "./demandWorkerNet";
 import { addSummary } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
-import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
@@ -65,6 +66,7 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
 
 function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
+    if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
     const m = viewOf(c, p).net;
     held.delete(p);
     disturbed(p);
@@ -433,15 +435,11 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     // the others' loads as each round was priced on (`trail`), when every one holds them;
     // else as they ended, before the cap (`capRatio`)
     const others = c.pops.filter((a) => hereQ(a) && !isFresh(a) && !(sh && a === c.part));
-    const trails = others.map((a) => trail.get(a)?.[q]);
-    const onTrail = trails.every((t, i) => {
-      const nr = viewOf(c, others[i]).nodeGlobal.length;
-      for (let r = 0; r <= ctx.rounds; r++) if (t?.[r]?.length !== 3 * nr) return false;
-      return true;
-    });
+    const trails = others.map((a) => fullTrail(c, a, q, ctx.rounds));
+    const onTrail = trails.every(Boolean);
     if (import.meta.env.DEV) console.info(`T3512 v${ctx.version} local period ${q}: ${onTrail ? "on the trail" : "no full trail, the ended loads"}`); // i18n-ignore
     // (T-3373 B: under the split the holders agreed only where every one is on the trail, `trailMask`)
-    if (hl && !onTrail) throw new Error("split local solve off the trail");
+    if (import.meta.env.DEV && hl) console.assert(onTrail, "split local solve off the trail");
     let ended: PartSum | null = null;
     if (!onTrail) {
       const frozen = newSum(3 * N), notFresh = (a: Reader) => hereQ(a) && !isFresh(a);

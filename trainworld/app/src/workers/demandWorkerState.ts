@@ -223,6 +223,11 @@ export const boardsOf = (p: Reader) => {
  * on the others' final loads instead, a 3-round solve with the market frozen took another path and
  * moved lines by 6-16% on all of Japan. */
 export const trail = new WeakMap<Reader, (Float32Array | undefined)[][]>();
+export function fullTrail(c: JobCluster<Reader>, p: Reader, q: number, rounds: number) {
+  const t = trail.get(p)?.[q], nr = viewOf(c, p).nodeGlobal.length;
+  for (let r = 0; r <= rounds; r++) if (t?.[r]?.length !== 3 * nr) return undefined;
+  return t;
+}
 export function keepTrail(p: Population, q: number, r: number) {
   let t = trail.get(p);
   if (!t) trail.set(p, (t = []));
