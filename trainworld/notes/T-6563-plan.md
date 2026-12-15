@@ -60,14 +60,19 @@ This is the rule NetCache's edges, stations and strokes already follow; items 1 
 
 ## Changes (T-6563)
 1. **map/networkLines.ts `buildLines`** (`LinesCacheView`, `LinesBuildResult`): the `lineKept` predicate; `bandIn`
-   reads it; `plans` and `backAt` take the kept line's entry (new cache maps `plans`, `backAt`) and make the rest as
-   today, returning `plansSeen`/`backAtSeen` like `bandInSeen`. A new lap `lines.plans` before `ribbonSlots`, so the
-   bench separates it from `lines.slots`. At the `sampleSide` write: copy `r.sampleSide` once per build before the
-   first write. `ribbonSlots` itself is unchanged: an identical list passes `sameStrokes` at its identity check.
+   reads it; `plans` takes the kept line's list (new cache map `plans`, returned as `plansSeen` like `bandInSeen`;
+   needed because `cache.slots` is written before the last piece) and `backAt` takes the kept line's
+   `cache.lines.get(id).backAt` (`LineEntry.backAt` already holds it: no new map); the rest are made as today. A new
+   lap `lines.plans` before `ribbonSlots`, so the bench separates it from `lines.slots`. **`sampleSide`**: the build
+   never writes `r.sampleSide`. Where a split single track needs its values, it writes a copy made once per build and
+   returns it as `LinesBuildResult.sampleSide`; network.ts posts `lb.sampleSide` (`r.sampleSide` when no copy was made).
+   So the `?patch=check` scratch build (clockMain.ts `stateSteps`, which passes the same `r`) and the kept record both
+   see the pristine table. `ribbonSlots` itself is unchanged: an identical list passes `sameStrokes` at its identity check.
 2. **map/network.ts** `NetCache`, `newNetCache`, `networkStepsFrom` (written in the last piece, with `bandIn`),
    `shiftNetCache` (cleared on a shift, as `bandIn` is).
 3. **workers/clockMain.ts** `buildState`: the `runTables` record and its reuse test; the whole layout as today
-   otherwise. Under `?patch=check`, a reused record is also laid out whole and compared byte for byte, logging
+   otherwise. **Only a full state reads or writes the record**: with `rowsOnly` (`sendRows`), the five tables are
+   empty as today and the record is left alone, so a rows state never replaces it with empty arrays. Under `?patch=check`, a reused record is also laid out whole and compared byte for byte, logging
    `T-6563 check: <table>`. `stateSteps`: the posted `render` and both transfer lists (service and full states) drop
    `samples` and `lineTable`. `forget` (or wherever `lineMerc` is cleared) drops the record too.
 4. **workers/clockPost.ts** `BY_REFERENCE`: add `samples`, `lineTable`, `sampleBend`, `bends`, `sampleSide`.
@@ -110,7 +115,7 @@ walks every line at every build until T-6477 deletes it; `turnLimitsOf` and `ful
 - Takes out per state: one plan object per drawn row of every line and its by-value compare, one `backOffset` per line,
   the samples layout over every run and its byte compare and copy. Adds an identity test per line and per run. No scan
   inside a loop over stops, pairs or lines; no cache skipped; no whole-save work per preview.
-- Derived: `plans`/`backAt` in NetCache, checked against their inputs every build like every NetCache entry (the T-1029
+- Derived: `plans` in NetCache (`backAt` is read from the existing `LineEntry`), checked against their inputs every build like every NetCache entry (the T-1029
   and T-6077 checks compare with a build from scratch under `?patch=check`); `runTables`, checked by identity every
   state and against a whole layout under `?patch=check`.
 
@@ -136,11 +141,16 @@ networkLines.ts and t5900 clockMain.ts (old tree): compile risk only.
 - **Bench** (the orchestrator's Sonnet builder, core hold, tree and master back to back in one session):
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/edit_bench.mjs --only track,stop --save nyc,C:/Users/anita/Downloads/trainsworld-north-america-day-640.save --runs 3 --steps --label T-6563"`,
   then master's run and `--compare`.
-- **Stop rules, all from that pair:** on her North America save the tree's `n.lines.plans`, `n.lines.bandRows`,
-  `sSamples` and `pSame` medians are below master's for the track piece and the stop click (one not below: stop and
-  report which); `track piece: built` and the stop click's `built` no higher than master's highest of its 3 runs; NYC's
-  rows the same way. If master's 3 runs of `track piece: built` spread wider than the sum of those four laps, say the
-  bench can't show the saving and judge on the laps.
+- **Stop rules, all from that pair, on her North America save** (one not met: stop and report which):
+  - The tree's `n.lines.plans + n.lines.slots` below master's `n.lines.slots` (master has no `plans` lap; `planOf` runs
+    inside its `slots`), and the tree's `n.lines.arrays` (where `backAt` runs) below master's, for the track piece and
+    the stop click.
+  - The tree's `sSamples` and `pSame` below master's for the **track piece** only. A stop click resamples the edited
+    line, so `runTables` misses there by design: its `sSamples` and `pSame` only need to be no higher than master's
+    highest of 3.
+  - `track piece: built` and the stop click's `built` no higher than master's highest of its 3 runs; NYC's rows the same.
+  - If master's 3 runs of `track piece: built` spread wider than the sum of the laps above, say the bench can't show the
+    saving and judge on the laps.
 
 ## Builder and estimate
 Astra: five TypeScript files, about 80 lines, no Rust. About 70 minutes launch to landing: T-6561 (7 app files, +104)
@@ -148,5 +158,5 @@ took 91 with two bench pairs, T-6273 (slots, +73) 27; coding about 25, the game 
 
 VERDICT: simplest, for the map half. The page half needs its own measured plan (filed above).
 edit time ok
-derived state: per-line plans and back offsets in NetCache, and one run-tables record, each checked against its inputs every build and against a whole build under ?patch=check
+derived state: per-line plans in NetCache (back offsets from the existing LineEntry), and one run-tables record, each checked against its inputs every build and against a whole build under ?patch=check
 visible: finished look after a click a little sooner on big saves; nothing else
