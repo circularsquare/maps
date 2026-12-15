@@ -1104,6 +1104,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
+- T-6640 [P2] {L:borders} No cut by default, a 10 km commute reach everywhere
+  - Context: Her 12-15: 'ok yeah no cut 10km is default'. Only countries in borders.json commute_reach_km solve with no cut today; the rest keep the 0.5 line cut at each rebuild. Reach is read in borders.py and the sim's cross::commute_reach, so both change. The fit board compares only Europe. World data's (orch 10 launches).
+  - Goal: Countries without their own entry solve at 10 km with no cut; the fit board holds uncompared countries for her and shows percent change, survey gap and rank
+  - Other: notes/T-6640.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
