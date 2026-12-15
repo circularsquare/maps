@@ -17,7 +17,6 @@ notes/T-4088.md.
   `git -C .tw-trees/<t> checkout -- <those files>` (to the tree's HEAD, never master) before a review diff or a landing. A review diff misses
   untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
 - Recount what a change touches before landing; an agent's estimate can miss it.
-- After editing `docs/track-rules.md`, run `node trainworld/checks/track-rules.mjs --enforce`; it misses duplicate ids.
 
 ## Builds and shells
 

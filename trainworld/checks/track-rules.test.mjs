@@ -1,16 +1,40 @@
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rowIssues, brokenLinks, checkDoc } from './track-rules.mjs';
+import { rowIssues, brokenLinks, checkDoc, wordCount } from './track-rules.mjs';
 
 const row = (id, rule, kind = 'rule', code = '`a.rs`', check = 'none yet') => ({ id, rule, kind, code, check });
 const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', import.meta.url)), 'utf8');
 
 test('the real doc parses and has 0 problems', () => {
   assert.deepEqual(checkDoc(real), []);
+  assert.equal(wordCount(real), real.trim().split(/\s+/).length);
+});
+
+test('count standalone pipes and reject duplicate ids', () => {
+  assert.equal(wordCount(' | R1 |\tTwo words |\n'), 6);
+  assert.match(rowIssues([row('R1', 'a'), row('R1', 'b')])[0], /R1: duplicate id/);
+});
+
+test('--file resolves each Code file once in the selected tree', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const page = path.join(root, 'docs', 'track-rules.md');
+  const cli = (...args) => execFileSync(process.execPath,
+    [fileURLToPath(new URL('track-rules.mjs', import.meta.url)), '--file', page, ...args],
+    { windowsHide: true, encoding: 'utf8' }).trim();
+  assert.equal(cli('--files'), '');
+  for (const dir of ['docs', 'app/src', 'sim/src/track']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  for (const file of ['app/src/new.ts', 'sim/src/track/a.rs', 'sim/src/track/b_tests.rs']) fs.writeFileSync(path.join(root, file), '');
+  const text = '| R1 | x | rule | `a.rs` `app/new.ts` `a.rs` | `b_tests.rs` |';
+  fs.writeFileSync(page, text);
+  assert.equal(cli(), 'track-rules: ok');
+  assert.equal(cli('--words'), String(wordCount(text)));
+  assert.deepEqual(cli('--files').split(/\r?\n/), ['trainworld/sim/src/track/a.rs', 'trainworld/app/src/new.ts']);
 });
 
 test('more than 30 words fails', () => {

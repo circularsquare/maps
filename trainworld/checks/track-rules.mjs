@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DOC = path.join(TW, 'docs', 'track-rules.md');
 const MAX_WORDS = 30;
+export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
@@ -21,11 +22,15 @@ export function parseDoc(text) {
 
 // Row quality: one short plain sentence with at most one condition, and a kind that matches the id and names a real parent.
 export function rowIssues(rows) {
-  const ids = new Set(rows.map((r) => r.id));
+  const ids = new Set();
   const out = [];
+  for (const { id } of rows) {
+    if (ids.has(id)) out.push(`${id}: duplicate id`);
+    ids.add(id);
+  }
   for (const r of rows) {
     const bad = (why) => out.push(`${r.id}: ${why}`);
-    const words = r.rule.split(/\s+/).filter(Boolean).length;
+    const words = wordCount(r.rule);
     if (words > MAX_WORDS) bad(`rule has ${words} words (max ${MAX_WORDS})`);
     // R1 uses one ';' to join two halves of a single statement, so a second ';' is what counts as stuffing.
     if (/\.\s+[A-Z]/.test(r.rule) || (r.rule.match(/;/g) ?? []).length > 1) bad('rule is more than one sentence');
@@ -47,14 +52,31 @@ function resolveFile(root, name) {
 }
 
 // Backticked tokens: a name with a file extension starts a file; later tokens are symbols looked up in it (every `::` part).
+function* tokens(cell) {
+  for (const m of cell.matchAll(/`([^`]+)`|\bwalk\.mjs\b/g)) {
+    const tok = m[1] ?? m[0];
+    yield { tok, isFile: /\.(rs|mjs|ts)$/.test(tok) };
+  }
+}
+
+export function codeFiles(rows, root = TW) {
+  const files = new Set();
+  for (const { code } of rows) {
+    for (const { tok, isFile } of tokens(code)) {
+      const file = isFile && resolveFile(root, tok);
+      if (file) files.add('trainworld/' + path.relative(root, file).split(path.sep).join('/'));
+    }
+  }
+  return [...files];
+}
+
 function linksIn(root, id, cell, label) {
   if (cell.includes('(target: T-') || /^(none yet|)$/.test(cell)) return [];
   const bad = [];
   let file = null;
   let text = '';
-  for (const m of cell.matchAll(/`([^`]+)`|\bwalk\.mjs\b/g)) {
-    const tok = m[1] ?? m[0];
-    if (/\.(rs|mjs|ts)$/.test(tok)) {
+  for (const { tok, isFile } of tokens(cell)) {
+    if (isFile) {
       file = resolveFile(root, tok);
       text = file ? fs.readFileSync(file, 'utf8') : '';
       if (!file) bad.push(`${id}: ${label} file ${tok} not found`);
@@ -79,8 +101,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const args = process.argv.slice(2);
   const fi = args.indexOf('--file');
   const file = fi >= 0 ? path.resolve(args[fi + 1] ?? '') : DOC;
-  const bad = checkDoc(fs.readFileSync(file, 'utf8'));
-  console.log(bad.length ? `track-rules: ${bad.length} problem(s)` : 'track-rules: ok');
-  for (const m of bad) console.log(`  ${m}`);
-  process.exit(bad.length ? 1 : 0);
+  const root = path.dirname(path.dirname(file));
+  const words = args.includes('--words');
+  const files = args.includes('--files');
+  if ((words || files) && !fs.existsSync(file)) process.exit(0);
+  const text = fs.readFileSync(file, 'utf8');
+  if (words) console.log(wordCount(text));
+  if (files) for (const name of codeFiles(parseDoc(text), root)) console.log(name);
+  if (!words && !files) {
+    const bad = checkDoc(text, root);
+    console.log(bad.length ? `track-rules: ${bad.length} problem(s)` : 'track-rules: ok');
+    for (const m of bad) console.log(`  ${m}`);
+    process.exitCode = bad.length ? 1 : 0;
+  }
 }

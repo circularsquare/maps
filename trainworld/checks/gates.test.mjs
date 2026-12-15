@@ -37,6 +37,8 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   git('add', '.');
   git('commit', '-qm', 'base');
   const gates = (...files) => sourceGates(dir, files.map((f) => `trainworld/${f}`), 'master', null);
+  put('docs/track-rules.md', '| R1 | x | rule | | none yet |');
+  assert.match(gates('app/src/ui/toolKeys.ts'), /track rules ok \(11 words\)/);
 
   put('SPEC.md', `${long}one more line\n`);
   put('tools/x.mjs', 'spawn(a); // edited\n');

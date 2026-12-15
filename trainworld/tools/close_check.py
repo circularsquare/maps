@@ -24,6 +24,8 @@ import glob
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "..", "board"))
+import linecounts  # noqa: E402
 import reports  # noqa: E402
 import goals  # noqa: E402
 import run_history  # noqa: E402
@@ -41,14 +43,40 @@ def git(tree, *args):
                           creationflags=CREATE_NO_WINDOW, check=True).stdout
 
 
-def write_patch(tree, path, rev=None):
-    """The tree's changes under trainworld/ against rev (default: merge base with master), committed or not (game json
-    left out: new copies them from the main tree); returns the untracked files, which a diff doesn't show."""
-    base = rev or git(tree, "merge-base", "master", "HEAD").strip()
-    diff = git(tree, "diff", base, *PATCH_SPEC)
+def write_patch(tree, path, rev):
+    diff = git(tree, "diff", rev, *PATCH_SPEC)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(diff)
-    return git(tree, "ls-files", "--others", "--exclude-standard", *PATCH_SPEC).split(), bool(diff.strip())
+    return bool(diff.strip())
+
+
+def rules_question(tree, master_root, touched):
+    page = "docs/track-rules.md"
+    landing = os.path.join(tree, "trainworld", page)
+    master = os.path.join(master_root, page)
+
+    def read_page(path):
+        script = os.path.join(HERE, "..", "checks", "track-rules.mjs")
+        return subprocess.run(["node", script, "--file", path, "--words", "--files"], capture_output=True,
+                              text=True, encoding="utf-8", creationflags=CREATE_NO_WINDOW, check=True).stdout.splitlines()
+
+    counts = ""
+    if os.path.isfile(master) and os.path.isfile(landing):
+        before, *old_files = read_page(master)
+        after, *new_files = read_page(landing)
+        counts = f" ({before} words on master, {after} in the tree)"
+        linked = set(old_files + new_files)
+    else:
+        linked = set()
+    if not (f"trainworld/{page}" in touched or linked.intersection(touched)
+            or any(p.startswith(linecounts.TRACK) and linecounts.section(p) != "test" for p in touched)):
+        return []
+    return [
+        f"Read the tree's track rules at {landing}{counts}. Check what gets built, refused, moved, routed or drawn.",
+        "Check each behaviour the diff's code adds or changes that a player can see or reason about. Also check each "
+        "statement a removed or reworded rules line made. For each one the tree's page fails to state, write a separate line "
+        "'further away: T8 <behaviour, file#fn>'.",
+    ]
 
 
 def _is_code_written(rec):
@@ -116,7 +144,7 @@ def task_lines(r, tid):
     return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith(("- Context:", "- Goal:"))]
 
 
-def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
+def write_brief(r, tid, tree, notes, patch, untracked, touched, path, post_review=None, rest=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
     plan_names = {f"notes/{tid}-plan.md"} | {n for n in names if n.endswith("-plan.md")}
@@ -185,6 +213,7 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
            "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
            "answer \"not done: <the first such addition, in one line>\" instead of \"done\"."] if post_review else []),
         *questions,
+        *rules_question(tree, r.root, touched),
         "The last line of your answer, before any end marker, must be exactly one of:",
         "done",
         "not done: <the first missing item, in one line>",
@@ -240,7 +269,14 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     os.makedirs(gem, exist_ok=True)
     patch = os.path.join(gem, f"close-{name}-{tid}.patch")
     brief = os.path.join(gem, f"close-{name}-{tid}-brief.md")
-    untracked, _ = write_patch(tree, patch)
+    base = git(tree, "merge-base", "master", "HEAD").strip()
+    write_patch(tree, patch, base)
+
+    def paths(*args):
+        return list(filter(None, git(tree, *args, "-z", *PATCH_SPEC).split("\0")))
+
+    untracked = paths("ls-files", "--others", "--exclude-standard")
+    touched = set(untracked).union(paths("diff", "--name-only", "--no-renames", base))
     cw = code_written_info(r, tid, tree, maps)
     post_review = None
     if cw:
@@ -248,9 +284,9 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         after_patch, has_after = None, False
         if rev:
             after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
-            _, has_after = write_patch(tree, after_patch, rev=rev)
+            has_after = write_patch(tree, after_patch, rev=rev)
         post_review = (rev, after_patch, has_after, review_patch)
-    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
+    write_brief(r, tid, tree, notes, patch, untracked, touched, brief, post_review=post_review, rest=rest)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
     order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
     failed = []

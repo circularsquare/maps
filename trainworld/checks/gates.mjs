@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
-import { checkDoc } from './track-rules.mjs';
+import { checkDoc, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 import { owners, unplanned } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
@@ -114,17 +114,17 @@ function docGate(dir, files, into) {
   return true;
 }
 
-// -> whether track code, app code or docs/track-rules.md changed (and passed)
 function trackRulesGate(dir, files) {
   if (!files.some((f) => /^trainworld\/(sim\/src\/track\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
   const root = path.join(dir, 'trainworld');
   const docFile = path.join(root, 'docs', 'track-rules.md');
-  const bad = fs.existsSync(docFile) ? checkDoc(fs.readFileSync(docFile, 'utf8'), root) : ['docs/track-rules.md missing'];
+  const text = fs.existsSync(docFile) ? fs.readFileSync(docFile, 'utf8') : null;
+  const bad = text === null ? ['docs/track-rules.md missing'] : checkDoc(text, root);
   if (bad.length) {
     throw new Error(`the track rules check failed, so nothing was landed or changed:\n${bad.map((m) => `  ${m}`).join('\n')}\n`
       + 'A row is one sentence of at most 30 words with at most one condition, and its Code and Check name files and symbols that exist.');
   }
-  return true;
+  return wordCount(text);
 }
 
 // -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (no ## Deletes check).
@@ -142,7 +142,7 @@ export function sourceGates(dir, files, into, gate) {
     const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `line limit ok, no new windows, no raw shape ops, no raw swaps${docs ? ', docs ok' : ''}${trackRules ? ', track rules ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+  return `line limit ok, no new windows, no raw shape ops, no raw swaps${docs ? ', docs ok' : ''}${trackRules ? `, track rules ok (${trackRules} words)` : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
 // -> worker-facing lines listing non-doc files changed outside this tree's launch --files, or [] outside a tree / with no row.
