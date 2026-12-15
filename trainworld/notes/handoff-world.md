@@ -57,9 +57,12 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    --countries ID --merged-solve) started 10:07; show her the three numbers' percent change after. **T-6640** (filed by
    orchestrator 8, notes/T-6640.md): the 10 km default everywhere, the board holding countries it can't compare, and percent
    changes on the board. Plan notes/T-6640-plan.md (my calls at its top), Neon check PASS WITH FIXES. Two landings:
-   L-A (fit board) runs now, Astra agent t6640a in tree t6640a from 10:22 (brief artifacts/trainworld/scratch/orchestrator/
-   t6640a-brief.md); then L-B (the default, Rust + Python: its sim part's landing goes to orchestrator 8), then seams.py on main
-   before any solve. Her three board questions (default label, re-hold at 40%, percent vs x) asked 12-15 ~10:40. Her plan for the rest of the world: keep going region by
+   L-A (fit board) landed 6e5f77071 (Neon review fixed first; --skip-checks for test_work_from_home's live-pack test, failing on
+   master too, told orchestrator 11). Next: L-B (the default, Rust + Python: plan section L-B; brief.py with --model omitted
+   (the "astra" short id fails); its sim part's landing goes to the main orchestrator), then seams.py on main before any solve.
+   Her board answers 12-15: default label yes, re-hold at 40% yes, keep x, recent first, ranges 1.93-3.13 / 22-28% / 0.6-10.
+   **T-6293** (her "can start now" 12-15 ~11:30): widened to a reach curve by GDP per head; an Opus subagent fits India (B-28)
+   and Indonesia (under the 2.7 Sakernas ceiling, staged 4/6/8 km), notes/T-6293.md; Mexico and Brazil next. Her plan for the rest of the world: keep going region by
    region, China next (about 20 China queue jobs waiting on its switch: fold into one no-cut China rebuild; check T-5548's
    measured China reach first). Fit board columns renamed "Trips per day", "Cross zone commutes" (her 12-15).
 2. **T-6629** (filed by orchestrator 8, mine, P2): a run whose row parks leaves that row's group unsolved. World-run tooling: Astra
