@@ -80,8 +80,9 @@ THRESHOLDS = {
     "top_cell_jobs": {"fail": (None, 80000)},
     # tier 0 proxy jobs: the densest cell's jobs over the square root of the pack's jobs in thousands.
     # Real packs of 38 thousand to 18 million jobs run 100-575 (Birmingham 575, Liverpool 514, Belfast and
-    # Cardiff 283 and 290); a proxy with thin OSM and GHSL signals reached 850-2,600 (T-583, T-611).
-    "top_cell_jobs_vs_size": {"fail": (None, 600)},
+    # Cardiff 283 and 290); a proxy with thin OSM and GHSL signals reached 850-2,600 (T-583, T-611). 48 rows
+    # were relaxed at 600, mostly small one-town zones (Tahuna 616), so 800 (her 12-15: "these are just kinda hard to catch").
+    "top_cell_jobs_vs_size": {"fail": (None, 800)},
     "top_cell_jobs_share_other": {"warn": (None, 0.03)},         # jobs from a table: one employer can be 5%
     # one town's centre holding a fifth to a third of its zone's jobs is ordinary (178 relaxed at 0.2, none a fault);
     # the fail is for a jobs table joined to one place (her 12-10)
