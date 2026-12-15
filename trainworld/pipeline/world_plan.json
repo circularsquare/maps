@@ -139675,7 +139675,8 @@
    },
    "solve_region": "east",
    "gate_relax": {
-    "pop_vs_plan": "2020 census by kabupaten: Kepulauan Sangihe 139k plus Siau Tagulandang Biaro 72k, about 211k; the plan's 140k was GHSL's, which misses the small islands (T-2106)"
+    "pop_vs_plan": "2020 census by kabupaten: Kepulauan Sangihe 139k plus Siau Tagulandang Biaro 72k, about 211k; the plan's 140k was GHSL's, which misses the small islands (T-2106)",
+    "top_cell_jobs_vs_size": "Tahuna, the one town of a small island zone: 6,443 jobs, 5.9% of the zone's, 616 against 600; small one-town zones relaxed the same way (T-1738)"
    }
   },
   {
