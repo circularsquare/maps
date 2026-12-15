@@ -59,9 +59,9 @@
 </main>
 <script type="module">
 const NUMBERS = [
-  { key: 'trips', title: 'Trips a person makes a day', fmt: v => v.toFixed(2), unit: '' },
+  { key: 'trips', title: 'Trips per day', fmt: v => v.toFixed(2), unit: '' },
   { key: 'far', title: 'Trips over 10 km', fmt: v => (100 * v).toFixed(0) + '%', unit: 'share of all trips', pct: true },
-  { key: 'between', title: 'Commuters to another zone', fmt: v => v.toFixed(1), unit: 'a day per 100 people, between zones of the same country' },
+  { key: 'between', title: 'Cross zone commutes', fmt: v => v.toFixed(1), unit: 'a day per 100 people, between zones of the same country' },
 ];
 const AXES = {
   gdp: { label: 'GDP per person (PPP, thousand $)', get: c => c.traits.gdp / 1000, fmt: v => v.toFixed(0) },
