@@ -193,6 +193,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   shows. Never an invented map. A test fixture copies the shape of a real save or a scene from that library. A fix
   someone suggests without running it is a lead to check, never an instruction.
 
+- **Old saves test only conversion** (her 12-14): that a save loads and comes out the same as before (lines, links,
+  figures). Edits and track behaviour are tested on networks laid the game's way, or on a save made on the current build.
+
 ## Game principles (Anita's)
 
 - **The whole world**, a low-fidelity global build (tier 0) everywhere first; tailoring country by country later,
