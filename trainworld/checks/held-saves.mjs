@@ -3,8 +3,8 @@
 // pin --wasm <dir> --why "<answer>" (--all | --lines <file.save>:<id,id,...> | [--add <file.save>] [--add-list <json> --from <folder>])
 import { execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
@@ -119,7 +119,7 @@ function compare(old, lines) {
         }
       }
     }
-    if (reasons.length) failures.push({ id, name: before.name, reasons });
+    if (reasons.length) failures.push({ id, name: before.name, reasons, route: after?.stops === before.stops ? after : undefined });
   }
   return failures;
 }
@@ -233,6 +233,74 @@ function write(file, value) {
   renameSync(tmp, file);
 }
 
+export function checkPinSource(wasm) {
+  const file = join(wasm, 'sim_bg.wasm');
+  for (const path of [realpathSync(wasm), realpathSync(file)]) {
+    if (path.toLowerCase().split(sep).includes('.tw-trees')) {
+      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... --pin "<save>:<ids>" --why "<decision and reason>"');
+    }
+  }
+}
+
+const heldRoot = () => join(maps(), 'artifacts/trainworld/held-saves');
+export const verdict = (root, hash, bytes, check) => join(root, 'verdicts', [hash, sha(bytes), sha(readFileSync(check))].join('-') + '.json');
+
+function publish(root, wasm, hash, ref, approvals) {
+  const keep = join(root, 'wasm-' + hash);
+  mkdirSync(keep, { recursive: true });
+  for (const f of ['sim.js', 'sim_bg.wasm', 'package.json']) if (existsSync(join(wasm, f))) copyFileSync(join(wasm, f), join(keep, f));
+  for (const approval of approvals) ref.pins.push({ at: new Date().toISOString(), wasm: hash, ...approval });
+  write(join(root, 'reference.json'), ref);
+}
+
+export function parseLines(value) {
+  const match = /^([^:]+):(\d+(?:,\d+)*)$/.exec(value);
+  if (!match) throw new Error('Expected <held save>:<id,id,...>');
+  return { saves: [match[1]], lines: match[2].split(',') };
+}
+
+export function approveFailures(saves, failures, pins, finish) {
+  const routes = new Map();
+  for (const { save, id, route } of failures) {
+    if (!route) continue;
+    if (!routes.has(save)) routes.set(save, {});
+    routes.get(save)[id] = route;
+  }
+  for (const { saves: [save], lines } of pins) {
+    const after = routes.get(save);
+    if (!after) throw new Error('No route changes to pin for ' + save);
+    saves[save].lines = acceptedRoutes(saves[save].lines, after, lines);
+    for (const id of lines) delete after[id];
+  }
+  const quote = s => /^[\w-]+$/.test(s) ? s : "'" + s.replaceAll("'", "''") + "'";
+  const flags = [];
+  for (const [save, after] of routes) {
+    const ids = Object.keys(after);
+    if (ids.length) flags.push('--pin', save + ':' + ids.join(','), '--why', '<decision and reason>');
+  }
+  if (flags.length) throw new Error('Only with approval for those routes:\nnode trainworld/checks/agent-tree.mjs finish ' +
+    [...finish, ...flags].map(quote).join(' '));
+  if (!failures.length || failures.some(f => !f.route)) throw new Error('Only running lines with unchanged stop counts can be pinned.');
+}
+
+// The verdict belongs to the rebased tree. Keep approvals in memory until its fast-forward succeeds.
+export function preparePins(dir, pins, finish, output, requireLanding) {
+  const root = heldRoot(), reference = join(root, 'reference.json');
+  const wasm = join(dir, 'trainworld/app/src/wasm/track');
+  const hash = sha(readFileSync(join(wasm, 'sim_bg.wasm'))), bytes = readFileSync(reference);
+  const memo = verdict(root, hash, bytes, join(dir, 'trainworld/checks/held-saves.mjs'));
+  if (!output.endsWith(memo)) throw new Error('No matching held-save verdict for this build and reference.');
+  const ref = JSON.parse(bytes);
+  approveFailures(ref.saves, JSON.parse(readFileSync(memo)), pins, finish);
+  return () => {
+    requireLanding();
+    if (!readFileSync(reference).equals(bytes) || sha(readFileSync(join(wasm, 'sim_bg.wasm'))) !== hash) {
+      throw new Error('Held reference or WASM changed during landing');
+    }
+    publish(root, wasm, hash, ref, pins);
+  };
+}
+
 async function main() {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals } = parseArgs({ allowPositionals: true, options: {
@@ -244,9 +312,10 @@ async function main() {
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
     throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --all, --lines or additions');
   }
-  const root = resolve(args.root ?? join(maps(), 'artifacts/trainworld/held-saves'));
+  const root = resolve(args.root ?? heldRoot());
   const folder = join(root, 'saves'), reference = join(root, 'reference.json');
   const wasm = resolve(args.wasm ?? args.new ?? join(dirname(script), '../app/src/wasm/track'));
+  if (pin) checkPinSource(wasm);
   const hash = sha(readFileSync(join(wasm, 'sim_bg.wasm')));
   const bytes = pin && !existsSync(reference) ? null : readFileSync(reference);
   const ref = bytes ? JSON.parse(bytes) : { pins: [], saves: {} };
@@ -255,21 +324,15 @@ async function main() {
   const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
   let names = Object.keys(saves), ids;
   if (args.lines != null) {
-    const match = /^([^:]+):(\d+(?:,\d+)*)$/.exec(args.lines);
-    if (!match || !Object.hasOwn(saves, match[1])) throw new Error('Expected --lines <held save>:<id,id,...>');
-    names = [match[1]];
-    ids = match[2].split(',');
+    ({ saves: names, lines: ids } = parseLines(args.lines));
+    if (!Object.hasOwn(saves, names[0])) throw new Error('Unknown held save: ' + names[0]);
   } else if (pin && !args.all) names = add(files, folder, saves);
   if (!names.length) throw new Error('No saves to check or add');
-  const memo = pin ? null : join(root, 'verdicts', [hash, sha(bytes), sha(readFileSync(script))].join('-') + '.json');
+  const memo = pin ? null : verdict(root, hash, bytes, script);
   const cached = memo && existsSync(memo);
   const failures = cached ? JSON.parse(readFileSync(memo)) : await run(names, saves, folder, wasm, pin, ids);
   if (pin && !failures.length) {
-    const keep = join(root, 'wasm-' + hash);
-    mkdirSync(keep, { recursive: true });
-    for (const f of ['sim.js', 'sim_bg.wasm', 'package.json']) if (existsSync(join(wasm, f))) copyFileSync(join(wasm, f), join(keep, f));
-    ref.pins.push({ at: new Date().toISOString(), wasm: hash, saves: names, lines: ids, why: args.why });
-    write(reference, ref);
+    publish(root, wasm, hash, ref, [{ saves: names, lines: ids, why: args.why }]);
   }
   if (memo && !cached) write(memo, failures);
   const lines = names.reduce((sum, name) => sum + Object.keys(saves[name].lines ?? {}).length, 0);

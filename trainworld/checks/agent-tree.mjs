@@ -4,6 +4,7 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>"]
+//        [--pin "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
@@ -45,7 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
-import { saveLoadReason } from './held-saves.mjs';
+import { parseLines, preparePins, saveLoadReason } from './held-saves.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
@@ -666,13 +667,18 @@ function previewHeldSaves(dir) {
   if (reason) console.log(`would run the held-saves check: ${reason}`);
 }
 
-function heldSaves(dir, base) {
+function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
   const reason = saveLoadReason(dir, base);
+  if (!reason && pins.length) throw new Error('--pin needs a change that triggers the held-saves check');
   if (!reason) return '';
   tell(`${path.basename(dir)}: checking held saves (${reason})`);
   if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
   const root = path.join(dir, 'trainworld');
-  return runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs')], root]], dir, [], base)[0];
+  let publish;
+  const review = output => { publish = preparePins(dir, pins, args, output, requireLanding); };
+  const [result] = runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs')], root, review]], dir, [], base);
+  if (pins.length && !publish) throw new Error('No held route changes to pin. Drop --pin and --why.');
+  return { result, publish };
 }
 
 function quickChecks(dir, into = 'master', gate = null) {
@@ -693,7 +699,7 @@ function quickChecks(dir, into = 'master', gate = null) {
 
 function runSteps(steps, dir, tw, into) {
   const done = [];
-  for (const [label, cmd, args, cwd] of steps) {
+  for (const [label, cmd, args, cwd, review] of steps) {
     const t0 = Date.now();
     if (label === 'ruff') {
       const o = ruffOwn(dir, tw, path.join(maps, 'venv', 'Scripts', 'ruff.exe'), into);
@@ -715,6 +721,12 @@ function runSteps(steps, dir, tw, into) {
         all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
       }
       const out = all.slice(-40).join('\n');
+      if (!r.error && r.status === 1 && review) {
+        try { review(out); }
+        catch (e) { throw new Error(`the ${label} check failed:\n${out}\n${e.message}`); }
+        done.push(`${label} with approved routes ${secs} s`);
+        continue;
+      }
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
     done.push(`${label} ok ${secs} s`);
@@ -954,7 +966,7 @@ function stageLanding(dir) {
   return pre.tw;
 }
 
-function testBeforeLock(dir, files, skipChecks) {
+function testBeforeLock(dir, files, skipChecks, finish) {
   if (skipChecks || !touchesSim(files)) return;
   const name = path.basename(dir);
   tell(`${name}: rebasing onto master before landing.lock`);
@@ -965,8 +977,8 @@ function testBeforeLock(dir, files, skipChecks) {
   try {
     const [result] = runSteps([rustStep(path.join(dir, 'trainworld'))], dir, tw, base);
     tell(`${name}: ${result}`);
-    const held = heldSaves(dir, base);
-    if (held) tell(`${name}: ${held}`);
+    const held = heldSaves(dir, base, finish);
+    if (held) tell(`${name}: ${held.result}`);
   } catch (e) {
     gitLoud(dir, 'reset', '-q', base);
     fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again.`);
@@ -989,7 +1001,7 @@ export function trackRulesNotice(dir, base, tip) {
 }
 
 const LAND_ATTEMPTS = 4;
-function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mine = [], simOwed = false, gate = null } = {}) {
+function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mine = [], simOwed = false, gate = null, finish } = {}) {
   const treeName = path.basename(dir);
   // Recheck ownership, blockers and dirty work after the wait, even for a tree tested earlier.
   const tw = stageLanding(dir);
@@ -999,7 +1011,6 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
   // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
   // refuses, and the landing rebases onto the new master and goes again.
   let checks;
-  let landedTw = tw;
   for (let attempt = 1; ;) {
     const base = git(maps, 'rev-parse', 'master');
     tell(`${treeName}: landing.lock held, rebasing onto ${base.slice(0, 9)}`);
@@ -1014,14 +1025,14 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     const wasmNote = refreshWasm(dir, base, simOwed);
     say(`wasm before the checks: ${wasmNote}`);
     checks = 'quick checks skipped (--skip-checks)';
-    let wiki = { changed: [], note: '' };
+    let wiki = { changed: [], note: '' }, held;
     try {
       if (!skipChecks) {
         tell(`${treeName}: running landing checks${touchesSim(tw) ? ' (full Rust tests if sim/ has no matching pass)' : ''}`);
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
         checks = quickChecks(dir, base, gate);
-        const held = touchesSim(tw) && heldSaves(dir, base);
-        if (held) checks += ', ' + held;
+        held = touchesSim(tw) && heldSaves(dir, base, finish);
+        if (held) checks += ', ' + held.result;
       }
       wiki = rebuildWiki(dir, base, skipChecks);
     } catch (e) {
@@ -1036,8 +1047,9 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
     const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
     gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
-    landedTw = git(dir, 'diff', '--name-only', base, 'HEAD').split('\n').filter((f) => f.startsWith('trainworld/'));
+    const landedTw = git(dir, 'diff', '--name-only', base, 'HEAD').split('\n').filter((f) => f.startsWith('trainworld/'));
     { const busy = busyRefusal(treeName, liveTreeNames(STARTED)); if (busy) fail(`${treeName}: ${busy}; the commit waits on the branch, nothing of master was changed`); }
+    if (held?.publish) requireLanding();
     try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
       const now = git(maps, 'rev-parse', 'master');
       if (now !== base && attempt < LAND_ATTEMPTS) {
@@ -1062,11 +1074,9 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
         tell(`${treeName}: Count the rule rows and words in docs/track-rules.md manually before reporting to Anita. ${e.message.split('\n')[0]}`);
       }
     }
-    break;
+    say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
+    return { tw: landedTw, checks, simChanged: touchesSim(landedTw), publish: held?.publish };
   }
-  const simChanged = touchesSim(landedTw);
-  say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
-  return { tw: landedTw, checks, simChanged };
 }
 
 // T-4571, T-4881: a landing holds this file ({pid, since}) from before its final rebase until its commit is on master and its changelog
@@ -1141,6 +1151,10 @@ function takeLock(body, mine, waitMin, pollMs = 3000) {
   }
 }
 let holdingLanding = false, releaseHooked = false;
+function requireLanding() {
+  if (!holdingLanding || liveHolder()?.pid !== process.pid) throw new Error('Cannot pin held saves without owning landing.lock');
+}
+
 // Strict lock-order invariant (T-5375): never acquire landing.lock while holding a wasm-rebuild marker, and never wait
 // on wasm-rebuild while holding landing.lock. A multi-tree round that changes sim/ keeps landing.lock held through its
 // remaining trees and hands off to wasm-rebuild/<pid>.json via endLanding() right before releasing landing.lock.
@@ -1452,11 +1466,18 @@ function closeCheckArgs(s, t, tree) {
 function parseFinish(args) {
   const [name, ...rest] = args;
   const gate = {};   // GATE_FLAGS' options
-  const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [], gate, closeCheck: {} };
+  const o = { name, args, pins: [], keep: false, dry: false, coauthor: [], left: [], words: [], gate, closeCheck: {} };
   const bad = (m) => { console.error(m); process.exit(2); };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--keep-tree') o.keep = true;
+    else if (a === '--pin') {
+      const why = rest[i + 3]?.trim();
+      if (rest[i + 2] !== '--why' || !why || why.startsWith('--')) bad('--pin "<held.save>:<ids>" needs --why "<decision and reason>"');
+      try { o.pins.push({ ...parseLines(rest[i + 1]), why }); }
+      catch (e) { bad('--pin: ' + e.message); }
+      i += 3;
+    }
     else if (a === '--skip-checks') o.skipChecks = true;
     else if (a === '--dry-run') o.dry = true;
     else if (a === '--into') bad('--into is gone: long-lived branches are retired (DECISIONS 2026-11-29); every tree lands on master');
@@ -1484,6 +1505,7 @@ function parseFinish(args) {
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
   }
+  if (o.pins.length && o.skipChecks) bad('--pin requires checks');
   const problem = gateProblem(gate);
   if (problem) bad(`finish ${name}: ${problem}`);
   const { dir } = treeOf(name);
@@ -1535,6 +1557,7 @@ function finishRound(specs) {
     const p = inProgress(s.dir);
     if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); }
     s.sim = touchesSim(treeFiles(s.dir));
+    if (s.pins.length && !s.sim) { console.error('--pin requires a sim change'); process.exit(2); }
     s.state = { moved: [], landed: false, removed: false, doneTasks: [], leftDone: [] };
   }
   const order = [...specs.filter((s) => !s.sim), ...specs.filter((s) => s.sim)];
@@ -1580,7 +1603,7 @@ function finishRound(specs) {
           return;
         }
         s.mainWasm = wantsMainWasm(pre.tw, s.skipChecks);
-        testBeforeLock(s.dir, pre.tw, s.skipChecks);
+        testBeforeLock(s.dir, pre.tw, s.skipChecks, s);
       } catch (e) { failAt(s, step, e); return { stop: true }; }
     },
     onTree: (s, { simOwed, acquireLanding }) => {
@@ -1588,10 +1611,14 @@ function finishRound(specs) {
       let simChanged = false;
       try {
         acquireLanding(s.mainWasm, s.name);
-        const res = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, mine: names, simOwed, gate: s.gate });
+        const res = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, mine: names, simOwed, gate: s.gate, finish: s });
         simChanged = res.simChanged;
         const { tw, checks } = res;
         s.state.landed = true;
+        if (res.publish) {
+          res.publish();
+          tell(`${s.name}: pinned approved held routes on master`);
+        }
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {
           const commit = git(maps, 'rev-parse', '--short', 'master');

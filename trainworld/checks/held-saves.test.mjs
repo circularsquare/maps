@@ -2,7 +2,75 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { acceptedRoutes, loadSaveLayout, saveLoadReason } from './held-saves.mjs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { acceptedRoutes, approveFailures, checkPinSource, loadSaveLayout, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+
+test('standalone pins reject tree WASM and allow main and archived builds', t => {
+  const root = mkdtempSync(join(tmpdir(), 'held-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  function build(path) {
+    const dir = join(root, path);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'sim_bg.wasm'), '');
+    return dir;
+  }
+  assert.throws(() => checkPinSource(build('.tw-trees/t6544/trainworld/app/src/wasm/track')), /finish .*--pin/);
+  checkPinSource(build('trainworld/app/src/wasm/track'));
+  const archive = build('artifacts/trainworld/held-saves/wasm-old');
+  const link = join(root, '.tw-trees/t6544/archive');
+  symlinkSync(archive, link, 'junction');
+  try { checkPinSource(link); } finally { unlinkSync(link); }
+});
+
+test('preparing a pin leaves the reference alone until publication under the lock', t => {
+  const root = mkdtempSync(join(tmpdir(), 'held-'));
+  const previous = process.env.TW_TEST_ROOT;
+  process.env.TW_TEST_ROOT = root;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TW_TEST_ROOT;
+    else process.env.TW_TEST_ROOT = previous;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const held = join(root, 'artifacts/trainworld/held-saves'), tree = join(root, '.tw-trees/t6544');
+  const check = join(tree, 'trainworld/checks/held-saves.mjs'), wasm = join(tree, 'trainworld/app/src/wasm/track');
+  for (const path of [join(held, 'verdicts'), join(tree, 'trainworld/checks'), wasm]) mkdirSync(path, { recursive: true });
+  writeFileSync(check, '');
+  writeFileSync(join(wasm, 'sim_bg.wasm'), 'build');
+  const save = 'Korea.save', file = join(held, 'reference.json');
+  const bytes = JSON.stringify({ pins: [], saves: { [save]: { lines: { 93: { stops: 3 } } } } });
+  writeFileSync(file, bytes);
+  const memo = verdict(held, createHash('sha1').update('build').digest('hex'), bytes, check);
+  writeFileSync(memo, JSON.stringify([{ save, id: '93', route: { stops: 3, length: 700, runs: [[], []] } }]));
+  let locked = false;
+  const pin = { ...parseLines(save + ':93'), why: 'approved reroute' };
+  const publish = preparePins(tree, [pin], ['t6544'], memo, () => assert.ok(locked, 'no lock'));
+  assert.throws(publish, /no lock/);
+  assert.equal(readFileSync(file, 'utf8'), bytes);
+  locked = true;
+  publish();
+  const ref = JSON.parse(readFileSync(file));
+  assert.equal(ref.saves[save].lines[93].length, 700);
+  assert.equal(ref.pins[0].why, pin.why);
+});
+
+test('finish needs every affected save approved and cannot approve a load or stop failure', () => {
+  const save = 'Korea.save', route = { stops: 3, length: 700, runs: [[], []] };
+  const saves = { [save]: { lines: { 93: { stops: 3 } } }, 'B.save': { lines: { 1: { stops: 3 } } } };
+  const failures = [{ save, id: '93', route }, { save: 'B.save', id: '1', route }];
+  const args = ['t6544', "Anita's change", '--no-task'];
+  const pins = [parseLines('Korea.save:93'), parseLines('B.save:1')];
+  const review = (approved, extra = []) => approveFailures(structuredClone(saves), [...failures, ...extra], approved, args);
+  assert.throws(() => review([]), /finish t6544 'Anita''s change' --no-task --pin 'Korea.save:93' --why .*--pin 'B.save:1'/);
+  assert.throws(() => review(pins.slice(0, 1)), /--pin 'B.save:1'/);
+  assert.throws(() => review(pins, [{ save: 'C.save' }]), /unchanged stop counts/);
+  assert.throws(() => review(pins, [{ save, id: '94' }]), /unchanged stop counts/);
+  approveFailures(saves, failures, pins, args);
+  assert.equal(saves[save].lines[93].length, 700);
+  assert.equal(saves['B.save'].lines[1].length, 700);
+});
 
 test('a route approval keeps the other lines and cannot approve changed stops or stopped lines', () => {
   const original = { name: 'A', stops: 3, length: 500, runs: [[[0, 0]], []] };
