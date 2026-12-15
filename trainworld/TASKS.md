@@ -116,8 +116,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her OK 12-06 for one last run (17th): edit_bench on her Asia save and NYC, Traffic view off and on; then close. File a new task only if Traffic-on edits or undo on Asia are clearly slower (notes/T-4153-ceiling.md, split). Waits for the rebuild queue to free cores. Launch with --anita-ok 'yeah fine for one more run'.
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
-- T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms (taking, 2026-12-15, agent b4442)
-  - Context: Stage 6 + Priority 1 pure-TS incremental touchedRows flags and begin reuse landed (stateRowsParts.test + incremental-state-rows 10/10 PASS; Claude Sonnet audit PASS). Left: 1 perf_bench NYC + Asia edit_bench clickrun timing once rebuildq clears.
+- T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
+  - Context: Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
