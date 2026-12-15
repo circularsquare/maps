@@ -44,6 +44,10 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    parked kee (pop_vs_plan 1.57, top_cell_jobs_vs_size 616) and mle (pop_vs_plan 1.52), both census-right island zones: stopped at
    @groups 08:44, relaxed (t2106-kee-relax1/2, t2106-mle-relax), t2106-id-east re-gates on its packs (no --rebuild). When it passes,
    close T-2106 and T-3434. Then the `--merged-solve` one-row rebuilds (Bolivia first).
+   Her 12-15 ~09:30: "the northern europe numbers are a bit small yeah" (SE NO FI EE, all at the 10 km default reach; board ratio
+   0.41-0.58 of Europe's 1.9 floor): offered raising their reach and re-solving. Mongolia's pre-T4703 deleted on her yes (2.1 GB);
+   "Eastern Indonesia and Timor-Leste" OK. Densest-cell jobs limit raised to 80,000 on her word (718063a74). Java's 20-36% rise in
+   trips to other zones is NOT explained yet: Indonesia still has the cut (no commute_reach_km), so it isn't the no-cut change.
 2. **T-6629** (filed by orchestrator 8, mine, P2): a run whose row parks leaves that row's group unsolved. World-run tooling: Astra
    (codex_agent.py) after a plan, per docs/orchestrator.md. Until it lands, stop such runs with world-tools/stop_at_groups.ps1.
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
