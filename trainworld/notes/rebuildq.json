@@ -2,6 +2,36 @@
   "world_cores": 6,
   "jobs": [
     {
+      "id": "t6263-id-nocut",
+      "task": "T-6263",
+      "what": "Indonesia re-solved with no cut (commute reach 10 km, her 12-15 'no cut 10km is default', 'we can redo indonesia'): every Indonesian group's joint solve again (join --reseam, --merged-solve, no rebuild), then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--countries",
+        "ID",
+        "--merged-solve",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [],
+      "est_min": 90,
+      "note": "borders.json commute_reach_km ID 10 (added 12-15). Show her the three fit numbers before and after (percent), and Java's seamless-line zones."
+    },
+    {
       "id": "eu-chlu",
       "task": "T-6263",
       "kind": "rebuild",
