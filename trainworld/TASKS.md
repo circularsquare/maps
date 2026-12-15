@@ -267,6 +267,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6553 [P1] {L:small-fixes} Buttons add a waypoint or station after a waypoint
   - Context: Her 12-14: 'we should be able to add a waypoint after a waypoint. or a station after a waypoint. we should just add those buttons.' About 40 min, Astra.
   - Goal: A waypoint's row in a line's stop list has the same add buttons as a station's row
+- T-6582 [P1] {L:small-fixes} Map unit tests fail on a startup order fault (taking, 2026-12-14, agent t6582)
+  - Context: On master (12-14 20:05), app/src/map/crossoverPick.test.ts fails at module load: ReferenceError 'Cannot access blueprintGroundListeners before initialization' (workers/clockClient.ts, onBlueprintGround, called from game/quotes.ts at import). Likely from T-6540's clockClient changes (25388a3d9) or ff41283c9. The game itself loaded in T-6540's browser checks. About 20 min.
+  - Goal: No module reads clockClient state before it is set up, whatever the import order; crossoverPick and the other map unit tests pass on master.
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -595,7 +598,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path (taking, 2026-12-14, agent t6201)
   - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
@@ -750,10 +753,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, with her Berlin save: 'it made a diagonal fake crossover that i cant select!', then a line 'gets forced along these fake crossovers'. Track drawn on from a loose end stores no joins; the game guesses again at each edit. About 60 min.
   - Goal: Deleting or adding tracks changes no join of a track that stays, so lines run straight on through her Berlin spot
   - Other: notes/fake-crossover-2026-12-14.md, landing 1
-- T-6554 [P1] {L:track-simplify} {after:T-6551} Adding or deleting a track moves no placed track (taking, 2026-12-14, agent t6554)
-  - Context: Her 12-14 at Berlin Central: 'these really weird track shifts make the game pretty unplayable.' Adding a first-row track at side platform stations moved old tracks 3-6 m in 10 of 10 tries, and a save keeps it: the station's curve is worked out again. About 60 min.
-  - Goal: Adding or deleting a track in the platforms view changes only that track, at any station
-  - Other: notes/berlin-add-platform-2026-12-14.md
 - T-6576 [P2] {L:track-simplify} {after:T-6518} New track starts on the rail as drawn
   - Context: New track by a station is first laid as if the station's curve weren't there, then the curve is copied onto it. When that copy can't decide, the edit is refused ('Track can't join both tracks...') or the new end lands metres off the rail. Her 12-14: each track stores its own shape.
   - Goal: New track always starts exactly on the rail it joins, near stations too, and that refusal is gone. A double drawn off a station still runs straight on.
@@ -1007,10 +1006,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A timetable test allows 5 s of real time and took 6.8 s on a full machine, which refused T-6512's landing on 12-14 after 31 minutes of tests. It should count steps of work, as should any other test with a fixed time limit. About 20 min, Neon.
   - Goal: A landing's tests give the same answer on a full machine as on a quiet one
   - Other: test a_rare_local_behind_a_frequent_express_settles
-- T-6573 [P1] {L:checks} {after:T-6519 and T-6554} One table of track edits runs at every track landing
+- T-6573 [P1] {L:checks} {after:T-6519} One table of track edits runs at every track landing
   - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
   - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age; a landing that removes a refusal adds the layout it allowed
   - Other: cases: notes/berlin-add-platform-2026-12-14.md; why refusals and bugs trade places: notes/refusals-2026-12-14.md; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6573
+- T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
+  - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
+  - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
