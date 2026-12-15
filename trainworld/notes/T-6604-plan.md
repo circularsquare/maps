@@ -2,6 +2,12 @@
 
 Diagnosis: artifacts/trainworld/review/T-6604-paths-2026-12-14.md and the plan check notes/T-6604-check.md (read both).
 
+## Mid-build calls (orchestrator; earlier ones: the run folder's messages.jsonl)
+
+- 01:50, orchestrator 1: no new mend stage for lines settling breaks (a third repair step). Either settle_old_joins keeps
+  every join a loaded line's route passes through (one condition, no new pass), or day 324's lines 0, 1 and 132 shift and
+  are listed in notes/T-6604.md (line, fan, before/after length, why the model refuses it). The latter if the former isn't small.
+
 ## Plan check findings (first check, FAIL)
 
 - Nothing on the load path deletes a crossover. The "missing" crossovers (game-day-212 e135, Polska beside e981, 20 on
