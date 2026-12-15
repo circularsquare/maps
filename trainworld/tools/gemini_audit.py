@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
 import worker_allowlist  # noqa: E402
+import worker_models  # noqa: E402
 
 MAPS = HERE.parent.parent
 LOGS = MAPS / "artifacts" / "trainworld" / "gemini" / "logs"
@@ -75,7 +76,7 @@ def main():
     ap.add_argument("--out", help="Write the answer to this file and print a short status line")
     ap.add_argument("--resume", help="Continue a previous agy conversation ID")
     ap.add_argument("--effort", default="medium", choices=("low", "medium", "high", "xhigh", "max"))
-    ap.add_argument("--model", default="gemini-4-neon-medium", help="agy model (default Gemini 4 Neon medium, her 11-24)")
+    ap.add_argument("--model", default="neon", type=worker_models.cli_model, help="agy model (default Neon)")
     ap.add_argument("--timeout", default="30m", type=minutes, help="whole run, e.g. 30m (default)")
     ap.add_argument("--cwd", help="Working directory (defaults to current directory)")
     ap.add_argument("--no-tools", action="store_true", help="Blind review: no file or shell tools (sees only the prompt/brief)")

@@ -31,9 +31,10 @@ import gemini_audit  # noqa: E402
 import run_history  # noqa: E402
 import twpaths  # noqa: E402
 import worker_messages  # noqa: E402
+import worker_models  # noqa: E402
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-DEFAULT_MODEL = "gpt-6.3-astra"
+DEFAULT_MODEL = worker_models.cli_model("astra")
 REVIEWER = (
     "You are a careful reviewer reading Anita's maps repository for the trainworld orchestrator. "
     "Read files and search with shell commands, change nothing, cite exact file paths and line numbers, "
@@ -390,7 +391,7 @@ def main(argv=None):
     ap.add_argument("--brief", help="Path to a markdown/text brief file")
     ap.add_argument("--out", help="Write the answer to this file and print a short status line")
     ap.add_argument("--resume", help="Continue a previous Codex thread ID")
-    ap.add_argument("--model", default=DEFAULT_MODEL, help=f"Codex model (default {DEFAULT_MODEL})")
+    ap.add_argument("--model", default=DEFAULT_MODEL, type=worker_models.cli_model, help=f"Codex model (default {DEFAULT_MODEL})")
     ap.add_argument("--effort", default="medium", choices=("low", "medium", "high"))
     ap.add_argument("--timeout", default="30m", type=gemini_audit.minutes, help="whole run, e.g. 30m (default)")
     ap.add_argument("--cwd", help="Working directory (defaults to current directory)")

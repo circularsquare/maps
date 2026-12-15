@@ -355,6 +355,14 @@ class SayAndListTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 gemini_agent.parse_agent_cli("", "opus")
 
+    def test_direct_worker_model_names(self):
+        for cmd in ("start", "run"):
+            for name, expected in (("astra", "gpt-6.3-astra"), ("carbon", "gemini-4-carbon-medium"),
+                                   ("fable", "claude-fable-5-2"), ("gemini-4-carbon-high", "gemini-4-carbon-high")):
+                argv = ["worker", cmd, "w1", "--brief", __file__, "--model", name]
+                with self.subTest(cmd=cmd, model=name), mock.patch.object(sys, "argv", argv):
+                    self.assertEqual(gemini_agent.parse_agent_cli("", expected).model, expected)
+
     def test_parse_agent_cli_defaults_game_by_brief_kind(self):
         with tempfile.TemporaryDirectory() as td:
             ui = Path(td) / "ui.md"

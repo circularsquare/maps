@@ -32,6 +32,7 @@ sys.path.insert(0, str(MAPS))
 sys.path.insert(0, str(HERE))
 import claude2  # noqa: E402
 import gemini_audit  # noqa: E402
+import worker_models  # noqa: E402
 
 LOGS = MAPS / "artifacts" / "trainworld" / "claude-reviews"
 TREES = MAPS / ".tw-trees"
@@ -307,7 +308,7 @@ def main() -> int:
     ap.add_argument("--tree", help="Worktree name under .tw-trees/ to snapshot `git diff HEAD` from")
     ap.add_argument("--out", help="Write the review text to this file and print a short status summary")
     ap.add_argument("--resume", help="Continue a previous Claude session ID")
-    ap.add_argument("--model", default="opus", help="Claude model alias or name (default: opus)")
+    ap.add_argument("--model", default="opus", type=worker_models.cli_model, help="Claude model alias or name (default: opus)")
     ap.add_argument("--effort", choices=("low", "medium", "high", "max"), help="Optional Claude effort level")
     ap.add_argument("--account", type=int, choices=(1, 2), default=1, help="Claude login account (1: ~/.claude, 2: ~/.claude-2)")
     ap.add_argument("--timeout", default="20m", type=parse_duration_seconds, help="Run timeout, e.g. 20m (default)")

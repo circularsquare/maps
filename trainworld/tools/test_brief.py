@@ -81,6 +81,25 @@ class FiledUnderTheId(unittest.TestCase):
         self.assertIn("--files '<files>' --trivial \"<why>\"", launch)
         self.assertIn('no plan with a "Production files" heading', notes[0])
 
+    def test_model_names_on_board_and_worker(self):
+        for name, tool, expected in (
+            ("astra", "codex_agent.py start", "gpt-6.3-astra"),
+            ("neon", "gemini_agent.py start", "gemini-4-neon-medium"),
+            ("carbon", "gemini_agent.py start", "gemini-4-carbon-medium"),
+            ("hydrogen", "gemini_agent.py start", "gemini-4-hydrogen-medium"),
+            ("gemini-4-carbon-high", "gemini_agent.py start", "gemini-4-carbon-high"),
+            ("opus", "builder.py new", "opus"),
+            ("sonnet", "builder.py new", "sonnet"),
+            ("fable", "builder.py new", "fable"),
+            ("claude-fable-5-2", "builder.py new", "fable"),
+        ):
+            with self.subTest(name=name):
+                a = argparse.Namespace(task="T-100", tree="t100", model=name, out=None)
+                launch, start, _ = brief.launch_lines(str(self.root), a)
+                self.assertIn(f"--model {expected} ", launch)
+                self.assertIn(f"{tool} t100 ", start)
+                self.assertTrue(start.endswith(f"--model {expected}"), start)
+
     def test_vite_line_only_for_claude_builders(self):
         for model, expect in (("opus", True), ("sonnet", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
             a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100", port=6100, ids="none",

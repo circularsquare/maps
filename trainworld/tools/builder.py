@@ -45,6 +45,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import twpaths  # noqa: E402   (the heavier modules load only for a builder's call)
 import worker_clock  # noqa: E402
+import worker_models  # noqa: E402
 
 AGENT_TYPE = "tw-builder"
 RUN_LINE = re.compile(r"^Builder run: ([\w.-]+)[ \t]*$", re.M)
@@ -54,7 +55,7 @@ EDITS = ("Edit", "Write", "MultiEdit")
 QUIET_TOOLS = ("TodoWrite", "ToolSearch", "SendMessage", "TaskOutput", "BashOutput", "KillShell", "KillBash", "TaskStop")
 LOG = "guard.log"
 CLAIM = "agent.txt"
-MODELS = ("opus", "sonnet", "fable")   # the Agent tool's names
+MODELS = tuple(worker_models.MODELS["claude"])
 GAME = ("- No game is open for you. To play, start one yourself: node trainworld/checks/play.mjs start <city|file.save> "
         "--port <your Vite port> (it keeps running between your calls), and play.mjs stop it before you report.")
 
@@ -561,7 +562,7 @@ def main():
     n.add_argument("--task")
     n.add_argument("--tree")
     n.add_argument("--new-tree", action="store_true")
-    n.add_argument("--model", default="opus", choices=MODELS)
+    n.add_argument("--model", default="opus", type=worker_models.worker_model, choices=MODELS)
     n.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN)
     sub.add_parser("hook")
     r = sub.add_parser("run")

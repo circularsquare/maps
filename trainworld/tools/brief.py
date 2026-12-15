@@ -22,9 +22,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import builder  # noqa: E402
 import goals  # noqa: E402
 import twpaths  # noqa: E402
+import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from tasks import AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
@@ -421,7 +421,7 @@ def build(a, root):
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
-    own_vite = kind != "Translate" and a.model in builder.MODELS
+    own_vite = kind != "Translate" and worker_models.is_builder(a.model)
     vite_line = f" Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}." if own_vite else ""
     if kind != "Translate":
         L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder.{vite_line}")
@@ -468,12 +468,14 @@ def launch_lines(live, a):
     plans = plan_files(Root(live), a.task, task_block(live, a.task))
     files, notes = production_files(live, a.task, plans)
     listed = "<files>" if files is None else ",".join(files)
-    launch = (f"{py}tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
+    model = worker_models.worker_model(a.model)
+    launch = (f"{py}tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {model}"
               + (f" --files '{listed}'" if listed else "") + ("" if plans else ' --trivial "<why>"'))
-    tool = "builder.py new" if a.model in builder.MODELS else "gemini_agent.py start" if a.model.startswith("gemini") else "codex_agent.py start"
+    tool = ("builder.py new" if worker_models.is_builder(model) else
+            "gemini_agent.py start" if model.startswith("gemini") else "codex_agent.py start")
     new_tree = "" if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(live)), ".tw-trees", a.tree)) else " --new-tree"
     path = f'"{os.path.abspath(a.out)}"' if a.out else '"<brief file>"'
-    start = f"{py}{tool} {a.tree} --brief {path} --task {a.task} --tree {a.tree}{new_tree} --model {a.model}"
+    start = f"{py}{tool} {a.tree} --brief {path} --task {a.task} --tree {a.tree}{new_tree} --model {model}"
     return launch, start, notes
 
 

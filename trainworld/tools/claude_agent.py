@@ -1,7 +1,7 @@
 """Run a Claude Code (Opus/Sonnet) dev agent on a brief in its own worktree, mirroring gemini_agent.py (T-5236).
 
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py run <name> --brief <file> [--task T-1234]
-        [--tree <tree>] [--new-tree] [--model opus|sonnet] [--account 1|2] [--effort low|medium|high]
+        [--tree <tree>] [--new-tree] [--model opus|sonnet|fable] [--account 1|2] [--effort low|medium|high]
         [--game <city|file.save>] [--timeout MIN] [--dry-run]
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py start <name> --brief <file> ...
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py resume <name> [--note "what changed"] [--timeout MIN]
@@ -55,6 +55,7 @@ import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
 import worker_messages  # noqa: E402
+import worker_models  # noqa: E402
 
 
 def trees_dir():
@@ -628,7 +629,7 @@ def _add_claude_args(s):
 
 def main():
     a = gemini_agent.parse_agent_cli(
-        __doc__, default_model="opus", model_choices=("opus", "sonnet", "claude-fable-5-2"), add_extra=_add_claude_args,
+        __doc__, default_model="opus", model_choices=worker_models.MODELS["claude"].values(), add_extra=_add_claude_args,
         say=True,
     )
     if a.cmd in ("start", "run"):

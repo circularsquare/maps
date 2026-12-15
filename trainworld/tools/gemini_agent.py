@@ -1,7 +1,7 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--timeout MIN] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
+        [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py say <name> "message"   (also answers a waiting question)
@@ -100,6 +100,7 @@ import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
 import worker_messages  # noqa: E402
+import worker_models  # noqa: E402
 from worker_messages import (  # noqa: E402
     INTERRUPTED, MESSAGE_PROMPT, _waiting_question, deliver, load_json, now, pump_question, runs_in,
     save_json, task_pool, unread,
@@ -1032,8 +1033,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--tree")
         s.add_argument("--new-tree", action="store_true")
         s.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN, help="minutes")
-        mk = {"choices": model_choices} if model_choices else {}
-        s.add_argument("--model", default=default_model, **mk)
+        s.add_argument("--model", default=default_model, type=worker_models.cli_model, choices=model_choices)
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
                        help="reasoning effort (omitted unless passed)")
         s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
@@ -1083,7 +1083,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
 def main():
     a = parse_agent_cli(
         __doc__,
-        default_model="gemini-4-neon-medium",
+        default_model="neon",
         add_extra=lambda s: s.add_argument("--trial", action="store_true", help="a test run: not counted as a round"),
         say=True,
     )

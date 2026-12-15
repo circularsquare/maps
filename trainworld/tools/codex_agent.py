@@ -1,7 +1,7 @@
 """Run a GPT-6.3 Astra (Codex CLI) dev agent on a brief in its own worktree, mirroring claude_agent.py (T-6231).
 
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py run <name> --brief <file> [--task T-1234]
-        [--tree <tree>] [--new-tree] [--model gpt-6.3-astra] [--effort low|medium|high]
+        [--tree <tree>] [--new-tree] [--model astra] [--effort low|medium|high]
         [--game <city|file.save>] [--timeout MIN] [--dry-run]
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py start <name> --brief <file> ...
     venv\\Scripts\\python.exe trainworld/tools/codex_agent.py resume <name> [--note "what changed"] [--timeout MIN]
