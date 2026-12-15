@@ -1,5 +1,10 @@
 # T-6672 plan: the Passing tracks button is the station's Add a track
 
+Call (orchestrator 13, 12-15, from her 13:48 call and goals Track 4 and 9): T-6579 as it lands no longer refuses a passing
+track at an incompatible joint (track count, kind or ways); it stops before the joint, as before a branch or crossover. Where
+this plan says such a joint "is still refused", read "stops there"; the build follows T-6579 as landed. The label (old L3) is
+dropped: her 12-13 answer needs end stations marked, which the count already does.
+
 Written 12-15 against master 0458c96fa, on top of T-6579 (tree t6579, merge base 69d1ab497, not landed; read from its
 diff). Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 Her 12-15: keep the button, "close to a thin wrapper over just adding tracks more generally". Fable's review:
@@ -17,8 +22,10 @@ artifacts/trainworld/scratch/orchestrator/passing-tracks-question/answer.md.
   platform on each new track and moves unpicked stopping lines out (`outer_plat_ops`, unchanged).
 - **Invariant (I):** at a station, the tracks the button lays are exactly what the station's Add a track lays on the
   `passing_sides` sides. passing.rs holds no code that places or shapes track, except the frozen old-save stretch.
-- **"Already has passing tracks"** (L3) reads the timetable's own check (`side_meet`, compile.rs), so "a stopped train
-  can be passed here" has one definition.
+- **"Already has passing tracks"** stays R82's count (`station_passing_state`, `fed_by`). The L3 idea of reading the
+  timetable's `side_meet` is dropped after Neon's check: it can't mark a one-way double end station fed by single track
+  (t6424), which her 12-13 answer keeps ("of course it should show the station as having passing tracks so it stops
+  adding more", a-2026-12-13-56/60). It would need an end-station branch beside it; the count already covers both.
 
 Why nothing simpler:
 - Dropping the button: her call keeps it.
@@ -30,18 +37,15 @@ Why nothing simpler:
   their partner link, which return routes read (`partner_entry`, perdir.rs:608). So one call lays a list of sides.
 
 ## Rows, code, honestly
-- **Track rules rows removed: 0.** R97 (added by T-6579) and R82 are rewritten as Add a track's and the timetable's,
-  not removed: a station stretch and an "already has" check stay. R8 drops "which passing tracks inherit" (shortened,
-  which goal 8 still counts). The gain is code: about 150-200 lines out, about 450 moved from passing.rs to addtrack.rs,
+- **Track rules rows removed: 0.** R97 (added by T-6579) is rewritten as Add a track's, not removed; R82 is unchanged.
+  R8 drops "which passing tracks inherit" (shortened,
+  which goal 8 still counts). The gain is code: about 100-150 lines out, about 450 moved from passing.rs to addtrack.rs,
   and the next track rule lands once.
 
-## Three landings, in this order
+## Two landings, in this order
 1. **T-6672 "Add a track and passing tracks lay track with one function"**, after T-6579 lands. About 120 min, Astra.
 2. **L2 (new task) "The Passing tracks button runs the station's Add a track"** {after:T-6672}. About 90 min, Astra.
    Closes T-6672's goal.
-3. **L3 (new task) "Passing tracks show as there wherever a stopped train can be passed"** {after:L2}. About 60-90 min,
-   Astra. Judge after L2: Fable called it on the edge (it rewords R82, deletes `fed_by`, ends the count's fix history:
-   T-6418, T-6424, 0.5.0.2).
 
 ## L1 changes (T-6672)
 - **addtrack.rs (new):**
@@ -50,20 +54,25 @@ Why nothing simpler:
   - `Network::add_tracks_on(run, nodes, news, ends, laying, planned, check_tight)`: the per-piece body of `segment_ops`
     and `widen_piece` for several new tracks at once. First unused keys in `news` order; left at slot 0, right appended;
     two new tracks of opposite ways are partners (as `passing_tracks` sets); `ends` at the run's ends, Auto between;
-    `beside_in`; strip carry; `tight_for` unless `check_tight` is false. Returns per piece the EdgeData, the new
-    keys and slots, and the strip flags.
+    `beside_in`; strip carry; `tight_for` unless `check_tight` is false. Each piece comes with the span `(a, b)` the
+    tracks take: the whole piece for the bar and for cut parts, the cut window on the uncut piece for a quote.
+    `tight_for` checks only corners inside that span, so the quote and the edit refuse the same stations (a tight curve
+    outside the cut window refuses neither). Returns per piece the EdgeData, the new keys and slots, and the strip flags.
   - `Network::tight_for` (from `TrackApi::tight_for`, reading `edge_data` with `thru` as `TrackApi::editable` does),
     `kind_min_radius`, `Network::segment_step(node, from)` and `Network::track_segment(edge)` (from crossings.rs).
 - **wasm/crossings.rs:** `segment_ops` keeps the single-made-double ways, `hold` and `clear_end` (single track only,
   which a station never takes) and calls `add_tracks_on`. `drawn_added_track` (R70) calls it with `Join::Link`.
   `widen_piece`, `tight_for`, `kind_min_radius`, `track_segment` move out; `segments_of` calls `net.track_segment`.
 - **passing.rs:** `passing_parts` calls `add_tracks_on` (`Laying::Station(n)`, ends Auto, `check_tight = !free`).
-  `passing_parting`, `passing_joint` and `passing_quote` read the new tracks from it, dry. Delete `passing_tracks`.
+  `passing_parting` and `passing_joint` read the new tracks' layout from it, dry, with `check_tight = false` (they
+  read layout only, and old saves go through them). `passing_quote` calls it with each window's span and
+  `check_tight = true`. Delete `passing_tracks`.
 - **net/beside.rs:** `beside(e, old, tracks, laying)` and `carry_platform_strip(items, laying)`; delete `beside_faced`
   and `carry_platform_strip_all`. wasm/rebuild.rs:811 and :1081 pass `Laying::Segment` (no change there).
 - **New test** `t6672_passing_refused_where_add_a_track_is_tight` (wasm/addtrack_tests.rs): on the curve of
   `t5240_add_track_beside_station_clears_platform_without_shifting`, Add a track on the inside is refused "Tight", and a
-  station on that piece then has `passing_cost` NaN and `add_passing_tracks` refused with `AddTrack` "Tight".
+  station on that piece then has `passing_cost` NaN and `add_passing_tracks` refused with `AddTrack` "Tight". Second
+  case: the same curve outside the station's cut window, where the quote is finite and the button lays.
 - **Docs:** code columns of R8, R70, R89, R90, R97 in docs/track-rules.md; R8's clause. docs/code-map.md: addtrack.rs.
 - **Stop rule:** held-saves.mjs passes against its pins with no re-pin. If a held save moves, stop and report the
   station and which field of the laid tracks differs from master's, in the same run.
@@ -71,7 +80,8 @@ Why nothing simpler:
 ## L2 changes
 - **addtrack.rs:**
   - `Network::station_reach(n)`: T-6579's `passing_reach` with the spread lookup it moved in.
-  - `Network::station_segment(n, reach)`: from each platform end, `segment_step` for the reach. One walk for anchored
+  - `Network::station_segment(n, reach)`: from each platform end, `segment_step` for the reach, crossing a joint only
+    where `passing_joint` also holds (the new tracks keep their sides and ways across it). One walk for anchored
     and node stations, replacing `passing_stretch` and the node branch of `station_passing_windows`. Past a joint, an
     obstacle shortens (T-6579's `crowded`, `split_plan` checks and whole-metre search); the fan trim of `passing_windows`.
   - `TrackWorld::station_add_ops(n, news, windows, free)`: `passing_ops`' cut and undo, `add_tracks_on`, and the end
@@ -85,27 +95,19 @@ Why nothing simpler:
   `passing_quote` calls `station_add_quote`; `outer_plat_ops`, `lay_old_passing`, `passing_batch`, `lay_one_passing`,
   `rail_lines_at` unchanged. New `legacy_windows`: T-6579's `legacy` branches verbatim, with the `passing_joint`, `fits`
   and zero-clearance `crowded` they need.
-- **Where L2 can differ from T-6579:** T-6579 crosses only `passing_joint` nodes; `segment_step` crosses any plain joint
-  into the same count and kind. They differ only where the tracks' ways swap sides at such a joint; there the station
-  track carries its way on, as Add a track's does.
+- **Same joints as T-6579:** the walk stops wherever T-6579's does. `segment_step` alone would cross a plain joint of
+  equal count and kind with uneven ways (A A B into A A A), which Add a track's bar does cross, but there the B side's
+  track would have no B track to run beside, so the station walk keeps `passing_joint` and the button stays refused
+  (`joint_station_with_uneven_layouts_refused_passing_tracks`, overtake/tests.rs:500, keeps its expectation). The
+  station walk differs from the bar's only by this check and the reach.
 - **Docs:** R97 becomes Add a track's: "Add a track at a station lays it along the platform and on to R74's reach,
-  stopping before a branch, crossover, track end, change of count or kind, another station's platform or a slope." R74's
+  stopping before a branch, crossover, track end, change of count, kind or the tracks' ways, another station's platform
+  or a slope." R74's
   code column. docs/track-and-service.md's passing paragraph and the Add a track paragraph (:547) say the button is the
   station's Add a track on each way's side. Wiki unchanged (no rule a player reads changes).
 - **Stop rule:** the t6579 tests, `t6551_add_passing_tracks_still_joins_line_at_both_ends`,
-  `t6554_passing_tracks_keep_old_rails_and_quote_equals_charge` and held-saves.mjs pass unchanged.
-
-## L3 changes
-- **compile.rs `station_passing_state`:** for each way run on the station's platform tracks, two tracks running that way
-  part (`side_meet`) on every side where track carries on out of the station. 2 counting built track only, 1 counting
-  planned, else 0. Delete `fed_by`. Readers unchanged (table below).
-- **New test** `t6672_tracks_that_part_count_as_passing_tracks` (wasm/tests/reach_tests.rs): a 4-track station on a
-  4-track line with crossovers each side within `PASS_REACH`, laid the player's way. Today it counts as none (fed 4 =
-  own 4); after, state 2 and the button refused. Copy the scene shape from `t6418_end_station_passing_tracks_count_once`.
-- **Docs:** R82 rewritten: "A station has passing tracks, and takes no more, where on each way run at it two tracks part
-  on every side where track carries on." wiki/read/station-upgrades.md is fine as it stands.
-- **Stop rule:** t6418 and t6424 keep their expected results; the overtake tests pass. If either reach test would need
-  its expectation changed, stop and ask (CLAUDE.md "A failing test").
+  `t6554_passing_tracks_keep_old_rails_and_quote_equals_charge`, `joint_station_with_uneven_layouts_refused_passing_tracks`
+  and held-saves.mjs pass unchanged.
 
 ## Readers (master, from a search)
 - `passing_tracks` (owner passing.rs, deleted L1): passing.rs:34 (`passing_parting`), :172 (`passing_joint`), :255
@@ -116,10 +118,13 @@ Why nothing simpler:
 - `carry_platform_strip` / `_all` (owner net/beside.rs): crossings.rs:280, rebuild.rs:1081, passing.rs:357.
 - `passing_sides` (owner passing.rs, stays): passing.rs:25, :213.
 - `passing_joint` (owner passing.rs, old saves only after L2): passing.rs:117, :143; T-6579's `passing_stretch`.
-- `passing_ops` (owner passing.rs): passing.rs:697, :718 (old saves); wasm/upgrades.rs:272 (button).
-- `passing_quote` (owner passing.rs): wasm/upgrades.rs:132 → `station_upgrade_cost` :100 → app clockQueries.ts:33, :38.
+- `passing_ops` (owner passing.rs): passing.rs:697, :718 (old saves); wasm/upgrades.rs:272 (button); tests
+  wasm/offset_tests.rs:2386, wasm/spread_tests.rs:6550.
+- `passing_quote` (owner passing.rs): wasm/upgrades.rs:132 → `station_upgrade_cost` :100 → app clockQueries.ts:33, :38;
+  tests overtake/tests.rs:513, wasm/spread_tests.rs:6487, :6518, :6548.
 - `station_passing_state` (owner compile.rs:1002): passing.rs:83; wasm/links.rs:213-214 (Construct moves lines out);
   wasm/upgrades.rs:142-143 → app clockQueries.ts:33, :38 → upgradeRules.ts, StationUpgrades.tsx, CrowdingUpgrades.tsx.
+  Unchanged by this plan; listed because `passing_ops` refuses on it.
 - `Op::Outer` (unchanged): passing.rs:311, links.rs:225, world/reroute.rs:187, :670, history.rs:1572, world/ops.rs:642.
 - `lay_old_passing` (unchanged): world/load.rs:118.
 
@@ -131,17 +136,14 @@ Why nothing simpler:
 - The laying is the same: `add_tracks_on` with `Laying::Station(n)` keeps `beside_faced`'s flags and the whole-run carry,
   the same keys, slots, ways, partners, Auto joins and `meet_across` pairing, in the same op order. `free` skips the new
   curve check, so no old station is newly refused.
-- L3: `legacy_windows` keeps reading `station_passing_state`. If held-saves.mjs moves there, freeze the count as
-  `legacy_has` in passing.rs beside `legacy_windows` and report it; R82 still goes from the rules.
 - Every landing runs held-saves.mjs (the load path changes).
 
 ## What the player will see
 L1: new passing tracks are refused on a curve too tight for an outer track, as Add a track is; the station panel then
 doesn't offer the Passing tracks icon there. Today they are laid under the least radius (claude-reviews/t6571-code.md
 finding 4). That is Add a track's existing refusal (goal Track 4), so it is in her ask; it changes what track can be
-laid, so file it as an ack. L2: nothing, except the rare joint where tracks swap ways. L3: the Passing tracks icon shows
-as already there wherever a stopped train can be passed each way, a hand-laid loop or a quad between crossovers
-included, and isn't offered again there. No new player text. Changelog: one fix item each for L1 and L3.
+laid, so file it as an ack. L2: nothing; it refuses and lays where T-6579 does. The "already has passing tracks" state
+is unchanged. No new player text. Changelog: one fix item for L1.
 
 ## Not asked for
 - Should Add a track offer "just this station" (click a station with the Add a track bar, or an icon in the station
@@ -155,8 +157,8 @@ included, and isn't offered again there. No new player text. Changelog: one fix 
 ## Edit time and derived state
 - No whole-world scan added. `station_segment` walks at most the reach (not the whole segment, which can be many
   pieces), once per station quote. L2 removes the whole-world station loop from each quote, which the line grid runs
-  per station. L3's check is `side_meet`, at most `PASS_REACH` nodes per way and side.
-- **Derived state: none.** Nothing is stored; L3 replaces one derived count with the timetable's derived check.
+  per station.
+- **Derived state: none.** Nothing is stored.
 
 ## Production files
 - **L1:** `sim/src/track/addtrack.rs#*`; `sim/src/track/mod.rs#addtrack`;
@@ -168,20 +170,20 @@ included, and isn't offered again there. No new player text. Changelog: one fix 
   docs/code-map.md.
 - **L2:** `sim/src/track/addtrack.rs#station_reach#station_segment#station_add_ops#meet_across#station_add_quote`;
   `sim/src/track/passing.rs#*`; docs/track-rules.md; docs/track-and-service.md.
-- **L3:** `sim/src/track/compile.rs#station_passing_state#fed_by`;
-  `sim/src/track/wasm/tests/reach_tests.rs#t6672_tracks_that_part_count_as_passing_tracks`; docs/track-rules.md.
 - No app file changes in any landing: the WASM interface stays.
 
 ## Done commands, fixtures, budget
 - Each landing: `agent_cargo.py test`; `agent_cargo.py wasm`, then `node trainworld/checks/held-saves.mjs --new <tree
-  WASM directory>`; `gates.mjs --change refactor` (L1, L2) or `--change fix` (L3).
+  WASM directory>`; `gates.mjs --change refactor`.
 - Fixtures: offset_tests.rs `passing_line`, `passing_station`, `lay_passing` (T-6579); addtrack_tests.rs t5240's curve;
-  reach_tests.rs t6418's end station; spread_tests.rs t6554's passing scene.
-- Budget: "Trip figures, sim", no `--full` (routes and capacity don't move); the NYC figure diff beside L1 and L3.
+  spread_tests.rs t6554's passing scene; overtake/tests.rs:500's uneven joint.
+- Budget: "Trip figures, sim", no `--full` (routes and capacity don't move); the NYC figure diff beside L1.
 
 ## Estimate
 Similar: T-6554 (+661/-249) about 180 min, T-6571 about 120, T-6579 over 150 across three runs (launches.jsonl).
-**L1 about 120 min, L2 about 90, L3 60-90: about 270-300 in all.** Builder: Astra (`codex_agent.py`).
+**L1 about 120 min, L2 about 90: about 210 in all.** Builder: Astra (`codex_agent.py`).
 
-VERDICT: simplest, for her model (one laying function, the button picks sides); it removes no rules rows, so if goal
-8 is the aim, L3 can wait.
+Revised 12-15 after Neon's check (notes/T-6672-check.md): tight check limited to the laid span; L2 keeps
+`passing_joint`; L3 dropped (her 12-13 end-station answer); test readers added.
+
+VERDICT: simplest, for her model (one laying function, the button picks sides); it removes no rules rows.
