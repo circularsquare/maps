@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 05:40
+Updated: 2026-12-15 06:35
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,7 +10,7 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-15 03:55)
+## Running now (12-15 06:35)
 
 1. **Europe's second half is done** (eu-rest, T-6263): 12-15 01:32-03:11 on 6 cores, all 19 joint groups passed, freeze 20261215-031052
    (game json synced 05d4730aa). Since beta (20261214-114527) 198 zones moved over 20%; 195 of them gained trips to other zones; the other 3
@@ -24,12 +24,12 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held (http://localhost:8800/twfit/), commuters to another zone per 100 people, now against accepted:
    Sweden 0.78 (0.60) and Norway 1.11 (0.73), asked 12-14 18:15; Estonia 1.07 (1.01) and Finland 0.85 (1.06), new 12-15. On her yes:
    `fit_board.py yes <cc>` (run it without -I).
-3. **Jakarta's islands (T-6053) run now**: wave 1 (png) passed 05:04, freeze 20261215-050109; Java's 12 zones gained 20-36% trips to
-   other zones (told her). Seribu plan edit done 05:05. Wave 2's first try (05:06) built tak and jak, jak parked on top_cell_jobs 53,600
-   (Sudirman), and I stopped the run at its @groups step (world-tools/stop_at_groups.ps1) so Java wasn't solved without Jakarta.
-   t6053-jak-relax gave the relax (e3f2f68ad); t3033-id-w2 runs again from 05:35 with no --rebuild (re-gates both packs, then the join).
-   t2869-jak folded in: close T-2869 with it. Tell her when the islands are in. Held for a look before they start: t3434-id-plan and
-   t2106-id-sumatra-plan (their joins likely need --merged-solve too).
+3. **Sumatra's census rebuild runs** (t2106-id-sumatra, T-2106): 33 rows on the 2020 census plus acb with Kota Sabang (T-3434, folded
+   in), --merged-solve, started 12-15 06:10 on 6 cores, about 3 h. Then Java's (t2106-id-java-plan, -java) and the east's follow in the
+   queue, with --merged-solve added 12-15. Jakarta's islands (T-6053) are done:
+   Java joined 06:03, freeze 20261215-060355; jak has a top_cell_jobs relax (Sudirman 53,600); Java's zones gained 20-36% trips to
+   other zones (told her). Sendai (T-3325) is shipped (06:30): both Senzan patterns stop at Toshogu, nothing else lost; data/work/
+   realgraph-lines/ was missing and is rebuilt (all 19 regions); changelog item c678 is in next.json, uncommitted (orchestrator 0 commits it).
 4. **T-6463 is on master** (575a7abd6): the first rebuild after it recounts every row once, then track changes cause no recount.
 6. **T-6502 is on master** (92a865872): in eu-rest seams took 642 s the first time (refill), then 8 s; regions 132 s. Told her 12-14.
    The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
@@ -40,7 +40,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## Next
 
-1. After Jakarta's islands (item 3): queue Sendai (T-3325, her "rebuild sendai: yeah whenever", 12-15 via orchestrator 0; its hold is gone).
+1. After Sumatra: Java's and the east's census waves run on their own (queue), then the `--merged-solve` one-row rebuilds (Bolivia first).
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
      looks clearly wrong AND it needs my input to help resolve it": run `fit_board.py yes <cc>` for a held country
      yourself. After 09:00 a held country waits for her look at http://localhost:8800/twfit/.
