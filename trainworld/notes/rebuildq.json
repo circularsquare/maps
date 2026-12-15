@@ -2,10 +2,14 @@
   "world_cores": 6,
   "jobs": [
     {
-      "id": "t6263-id-nocut",
-      "task": "T-6263",
-      "what": "Indonesia re-solved with no cut (commute reach 10 km, her 12-15 'no cut 10km is default', 'we can redo indonesia'): Indonesia's seven solve units (Java, Sumatra, the east, Borneo, Natuna, waj, Papua)'s joint solve again (join --reseam, --merged-solve, no rebuild), then the market, drives and a freeze",
+      "id": "t6293-id-5km",
+      "task": "T-6293",
       "kind": "rebuild",
+      "what": "Indonesia's 7 solve units re-solved at a 5 km commute reach (her floor; borders.json ID 5), no cut: Java, Sumatra (two), the east, Borneo, waj, Papua; the market, the fit board settle and a freeze",
+      "asked": {
+        "on": "2026-12-15",
+        "words": "i feel like we could maybe have the floor at around 5km"
+      },
       "cmd": [
         "{py}",
         "-I",
@@ -14,11 +18,8 @@
         "--reseam",
         "--ids",
         "sur,med,mat,hul,nax,waj,pua",
-        "--merged-solve",
         "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
+        "{cores}"
       ],
       "min": 2,
       "writes": [
@@ -26,10 +27,7 @@
         "registry"
       ],
       "locks": "own",
-      "backup": false,
-      "after": [],
-      "est_min": 90,
-      "note": "first try 12-15 10:07 ran `join --reseam --countries ID`: reseam ignores --countries and took every unit worldwide whose seamless factor moved (Mexico solved and live, France stopped mid-solve 10:55 by PID); --ids names the packs instead. borders.json commute_reach_km ID 10 (added 12-15). Show her the three fit numbers before and after (percent), and Java's seamless-line zones."
+      "backup": false
     },
     {
       "id": "eu-chlu",
@@ -4067,7 +4065,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 22 (group, members); 21 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t3033-sa-w2",
@@ -4277,7 +4275,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t3033-cn-w2",
@@ -4581,7 +4579,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 71 (group, members); 70 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t3033-in-w2",
@@ -4668,7 +4666,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 196 (group, members); 195 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t3033-pk-w2",
@@ -5136,7 +5134,7 @@
       "est_min": 300,
       "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
       "need_gb": 7,
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 7, 1, 13, 1, 16, 1, 17, 1, 18, 1, 20, 1, 21, 1, 22, 1, 24, 1, 27, 1, 29, 1, 30, 1, 33, 1, 40, 1, 41, 1, 49, 1, 53, 1, 56 (group, members); 584 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t1375-ca-replan",
@@ -5551,7 +5549,7 @@
       ],
       "est_min": 60,
       "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 21 (group, members); 16 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md); fold with t5571-kh (knd into phn) into one Cambodia rebuild of every row once plan_edit.py can run"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t2297-ru-plan",
@@ -5667,7 +5665,7 @@
       ],
       "est_min": 60,
       "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs.",
-      "hold": "T-5725 12-07 (maps-17 subagent): light_pass.id_lists skips every pack with no res-9 copy (all but Spain's since the 13:50 wipe) without saying so, so this would rewrite almost nothing; hold until res9 is back for the countries it should touch (T-5725)"
+      "hold": "Check market_pull.json against current zone boundaries before the full market refresh (T-4065)"
     },
     {
       "id": "t5056-pe-keep",
@@ -5887,7 +5885,7 @@
       "backup": false,
       "est_min": 120,
       "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 67, 1, 196 (group, members); 261 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t4722-spikes",
@@ -5997,10 +5995,10 @@
       "est_min": 140,
       "need_gb": 1.5,
       "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 24 (group, members); 23 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)",
       "rows": [
         "seo"
-      ]
+      ],
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t4876-riy-sa",
@@ -6031,7 +6029,7 @@
       "est_min": 100,
       "need_gb": 0.8,
       "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 22 (group, members); 20 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t4876-xia-cn-shaanxi",
@@ -6062,7 +6060,7 @@
       "est_min": 100,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 20 (group, members); 18 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-kun-cn-yunnan",
@@ -6093,7 +6091,7 @@
       "est_min": 105,
       "need_gb": 5.8,
       "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 30 (group, members); 28 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-mil-it",
@@ -6158,7 +6156,7 @@
       "est_min": 105,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-gr-relax",
@@ -6396,7 +6394,7 @@
       "est_min": 95,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-chc-cn-jilin",
@@ -6427,7 +6425,7 @@
       "est_min": 70,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 13 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-ank-tr",
@@ -6725,7 +6723,7 @@
       "est_min": 90,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-shn-cn-guangdong",
@@ -6756,7 +6754,7 @@
       "est_min": 85,
       "need_gb": 3.1,
       "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-nac-cn-jiangxi",
@@ -6787,7 +6785,7 @@
       "est_min": 80,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 26 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-yin-cn-ningxia",
@@ -6818,7 +6816,7 @@
       "est_min": 65,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-jin-cn-shandong",
@@ -6849,7 +6847,7 @@
       "est_min": 115,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 53 (group, members); 51 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-gra",
@@ -6914,7 +6912,7 @@
       "est_min": 95,
       "need_gb": 2.5,
       "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 60 (group, members); 59 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t4876-mad-es",
@@ -7059,7 +7057,7 @@
       "est_min": 100,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-war-pl",
@@ -7448,7 +7446,7 @@
       "est_min": 85,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 40 (group, members); 39 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t4876-uru-cn-xinjiang",
@@ -7479,7 +7477,7 @@
       "est_min": 75,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md) | T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "China's switch to no cut (T-5548): fold into one China rebuild"
     },
     {
       "id": "t3375-ua-plan",
@@ -7534,7 +7532,7 @@
       "est_min": 90,
       "need_gb": 2,
       "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Ukraine's unit (29 members without res-9) before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-de-plan",
@@ -7675,7 +7673,7 @@
       ],
       "est_min": 60,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Bengaluru's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-in-w2",
@@ -7760,7 +7758,7 @@
       ],
       "est_min": 40,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Varanasi's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-in-vns-w2",
@@ -7845,7 +7843,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Warnes's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-bo-w2",
@@ -7930,7 +7928,7 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Islamabad's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-pk-w2",
@@ -8069,7 +8067,6 @@
     {
       "id": "t5571-kh-ret",
       "task": "T-5571",
-      "hold": "world data orch 17 12-11 05:30: lift together with t5571-kh-build (held for res-9 widening), so knd's land is not out of the game while phn waits; Feni Sadar showed the gap tonight",
       "what": "knd unregistered and its pack files moved to data/work/pre-T5571/retired/ before phn rebuilds",
       "kind": "rebuild",
       "cmd": [
@@ -8092,7 +8089,8 @@
         "t5571-kh-plan"
       ],
       "est_min": 2,
-      "note": "unregisters knd; keep adjacent to t5571-kh-build"
+      "note": "unregisters knd; keep adjacent to t5571-kh-build",
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     },
     {
       "id": "t5571-kh-build",
@@ -8125,7 +8123,7 @@
       ],
       "est_min": 30,
       "note": "retired row gives nothing; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Cambodia's unit (fold with t2107-kh into one Cambodia rebuild) before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
     }
   ]
 }

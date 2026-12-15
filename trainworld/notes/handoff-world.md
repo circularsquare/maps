@@ -1,104 +1,46 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 403af326-c064-4380-a97e-ec037fe0b65c, name world data orch 11, account 1, since 2026-12-15 11:50
-Updated: 2026-12-15 11:50
+Updated: 2026-12-15 16:55 (handing over at the context limit)
 
-## First, for the next orchestrator (12-15 11:45)
+## First, for the next orchestrator (12-15 16:55, orch 11 handing over at its context limit)
 
-- **12-15 14:20**: T-6640 L-B on master e72b634b0 (main orch 13 landed it; its NYC figure diff still owed to me). seams.py
-  run on main (197 pairs to 1.0, borders.json uncommitted until a run commits it). borders.json ID reach 5 (her floor).
-  Her 12-15 ~14:40 (correcting ~14:35): "if it lowers trips from live ... because we think the actual correct number is
-  below live. so if we improve on that, i think its fine": baseline is what players have now, the beta (freeze
-  20261214-114527, Indonesia with the cut): trips 2.70, far 18%, cross zone 4.7. If the 5 km numbers come out below those, it
-  ships without her look (fit_board yes ID if held); else to her first.
-  Queue job t6293-id-5km (Indonesia's 7 units, dry run: all 7 units Indonesian) running, runner pid 38536 (cmd). Look at
-  5 min and 2 h; then the fit board's three numbers to her. The 15 old single-zone jobs (Bolivia, Seoul, ...) held "waits for
-  T-6646". L2 (stop) Code written with Neon's 3 fixes (r-3bf165a8; review
-  artifacts/trainworld/review/t6629-L2-review.md, APPROVE WITH FIXES, fixes done; chain.py added outside its files): land with
-  `agent-tree.mjs finish t6629 ... --left T-6629 "parked-row half (L4)"` once the runner has exited after Indonesia (it is the
-  only ready job), --skip-checks only for T-6650; then the settings changer allowlist line for `world_run.py stop`, delete
-  stop_at_groups.ps1 and stop_after_step1.py; launched 14:08; its landing waits for the runner to be idle (pause with
-  `rebuildq.py stop` first, restart after). Answered its test question (case 4 -> rc 0, carries on).
-- **12-15 13:55**: T-6654 L1 landed bbe77362e (T-6654 archived; holds rewritten: 15 China's switch, 14 cleared, t4065-pull
-  its own check). Queue runner left STOPPED on purpose: L2-L5 land in world_run/rebuildq and Indonesia 5 km waits for L-B; start
-  it only between landings. T-6640 L-B handed to main to land (handoff.md "From world data"; messaged); then seams.py on main.
-  L2 (stop) briefed under T-6629 (artifacts/trainworld/scratch/orchestrator/t6629-brief.md; T-6629 has "Plan:
-  notes/T-6654-plan.md", check copied to T-6629-check.md and T-6646-check.md, 7151b6b0f). Launch refused only because t6640b
-  holds fit_board.py: once main lands t6640b, run the tasks.py launch with L2's block (plan lines 115-135, not brief.py's
-  printed --files, which are L1's), then `codex_agent.py start t6629 --brief <that file> --task T-6629 --tree t6629
-  --new-tree --model gpt-6.3-astra`. Main orchestrator 11 is handing over; its successor lands t6640b and messages me.
-- **12-15 13:37**: T-6654 L1 launched (Astra, tree t6654; plan + check committed 0e52d0cb0, VERDICT simplest). T-6640 L-B
-  reported Code written (r-92b544f6, read; it reached main's inbox: T-6435): Opus review running ->
-  artifacts/trainworld/review/t6640b-review.md; its joint_gravity bin test needs `agent_cargo.py test --demand`; then hand
-  the landing (sim + pipeline) to the main orchestrator via "From world data". Asked her: may a job name several
-  countries/regions (each named) instead of one per job? Japan is among the 63 hand-built cities L4 converts: name Japan in
-  L4's brief and require a Japan rebuild dry run before L5 deletes the chains.
-- **T-6293 reported** (via orch 10, which is done; notes/T-6293.md, staged only): India about 5 km (B-28), Indonesia 3 km
-  under Sakernas, but India shorter-than-richer contradiction; next Mexico (INEGI 2020) and Brazil (IBGE 2010). Its 2-line
-  docs/data-register.md hunk (India, Indonesia commute cells) is uncommitted: stage only that hunk. Ask a-2026-12-15-23
-  (Indonesia 3 km now or wait for a distance source) put to her.
-- **12-15 13:16**: T-6640 L-B launched (Neon, tree t6640b, gemini_agent.py). Indonesia measured after no cut: trips 2.695
-  (before 2.70), far 18.0% (18%), cross zone 5.32 (4.7, +13%; Sakernas ceiling 2.7, T-6293 shortens reach); told her. Hand
-  freeze 20261215-131544 (342 zones moved over 20% since the beta: Europe + Indonesia), synced b983ef98c; t6263-id-nocut
-  dropped from the queue (shipped by hand). Her 12-15 "yes please get these workflow changes in": Opus
-  planner writing notes/world-tooling-plan.md for T-6654, T-6646, T-6629 (then Neon plan check, then Astra builds in order).
-  Her 12-15 ~13:40: "i'd really like this to simplify our process rather than complicate it ... we don't have that many types
-  of runs we want to do": planner redirected to a few named run kinds, each taking only a list of places, fixed steps, one
-  stop, old modes/flags/scripts/rules deleted; plan leads with before/after counts. Show her that before any build.
-
-- **t6263-id-nocut's fit_board settle measures ~98 countries** (12-15 ~12:55; diagnosis scratchpad settlediag/): its
-  fit-before.json was written by fit_board before 6e5f77071 (every country) landed mid-run, so every newly covered country
-  counts as changed; 3-5 h on 1 core, and could hold the freeze on ~97 first-time countries. Stopping python 30288 + child
-  trip_bands.exe 43360 was refused to orch 11 by the auto-mode check; she stopped it 13:12 (job failed as expected, runner
-  ended "nothing left to start"; borders.json committed 2962730ec). T-6629 widened: one allowed stop command. Next: `fit_board.py measure ID`, then a
-  freeze by hand and the game json sync. Root cause (a job spanning a code landing reads new code): add to T-6646's notes.
-
-- **T-6652's report is in** (12-15 ~11:55, via orch 10; figures in notes/T-6652.md "Figures"): US NHTS 2017 3.13 trips a day,
-  26.2% over 10 km (route 13 km; straight line about 25%), cross zone 3.31 per 100 (ACS 2016-20 county flows, pairs in
-  artifacts/trainworld/scratch/t6652/us_pairs.json); South Africa NHTS 2020 about 1.0 trips a day, a floor, no far row. US 5+
-  factor and Connecticut crosswalk are from memory: check in the plan. Next: one plan (Opus) + landing with T-6651, so ZA shows
-  as an at-least mark.
-- **Reach floor about 5 km** (her 12-15 ~14:00): Indonesia takes 5 km (not 3), queued after T-6640's L-B lands. Reach
-  rising with GDP per head is NOT a rule, only a pattern she expects might emerge from the data ("indonesia being lower
-  than india is not a break in the rule"): never call a country an exception to it. Her "clean up all these weird cases and
-  keep what we actually would want to use" = yes to notes/world-tooling-plan.md; build L1 once Neon's check passes. Plan now
-  notes/T-6654-plan.md; Neon's free-form check PASS WITH FIXES (artifacts/trainworld/gemini/world-tooling-plan-check.md),
-  planner applying them + production-file blocks; then the standard check (plan-check-generic.md -> notes/T-6654-check.md,
-  needs "VERDICT: simplest"), commit plan + check, brief.py T-6654 --kind tooling (Astra). Her 12-15: no limit on how many
-  countries a job names ("just drop the limit please. seems not worthwhile"; Sonnet helper removing it from the plan), but
-  places are always named, never implied; no whole-world option;
-  Seoul and the US metros become ordinary rebuild jobs (no chain.py) unless something real stops it.
-- **Her words in orch 10's tab 12-15, not in asks-log**: where a country has no data, reach may follow GDP per head as a
-  rough pattern (T-6293's goal); cross zone range 0.6-10 for multi-zone countries; fit board asks all done and live; weigh any new check's
-  load against its benefit.
-
-- **Indonesia's no-cut re-solve** (t6263-id-nocut, `join --reseam --ids sur,med,mat,hul,nax,waj,pua --merged-solve`, started
-  11:07) had 5 of 7 groups passed at 11:40. When it ends: read its fit-board row for ID (the before record is "With cut, 12-15":
-  trips 2.70, over 10 km 18%, cross zone 4.7) and give her the three numbers' percent change. Expect cross zone above the
-  Sakernas 2.7 ceiling (research/travel-evidence-world.md); a shorter Indonesian reach comes from T-6293. Its run commits
-  borders.json at the end.
-- **Then launch T-6640 L-B** (the 10 km default): brief ready, artifacts/trainworld/scratch/orchestrator/t6640b-brief.md;
-  the launch line is in t6640b-launch.txt but use --files without fit_board/test_fit_board/index.html (L-A's, landed). It was
-  refused at 11:20 only because borders.json was uncommitted mid-run. Neon (gemini_agent.py). Its sim part lands through the
-  main orchestrator (orchestrator 11 now). After landing: seams.py on main before any solve.
-- **Two subagents of orch 10's session report to it; orch 10 forwards their reports to you**: T-6293 (India's reach from B-28,
-  Indonesia's at 4/6/8 km staged; notes/T-6293.md) and T-6652 (US NHTS 2017 and ACS county flows, South Africa NHTS 2020
-  figures; notes/T-6652.md). Then T-6651 (city-survey and at-most marks) and T-6652's code go in one small landing (plan first).
-- **Mine to build, filed today**: T-6629 (a parked row leaves its group unsolved), T-6646 (widened 12-15 on her ask: one pack
-  set for every world_run mode, bare reseam refused unless --world, the solve refusing units outside the set; notes/T-6646.md;
-  build before China's run), T-6653 (missing lines graph names its rebuild command), and from her consistency ask's survey
-  (notes/world-tooling-survey-2026-12-15.md): T-6654 (P2, merged solve default + stale holds, before China), T-6655 (queue's
-  one writer), T-6656 (seamless deletion after T-6640); folded into T-6629 (clean STOP), T-6435 (one status), T-6651 (measure
-  any reach). Order before China: T-6654, T-6646, T-6629. T-6650 (work-from-home test uses a copied pack; it fails on master, so landings use --skip-checks for it).
-- **Her answers 12-15 ~12:05**: measure Mexico, yes (done: 11-29 solve from the 09:41 freeze vs live 12-15 re-solve, all
-  three numbers within 0.01%: trips 2.590, far 17.2%, cross zone 2.52; told her; nothing to hold; the old solve stays in freezes 20261215-094127 and the beta's 20261214-114527 if she wants it
-  back); a fourth board number for cross-border commuters, no; look into what deleted data/work/realgraph-lines, yes (Opus
-  read-only helper done: the 12-07 test wipe of data/work (T-5725) took it; T-5725's "Still gone" table missed it because
-  its only reader is hand-run realnet.py; evidence scratchpad realgraphdiag/evidence.md. To file (P3, mine): realnet.py /
-  realcorridors.py name `realgraph.py --lines-only <cc>` when a lines graph is missing.
-- Her 12-15 rules: weigh any new check's load against its benefit (no big delays, complexity or new ways to stall); fit board
-  wording is hers (columns "Trips per day", "Cross zone commutes", "no figure"); next region is China, one no-cut rebuild,
-  after the pre-run checklist (docs/orchestrator-world.md "Before a region's run").
+- **Running: T-6646 L5 (Astra, tree t6646c, launched 16:47)**, the last stage of the three-kinds-of-run plan
+  (notes/T-6654-plan.md, L5 block lines 223-249; brief artifacts/trainworld/scratch/orchestrator/t6646-L5-brief.md). It
+  writes a queue conversion for you to apply at landing; runner is PAUSED (exited 15:17) and must stay so until L5 lands,
+  then restart it with `rebuildq.py run` through `tools/country/start_hidden.ps1 artifacts/.../rebuildq-run.cmd`. Review it
+  (Neon, gemini_audit.py --out artifacts/trainworld/review/t6646-L5-review.md), land with `agent-tree.mjs finish t6646c ...
+  --task T-6646 --change tooling` (`--skip-checks` only when the one failure is T-6650's test_work_from_home), apply the queue
+  conversion, `rebuildq.py check`, close T-6629 too if its goal is met (parked rows landed in L4). Then delete the handoff
+  and orchestrator-world.md warnings L5 names, and world-tools drop_first_step.py, add_relax_jobs.py, widen_rows.py.
+- **RECONSIDER WORKFLOW + NOTIFY ANITA (owed to her):** launching L5 under T-6646 tripped the retry limit because L3, L4,
+  L5 ran as three launches of one task id. Not failures: the plan's stages should have been their own tasks chained by
+  {after:} (docs/orchestrator/tasks.md rule 4 exception). Tell her: no tooling change; next staged plan files a task per
+  landing.
+- **Landed today (all on master):** L1 merged solve always on (T-6654 closed); L2 one stop command (`world_run.py stop
+  <batch or job>`, `--now` kills only the verified tree; `rebuildq.py pause` pauses the runner); L3 one frozen code copy
+  per queued job; L4 named kinds build/solve/rebuild (`world_run.py rebuild T-x JP --dry` passed on main: 41 packs, 7
+  regions, unit tyo-jp). plan_hand_cities.py APPLIED 16:45 (59 hand-built rows configured in world_plan.json; backup
+  scratchpad 412430257301/world_plan.before-hand-cities.json). Stubs ibr ksr okh sor left: check history, retire if dead.
+- **Her calls today (12-15):** no cut, 10 km default (T-6640, DECISIONS); reach floor about 5 km; reach rising with GDP per
+  head is a pattern she expects, NOT a rule (never call a country an exception); Indonesia 5 km shipped (trips 2.69, far
+  14%, cross zone 3.24, below live 2.70/18%/4.7, her rule "if it lowers trips from live, fine"); no whole-world option;
+  no limit on how many countries a job names, places always named; Seoul, US metros and Japan rebuild like any rows;
+  fit board wording approved ("yeah fit board looks good"); new countries (Syria etc.) are no cut by default (true in code).
+- **Fit board now:** figure kinds national / at least / at most, city surveys as lighter dots (T-6651, T-6652 closed). US
+  3.16 trips (NHTS 3.13), far 23.6% (26.2%), cross zone 4.21 (ACS 3.31; US keeps in-pack state cuts until its next solve,
+  which will raise it: show her NYC before and after); ZA 2.37 (floor 0.98); ID 3.24 (at most 2.7); PH measured; none held.
+- **Held queue jobs:** 15 old single-zone jobs (Bolivia t5571-bo-w1 first, Seoul, Riyadh, India/Pakistan airport moves,
+  Cambodia's two together, Kyiv, ...) "wait for T-6646": lift after L5 lands (they become rebuild jobs in the conversion).
+  15 China jobs wait on "China's switch": next region is China, one no-cut rebuild after "Before a region's run".
+  t4065-pull: check market_pull.json against current zone boundaries, then file a task or drop it.
+- **Owed by others:** the main orchestrator owes the NYC figure diff for T-6640 L-B (e72b634b0).
+- **Next after L5:** Bolivia as the first rebuild on the new kinds (small), then China's no-cut rebuild (pre-run
+  checklist), then the US. T-6293: Mexico (INEGI 2020) and Brazil (IBGE 2010) reach targets. T-6653 (missing lines graph
+  names its rebuild), T-6655 (queue's one writer), T-6656 (seamless deletion, after T-6640: now unblocked), T-6650 (the
+  failing work-from-home test every landing skips).
+- **Standbys:** world data B (local_400d2207-4734-43b6-bc0e-b249495dcc30) and the one started 12-15 12:00
+  (local_3836fae6-baa7-4adb-ac2c-fa98d5160855). One gets used by this hand-over: start a replacement on her next turn.
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
