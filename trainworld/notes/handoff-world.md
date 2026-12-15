@@ -23,7 +23,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    **`join --reseam` ignores --countries**: it re-solves every unit worldwide whose seamless factor moved (12-15 10:07 the Indonesia
    job took 20 units: Mexico's gud-mx solved and went live, France stopped mid-solve by PID at 10:55, the rest not run). Always pass
    `--ids <a pack of each unit>` and check with `--dry` first. Mexico's re-solve (with its cut, today's seams) rides in the next freeze.
-   After T-6640's L-B, seams.py moves every pair to 1.0, so a bare reseam would take the whole world.
+   After T-6640's L-B, seams.py moves every pair to 1.0, so a bare reseam would take the whole world. Fix filed: T-6646 (mine, P2).
 2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
    people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Sweden, Norway, Estonia and Finland accepted on her yes 12-15 09:41
    ("fine to ship for now"; last freeze 20261215-094127, publishable). Her question 12-15: should sparser countries sit lower,
