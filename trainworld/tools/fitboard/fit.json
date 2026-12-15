@@ -3567,28 +3567,28 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5740251189479935,
+          "model": 2.533684239393209,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.1667970413403367,
+          "model": 0.16524574363045694,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.6043599619626902,
+          "model": 0.7836954356193792,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true,
+      "accepted_chosen": true,
+      "held": false,
       "ranges": {
         "trips": [
           1.93,
@@ -3694,28 +3694,28 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6522296511060928,
+          "model": 2.5895565625129393,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16446527153261495,
+          "model": 0.16427411961795046,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 0.7314725102764874,
+          "model": 1.113000869141246,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true,
+      "accepted_chosen": true,
+      "held": false,
       "ranges": {
         "trips": [
           1.93,
@@ -4398,28 +4398,28 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.5846387877256296,
+          "model": 2.4604407804205115,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.16593601863923124,
+          "model": 0.1577517382698767,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.058916628922031,
+          "model": 0.8533238562466009,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true,
+      "accepted_chosen": true,
+      "held": false,
       "ranges": {
         "trips": [
           1.93,
@@ -5228,28 +5228,28 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.6403778209697335,
+          "model": 2.553656489880993,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "far": {
           "real": null,
-          "model": 0.13832111222141727,
+          "model": 0.13525294703621898,
           "source": null,
           "year": null,
           "lower_bound": false
         },
         "between": {
           "real": null,
-          "model": 1.0116444301656213,
+          "model": 1.0733800009502472,
           "source": null,
           "year": null,
           "lower_bound": false
         }
       },
-      "accepted_chosen": false,
-      "held": true,
+      "accepted_chosen": true,
+      "held": false,
       "ranges": {
         "trips": [
           1.93,
