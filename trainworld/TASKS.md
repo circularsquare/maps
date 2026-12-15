@@ -314,9 +314,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5504 [P2] {L:solve-speed} Fix Belgrade split-pool thread skew in demand workers
   - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
-- T-6641 [P2] {L:solve-speed} Share achievements wait for the settled trip figures (taking, 2026-12-15, agent t6641)
-  - Context: Discord 12-15, weik: 'it seems to be granting achievements before full calculation still (achievement says 20%, actual stable ~14%)', a Singapore save. T-3699 (12-01) added a wait for the intercity result; a rough or refining round can still grant. Version not stated. About 40 min.
-  - Goal: An achievement judged on trip figures is granted only from a settled result, never a rough or refining round
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.

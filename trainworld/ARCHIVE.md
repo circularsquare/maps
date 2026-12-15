@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6641 [P2] {L:solve-speed} Share achievements wait for the settled trip figures (2026-12-15): One settled-figures signal from demandClientPublish; achievements, stars and goals read only it; Neon review PASS. Close check (Neon): done.
 - T-6645 [P3] {L:checks} codex_agent.py accepts astra as the model name (2026-12-15): One table in tools/worker_models.py; --model astra now starts gpt-6.3-astra. Close check (Neon): done.
 - T-6623 [P2] {L:edit-speed} Three NYC runs say whether one way on slowed (2026-12-15): One way on median 111 ms, one way off 240 ms over nine samples; the 943 ms was a first-sample outlier; not slower by 2x. Close check (Neon): done.
 - T-6642 [P2] {L:track-drawing} Shift-click flips one-way only in the Direction map mode (2026-12-15): Shift-click already flipped one-way only in Direction view; Auto moved to Alt-click on the map and the direction arrows; shift-right-click unused; strings acknowledged by her 12-15, no changelog item. Close check (Neon): done.
