@@ -6,4 +6,5 @@ set "LOGDIR=%MAPS%\artifacts\trainworld\ops"
 if not exist "%LOGDIR%" mkdir "%LOGDIR%"
 set PYTHONUNBUFFERED=1
 cd /d "%MAPS%"
-"C:\Python39\python.exe" serve.py >> "%LOGDIR%\serve-8800.log" 2>&1
+rem The maps venv, not the system Python: the board build and the watch import trainworld tools that need its packages (h3).
+"%MAPS%\venv\Scripts\python.exe" serve.py >> "%LOGDIR%\serve-8800.log" 2>&1
