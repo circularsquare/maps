@@ -518,8 +518,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     no move (including reversing via a stub turn) uses at all gets a red badge with two arrows, pointing at each other or apart, sized
     as the junction badge (big on blueprint, a node counting as built once all its ends are). Hover
     "Unusable converging one-way track" or "Unusable diverging one-way track"; where a node has both,
-    converging. Bare ends (a stub being drawn) and stations (a line may end there) get none. Not
-    hidden by the "Flat junctions and crossings" setting.
+    converging. Bare ends (a stub being drawn) and stations (a line may end there) get none.
   - A **ramp** (a trapezoid, its narrow end a quarter of its wide end, so it does not read as a
     one-way arrow, T-3189) for every change of level along track, 0 to +3, 0 to -3, 1 to 2, -1 to -2
     and the rest. One mark per ramp (a stretch where the height keeps rising or keeps falling), at its
@@ -528,8 +527,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     from zoom 11 at 3.5 px radius, 5 at 13, 7 at 15. A ramp that crosses the ground (-1 to +1) gets
     one mark on each side. The hover says "Ramp up to +2" or "Ramp down to -2" (the level the colour
     shows), then "Blueprint" on blueprint track.
-  The fill is the casing's. The Settings checkbox "Flat junctions and crossings" (on by default,
-  saved with the display settings) hides the crossings and junctions and their hover; ramps
+  The fill is the casing's. The Settings checkbox "Track issues" (on by default,
+  saved with the display settings) controls flat crossings and junctions, converging and diverging one-way track, track gaps and their hovers. Ramps
   and refused crossings stay [T-673].
 
 ## Bus lines

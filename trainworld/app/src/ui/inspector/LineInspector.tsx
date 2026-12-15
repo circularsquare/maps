@@ -574,7 +574,7 @@ function RailLineInspector({ id }: { id: string }) {
   const held = heldAnswer?.held ?? [], limits = heldAnswer?.limits ?? NO_LIMITS;
   if (l && heldAnswer) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   const marks = useClockQuery(l ? { what: "lineMarks", line: l.num } : null, [l?.num, w?.version], marksFrom) ?? [];
-  const showMarks = display.value.stopMarks;
+  const showMarks = display.value.flatMarks;
   const { kind, periods } = useLinePeriods(id, l);
   // T-646: while stops are edited, the stations the line passes between stops, and the gaps whose
   // passed stations are shown as stops to add, waiting for Add or Cancel
@@ -877,7 +877,7 @@ function RailLineInspector({ id }: { id: string }) {
         )}
         {marks.length > 0 && !renaming && !exact && (
           <button class={"btn icon mini related-toggle" + (showMarks ? " on" : "")} data-tip={tr(showMarks ? "lineInspector.hideMarks" : "lineInspector.showMarks")}
-            aria-label={tr(showMarks ? "lineInspector.hideMarks" : "lineInspector.showMarks")} aria-pressed={showMarks} onClick={() => setDisplay("stopMarks", !showMarks)}>
+            aria-label={tr(showMarks ? "lineInspector.hideMarks" : "lineInspector.showMarks")} aria-pressed={showMarks} onClick={() => setDisplay("flatMarks", !showMarks)}>
             <Icon.routeMarks />
           </button>
         )}
@@ -932,7 +932,8 @@ function RailLineInspector({ id }: { id: string }) {
       {(fault || broken) && (
         <>
           <ul class="alerts"><Alert>{fault ? <>
-            {faultText(w, fault)} <button class="btn text mini" onClick={() => showFault(fault)}>{tr("routeFault.show")}</button>
+            <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>
+            {faultText(w, fault)}
           </> : broken && tr(BROKEN_TEXT[broken])}</Alert></ul>
           {broken === "noLap" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
         </>

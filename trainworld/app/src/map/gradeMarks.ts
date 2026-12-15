@@ -55,6 +55,8 @@ export function markRadii(zoom: number): [number, number, number] {
   return [zoom >= LOUD_ZOOM ? interp(zoom, LOUD_R) : 0, zoom >= QUIET_ZOOM ? quietBadgeRadius(zoom) : 0, zoom >= RAMP_ZOOM ? interp(zoom, RAMP_R) : 0];
 }
 
+const trackIssues = [M_CROSSING, M_JUNCTION, M_LOOSE, M_CONVERGE, M_DIVERGE];
+
 const VS = `#version 300 es
 precision highp float;
 ${PROJECT_GLSL}
@@ -64,7 +66,7 @@ uniform float u_rw[12];    // T-3899, T-3914: the track's drawn width (device px
 uniform float u_thick;       // a ramp end's thickness, device px
 uniform float u_ends;        // 1: ramp ends are drawn (the track level view)
 uniform float u_ramps;       // 0: no marks on ramps and portals
-uniform float u_flat;        // 0: no marks on flat crossings and junctions
+uniform float u_flat;        // 0: hide track issues
 uniform int u_level_hide;    // T-3420: the levels hidden (not drawn), a bit each from level -3
 uniform int u_no_bp;         // 1: blueprint marks are not drawn (Settings' Show blueprints)
 in vec4 a_mark;              // x, y, shape, angle
@@ -82,7 +84,7 @@ void main() {
   bool bp = (tier & 1) == 1;
   float r = rend ? (u_ends > 0.5 && u_ramps > 0.5 ? u_rw[tier] : 0.0) : ramp ? u_r.z : (bp ? u_r.x : u_r.y);
   if (u_ramps < 0.5 && ramp) r = 0.0;
-  if (u_flat < 0.5 && (shape == ${M_CROSSING} || shape == ${M_JUNCTION} || shape == ${M_LOOSE})) r = 0.0;
+  if (u_flat < 0.5 && (${trackIssues.map(m => `shape == ${m}`).join(" || ")})) r = 0.0;
   if (inactive && u_flat < 1.5) r = 0.0;
   if (u_no_bp == 1 && bp) r = 0.0;
   if (((u_level_hide >> (clamp(int(round(a_style.y)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0) r = 0.0;
@@ -351,7 +353,7 @@ export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number,
   for (let i = 0; i < marks.length; i += MARK_STRIDE) {
     if (skip?.(i)) continue;
     const shape = marks[i + 2], isRamp = shape === M_RAMP || shape === M_PORTAL;
-    if (!flat && (shape === M_CROSSING || shape === M_JUNCTION || shape === M_LOOSE)) continue;
+    if (!flat && trackIssues.includes(shape)) continue;
     if (!placing && (shape === M_CROSSING || shape === M_JUNCTION) && marks[i + 4] > 1.5) continue;
     if (!ramps && isRamp || shape === M_RAMPEND) continue;
     if (levelHidden(marks[i + 5])) continue;

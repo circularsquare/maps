@@ -54,7 +54,7 @@ export interface DisplaySettings {
   capacity: boolean;
   /** T-1152: the traffic view's red edges where track is at capacity or trains run packed full */
   fullMarks: boolean;
-  /** T-673: the marks on flat crossings and junctions (ramps, portals and refused crossings stay) */
+  /** Track issues on the map and stop diagram share the original browser preference. */
   flatMarks: boolean;
   /** T-3048: the triangles and semicircles on ramps (a refused crossing's mark stays) */
   rampMarks: boolean;
@@ -155,8 +155,6 @@ export interface DisplaySettings {
   scheduleOffsets: boolean;
   /** T-5224: the station timetable shows each line's departures on its own board, side by side */
   timetableByLine: boolean;
-  /** the line panel's stops diagram marks its flat junctions and crossings (T-629) */
-  stopMarks: boolean;
   /** T-4712: the dock's tab area and inspector side by side (the phone layout) instead of one over the other; off by default (ui/Dock.tsx) */
   sideBySide: boolean;
   /** T-2838, T-3630: trips between cities are calculated (the market opens); per browser, since it is about the
@@ -231,7 +229,6 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   chartOtherLines: true,
   scheduleOffsets: false,
   timetableByLine: false,
-  stopMarks: true,
   sideBySide: false,
   intercityTrips: !mobileDevice(),
   coarseDemand: mobileDevice(),

@@ -442,7 +442,7 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   full place. Alerts are a plain list, each with a red (bad) or yellow (warning) circled
   exclamation point (`Alert` in `ui/widgets.tsx`, `--bad`, `--yellow`), no box [T-748]; a broken
   line's "Track this line ran on is gone" is one too. With a gap (T-6515, ui-building.md, Stops),
-  the alert reads "No route between {from} and {to}" and "Show where" restores and frames the mark.
+  the alert reads "No route near {from} and {to}". The target button ("Show on the map") frames the gap and restores a dismissed mark when Track issues is on.
 
 #### Today on a running line
 
@@ -507,7 +507,7 @@ The stops (above Schedule while being edited [T-670]),
   the lines that use or cross it ("Flat crossing near Harbour", "Crosses Cross"), only where something
   could hold the line's trains: a junction move of its own that crosses another move a line runs, a
   crossing with a line on its other edge [T-3745]; while the line has any, an icon after "Stops" (a diamond on a
-  line; hover "Hide flat junctions and crossings" / "Show flat junctions and crossings", one setting for every line,
+  line; hover "Hide track issues" / "Show track issues", shared with the map and every line,
   on at first, kept in this browser) hides them; **in the Traffic
   track display** [T-1272] (not while stops are edited) each stretch of the diagram's bar is as wide as
   its riders over the day shown (both directions, the map's purpose filter, `dailyRiders`; after an

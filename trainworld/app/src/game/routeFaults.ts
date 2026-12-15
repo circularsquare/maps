@@ -4,7 +4,7 @@ import { live } from "../map/live";
 import { STATIONS_ZOOM } from "../map/stationGeometry";
 import { locatePoints } from "../ui/locate";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
-import { lineDraft, selection, stopEditing, tool, troubleOpen } from "./ui";
+import { display, lineDraft, selection, stopEditing, tool, troubleOpen } from "./ui";
 import { stopLabel, world } from "./world";
 import type { WorldView } from "./types";
 
@@ -23,7 +23,7 @@ const dismissed = signal(new Set<string>());
 const key = (f: RouteFault) => f.ends.map(p => p.lng.toFixed(6) + "," + p.lat.toFixed(6)).sort().join("/");
 export const visibleFault = computed(() => {
   const line = markedLine.value;
-  if (line === null) return null;
+  if (line === null || !display.value.flatMarks) return null;
   const { lines, refusal } = answer.value;
   const f = refusal && refusal.stop === refusedStop.value && refusal.stop.line === line ? refusal.fault : lines.get(line);
   return f && !dismissed.value.has(key(f)) ? f : null;

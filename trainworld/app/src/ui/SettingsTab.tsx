@@ -145,7 +145,7 @@ export function SettingsTab() {
         <Check checked={d.fullMarks} onChange={(v) => setDisplay("fullMarks", v)}>
           <span data-tip={t("settingsTab.crowdedTip")}>{t("settingsTab.crowded")}</span>
         </Check>
-        <Check checked={d.flatMarks} onChange={(v) => setDisplay("flatMarks", v)}>
+        <Check checked={d.flatMarks} onChange={(v) => setDisplay("flatMarks", v)} tip={t("settingsTab.trackIssuesTip")}>
           {t("settingsTab.flatMarks")}
         </Check>
         <Check checked={d.rampMarks} onChange={(v) => setDisplay("rampMarks", v)}>
