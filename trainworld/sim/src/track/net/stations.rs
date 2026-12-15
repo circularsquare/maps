@@ -1293,6 +1293,34 @@ impl Network {
         self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)))
     }
 
+    /// Distance (m) from anchor `n`'s middle toward `side` (0 toward its piece's a end) where the first planned
+    /// track under its platform starts, or None if all built (or `n` is not an anchor).
+    pub(crate) fn built_past(&self, n: u32, side: usize) -> Option<f64> {
+        let (e, mid) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e))?;
+        if !self.edge_built[e as usize] {
+            return Some(0.0);
+        }
+        let half = self.platform_len(n) as f64 / 2.0;
+        let recs = &self.edge_recs[e as usize];
+        let keys: Vec<u8> = self.anchor_keys(n, e).into_iter()
+            .filter(|&k| recs.recs().iter().any(|r| r.key == k && !r.planned))
+            .collect();
+        if keys.is_empty() {
+            return None;
+        }
+        let sides = self.platform_walk_from(e, mid, &keys, half)?;
+        for hop in &sides[side].hops {
+            if hop.covered >= half {
+                break;
+            }
+            let hrecs = &self.edge_recs[hop.piece as usize];
+            if !self.edge_built[hop.piece as usize] || hop.keys.iter().any(|&k| hrecs.recs().iter().any(|r| r.key == k && r.planned)) {
+                return Some(hop.covered);
+            }
+        }
+        None
+    }
+
     fn cover_from(&self, e: u32, mid: f64, half: f64, keys: Vec<u8>, sides: &[PlatformSide; 2]) -> Vec<PlatformCover> {
         let len = self.edge_len[e as usize];
         let mut out = vec![PlatformCover { piece: e, from: (mid - half).max(0.0), to: (mid + half).min(len), mid, keys, flip: false }];

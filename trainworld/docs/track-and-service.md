@@ -805,7 +805,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Stations** are nodes on a route, platform length 60-400 m in 20 m steps, level and free of
   other nodes along it; curved platforms are fine. Through a station the platform is centred on
   the node; at a dead end it runs from the node along the track and trains stop at its middle
-  (`service.rs`). Track drawn on from a dead-end station leaves the platform where it is: the
+  (`service.rs`). At the end of a running line where blueprint track lies under the far part of an
+  inside-a-piece platform, trains stand back so their front stays on built track (`service/build.rs`
+  `end_short`, `net/stations.rs` `built_past`). Track drawn on from a dead-end station leaves the platform where it is: the
   station's node moves back to the platform's middle, keeping its id, and the new track starts
   from a plain node 2 m past the old end, so the platform clears it (T-1667,
   `end_station_shift`; where that split is refused the station centres on the old end as

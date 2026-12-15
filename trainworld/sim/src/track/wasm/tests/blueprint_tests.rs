@@ -143,7 +143,7 @@ fn t6362_station_over_built_and_planned_track() {
     assert!(a.line_running(l));
     assert_eq!(a.set_station_props(av, 200, "Av E".into()), 0, "{}", a.issues());
     assert!(!a.w.net.edge_built[past as usize]);
-    assert!(a.line_running(l));
+    assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
 
     // Line terminating at a joint station: Construct line also builds the far piece incident to that joint.
     let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
@@ -666,4 +666,150 @@ fn reshape_blueprint_track() {
     assert_eq!(a.set_edge_pis(e, &[2000.0, 800.0, 0.0, 0.0]), 0, "{}", a.issues());
     assert!(a.has_move_plan());
     assert_eq!(a.w.net.edge_len[e as usize], laid_len);
+}
+
+#[test]
+fn t6522_train_at_line_end_stands_only_on_built_track() {
+    use crate::track::params::CAR_LEN;
+    use crate::track::wasm::test_util::{edge_at, scenes::{piece_near, station_named, straight, TEMPLATE_SIDE}};
+
+    let end_shorts = |a: &TrackApi, l: u32| -> (f64, f64) {
+        let ls = &a.w.svc.lines[l as usize];
+        let r0 = &ls.runs[0];
+        let r1 = &ls.runs[1];
+        let last0 = r0.stop_s.len() - 1;
+        let s0 = r0.node_s[r0.stop_idx[last0] as usize] - r0.stop_s[last0];
+        let s1 = r1.stop_s[0] - r1.node_s[r1.stop_idx[0] as usize];
+        (s0, s1)
+    };
+
+    let mut s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut a = s.a;
+    for x in [1100.0, 2030.0] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let av = station_named(&a, "Av E");
+    s.stations.push(av);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 6, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+
+    // Planned line preview stands at the middle even with 6 cars.
+    assert!(!a.w.svc.lines[l as usize].running);
+    let (s0, s1) = end_shorts(&a, l);
+    assert!(s0.abs() < 1e-6 && s1.abs() < 1e-6, "planned preview stood short: ({s0}, {s1})");
+
+    // Build the route, both stations and the trains, leaving the far piece planned.
+    let past = edge_at(&a, 2050.0);
+    assert_eq!(a.set_blueprint_off(&[past], &[], true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_built[past as usize]);
+    assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
+
+    // Short trains (3 cars = 60 m, half = 30 m <= 30 m built past middle) don't move.
+    assert_eq!(a.set_line_cars(l, 3), 0, "{}", a.issues());
+    let (s0, s1) = end_shorts(&a, l);
+    assert!(s0.abs() < 1e-6 && s1.abs() < 1e-6, "3-car train stood short: ({s0}, {s1})");
+
+    // Longer trains (4 and 6 cars) stand back so their front is at the joint in both runs, without cutting cars.
+    for cars in [4u8, 6] {
+        assert_eq!(a.set_line_cars(l, cars), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
+        assert_eq!(a.w.svc.lines[l as usize].cars, cars as u32);
+        let want = cars as f64 * CAR_LEN / 2.0 - 30.0;
+        let (s0, s1) = end_shorts(&a, l);
+        assert!((s0 - want).abs() < 1e-6 && (s1 - want).abs() < 1e-6, "{cars} cars: want {want}, got ({s0}, {s1})");
+    }
+    // Undoing an edit that moved the stand point restores where they stood.
+    assert_eq!(a.undo(), 0);
+    let (s0, s1) = end_shorts(&a, l);
+    assert!((s0 - 10.0).abs() < 1e-6 && (s1 - 10.0).abs() < 1e-6, "after undo cars: ({s0}, {s1})");
+    assert_eq!(a.set_line_cars(l, 6), 0, "{}", a.issues());
+
+    // Lengthening both built stations (Av E over planned track): line keeps running, trains grow, front stays at joint.
+    assert_eq!(a.set_line_cars(l, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(s.stations[0], 200, "W 2nd St".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(av, 200, "Av E".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_built[past as usize]);
+    assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
+    assert_eq!(a.w.svc.lines[l as usize].cars, 10);
+    let want = 10.0 * CAR_LEN / 2.0 - 30.0;
+    let (s0, s1) = end_shorts(&a, l);
+    assert!((s0 - want).abs() < 1e-6 && (s1 - want).abs() < 1e-6, "after lengthen: want {want}, got ({s0}, {s1})");
+
+    // Constructing the far piece puts trains back at the middle in that same edit, matching a fresh build.
+    assert_eq!(a.set_blueprint_off(&[past], &[], false), 0, "{}", a.issues());
+    assert_eq!(a.construct(&[past], &[]), 0, "{}", a.issues());
+    let (s0, s1) = end_shorts(&a, l);
+    assert!(s0.abs() < 1e-6 && s1.abs() < 1e-6, "after construct: ({s0}, {s1})");
+    assert!(crate::track::service::laid_afresh(&a.w.net, l, &a.w.svc.lines[l as usize]));
+
+    // Planned track only beside the line's own: with one of the far piece's two tracks planned,
+    // trains at a Terminal stand short on both platforms.
+    let mut a = straight(1, 3000.0, &[]).a;
+    for x in [1100.0, 2030.0] {
+        assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (e0, e1, past) = (piece_near(&a, 300.0, 0.0), piece_near(&a, 2000.0, 0.0), piece_near(&a, 2050.0, 0.0));
+    assert_eq!(a.add_track(&[e0, e1, past], 1), 0, "{}", a.issues());
+    let (e0, e1) = (piece_near(&a, 300.0, 0.0), piece_near(&a, 2000.0, 0.0));
+    assert_eq!(a.construct(&[e0, e1], &[]), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece_near(&a, 300.0, 0.0), 300.0, 0.0, 120, "W 2nd St".into(), TEMPLATE_SIDE, 2, 300.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece_near(&a, 2000.0, 0.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let (w2, av) = (station_named(&a, "W 2nd St"), station_named(&a, "Av E"));
+    assert_eq!(a.construct(&[], &[w2, av]), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[av], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let (w2, av) = (station_named(&a, "W 2nd St"), station_named(&a, "Av E"));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w2, av], 6, 2, 1, 30.0, 180.0, 0, 0, "Line T".into()), 0, "{}", a.issues());
+    let past = piece_near(&a, 2050.0, 0.0);
+    // The Terminal upgrade and the line lay blueprint turnback crossovers; build them, but keep `past`'s second track planned.
+    let unbuilt: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize] && e != past).collect();
+    if !unbuilt.is_empty() {
+        assert_eq!(a.construct(&unbuilt, &[]), 0, "{}", a.issues());
+    }
+    let (av, past) = (station_named(&a, "Av E"), piece_near(&a, 2050.0, 0.0));
+    let home = a.w.net.anchor_of(av).unwrap().0;
+    assert_eq!(a.w.net.anchor_keys(av, home).len(), 2);
+    assert!(a.w.net.edge_built[past as usize]);
+    assert!(a.w.net.edge_recs[past as usize].recs().iter().any(|r| r.planned));
+    assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
+    let (s0, s1) = end_shorts(&a, l);
+    assert!((s0 - 30.0).abs() < 1e-6 && (s1 - 30.0).abs() < 1e-6, "terminal with one planned track: ({s0}, {s1})");
+
+    // Unchanged: a line whose trains go on past the last platform to turn stands at the middle, even when a
+    // third platform track on the far piece is still planned (so `built_past` is Some and only the carries-on check yields 0).
+    // The crossover has a 50 m tail past it and goes in on the two built tracks first; the third track is built
+    // up to the joint at 2530 inside the platform and planned from there to the crossover.
+    let mut a = straight(2, 2770.0, &[(500.0, "S0"), (1500.0, "S1")]).a;
+    for x in [2000.0, 2530.0] {
+        assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let xo = crate::track::wasm::test_util::draw_xo(&mut a, 2650.0, 2.0, 2720.0, -2.0);
+    assert_eq!(a.construct(&[xo], &[]), 0, "{}", a.issues());
+    let (e1, past) = (piece_near(&a, 2300.0, 0.0), piece_near(&a, 2550.0, 0.0));
+    assert_eq!(a.add_track(&[e1, past], 1), 0, "{}", a.issues());
+    assert_eq!(a.construct(&[piece_near(&a, 2300.0, 0.0)], &[]), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece_near(&a, 2500.0, 0.0), 2500.0, 0.0, 120, "S2".into(), TEMPLATE_SIDE, 3, 2500.0, 0.0), 0, "{}", a.issues());
+    let (s0, s1, av) = (station_named(&a, "S0"), station_named(&a, "S1"), station_named(&a, "S2"));
+    assert_eq!(a.w.net.anchor_keys(av, a.w.net.anchor_of(av).unwrap().0).len(), 3);
+    assert_eq!(a.construct(&[], &[av]), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1, av], 6, 2, 1, 30.0, 180.0, 0, 0, "Line Past".into()), 0, "{}", a.issues());
+    let unbuilt: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]).collect();
+    if !unbuilt.is_empty() {
+        assert_eq!(a.construct(&unbuilt, &[]), 0, "{}", a.issues());
+    }
+    let av = station_named(&a, "S2");
+    assert!(a.w.svc.lines[l as usize].running && a.line_running(l));
+    let path = a.w.net.line_path(l);
+    let back = a.w.net.back_path(l).unwrap();
+    let last = *path.last().unwrap();
+    assert!(!a.w.net.turns_back(last, back[0]), "trains carry on past S2 to turn");
+    let side = usize::from(crate::track::net::path_dir(last) == 0);
+    assert!(a.w.net.built_past(av, side).is_some_and(|b| (b - 30.0).abs() < 1e-6), "expected built_past=30m, got {:?}", a.w.net.built_past(av, side));
+    let (s0, s1) = end_shorts(&a, l);
+    assert!(s0.abs() < 1e-6 && s1.abs() < 1e-6, "turning past end stood short: ({s0}, {s1})");
 }

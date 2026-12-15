@@ -1494,6 +1494,22 @@ impl TrackWorld {
                 s.ok && !s.is_bus() && s.live_runs() > 1 && net.line_ok(*l as u32)
                     && s.runs[1].segs.iter().any(|p| !net.d_live(p.edge()) || der.moved.binary_search(&net.d_piece(p.edge())).is_ok())
             }).map(|(l, _)| l as u32));
+            let mut covered = net.anchors_covering(&der.moved);
+            if !covered.is_empty() {
+                covered.sort_unstable();
+                let hit = |n: u32| covered.binary_search(&n).is_ok();
+                for l in 0..net.line_count() as u32 {
+                    if !net.line_ok(l) {
+                        continue;
+                    }
+                    let end_hit = net.line_runs(l).iter().any(|r| r.first().is_some_and(|s| hit(s.node)) || r.last().is_some_and(|s| hit(s.node)))
+                        || net.line_stops(l).first().is_some_and(|&s| hit(s))
+                        || net.line_stops(l).last().is_some_and(|&s| hit(s));
+                    if end_hit {
+                        lines.push(l);
+                    }
+                }
+            }
         }
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {

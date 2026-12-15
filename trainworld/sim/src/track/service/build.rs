@@ -240,6 +240,19 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         let d = (train_len / 2.0 + BARE_END_CLEAR_M).min(room(at));
         run.ends.push((k as u32, at - d, 2.0 * d, end_turns.contains(&k)));
     }
+    let goes_out = match on.kind {
+        LoopKind::Circle => None,
+        LoopKind::Balloon => psegs.first().copied(),
+        LoopKind::None => [path, back_path][1 - r].first().copied(),
+    };
+    let end_short = if !running || on.kind == LoopKind::Circle {
+        [0.0, 0.0]
+    } else {
+        [
+            end_short(net, psegs.first().copied(), came_in, false, train_len),
+            end_short(net, psegs.last().copied(), goes_out, true, train_len),
+        ]
+    };
     for (j, &st) in stops.iter().enumerate() {
         let node_at = |i: usize| node_s[i];
         let mut at = node_at(j);
@@ -258,13 +271,21 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             run.jump[j] = 2.0 * d;
             continue;
         }
-        if ports == 1 {
-            let half = net.platform_len(st) as f64 / 2.0;
+        let back = if ports == 1 {
+            net.platform_len(st) as f64 / 2.0
+        } else if j == 0 {
+            end_short[0]
+        } else if j + 1 == stops.len() {
+            end_short[1]
+        } else {
+            0.0
+        };
+        if back > 0.0 {
             // never past halfway to the next stop (T-760: two stops closer than their platforms)
             at = if j == 0 {
-                (at + half).min(if stops.len() > 1 { (at + node_at(1)) / 2.0 } else { at + half })
+                (at + back).min(if stops.len() > 1 { (at + node_at(1)) / 2.0 } else { at + back })
             } else {
-                (at - half).max((at + node_at(j - 1)) / 2.0)
+                (at - back).max((at + node_at(j - 1)) / 2.0)
             };
         }
         run.stop_s.push(at);
@@ -411,6 +432,23 @@ fn stand_times(run: &Run, dwell: f64, turn: f64) -> Vec<f64> {
     let last = n.saturating_sub(1);
     let repeated_end = run.revisits.last().is_some_and(|v| v.row == last);
     (0..n).map(|i| if i == 0 || (i == last && !repeated_end) || run.passes(i) { 0.0 } else if run.turn[i] { turn } else { dwell }).collect()
+}
+
+/// How far short of a run end's middle a running train stands so its front stays on built track.
+/// `entry` is this run's own entry at that end (`at_end`: arriving at the last stop; else leaving the first stop),
+/// and `other` is the connecting entry of the adjacent run (if any).
+fn end_short(net: &Network, entry: Option<PathEntry>, other: Option<PathEntry>, at_end: bool, train_len: f64) -> f64 {
+    let Some(e) = entry else { return 0.0 };
+    let (arrived, leaving) = if at_end { (Some(e), other) } else { (other, Some(e)) };
+    if let (Some(a), Some(b)) = (arrived, leaving) {
+        if net.path_nodes(a).1 == net.path_nodes(b).0 && !net.turns_back(a, b) {
+            return 0.0;
+        }
+    }
+    let stop = if at_end { net.path_nodes(e).1 } else { net.path_nodes(e).0 };
+    let side = usize::from((crate::track::net::path_dir(e) == 0) == at_end);
+    let Some(built) = net.built_past(stop, side) else { return 0.0 };
+    (train_len / 2.0 - built).max(0.0)
 }
 
 fn build_line(net: &Network, l: u32) -> LineSvc {
