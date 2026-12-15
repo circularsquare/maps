@@ -1,7 +1,30 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 10:15
+Updated: 2026-12-15 11:45 (handing over at 500k)
+
+## First, for the next orchestrator (12-15 11:45)
+
+- **Indonesia's no-cut re-solve** (t6263-id-nocut, `join --reseam --ids sur,med,mat,hul,nax,waj,pua --merged-solve`, started
+  11:07) had 5 of 7 groups passed at 11:40. When it ends: read its fit-board row for ID (the before record is "With cut, 12-15":
+  trips 2.70, over 10 km 18%, cross zone 4.7) and give her the three numbers' percent change. Expect cross zone above the
+  Sakernas 2.7 ceiling (research/travel-evidence-world.md); a shorter Indonesian reach comes from T-6293. Its run commits
+  borders.json at the end.
+- **Then launch T-6640 L-B** (the 10 km default): brief ready, artifacts/trainworld/scratch/orchestrator/t6640b-brief.md;
+  the launch line is in t6640b-launch.txt but use --files without fit_board/test_fit_board/index.html (L-A's, landed). It was
+  refused at 11:20 only because borders.json was uncommitted mid-run. Neon (gemini_agent.py). Its sim part lands through the
+  main orchestrator (orchestrator 11 now). After landing: seams.py on main before any solve.
+- **Two subagents of orch 10's session report to it; orch 10 forwards their reports to you**: T-6293 (India's reach from B-28,
+  Indonesia's at 4/6/8 km staged; notes/T-6293.md) and T-6652 (US NHTS 2017 and ACS county flows, South Africa NHTS 2020
+  figures; notes/T-6652.md). Then T-6651 (city-survey and at-most marks) and T-6652's code go in one small landing (plan first).
+- **Mine to build, filed today**: T-6629 (a parked row leaves its group unsolved), T-6646 (join --reseam honours --countries or
+  refuses), T-6650 (work-from-home test uses a copied pack; it fails on master, so landings use --skip-checks for it).
+- **Her open questions** (asked 12-15, unanswered): measure Mexico on the fit board before it ships (re-solved by accident at
+  10:30, live, with its cut)? a fourth board number, cross-border commuters, for the few countries with published counts? look
+  into what deleted data/work/realgraph-lines (Sendai's build found it gone)?
+- Her 12-15 rules: weigh any new check's load against its benefit (no big delays, complexity or new ways to stall); fit board
+  wording is hers (columns "Trips per day", "Cross zone commutes", "no figure"); next region is China, one no-cut rebuild,
+  after the pre-run checklist (docs/orchestrator-world.md "Before a region's run").
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
