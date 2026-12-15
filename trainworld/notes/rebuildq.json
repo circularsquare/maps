@@ -4373,7 +4373,7 @@
     {
       "id": "t3033-id-w1",
       "task": "T-6053",
-      "what": "png built again after the unit moves (wave 1 of 2), then the join for IDN and a freeze",
+      "what": "png built again after the unit moves (wave 1 of 2: Pangandaran gives Kota Banjar to Tasikmalaya), then the join with --merged-solve (no other Indonesian row rebuilt) and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -4384,6 +4384,7 @@
         "png",
         "--rebuild",
         "T-3033",
+        "--merged-solve",
         "--jobs",
         "{cores}",
         "--port",
@@ -4400,13 +4401,32 @@
         "t3033-id-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "world data orch 1 12-14: waits on T-6498 (her: Java, Sumatra, Borneo and the rest solved apart). Then png, tak and jak in one run: --merged-solve (T-6177) needs no other row rebuilt, so the 144-row widening is dropped. After eu-rest."
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t6053-seribu-plan",
+      "task": "T-6053",
+      "what": "the IDN plan edit: Kepulauan Seribu (in no zone, 6,630 people on GHSL) joins Jakarta (jak) as an island piece",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-6053/IDN-seribu.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [],
+      "est_min": 2,
+      "note": "dry run 12-15 03:55: jak 13 -> 14 units, 2 pieces (water_ok), waves: jak"
     },
     {
       "id": "t3033-id-w2",
       "task": "T-6053",
-      "what": "tak built again after the unit moves (wave 2 of 2), then the join for IDN and a freeze",
+      "what": "tak (takes Kota Banjar) and jak (takes the port islands off Tanjung Priok and Kamal Muara, and Kepulauan Seribu) built again (wave 2 of 2), then the join with --merged-solve, the market and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -4414,9 +4434,10 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "tak",
+        "tak,jak",
         "--rebuild",
         "T-3033",
+        "--merged-solve",
         "--jobs",
         "{cores}",
         "--port",
@@ -4430,10 +4451,11 @@
       "locks": "own",
       "backup": false,
       "after": [
-        "t3033-id-w1"
+        "t3033-id-w1",
+        "t6053-seribu-plan"
       ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+      "est_min": 60,
+      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo; jak folded in from t2869-jak (T-2869): osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first"
     },
     {
       "id": "t3434-id-plan",
@@ -4455,7 +4477,8 @@
         "t3033-id-w2"
       ],
       "est_min": 2,
-      "note": "water_ok: the island joins on purpose, past the 10 km water gap of T-897; acb 669,644 -> 701,354 people, bbox grows north to 6.077, same Sumatra extract; the rebuild job after it takes the row"
+      "note": "water_ok: the island joins on purpose, past the 10 km water gap of T-897; acb 669,644 -> 701,354 people, bbox grows north to 6.077, same Sumatra extract; the rebuild job after it takes the row",
+      "hold": "world data orch 10 12-15: look before it starts (after Jakarta's wave 2): its join likely needs --merged-solve like T-6053's waves"
     },
     {
       "id": "t3434-id",
@@ -5192,7 +5215,8 @@
         "t3033-id-w2"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them"
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "world data orch 10 12-15: look before it starts (after Jakarta's wave 2): its join likely needs --merged-solve like T-6053's waves"
     },
     {
       "id": "t2106-id-sumatra",
@@ -5560,43 +5584,6 @@
       "est_min": 60,
       "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs.",
       "hold": "T-5725 12-07 (maps-17 subagent): light_pass.id_lists skips every pack with no res-9 copy (all but Spain's since the 13:50 wipe) without saying so, so this would rewrite almost nothing; hold until res9 is back for the countries it should touch (T-5725)"
-    },
-    {
-      "id": "t2869-jak",
-      "hold": "world data orch 1 12-14: waits on T-6498 (her: Java, Sumatra, Borneo and the rest solved apart). Then png, tak and jak in one run: --merged-solve (T-6177) needs no other row rebuilt, so the 144-row widening is dropped. After eu-rest.",
-      "task": "T-2869",
-      "what": "Jakarta built again so its zone takes the port islands off Tanjung Priok and Kamal Muara, then the join for its group, the market and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "jak",
-        "--rebuild",
-        "T-2869",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "jp-join"
-      ],
-      "est_min": 90,
-      "note": "osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first",
-      "asked": {
-        "on": "2026-12-09",
-        "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      }
     },
     {
       "id": "t5056-pe-keep",
