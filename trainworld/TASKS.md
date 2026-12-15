@@ -932,6 +932,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6671 [P2] {L:track-rework} {goal:T8} Turnback crossover spot picked by the quickest round trip
   - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
   - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
+- T-6672 [P2] {L:track-rework} {goal:T8} Passing tracks use the normal add tracks feature
+  - Context: Her 12-15: 'passing tracks should maybe just use the normal add tracks feature. that might help us dedup a lot of stuff.' Passing tracks keep their own placement rules (passing.rs, R97 and others) beside adding a track at a station. Fable is weighing what would be lost: artifacts/trainworld/scratch/orchestrator/passing-tracks-question/answer.md. Needs an Opus plan after that.
+  - Goal: The Passing tracks upgrade adds tracks the way Add track does, and its own placement rules are gone
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
