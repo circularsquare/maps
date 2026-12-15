@@ -351,7 +351,7 @@ def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None)
                 live=live, traits=axes)
 
 
-def country_stamps(root):
+def country_stamps(root, only=None):
     result = {}
     countries = {r["country"]: [] for r in records(root) if r["state"] == "live"}
     registry = root / "app/src/game/registry.json"
@@ -360,6 +360,8 @@ def country_stamps(root):
             if cc := city.get("country"):
                 countries.setdefault(cc, []).append(city["id"])
     for cc, registered in countries.items():
+        if only is not None and cc not in only:
+            continue
         try:
             ids = geography(cc, root, window=True, ids=registered)[0]
             result[cc] = stamps(root / "data/packs", ids, window=True)
@@ -369,13 +371,13 @@ def country_stamps(root):
     return result
 
 
-def write_stamps(root, path):
-    write_atomic(path, json.dumps(country_stamps(root)))
+def write_stamps(root, path, only=None):
+    write_atomic(path, json.dumps(country_stamps(root, only)))
 
 
-def settle(root, before):
+def settle(root, before, only=None):
     start = census.read(before)
-    own = {cc for cc, packs in country_stamps(root).items() if start.get(cc) != packs}
+    own = {cc for cc, packs in country_stamps(root, only).items() if start.get(cc) != packs}
     holds = measure_stale(root, only=own)
     return {"fit_measured": sorted(own), "fit_held_job": sorted(own & holds.keys())}
 
@@ -439,8 +441,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("yes").add_argument("cc", type=str.upper)
-    commands.add_parser("stamps").add_argument("path", type=Path)
-    commands.add_parser("settle").add_argument("--before", type=Path, required=True)
+    for name in ("stamps", "settle"):
+        sub = commands.add_parser(name)
+        sub.add_argument("--countries", type=lambda s: set(s.split(",")))
+        if name == "stamps":
+            sub.add_argument("path", type=Path)
+        else:
+            sub.add_argument("--before", type=Path, required=True)
     m = commands.add_parser("measure")
     m.add_argument("cc", nargs="+", type=str.upper)
     m.add_argument("--root", type=Path, help="candidate solve root")
@@ -449,9 +456,9 @@ def main():
     m.add_argument("--bands", type=Path, help="archived candidate trip_bands JSON")
     args = parser.parse_args()
     if args.command == "stamps":
-        return write_stamps(ROOT, args.path)
+        return write_stamps(ROOT, args.path, args.countries)
     if args.command == "settle":
-        print("RESULT " + json.dumps(settle(ROOT, args.before)), flush=True)
+        print("RESULT " + json.dumps(settle(ROOT, args.before, args.countries)), flush=True)
         return
     if args.command == "yes":
         import freeze

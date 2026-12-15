@@ -161,6 +161,22 @@ class Rules(unittest.TestCase):
         with mock.patch.object(rebuildq, "load_queue", return_value=[self.JOB]):
             return rebuildq.main(["again", "j", *args])
 
+    def test_unresolvable_places_fail_only_the_job_and_refuse_retry(self):
+        from unittest import mock
+        job = dict(self.JOB, cmd=["{py}", "world_run.py", "solve", "T-1", "seo"])
+        for error in (SystemExit, OSError, ValueError, KeyError):
+            with self.subTest(error=error), mock.patch.object(rebuildq.world_run, "places", side_effect=error("seo missing")), \
+                    mock.patch.object(rebuildq, "run_logged") as launch:
+                _, (status, why) = self.run_job("", 0, job)
+                launch.assert_not_called()
+                self.assertEqual(status, "failed")
+                self.assertIn("seo missing", why)
+                self.assertFalse(rebuildq.STOP.exists())
+                self.assertFalse(rebuildq.retry([job], None, forget=True))
+                rec = rebuildq.load_state()["jobs"]["j"]
+                self.assertEqual((rec["status"], rec["rc"]), ("failed", 1))
+                self.assertTrue(rec["ended"])
+
     def test_unchanged_failure_is_not_tried_again_without_a_why(self):
         self.plan(status="parked")
         self.run_job("mpn: PARKED: routes failed", 1)
@@ -1094,6 +1110,31 @@ class RowOverlap(unittest.TestCase):
         wr_rows = self.wr_job("ja", ["run", "--rows", "ank"], rows=["ank"])
         self.write_q([wr_rows])
         self.assertEqual(rebuildq.check(), 1)
+
+    def test_named_job_checks_and_stamps_the_selected_entries(self):
+        import contextlib
+        import io
+        game = self.root / "app/src/game"
+        game.mkdir(parents=True, exist_ok=True)
+        city = dict(id="seo", country="KR")
+        (game / "registry.json").write_text(json.dumps(dict(cities=[city])))
+        (self.root / "pipeline").mkdir(exist_ok=True)
+        row = dict(id="seo", iso2="KR", units={"x": [1]})
+        (self.root / "pipeline/world_plan.json").write_text(json.dumps(dict(metros=[row])))
+        for kind in ("build", "solve", "rebuild"):
+            job = self.wr_job("named", [kind, "T-1", "KR", "--jobs", "{cores}"], locks="own")
+            self.write_q([job])
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(rebuildq.problems(), [])
+                self.assertEqual(output.getvalue(), "")
+                self.assertEqual(rebuildq.check(), 0)
+                self.assertEqual(output.getvalue().splitlines().count("named: 1 zones"), 1)
+            cmd = job["cmd"].copy()
+            self.assertEqual(rebuildq.job_entries(job, cmd), [job, city if kind == "solve" else row])
+            self.assertEqual(cmd[4], "seo")
+            job["cmd"].extend(["--why" if kind == "solve" else "--port", "123456789"])
+            self.write_q([job])
+            self.assertTrue(any("bad world_run args" in e for e in rebuildq.problems()))
 
     def test_countries_selects_planned_built_and_gated_only(self):
         (self.root / "pipeline").mkdir(exist_ok=True)

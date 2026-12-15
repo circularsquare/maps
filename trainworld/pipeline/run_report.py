@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import shared_lock
+from rebuild import build_rows
 
 MSG_REASON_MAX = 300
 STOPPED = 4
@@ -195,6 +196,10 @@ def preview(ids):
     return out
 
 
+def row_size(r):
+    return f"{r.get('iso2')}, {r['people'] / 1e6:.2f}M" if "people" in r else f"{r.get('iso2')}, hand-built"
+
+
 def dry_plan(regs, prev, osm, caches):
     """Print each region's extracts/cache state and rows for `world_run.py plan`."""
     for k, reg in enumerate(regs, 1):
@@ -209,8 +214,8 @@ def dry_plan(regs, prev, osm, caches):
         for r in reg:
             p = prev.get(r["id"], {})
             near = ", ".join(f"{j} {d:g} km" for j, d in sorted(p.get("near", {}).items(), key=lambda x: x[1]))
-            print(f"  {r['order']:>4} {r['id']} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M, "
-                  f"{sum(len(v) for v in r['units'].values())} units, {r['archetype']}{', ' + r['module'] if r.get('module') else ''})"
+            detail = f", {sum(len(v) for v in r['units'].values())} units, {r['archetype']}" if r.get("units") else ""
+            print(f"  {r['order']:>4} {r['id']} {r['name']} ({row_size(r)}{detail}{', ' + r['module'] if r.get('module') else ''})"
                   f" status {r['status']}{'; joins ' + near if near else ''}")
 
 
@@ -218,6 +223,8 @@ def text(report, rows, jobs):
     """report.txt of a batch: `report` (Run.report) over the plan rows now (`rows`, by id)."""
     lines = [f"world_run batch {report['batch']}: {report['seconds'] / 60:.0f} minutes, jobs {jobs}"
              + (", " + stop_message(report["stopped_by"]) if report.get("stopped_by") else "")]
+    if "places" in report:
+        lines.append(f"{report['kind']} {report['task']}: {' '.join(report['places'])}")
     for res in ("shipped", "gated", "parked", "built", "planned"):
         ids = [i for i in report["rows"] if rows.get(i, {}).get("status") == res]
         ids += [i for rr in report["regions"] for i in rr["rows"] if rows.get(i, {}).get("status") == res and i not in ids]
@@ -231,7 +238,7 @@ def text(report, rows, jobs):
             extra = f"; FAILED ({f.get('stage', '?')}): {f.get('reason', '')}" if f else \
                 "; " + run.get("reason", "") if res == "parked" else \
                 "; WARN " + ", ".join(run["gate"]["warn"]) if run.get("gate", {}).get("warn") else ""
-            lines.append(f"  {i} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M): {t}{extra}")
+            lines.append(f"  {i} {r['name']} ({row_size(r)}): {t}{extra}")
     for rr in report["regions"]:
         lines.append(f"region {rr['n']} ({', '.join(rr['extracts'])}): " + ", ".join(f"{k} {v / 60:.1f} min" for k, v in rr["seconds"].items()))
     if "join_seconds" in report:
@@ -250,7 +257,7 @@ def status(root, real):
     """Rows by status, each row past planned, the STOP file and the locks held now (T-786), of the tree `root` (None:
     `real`, the runner's own tree, whose extract locks a scratch tree's status lists too)."""
     plan = Path(root or real) / "pipeline/world_plan.json"
-    rows = [r for r in json.loads(plan.read_text(encoding="utf-8"))["metros"] if r.get("units")]
+    rows = build_rows(json.loads(plan.read_text(encoding="utf-8")))
     stop = Path(root or real) / "data/work/world_run/STOP"
     print(f"STOP file: {stop}{' (present: the next run will not start)' if stop.exists() else ''}")
     print(dict(collections.Counter(r["status"] for r in rows)))

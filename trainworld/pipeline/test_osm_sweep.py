@@ -31,6 +31,10 @@ class Sweep(unittest.TestCase):
         self.assertEqual(list(out), ["a"])  # b has a planned row
         self.assertEqual(sorted(n for n, _ in out["a"]), ["a.osm.pbf", "a.ways2.npz"])  # admin.fgb stays
 
+    def test_named_realm_keeps_downloads(self):
+        self.assertFalse(self.got([dict(id="job", cmd=PY + ["build", "T-1", "uk-ie"])]))
+        self.assertIn("a", self.got([dict(id="job", cmd=PY + ["rebuild", "T-1", "r3"])]))
+
     def test_queued_job_names_row_or_country(self):
         self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--rows", "x,r1"]}]), {})
         self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--countries", "GB"]}]), {})

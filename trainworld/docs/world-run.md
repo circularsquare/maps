@@ -9,6 +9,35 @@ from `docs/adding-a-city.md` when that was split (T-1987). The procedure for a c
 Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps root
 `artifacts/trainworld/`), never in `notes/`.
 
+## Named runs
+
+From trainworld, use `python -I pipeline/world_run.py rebuild T-5548 JP,seo`.
+The queue gives these commands `locks: own`. The old forms below remain available
+during the queue transition.
+
+- `build TASK PLACES` builds planned and shipped rows, gates built rows and intact
+  parked packs, and leaves gated rows ready for a later solve. Shipped rows reset
+  with a backup unless this task already rebuilt them.
+- `solve TASK PLACES` takes registered packs. Gated places join and shipped ones
+  solve again. Market updates, fit settlement and a freeze follow.
+- `rebuild TASK PLACES` runs both steps on one selection of plan rows.
+
+PLACES is a required comma-separated list of ids, uppercase country codes or realm
+ids. A country selects all its places. There is no country count limit or implicit
+selection. Split realms use registered assignments. When a plan row in a split
+country has no assignment, name individual ids. Queue checks print the zone count.
+The run records its resolved ids in report.json. Use `--dry` for the selection,
+build regions and current registered solve units. New outlines can change grouping.
+Use `--jobs N` for cores or `--root DIR` for a scratch tree. Build and rebuild
+accept `--why "diagnosis"` to retry unchanged failures. Vite picks a free port.
+
+Only units containing a selected member solve. A parked or failed place blocks
+its unit even after unregistration. Without its boundary, the run holds its
+whole solve region or country. Fixed neighbours can receive new market packs.
+Retry the same job to reuse passed units after a failure, including a market
+failure. A different job cannot reuse the stage. Named runs skip seams and
+settle fit only for their countries. Freeze still checks publication worldwide.
+
 **Rules for any data run** (moved here from trainworld/CLAUDE.md, 2026-11-11):
 - Start it detached (a `.cmd` or `start` that outlives the session, log to a file) and write its batch id,
   log path, liveness check and restart command into the task's notes before waiting. Before it, check the

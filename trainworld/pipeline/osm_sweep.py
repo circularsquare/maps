@@ -14,6 +14,8 @@ import os
 import re
 from pathlib import Path
 
+import rebuild
+
 CACHES = (".points.fgb", ".stations.fgb", ".areas.fgb", ".water.fgb", ".piers.fgb", ".ways2.npz")
 DOWNLOADS = (".osm.pbf",) + CACHES
 KEEP_MAX = 15e9  # the OSM downloads kept on disk at once, every extract's together (Anita 12-08, raised 12-10); a bigger run is split
@@ -72,12 +74,20 @@ def queued_rows(rows, jobs, state):
         if (state.get(j["id"]) or {}).get("status") == "done" or j.get("folded_into"):
             continue
         named |= {r for r in j.get("rows", []) if r in ids}
+        cmd = [str(c) for c in j.get("cmd", [])]
+        args = next((cmd[i + 1:] for i, c in enumerate(cmd) if c.endswith("world_run.py")), [])
+        if args and args[0] in rebuild.KINDS:
+            try:
+                opts = rebuild.parse_kind(args[0], args[1:])
+                named.update(rebuild.places(args[0], opts["names"], Path(opts["root"] or rebuild.REAL), rows))
+            except (SystemExit, OSError, ValueError, KeyError):
+                anything = True
+            continue
         toks = [t for c in j.get("cmd", []) for t in re.split(r"[,\s]+", str(c)) if t]
         named |= {t for t in toks if t in ids}
         for t in toks:
             if t.isupper() and t in iso:
                 named |= iso[t]
-        cmd = [str(c) for c in j.get("cmd", [])]
         runs = any(c.endswith("world_run.py") and cmd[i + 1:i + 2] == ["run"] for i, c in enumerate(cmd))
         if runs and not any(t in ("--rows", "--countries") for t in toks):
             anything = True

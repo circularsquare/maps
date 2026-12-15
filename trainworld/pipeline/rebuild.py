@@ -1,16 +1,144 @@
 """`world_run.py run --rows a,b --rebuild T-x` (T-4659, T-5711, T-5889): which rows it takes, which it sets planned, their
 new origins (T-1765) and the backup it takes first. A mixin of world_run.Run (self.o, self.step, self.registry, ...)."""
+import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
+import shared_lock
+import simbin
+
+KINDS = ("build", "solve", "rebuild")
 REAL = Path(__file__).resolve().parents[1]
+
+
+def named_rows(opts, plan_rows=()):
+    """Row ids a `world_run.py run` names, before --limit, claim or retry skips."""
+    if opts.get("rows"):
+        return [w for w in opts["rows"].split(",") if w]
+    cs = set(opts["countries"].split(",")) if opts.get("countries") else None
+    st = ("planned", "built", "gated") if cs else ("planned", "built")  # --limit alone leaves gated to `join` (T-5883)
+    return [r["id"] for r in plan_rows if r.get("status") in st and (cs is None or r.get("iso2") in cs)]
+
+
+def build_rows(doc):
+    rows = []
+    for r in doc["metros"]:
+        if r.get("units"):
+            rows.append(r)
+        elif r.get("extracts") and "order" in r:
+            import build_city
+            if r["id"] in build_city.CITIES:
+                rows.append(r)
+    return rows
+
+
+def parse_kind(kind, argv):
+    parser = argparse.ArgumentParser(prog=f"world_run.py {kind}", allow_abbrev=False, add_help=False)
+    parser.add_argument("task")
+    parser.add_argument("names")
+    parser.add_argument("--dry", action="store_true")
+    parser.add_argument("--root")
+    parser.add_argument("--jobs", default="2")
+    if kind != "solve":
+        parser.add_argument("--why", dest="retry_unchanged")
+    opts = vars(parser.parse_args(argv))
+    if not re.fullmatch(r"T-\d+", opts["task"]):
+        parser.error("expected a task id such as T-6646")
+    if opts["jobs"] != "{cores}" and not re.fullmatch(r"[1-9]\d*", opts["jobs"]):
+        parser.error("--jobs takes a positive number")
+    simbin.why_given(opts.get("retry_unchanged"), "--why")
+    return dict(opts, kind=kind)
+
+
+def places(kind, names, root=REAL, rows=None):
+    """Selected plan rows or registry entries, in source order, keyed by id."""
+    game = root / "app/src/game"
+    if kind == "solve":
+        rows = shared_lock.read_json(game / "registry.json")["cities"]
+    elif rows is None:
+        rows = build_rows(shared_lock.read_json(root / "pipeline/world_plan.json"))
+    by_id = {r["id"]: r for r in rows}
+    countries = {i: r.get("country" if kind == "solve" else "iso2") for i, r in by_id.items()}
+    wanted = set()
+    realms = None
+    for token in names.split(","):
+        if not token:
+            raise SystemExit(f"{kind}: missing place")
+        if token in by_id:
+            wanted.add(token)
+            continue
+        if re.fullmatch("[A-Z]{2}", token):
+            ids = [i for i, cc in countries.items() if cc == token]
+        else:
+            if realms is None:
+                realms = {r["id"]: r for r in shared_lock.read_json(game / "realms.json")["realms"]}
+                registry = rows if kind == "solve" else shared_lock.read_json(game / "registry.json")["cities"]
+                assigned = {c["id"]: c.get("realm") for c in registry}
+            realm = realms.get(token, {})
+            ids = []
+            for i, cc in countries.items():
+                if cc in realm.get("units", {}) and not assigned.get(i):
+                    raise SystemExit(f"{token}: unknown realm for {i} in {cc}, name individual ids")
+                if cc in realm.get("countries", []) or assigned.get(i) == token:
+                    ids.append(i)
+        if not ids:
+            raise SystemExit(f"{kind}: empty or unknown place {token!r}")
+        wanted.update(ids)
+    if missing := [i for i in wanted if not countries[i]]:
+        raise SystemExit(f"missing country for {missing}")
+    return {i: r for i, r in by_id.items() if i in wanted}
 
 
 class Rebuild:
     REBUILD_FROM = ("shipped", "parked", "planned", "built")
+
+    def select(self):
+        rows = sorted(self.rows(), key=lambda r: r["order"])
+        busy, self.left_out = {r["id"]: self.claimed(r) for r in rows if self.claimed(r)}, []
+        if self.o.get("kind") == "solve":
+            return [r for r in rows if r["id"] in self.places and r["status"] == "gated"]
+        if self.o.get("origins") and not self.o.get("rebuild"):
+            raise SystemExit("--origins goes with --rebuild only")
+        if self.o.get("rebuild"):
+            return self.rebuild_rows(rows, busy)
+        want = named_rows(self.o, rows)
+        if self.o.get("rows") and (missing := [w for w in want if w not in {r["id"] for r in rows}]):
+            raise SystemExit(f"not plan rows: {missing}")
+        want_set = set(want)
+        pick = [r for r in rows if r["id"] in want_set and (not self.o.get("rows") or r["status"] != "shipped")]
+        self.left_out = [r["id"] for r in pick if r["id"] in busy] if self.o.get("countries") else []
+        if busy and (taken := [f"{r['id']} ({busy[r['id']]})" for r in pick if r["id"] in busy]):
+            print(f"claimed by a live run, left out: {' '.join(taken)}")
+        pick = [r for r in pick if r["id"] not in busy]
+        pick = self.skip_unchanged(pick)
+        return pick if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
+
+    def skip_unchanged(self, rows):
+        """T-5719: parked or failed rows unchanged since their failure (simbin.ran_on) are left out, not counted
+        against the run, unless --retry-unchanged "<why>"."""
+        if simbin.why_given(self.o.get("retry_unchanged"), "--retry-unchanged"):
+            return rows
+        sb, same, code = simbin, {}, None
+        for r in rows:
+            run = r.get("run") or {}
+            if r["status"] != "parked" and not run.get("failed"):
+                continue
+            if code is None:
+                code = sb.code_on(self.root)
+            if r["status"] == "parked" and sb.unchanged(self.root, run, r, code=code):
+                same[r["id"]] = ("parked", run.get("parked", "?"), run.get("reason", ""))
+            elif run.get("failed") and sb.unchanged(self.root, run["failed"], r, code=code):
+                f = run["failed"]
+                same[r["id"]] = (f"failed ({f.get('stage', '?')})", f.get("at", "?"), f.get("reason", ""))
+        for i in sorted(set(same) - set(self.report.setdefault("skipped", {}))):
+            what, when, why = same[i]
+            print(f"{i}: skipped, unchanged since {what} {when} ({why[:120]})", flush=True)
+        self.report["skipped"].update({i: why for i, (_, _, why) in same.items()})
+        return [r for r in rows if r["id"] not in same]
 
     def rebuilt_already(self, r):
         """T-5889, T-5931: a row a `--rebuild T-x` set planned (or found planned) that has been built since (built,
@@ -21,6 +149,8 @@ class Rebuild:
 
     def resets(self, r):
         """A --rebuild row the claim sets planned (so the backup covers it): not planned, not rebuilt for it already."""
+        if self.o.get("kind") and (r["status"] in ("built", "gated") or r["status"] == "parked" and not self.needs_build(r)):
+            return False
         return bool(self.o.get("rebuild")) and r["status"] != "planned" and not self.rebuilt_already(r)
 
     def rebuild_rows(self, rows, busy):
@@ -39,7 +169,7 @@ class Rebuild:
                 continue
             if w in busy:
                 bad.append(f"{w}: claimed by live run {busy[w]}")
-            elif self.rebuilt_already(r):
+            elif self.rebuilt_already(r) or self.o.get("kind") and r["status"] == "gated":
                 continue
             elif r["status"] not in self.REBUILD_FROM:
                 bad.append(f"{w}: {r['status']}" + (" (join it first)" if r["status"] == "gated" else ""))

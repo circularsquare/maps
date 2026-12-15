@@ -73,7 +73,7 @@ def _shas(packs, u):
 
 
 def _same_unit(rec, u):
-    return rec is not None and rec.get("members") == sorted(u["members"]) and rec.get("fixed") == sorted(u.get("fixed", []))
+    return rec is not None and rec.get("job") == u.get("job") and rec.get("members") == sorted(u["members"]) and rec.get("fixed") == sorted(u.get("fixed", []))
 
 
 def _seams_hold(root, packs, u):
@@ -136,7 +136,7 @@ def make(root, u):
                 except FileNotFoundError:  # another run's file gone since the listing
                     pass
         shared_lock.write_atomic(t / "manifest.json", json.dumps(_ids(t), separators=(",", ":")))
-        _save(root, name, {"name": name, "members": sorted(u["members"]), "fixed": sorted(u.get("fixed", [])),
+        _save(root, name, {"name": name, "job": u.get("job"), "members": sorted(u["members"]), "fixed": sorted(u.get("fixed", [])),
                            "before": _shas(root / "data/packs", u), "state": "staged"})
     except BaseException:
         drop(root, [], name=name)
@@ -201,7 +201,7 @@ def _drop_dir(d):
     shutil.rmtree(d, ignore_errors=True)
 
 
-def drop(root, ids, name=None):
+def drop(root, ids, name=None, job=None):
     """Every stage with a member among `ids` (and the one called `name`) gone: a solve of them starting, or their join
     ending. By member, not name, so a unit renamed since (its first pack parked) goes too."""
     base = Path(root) / "data/built/solve"
@@ -210,5 +210,7 @@ def drop(root, ids, name=None):
     ids = set(ids)
     for d in base.iterdir():
         rec = record(root, d.name)
+        if job is not None and (rec or {}).get("job") != job:
+            continue
         if d.name == name or rec is None or set(rec.get("members", [])) & ids:
             _drop_dir(d)

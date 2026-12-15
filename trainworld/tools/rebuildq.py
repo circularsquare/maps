@@ -224,9 +224,30 @@ def ended_from_logs():
     return out
 
 
-def job_entries(job):
-    """What a job runs on besides the code (simbin.ran_on): its queue entry and the world plan rows its --rows names."""
+class InvalidPlaces(ValueError):
+    """A job's selection can become invalid between queue validation and launch."""
+
+
+def named_job(args):
+    try:
+        opts = world_run.parse_kind(args[0], args[1:])
+        root = Path(opts["root"].replace("{maps}", str(paths().MAPS))) if opts["root"] else paths().TW
+        return opts, world_run.places(args[0], opts["names"], root)
+    except (SystemExit, OSError, ValueError, KeyError) as e:
+        raise InvalidPlaces(f"bad world_run args: {e}") from e
+
+
+def job_entries(job, command=None):
+    """Stamp the queue entry and selected inputs. Pin a launching command to those same ids."""
     cmd = [str(a) for a in job.get("cmd", [])]
+    script, args = chain.command(cmd)
+    if script == "world_run.py" and args and args[0] in world_run.KINDS:
+        opts, selected = named_job(args)
+        if command is not None:
+            pos = next(i for i in range(len(cmd) - len(args) + 1, len(cmd))
+                       if cmd[i] == opts["names"] and cmd[i - 1] not in ("--root", "--jobs", "--why"))
+            command[pos] = ",".join(selected)
+        return [job, *selected.values()]
     ids = set(cmd[cmd.index("--rows") + 1].split(",")) if "--rows" in cmd[:-1] else set()
     try:
         rows = [r for r in shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")["metros"] if r.get("id") in ids]
@@ -237,7 +258,13 @@ def job_entries(job):
 
 def unchanged(job, rec):
     """Why a retry of a failed or faulted job is refused (nothing changed since), or None."""
-    if rec.get("status") not in ("failed", "faulted") or not simbin.unchanged(paths().TW, rec, *job_entries(job)):
+    if rec.get("status") not in ("failed", "faulted"):
+        return None
+    try:
+        entries = job_entries(job)
+    except InvalidPlaces as e:
+        return f"{job['id']}: {e}"
+    if not simbin.unchanged(paths().TW, rec, *entries):
         return None
     return (f"{job['id']}: nothing changed since {rec.get('ended')}: {rec.get('why')} (see {rec.get('log')}); land a fix "
             f"or change its entry or rows, or say why with --why \"<diagnosis or T-id>\" ({simbin.WHY_MIN} characters or more)")
@@ -757,6 +784,7 @@ def exec_job(jid, spawn=None):
         return f"{jid}: no cores ({r.stderr.strip()})"
     granted = int(r.stdout.strip().splitlines()[-1])
     rc, why, on, freeze_err, fit_held = None, "", None, None, []
+    invalid = None
     request = job_stop(log, os.getpid())
     before = log.with_suffix(".fit-before.json")
     owned = writes_packs(job) and job.get("locks", "packs") == "packs"
@@ -797,9 +825,9 @@ def exec_job(jid, spawn=None):
             command = code_command(list(map(str, job["cmd"])), code)
             cmd = [a.replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
                    for a in command]
+            on = simbin.ran_on(q.TW, *job_entries(job, cmd))
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
-            on = simbin.ran_on(q.TW, *job_entries(job))   # at the start: a fix landing mid-run was not tried
             rc = run_logged(cmd, out, env)
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
@@ -814,6 +842,8 @@ def exec_job(jid, spawn=None):
                 what = prune_backup(job, load_queue(), load_state())
                 if what:
                     out.write(f"{stamp()} backup: {what}\n")
+    except InvalidPlaces as e:
+        invalid = str(e)
     except subprocess.CalledProcessError as e:
         rc = e.returncode
     except Exception as e:  # noqa: BLE001 (the record must say why whatever went wrong)
@@ -826,6 +856,8 @@ def exec_job(jid, spawn=None):
     if who or rc == run_report.STOPPED:
         status, rc = "stopped", run_report.STOPPED
         why = run_report.stop_message(who or "STOP file")
+    elif invalid:
+        status, rc, why = "failed", 1, invalid
     elif why or (rc and (why := run_fault(log))):
         status = "faulted"
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
@@ -1039,7 +1071,7 @@ def check_command(jid, cmd):
     return bad
 
 
-def job_rows(job, plan_rows=None):
+def job_rows(job, plan_rows=None, zone_counts=None):
     """(row_ids, rebuild_tags, fold_rows, unreadable, errors) for one queue job, read from its command.
     `fold_rows` is the subset guaranteed to build (explicit --rows --rebuild steps, or an unreadable job's `rows`).
     `plan_rows` is a zero-arg callable returning the world plan's metros (loaded only for --countries or bare --limit)."""
@@ -1053,7 +1085,23 @@ def job_rows(job, plan_rows=None):
     for step in steps:
         script, args = chain.command(step)
         if script == "world_run.py":
-            if args[:1] == ["run"]:
+            if args and args[0] in world_run.KINDS:
+                try:
+                    opts, selected = named_job(args)
+                except InvalidPlaces as e:
+                    errs.append(f"{jid}: {e}")
+                    continue
+                if script != chain.command(cmd)[0]:
+                    errs.append(f"{jid}: a named run is a standalone job")
+                if writes_packs(job) and job.get("locks") != "own":
+                    errs.append(f"{jid}: world_run takes its own locks, set locks to own")
+                if zone_counts is not None:
+                    zone_counts[jid] = len(selected)
+                rows.update(selected)
+                tags.add(opts["task"])
+                if args[0] != "solve":
+                    fold_rows.update(selected)
+            elif args[:1] == ["run"]:
                 try:
                     opts = world_run.parse(args[1:])
                 except (SystemExit, IndexError) as e:
@@ -1085,7 +1133,7 @@ def job_rows(job, plan_rows=None):
     return rows, tags, fold_rows, unreadable, errs
 
 
-def problems():
+def problems(zone_counts=None):
     """Every problem with the queue file and its unfinished jobs (format, commands, row overlaps, opt-outs)."""
     wc = load_world_cores()
     snap_rows, _ = snapshot()
@@ -1118,7 +1166,7 @@ def problems():
         if plan_cache[0] is None:
             try:
                 doc = shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")
-                plan_cache[0] = [r for r in doc.get("metros", []) if r.get("units")]
+                plan_cache[0] = world_run.build_rows(doc)
             except (FileNotFoundError, ValueError, KeyError) as e:
                 bad.append(f"world_plan.json could not be read for --countries/--limit check: {e}")
                 plan_cache[0] = []
@@ -1172,7 +1220,7 @@ def problems():
             bad.append(f"{jid}: cannot set both folded_into and again_after")
         if "rows" in j and not (isinstance(j["rows"], list) and all(isinstance(r, str) and r for r in j["rows"])):
             bad.append(f"{jid}: rows must be a list of row ids")
-        rset, tags, frows, unreadable, errs = job_rows(j, plan_rows)
+        rset, tags, frows, unreadable, errs = job_rows(j, plan_rows, zone_counts)
         info[jid] = (rset, tags, frows)
         bad.extend(errs)
         if unreadable and writes_packs(j) and "rows" not in j:
@@ -1239,7 +1287,10 @@ def problems():
 
 
 def check():
-    bad = problems()
+    zone_counts = {}
+    bad = problems(zone_counts)
+    for jid, count in zone_counts.items():
+        print(f"{jid}: {count} zones")
     print("\n".join(bad) or f"{len(load_queue())} jobs, all well formed")
     return 1 if bad else 0
 

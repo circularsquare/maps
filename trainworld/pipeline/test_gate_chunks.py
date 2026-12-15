@@ -98,6 +98,16 @@ class GateChunksTests(unittest.TestCase):
         doc["cities"] = [c for c in doc["cities"] if c["id"] not in drop]
         self.reg.write_text(json.dumps(doc), encoding="utf-8")
 
+    def test_named_build_keeps_intact_packs_for_gating(self):
+        rows = self.setup_built_rows(3)
+        rows[1]["status"], rows[2]["status"] = "parked", "gated"
+        self.plan.write_text(json.dumps(dict(metros=rows)))
+        run = world_run.Run(dict(kind="build", root=self.root, rebuild="T-6646", rows="r00,r01,r02"))
+        run.places = {r["id"]: r for r in rows}
+        kept = run.claim(run.select())
+        self.assertEqual([r["status"] for r in kept], ["built", "parked", "gated"])
+        self.assertFalse(any(run.needs_build(r) for r in kept))
+
     def test_c1_already_built_region_gates_in_fixed_chunks(self):
         self.setup_built_rows(12)
         run = world_run.Run({"jobs": 1, "root": str(self.root), "no_join": True})

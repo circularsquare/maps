@@ -21,6 +21,114 @@ def row(i, status, order):
     return {"id": i, "name": i.upper(), "status": status, "order": order, "units": {"x": [1]}, "origin": [0, 0]}
 
 
+class NamedRuns(unittest.TestCase):
+    def test_mixed_places_and_split_realms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "app/src/game"
+            game.mkdir(parents=True)
+            reg = [{"id": "a", "country": "AA", "realm": "west"}, {"id": "b", "country": "AA", "realm": "east"}]
+            (game / "registry.json").write_text(json.dumps(dict(cities=reg)))
+            (game / "realms.json").write_text(json.dumps(dict(realms=[dict(id="west", units={"AA": "*"})])))
+            rows = [dict(id=i, iso2=cc) for i, cc in zip("abcd", ["AA", "AA", "BB", "CC"])]
+            self.assertEqual(list(world_run.places("build", "c,CC,west,c", root, rows)), list("acd"))
+            self.assertEqual(list(world_run.places("solve", "west", root, rows)), ["a"])
+            self.assertEqual(list(world_run.places("solve", "AA", root, rows)), ["a", "b"])
+            for names in ("", "AA,", "c", "world"):
+                with self.assertRaises(SystemExit):
+                    world_run.places("solve", names, root)
+            with self.assertRaisesRegex(SystemExit, "individual ids"):
+                world_run.places("rebuild", "west", root, rows + [dict(id="x", iso2="AA")])
+
+    def japan_dry(self):
+        """One-shot L4 verification on installed packs, run explicitly before the plan edit."""
+        import plan_hand_cities
+        root = HERE.parent
+        read = world_run.shared().read_json
+        plan = root / "pipeline/world_plan.json"
+        doc = read(plan)
+        reg = read(root / "app/src/game/registry.json")["cities"]
+        jp = {c["id"] for c in reg if c["country"] == "JP"}
+        unconfigured = {r["id"] for r in doc["metros"] if not r.get("units") and not r.get("extracts")}
+        expected = unconfigured & {c["id"] for c in reg}
+        self.assertEqual(unconfigured - expected, {"ibr", "ksr", "okh", "sor"})
+        self.assertEqual(set(plan_hand_cities.fill(doc, root)), expected)
+        self.assertEqual(len(expected), 59)
+        self.assertFalse(plan_hand_cities.fill(doc, root))
+        with mock.patch.object(world_run.shared(), "read_json", side_effect=lambda p: doc if p == plan else read(p)):
+            run = world_run.Run(world_run.parse_kind("rebuild", ["T-6646", "JP", "--dry"]))
+            run.named()
+            self.assertEqual(set(run.places), jp)
+            self.assertEqual(len(jp), 41)
+            self.assertTrue(all(run.resets(r) and r["extracts"] for r in run.select()))
+            self.assertTrue({"seo", "nyc", "tyo"} <= {r["id"] for r in run.rows()})
+
+    def test_refusal_and_resume_without_new_packs(self):
+        run = world_run.Run({"kind": "solve"})
+        run.places, run.job = {"a": {}}, "job"
+        with self.assertRaises(world_run.RunFault):
+            run.solve(dict(name="b", members=["b"], fixed=["a"]), [], "L")
+        unit = dict(name="a", members=["a"])
+        with mock.patch.object(world_run.solve_stage, "done", return_value=True) as done:
+            self.assertEqual(run.solve(unit, [], "L"), ([], [], []))
+            done.assert_called_once_with(run.root, dict(unit, job="job"))
+
+    def test_stage_belongs_to_one_job_until_done(self):
+        stage = world_run.solve_stage
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unit = dict(name="a", members=["a"], job="j1")
+            stage.make(root, unit)
+            stage.swap(root, unit)
+            with mock.patch.object(stage, "_seams_hold", return_value=True):
+                self.assertFalse(stage.done(root, dict(unit, job="j2")))
+                stage.drop(root, ["a"], job="j2")
+                self.assertTrue(stage.done(root, unit))
+                stage.drop(root, ["a"], job="j1")
+                self.assertFalse(stage.done(root, unit))
+
+    def test_parked_pack_blocks_its_unit_even_after_unregister(self):
+        run = world_run.Run({"kind": "rebuild"})
+        run.places = {i: dict(iso2="GB") for i in "ab"}
+        unit = dict(name="u", members=["a", "b"])
+        with mock.patch.object(run, "rows", return_value=[dict(id="b", status="parked")]), \
+                mock.patch.object(run, "registry", return_value=dict(cities=[dict(id="a")])), \
+                mock.patch.object(world_run.intercity, "solve_key", return_value=dict(a="GB", b="GB")), \
+                mock.patch.object(world_run.intercity, "solve_units", return_value=[unit]), \
+                mock.patch.object(run, "groups", return_value=[dict(name="u", members=["a"])]), \
+                mock.patch.object(run, "solve") as solve, mock.patch.object(run, "publish") as publish:
+            run.solve_places(["a"], "L")
+            solve.assert_not_called()
+            publish.assert_called_once_with([], [], "L")
+
+    def test_market_and_fit_after_a_named_solve(self):
+        import fit_board
+        run = world_run.Run(dict(kind="solve", names="CH", task="T-1"))
+        reg = dict(cities=[dict(id="a", country="CH"), dict(id="b", country="LU")])
+        with mock.patch.object(world_run, "places", return_value={"a": reg["cities"][0]}), \
+                mock.patch.object(run, "go"), mock.patch.object(run, "rows", return_value=[]), \
+                mock.patch.object(run, "registry", return_value=reg), \
+                mock.patch.object(run, "groups", return_value=[dict(name="a", members=["a"], fixed=["b"])]), \
+                mock.patch.object(run, "solve", return_value=([], [], [])) as solve, \
+                mock.patch.object(run, "publish") as publish:
+            run.named()
+            run.solve_places([], "L")
+            self.assertEqual(solve.call_args.args[1], [])
+            publish.assert_called_once_with(["a", "b"], [], "L")
+            self.assertEqual(run.fit_args, ["--countries", "CH"])
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(fit_board, "records", return_value=[dict(country=cc, state="live") for cc in ("LU", "CH")]), \
+                mock.patch.object(fit_board, "geography", return_value=([],)) as geography, \
+                mock.patch.object(fit_board, "stamps", return_value="changed"), \
+                mock.patch.object(fit_board, "measure_stale", return_value={}) as measure:
+            root = Path(tmp)
+            before = root / "before.json"
+            before.write_text("{}")
+            fit_board.settle(root, before, {"CH"})
+            geography.assert_called_once_with("CH", root, window=True, ids=[])
+            measure.assert_called_once_with(root, only={"CH"})
+
+
 class RebuildRows(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
