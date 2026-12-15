@@ -68,6 +68,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6646 [P2] {L:world-tooling} join --reseam honours --countries, or refuses it
   - Context: 12-15 10:07: join --reseam --countries ID re-solved every unit worldwide whose seamless factor moved (world_run.py reseam_only reads only --ids; --countries was accepted and ignored). Mexico's gud-mx went live, France was stopped mid-solve, about 18 more units would have followed. Matters more after T-6640. World data's.
   - Goal: A reseam limited by --countries solves only units holding that country's packs, and any option a mode doesn't use is refused, not ignored
+- T-6650 [P3] {L:world-tooling} Work-from-home test reads a copied pack, not France's live one
+  - Context: pipeline/test_work_from_home.py test_a_real_joint_merged_pack_still_passes_read_pack copies the live loi pack; since Europe's no-cut re-solve (12-15) loi is already scaled, so scale_pack returns None and the test fails on master and every landing (T-6640's landed with --skip-checks). About 15 min.
+  - Goal: The test passes on master whatever the live packs hold, so landings stop needing --skip-checks for it
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
