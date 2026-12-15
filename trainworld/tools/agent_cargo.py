@@ -1127,14 +1127,19 @@ def note_refusal(entries, text):
     shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
     n = len(sections) + 1
     out = [f"Not run: the last run (at {last.get('at')}) had {last['failed_n']} failing test(s): {shown}.",
-           f"Before the next run, add a short section to {note}:",
+           "Stop at the first unexpected failure, especially in a test you didn't write. Ask the orchestrator "
+           "(Gemini workers use question.py, others stop and report) and wait for an answer before changing "
+           "any test, expected value or production code, or rerunning. Give the test name, "
+           "what it expected, what it got and which result you think is right.",
+           "Only if every failure is clearly a bug in your own new code may you fix that code and rerun without asking.",
+           f"Before an allowed rerun, add a short section to {note}:",
            f"## Before rerun {n}",
            "- what you think is wrong now (a guess is fine: it is your current reading, not a verdict)",
            "- what you changed since that run"]
     if big:
         out.append(f"It failed more than {SORT_FAILS} tests, so sort them in that section by cause from target/agent-test.log: "
                    "a table with the columns cause | count | what to do, one row per cause.")
-    out.append("The orchestrator reads these sections with your report. Then run again.")
+    out.append("The orchestrator reads these sections with your report.")
     return "\n".join(out)
 
 
