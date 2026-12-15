@@ -356,13 +356,13 @@ impl TrackApi {
         if tracks != 1 || !pis.is_empty() {
             return None;
         }
-        let [Some(pk0), Some(pk1)] = self.pick_at else { return None };
+        let [Some(_), Some(_)] = self.pick_at else { return None };
         let want_kind = self.route_kind_of(1);
         if want_kind.is_busway() {
             return None;
         }
         let net = &self.w.net;
-        let [End::Node(n0), End::Node(n1)] = super::draw::resolve_plain_ends(net, ends, self.pick_at, tracks)? else {
+        let ([End::Node(n0), End::Node(n1)], [Some(pk0), Some(pk1)]) = super::draw::resolve_plain_ends(net, ends, self.pick_at, tracks)? else {
             return None;
         };
         if n0 == n1 || !net.node_ok(n0) || !net.node_ok(n1) || net.platform_len(n0) > 0 || net.platform_len(n1) > 0 {

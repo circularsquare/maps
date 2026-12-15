@@ -5063,7 +5063,7 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
     let click = End::Edge { e: q, x: 3997.0, y: 0.0 };
     let pick = TrackPick { piece: q, key: 2, key2: Some(3), chainage: 3997.0 };
     let result = draw::branch_end(&a.w.net, click, (4600.0, -60.0), Some(pick), 2, false);
-    assert!(matches!(result, Ok((End::Node(j), None)) if j == n));
+    assert!(matches!(result, Ok((End::Node(j), None, _)) if j == n));
 }
 
 #[test]

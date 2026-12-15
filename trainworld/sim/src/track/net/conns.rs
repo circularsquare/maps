@@ -967,27 +967,36 @@ impl Network {
         start..start + width
     }
 
-    /// At a joint the pointer can name the outgoing piece. Follow its actual connection before
-    /// choosing neighbours so another branch cannot take the click by being closer in space.
-    pub(in crate::track) fn clicked_ends(&self, n: u32, th: f64, k: usize, pk: crate::track::wasm::TrackPick, lean: f64, allow_outer_parting: bool) -> Option<BundlePick> {
-        if !self.node_ok(n) || !self.edge_ok(pk.piece) || k == 0 { return None; }
-        let p = &self.node_ports[n as usize];
+    fn end_dot(&self, e: u32, w: usize, th: f64) -> f64 {
+        self.end_bearing(2 * e + w as u32).map_or(1.0, |h| (h - th).cos())
+    }
+
+    pub(in crate::track) fn clicked_end(&self, n: u32, th: f64, pk: crate::track::wasm::TrackPick) -> Option<(u32, usize, usize)> {
+        if !self.edge_ok(pk.piece) { return None; }
         let end = (0..=1).filter(|&w| self.end_node(pk.piece, w) == n)
             .min_by_key(|&w| w != u32::from(pk.chainage > self.edge_len[pk.piece as usize] * 0.5))? as usize;
         let slot = self.edge_recs[pk.piece as usize].slot_of(pk.key)? as usize;
-        let dot = |e: u32, w: usize| self.end_bearing(2 * e + w as u32).map_or(1.0, |h| (h - th).cos());
-        let (edge, w, slot) = if dot(pk.piece, end) <= 0.0 {
-            (pk.piece, end, slot)
+        let dot = |e, w| self.end_dot(e, w, th);
+        if dot(pk.piece, end) <= 0.0 {
+            Some((pk.piece, end, slot))
         } else {
             self.joined_ends(pk.piece, end, slot).into_iter()
                 .filter(|&(e, w, _)| dot(e, w) <= 0.0)
-                .min_by(|a, b| dot(a.0, a.1).total_cmp(&dot(b.0, b.1)))?
-        };
+                .min_by(|a, b| dot(a.0, a.1).total_cmp(&dot(b.0, b.1)))
+        }
+    }
+
+    /// At a joint the pointer can name the outgoing piece. Follow its actual connection before
+    /// choosing neighbours so another branch cannot take the click by being closer in space.
+    pub(in crate::track) fn clicked_ends(&self, n: u32, th: f64, k: usize, pk: crate::track::wasm::TrackPick, lean: f64, allow_outer_parting: bool) -> Option<BundlePick> {
+        if !self.node_ok(n) || k == 0 { return None; }
+        let p = &self.node_ports[n as usize];
+        let (edge, w, slot) = self.clicked_end(n, th, pk)?;
         let loose = self.unconnected_end(edge, w, slot);
         let fits = !loose && k <= self.edge_recs[edge as usize].n() as usize;
         let ports: Vec<_> = p.ends().iter().enumerate().filter_map(|(j, &c)| {
             let (e, end) = (c >> 1, (c & 1) as usize);
-            ((e == edge && end == w) || (!fits && dot(e, end) <= 0.0 && !self.is_crossover_port(n, p, j))).then_some(j)
+            ((e == edge && end == w) || (!fits && self.end_dot(e, end, th) <= 0.0 && !self.is_crossover_port(n, p, j))).then_some(j)
         }).collect();
         let list = self.ordered_ends(n, th, &ports);
         let at = list.iter().position(|x| (x.edge, x.w, x.slot) == (edge, w, slot))?;

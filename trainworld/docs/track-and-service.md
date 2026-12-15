@@ -694,6 +694,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Branching from a station** (T-1155, T-5173, T-6170, `branch_end` in `wasm/draw.rs`): a station's node takes
   no junction (`StationPorts`). A branch from a through station's node or inside its reach (including a plain
   joint there) moves to the nearest point clear of the branching tracks' platforms.
+  The move follows the clicked track through its joins, including where the tracks
+  split onto separate pieces. If the clicked track ends before the next station,
+  the stroke continues from its loose end. Drawing back over a loose track at a joint with other pieces
+  starts or ends the branch 5.1 m in along that track, subject to platform clearance.
   A platform needs 5 m (`PLAT_TURNOUT_CLEAR`), and a track without a platform keeps 1 m
   past the piece anchor. The new flat junction goes on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it

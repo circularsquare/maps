@@ -890,7 +890,7 @@ pub(super) fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
 }
 
 /// T-6186: resolve both non-free ends of a corner-free single stroke through `branch_end`, `back_on_bare` and `split_room`.
-pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<TrackPick>; 2], tracks: u8) -> Option<[End; 2]> {
+pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<TrackPick>; 2], tracks: u8) -> Option<([End; 2], [Option<TrackPick>; 2])> {
     let (ea0, eb0) = (end_from(&ends[0..5]), end_from(&ends[5..10]));
     if matches!(ea0, End::Free { .. }) || matches!(eb0, End::Free { .. }) {
         return None;
@@ -903,9 +903,13 @@ pub(super) fn resolve_plain_ends(net: &Network, ends: &[f64], picks: [Option<Tra
         }
     };
     let (pt_a, pt_b) = (end_pt(ea0)?, end_pt(eb0)?);
-    let ea = split_room(net, back_on_bare(net, branch_end(net, ea0, pt_b, picks[0], tracks, false).ok()?.0, pt_b), pt_b);
-    let eb = split_room(net, back_on_bare(net, branch_end(net, eb0, pt_a, picks[1], tracks, false).ok()?.0, pt_a), pt_a);
-    Some([ea, eb])
+    let resolve = |e, pt, pick| {
+        let (end, _, pk) = branch_end(net, e, pt, pick, tracks, false).ok()?;
+        Some((split_room(net, back_on_bare(net, end, pt), pt), pk))
+    };
+    let (ea, a) = resolve(ea0, pt_b, picks[0])?;
+    let (eb, b) = resolve(eb0, pt_a, picks[1])?;
+    Some(([ea, eb], [a, b]))
 }
 
 /// T-4067 / T-5172: the picked track end across the node at route end `r` (an existing node; `out` the route's corners
@@ -1002,7 +1006,7 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize, s: f64
 
 /// Junctions must clear platforms by `PLAT_TURNOUT_CLEAR` and station nodes by 1 m even on
 /// tracks without a platform. A station curve can carry a branch at the click (R59).
-pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8, outer_parting: bool) -> Result<(End, Option<(f64, f64)>), Issue> {
+pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8, outer_parting: bool) -> Result<(End, Option<(f64, f64)>, Option<TrackPick>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     let joint = match split_room(net, end, toward) {
         End::Node(j) if net.node_ok(j) => {
@@ -1015,13 +1019,23 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
                 end_pick(net, j, view, pick, tracks as usize, outer_parting, true)
             };
             if selected.as_ref().is_some_and(|bp| joins_only_loose_tracks(net, bp)) {
-                return Ok((end, None));
+                return Ok((end, None, pick));
+            }
+            let loose = pick.filter(|_| p.n > 1 && selected.is_none() && !station(j)).and_then(|pk| {
+                let &c = p.ends().iter().find(|&&c| c >> 1 == pk.piece)?;
+                let slot = net.edge_recs[pk.piece as usize].slot_of(pk.key)?;
+                (!net.has_track_partner(pk.piece, (c & 1) as usize, slot as usize)).then_some(c)
+            });
+            if let Some(c) = loose {
+                if let moved @ End::Edge { .. } = back_on_piece(net, End::Node(j), j, c, toward) {
+                    return branch_end(net, moved, toward, pick, tracks, outer_parting);
+                }
             }
             (net.platform_len(j) == 0 && p.n == 2 && p.side[0] != p.side[1]).then_some((j, pick.and(selected)))
         }
         _ => None,
     };
-    let branch_slots = |e: u32, s: f64| -> Option<Vec<usize>> {
+    let branch_slots = |e: u32, s: f64, pick: Option<TrackPick>| -> Option<Vec<usize>> {
         let n = net.edge_recs[e as usize].n() as usize;
         let k = tracks as usize;
         if k == 0 || k >= n {
@@ -1089,9 +1103,9 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         }
         Some((hit_node, owner, lo, hi, dist))
     };
-    let owner_reach_on = |e: u32, s_ref: f64, owner: u32| -> Option<(f64, f64)> {
+    let owner_reach_on = |e: u32, s_ref: f64, owner: u32, pick: Option<TrackPick>| -> Option<(f64, f64)> {
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for (_, o, r_lo, r_hi, _) in edge_reaches(e, s_ref, None, branch_slots(e, s_ref)) {
+        for (_, o, r_lo, r_hi, _) in edge_reaches(e, s_ref, None, branch_slots(e, s_ref, pick)) {
             if o == owner {
                 lo = lo.min(r_lo);
                 hi = hi.max(r_hi);
@@ -1099,24 +1113,26 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         }
         (lo <= hi).then_some((lo, hi))
     };
-    let from_node_station = |n: u32| -> Option<(u32, u32, (f64, f64), u32, f64, bool)> {
+    let from_node_station = |n: u32, pick: Option<TrackPick>| -> Option<(u32, u32, (f64, f64), u32, f64, bool)> {
         let owner = net.spread_node(n);
         let i = n as usize;
         let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
         let p = net.node_ports[i];
         // the port on the side `toward` lies (side 1 leaves along the heading)
         let want = if (toward.0 - sx) * h.cos() + (toward.1 - sy) * h.sin() >= 0.0 { 1 } else { 0 };
-        let k = (0..p.n as usize).find(|&k| p.side[k] == want)?;
+        let k = (0..p.n as usize).find(|&k| p.side[k] == want && pick.is_none_or(|pk| pk.piece == p.end[k] >> 1))?;
         let (e, which) = (p.end[k] >> 1, p.end[k] & 1);
         let len = net.edge_len[e as usize];
         let dir_fwd = which == 0;
         let s0 = if dir_fwd { 0.0 } else { len };
         let d_plat = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
-        let (lo, hi) = owner_reach_on(e, s0, owner).unwrap_or((len - d_plat, d_plat));
+        let (lo, hi) = owner_reach_on(e, s0, owner, pick).unwrap_or((len - d_plat, d_plat));
         let target = if dir_fwd { hi.max(d_plat) } else { lo.min(len - d_plat) };
         Some((n, owner, (sx, sy), e, target, dir_fwd))
     };
     let anchor_walk = |n: u32, e: u32, mid: f64, dir_fwd: bool, target: f64| -> (u32, f64, bool) {
+        // Platform walks may take a different rail at the next joint.
+        if pick.is_some() { return (e, target, dir_fwd); }
         let d = (target - mid).abs();
         let side_idx = usize::from(dir_fwd);
         let keys = net.anchor_keys(n, e);
@@ -1127,28 +1143,33 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             (e, target, dir_fwd)
         }
     };
-    let slide_from_edge = |e: u32, s: f64, hit_node: u32, owner: u32, lo: f64, hi: f64| -> Result<(u32, u32, (f64, f64), u32, f64, bool), End> {
+    let slide_from_edge = |e: u32, s: f64, hit_node: u32, owner: u32, lo: f64, hi: f64| {
         let (px, py, th) = geom::pos_at(net.edge_pieces(e), s);
         let dir_fwd = (toward.0 - px) * th.cos() + (toward.1 - py) * th.sin() >= 0.0;
         let (ux, uy) = if dir_fwd { (th.cos(), th.sin()) } else { (-th.cos(), -th.sin()) };
         let ref_pt = (px - ux, py - uy);
         let target = if dir_fwd { hi } else { lo };
-        let end_n = net.end_node(e, u32::from(dir_fwd));
-        let crosses_end = if dir_fwd { target > net.edge_len[e as usize] - 1e-6 } else { target < 1e-6 };
-        if crosses_end && station(end_n) && net.spread_node(end_n) == owner {
-            return Err(End::Node(end_n));
-        }
         let (e_out, s_out, fwd_out) = match net.anchor_of(hit_node) {
             Some((ae, mid)) if ae == e => anchor_walk(hit_node, e, mid, dir_fwd, target),
             _ => (e, target, dir_fwd),
         };
-        Ok((hit_node, owner, ref_pt, e_out, s_out, fwd_out))
+        (hit_node, owner, ref_pt, e_out, s_out, fwd_out)
     };
 
+    let mut moved = pick;
+    let ahead = |j: u32, pk: TrackPick| {
+        let h = net.node_heading[j as usize];
+        let dot = (toward.0 - net.node_x[j as usize]) * h.cos() + (toward.1 - net.node_y[j as usize]) * h.sin();
+        pk.ahead(net, j, if dot >= 0.0 { h } else { h + PI })
+    };
     let (n, owner, ref_pt, e, s, dir_fwd) = match joint.as_ref().map_or(end, |&(j, _)| End::Node(j)) {
-        End::Node(n) if station(n) => match from_node_station(n) {
-            Some(v) => v,
-            None => return Ok((End::Node(n), None)),
+        End::Node(n) if station(n) => {
+            moved = pick.and_then(|pk| ahead(n, pk).map(|v| v.0));
+            if pick.is_some() && moved.is_none() { return Ok((End::Node(n), None, pick)); }
+            match from_node_station(n, moved) {
+                Some(v) => v,
+                None => return Ok((End::Node(n), None, pick)),
+            }
         },
         End::Node(n) if net.node_ok(n) && net.platform_len(n) > 0 && net.anchor_of(n).is_some() => {
             let (e, mid) = net.anchor_of(n).unwrap();
@@ -1157,7 +1178,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let th = geom::pos_at(net.edge_pieces(e), mid).2;
             let dir_fwd = (toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0;
             let d_plat = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
-            let (lo, hi) = owner_reach_on(e, mid, owner).unwrap_or((mid - d_plat, mid + d_plat));
+            let (lo, hi) = owner_reach_on(e, mid, owner, pick).unwrap_or((mid - d_plat, mid + d_plat));
             let target = if dir_fwd { hi.max(mid + d_plat) } else { lo.min(mid - d_plat) };
             let (e_out, s_out, fwd_out) = anchor_walk(n, e, mid, dir_fwd, target);
             (n, owner, (sx, sy), e_out, s_out, fwd_out)
@@ -1181,47 +1202,56 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
                     if slots.is_empty() { return None; }
                     Some(slots)
                 } else {
-                    branch_slots(e, s)
+                    branch_slots(e, s, pick)
                 };
                 hit_on_edge(e, s, None, slots).map(|h| (e, s, h))
             }).min_by(|a, b| a.2 .4.total_cmp(&b.2 .4));
-            let Some((je, js, (m, owner, lo, hi, _))) = hit else { return Ok((end, None)) };
-            match slide_from_edge(je, js, m, owner, lo, hi) {
-                Ok(v) => v,
-                Err(n) => return branch_end(net, n, toward, pick, tracks, outer_parting),
+            let Some((je, js, (m, owner, lo, hi, _))) = hit else { return Ok((end, None, pick)) };
+            if let Some(pk) = pick {
+                let Some((out, w)) = ahead(j, pk) else { return Ok((End::Node(j), None, pick)) };
+                moved = Some(out);
+                let distance = if (je == out.piece) == (js == 0.0) { hi - js } else { js - lo };
+                let target = if w == 0 { distance } else { net.edge_len[out.piece as usize] - distance };
+                (m, owner, (net.node_x[j as usize], net.node_y[j as usize]), out.piece, target, w == 0)
+            } else {
+                slide_from_edge(je, js, m, owner, lo, hi)
             }
         }
         End::Edge { e, x, y } if net.edge_ok(e) => {
             let (s, _) = net.project(e, x, y);
-            let Some((m, owner, lo, hi, _)) = hit_on_edge(e, s, None, branch_slots(e, s)) else { return Ok((end, None)) };
-            match slide_from_edge(e, s, m, owner, lo, hi) {
-                Ok(v) => v,
-                Err(n) => return branch_end(net, n, toward, pick, tracks, outer_parting),
-            }
+            let Some((m, owner, lo, hi, _)) = hit_on_edge(e, s, None, branch_slots(e, s, pick)) else { return Ok((end, None, pick)) };
+            slide_from_edge(e, s, m, owner, lo, hi)
         }
-        _ => return Ok((end, None)),
+        _ => return Ok((end, None, pick)),
     };
+    // A slide through the station's own node continues on its far side.
+    let end_n = net.end_node(e, u32::from(dir_fwd));
+    let crosses_end = if dir_fwd { s > net.edge_len[e as usize] - 1e-6 } else { s < 1e-6 };
+    if crosses_end && station(end_n) && net.spread_node(end_n) == owner {
+        return branch_end(net, End::Node(end_n), toward, moved, tracks, outer_parting);
+    }
     let room = Issue::BranchNoRoom { node: n };
-    match locate_or_stop(net, e, s, dir_fwd) {
+    match locate_or_stop(net, e, s, dir_fwd, &mut moved) {
+        Ok(Loc::Loose(m)) => Ok((End::Node(m), None, moved)),
         Ok(Loc::Split(e2, s2)) => {
-            if hit_on_edge(e2, s2, Some(owner), branch_slots(e2, s2)).is_some() {
+            if hit_on_edge(e2, s2, Some(owner), branch_slots(e2, s2, moved)).is_some() {
                 return Err(room);
             }
             let (x, y, _) = geom::pos_at(net.edge_pieces(e2), s2);
-            Ok((End::Edge { e: e2, x, y }, Some(ref_pt)))
+            Ok((End::Edge { e: e2, x, y }, Some(ref_pt), moved))
         }
         Ok(Loc::Node(m)) => {
             for &c in net.node_ports[m as usize].ends() {
                 let (me, mw) = (c >> 1, c & 1);
                 let ms = if mw == 0 { 0.0 } else { net.edge_len[me as usize] };
-                if hit_on_edge(me, ms, Some(owner), branch_slots(me, ms)).is_some() {
+                if hit_on_edge(me, ms, Some(owner), branch_slots(me, ms, moved)).is_some() {
                     return Err(room);
                 }
             }
-            Ok((End::Node(m), Some(ref_pt)))
+            Ok((End::Node(m), Some(ref_pt), moved))
         }
         Err(m) if m != u32::MAX && net.node_ports[m as usize].n == 1 && net.platform_len(m) == 0 => {
-            Ok((End::Node(m), None))
+            Ok((End::Node(m), None, moved))
         }
         Err(_) => Err(room),
     }
@@ -1282,7 +1312,12 @@ pub(super) fn back_on_bare(net: &Network, end: End, toward: (f64, f64)) -> End {
         return end;
     }
     let i = n as usize;
-    let (e, which) = (net.node_ports[i].end[0] >> 1, net.node_ports[i].end[0] & 1);
+    back_on_piece(net, end, n, net.node_ports[i].end[0], toward)
+}
+
+fn back_on_piece(net: &Network, end: End, n: u32, c: u32, toward: (f64, f64)) -> End {
+    let i = n as usize;
+    let (e, which) = (c >> 1, c & 1);
     if !net.edge_ok(e) || net.edge_a[e as usize] == net.edge_b[e as usize] {
         return end;
     }
