@@ -8055,7 +8055,7 @@
    "order": 88,
    "id": "jak",
    "name": "Jakarta",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -8125,7 +8125,7 @@
    "run": {
     "run_batch": "20261215-050616",
     "built": "2026-12-15T05:29:26",
-    "shipped": "2026-11-04T18:23:59",
+    "shipped": "2026-12-15T05:59:45",
     "steps": {
      "build": 112.1,
      "stations": 6.1,
@@ -8139,17 +8139,18 @@
      "bin_sha256": "41a8a374c749c3b5528286ec63bfa95d55bda027c3a12b2441effb85398b1506"
     },
     "built_on": "7770d7130672610c",
-    "reason": "gate: top_cell_jobs 53603.63671875 at [106.8068, -6.2249]",
     "gate": {
-     "fail": [
-      "top_cell_jobs 53603.63671875 at [106.8068, -6.2249]"
-     ],
      "warn": [
+      "top_cell_jobs 53603.63671875",
       "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "parked": "2026-12-15T05:31:21",
-    "ran_on": "825c81a928cf8931"
+    "claim": "20261215-053531",
+    "gated": "2026-12-15T05:39:34",
+    "gate_sha": {
+     "json_sha256": "96f1958d9443afc7e09d92a9cc39f1e7976390d8cb84d2fa6bdeaeb1075d0c97",
+     "bin_sha256": "2ed3c768a6e32743f7673894eb51d28f5181b080186ecf6d27d2b50a172b518e"
+    }
    },
    "solve_region": "java",
    "gate_relax": {
@@ -18314,7 +18315,7 @@
    "order": 192,
    "id": "tak",
    "name": "Tasikmalaya",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -18362,7 +18363,7 @@
    "run": {
     "run_batch": "20261215-050616",
     "built": "2026-12-15T05:19:16",
-    "shipped": "2026-11-02T22:46:16",
+    "shipped": "2026-12-15T05:59:44",
     "steps": {
      "build": 30.5,
      "stations": 8.3,
@@ -18385,9 +18386,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "51a901642773bf6843e0f58189770f79625284a95009f4398d0592d293596c8c",
-     "bin_sha256": "9b408262b516a16b5125e0ee18721de35433da2c2887c0b5df1f9cc0a5077dbf"
-    }
+     "json_sha256": "8b53d2750f2c5c123e1fe955d8eee6734a71b32105d5d51af590cd161fd96d82",
+     "bin_sha256": "4967baf6280a9942b12a57e55bd4430f6ba6d489810a57e27e783e52327827a8"
+    },
+    "claim": "20261215-053531"
    },
    "gate_relax": {
     "pop_vs_fua": "the row holds Tasikmalaya and Ciamis regencies whole around the FUA's 2.46M"
