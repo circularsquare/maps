@@ -45,4 +45,4 @@ This skill covers **only what differs** when running the orchestrator in Antigra
   **Always run that exact command verbatim with no extra flags** (with `BypassSandbox: true`, since localhost HTTP is blocked in the sandbox) so Anita's "Always Allow" matches cleanly without prompting. Once spawned, stop starting new work and let the successor take over. Fall back to asking Anita to `/compact` or open a fresh chat only if `CreateConversation` is unavailable.
 
 ## 3. Switching Between Claude and Gemini Orchestrators
-Follow the authoritative checklist in `trainworld/docs/orchestrator.md` ("Switching between Claude and Gemini orchestrators").
+Follow the authoritative checklist in `trainworld/docs/orchestrator/handover.md`.
