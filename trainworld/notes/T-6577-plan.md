@@ -4,6 +4,12 @@ Read-only plan, 12-15, on master 3c350564b plus T-6576 landing 1 as notes/T-6576
 Paths under `trainworld/sim/src/track/` unless they start with `trainworld/`. Rework: artifacts/trainworld/scratch/
 orchestrator/simplify-track/rework-plan.md sections 1, 3 (B), 6; her 12-14 decisions there. Nothing was run.
 
+**Settled 12-15 mid-build (orchestrator 11), landing 2 (T-6634):** the shared station-edit function follows the game:
+a built station alone changes nothing, a held-only side validates the held side, and the I3 check forgives laid sides
+only. Gates stay cheap: capture platform differences on previously live keys via the shared comparison, resolve
+surviving keys after, one pre-edit held-neighbour scan. spread.rs splits for the line limit into a file named for what
+it holds (not "legacy"), re-exported from net.rs. only_lost_gone_tracks stays for followed stations (T-6610).
+
 **Settled 12-15 mid-build (orchestrator 11), held Construct quote:** the plan's "Quotes still equal charges" holds for
 held Construct too: `construct_quote` prices Construct's neighbour refresh through the existing Construct trial;
 `blueprint_cost()` stays static (no trial, total minus built). In `blueprint_cost_items()` the held difference is one
