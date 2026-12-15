@@ -31,8 +31,8 @@ The app refuses a session start from a turn an automatic event began, so two sta
   a person knows. Never her words or lasting habits: a habit goes in these docs.
 - **A handed-over session still answers her and does what she asks it** (her 12-15: "please stop refusing my messages... you should
   also continue doing work that i ask you directly. i will move to the next one once they are actually ready"): it answers there in
-  full and does the work she asks it for directly, agents included, telling the successor which files and tasks it holds so they don't
-  collide. It keeps passing the successor whatever it needs. It starts nothing she didn't ask for.
+  full and does the work she asks it for directly, agents included. Before starting anything, it tells the successor which files and tasks it is
+  taking, since the handoff file may already have handed them over (12-15: both started a track-rules trim). It keeps passing the successor whatever it needs. It starts nothing she didn't ask for.
 
 ## Trainworld orchestrator only
 
