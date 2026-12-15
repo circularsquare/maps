@@ -1,9 +1,47 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 11:45 (handing over at 500k)
+Orchestrator: session 403af326-c064-4380-a97e-ec037fe0b65c, name world data orch 11, account 1, since 2026-12-15 11:50
+Updated: 2026-12-15 11:50
 
 ## First, for the next orchestrator (12-15 11:45)
+
+- **T-6293 reported** (via orch 10, which is done; notes/T-6293.md, staged only): India about 5 km (B-28), Indonesia 3 km
+  under Sakernas, but India shorter-than-richer contradiction; next Mexico (INEGI 2020) and Brazil (IBGE 2010). Its 2-line
+  docs/data-register.md hunk (India, Indonesia commute cells) is uncommitted: stage only that hunk. Ask a-2026-12-15-23
+  (Indonesia 3 km now or wait for a distance source) put to her.
+- **12-15 13:16**: T-6640 L-B launched (Neon, tree t6640b, gemini_agent.py). Indonesia measured after no cut: trips 2.695
+  (before 2.70), far 18.0% (18%), cross zone 5.32 (4.7, +13%; Sakernas ceiling 2.7, T-6293 shortens reach); told her. Hand
+  freeze 20261215-131544 (342 zones moved over 20% since the beta: Europe + Indonesia), synced b983ef98c; t6263-id-nocut
+  dropped from the queue (shipped by hand). Her 12-15 "yes please get these workflow changes in": Opus
+  planner writing notes/world-tooling-plan.md for T-6654, T-6646, T-6629 (then Neon plan check, then Astra builds in order).
+  Her 12-15 ~13:40: "i'd really like this to simplify our process rather than complicate it ... we don't have that many types
+  of runs we want to do": planner redirected to a few named run kinds, each taking only a list of places, fixed steps, one
+  stop, old modes/flags/scripts/rules deleted; plan leads with before/after counts. Show her that before any build.
+
+- **t6263-id-nocut's fit_board settle measures ~98 countries** (12-15 ~12:55; diagnosis scratchpad settlediag/): its
+  fit-before.json was written by fit_board before 6e5f77071 (every country) landed mid-run, so every newly covered country
+  counts as changed; 3-5 h on 1 core, and could hold the freeze on ~97 first-time countries. Stopping python 30288 + child
+  trip_bands.exe 43360 was refused to orch 11 by the auto-mode check; she stopped it 13:12 (job failed as expected, runner
+  ended "nothing left to start"; borders.json committed 2962730ec). T-6629 widened: one allowed stop command. Next: `fit_board.py measure ID`, then a
+  freeze by hand and the game json sync. Root cause (a job spanning a code landing reads new code): add to T-6646's notes.
+
+- **T-6652's report is in** (12-15 ~11:55, via orch 10; figures in notes/T-6652.md "Figures"): US NHTS 2017 3.13 trips a day,
+  26.2% over 10 km (route 13 km; straight line about 25%), cross zone 3.31 per 100 (ACS 2016-20 county flows, pairs in
+  artifacts/trainworld/scratch/t6652/us_pairs.json); South Africa NHTS 2020 about 1.0 trips a day, a floor, no far row. US 5+
+  factor and Connecticut crosswalk are from memory: check in the plan. Next: one plan (Opus) + landing with T-6651, so ZA shows
+  as an at-least mark.
+- **Reach floor about 5 km** (her 12-15 ~14:00): Indonesia takes 5 km (not 3), queued after T-6640's L-B lands. Reach
+  rising with GDP per head is NOT a rule, only a pattern she expects might emerge from the data ("indonesia being lower
+  than india is not a break in the rule"): never call a country an exception to it. Her "clean up all these weird cases and
+  keep what we actually would want to use" = yes to notes/world-tooling-plan.md; build L1 once Neon's check passes. Plan now
+  notes/T-6654-plan.md; Neon's free-form check PASS WITH FIXES (artifacts/trainworld/gemini/world-tooling-plan-check.md),
+  planner applying them + production-file blocks; then the standard check (plan-check-generic.md -> notes/T-6654-check.md,
+  needs "VERDICT: simplest"), commit plan + check, brief.py T-6654 --kind tooling (Astra). Her 12-15 ~14:30 (correcting
+  "runs at once"): limit the zones a job can run, so a job is at most one country or one named region; no whole-world option;
+  Seoul and the US metros become ordinary rebuild jobs (no chain.py) unless something real stops it.
+- **Her words in orch 10's tab 12-15, not in asks-log**: where a country has no data, reach may follow GDP per head as a
+  rough pattern (T-6293's goal); cross zone range 0.6-10 for multi-zone countries; fit board asks all done and live; weigh any new check's
+  load against its benefit.
 
 - **Indonesia's no-cut re-solve** (t6263-id-nocut, `join --reseam --ids sur,med,mat,hul,nax,waj,pua --merged-solve`, started
   11:07) had 5 of 7 groups passed at 11:40. When it ends: read its fit-board row for ID (the before record is "With cut, 12-15":
@@ -17,11 +55,18 @@ Updated: 2026-12-15 11:45 (handing over at 500k)
 - **Two subagents of orch 10's session report to it; orch 10 forwards their reports to you**: T-6293 (India's reach from B-28,
   Indonesia's at 4/6/8 km staged; notes/T-6293.md) and T-6652 (US NHTS 2017 and ACS county flows, South Africa NHTS 2020
   figures; notes/T-6652.md). Then T-6651 (city-survey and at-most marks) and T-6652's code go in one small landing (plan first).
-- **Mine to build, filed today**: T-6629 (a parked row leaves its group unsolved), T-6646 (join --reseam honours --countries or
-  refuses), T-6650 (work-from-home test uses a copied pack; it fails on master, so landings use --skip-checks for it).
-- **Her open questions** (asked 12-15, unanswered): measure Mexico on the fit board before it ships (re-solved by accident at
-  10:30, live, with its cut)? a fourth board number, cross-border commuters, for the few countries with published counts? look
-  into what deleted data/work/realgraph-lines (Sendai's build found it gone)?
+- **Mine to build, filed today**: T-6629 (a parked row leaves its group unsolved), T-6646 (widened 12-15 on her ask: one pack
+  set for every world_run mode, bare reseam refused unless --world, the solve refusing units outside the set; notes/T-6646.md;
+  build before China's run), T-6653 (missing lines graph names its rebuild command), and from her consistency ask's survey
+  (notes/world-tooling-survey-2026-12-15.md): T-6654 (P2, merged solve default + stale holds, before China), T-6655 (queue's
+  one writer), T-6656 (seamless deletion after T-6640); folded into T-6629 (clean STOP), T-6435 (one status), T-6651 (measure
+  any reach). Order before China: T-6654, T-6646, T-6629. T-6650 (work-from-home test uses a copied pack; it fails on master, so landings use --skip-checks for it).
+- **Her answers 12-15 ~12:05**: measure Mexico, yes (done: 11-29 solve from the 09:41 freeze vs live 12-15 re-solve, all
+  three numbers within 0.01%: trips 2.590, far 17.2%, cross zone 2.52; told her; nothing to hold; the old solve stays in freezes 20261215-094127 and the beta's 20261214-114527 if she wants it
+  back); a fourth board number for cross-border commuters, no; look into what deleted data/work/realgraph-lines, yes (Opus
+  read-only helper done: the 12-07 test wipe of data/work (T-5725) took it; T-5725's "Still gone" table missed it because
+  its only reader is hand-run realnet.py; evidence scratchpad realgraphdiag/evidence.md. To file (P3, mine): realnet.py /
+  realcorridors.py name `realgraph.py --lines-only <cc>` when a lines graph is missing.
 - Her 12-15 rules: weigh any new check's load against its benefit (no big delays, complexity or new ways to stall); fit board
   wording is hers (columns "Trips per day", "Cross zone commutes", "no figure"); next region is China, one no-cut rebuild,
   after the pre-run checklist (docs/orchestrator-world.md "Before a region's run").
