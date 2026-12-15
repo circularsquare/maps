@@ -1,0 +1,4 @@
+# T-6646 plan
+
+**Call made mid-build, 12-15 15:23 (orchestrator, answering t6646's question 1):** Leave it unsupported: don't touch checks/town_centres.py. Its only job (t3661-centres) finished long ago and won't run again, and L5 drops done jobs from the queue. Keeping the step refusal for unguarded scripts is right. Dispatching explicit world_run.py step commands, light_pass included, to the job's copy: yes, as you plan. Question: "L3 queue rewrite found one historical script checks/town_centres.py with no __main__ guard. world_run step would run it on import then fail. I would wrap its executable body in a main guard (one extra file) so it works like all other queued scripts, keeping the step refusal for unguarded scripts. Or leave this historical job unsupported? Also I plan to keep explicit world_run.py step commands as written and dispatch them to the copy inside world_run, including light_pass."
+
