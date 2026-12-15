@@ -14,6 +14,12 @@
 6. Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits.
 7. Every crossover mark is a real crossover you can select and delete.
 8. The track rules describe the whole track system completely in about 3,800 words, 30% fewer than the 5,412 of 12-15, and still describe it completely after every change.
+9. A station you place is refused only in these cases:
+   - its platform runs into another station, a junction or the end of the track
+   - its platforms need the tracks pushed apart, and another track or platform is in the way
+   - it sits where more than two tracks meet, or where tram track meets rail
+   - an island platform on single track, or a platform where every track already has one
+   - platform on a slope or across another track, track curves too tightly, platform shorter or longer than its kind allows, ground station over water, not enough money
 
 ## Lines and trains on the map
 

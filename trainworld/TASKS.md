@@ -62,15 +62,25 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6629 [P2] {L:world-tooling} A run whose row parks leaves that row's group unsolved
-  - Context: Run.join, after a parked row (world_run.py near line 824), still solves every group the batch touched, so a group is frozen without the parked zone. Twice on 12-15: Jakarta, then Kepulauan Sangihe and Maluku Tenggara. World data stopped the run by hand at its groups step each time (scratch/orchestrator/world-tools/stop_at_groups.ps1), else those zones would miss the game json sync.
-  - Goal: A parked row's group is left unsolved; the run says so and ends like a fault with nothing frozen. Other groups still solve.
-- T-6646 [P2] {L:world-tooling} join --reseam honours --countries, or refuses it
-  - Context: 12-15 10:07: join --reseam --countries ID re-solved every unit worldwide whose seamless factor moved (world_run.py reseam_only reads only --ids; --countries was accepted and ignored). Mexico's gud-mx went live, France was stopped mid-solve, about 18 more units would have followed. Matters more after T-6640. World data's.
-  - Goal: A reseam limited by --countries solves only units holding that country's packs, and any option a mode doesn't use is refused, not ignored
+- T-6629 [P2] {L:world-tooling} Parked rows stay unsolved; every world run can be stopped (taking, 2026-12-15, agent t6629)
+  - Context: A batch with a parked row still solves that row's group (world_run.py near line 824). Her 12-15: nothing should start that can't be stopped. One stop command for a run or queue job that ends it and every process it started (from the pids it records), a STOP checked between solve units and settle's countries, allowlisted. notes/T-6629.md.
+  - Goal: A parked row's group is left unsolved, and the orchestrator can stop any world run or queue job cleanly with one allowed command
+  - Other: Plan: notes/T-6654-plan.md (landings L2 and L4)
+- T-6646 [P2] {L:world-tooling} A world run writes only the packs its job names
+  - Context: 12-15 Indonesia's join re-solved 7 units outside Indonesia (Mexico live): each world_run mode picks its own rows from the flags it reads, and a bare --reseam means every stale unit worldwide. One pack set for every mode, a bare reseam refused unless --world, the solve refusing units outside it, unread flags refused. Her ask 12-15; notes/T-6646.md.
+  - Goal: No world run can solve or write a unit outside the packs its job names, and any flag a mode doesn't read is refused when the job is queued
 - T-6650 [P3] {L:world-tooling} Work-from-home test reads a copied pack, not France's live one
   - Context: pipeline/test_work_from_home.py test_a_real_joint_merged_pack_still_passes_read_pack copies the live loi pack; since Europe's no-cut re-solve (12-15) loi is already scaled, so scale_pack returns None and the test fails on master and every landing (T-6640's landed with --skip-checks). About 15 min.
   - Goal: The test passes on master whatever the live packs hold, so landings stop needing --skip-checks for it
+- T-6653 [P3] {L:world-tooling} A missing real-line graph names the command that rebuilds it
+  - Context: 12-15: Sendai's real network build (T-3325) found data/work/realgraph-lines gone since the 12-07 test wipe (T-5725's inventory missed it: its only reader is hand-run realnet.py) and failed with a bare file-not-found. realnet.py and realcorridors.py should say to run realgraph.py --lines-only <cc> (under a minute a region). Evidence: scratchpad realgraphdiag/evidence.md. About 15 min.
+  - Goal: A real network build that finds a region's lines graph missing says which command rebuilds it
+- T-6655 [P3] {L:world-tooling} The rebuild queue has one writer
+  - Context: Eight scratch scripts edit notes/rebuildq.json with no lock or check; holds are free text, so 24 jobs of archived tasks wait; 145 of 210 jobs are long done. Fix: rebuildq.py add/hold/lift/drop as the one writer, holds name an open task or her words, done jobs leave, a failed job's reason comes from the run's end line. notes/world-tooling-survey-2026-12-15.md items 3, 8.
+  - Goal: Only rebuildq.py writes the queue, every hold names an open task or her words, and a failed job's reason is its own
+- T-6656 [P3] {L:world-tooling} Seamless lines and their sweep deleted after T-6640
+  - Context: After T-6640's second landing every pair is 1.0, so the seamless list, seams.py and seam_record are dead (T-6640's plan says so). They are why a bare reseam sweeps the world and why borders.json mixes hand settings with program output, which left it uncommitted mid-run and blocked a launch 12-15. Trims T-6646. notes/world-tooling-survey-2026-12-15.md item 5.
+  - Goal: No seamless list or stale-seam sweep remains, and borders.json holds only hand-set values
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -214,6 +224,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
+- T-6657 [P2] {L:edit-speed} {after:T-6562} {goal:P1} An apply retries only broken lines whose part it touched
+  - Context: Landing 7b of notes/T-6562-plan.md: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
+  - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -226,9 +239,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
-- T-6657 [P2] {L:edit-speed} {after:T-6562} {goal:P1} An apply retries only broken lines whose part it touched
-  - Context: Landing 7b of notes/T-6562-plan.md: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
-  - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
@@ -645,8 +655,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of notes/T-6525-plan.md, about 65 min, Neon. Her 12-14: 'not letting passengers ever pay more than x dollars per point.' Her limit: 500 dollars plus 5 per km, 'just a sanity check'.
   - Goal: Every trip's fare is at most the limit, in choice and income; ordinary games don't change
   - Other: notes/T-6525-plan.md, notes/T-6525-check.md
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
-  - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
+- T-4248 [P4] {L:track-drawing} Track across the 180th meridian
+  - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
@@ -736,7 +746,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6544 [P2] {L:track-simplify} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} End loops run both ways again (taking, 2026-12-15, agent dg6544)
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
@@ -744,11 +754,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6578 [P2] {L:track-simplify} {goal:T1} Platform changes keep the gaps you left
+- T-6578 [P2] {L:track-simplify} {goal:T1} Platform changes keep the gaps you left (taking, 2026-12-15, agent t6578)
   - Context: After the hotfix, deleting a track at a station leaves a gap, but the next time you lengthen the station or change a platform, its whole curve is worked out from scratch and the station closes up. Her 12-14: the gap stays for good.
   - Goal: Lengthening a station or adding, removing or converting a platform moves tracks only as far as that platform needs, and the price matches the quote.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task C. Simpler, per claude-reviews/t6554-code.md "Simplicity": a delete could skip its own station edit and PendingTrackDrop go
-- T-6579 [P2] {L:track-simplify} {goal:T4} Passing tracks part from the line with one shape
+- T-6579 [P2] {L:track-simplify} {goal:T4} Passing tracks part from the line with one shape (taking, 2026-12-15, agent t6579)
   - Context: Add passing tracks still bends them to fit around a junction near the station. Her 12-14: they no longer bend, and where a real branch or crossover leaves no room the button may be refused; players can lay their own. Replaces T-6570.
   - Goal: Passing tracks part from the line with the same shape at every station, across plain joints. The line never moves, and a branch or crossover in the way refuses.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task D. Check at landing that these are gone too: the line's own track squeezed to about 33 km/h beside platforms on both sides with a joint within 30-37 m (claude-reviews/t6570-code.md finding 5, t6570-code2.md finding 4); two bends under the least radius on a 30 m piece a platform runs onto (t6571-code.md finding 4)
@@ -892,6 +902,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
+- T-6661 [P2] {L:track-rework} {goal:T9} Stations allowed where the track changes along the platform
+  - Context: Her 12-15: the four 'changes partway along the platform' refusals (track type, number of tracks, track spacing, a joint between pieces) 'should all nott block stations ideally'. They come from how track is stored, not from anything a player sees. Needs an Opus plan; likely more than one landing.
+  - Goal: A station is never refused because the track type, track count, spacing or a joint changes along its platform
+- T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
+  - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
+  - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1028,7 +1044,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
-- T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests
+- T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests (taking, 2026-12-15, agent t6649)
   - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra and Opus builds, Opus diagnoses Neon; never Astra. About 60 min.
   - Goal: A diagnosis reports a proven cause and leaves the worker's code exactly as it found it
 
@@ -1093,10 +1109,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6640 [P2] {L:borders} No cut by default, a 10 km commute reach everywhere (taking, 2026-12-15, agent t6640a)
-  - Context: Her 12-15: 'ok yeah no cut 10km is default'. Only countries in borders.json commute_reach_km solve with no cut today; the rest keep the 0.5 line cut at each rebuild. Reach is read in borders.py and the sim's cross::commute_reach, so both change. The fit board compares only Europe. World data's (orch 10 launches).
-  - Goal: Countries without their own entry solve at 10 km with no cut; the fit board holds uncompared countries for her and shows percent change, survey gap and rank
-  - Other: notes/T-6640.md
 - T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart
   - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks on the trips-per-day plot; a source counting smaller units than our zones (Indonesia's Sakernas 2.7 per 100 across kab/kota) is an at-most point. Today a real figure is one national value or a range (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). About 45 min.
   - Goal: The board plots a city survey as a lighter dot and an upper-limit figure as an at-most mark, never as a national black dot, and holds only on national figures
