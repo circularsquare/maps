@@ -260,6 +260,10 @@ pub fn station_windows(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> b
         }
         keep.push((a.max(0.0), b.min(len)));
     }
+    merge_windows(len, keep)
+}
+
+pub(crate) fn merge_windows(len: f64, mut keep: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     keep.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out: Vec<(f64, f64)> = vec![];
     for w in keep {

@@ -1029,10 +1029,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     reaching a little past its sides, like buffer stops (T-1416).
   - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): real track, not a
     saved bit. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
-    a passing loop, a port, a BRT stop, a busway, street tram, a station joined across pieces, a junction or end, or
-    where another station's platforms sit inside the cut, `PassingHere`), the button cuts the station's piece past its
-    platforms with room for a turnback between the outermost tracks (`loops::run_out`, rounded up to whole metres, about 42 m on a double
-    becoming four tracks). An anchor keeps its spread plus `SPREAD_CLEAR_M` + 1 m where that reaches farther. The button
+    a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), the button cuts the
+    track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
+    plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part around an outward-facing platform. Passing tracks
+    cross plain joints and keep that full distance beyond the last joint. A loose end, branch, crossover or change
+    in track count or kind within the reach measured from the platform ends the passing tracks on that side alone,
+    even below the turnback distance. An obstruction reached only by extending beyond
+    a joint, another station's platform or a slope at the cut can shorten the reach in whole meters down to the
+    longer of the turnback and curve requirements. The search keeps 1 m clear of other platforms except at that
+    minimum, where it checks only for overlap. If that still doesn't fit, the upgrade is refused. The button
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
@@ -1045,7 +1050,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     platforms at shared-stop passing stations as a step of the edit that lays or builds the passing tracks, once it has
     settled the lines' stops, and the map's `trainGuard` keys occupancy by track so trains on separate
     tracks of the same piece pass freely. Old saves' `PASSING` bit is
-    cleared on load and laid free as real track where it fits (`TrackWorld::lay_old_passing`). A tram stop has the
+    cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
+    (`TrackWorld::lay_old_passing`). A tram stop has the
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
     off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
     ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344).
