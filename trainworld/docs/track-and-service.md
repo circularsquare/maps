@@ -1655,7 +1655,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   other stop's stand-in, else it takes the nearest one that is. A re-split takes effect only where the line then routes
   on existing track, its new route splits it the same way, and its round trip is no slower than with the runs it has;
   otherwise the line keeps its runs and route. Which run takes such a station is read from the line's quickest round
-  trip through its other stops (`autofill`), never from a route stop to stop. Lines re-split on an edit touching their
+  trip through its other stops (`autofill`), never from a route stop to stop, ties to the way out, as for any clicked stop (D4). Lines re-split on an edit touching their
   stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
   other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
   T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
