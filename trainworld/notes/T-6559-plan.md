@@ -8,6 +8,12 @@ never means "nothing is owed": the work is always owed, with `trains` false when
 did). The no-owe branch and `rebuild_planned`, `test_skipped_trains_clean` and the `Rates { unknown, rest_solved }` change
 go. The flipped tests' asserts become `!owes_trains()` for `!owes()` and `take_settled_running()` false for "settle_owed()
 false": same claim (a blueprint click owes no train work), stated on the thing the task changes. Approved.
+**Settled 12-15 after Neon's review (artifacts/trainworld/review/T-6559-review.md):** `Touch::busways` stays set for every
+busway, built or planned, as before (planned bus lines rebuild from it), and `trains_read` drops `t.busways` (built
+busway changes already reach `built_edges`). Line ownership: `Touch::built_lines` stays the one owner of "a line trains
+read changed"; its compared view counts a line as built when it is running or constructed, so a running line whose
+track is no longer fully built is still caught, by comparison and never by "was written". Findings 1, 2, 4 and 6 are
+fixes inside the plan's model, each with a test where the review asks for one.
 
 ## Measured first (her North America save, master's WASM of 06:49, Node, 1 core, 9 of 14 cores claimed elsewhere, medians of 7)
 - Blueprint clicks on the whole path (today): open ground 428 ms, on from a built dead end 438, across built track 387. Hover 21.
