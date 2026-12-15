@@ -1,11 +1,32 @@
-# Track goals (Anita's, 12-14)
+# Goals
 
-Every track task names the goal it serves, and its close check asks whether that goal is now true. Detail lives in
-docs/track-rules.md; where a rule there disagrees with a goal here, the goal wins and the rule is a bug.
+## Track
 
 1. A placed track stays exactly where it is unless you edit that track or its own station.
 2. Laying or deleting a track only affects that track.
 3. Trains run only on the track you can see, and turn back only where that track lets them.
 4. A track you draw is refused only if it partly overlaps another track or runs into a platform; everything else gets built.
+5. Drawing or extending track starts and ends on the track you actually clicked.
+6. Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits.
+7. Every crossover mark is a real crossover you can select and delete.
 
-Breaking track into pieces at stations and joints is fine and wanted (players set points there); it is not against any goal.
+## Lines and trains on the map
+
+1. A line's width depends only on how many lines run beside it.
+2. A line's drawn path has no gaps at joins, on any save.
+3. Lines sit as close to their own tracks as they can, spreading out only where they would overlap.
+4. Trains are always drawn on the track they run on.
+
+## Performance
+
+1. The wait after an edit grows with what the edit touches, not with the size of the save.
+2. Loading and editing are within 20% of 0.4.7, on players' big saves as well as the test saves.
+3. The city you're looking at loads without waiting for the rest of the save.
+
+## Demand and world data
+
+1. Every country has a low-fidelity build.
+2. A city's hover on the world map shows its inter-city trips.
+3. Beaches and other attractions count as places people travel to.
+4. Islands people live on are in the game, sparse ones too.
+5. An airport gets the trips of the city it serves, even across a city boundary.
