@@ -500,20 +500,26 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 ### Commute fit board
 
 [Commute fit board](http://localhost:8800/twfit/) compares trips per person per average day, the share
-over 10 km and daily commuters between zones per 100 residents. The survey and census cover the same
-packs as the game figures. England uses the English part of the England and Wales census.
-Countries without a survey use their region's fixed ranges in `pipeline/fit_ranges.json`.
+over 10 km and daily commuters between zones per 100 residents. Only figures covering the measured
+area can hold a country. England uses the English part of the England and Wales census.
+City surveys appear as lighter dots for comparison. Each number without its own area-wide figure
+uses its region's fixed range in `pipeline/fit_ranges.json`.
 Where no regional range exists, the five European surveys supply the worldwide ranges
 of 1.93–3.13 trips and 22–28% over 10 km. Countries with multiple zones and no
 cross-zone census figure use 0.6–10 commuters per 100, or 1.9–11.1 in Europe.
 Change these only with Anita's approval.
 A number misses when the game is more than 40% below the low end or above the high end.
-A single figure sets both ends. A lower bound has no upper end. One pack has no
+A two-sided figure sets both ends. An upward triangle sets only the low end (South Africa's
+reported daily trips). A downward triangle sets only the high end (Indonesia's cross-district
+commuters). Inside either limit the table shows “In range”. One pack has no
 between-zone comparison. A first measurement before the switch sets the baseline. A new miss keeps the previous
 accepted figures until a clean measure or Anita's yes. A failed refresh needs a successful retry.
 
 From trainworld, run `python pipeline/fit_board.py measure JP` for live packs. Add
-`--root <solve folder> --label "no cut"` for a comparison at the reach in `pipeline/borders.json`.
+`--root <solve folder> --label "no cut"` to record a candidate at its packs' reach. Candidates
+at different reaches coexist. The page compares only the candidate matching the current reach
+in `pipeline/borders.json`. With archived `--bands`, the board assumes the chosen reach because
+the headers belong to the live packs.
 A candidate never changes the accepted figures. After Anita approves a live miss, run
 `python pipeline/fit_board.py yes JP` with the country's two-letter code. These commands update
 `tools/fitboard/fit.json`. Approval makes a new freeze when no run is live and the packs lock
@@ -522,7 +528,7 @@ is free. Otherwise the next freeze includes it.
 The first measurement on no cut must pass every bar, even if the country just joined the
 board or already missed that bar. An applicable figure without a reference or range
 needs approval. A zero reference makes that comparison unavailable. Other numbers still count.
-For a country without its own survey, including one with regional ranges, a change of more
+For a country without a two-sided daily trips figure covering the measured area, a change of more
 than 40% in any applicable figure since the last manual yes holds it again. A rise
 from zero counts. Clean measurements leave that manual comparison in place. The table
 names the figures that moved past the threshold, even when they remain inside a range.

@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import fit_board as board  # noqa: E402
 
 
-def number(value, lower=False):
-    return dict(model=value, real=10, lower_bound=lower)
+def number(value, kind="national"):
+    return dict(model=value, real=10, kind=kind)
 
 
 def record(value, state="live"):
@@ -27,15 +27,54 @@ class FitBoard(unittest.TestCase):
             (folder / "main.market.json").write_text(json.dumps(dict(place=2, commute_place=[2], commute_trips=[10])))
             self.assertEqual(board.commuters(folder, ["island", "main"], None), 0)
 
-    def test_inclusive_edges(self):
-        for value in [6, 14]:
-            self.assertFalse(board.off(number(value)))
-        for value in [5.99, 14.01]:
-            self.assertTrue(board.off(number(value)))
+    def test_intervals(self):
+        for kind, inside, outside in [("national", [6, 14], [5.99, 14.01]),
+                                      ("at least", [6, 15], [5]),
+                                      ("at most", [0, 13, 14], [15])]:
+            with self.subTest(kind=kind):
+                for value in inside:
+                    self.assertFalse(board.off(number(value, kind)))
+                for value in outside:
+                    self.assertTrue(board.off(number(value, kind)))
+        row = record(0)
+        row["live"]["trips"]["kind"] = "at most"
+        self.assertIsNone(board.ratio(row, "trips"))
 
-    def test_lower_bound(self):
-        self.assertTrue(board.off(number(5, True)))
-        self.assertFalse(board.off(number(15, True)))
+    def test_cities_leave_the_range_in_charge(self):
+        doc = dict(day="average", bands=["0-10", "10+"],
+                   packs=[dict(id="a", country="PH", both=dict(per_resident=dict(total=[3, 1])))])
+        row = record(4)
+        row["live"] = board.numbers("PH", doc, None, {}, None, 100, 0, ["a"])
+        trips = row["live"]["trips"]
+        self.assertEqual([c["place"] for c in trips["cities"]], ["Manila"])
+        self.assertIsNone(trips["real"])
+        self.assertFalse(list(board.misses(row, row["live"])))
+        trips["model"] = 5
+        self.assertEqual(list(board.misses(row, row["live"])), ["trips"])
+
+    def test_one_sided_sources(self):
+        for cc, key, kind in [("ZA", "trips", "at least"), ("ID", "between", "at most")]:
+            ids, target, scope, card, _ = board.geography(cc, window=True, ids=["a", "b"])
+            doc = dict(day="average", bands=["0-10", "10+"], packs=[dict(id=p, country=cc) for p in ids],
+                       combined={scope or "both": dict(per_resident=dict(total=[3, 1]))})
+            row = dict(record(4), country=cc, approved=dict(models=dict(trips=2)),
+                       live=board.numbers(cc, doc, scope, card, target, 100, 0, ids))
+            self.assertEqual(row["live"][key]["kind"], kind)
+            self.assertIn("far", board.ranges(row))
+            self.assertEqual(board.drift(row), ["trips"])
+
+    def test_only_candidates_coexist_at_different_reaches(self):
+        curve = dict(joint=True, decay_km=12, decay_pow=1)
+        headers = {"a": dict(gravity=curve), "island": dict(gravity={})}
+        self.assertEqual(board.reach_of(headers), 12)
+        curve["border_factor"] = .5
+        self.assertIsNone(board.reach_of(headers))
+        rows = []
+        for reach in [12, 16, 16]:
+            for state in ["live", "candidate"]:
+                board.update(rows, dict(record(10, state), packs_reach=reach))
+        self.assertEqual([(r["state"], r["packs_reach"]) for r in rows],
+                         [("live", 16), ("candidate", 12), ("candidate", 16)])
 
     def test_only_new_misses_hold(self):
         rows = []

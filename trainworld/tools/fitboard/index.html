@@ -5,7 +5,7 @@
 <title>Commute fit board</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --ink: #222; --soft: #626970; --line: #ddd; --real: #2b3a4a; --game: #2f6fb5; --off: #b9530c; --band: #e9edf1; }
+  :root { --ink: #222; --soft: #626970; --line: #ddd; --real: #2b3a4a; --city: #94a6b8; --game: #2f6fb5; --off: #b9530c; --band: #e9edf1; }
   body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fafafa; }
   main { max-width: 1180px; margin: 0 auto; padding: 18px 20px 40px; }
   h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
@@ -35,7 +35,7 @@
   .bad { color: var(--off); font-weight: 600; }
   .notes { color: var(--soft); font-size: 12.5px; margin-top: 14px; }
   .notes li { margin: 2px 0; }
-  circle[data-tip] { cursor: default; }
+  [data-tip] { cursor: default; }
   #tip { position: fixed; pointer-events: none; display: none; background: var(--ink); color: #fff; font-size: 12px;
          padding: 3px 7px; border-radius: 4px; white-space: nowrap; z-index: 10; }
 </style>
@@ -52,6 +52,9 @@
       <button data-v="gdp" class="on">Income</button><button data-v="dense">Dense areas</button><button data-v="cars">Cars</button></span></span>
     <span class="key">
       <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--real)"/></svg>survey or census</span>
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="3.5" fill="var(--city)"/></svg>city survey</span>
+      <span><svg width="12" height="12"><path d="M6 1 L11 11 H1 Z" fill="var(--real)"/></svg>at least</span>
+      <span><svg width="12" height="12"><path d="M6 11 L11 1 H1 Z" fill="var(--real)"/></svg>at most</span>
       <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="#fff" stroke="var(--game)" stroke-width="2"/></svg>game</span>
       <span><svg width="10" height="14"><rect x="1" y="0" width="8" height="14" fill="var(--band)"/></svg>within <span class="limit"></span></span>
       <span><svg width="18" height="12"><line x1="0" y1="6" x2="18" y2="6" stroke="var(--off)" stroke-width="2"/></svg>more than <span class="limit"></span> off</span>
@@ -65,7 +68,7 @@
 </main>
 <script type="module">
 const NUMBERS = [
-  { key: 'trips', title: 'Trips per day', fmt: v => v.toFixed(2), unit: '' },
+  { key: 'trips', title: 'Trips per day', fmt: new Intl.NumberFormat('en', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format, unit: '' },
   { key: 'far', title: 'Trips over 10 km', fmt: v => (100 * v).toFixed(0) + '%', unit: 'share of all trips', pct: true },
   { key: 'between', title: 'Cross zone commutes', fmt: v => v.toFixed(1), unit: 'a day per 100 people, between zones of the same country' },
 ];
@@ -88,7 +91,8 @@ const W = 360, H = 250, M = { l: 40, r: 18, t: 10, b: 34 };
 const ns = 'http://www.w3.org/2000/svg';
 const el = (tag, at, parent) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); parent && parent.appendChild(e); return e; };
 const countries = records.filter(r => r.state === 'live').map(row => {
-  const candidate = records.find(r => r.country === row.country && r.state === 'candidate' && r.reach === row.reach);
+  const candidate = records.find(r => r.country === row.country && r.state === 'candidate' &&
+    row.reach != null && r.packs_reach === row.reach);
   const latest = [row.measured, candidate?.measured, row.approved?.at].filter(Boolean).sort().pop() || '';
   const skipped = Object.keys(row.packs ?? {}).length === 1 ? 'between' : null;
   return {...row, candidate, latest, skipped};
@@ -110,6 +114,17 @@ function ticks(lo, hi, n) {
   const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out;
 }
 
+function bounds(v) {
+  if (v.kind === 'at least') return [v.real, Infinity];
+  if (v.kind === 'at most') return [0, v.real];
+  return v.range ?? [v.real, v.real];
+}
+
+function realText(v, fmt) {
+  const suffix = {'at least': ' or more', 'at most': ' or less'};
+  return fmt(v.real) + (suffix[v.kind] ?? '');
+}
+
 function plot(num) {
   const div = document.createElement('div'); div.className = 'plot';
   div.innerHTML = `<h2>${num.title}</h2><p>${num.unit || '&nbsp;'}</p>`;
@@ -120,7 +135,7 @@ function plot(num) {
   const xs = pts.map(ax.get);
   const ys = pts.flatMap(c => {
     const v = figure(c, num.key);
-    return [(v.real ?? 0) * (1 + bar), v.model];
+    return [(v.real ?? 0) * (1 + bar), v.model, ...(v.cities ?? []).map(city => city.real)];
   });
   const xlo = Math.min(...xs), xhi = Math.max(...xs), pad = (xhi - xlo) * 0.12 || 1;
   const x0 = xlo - pad, x1 = xhi + pad, y1 = Math.max(...ys) * 1.08 || 1;
@@ -137,16 +152,20 @@ function plot(num) {
   el('text', { x: (M.l + W - M.r) / 2, y: H - 4, 'text-anchor': 'middle' }, g).textContent = ax.label;
   for (const c of pts) {
     const v = figure(c, num.key), x = X(ax.get(c)), r = v.real, m = v.model;
-    const dot = (value, style) => {
-      el('circle', { cx: x, cy: Y(value), ...style, 'data-tip': c.name + ' ' + num.fmt(value) }, svg);
+    const dot = (value, style, place = c.name) => {
+      el('circle', { cx: x, cy: Y(value), ...style, 'data-tip': place + ' ' + num.fmt(value) }, svg);
     };
     if (r > 0) {
-      const top = Y(v.lower_bound ? y1 : r * (1 + bar));
-      el('rect', { x: x - 5, y: top, width: 10, height: Y(r * (1 - bar)) - top, fill: 'var(--band)' }, g);
+      const [low, high] = bounds(v);
+      const top = Y(Math.min(y1, high * (1 + bar)));
+      el('rect', { x: x - 5, y: top, width: 10, height: Y(low * (1 - bar)) - top, fill: 'var(--band)' }, g);
       el('line', { x1: x, x2: x, y1: Y(r), y2: Y(m), stroke: v.off ? 'var(--off)' : '#aab', 'stroke-width': 2 }, g);
-      dot(r, { r: 4.5, fill: 'var(--real)' });
+      if (low === high) dot(r, { r: 4.5, fill: 'var(--real)' });
+      else el('path', { d: 'M0 -5 L5 5 H-5 Z', transform: `translate(${x} ${Y(r)}) rotate(${low ? 0 : 180})`,
+        fill: 'var(--real)', 'data-tip': c.name + ' ' + realText(v, num.fmt) }, svg);
     }
     dot(m, { r: 4, fill: '#fff', stroke: 'var(--game)', 'stroke-width': 2 });
+    for (const city of v.cities ?? []) dot(city.real, { r: 3.5, fill: 'var(--city)' }, city.place);
   }
 
   return div;
@@ -154,9 +173,9 @@ function plot(num) {
 
 function cell(v, fmt) {
   const model = v.model == null ? 'No figure yet' : fmt(v.model);
-  const [low, high] = v.range ?? [v.real, v.real];
-  const ratio = v.model == null || !low ? 'Unavailable' :
-    v.range && v.model >= low && v.model <= high ? 'In range' :
+  const [low, high] = bounds(v);
+  const ratio = v.model == null || (v.real == null && !v.range) || high === 0 ? 'Unavailable' :
+    low !== high && v.model >= low && v.model <= high ? 'In range' :
     '×' + (v.model / (v.model < low ? low : high)).toFixed(2);
   return `<td>${model}</td><td class="${v.model != null && v.off ? 'bad' : 'r'}">${ratio}</td>`;
 }
@@ -192,7 +211,7 @@ function table() {
       const v = figure(c, n.key);
       if (v.skipped) return '<td colspan="4" class="r">One zone</td>';
       const real = v.range ? v.range.map(n.fmt).join('-') :
-        v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
+        v.real == null ? 'No figure yet' : realText(v, n.key === 'trips' && v.kind === 'at least' ? x => x.toFixed(1) : n.fmt);
       const year = n.key === 'between' && v.year ? ` <span class="r">(${v.year})</span>` : '';
       return `<td>${real}${year}</td>` + cell(v, n.fmt) +
         `<td>${change(v)}</td>`;
@@ -227,17 +246,19 @@ for (const v of location.hash.slice(1).split(',')) {
 }
 const notes = [
   'Countries without a survey or local range use the five European surveys for daily trips and the share over 10 km. Cross-zone ranges apply only to countries with multiple zones. Outside a range the ratio uses the nearer end.',
-  'The surveys cover an average day. Japan uses MLIT 2015, the Netherlands ODiN 2019, England NTS 2019, Germany MiD 2017, France EMP 2019 and Italy Audimob 2019.',
+  'The surveys cover an average day. Japan uses MLIT 2015, the Netherlands ODiN 2019, England NTS 2019, Germany MiD 2017, France EMP 2019, Italy Audimob 2019, the US NHTS 2017 and South Africa NHTS 2020.',
+  "South Africa's survey missed most trips home, so its figure is an at-least limit. Indonesia's Sakernas counts commuters between districts smaller than our zones, so its figure is an at-most limit.",
+  'City surveys for Jakarta 2000, Manila 2014, Karachi 2010, Shanghai 2024 and Guangzhou 2023 appear as lighter dots and never hold a country.',
   'Italy leaves out walks under five minutes and people outside ages 14 to 80. That lowers its survey count.',
   'The game measures straight lines. We read 13 km along a route as 10 km straight. France and Italy publish wider distance bands.',
-  'The Netherlands counts jobs. Germany counts employees covered by social insurance. The English figures cover England alone.',
+  'The Netherlands counts jobs. Germany counts employees covered by social insurance. The English figures cover England alone. The US counts workers aged 16 and over, from ACS 2016-2020 county flows.',
   'A zone usually has one to three million people. The last plot counts people who live in one zone and work in another in the same country.',
   'Dense areas are 2 km squares with at least 1,500 residents per km². Income uses World Bank GDP per person at purchasing power parity. Eurostat car counts use 2019 or the closest available year.',
   'No cut means that crossing a zone boundary within a country carries no penalty. The reach in kilometres controls how quickly commuting falls with distance.'
 ];
 const tip = document.getElementById('tip');
 document.addEventListener('mousemove', e => {
-  const t = e.target.closest?.('circle[data-tip]');
+  const t = e.target.closest?.('[data-tip]');
   if (!t) { tip.style.display = 'none'; return; }
   tip.textContent = t.dataset.tip;
   tip.style.display = 'block';

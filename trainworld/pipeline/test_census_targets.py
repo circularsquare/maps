@@ -11,10 +11,10 @@ import census_targets as census  # noqa: E402
 class CensusTargets(unittest.TestCase):
     def test_downloads(self):
         for cc, raw in {"JP": 835185, "FR": 2113180.74311, "DE": 6151914,
-                        "IT": 1138512.25, "NL": 1928300, "GB": 3115672}.items():
+                        "IT": 1138512.25, "NL": 1928300, "GB": 3115672, "US": 10850074}.items():
             with self.subTest(cc=cc):
                 target = census.load(cc)
-                self.assertIs(target["counts_home_workers"], cc not in {"IT", "GB"})
+                self.assertIs(target["counts_home_workers"], cc not in {"IT", "GB", "US"})
                 self.assertAlmostEqual(sum(target["pairs"].values()), raw, places=4)
                 packs = set(target["packs"])
                 for key in target["pairs"]:

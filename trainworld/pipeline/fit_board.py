@@ -66,7 +66,7 @@ def interval(number, fallback=None):
     if real is None:
         return fallback
     if real:
-        return real, float("inf") if number["lower_bound"] else real
+        return {"national": (real, real), "at least": (real, float("inf")), "at most": (0, real)}[number["kind"]]
 
 
 def off(number, fallback=None):
@@ -88,8 +88,8 @@ def ratio(row, key):
         return None
     low, high = bounds
     model = number["model"]
-    reference = number["real"] or min(high, max(low, model))
-    return model / reference
+    reference = min(high, max(low, model))
+    return model / reference if reference else None
 
 
 def misses(row, numbers):
@@ -104,7 +104,8 @@ def misses(row, numbers):
 
 
 def drift(row):
-    if row["live"].get("trips", {}).get("real") is not None:
+    trips = row["live"].get("trips", {})
+    if trips.get("real") is not None and trips.get("kind") == "national":
         return []
     return [key for key, previous in row.get("approved", {}).get("models", {}).items()
             if key in row["live"] and comparable(row, key) and outside(row["live"][key]["model"], previous, previous)]
@@ -133,7 +134,11 @@ def accept(row):
 
 
 def update(rows, row):
-    old = next((r for r in rows if (r["country"], r["state"]) == (row["country"], row["state"])), None)
+    def key(r):
+        base = r["country"], r["state"]
+        return base + (r.get("packs_reach"),) if r["state"] == "candidate" else base
+
+    old = next((r for r in rows if key(r) == key(row)), None)
     if row["state"] == "live":
         # A failed first attempt has no baseline. A failed refresh retains its last good measurement.
         baseline = old if old and old.get("live") else {}
@@ -179,7 +184,7 @@ def geography(cc, root=ROOT, *, window=False, ids=None):
     if ids is None:
         ids = census.registered(cc, root)
     target = None
-    if starts or (census.HERE / f"{cc.lower()}.json").exists():
+    if (census.HERE / f"{cc.lower()}.json").exists():
         target = census.target_data(cc) if window else census.load(cc, root)
     if window and target is None:
         return ids, target, scope, card, None
@@ -189,10 +194,10 @@ def geography(cc, root=ROOT, *, window=False, ids=None):
         if not ids and not window:
             raise ValueError(f"{cc}: no registered packs")
         return ids, target, scope, card, bank
-    area = card.get("area", target["area"])
+    area = card.get("area", target.get("area"))
     # Hand-built metros can have census flows but no plan units. Overseas territories
     # share a registry country with the mainland but have their own ISO3 codes.
-    mapped = {pid for pair in target["pairs"] for pid in pair.split(">")}
+    mapped = {pid for pair in target.get("pairs", ()) for pid in pair.split(">")}
 
     def inside(pid):
         if not area:
@@ -278,32 +283,47 @@ def numbers(cc, doc, scope, card, target, population, model, ids):
         raise ValueError(f"{cc}: trip bands cover a different area")
     edges = survey.edges_of(doc["bands"])
     game = survey.counts(doc, cc)[scope or "both"]["per_resident"]["total"]
-    trips = far = None
-    if scope:
-        tiles = survey.tiling(survey.rows(cc, scope, edges=edges, day=doc["day"]))
-        split = [r["band"][0] for r in tiles].index(10)
-        real = [r["value"] for r in tiles]
-        trips = sum(real)
-        far = sum(real[split:]) / trips if trips else None
-    source = dict(source=card.get("name"), year=card.get("year"), lower_bound=False)
+    data = survey.load()
+
+    def figures(scope, region=None):
+        tiles = survey.tiling(survey.rows(cc, scope, edges=edges, day=doc["day"], region=region, data=data))
+        trips = sum(r["value"] for r in tiles)
+        kind = "at least" if all(r["bound"] == "floor" for r in tiles) else "national"
+        far = None
+        if trips and kind == "national" and any(r["band"][0] == 10 for r in tiles):
+            far = sum(r["value"] for r in tiles if r["band"][0] >= 10) / trips
+        return trips, far, kind
+
+    trips, far, kind = figures(scope) if scope else (None, None, None)
+    cities = [dict(place=place, real=figures(local_scope, place)[0], source=local["name"], year=local["year"])
+              for place, local_scope, local in survey.regions(cc, data=data)]
+    source = dict(source=card.get("name"), year=card.get("year"))
     census_data = target or {}
-    return dict(trips=dict(real=trips, model=sum(game), **source),
-                far=dict(real=far, model=sum(game[edges.index(10):]) / sum(game), **source),
-                between=dict(real=100 * census.between(cc, ids, target=target) / population if target else None,
-                             model=100 * model / population, source=census_data.get("source"),
-                             year=census_data.get("year"), lower_bound=census_data.get("lower_bound", False)))
+    between = (100 * census.between(cc, ids, target=target) / population if "pairs" in census_data
+               else census_data.get("per_100"))
+    return dict(trips=dict(real=trips, model=sum(game), kind=kind, cities=cities, **source),
+                far=dict(real=far, model=sum(game[edges.index(10):]) / sum(game),
+                         kind=kind if far is not None else None, **source),
+                between=dict(real=between, model=100 * model / population, source=census_data.get("source"),
+                             year=census_data.get("year"),
+                             kind=census_data.get("kind", "national") if between is not None else None))
 
 
 def pack_headers(folder, ids):
     return {pid: census.read(folder / f"{pid}.json") for pid in ids}
 
 
-def uses_reach(headers, reach):
+def reach_of(headers):
     curves = [h["gravity"] for h in headers.values()]
     # Never-joined islands have no cut to remove and keep their old curves.
     joined = [g for g in curves if g.get("joint")]
-    return reach is not None and all(g.get("decay_km") == reach and g.get("decay_pow") == 1
-                                     and not g.get("decay_flat_km") for g in joined or curves)
+    reaches = {g.get("decay_km") if g.get("decay_pow") == 1 and not g.get("decay_flat_km")
+               and g.get("border_factor", 1) == 1 else None for g in joined or curves}
+    return reaches.pop() if len(reaches) == 1 else None
+
+
+def uses_reach(headers, reach):
+    return reach is not None and reach_of(headers) == reach
 
 
 def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None):
@@ -314,9 +334,7 @@ def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None)
     packs = stamps(folder, ids)
     headers = pack_headers(folder, ids)
     reach = borders.commute_reach(cc)
-    chosen = uses_reach(headers, reach)
-    if candidate and not bands and not chosen:
-        raise ValueError(f"{cc}: candidate does not use the chosen reach of {reach} km")
+    packs_reach = reach if bands else reach_of(headers)
     report = candidate / "report.json" if candidate else None
     model = commuters(folder, ids, report if report and report.exists() else None)
     doc = census.read(bands) if bands else trip_bands(root, folder, ids, binary)
@@ -326,7 +344,8 @@ def measure(cc, root=ROOT, *, candidate=None, label="", binary=None, bands=None)
     if packs != stamps(folder, ids):
         raise ValueError(f"{cc}: packs changed during measurement")
     return dict(country=cc, name=card.get("area_name") or (bank["country"]["value"] if bank else cc),
-                state="candidate" if candidate else "live", label=label, reach=reach, chosen=chosen or bool(bands),
+                state="candidate" if candidate else "live", label=label, reach=reach, packs_reach=packs_reach,
+                chosen=reach is not None and packs_reach == reach,
                 measured=datetime.now(timezone.utc).isoformat(),
                 packs=dict.fromkeys(ids) if bands else packs,
                 live=live, traits=axes)

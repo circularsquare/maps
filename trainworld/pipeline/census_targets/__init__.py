@@ -39,7 +39,7 @@ def target_data(cc):
 
 def load(cc, root=ROOT):
     target = target_data(cc)
-    if set(target["packs"]) != set(registered(cc, root)):
+    if "pairs" in target and set(target["packs"]) != set(registered(cc, root)):
         raise ValueError(f"{cc} registered packs changed, run census_targets/write.py {cc.lower()} again")
     return target
 

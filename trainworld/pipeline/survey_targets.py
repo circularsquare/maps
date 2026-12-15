@@ -58,6 +58,13 @@ def rows(country, scope, *, edges, modes="all", day="average", region=None, by_d
     return out
 
 
+def regions(country, *, data=None):
+    data = data or load()
+    for r in data["targets"]:
+        if r["country"] == country and r.get("region") and r["band"][0] == 0:
+            yield r["region"], r["scope"], data["sources"][r["source"]]
+
+
 def tiling(rows):
     """Select a single chain from zero to the open top, preferring complete counts to floors."""
     tiles = []

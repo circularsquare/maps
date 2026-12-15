@@ -170,7 +170,21 @@ def gb(packs):
         yield areas.get(h), areas.get(w), n
 
 
+def us(packs):
+    from plan_zones import commute_flows
+
+    owners = local_units(packs, "USA", list, "counties")
+    # ACS uses Connecticut planning regions. Approximate each by its largest old county by population.
+    regions = {"09110": "09003", "09120": "09001", "09130": "09007", "09140": "09009", "09150": "09015",
+               "09160": "09005", "09170": "09009", "09180": "09011", "09190": "09001"}
+    owners.update({region: owners.get(county) for region, county in regions.items()})
+    for home, destinations in commute_flows("USA").items():
+        for work, count in destinations.items():
+            yield owners.get(home), owners.get(work), int(count)
+
+
 SOURCES = {
+    "us": (us, "ACS 2016-2020 5-year, residence county to workplace county, workers 16+", 2020, False, None),
     "jp": (jp, "Census table 4, employed people by municipality, home workplaces excluded", 2020, True, None),
     "fr": (fr, "INSEE MOBPRO, employed people by commune of usual workplace", 2022, True, ["FR"]),
     "nl": (nl, "CBS StatLine 85481NED, December employee jobs by COROP (provisional)", 2024, True, ["NL"]),
