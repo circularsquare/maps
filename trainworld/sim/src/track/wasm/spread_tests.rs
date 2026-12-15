@@ -6264,33 +6264,3 @@ fn t6554_e29_added_track_beside_merged_pushed_tracks_accepted() {
     assert_eq!(a.add_track(&[e1], 1), 0, "add_track on e1 raised E29: {}", a.issues());
     assert_eq!(a.add_track(&[e2], 1), 0, "add_track on e2 raised E29: {}", a.issues());
 }
-
-#[test]
-#[ignore]
-fn t6554_berlin_save_add_and_delete() {
-    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/orchestrator/berlin/trainsworld-berlin-day-2.save");
-    let mut a = crate::track::wasm::mend::mend_tests::load_real(path).expect("berlin save missing");
-    // Find Berlin Central's piece (edge 43 in her save).
-    let piece = 43u32;
-    assert!(a.w.net.edge_ok(piece), "expected edge 43 in berlin save");
-    let before = snapshot_rails(&a.w.net, 10.0);
-    let mut added_sides = vec![];
-    for side in [-1, -1, -1, 1] {
-        assert_eq!(a.add_track(&[piece], side), 0, "add side={side}: {}", a.issues());
-        assert_rails_kept(&format!("berlin add side={side}"), &a.w.net, &before, 1.0);
-        added_sides.push(side);
-    }
-    // Delete the 4 added tracks back off piece 43.
-    for side in added_sides.into_iter().rev() {
-        let recs = a.w.net.edge_recs[piece as usize].recs();
-        let slot = if side == 1 { 0 } else { recs.len() - 1 };
-        assert_eq!(a.delete_tracks(&[piece], &[slot as u8]), 0, "del side={side}: {}", a.issues());
-        assert_rails_kept(&format!("berlin del side={side}"), &a.w.net, &before, 1.0);
-    }
-    for l in 0..a.w.net.line_count() as u32 {
-        if a.w.net.line_ok(l) {
-            assert!(a.w.net.line_breaks(l).is_empty(), "line {l} breaks: {:?}", a.w.net.line_breaks(l));
-        }
-    }
-}

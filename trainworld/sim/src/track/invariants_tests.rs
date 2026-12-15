@@ -7,7 +7,17 @@ use super::wasm::TrackApi;
 use super::world::{Dirty, Op, TrackWorld};
 
 thread_local! {
-    static EXPECT_MOVE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static COLLECTED: std::cell::RefCell<Option<Vec<invariants::Break>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn check_breaks(breaks: Vec<invariants::Break>, dropped: u32) {
+    assert_eq!(dropped, 0, "incomplete invariant report: {breaks:?}");
+    if !breaks.is_empty() {
+        COLLECTED.with_borrow_mut(|out| match out {
+            Some(out) => out.extend(breaks),
+            None => panic!("invariant break: {breaks:?}"),
+        });
+    }
 }
 
 // T-5583: every test edit and every world dropped asserts the rule checks while they are on (`invariants::on`), unless
@@ -25,12 +35,7 @@ impl TrackWorld {
         if !self.invariants {
             return;
         }
-        // A single tool call can report the same move in its trials and again at commit.
-        if EXPECT_MOVE.get().is_some() && dropped == 0 && matches!(breaks.as_slice(), [b] if b.inv == "I3") {
-            EXPECT_MOVE.set(Some(true));
-            return;
-        }
-        assert!(breaks.is_empty() && dropped == 0, "invariant break on edit: {breaks:?} (dropped {dropped})");
+        check_breaks(breaks, dropped);
     }
 
     pub(crate) fn test_lines_clean(&self, dirty: &Dirty) {
@@ -41,16 +46,26 @@ impl TrackWorld {
         lines.sort_unstable();
         lines.dedup();
         let breaks: Vec<_> = lines.into_iter().flat_map(|l| self.net.line_breaks(l)).collect();
-        assert!(breaks.is_empty(), "invariant break on edit: {breaks:?}");
+        check_breaks(breaks, 0);
     }
 }
 
 impl TrackApi {
+    pub(crate) fn collect_breaks<R>(f: impl FnOnce() -> R) -> (R, Vec<invariants::Break>) {
+        assert!(COLLECTED.replace(Some(Vec::new())).is_none());
+        let result = f();
+        (result, COLLECTED.take().unwrap())
+    }
+
     pub(crate) fn moves_placed_rails<R>(&mut self, task: &str, f: impl FnOnce(&mut Self) -> R) -> R {
         self.w.test_noted_clean();
-        EXPECT_MOVE.set(Some(false));
-        let result = f(self);
-        assert_eq!(EXPECT_MOVE.replace(None), Some(true), "{task} no longer moves placed rails: remove this");
+        let (result, breaks) = Self::collect_breaks(|| f(self));
+        // The same move must be visible in both the preview and the committed edit.
+        assert!(matches!(breaks.as_slice(), [preview, commit]
+            if preview.inv == "I3" && commit.inv == "I3"
+                && preview.line == commit.line && preview.node == commit.node
+                && preview.detail.strip_suffix(" (preview)") == Some(commit.detail.as_str())),
+            "{task} no longer moves placed rails exactly once: {breaks:?}");
         result
     }
 
@@ -76,16 +91,15 @@ impl Drop for TrackWorld {
         if std::thread::panicking() || !invariants::on() {
             return;
         }
-        let (noted, dropped) = invariants::take_noted();
+        self.test_noted_clean();
         if !self.invariants {
             return;
         }
-        assert!(noted.is_empty() && dropped == 0, "invariant break on drop: {noted:?} (dropped {dropped})");
         if self.owes() || self.net.cycle_lenient {
             return;
         }
         let breaks: Vec<_> = (0..self.net.line_count() as u32).flat_map(|l| self.net.line_breaks(l)).collect();
-        assert!(breaks.is_empty(), "invariant break on drop: {breaks:?}");
+        check_breaks(breaks, 0);
     }
 }
 

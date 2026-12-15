@@ -854,6 +854,8 @@ def changed_test_filters(paths, modules=None):
             return None
         tests = posixpath.basename(rel)[:-3] + "_tests.rs"
         out.add(modules[rel] + "::")
+        if rel.startswith("track/") and (table := modules.get("track/wasm/edit_table_tests.rs")):
+            out.add(table + "::")
         out.update(m + "::" for f, m in modules.items() if posixpath.basename(f) == tests)
     if not all(_TEST_NAME.fullmatch(f) for f in out):
         return None

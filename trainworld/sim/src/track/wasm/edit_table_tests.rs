@@ -1,0 +1,389 @@
+use super::offset_tests::snapshot_rails;
+use crate::track::net::{face_plan, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
+use crate::track::wasm::polylines::polylines_tests::i5_breaks;
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near};
+use crate::track::wasm::TrackApi;
+use Edit::*;
+
+struct Layout {
+    api: TrackApi,
+    piece: u32,
+    station: u32,
+    stretch: Vec<u32>,
+}
+
+#[derive(Clone, Debug)]
+enum Edit {
+    Add(i32),
+    Delete(Vec<u8>),
+    DeleteAll(Vec<u8>),
+    DeleteSouth,
+    Station(Vec<u8>, u32),
+    Whole(u8),
+    Undo,
+}
+
+impl Edit {
+    fn apply(&self, layout: &mut Layout) -> u32 {
+        let Layout { api, piece, station, stretch } = layout;
+        match self {
+            Add(side) => api.add_track(&[*piece], *side),
+            Delete(slots) => api.delete_tracks(&vec![*piece; slots.len()], slots),
+            DeleteAll(slots) => {
+                let edges: Vec<_> = stretch.iter().flat_map(|&e| slots.iter().map(move |_| e)).collect();
+                api.delete_tracks(&edges, &slots.repeat(stretch.len()))
+            }
+            DeleteSouth => api.delete_tracks(&[stretch[1]], &[8]),
+            Station(slots, part) => api.delete_station_track(&vec![*piece; slots.len()], slots,
+                &vec![*part; slots.len()], *station),
+            Whole(slot) => api.delete_station_track(&[*piece], &[*slot], &[u32::MAX], u32::MAX),
+            Undo => api.undo(),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    Laid,
+    Refused(String),
+}
+
+struct Row {
+    id: String,
+    build: Box<dyn FnOnce() -> Layout>,
+    steps: Vec<(Edit, Outcome)>,
+    held: Option<&'static str>,
+}
+
+impl Row {
+    fn laid(id: String, build: impl FnOnce() -> Layout + 'static, edits: Vec<Edit>) -> Self {
+        Self { id, build: Box::new(build), steps: edits.into_iter().map(|e| (e, Outcome::Laid)).collect(), held: None }
+    }
+}
+
+fn run_rows(group: &str, rows: Vec<Row>) {
+    let mut failures = Vec::new();
+    for Row { id, build, steps, held } in rows {
+        let mut layout = build();
+        let a = &layout.api;
+        let ran: Vec<_> = (0..a.w.net.line_count() as u32).filter(|&l| a.line_running(l)).collect();
+        let gaps = i5_breaks(a).1;
+        let before = snapshot_rails(&a.w.net, 5.0);
+        let mut faults = Vec::new();
+        for (i, (edit, expected)) in steps.into_iter().enumerate() {
+            let label = format!("step {} {edit:?}", i + 1);
+            let (code, breaks) = TrackApi::collect_breaks(|| edit.apply(&mut layout));
+            let a = &layout.api;
+            let actual = if code == 0 { Outcome::Laid } else { Outcome::Refused(a.issue_kinds()) };
+            if actual != expected {
+                let why = match (&expected, &actual) {
+                    (Outcome::Refused(_), Outcome::Laid) => "a refusal went: make this row Laid and give it the follow-on edits",
+                    _ => "unexpected outcome",
+                };
+                failures.push(format!("{id} {label}: {why}, {expected:?} -> {actual:?}"));
+            }
+            faults.extend(breaks.iter().map(|b| format!("{label}: {b:?}")));
+            for &l in &ran {
+                if !a.line_running(l) {
+                    faults.push(format!("{label}: line {l} stopped"));
+                }
+            }
+            for gap in i5_breaks(a).1 {
+                if !gaps.contains(&gap) {
+                    faults.push(format!("{label}: I5 {gap}"));
+                }
+            }
+            if let Some(gap) = overlap(&a.w.net, &before) {
+                faults.push(format!("{label}: {gap}"));
+            }
+        }
+        let (_, breaks) = TrackApi::collect_breaks(|| drop(layout));
+        faults.extend(breaks.iter().map(|b| format!("on drop: {b:?}")));
+        match held {
+            Some(task) if faults.is_empty() => failures.push(format!("{id}: {task} no longer faults here: clear held")),
+            None => failures.extend(faults.iter().map(|f| format!("{id}: {f}"))),
+            _ => {}
+        }
+    }
+    assert!(failures.is_empty(), "{group}:\n{}", failures.join("\n"));
+}
+
+type Rail = (u32, u8, Vec<[f64; 2]>);
+
+fn overlap(net: &Network, before: &[Rail]) -> Option<String> {
+    let rails = snapshot_rails(net, 5.0);
+    for (e, key, pts) in &rails {
+        let known = before.iter().any(|r| r.0 == *e);
+        if before.iter().any(|(old, k, path)| k == key && (*old == *e ||
+            (!known && dist_to(pts[pts.len()/2], path) < net.k_at(pts[0][1])))) {
+            continue;
+        }
+        let tracks = &net.edge_recs[*e as usize];
+        let platforms = net.platforms_on(*e, 0.0);
+        for (_, other, line) in rails.iter().filter(|r| r.0 == *e && r.1 != *key) {
+            let left = tracks.slot_of(*key) < tracks.slot_of(*other);
+            let mut spans = Vec::new();
+            for p in &platforms {
+                for (_, q) in net.node_platforms(p.node) {
+                    let Some(PlatformAt::On { key: own, face, .. }) = q.at() else { continue };
+                    let Some(k) = p.key_on(own) else { continue };
+                    if k != *key && k != *other { continue; }
+                    let toward_left = left ^ (k == *key) ^ p.flip;
+                    if (face | face_plan(face)) & if toward_left { FACE_LEFT } else { FACE_RIGHT } != 0 {
+                        spans.push((p.mid, net.platform_len(p.node) as f64 / 2.0));
+                    }
+                }
+            }
+            for &xy in &pts[1..pts.len()-1] {
+                let s = net.project(*e, xy[0], xy[1]).0;
+                if s < 5.0 || net.edge_len[*e as usize] - s < 5.0 { continue; }
+                let gap = dist_to(xy, line) / net.k_at(xy[1]);
+                let min = if spans.iter().any(|&(mid, half)| (mid - s).abs() <= half) {
+                    TRACK_PITCH_M + PLATFORM_STRIP_M - 0.1
+                } else { TRACK_PITCH_M - 0.5 };
+                if gap < min {
+                    return Some(format!("piece {e}, new rail {key} to {other} at {s:.2} m: {gap:.3} m < {min} m"));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn route(a: &mut TrackApi, from: [f64; 5], to: [f64; 5], tracks: u8) -> u32 {
+    assert_eq!(a.add_route(&ends(from, to), &[], tracks, false), 0, "route {from:?} to {to:?}: {}", a.issue_kinds());
+    a.route_pieces[0]
+}
+
+fn extend(a: &mut TrackApi, e: u32, x: f64, y: f64, n: u8) -> u32 {
+    let from = at_node(a, a.w.net.edge_b[e as usize]);
+    route(a, from, free(x, y), n)
+}
+
+fn fork(a: &mut TrackApi, e: u32, n: u8, straight: f64, away: (f64, f64)) -> [u32; 2] {
+    let r = if n == 2 { 1 } else { 2 };
+    let len = a.w.net.edge_len[e as usize];
+    let mut branch = |first: u8, count: u8, x, y| {
+        let last = if count > 1 { (first + count - 1) as f64 } else { -1.0 };
+        a.set_route_pick(&[e as f64, first as f64, len, last, -1.0, 0.0, 0.0, -1.0]);
+        extend(a, e, x, y, count)
+    };
+    [branch(r, n - r, 0.0, straight), branch(0, r, away.0, away.1)]
+}
+
+#[derive(Clone, Copy)]
+enum Past {
+    Through,
+    Joint(i32),
+    Fork(i32),
+}
+
+#[derive(Clone, Copy)]
+struct Shape {
+    n: u8,
+    template: u8,
+    past: Past,
+}
+
+impl Shape {
+    fn station_table(self) -> Layout {
+        let Self { n, template, past } = self;
+        let mut a = api_rich();
+        a.set_auto_crossovers(false);
+        let end = if matches!(past, Past::Through) { -900.0 } else { 0.0 };
+        let piece = route(&mut a, free(0.0, 900.0), free(0.0, end), n);
+        let at = match past {
+            Past::Through => 0.0,
+            Past::Joint(d) => {
+                extend(&mut a, piece, 0.0, -900.0, n);
+                100.0 + d as f64
+            }
+            Past::Fork(d) => {
+                fork(&mut a, piece, n, -900.0, (350.0, -700.0));
+                100.0 + d as f64
+            }
+        };
+        assert_eq!(a.add_station_as(2, piece, 0.0, at, 200, "S".into(), template, n, 0.0, at), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+        Layout { station: node_near(&a, 0.0, at), api: a, piece, stretch: vec![] }
+    }
+
+    fn row(self, action: String, edits: Vec<Edit>) -> Row {
+        let tmpl = match self.template {
+            TEMPLATE_SIDE => "side", TEMPLATE_ISLAND => "island", TEMPLATE_OUTER => "outer", _ => unreachable!(),
+        };
+        let past = match self.past {
+            Past::Through => "no joint".into(),
+            Past::Joint(d) => format!("plain joint {d} m past"),
+            Past::Fork(d) => format!("fork {d} m past"),
+        };
+        Row::laid(format!("{} tracks, {tmpl}, {past}, {action}", self.n), move || self.station_table(), edits)
+    }
+}
+
+fn shapes(counts: &[u8], pasts: &[Past]) -> Vec<Shape> {
+    let mut shapes = vec![];
+    for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND, TEMPLATE_OUTER] {
+        for &n in counts {
+            for &past in pasts {
+                shapes.push(Shape { n, template, past });
+            }
+        }
+    }
+    shapes
+}
+
+#[test]
+fn add_a_track() {
+    use Past::*;
+    let mut rows = vec![];
+    for shape in shapes(&[2, 4, 6], &[Through, Joint(30), Joint(220), Fork(30), Fork(220)]) {
+        for (side, slot, name) in [(1, 0, "east"), (-1, shape.n, "west")] {
+            rows.push(shape.row(format!("add {name}"), vec![Add(side), Delete(vec![slot]), Add(side)]));
+        }
+    }
+    run_rows("add a track", rows);
+}
+
+fn numbers(slots: &[u8]) -> String {
+    slots.iter().map(|s| (s + 1).to_string()).collect::<Vec<_>>().join("+")
+}
+
+#[test]
+fn delete_at_station() {
+    use Past::*;
+    let mut rows = vec![];
+    for shape in shapes(&[4, 6], &[Through, Joint(30), Fork(30)]) {
+        let slots: &[&[u8]] = match shape.n {
+            4 => &[&[0], &[1], &[3], &[0, 1], &[1, 2], &[2, 3]],
+            _ => &[&[0], &[1], &[2], &[5], &[0, 1], &[1, 2], &[2, 3], &[4, 5], &[1, 2, 3]],
+        };
+        for &s in slots {
+            rows.push(shape.row(format!("delete {}", numbers(s)), vec![Station(s.to_vec(), u32::MAX)]));
+        }
+    }
+    run_rows("delete at station", rows);
+}
+
+fn plain_pieces(n: u8) -> Layout {
+    let mut a = api_rich();
+    let first = route(&mut a, free(0.0, 0.0), free(0.0, -600.0), n);
+    let piece = extend(&mut a, first, 0.0, -1400.0, n);
+    Layout { api: a, piece, station: u32::MAX, stretch: vec![] }
+}
+
+fn three_lines(a: &mut TrackApi, stops: &[u32]) {
+    for l in 0..3 {
+        assert_eq!(a.set_line_with_trains(l, stops, 3, 2, 1, 30.0, 120.0, 6, 0xff0000 + l, format!("L{l}")),
+            0, "{}", a.issue_kinds());
+    }
+    assert!((0..3).all(|l| a.line_running(l)));
+}
+
+fn six_track_three_lines() -> Layout {
+    let mut a = api_rich();
+    let first = route(&mut a, free(0.0, 0.0), free(0.0, -1200.0), 6);
+    let piece = extend(&mut a, first, 0.0, -2000.0, 6);
+    let last = extend(&mut a, piece, 0.0, -3200.0, 6);
+    let stops = [(first, "A", -500.0), (piece, "B", -1600.0), (last, "C", -2700.0)].map(|(e, name, y)| {
+        assert_eq!(a.add_station_as(0, e, 0.0, y, 120, name.into(), TEMPLATE_SIDE, 0, 0.0, y), 0, "{}", a.issue_kinds());
+        node_near(&a, 0.0, y)
+    });
+    three_lines(&mut a, &stops);
+    Layout { api: a, piece, station: stops[1], stretch: vec![] }
+}
+
+fn add_three(side: i32, delete: Edit) -> Vec<Edit> {
+    vec![Add(side), Add(side), Add(side), delete, Undo]
+}
+
+#[test]
+fn berlin_steps() {
+    let mut rows = vec![];
+    let along = |s| Station(vec![s], 0);
+    for (xo, prefix) in [(true, "as saved"), (false, "no crossover")] {
+        for (name, deletes) in [
+            ("9 along the station", vec![along(8)]),
+            ("9 whole", vec![Whole(8)]),
+            ("8 along the station (hers)", vec![along(7)]),
+            ("8 whole", vec![Whole(7)]),
+            ("9, 8, 7 one at a time", vec![along(8), along(7), along(6)]),
+            ("7 along the station", vec![along(6)]),
+        ] {
+            let mut edits = vec![Add(-1); 3];
+            edits.extend(deletes);
+            edits.push(Add(-1));
+            rows.push(Row::laid(format!("{prefix}, add 3 below, delete {name}, add again"), move || berlin_central(xo), edits));
+        }
+    }
+    let berlin = || berlin_central(true);
+    for (side, vertical, horizontal) in [(1, "above", "left"), (-1, "below", "right")] {
+        let slot = |k| if side == 1 { k } else { 8 - k };
+        for n in 1..=2 {
+            for (scope, op) in [("on the station's piece", Delete as fn(Vec<u8>) -> Edit), ("on all three pieces", DeleteAll)] {
+                rows.push(Row::laid(format!("add 3 {vertical}, delete {n} {scope}, undo"), berlin,
+                    add_three(side, op((0..n).map(slot).collect()))));
+            }
+        }
+        for which in [vec![0], vec![1], vec![0, 1]] {
+            rows.push(Row::laid(format!("6 track station, add 3 {horizontal}, delete outer {}, undo", numbers(&which)),
+                six_track_three_lines, add_three(side, Delete(which.into_iter().map(slot).collect()))));
+        }
+    }
+    rows.push(Row::laid("add 3 below, delete all three on the station's piece, undo".into(), berlin,
+        add_three(-1, Delete(vec![6, 7, 8]))));
+    rows.push(Row::laid("add 3 below, delete one on the south piece, undo".into(), berlin, add_three(-1, DeleteSouth)));
+    rows.push(Row::laid("add 1 above, undo".into(), berlin, vec![Add(1), Undo]));
+    for n in [6, 4] {
+        let right = || Delete(vec![n - 2, n - 1]);
+        let left = || Delete(vec![0, 1]);
+        for edits in [
+            vec![right()], vec![left()], vec![Delete(vec![n - 1]), Add(-1)], vec![Delete(vec![0]), Add(1)],
+            vec![left(), Add(1)], vec![right(), Add(-1)], vec![right(), Add(1)], vec![Add(1), Delete(vec![n])],
+            vec![Add(-1), Delete(vec![0])], vec![Add(1), Add(1), Add(1), Delete(vec![n, n + 1, n + 2])],
+        ] {
+            let seq = edits.iter().map(|e| match e {
+                Delete(s) => format!("delete {}", numbers(s)),
+                Add(1) => "add left".into(),
+                Add(-1) => "add right".into(),
+                _ => unreachable!(),
+            }).collect::<Vec<_>>().join(", ");
+            rows.push(Row::laid(format!("{n} tracks: {seq}"), move || plain_pieces(n), edits));
+        }
+    }
+    run_rows("Berlin steps", rows);
+}
+
+// Northbound like piece 43. Straighten the approaches, retaining the distances to the fork and crossover.
+fn berlin_central(crossover: bool) -> Layout {
+    use crate::track::wasm::test_util::scenes::piece_near;
+    let mut a = api_rich();
+    a.set_auto_crossovers(false);
+    let approach = route(&mut a, free(0.0, -276.98), free(0.0, 0.0), 6);
+    let piece = extend(&mut a, approach, 0.0, 374.44, 6);
+    let north = extend(&mut a, piece, 0.0, 1100.19, 6);
+    let start = at_node(&a, a.w.net.edge_a[approach as usize]);
+    a.set_route_pick(&[approach as f64, 0.0, 0.0, 3.0, -1.0, 0.0, 0.0, -1.0]);
+    let through = route(&mut a, start, free(0.0, -759.34), 4);
+    a.set_route_pick(&[approach as f64, 4.0, 0.0, 5.0, -1.0, 0.0, 0.0, -1.0]);
+    route(&mut a, start, free(350.0, -976.98), 2);
+    let on = |x, y| [2.0, approach as f64, x, y, 0.0];
+    a.set_route_join(&[-2.0, -253.65, 2.0, -174.91]);
+    route(&mut a, on(-2.0, -253.65), on(2.0, -174.91), 1);
+    let south = piece_near(&a, 0.0, -80.0);
+    let stops = [(through, "South", -520.0, 4), (piece, "Central", 112.925, 6), (north, "North", 750.0, 6)]
+        .map(|(e, name, y, n)| {
+            assert_eq!(a.add_station_as(2, e, 0.0, y, 200, name.into(), TEMPLATE_SIDE, n, 0.0, y),
+                0, "{name}: {}", a.issue_kinds());
+            node_near(&a, 0.0, y)
+        });
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    if !crossover {
+        let single = crate::track::wasm::test_util::live(&a).into_iter().find(|&e| a.w.net.edge_tracks[e as usize] == 1).unwrap();
+        assert_eq!(a.delete_pieces(&[single], &[]), 0, "{}", a.issue_kinds());
+    }
+    three_lines(&mut a, &stops);
+    Layout { api: a, piece, station: stops[1], stretch: vec![piece, south, north] }
+}

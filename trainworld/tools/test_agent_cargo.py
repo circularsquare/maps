@@ -223,6 +223,10 @@ class TestPlanTests(unittest.TestCase):
             with self.subTest(whole=whole):
                 self.assertIsNone(f(whole))
 
+        mods["track/wasm/edit_table_tests.rs"] = "track::wasm::tests::edit_table_tests"
+        self.assertEqual(f(["trainworld/sim/src/track/derived_route_tests.rs"]),
+                         ["track::tests::route::", "track::wasm::tests::edit_table_tests::"])
+
     def test_check_first_and_unclaimed(self):
         """T-5753/T-5755: a compile error ends `test` before any claim or test build; `check` never claims, and stamps
         tw-sim-checked (with the hash from before it ran) only when all of CHECKS passed with no extra arguments."""

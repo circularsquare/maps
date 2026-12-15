@@ -96,6 +96,8 @@ mod layout_tests;
 pub(super) mod conns_tests;
 #[path = "offset_tests.rs"]
 pub(super) mod offset_tests;
+#[path = "edit_table_tests.rs"]
+mod edit_table_tests;
 #[path = "bundle_ways_tests.rs"]
 mod bundle_ways_tests;
 #[path = "stand_in_tests.rs"]
