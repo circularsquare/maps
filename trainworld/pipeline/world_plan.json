@@ -8055,7 +8055,7 @@
    "order": 88,
    "id": "jak",
    "name": "Jakarta",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "IDN"
@@ -8118,30 +8118,39 @@
     "hand_edit": {
      "task": "T-6053",
      "why": "Kepulauan Seribu (Thousand Islands) is Jakarta's own regency and was in no zone; it joins Jakarta (her 12-14: 'would be nice to get those added')"
-    }
+    },
+    "rebuilt_for": "T-3033"
    },
    "split_of": "Jakarta",
    "run": {
-    "run_batch": "20261104-161358",
-    "built": "2026-11-04T16:45:53",
-    "gated": "2026-11-04T17:36:49",
+    "run_batch": "20261215-050616",
+    "built": "2026-12-15T05:29:26",
     "shipped": "2026-11-04T18:23:59",
+    "claim": "20261215-050616",
     "steps": {
-     "build": 80.2,
-     "stations": 0.7,
-     "places": 3.4,
-     "routes": 561.3,
-     "merge": 1.1,
-     "nocar": 2.4,
-     "everyday": 1.1
+     "build": 112.1,
+     "stations": 6.1,
+     "places": 8.8,
+     "routes": 591.5,
+     "merge": 1.5,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "1e400665ee53a832fd9d096bb477cee5da79b393aa42028f25659fbe45954800",
+     "bin_sha256": "41a8a374c749c3b5528286ec63bfa95d55bda027c3a12b2441effb85398b1506"
+    },
+    "built_on": "7770d7130672610c",
+    "reason": "gate: top_cell_jobs 53603.63671875 at [106.8068, -6.2249]",
     "gate": {
+     "fail": [
+      "top_cell_jobs 53603.63671875 at [106.8068, -6.2249]"
+     ],
      "warn": [
-      "top_school_cell_pupils 6000.00048828125",
-      "fleet_range 1"
+      "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "parked": "2026-11-04T16:57:17"
+    "parked": "2026-12-15T05:31:21",
+    "ran_on": "825c81a928cf8931"
    },
    "solve_region": "java"
   },
@@ -18303,7 +18312,7 @@
    "order": 192,
    "id": "tak",
    "name": "Tasikmalaya",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -18345,30 +18354,39 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Kota Banjar lies apart from Pangandaran; goes to Tasikmalaya (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261102-155959",
+    "run_batch": "20261215-050616",
+    "built": "2026-12-15T05:19:16",
+    "shipped": "2026-11-02T22:46:16",
+    "claim": "20261215-050616",
     "steps": {
-     "build": 40.7,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 64.1,
+     "build": 30.5,
+     "stations": 8.3,
+     "places": 2.8,
+     "routes": 66.5,
      "merge": 1.1,
-     "nocar": 1.7,
      "everyday": 1.2
     },
-    "built": "2026-11-02T16:33:14",
+    "built_sha": {
+     "json_sha256": "51a901642773bf6843e0f58189770f79625284a95009f4398d0592d293596c8c",
+     "bin_sha256": "9b408262b516a16b5125e0ee18721de35433da2c2887c0b5df1f9cc0a5077dbf"
+    },
+    "built_on": "5aeb8fe66d0ca161",
+    "gated": "2026-12-15T05:31:09",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.7593286990088015",
+      "pop_vs_fua 1.849446289753383",
       "top_school_cell_pupils 6000.00048828125",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-02T20:00:22",
-    "gated": "2026-11-02T21:59:44",
-    "shipped": "2026-11-02T22:46:16"
+    "gate_sha": {
+     "json_sha256": "51a901642773bf6843e0f58189770f79625284a95009f4398d0592d293596c8c",
+     "bin_sha256": "9b408262b516a16b5125e0ee18721de35433da2c2887c0b5df1f9cc0a5077dbf"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "the row holds Tasikmalaya and Ciamis regencies whole around the FUA's 2.46M"
