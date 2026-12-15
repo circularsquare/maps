@@ -1,5 +1,34 @@
 # T-6665 plan: out-and-back stops follow the quickest round trip (E20 goes)
 
+## Mid-build call (design round, 12-15)
+- **Call: the gate compares only runs that are still allowed.** An invalid current run is no option to keep, so it is
+  never priced against the candidate. Keep the worker's `quicker` gate as it is.
+- **Invariant:** `resplit_routed` weighs the candidate against the current runs only while those runs are still
+  allowed: their paths run (today's `base_runs`) and every stand-in is still in its stop's complex (R44). Otherwise the
+  candidate replaces them, whatever it costs.
+- **Worker changes:**
+  - perdir.rs: add `Network::stand_ins_ok(&self, runs: &Runs, cx: &ComplexesOnce) -> bool`, next to `way_group`:
+    every `(serves, node)` in `runs::picks_of(runs)` has `node` in `self.way_group(serves, true, cx)`. `way_group` is
+    already the one list of stations a stop may stand at; the writer (`serving_members`) and the T-4715 pick both read
+    it, so this is no second copy of the rule.
+  - runs.rs `resplit_routed`: `base_runs` also needs `net.stand_ins_ok(&d.runs, cx)`. Doc comment: "(when `base` still
+    runs and prices and `d`'s stand-ins are still in their complexes)".
+  - docs/track-and-service.md (line ~1656): "and, while its stand-ins are still in their complexes, its round trip is
+    quicker than with the runs it has". The sentence before already says a stand-in is kept only while it is in the
+    complex.
+  - Add trainworld/sim/src/track/perdir.rs to the plan's production files.
+- **Why not the other two.** Repairing at the edit (`separate`) misses the other edits that change complexes (a
+  building, a link, a deleted or moved station) and load. `resplit_routed` is where all of them already arrive
+  (impact.rs Kept and rederive, load.rs `settle_lines`). A second key in `quicker` (counting invalid stand-ins as if
+  they were reversals) changes what `quicker` means for its other readers (runs.rs:647, wasm/route_search.rs:133). It also only helps on exact ties.
+- **Also fixed:** today an invalid stand-in whose repair is *slower* is kept, because the gate refuses the repair.
+  After this it is replaced: R44 is a rule of the model, and cost only chooses among runs it allows. No test covers that case, and none is added.
+- **Rule rows:** E20 deleted, as planned. R44's text is unchanged; its code column already names `resplit_routed` and
+  `perdir.rs`. Nothing added or reworded, so nothing goes to Anita.
+- **Test:** `t5674_resplit_invariant_across_leg_flips` unchanged. At "two-way", S is still in N's complex, so the gate
+  still keeps S. At "separated", S is outside it, so the gate is skipped and S is dropped. Edit time: one `way_group`
+  per stand-in, only on lines that have stand-ins.
+
 Candidate 4 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "rule removals 1-4
 fine". Written against master fb25b7ccb. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Nothing here was run. This is a removal: no rule is added and nothing new is open to the player.
