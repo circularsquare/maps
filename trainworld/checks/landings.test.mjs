@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
@@ -71,6 +71,37 @@ test('continue stages only resolved conflicts and checks the staged version on r
   git(['add', 'staged']);
   assert.deepEqual(stageResolved(cwd), []);
   assert.equal(git(['ls-files', '-u']), '');
+});
+
+test('rebase merges neighbouring track rules by id and leaves disputed rows and prose unresolved', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rule-conflict-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (args, input) => execFileSync('git', args, { cwd, input, encoding: 'utf8', windowsHide: true }).trim();
+  git(['init', '-q']);
+  const file = 'trainworld/docs/track-rules.md';
+  fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+  const row = (id, rule) => `| ${id} | ${rule} | rule | code | check |\n`;
+  const one = row('R1', 'one'), two = row('R2', 'two');
+  const a = row('R1', 'new one'), b = row('R2', 'new two'), added = row('R3', 'insert');
+  const merge = (left, right, ancestor = '') => {
+    const entries = [one + two, left, right].map((body, i) => {
+      const hash = git(['hash-object', '-w', '--stdin'], body);
+      return `100644 ${hash} ${i + 1}\t${file}\n`;
+    });
+    git(['update-index', '--index-info'], entries.join(''));
+    fs.writeFileSync(path.join(cwd, file),
+      `Clean edit\n<<<<<<< HEAD\n${left}${ancestor}=======\n${right}>>>>>>> branch\n`.replaceAll('\n', '\r\n'));
+    return settleText(cwd, file)?.text.replaceAll('\r\n', '\n');
+  };
+  assert.equal(merge(a + two, one + b), 'Clean edit\n' + a + b);
+  assert.equal(merge(a + two, one + b, '||||||| base\n' + one + two), 'Clean edit\n' + a + b);
+  assert.equal(merge(a + two, one + added + b), 'Clean edit\n' + a + added + b);
+  assert.equal(merge(a + added + two, one + b), 'Clean edit\n' + a + added + b);
+  assert.equal(merge(two, one + b), 'Clean edit\n' + b);
+  assert.equal(merge(a + two, a), 'Clean edit\n' + a);
+  assert.equal(merge(a + two, row('R1', 'other') + two), undefined);
+  assert.equal(merge(a + two, two), undefined);
+  assert.equal(merge('Heading\n' + one, 'Other\n' + one), undefined);
 });
 
 test('growth in rule rows or words prompts a direct alert with both landed counts', (t) => {

@@ -35,7 +35,7 @@
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
 // only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
-// holds the other; any other conflict stops: decide it in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
+// holds the other. Track rules merge by id. For conflicts left over, decide in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
 // remove and finish name the processes that may hold a tree (never kill them) and refuse when this shell's cwd is inside it.
@@ -51,7 +51,7 @@ import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
-import { ruleChanges } from './track-rules.mjs';
+import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
@@ -383,17 +383,17 @@ export function restoreGameJson(dir) {
 // merged 3-way by item id (T-5149): master's order, metadata, deletions and edits win, branch additions (not already on master)
 // are prepended, and untouched items the branch removed (e.g. parkChangelog reverting an earlier WIP commit) are dropped. notes/
 // are rewritten in place (T-4648), so there only a hunk where one side already holds the other is settled, to the fuller side (a
-// note committed on master early, then grown in the tree, T-4760); settle returns null when any hunk needs a person.
+// note committed on master early, then grown in the tree, T-4760); settleText returns null when any hunk needs a person.
 const APPEND_ONLY = /^trainworld\/ARCHIVE\.md$/;
 const SETTLED_IF_HELD = /^trainworld\/notes\//;
 const itemText = (i) => i.edited || i.reworded || i.text;
 const sameItem = (a, b) => (a.text === b.text || itemText(a) === itemText(b)) && (a.task ?? null) === (b.task ?? null);
-const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
+const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n([\s\S]*?))?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
 const MARKERS = /^(?:<<<<<<<|=======|>>>>>>>|\|{7})(?: |$)/m;
 const UNMERGED = /^(AA|UU|DD|AU|UA|DU|UD) /;
 function readStage(dir, stage, rel) {
   try {
-    return execFileSync('git', ['-C', dir, 'show', `:${stage}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['-C', dir, 'show', `:${stage}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
   } catch {
     return null;
   }
@@ -450,20 +450,29 @@ function mergeChangelogJson(baseText, oursText, theirsText) {
   const merged = o.data ? { ...o.data, items } : { release: t.data?.release ?? 'next', line: '', items };
   return { deleted: false, text: `${JSON.stringify(merged, null, 2)}\n`, added: added.length, dropped };
 }
+const stages = (dir, rel) => [1, 2, 3].map(stage => readStage(dir, stage, rel));
 function settleChangelog(dir, rel) {
-  return mergeChangelogJson(readStage(dir, 1, rel), readStage(dir, 2, rel), readStage(dir, 3, rel));
+  return mergeChangelogJson(...stages(dir, rel));
 }
-function settle(text, rel) {
-  let stuck = false;
-  const out = text.replace(CONFLICT, (whole, a, b) => {
+function settleNotes(text, append) {
+  return text.replace(CONFLICT, (whole, a, base, b) => {
     const has = (big, small) => big.replace(/\r/g, '').includes(small.replace(/\r/g, '').trim());
     if (has(b, a)) return b;
     if (has(a, b)) return a;
-    if (APPEND_ONLY.test(rel)) return a + (a.endsWith('\n') || !a ? '' : '\n') + b;
-    stuck = true;
+    if (append) return a + (a.endsWith('\n') || !a ? '' : '\n') + b;
     return whole;
   });
-  return stuck ? null : out;
+}
+export function settleText(dir, rel) {
+  const rules = rel === TRACK_RULES, append = APPEND_ONLY.test(rel);
+  if (!rules && !append && !SETTLED_IF_HELD.test(rel)) return null;
+  const file = path.join(dir, rel);
+  if (!fs.existsSync(file)) return null;
+  const source = fs.readFileSync(file, 'utf8');
+  const text = rules ? mergeRuleRows(source, CONFLICT, stages(dir, rel)) : settleNotes(source, append);
+  const reason = rules ? 'merged track rules by id'
+    : append ? "kept both sides, master's first" : 'kept the side that already holds the other';
+  return text === null || MARKERS.test(text) ? null : { text, reason };
 }
 const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
 const unmergedIn = (dir) => gitRaw(dir, 'status', '--porcelain', '-z', '--no-renames', '-uno').split('\0').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3)]);
@@ -490,7 +499,7 @@ const resolutionHint = (dir) => `resolve the conflicts there, then run \`node tr
 function rebaseOnto(dir, onto = 'master', opts = {}) {
   try { run('git', ['-C', dir, 'rebase', '-q', onto], { env: noEditorEnv() }); } catch (e) { continueRebase(dir, e, opts); }
 }
-// Settles what settle() can in a stopped rebase and goes on, round by round; fails naming what a person must decide.
+// A later commit can conflict again, so settle each round before continuing.
 function continueRebase(dir, last = null, { after = 'land again' } = {}) {
   for (let round = 0; round < 30 && rebasing(dir); round++) {
     const unmerged = unmergedIn(dir);
@@ -518,15 +527,14 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
         }
         continue;
       }
-      const ok = (st === 'AA' || st === 'UU') && (APPEND_ONLY.test(rel) || SETTLED_IF_HELD.test(rel)) && fs.existsSync(file);
-      const out = ok ? settle(fs.readFileSync(file, 'utf8'), rel) : null;
-      if (out === null || MARKERS.test(out)) { stuck.push(rel); continue; }
-      fs.writeFileSync(file, out);
+      const out = (st === 'AA' || st === 'UU') && settleText(dir, rel);
+      if (!out) { stuck.push(rel); continue; }
+      fs.writeFileSync(file, out.text);
       gitLoud(dir, 'add', '--', rel);
-      say(`rebase conflict in ${rel}: ${APPEND_ONLY.test(rel) ? "kept both sides, master's first" : 'kept the side that already holds the other'}`);
+      say(`rebase conflict in ${rel}: ${out.reason}`);
     }
     if (stuck.length) {
-      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Please ${resolutionHint(dir)}${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, changelog/next.json, and notes where one side already holds the other, are settled by the tool`);
+      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Please ${resolutionHint(dir)}${after ? ` and ${after}` : ''} (or \`git rebase --abort\`).`);
     }
     last = null;
     const empty = !git(dir, 'diff', '--cached', '--name-only');
@@ -904,7 +912,7 @@ function commitWipAndFlattenMerges(dir) {
 }
 
 // T-5137: rebases a tree onto master without touching master or landing anything. Restores unedited game json copies,
-// commits dirty trainworld/ work as WIP, flattens any branch merges, and auto-settles safe conflicts (ARCHIVE.md, changelog/next.json, notes/, wiki/read/).
+// commits dirty trainworld/ work as WIP, flattens any branch merges, and auto-settles safe conflicts.
 function rebaseTree(dir, { dry = false } = {}) {
   if (!fs.existsSync(path.join(dir, '.git'))) fail(`no tree ${dir}`);
   { const p = inProgress(dir, 'rebase'); if (p) fail(p); }

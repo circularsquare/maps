@@ -9,15 +9,69 @@ const MAX_WORDS = 30;
 export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const rowId = line => /^\|\s*([RED]\d+)\s*\|/.exec(line)?.[1];
 
 export function parseDoc(text) {
   const rows = [];
   for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith('|')) continue;
+    const id = rowId(line);
+    if (!id) continue;
     const c = cells(line);
-    if (/^[RED]\d+$/.test(c[0]) && c.length === 5) rows.push({ id: c[0], rule: c[1], kind: c[2], code: c[3], check: c[4] });
+    if (c.length === 5) rows.push({ id, rule: c[1], kind: c[2], code: c[3], check: c[4] });
   }
   return rows;
+}
+
+function ruleLines(text) {
+  if (text == null) return null;
+  const rows = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const id = rowId(line);
+    if (!id) continue;
+    if (rows.has(id)) return null;
+    rows.set(id, line);
+  }
+  return rows;
+}
+
+// Git may put only part of a change inside markers. Decide by whole-file id, but
+// replace only marked rows so Git's clean merges of headings and prose survive.
+export function mergeRuleRows(text, conflict, stages) {
+  const [base, ours, theirs] = stages.map(ruleLines);
+  if (!base || !ours || !theirs) return null;
+  const merged = new Map();
+  for (const id of new Set([...ours.keys(), ...theirs.keys()])) {
+    const a = ours.get(id), b = theirs.get(id), old = base.get(id);
+    if (a !== b && a !== old && b !== old) return null;
+    const line = a === old ? b : a;
+    if (line !== undefined) merged.set(id, line);
+  }
+
+  const ids = block => block.split(/\r?\n/).slice(0, -1).map(rowId);
+  const out = text.replace(conflict, (whole, left, ancestor, right) => {
+    const a = ids(left), b = ids(right);
+    if (a.includes(undefined) || b.includes(undefined) || ids(ancestor ?? '').includes(undefined)) return whole;
+    // Shared rows anchor insertions from either side, master first in a tie.
+    const order = [];
+    let j = 0;
+    for (const id of a) {
+      const at = b.indexOf(id);
+      if (at >= 0) {
+        if (at < j) return whole;
+        order.push(...b.slice(j, at));
+        j = at + 1;
+      }
+      order.push(id);
+    }
+    order.push(...b.slice(j));
+    const eol = whole.includes('\r\n') ? '\r\n' : '\n';
+    return order.filter(id => merged.has(id)).map(id => merged.get(id) + eol).join('');
+  });
+  if (out === text) return null;
+  const actual = ruleLines(out);
+  if (actual?.size !== merged.size) return null;
+  for (const [id, line] of merged) if (actual.get(id) !== line) return null;
+  return out;
 }
 
 export function ruleChanges(base, tip, main, { tasks = [], left = [], notes } = {}) {
