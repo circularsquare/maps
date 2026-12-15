@@ -4,6 +4,12 @@ Written 12-15 against master e0bccf1e1 by p6641, after Neon's "redo simpler" on 
 (artifacts/trainworld/review/T-6641-review.md). Paths are under `trainworld/app/src/` unless they start with `docs/`.
 Nothing here was run.
 
+**Settled 12-15 (orchestrator 11, from her ask a-2026-11-24-5 "Old figures while trips calculate: yes"):** while trips
+are calculated after an edit, the achievement rings keep the last calculated figure, not a dash (the plan's dash is
+replaced; about 10 more minutes). Achievements still count only the settled signal. Check gap folded (notes/T-6641-check.md item 5): in the `gameStamp`
+effect, set `pub.settled = null` when the pool has failed (`this.failed`) before `showSettled()`, so a failed pool
+never carries one save's settled figures into another.
+
 ## Simplest model and invariant
 - **The demand client stores one thing: the newest whole final, with the network it is of** (`DemandClientPublish.settled`:
   that network's `svc` and the average day of the solve's own figures). Only the two places that make a whole final write
