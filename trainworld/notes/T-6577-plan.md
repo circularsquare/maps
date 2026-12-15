@@ -11,7 +11,10 @@ surviving keys after, one pre-edit held-neighbour scan. spread.rs splits for the
 it holds (not "legacy"), re-exported from net.rs. only_lost_gone_tracks stays for followed stations (T-6610). In a mixed batch, definite edits keep
 the edited-root exclusion; a conditional held platform candidate is excluded only from its own proximity test, and the
 post-edit pv_roots exclusion removes confirmed held edits (so a held candidate whose platform goes with its track is
-still found as another edit's neighbour; T-6634 adds a test case for it).
+still found as another edit's neighbour; T-6634 adds a test case for it). After its review: Op::JoinSpread is
+handled in StationEdit::before (join-carried stations neither re-spread nor forgiven); on a partial split delete, old
+platform keys read the actual snapped split (the post-edit home piece in the split group), new keys their specified
+part; joins reuse TrackRemap::Join.platform.
 
 **Settled 12-15 mid-build (orchestrator 11), held Construct quote:** the plan's "Quotes still equal charges" holds for
 held Construct too: `construct_quote` prices Construct's neighbour refresh through the existing Construct trial;
