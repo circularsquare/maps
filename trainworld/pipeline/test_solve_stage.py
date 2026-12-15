@@ -41,7 +41,7 @@ class Tree:
             (self.root / d).mkdir(parents=True)
         for i in "abc":
             self.put(i, "live")
-        (self.root / "pipeline/borders.json").write_text(json.dumps({"seamless": []}), encoding="utf-8")
+        (self.root / "pipeline/borders.json").write_text("{}", encoding="utf-8")
         (self.root / "app/src/game/registry.json").write_text(json.dumps({"cities": [{"id": i} for i in "abc"]}), encoding="utf-8")
         (self.root / built_dirs.PAIRS / "old.joint_commutes.json").write_text("old", encoding="utf-8")
         (self.root / built_dirs.RES9 / "a.merged.json").write_text("stamp", encoding="utf-8")
@@ -112,6 +112,25 @@ class Stage(Tree, unittest.TestCase):
         self.assertIsNone(solve_stage.kept(self.root, {**U, "fixed": []}))
         self.put("c", "moved")
         self.assertIsNone(solve_stage.kept(self.root, U))
+
+    def test_changed_net_commuting_invalidates_a_solved_stage(self):
+        net = self.root / "pipeline/net_commuting.json"
+        net.write_text('{"rows":[]}', encoding="utf-8")
+        self.solve_in(solve_stage.make(self.root, U))
+        solve_stage.mark(self.root, "u1", "solved")
+        solve_stage.snapshot(self.root, "u1").write_text("{}", encoding="utf-8")
+        self.assertEqual(solve_stage.kept(self.root, U), "solved")
+        net.write_text('{"rows":[{"workers":120000}]}', encoding="utf-8")
+        self.assertIsNone(solve_stage.kept(self.root, U))
+
+    def test_swapped_stage_requires_the_same_borders(self):
+        self.solve_in(solve_stage.make(self.root, U))
+        solve_stage.swap(self.root, U)
+        borders = self.root / "pipeline/borders.json"
+        borders.write_text('{"commute_reach_default_km":12}', encoding="utf-8")
+        self.assertFalse(solve_stage.done(self.root, U))
+        borders.write_text("{}", encoding="utf-8")
+        self.assertTrue(solve_stage.done(self.root, U))
 
     def test_a_passed_stage_is_kept_while_its_fixed_packs_hold(self):
         t = solve_stage.make(self.root, U)

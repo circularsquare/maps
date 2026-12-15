@@ -274,13 +274,10 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertEqual(borders.national("JP", "KR", b), 0.05)
         self.assertEqual(borders.national("US", "US", b), 1.0)
 
-    def test_commute_reach_and_line_factor(self):
+    def test_commute_reach(self):
         for cc, km in (("jp", 10), ("FR", 16), ("GB", 12), ("IT", 9), ("CH", 10)):
             self.assertEqual(borders.commute_reach(cc), km)
-            self.assertEqual(borders.line_factor(cc), 1.0)
         self.assertEqual(borders.commute_reach("KR"), 10)
-        self.assertEqual(borders.line_factor("KR"), 1.0)
-        self.assertEqual(borders.line_factor("US"), 1.0)
 
     def test_build_uses_pack_country_before_choosing_a_local_curve(self):
         for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10)):

@@ -61,7 +61,7 @@ class GateChunksTests(unittest.TestCase):
         self.packs = self.root / "data/packs"
         self.plan = self.root / "pipeline/world_plan.json"
         self.reg = self.root / "app/src/game/registry.json"
-        (self.root / "pipeline/borders.json").write_text(json.dumps({"seamless": []}), encoding="utf-8")
+        (self.root / "pipeline/borders.json").write_text("{}", encoding="utf-8")
         self.reg.write_text(json.dumps({"cities": []}), encoding="utf-8")
 
     def setup_built_rows(self, n):

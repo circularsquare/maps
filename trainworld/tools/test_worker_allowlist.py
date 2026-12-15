@@ -52,9 +52,9 @@ ALLOWED = [venv(c) for c in [
     "python -m ruff check trainworld/tools",
     "python trainworld/tools/task_tree.py a.svg",   # not --out: agy's git --output backstop refuses it in any command
     "python trainworld/tools/test_tasks.py",
-    "python trainworld/pipeline/test_seams.py",
+    "python trainworld/pipeline/test_solve_stage.py",
     "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
-    "python trainworld/pipeline/seams.py --dry",
+    "python trainworld/pipeline/zone_successors.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
     "python -u trainworld/checks/old/x.py",   # any script under board/ and checks/, any option
     "node trainworld/checks/line-limit.mjs",
@@ -81,7 +81,7 @@ DENIED = [venv(c) for c in [
     "python trainworld/pipeline/world_run.py",
     "python trainworld/pipeline/world_plan.py",
     "python trainworld/pipeline/world_plan.py zones --countries FR",
-    "python trainworld/pipeline/seams.py",
+    "python trainworld/pipeline/zone_successors.py",
     "python trainworld/notes/T-3455/kit/plan_edit.py x.json --go",
     "python trainworld/tools/../pipeline/world_run.py",
     "python trainworld/tools/country/cambodia_census.py",   # curl -o into data/raw
@@ -110,7 +110,7 @@ CLAUDE_DENIED = [
     "python trainworld/tools/Aws/bench.py up",
     "node --test trainworld/checks/Smoke.mjs",
     "python trainworld/tools/agent_cargo.py  warm-seed",
-    "../../venv/Scripts/python.exe -I -m unittest trainworld/pipeline/test_seams.py",
+    "../../venv/Scripts/python.exe -I -m unittest trainworld/pipeline/test_solve_stage.py",
     "git status && python trainworld/tools/Tasks.py list",
     "npm install", "npm run wasm", "npx prettier --write x", "git log --ext-diff", "git diff --output=x",   # the settings
 ]
@@ -156,7 +156,7 @@ class SharedRules(Rooted):
                         "node --test trainworld/tools/foo.test.mjs", "node trainworld/tools/foo.test.mjs",
                         "node trainworld/checks/gates.mjs --change tooling", venv("python -m pytest"),
                         venv("python -I -m unittest trainworld/tools/test_tasks.py"),
-                        venv("python trainworld/pipeline/test_seams.py")):
+                        venv("python trainworld/pipeline/test_solve_stage.py")):
                 self.assertFalse(wl.agy_ok(cmd, **g), cmd)
                 self.assertFalse(wl.claude_ok(cmd, **c, tree="mine"), cmd)
                 self.assertIsNotNone(wl.claude_rules_refusal(cmd, **c, diagnosis=True), cmd)
@@ -283,7 +283,7 @@ class SharedRules(Rooted):
         old += [f"*agent_cargo.py {a}*" for a in wl.AGENT_CARGO_REFUSED]
         cmds = [p.replace("*", fill) for p in old for fill in ("", " a ", "venv/Scripts/")]
         py = wl.VENV_PY
-        cmds += [f"{py} -c 1", "python -c 1", f"{py} trainworld/pipeline/seams.py", f"{py} x.py", f"{py} trainworld/sim/x.py",
+        cmds += [f"{py} -c 1", "python -c 1", f"{py} trainworld/pipeline/zone_successors.py", f"{py} x.py", f"{py} trainworld/sim/x.py",
                  f"{py} trainworld/tools/x.py > out.txt", f"{py} trainworld/tools/x.py >> out.txt", "python.exe trainworld/tools/x.py",
                  "C:/Python312/python.exe trainworld/tools/x.py", "node -e 1", "node -p 1", "node --eval=1", "node.exe trainworld/checks/x.mjs",
                  "env node -e 1", "X=1 node -e 1", "cat x > y", "ls>y", "sort -o y x", "sort -uo y x", "sort --output=y x",

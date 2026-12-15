@@ -391,19 +391,11 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (for solved packs
   this is now 1, written into the header; fixed packs keep their header's). Otherwise every country takes
   1 between its packs (every country has a commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km).
-  A line that runs through **one continuous
-  city** takes less damping or none (T-1192, Anita 2026-10-24, instead of merging the two zones;
-  `borders.json` `seamless`, written by `pipeline/seams.py`, which every join runs first): two packs of one country
-  (excluding US and `domestic_taper_off`) whose line has more than 5 km through one urban centre (GHS-POP 2025 1 km
-  pixels of 1,500+ people on both sides, joined edge to edge or across 1-pixel non-urban gaps such as rivers, 50,000+
-  people) take a factor rising from the line's ordinary one to 1 by the product of a 5-10 km length ramp (keeping
-  10+ km pairs at full length lift) and a 50,000-200,000 smaller-side people ramp (Guangzhou-Foshan 1,
-  Shanghai-Suzhou partway). National lines keep theirs. notes/T-1178.md. A **near-line domestic
+  A **near-line domestic
   commute taper** (`--taper-km L` or `borders.json` `domestic_taper_km`, off at 0 by default until
   fitted; US and `domestic_taper_off` always off) lifts domestic pack-line pairs near the line by
   `base + (1 - base) * exp(-(d_g + d_h) / L)`, where `d_g` and `d_h` are each zone's distance to the
-  other pack's nearest zone; each solved pack records `taper_km` in `gravity.joint` so `seam_record.py`
-  flags packs solved at an older value. T-171 found the
+  other pack's nearest zone. Each solved pack records `taper_km` in `gravity.joint`. T-171 found the
   factor should stay as fitted per pack rather than become one global value; this keeps every
   pack's own fit for the pairs it was fitted on. National borders take a factor per country pair
   (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters

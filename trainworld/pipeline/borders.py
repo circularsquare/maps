@@ -1,5 +1,5 @@
 """Shared Python reader for national border factors (pipeline/borders.json) and long-trip border
-rules (pipeline/longhaul.json). Mirrors sim/src/demand/cross.rs `commute_reach`, `line_factor`, `border` and
+rules (pipeline/longhaul.json). Mirrors sim/src/demand/cross.rs `commute_reach`, `border` and
 sim/src/demand/intercity.rs `pair_floor` / `border_factor` / `closed_borders`.
 """
 import json
@@ -46,13 +46,6 @@ def commute_reach(country, data=None):
         return km
     km = d.get("commute_reach_default_km")
     return km if type(km) in (float, int) and km > 0 else None
-
-
-def line_factor(country, data=None):
-    d = load() if data is None else data
-    if commute_reach(country, d) is not None:
-        return 1.0
-    return d.get("admin1_default", {}).get(country.upper(), d.get("pack_line_default", 1.0))
 
 
 def national(a, b, data=None):

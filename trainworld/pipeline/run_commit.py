@@ -37,9 +37,9 @@ import shared_lock  # noqa: E402
 
 GAME_DIR = "app/src/game"
 GAME_OUTPUTS = tuple(f"{GAME_DIR}/{g}" for g in freeze.GAME)
-PIPELINE_OUTPUTS = ("pipeline/world_plan.json", "pipeline/borders.json", freeze.SHIPPED, fit_board.BOARD.as_posix())
-# T-5897 (S1): one list of every tracked file the pipeline writes (simbin.code_on ignores these).
-OUTPUTS = (*GAME_OUTPUTS, *PIPELINE_OUTPUTS)
+PIPELINE_OUTPUTS = ("pipeline/world_plan.json", freeze.SHIPPED, fit_board.BOARD.as_posix())
+# Frozen jobs read or write these files in the run root instead of their code copy.
+OUTPUTS = (*GAME_OUTPUTS, *PIPELINE_OUTPUTS, "pipeline/borders.json")
 WAIT_S = 30 * 60
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

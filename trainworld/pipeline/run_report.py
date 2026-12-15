@@ -243,8 +243,6 @@ def text(report, rows, jobs):
         lines.append(f"region {rr['n']} ({', '.join(rr['extracts'])}): " + ", ".join(f"{k} {v / 60:.1f} min" for k, v in rr["seconds"].items()))
     if "join_seconds" in report:
         lines.append(f"joint solve and market, once for the batch: {report['join_seconds'] / 60:.1f} min")
-    if report.get("seamless_stale", {}).get("packs"):
-        lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(report['seamless_stale']['packs'])}")
     lines += [f"skipped, unchanged since failure (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
     if report.get("fit_held"):
         lines.append(fit_message(report["fit_held"]))

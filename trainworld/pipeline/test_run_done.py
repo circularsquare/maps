@@ -51,7 +51,7 @@ class RunEnd(unittest.TestCase):
             world_run.run_report.stop([run.batch, "--root", str(run.root)], world_run.REAL)
             return [], [], []
 
-        with run.start(), mock.patch.object(run, "seams", return_value=[]), \
+        with run.start(), \
                 mock.patch.object(run, "groups", return_value=units), \
                 mock.patch.object(run, "live_unit", side_effect=lambda u: u), \
                 mock.patch.object(run, "solve", side_effect=solve) as solved, \
@@ -182,7 +182,7 @@ class RunEnd(unittest.TestCase):
     def test_reseam_ids_not_registered_is_a_problem(self):
         mock.patch.object(self.run, "registry", return_value={"cities": [{"id": "tas"}]}).start()
         self.addCleanup(mock.patch.stopall)
-        self.assertEqual(self.run.reseam_ids(["tas", "zzz"], None), ["tas"])
+        self.assertEqual(self.run.reseam_ids(["tas", "zzz"]), ["tas"])
         self.assertEqual(self.end()[0], 1)
 
     def test_countries_rows_another_run_claims_are_asked(self):

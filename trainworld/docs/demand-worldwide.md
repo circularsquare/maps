@@ -1414,10 +1414,7 @@ notes/T-420.md has the tables.
   until re-solved.
   National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
   Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
-  T-2344). A line through one continuous city (more than 5 km of it with GHS-POP 1 km
-  pixels of 1,500+ people on both sides in one urban centre, bridging 1-pixel non-urban gaps such as rivers,
-  excluding US and `domestic_taper_off`) eases up to 1 by a 5-10 km length ramp times the smaller-side people ramp,
-  50,000 to 200,000 (T-1192, `seamless`, `pipeline/seams.py`, keeping 10+ km pairs at full length lift).
+  T-2344).
   An optional near-line domestic commute taper (`borders.json` `domestic_taper_km`, 0 off by default until fitted;
   US and `domestic_taper_off` off) smoothly eases domestic pack-line pairs near the boundary via
   `base + (1 - base) * exp(-(d_g + d_h) / L)` and records `taper_km` in each solved pack's `gravity.joint`.

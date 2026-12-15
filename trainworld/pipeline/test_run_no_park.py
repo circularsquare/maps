@@ -42,7 +42,7 @@ class RunNoPark(unittest.TestCase):
         self.packs = self.root / "data/packs"
         self.plan = self.root / "pipeline/world_plan.json"
         self.reg = self.root / "app/src/game/registry.json"
-        (self.root / "pipeline/borders.json").write_text(json.dumps({"seamless": []}), encoding="utf-8")
+        (self.root / "pipeline/borders.json").write_text("{}", encoding="utf-8")
 
     def setup_rows(self, specs):
         rows, cities = [], []
@@ -129,8 +129,7 @@ class RunNoPark(unittest.TestCase):
     def test_f1_missing_vite_file_at_join_unregisters_and_reverts_to_built(self):
         r = self.setup_rows([("t9a", "gated")])
         (self.packs / "t9a.market.json").unlink()
-        with mock.patch.object(r, "seams", return_value=[]), \
-                mock.patch.object(r, "step", return_value=(True, 0, [])), \
+        with mock.patch.object(r, "step", return_value=(True, 0, [])), \
                 mock.patch.object(r, "market_step"), \
                 mock.patch.object(r, "unregister") as unreg, contextlib.redirect_stdout(io.StringIO()):
             r.join(["t9a"], self.root / "L")
@@ -157,7 +156,7 @@ class RunNoPark(unittest.TestCase):
     def test_a4_a5_groups_snapshot_register_fail_raise_runfault_no_park(self):
         r = self.setup_rows([("a", "gated"), ("b", "built")])
         with mock.patch.object(r, "step", return_value=(False, 1, "boom")), \
-                mock.patch.object(r, "seams", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
+                contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(world_run.RunFault):
                 r.join(["a"], self.root / "L")
         self.assertEqual(self.statuses()["a"], "gated")

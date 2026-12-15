@@ -9,14 +9,16 @@ is not its manifest id was replaced, added or removed by the solve, and only tho
 writer replaced since is a conflict: nothing goes live). A swap cut short is finished by the next one: a file already
 swapped has the tree's id.
 
-`stage.json` holds the unit (members, fixed), the sha256 of their packs (gate_record.pack_sha) when staged, and how far
-it got: "staged" (linked, snapshot and pre-solve rates taken), "solved" (merge_cells --undo, intercity and the merge
-ran), "passed" (the re-gate passed, swap under way) and "swapped" (the tree gone, `packs` the packs it left). A
+`stage.json` holds the unit (members, fixed) and SHA-256 hashes of its packs (gate_record.pack_sha) and hand inputs.
+Reuse requires matching hand inputs. The states are "staged" (linked, snapshot and pre-solve rates taken),
+"solved" (merge_cells --undo, intercity and the merge ran),
+"passed" (the re-gate passed, swap under way) and "swapped" (the tree gone, `packs` the packs it left). A
 "solved" stage whose live inputs are unchanged and a "passed" one whose fixed packs are (its members may be half
 swapped) are taken up by the next solve of the same unit, so a fault or a kill after a solve costs its re-gate, not the
 solve; one whose swap meets a conflict is dropped and solved afresh. A "swapped" one lets a join's rerun skip the unit
 while its packs are the ones it left (T-5890). A solve starting drops every stage naming one of its members, and a
 join or reseam drops its members' stages when it ends. `root`: the trainworld tree (or a scratch root)."""
+import hashlib
 import json
 import os
 import shutil
@@ -26,7 +28,7 @@ import built_dirs
 import shared_lock
 from gate_record import pack_sha
 
-# the folders whose files a stage links, as {folder: glob}: the ones a solve writes, and the files it reads beside them
+SOLVE_INPUTS = ("borders.json", "border_pairs.json", "net_commuting.json")
 STAGED = {"data/packs": "*", "data/work": "*", built_dirs.RES9: "*", built_dirs.PAIRS: "*",
           "app/src/game": "*.json", "pipeline": "*.json"}
 
@@ -72,39 +74,43 @@ def _shas(packs, u):
     return {i: pack_sha(packs, i) for i in sorted(u["members"]) + sorted(u.get("fixed", []))}
 
 
-def _same_unit(rec, u):
-    return rec is not None and rec.get("job") == u.get("job") and rec.get("members") == sorted(u["members"]) and rec.get("fixed") == sorted(u.get("fixed", []))
+def _inputs(root):
+    hashes = {}
+    for name in SOLVE_INPUTS:
+        try:
+            hashes[name] = hashlib.sha256(shared_lock.read_bytes(Path(root) / "pipeline" / name)).hexdigest()
+        except FileNotFoundError:
+            hashes[name] = None
+    return hashes
 
 
-def _seams_hold(root, packs, u):
-    import seam_record
-    return not seam_record.check(packs, Path(root) / "pipeline/borders.json", ids=u["members"])["stale"]
+def _matches(root, rec, u):
+    return (rec is not None and rec.get("job") == u.get("job") and rec.get("members") == sorted(u["members"])
+            and rec.get("fixed") == sorted(u.get("fixed", [])) and rec.get("inputs") == _inputs(root))
 
 
 def done(root, u):
-    """Whether `u` was swapped in since and its packs are still the ones it left, at borders.json's seamless factors
-    now; a check that cannot read something says no, so the unit is solved."""
+    """Whether the swapped unit still has the packs it left and the hand inputs it read."""
     try:
         rec = record(root, u["name"])
-        return (_same_unit(rec, u) and rec.get("state") == "swapped" and rec.get("packs") == _shas(Path(root) / "data/packs", u)
-                and _seams_hold(root, Path(root) / "data/packs", u))
+        return (_matches(root, rec, u) and rec.get("state") == "swapped"
+                and rec.get("packs") == _shas(Path(root) / "data/packs", u))
     except (OSError, ValueError, KeyError):
         return False
 
 
 def kept(root, u):
-    """The state ("solved" or "passed") of a stage of `u` that a solve takes up, else None: while the live packs it read
-    are unchanged (for a "passed" one, whose swap may have begun, the fixed packs only) and its packs' seamless factors
-    are borders.json's now."""
+    """Reuse a solved or passed stage while its hand inputs and live packs match.
+    Only fixed packs must match after passing because the swap may have begun."""
     try:
         rec, name = record(root, u["name"]), u["name"]
-        if not _same_unit(rec, u) or not (tree(root, name) / "manifest.json").exists():
+        if not _matches(root, rec, u) or not (tree(root, name) / "manifest.json").exists():
             return None
         before, now = rec.get("before") or {}, _shas(Path(root) / "data/packs", u)
         passed = rec.get("state") == "passed"
         read = u.get("fixed", []) if passed else now
         if ((passed or rec.get("state") == "solved" and snapshot(root, name).exists()) and all(before.get(i) == now[i] for i in read)
-                and len(before) == len(now) and _seams_hold(root, tree(root, name) / "data/packs", u)):
+                and len(before) == len(now)):
             return rec["state"]
     except (OSError, ValueError, KeyError):
         pass
@@ -137,7 +143,7 @@ def make(root, u):
                     pass
         shared_lock.write_atomic(t / "manifest.json", json.dumps(_ids(t), separators=(",", ":")))
         _save(root, name, {"name": name, "job": u.get("job"), "members": sorted(u["members"]), "fixed": sorted(u.get("fixed", [])),
-                           "before": _shas(root / "data/packs", u), "state": "staged"})
+                           "before": _shas(root / "data/packs", u), "inputs": _inputs(t), "state": "staged"})
     except BaseException:
         drop(root, [], name=name)
         raise

@@ -44,7 +44,6 @@ import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
 import run_commit as commits  # noqa: E402
 import run_report  # noqa: E402
-import seam_record  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
 import solve_stage  # noqa: E402
@@ -390,7 +389,7 @@ class Run(Rebuild):
         to be gated again; returns them."""
         rows = {r["id"]: r for r in self.rows()}
         moved = gate_record.changed(rows, self.packs, ids)
-        if moved:  # out of the registry too: no join, seams or freeze may take a pack no verdict judged
+        if moved:  # out of the registry too: no join or freeze may take a pack no verdict judged
             with self.held("packs", "unregister stale packs"):
                 self.unregister(moved)
         for i in moved:
@@ -1436,34 +1435,11 @@ class Run(Rebuild):
 
     # ---------------------------------------------------------------- joint gravity and the market
 
-    def seams(self, L, dry=False):
-        """T-2112: seams.py ahead of a solve, so the solve reads the seamless list the registered packs make
-        now (a new pack or a replan moves it). Returns the pairs whose factor moved, or None when the step
-        failed, which only warns: the solve then uses the list as it stands."""
-        ok, _, res = self.step("seams", ["--dry"] if dry else [], f"{L}.seams.log", threads=1)
-        if ok and isinstance(res, dict):
-            return [tuple(p) for p in res["changed"]]
-        msg = f"seamless pairs not rebuilt, the solve used the list as it was (again: world_run.py step seams): {str(res)[-300:]}"
-        self.problem(msg, note=True)
-        print(f"  warning: {msg}", flush=True)
-        return None
-
-    def pair_ids(self, pairs):
-        """The registered packs of these pack pairs, in registry order."""
-        order = [c["id"] for c in self.registry()["cities"]]
-        return sorted({i for p in pairs for i in p} & set(order), key=order.index)
-
-    def reseam_ids(self, want, moved):
-        """T-4692: the packs `join --reseam` solves: --ids, else the packs of a moved pair plus the packs whose
-        last solve read another seamless factor than borders.json's now (seam_record.py). An --ids id not registered is a
-        problem (T-5736), as in pack_gate."""
-        order = [c["id"] for c in self.registry()["cities"]]
-        if want:
-            if set(want) - set(order):
-                self.problem(f"--ids not registered, not solved: {' '.join(i for i in want if i not in order)}")
-            return [i for i in want if i in order]
-        old = seam_record.stale_ids(seam_record.check(self.packs, self.root / "pipeline/borders.json"))
-        return sorted(set(self.pair_ids(moved or [])) | (set(old) & set(order)), key=order.index)
+    def reseam_ids(self, want):
+        registered = {c["id"] for c in self.registry()["cities"]}
+        if set(want) - registered:
+            self.problem(f"--ids not registered, not solved: {' '.join(i for i in want if i not in registered)}")
+        return [i for i in want if i in registered]
 
     def groups(self, ids, log):
         """The solve units holding `ids` (@groups); a failure is a run fault."""
@@ -1515,8 +1491,7 @@ class Run(Rebuild):
 
     def join(self, shipped, L):
         changed = set(shipped)
-        solved, joined = set(), set()
-        moved = self.seams(L) if shipped and not self.stop_asked() else None
+        joined = set()
         if shipped:
             groups = self.groups(shipped, f"{L}.groups.log")
             # T-786: a solve unit is one country's packs of a group, its neighbours within the cut fixed
@@ -1541,23 +1516,14 @@ class Run(Rebuild):
                         held += h2
                         if not p2 and not h2:
                             changed |= set(u2["members"])
-                            solved |= set(u2["members"])
                 elif not parked and not held:
                     # the fixed neighbours too: their commutes into the members come from this solve now
                     changed |= set(g) | set(u.get("fixed", []))
-                    solved |= set(g)
                 drop = set(parked) | set(held)
                 shipped = [i for i in shipped if i not in drop]
                 changed -= drop
         if self.stop_asked():
             return
-        # a pair whose factor moved with neither pack in a unit this join solved keeps its old solve
-        stale = [p for p in (moved or []) if not set(p) & solved]
-        ids_stale = self.pair_ids(stale)
-        if ids_stale:
-            self.problem(f"seamless factors moved for {', '.join('-'.join(p) for p in stale)}, outside this join's solves; "
-                         f"their solves are stale (world_run.py join --reseam --ids {','.join(ids_stale)})", note=True)
-        self.seam_stale()
         order = [c["id"] for c in self.registry()["cities"]]
         ids = sorted((i for i in changed if i in order), key=order.index)  # a unit that parked later took its packs out
         self.publish(ids, shipped, L, joined)
@@ -1591,9 +1557,8 @@ class Run(Rebuild):
                 print(f"  warning: {what} not rebuilt: {str(tail)[-200:]}", flush=True)
 
     def resolve(self, ids, L):
-        """T-2112: every solve unit holding `ids` solved again with no new member (shipped packs whose seamless
-        pair moved), then the market step for the units that held. A unit that fails is not kept and is named in
-        the report's problems; nothing parks or unregisters."""
+        """Solve units holding `ids` again with no new member, then run the market step for units that passed.
+        A failed unit is listed in the report. Nothing parks or unregisters."""
         groups = self.groups(ids, f"{L}.groups.log")
         changed = set()
         for u in groups:
@@ -1608,21 +1573,6 @@ class Run(Rebuild):
         solve_stage.drop(self.root, [i for u in groups for i in u["members"]])  # a reseam never skips a unit
         order = [c["id"] for c in self.registry()["cities"]]
         self.market_step(sorted((i for i in changed if i in order), key=order.index), L)
-
-    def seam_stale(self):
-        """T-4692: every registered pack whose last solve read a seamless factor other than borders.json's now
-        (seam_record.py), named in the output and the report; it is a note, not a problem, since the packs it names
-        are mostly not this join's (`join --reseam --ids a,b` solves them). A failed check only warns."""
-        try:
-            res = seam_record.check(self.packs, self.root / "pipeline/borders.json")
-        except Exception as e:
-            print(f"  warning: seamless factors of the packs not checked: {e}", flush=True)
-            return
-        self.report["seamless_stale"] = {"packs": seam_record.stale_ids(res), "unrecorded": len(res["unrecorded"])}
-        for ln in seam_record.lines(res)[:len(res["stale"])]:
-            print("  " + ln, flush=True)
-        if res["stale"]:
-            print(f"  {len(res['stale'])} packs solved at an old seamless factor (world_run.py join --reseam --ids {','.join(seam_record.stale_ids(res))})", flush=True)
 
     def market_step(self, ids, L):
         """The join's market and trips step for `ids` (registry order). Its limit grows with the registry,
@@ -1706,15 +1656,11 @@ class Run(Rebuild):
         self.end()
 
     def reseam_only(self):
-        """T-2112: `join --reseam`. seams.py, then the solve units holding a registered pack whose seamless
-        factor moved, solved again (--ids a,b names the packs instead of the moved pairs, for a solve that
-        failed or a join that listed stale ones), the market step and the freeze. With --dry the pairs and
-        units are printed and nothing is written, borders.json included."""
-        want = self.o["ids"].split(",") if self.o.get("ids") else None
+        """Solve the units named by --ids again, or list them with --dry."""
+        want = self.o["ids"].split(",") if self.o.get("ids") else []
         if self.o.get("dry"):
             self.logs.mkdir(parents=True, exist_ok=True)
-            moved = self.seams(self.logs / "join", dry=True)
-            ids = self.reseam_ids(want, moved)
+            ids = self.reseam_ids(want)
             ok, _, groups = self.step("@groups", ids, self.logs / "join.groups.log", threads=1) if ids else (True, 0, [])
             print(f"{len(ids)} packs: {' '.join(ids)}")
             for u in groups if isinstance(groups, list) else []:
@@ -1725,23 +1671,16 @@ class Run(Rebuild):
         with self.start():
             t0 = time.time()
             L = self.logs / "join"
-            print(f"batch {self.batch}: the solves for seamless pairs that moved; jobs {self.jobs}; logs {self.logs}", flush=True)
+            print(f"batch {self.batch}: solve named units again; jobs {self.jobs}; logs {self.logs}", flush=True)
             self.sim_vs_head()
             try:
                 self.freeze_sim()
                 self.everyday = self.build_everyday()  # the re-gate's rates program (T-3682); built before the packs lock is held
-                with self.packs_window("seamless solves"):
-                    moved = self.seams(L)
-                    if moved is None:
-                        raise RunFault("seams.py failed, so there is no list to solve against; see the log")
-                    ids = self.reseam_ids(want, moved)
-                    for p in moved:
-                        print(f"  moved: {'-'.join(p)}", flush=True)
+                with self.packs_window("solve named units"):
+                    ids = self.reseam_ids(want)
                     if ids:
                         self.resolve(ids, L)
                         self.freeze()
-                    else:
-                        print("  no seamless factor moved, nothing to solve", flush=True)
             except RunFault as x:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the solves stop: {x}", flush=True)

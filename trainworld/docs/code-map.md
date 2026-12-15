@@ -586,7 +586,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `campus_outlines.py`, `campus_pools.py`, `ca_campuses.csv`, `wikidata_prefill.py`, `light_pass.py`: light-pass university/Wikidata enrichment
 - `overpass.py`, `arcgis.py`, `geofabrik.py`, `osm_features.py`, `osm_units.py`: cached Overpass, ArcGIS, Geofabrik readers
 - `osm_water.py`, `water.py`, `world_water.py`, `zone_water.py`: pack and global water masks
-- `kept.py` supplies input stamps and atomic cache files for zone water, seamless pairs and realm land.
+- `kept.py` supplies input stamps and atomic cache files for zone water and realm land.
 - `terrain_fine.py`, `world_terrain.py`, `zone_terrain.py`: fine terrain intermediate and degree-block terrain classes
 - `places.py`, `place_index.py`: per-zone OSM place lists and sharded world name index
 - `attractions_json.py`, `attractions_osm.py`: world attractions JSON (Wikidata + OSM)
@@ -599,7 +599,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `country_rules.py`, `ground_detour.py`: per-country zoning/`admin_totals.py` tables and mountain-gate detour
 - `world_run.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`plan`, `run`, `join`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
-- `intercity.py`, `cross_everyday.py`, `seams.py`, `seam_record.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings, seamless pairs
+- `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit
 - `census_targets/` stores raw home-to-work counts between registered packs. `write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
 - `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
@@ -627,6 +627,6 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 
 1. Build packs (`build_city.py` or `world_run.py run`).
 2. `zones.py` (register zones + `zone_boxes.py`).
-3. `seams.py`, then `intercity.py --group auto` (joint gravity + `cross_everyday.py`).
+3. `intercity.py --group auto` (joint gravity + `cross_everyday.py`).
 4. `market_zones.py` (market packs + `market-rows.json`), then `market_drives.py build`.
 5. `zones.py --trips`, `routes.py`, `merge_cells.py --all`, then `freeze.py`.

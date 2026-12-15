@@ -101,8 +101,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   each of its queue jobs again (age, row ids still in the plan, no flag
   its mode ignores: `join --reseam` takes `--ids`, never `--countries`, until T-6681 deletes it; queue new work as `build`, `solve` or `rebuild`); (2) a `--dry` of the run or join,
   and check its solve units are the region's only; (3) the country's fit-board "before" measured if it isn't on the
-  board (`fit_board.py measure <cc> --label "..."`); (4) note in the handoff which seamless factors moved since its last
-  solve (the dry prints them) and expect those zones to move.
+  board (`fit_board.py measure <cc> --label "..."`).
   After: the three fit numbers' change, to her before it ships.
 
 ## Cycling

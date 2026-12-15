@@ -35,8 +35,7 @@ Only units containing a selected member solve. A parked or failed place blocks
 its unit even after unregistration. Without its boundary, the run holds its
 whole solve region or country. Fixed neighbours can receive new market packs.
 Retry the same job to reuse passed units after a failure, including a market
-failure. A different job cannot reuse the stage. Named runs skip seams and
-settle fit only for their countries. Freeze still checks publication worldwide.
+failure. A different job cannot reuse the stage. Named runs settle fit only for their countries. Freeze still checks publication worldwide.
 
 **Rules for any data run** (moved here from trainworld/CLAUDE.md, 2026-11-11):
 - Start it detached (a `.cmd` or `start` that outlives the session, log to a file) and write its batch id,
@@ -89,7 +88,7 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status             rows by status, locks held
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join               the joint solve for gated rows
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --market-only the market and trips step of a failed join, again
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam      the solves again where a seamless factor moved
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam --ids a,b   solve the units holding these packs again
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
 A parked or failed row is skipped while nothing changed since it failed (code or its plan row), unless `--retry-unchanged "<why>"` (T-5719).
@@ -388,37 +387,17 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   swapped in, and the tree goes. A fault, a FAIL or a kill before the swap changes nothing live. If another writer
   changed one of those live files since, nothing goes live and the stage is dropped: a fresh solve's run faults and
   the next run solves again, a kept stage's is solved again at once. A swap cut short (its stage left "passed") is
-  finished by the next run while the unit's fixed packs are unchanged; otherwise it is solved again.
-- **A unit solved before a fault is kept** (T-5890, T-5933): the stage's `stage.json` holds the unit's members, fixed
-  packs and their packs' sha256, and how far it got. A stage left solved (a re-gate crash or a kill after the solve) is
-  re-gated by the next solve of the unit while those live packs are unchanged and its seamless factors are
-  `borders.json`'s now, not solved again; a swapped one makes a later join skip the unit while its packs are the ones it
-  left and none of its members `seam_record` finds stale (it still counts in the market step). Any solve starting drops
+  finished by the next run if the fixed packs and hand inputs still match. Otherwise the unit is solved again.
+- **A unit solved before a fault is kept** (T-5890, T-5933). The stage records its members, fixed packs, progress and
+  SHA-256 hashes of the packs and three hand inputs (`borders.json`, `border_pairs.json`, `net_commuting.json`).
+  Reuse requires unchanged hand inputs. A retry re-gates a solved stage if its live packs still match. Once the
+  stage passes, only fixed packs must match because the swap may have started. A later join skips a swapped unit
+  while its packs match what it left and includes it in the market step. Any solve starting drops
   the stages naming its members, and a join or `--reseam` (which never skips) drops its members' stages when it ends. The solve's code isn't recorded,
   so a fix landed between a fault and the rerun keeps the units solved before it; deleting `data/built/solve/` solves them all.
 - **A join costs its groups** (T-2702): a join solves each affected unit in full,
   so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
-- **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
-  through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
-  It keeps each boundary's urban pixels in `data/work/shape_cache/seam_pixels.pkl` before resolving overlaps in
-  registry order (T-6502, estimated one minute with few changes, about nine from scratch). Population sources,
-  census rules or code changes invalidate all zones. Headers and border rules are read every time.
-  Delete `data/work/shape_cache` to rebuild both pixels and realm land. Neither step updates its cache under `--dry`.
-  With `commute_reach_default_km` set, every domestic pair takes factor 1 even partway up the ramp.
-  The list records only seamless pairs, so a reach change alone requires explicitly selecting the affected units.
-  A pair whose factor moved with neither pack in a unit the join solved is named in the report's notes: its
-  packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
-  of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
-  or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
-  not kept and is named in the problems; nothing parks. `borders.json` is written before the solves, so a second
-  `--reseam` finds nothing moved: retry with `--ids`. Cost: every unit it touches solves whole, as in "A join
-  costs its groups", so batch it with a country's rebuild.
-- **Seamless factors a pack was solved at** (T-4692): `joint_gravity` writes the seamless factors it read into each solved
-  pack's header (`gravity.joint.seamless`, by the other pack's id; `gravity.joint.packs` is what it loaded). A join ends
-  by naming every registered pack whose record differs from `borders.json` now (the output and the report's
-  `seamless_stale`; a note, not a problem), and `python pipeline/seam_record.py` prints them with the `--ids` list for
-  `join --reseam`. A pack solved before this has no record and is listed as unrecorded, not stale.
 - **The market step again** (T-2777): a join whose market step failed leaves the solves done and the packs shipped.
   `join --market-only` redoes just that step and the routed drives after it, with the id list of the failed join's own `register ... --market
   --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,
@@ -448,7 +427,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `pack_fit` is false unless `--force`.
   A run, join, market step or reseam freezes first, then syncs; at report end (`write_report`), and at the end of a
   clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen`), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
-  `pipeline/world_plan.json`, `pipeline/borders.json`, `pipeline/zones_shipped.json`, `tools/fitboard/fit.json`) from working copies and runs
+  `pipeline/world_plan.json`, `pipeline/zones_shipped.json`, `tools/fitboard/fit.json`) from working copies and runs
   `sync` (which does nothing if no new passing freeze exists). A run that stops, faults, parks out, skips its freeze, or
   runs `--no-join` or `--build-only` commits only pipeline files, never game json; the working tree keeps its live game
   json as scratch for the next run. A merge window or skipped freeze records a report note. Landings (`agent-tree.mjs`)
@@ -624,7 +603,6 @@ the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass
 step failed stays res-9 in data/packs and the run stops after that step, listing them (`failed.txt`):
 `--from through --ids <failed.txt>`, then `--from cross`. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
-`seams.py` is not run by it: its seamless list feeds only the joint gravity, and the pass solves nothing (a join runs it, T-2112).
 
 ### Status, stopping and faults
 
@@ -680,7 +658,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   that did not do its part (the market step, routed drives, the corridor file, the commit, the freeze, a solve again
   not kept, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
   leave the asked work undone is a note (`note:` lines: a sim copy unlike HEAD, a junction made again, country inputs
-  not fetched, `seams.py` failing in a join, seamless pairs outside its solves, and a freeze carrying zones being rebuilt,
+  not fetched, and a freeze carrying zones being rebuilt,
   parked or planned: "frozen, carried N (oldest D days)"; a row of the run's own left unshipped is caught as a row
   asked for). `checks/pack_gate.py <ids>`
   likewise exits 1 when a pack parks.

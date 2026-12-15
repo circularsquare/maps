@@ -80,12 +80,11 @@ class NamedRuns(unittest.TestCase):
             unit = dict(name="a", members=["a"], job="j1")
             stage.make(root, unit)
             stage.swap(root, unit)
-            with mock.patch.object(stage, "_seams_hold", return_value=True):
-                self.assertFalse(stage.done(root, dict(unit, job="j2")))
-                stage.drop(root, ["a"], job="j2")
-                self.assertTrue(stage.done(root, unit))
-                stage.drop(root, ["a"], job="j1")
-                self.assertFalse(stage.done(root, unit))
+            self.assertFalse(stage.done(root, dict(unit, job="j2")))
+            stage.drop(root, ["a"], job="j2")
+            self.assertTrue(stage.done(root, unit))
+            stage.drop(root, ["a"], job="j1")
+            self.assertFalse(stage.done(root, unit))
 
     def test_parked_pack_blocks_its_unit_even_after_unregister(self):
         run = world_run.Run({"kind": "rebuild"})
