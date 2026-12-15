@@ -43,7 +43,6 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --build-only     download, read and build only: rows stay "built", for a later run
                               to gate (once a rented machine's wave, T-1065)
              --keep-downloads keep the run's .osm.pbf and OSM caches
-             --merged-solve   a joint solve takes a member with no res-9 copy on its merged pack (T-6177 trial)
              --coarse T       4 km blocks where every 2 km zone makes under T trip ends a weekday
                               (T-852, coarse_zones.py, a step before routes); off by default
              --root DIR       a scratch tree instead of this one (below)
@@ -1907,8 +1906,8 @@ class Run(Rebuild):
         import intercity
         # the re-gate's baseline: the packs just before this solve, and the rates (a member already outside them is not its doing, T-3682)
         rates = [("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])] if self.everyday else []
-        # members solved at res-9 (undone, then merged again); --merged-solve (T-6177) solves one with no res-9 copy on its merged pack
-        back = [i for i in g if not self.o.get("merged_solve") or (solve_stage.tree(self.root, name) / built_dirs.RES9 / f"{i}.json").exists()]
+        res9 = solve_stage.tree(self.root, name) / built_dirs.RES9
+        back = [i for i in g if (res9 / f"{i}.json").exists()]
         steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", back + ["--undo"]),
                  ("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
                  ("merge_cells", "merge_cells", back)]
@@ -2025,7 +2024,7 @@ def parse(argv):
     o = {}
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
              "--build-only": "build_only", "--market-only": "market_only",
-             "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run", "--merged-solve": "merged_solve"}
+             "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
               "--origins": "origins", "--retry-unchanged": "retry_unchanged", "--batch": "batch"}

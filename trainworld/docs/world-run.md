@@ -294,12 +294,12 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   the runner brings members to their country's work-from-home share (T-6307: `work_from_home.py`, one step per member
   that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
   since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the
-  pack's stored share), so the solve that follows is the old one x (1 - share) inside a country) (members back
-  to res-9; with `--merged-solve`, a trial switch off by default (T-6177), a member with no res-9 copy is solved on its
-  merged pack and not merged again; `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
+  pack's stored share), so the solve that follows is the old one x (1 - share) inside a country).
+  After the snapshot, the runner restores members with a res-9 copy to res-9 and merges them again after the solve.
+  Members without a copy take part on their merged packs.
+  The solve uses `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
-  under `SETTLED`, merged again) and gated
-  again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
+  under `SETTLED`. The second gate checks only what the solve writes (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
   included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve (computed once for the gate: any change ends the gate with no verdict, a run fault), and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The

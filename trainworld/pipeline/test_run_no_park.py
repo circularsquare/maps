@@ -15,6 +15,7 @@ for d in (HERE, HERE.parent / "tools", HERE.parent / "checks"):
     if str(d) not in sys.path:
         sys.path.insert(0, str(d))
 
+import built_dirs  # noqa: E402
 import merge_cells  # noqa: E402
 import pack_gate  # noqa: E402
 import testroot  # noqa: E402
@@ -65,6 +66,10 @@ class RunNoPark(unittest.TestCase):
 
     def test_a1_merge_cells_fail_in_solve_faults_and_leaves_all_three_gated(self):
         r = self.setup_rows([("a", "gated"), ("b", "gated"), ("c", "gated")])
+        res9 = built_dirs.res9(self.root)
+        res9.mkdir(parents=True)
+        for cid in "abc":
+            make_pack(res9, cid)
 
         def fake_step(name, args, log, **kw):
             if name == "merge_cells" and "--undo" not in args:

@@ -137,6 +137,7 @@ class StagedSolve(Tree, unittest.TestCase):
 
     def setUp(self):
         super().setUp()
+        (self.root / built_dirs.RES9 / "a.json").write_text("{}", encoding="utf-8")
         plan = [{"id": i, "status": "gated", "units": {"u": [1]}, "run": {"gate_sha": pack_sha(self.root / "data/packs", i)}} for i in "ab"]
         (self.root / "pipeline/world_plan.json").write_text(json.dumps({"metros": plan}), encoding="utf-8")
         self.r = world_run.Run({"jobs": 1, "root": str(self.root)})
@@ -152,6 +153,7 @@ class StagedSolve(Tree, unittest.TestCase):
             if name == "pack_gate" and args[0] == "snapshot":
                 Path(args[1]).write_text("{}", encoding="utf-8")
             if name == "intercity":
+                self.assertEqual(args[args.index("--solve") + 1].split(","), U["members"])
                 self.solve_in(t)
             if name == "pack_gate" and "--joint" in args and not crash:
                 gd = Path(args[args.index("--out") + 1])
@@ -188,13 +190,9 @@ class StagedSolve(Tree, unittest.TestCase):
         self.assertEqual(self.ran, ["--joint", "snapshot", "merge_cells", "intercity", "merge_cells", "--joint"])
         self.assertEqual(self.live("data/packs/a.bin"), "solved")
 
-    def test_merged_solve_undoes_only_members_with_a_res9_copy(self):
-        """T-6177: with --merged-solve, a member with no res-9 copy is solved on its merged pack (not undone or merged
-        again); with none left, no merge_cells step runs."""
+    def test_only_members_with_a_res9_copy_are_undone_and_merged_again(self):
         merges = []
         fake = self.step(crash=False)
-        self.r.o["merged_solve"] = True
-        (self.root / built_dirs.RES9 / "a.json").write_text("{}", encoding="utf-8")
         with mock.patch.object(self.r, "step", side_effect=lambda n, a, *x, **k: (merges.append(a) if n == "merge_cells" else None) or fake(n, a, *x, **k)), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
@@ -209,8 +207,6 @@ class StagedSolve(Tree, unittest.TestCase):
     def test_members_off_their_share_are_put_there_first(self):
         """T-6307: a res-9 member goes through merge_cells, one with no res-9 copy is scaled where it is, both before the
         snapshot; a member at its share has no step."""
-        (self.root / built_dirs.RES9 / "a.json").write_text("{}", encoding="utf-8")
-        self.r.o["merged_solve"] = True
         self.off = ["a", "b"]
         calls = []
         fake = self.step(crash=False)
