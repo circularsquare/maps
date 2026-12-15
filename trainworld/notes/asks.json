@@ -1,26 +1,10 @@
 [
   {
-    "id": "a-2026-12-14-77",
-    "title": "rule: R3 by edit, rework's done test",
-    "text": "Two changes so the track rework can't be closed early again (artifacts/trainworld/review/track-rework-history-2026-12-14.md). (1) docs/track-rules.md R3 now: 'Nothing moves a placed rail except the move tool, deleting it, or its own station spreading its tracks for platforms; nor does adding or deleting a track beside it.' Proposed: 'A placed rail moves only in an edit of that rail (move, reshape, delete) or an edit of its own station (place, change platforms, lengthen, delete, Construct). Placing or deleting a station right beside it may shorten or restore its closing curve in that same edit. No other edit moves it.' (2) The rework's close checks run the add-a-track and passing-track tables with the moved-rail check and need zero moved rails outside those edits; the track-simplify line stays open until they do. OK?",
-    "since": "2026-12-14",
-    "by": "trainworld orchestrator 21",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-78",
-    "title": "rules: goals don't shrink; done means a test",
-    "text": "Two rules, after the track history (her 22:25 'yes ... write up these points'). (1) In trainworld/CLAUDE.md under Tasks: 'Her goal doesn't shrink without her. Each line in LINES.md keeps her goal in her words. When a plan, a split or a left task would make a Goal narrower than her words, the orchestrator asks her first, quoting both. The line stays open until her goal is true, whatever its tasks say.' (2) In docs/orchestrator/landing.md under the close check: 'Done means a test passes. A task that carries out a rule of hers names one command in its plan whose pass means the rule holds (a table, a check, a test on her save). The close check runs it and refuses without a pass; reading the diff against the Goal is not enough.' To make them hold without anyone remembering: tasks.py keeps each line's goal and done command and refuses to close the line until that command has passed, and close_check.py runs the plan's done command. Filed as a tooling task once you OK the wording. OK as worded?",
-    "since": "2026-12-14",
-    "by": "trainworld orchestrator 21",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-14-80",
-    "title": "in goal 5, should the place's own limits",
-    "text": "Ask Anita: in goal 5, should the place's own limits (curve too tight, too steep, ground track over water, no money) still refuse? I'd keep them and add them to the goal's wording. (from r-3d3e6e1f T-6551, report)",
-    "since": "2026-12-14",
-    "by": "t6551",
+    "id": "a-2026-12-15-13",
+    "title": "ack: old saves now load their station track exactly as saved (T-6518 re-scoped)",
+    "text": "T-6518's way of converting old saves on load (carry each station's curve onto the track) failed three times on your held saves (23 gaps, two stations moving ~3 m). Simpler, and the end state of the rework you approved 12-14: an old save loads every ramp and station curve exactly as saved, no re-solve. What you'd see: old saves open with no track moved; track past a station keeps its old short ramp; the refusal 'Too close to a station for its tracks to come back together.' goes. Until T-6576 lands, editing such a station in an old save can leave a step at that joint, so T-6576 lands before the next publish. Building it now. One choice I made: in saves from before the track-ends update, a kink left where a station was deleted beside track laid past it stays as saved (loading used to straighten it). Say if you want it straightened.",
+    "since": "2026-12-15",
+    "by": "orchestrator 4",
     "role": "main"
   }
 ]

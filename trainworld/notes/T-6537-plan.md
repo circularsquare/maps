@@ -2,6 +2,7 @@
 
 **Build landing 1 with the fixes in the "gaps" list of notes/T-6537-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins.**
 **Settled 12-14 (orchestrator 12):** the numbers per line in `lines_info` get one named constant in Rust that the binaries and tests read, in place of the hard-coded 22s. Landing 2 (the router pricing a carry-on end) is not built: Anita settled on 12-02 (T-5233) that trains turn back where they can. Riders stay on through an end where the train carries on (Anita 12-14: "yep they should definitely be able to stay on past the station"): the boarding code and the trip search both read `carries_on`. The builder first finds where each decides this (the plan did not check the trip search); if it adds over about 40 minutes, stop and report so it becomes its own landing. Starts after T-6462 and T-6201 land.
+**Settled 12-15 (orchestrator 8):** the builder found riders staying on is 60-90 min (demandPack.ts splits asymmetric runs and clears both wrap connections; kernel/search.rs and boarding.rs each decide it; findings in notes/T-6537.md), so it is its own task, T-6632 {after:T-6537}. Landing 1 builds without it: riders still disembark at an end where the train carries on, as today. Everything else in Landing 1 is unchanged.
 
 Against master 575a7abd6 (12-14). Read only: nothing was built or run, and figures marked "worked out" are arithmetic on line62-diag.md's numbers.
 Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.

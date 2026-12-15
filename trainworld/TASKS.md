@@ -66,6 +66,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
+- T-6629 [P2] {L:world-tooling} A run whose row parks leaves that row's group unsolved
+  - Context: Run.join, after a parked row (world_run.py near line 824), still solves every group the batch touched, so a group is frozen without the parked zone. Twice on 12-15: Jakarta, then Kepulauan Sangihe and Maluku Tenggara. World data stopped the run by hand at its groups step each time (scratch/orchestrator/world-tools/stop_at_groups.ps1), else those zones would miss the game json sync.
+  - Goal: A parked row's group is left unsolved; the run says so and ends like a fault with nothing frozen. Other groups still solve.
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -181,7 +184,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6559 [P2] {L:edit-speed} {goal:P1} {after:T-6522} Blueprint track clicks do no train work
+- T-6559 [P2] {L:edit-speed} {goal:P1} Blueprint track clicks do no train work
   - Context: Landing 4 of 12 (Neon, about 110 min), the biggest relief. Drawing blueprint track in open ground, across built track or on from a built end takes 350-400 ms on her North America save, nearly all of it train work that nothing needs.
   - Goal: A blueprint click in open ground, across built track or from a built end does no train work
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, sections 2 and 4
@@ -213,9 +216,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6623 [P2] {L:edit-speed} edit_bench times only edits a player can make
-  - Context: Diagnosis notes/T-6623.md: the bench's stop reorder swaps two stops of a normal line, which players can't do since 12-13 (ff5c5ffdc); since T-5684 the game keeps and routes that swap, so the step went 170 -> 1,000+ ms with no player regression. One way on's 943 ms is one first sample. About 20 min plus a bench builder.
-  - Goal: The reorder step times undo after a stop click (or the exact-mode drag), and three NYC runs on master say whether one way on really slowed
+- T-6623 [P2] {L:edit-speed} Three NYC runs say whether one way on slowed
+  - Context: Bench fixed (reorder and undo now time undo after a stop click). Left: three NYC edit_bench --only pieces runs on master to say whether one way on really slowed (12-15's 943 ms was one first sample).
+  - Goal: Three NYC edit_bench runs on master say whether one way on slowed; a 2x slowdown gets a diagnosis
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -729,6 +732,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6310 [P1] {L:releases} The beta shows its changelog on the landing page
   - Context: Make the v0.5 beta entry from changelog/next.json after her board read (recipe in notes/T-6310.md), marked channel beta
   - Goal: A beta player sees the 0.5 changelog on the landing page, and it stays up for the whole beta
+- T-6631 [P1] {L:releases} 0.5.0.3 text translated into every language (taking, 2026-12-15, agent rel0503)
+  - Context: Publish step for beta 0.5.0.3, on the release branch (tree rel0503): the 12 updates.v0503 changelog keys, 6 new interface keys and the stale trackInspector.addPointTip, in all 15 languages. As T-6539 did for 0.5.0.2. Neon, about 30 min.
+  - Goal: node trainworld/checks/i18n.mjs --stale lists nothing missing or stale on the release branch
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -861,15 +867,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built (taking, 2026-12-15, agent tb6522b)
-  - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
-  - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
-  - Other: notes/T-6362-plan.md, 'The lie'
 - T-6534 [P2] {L:track-rework} {goal:T4} Ramps can start while a station's tracks are still spread
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
-- T-6537 [P2] {L:track-rework} {after:T-6522} A line that loops without reversing has no turnaround waits
+- T-6537 [P2] {L:track-rework} A line that loops without reversing has no turnaround waits (taking, 2026-12-15, agent t6537)
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
@@ -898,6 +900,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6628 [P2] {L:track-rework} {goal:T1} An old save's crossing repair moves a rail 7.9 m
   - Context: Found by T-6518's held-save test: loading Helsinki day 105 (level 83), drop_cross_pairs (the old-join repair for saves below level 94) moves piece 531 key 0 by 7.94 m after every ramp and push loaded exactly as saved. Details in notes/T-6518.md.
   - Goal: Helsinki day 105 loads with piece 531 where the save drew it, and the repair moves no other rail in the held saves
+- T-6630 [P1] {L:track-rework} No Tracks the station covers hover on the station bar
+  - Context: Her 12-15 on 0.5.0.3's strings: 'i dont want tracks the station covers, i dont understand why we added that, no one asked for that'. It is the hover and screen reader name of the track count under Outer (toolBar.outerTracksTip and outerTracksLabel, T-4758). Fine in 0.5.0.3, out of later releases.
+  - Goal: The track count under Outer has no hover, and its screen reader name is plain, as in 0.5.0.2
+- T-6632 [P2] {L:track-rework} {after:T-6537} Riders stay on where a looping train carries on
+  - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
+  - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1037,6 +1045,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
+- T-6633 [P2] {L:checks} Bench-only builders count as no run and claim no files (taking, 2026-12-15, agent t6633)
+  - Context: Her 12-15 yes ('builders that only run speed tests yes can make those changes') to a-2026-12-15-11: a builder that only runs benches, changing no code, hit the retry limit and the file-overlap check on T-6557 and needed --diagnosis and a nominal claim on one edit_bench.mjs function. About 30 min.
+  - Goal: tasks.py launch takes a bench-only flag: such a run counts as no run, needs no --files, and never meets the overlap check
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
