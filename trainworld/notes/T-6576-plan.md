@@ -4,6 +4,13 @@ Read-only plan, 12-15, on master 5d228e1cd as it will be after T-6518 (notes/T-6
 Paths under `trainworld/sim/src/track/` unless they start with `trainworld/` or `app/`. Rework: artifacts/trainworld/
 scratch/orchestrator/simplify-track/rework-plan.md sections 1, 3 (A), 5. Nothing was run. **Two landings, Astra.**
 
+**Settled 12-15 mid-build (orchestrator 8, after d6576's diagnosis review/T-6576-diagnosis.md):**
+1. Ramp blend (`ramp_lens`, `end_eases`): a piece between two wider ends blends their widths only where the end ramps overlap; otherwise its middle returns to its own pitch (t5399's 400 m connector). No bulge wider than either end (t5399's 140 m case expects spread_w).
+2. Clearance siblings (`spread_siblings`, R87): an arm that meets the pushed track at the fork's own joint is a sibling, not a neighbour, for clearance; diamonds unchanged (t6121).
+3. Closing a spread (`seam_choice`): only a real loose end may close a spread; a Loose stop at a joint where track carries on stays open and keeps its push to that joint (t6414 holds-to-the-parting).
+4. Expected results changed as following from this plan's rule (no edit copies a push onto new track): t6183, t6414 parting-right and the after-station halves, three t6433 tests, t6417, t5230 (PlatformRoom {meets: Shift} until T-6578), t5796 (drift under 1 mm after delete and undo). Test slips: t6414 a-double lengthens 220 m, t6070 case 7 drops its recompute precondition.
+5. Track rules stay no longer than on master (goal T8): each rule above replaces wording, and the deleted push copying and StationCurve refusal take their rows with them.
+
 ## Model and invariant
 **New track stores its whole shift in its own records: a stroke aims at the drawn rail (`Rail::off_at`) and its ends
 are eased in the drawn frame only. A station's push never lies on track that holds its own shift: the station's solve
