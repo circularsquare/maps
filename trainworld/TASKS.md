@@ -797,9 +797,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
   - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
-- T-6604 [P1] {L:track-simplify} {goal:T3} Check what T-6551's conversion changes in old saves (taking, 2026-12-15, agent t6604)
-  - Context: After T-6551 all 1,871 running lines survive on the 41 held saves, but 316 lines take another path, fake diagonal links fall 261 to 16, nine saves lose some rail ids and some cuts and crossovers differ (scratch/t6551/after-t6551.json, paths.txt). Each change should be a removed fake link, not a new fault. About 40 min.
-  - Goal: Every path change T-6551 makes to an old save is explained by a removed fake link, or fixed
 - T-6612 [P2] {L:track-simplify} {goal:T2} Adding a track beside a single keeps every other join
   - Context: Add a track beside a single that ends at a double takes away the old track's join to the double's other track, so lines there can stop or reroute. Her rule: adding a track changes no other track's joins. Same on master.
   - Goal: Adding a track changes no other track's joins, and lines through that joint keep running.
@@ -815,6 +812,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6617 [P1] {L:track-simplify} Restore Polska passing tracks during old-save conversion
   - Context: Found by T-6604: between 95c17db60 and T-6551, the Polska day 15922 save loses 1,242.7 m of passing track at 14 stations on load. T-6604 keeps every crossover and every line runs; these passing tracks are still missing. Old-save conversion, lay_old_loops.
   - Goal: An old save loads with the passing tracks it had at all 14 stations, its joins valid and its lines running
+  - Other: notes/T-6604.md
+- T-6618 [P2] {L:track-simplify} {goal:T3} Old saves load without fake diagonal joins
+  - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
+  - Goal: No held save loads with a join that has no visible track under it, and every line still runs
   - Other: notes/T-6604.md
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
