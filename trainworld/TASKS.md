@@ -1044,12 +1044,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
-- T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests (taking, 2026-12-15, agent t6649)
-  - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra and Opus builds, Opus diagnoses Neon; never Astra. About 60 min.
-  - Goal: A diagnosis reports a proven cause and leaves the worker's code exactly as it found it
-- T-6663 [P2] {L:checks} Landing flags when the track rules gain a rule (taking, 2026-12-15, agent t6663)
-  - Context: Goal Track 8 now counts rules, not words (her 12-15: 'the goal is to reduce the number of rules'). T-6658's landing notice compares word counts of docs/track-rules.md; it should compare the number of rule rows (and keep words beside it). No refusal. About 15 min, Astra.
-  - Goal: Every landing that adds a rule row to docs/track-rules.md says so with both counts
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

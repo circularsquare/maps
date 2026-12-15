@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests (2026-12-15): diagnosis runs prove a cause with prints and three named reruns; Neon permission review fixes 1-4 done. Close check (Neon): done.
+- T-6663 [P2] {L:checks} Landing flags when the track rules gain a rule (2026-12-15): landing notice counts rule rows (track-rules.mjs parseDoc) beside words. Close check (Neon): done.
 - T-6662 [P3] {L:track-drawing} Track near the poles and across the 180th meridian (2026-12-15): closed without code: Duplicate of T-4248 (her 12-15: 'already filed'); the pole limit added to T-4248's context.
 - T-6659 [P2] {L:track-rework} {goal:T9} Platform length can never leave its range (2026-12-15): closed without code: Her 12-15: keep the platform length check, not worth a task; the refusal goes on goal Track 9's list instead.
 - T-6658 [P2] {L:checks} Landing flags when the track rules get longer (2026-12-15): landing prints both word counts when docs/track-rules.md grows; landing.md says to tell her in that message. Close check (Neon): done.
