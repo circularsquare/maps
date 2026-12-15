@@ -757,7 +757,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Add passing tracks still bends them to fit around a junction near the station. Her 12-14: they no longer bend, and where a real branch or crossover leaves no room the button may be refused; players can lay their own. Replaces T-6570.
   - Goal: Passing tracks part from the line with the same shape at every station, across plain joints. The line never moves, and a branch or crossover in the way refuses.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task D. Check at landing that these are gone too: the line's own track squeezed to about 33 km/h beside platforms on both sides with a joint within 30-37 m (claude-reviews/t6570-code.md finding 5, t6570-code2.md finding 4); two bends under the least radius on a 30 m piece a platform runs onto (t6571-code.md finding 4)
-- T-6580 [P2] {L:track-simplify} {goal:T1,T2} A single joined onto one track keeps its shape
+- T-6580 [P2] {L:track-simplify} {goal:T1,T2} {after:T-6578} A single joined onto one track keeps its shape
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
