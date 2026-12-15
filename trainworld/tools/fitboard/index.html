@@ -168,7 +168,7 @@ function escapeText(value) {
 
 function change({model, prev}) {
   if (model == null) return '—';
-  if (prev == null) return 'No earlier figure';
+  if (prev == null) return 'no figure';
   if (!prev) return model ? 'From zero' : '0%';
   const pct = Math.round(100 * (model - prev) / prev);
   return (pct > 0 ? '+' : '') + pct + '%';
