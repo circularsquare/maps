@@ -1375,7 +1375,7 @@
   "lineInspector.behindLine": "{vehicle, select, tram {Behind {line} trams} other {Behind {line} trains}}",
   "lineInspector.behindSlower": "{vehicle, select, tram {Behind slower trams} other {Behind slower trains}}",
   "lineInspector.bothWays": "Both ways",
-  "routeFault.between": "No route near {from} and {to}",
+  "routeFault.near": "No route near {station}",
   "routeFault.disconnected": "These tracks don't connect",
   "routeFault.missing": "No track here for {distance}",
   "lineInspector.broken": "Track this line ran on is gone",

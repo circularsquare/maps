@@ -5,7 +5,8 @@ import { STATIONS_ZOOM } from "../map/stationGeometry";
 import { locatePoints } from "../ui/locate";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { display, lineDraft, selection, stopEditing, tool, troubleOpen } from "./ui";
-import { stopLabel, world } from "./world";
+import { greatCircleM } from "./frame";
+import { stationsByNum, stopLabel, world } from "./world";
 import type { WorldView } from "./types";
 
 type Point = { lng: number; lat: number };
@@ -40,7 +41,13 @@ export function showFault(f: RouteFault) {
 }
 
 export function faultText(w: WorldView, f: RouteFault) {
-  return t("routeFault.between", { from: stopLabel(w, String(f.from)), to: stopLabel(w, String(f.to)) });
+  const stations = stationsByNum(w);
+  function distance(id: number, end: Point) {
+    const stop = stations.get(id);
+    return stop ? greatCircleM(stop.lng, stop.lat, end.lng, end.lat) : Infinity;
+  }
+  const nearest = distance(f.from, f.ends[0]) <= distance(f.to, f.ends[1]) ? f.from : f.to;
+  return t("routeFault.near", { station: stopLabel(w, String(nearest)) });
 }
 
 // A later stop click can arrive before the worker refuses the first.

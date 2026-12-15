@@ -1363,7 +1363,7 @@
   "lineInspector.andMore": "A shortened list of names. list: the first names joined by commas, \"A, B, C\"; count: how many more there are, 2.",
   "lineInspector.behindLine": "Name of a place where a line loses time, in the round trip rows of a line view: it follows slower trains of another line. line: the other line's name. vehicle: train or tram.",
   "lineInspector.behindSlower": "Row label and place name in the round trip rows of a line view: time spent following slower trains. vehicle: train or tram.",
-  "routeFault.between": "Broken line alert and Issues list hover. {from} and {to} are the names of neighboring stops with missing track between them.",
+  "routeFault.near": "Broken line alert and Issues list hover. {station} is the name of the stop nearest the gap in the track.",
   "routeFault.disconnected": "Hover on a red ring where two nearby tracks fail to join.",
   "routeFault.missing": "Hover on a red ring. {distance} is the length of missing track including its unit.",
   "lineInspector.broken": "Alert in a line view when a track it used has been removed.",

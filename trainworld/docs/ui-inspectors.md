@@ -442,7 +442,7 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   full place. Alerts are a plain list, each with a red (bad) or yellow (warning) circled
   exclamation point (`Alert` in `ui/widgets.tsx`, `--bad`, `--yellow`), no box [T-748]; a broken
   line's "Track this line ran on is gone" is one too. With a gap (T-6515, ui-building.md, Stops),
-  the alert reads "No route near {from} and {to}". The target button ("Show on the map") frames the gap and restores a dismissed mark when Track issues is on.
+  the alert reads "No route near {station}", naming the stop closer to its end of the gap. The target icon ("Show on the map") frames the gap and restores a dismissed mark when Track issues is on.
 
 #### Today on a running line
 

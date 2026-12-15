@@ -743,7 +743,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .alert-body .detail { margin-top: 2px; color: var(--muted); }
 .btn.icon.mini { width: 20px; min-width: 20px; height: 20px; border: 0; background: transparent; }
 .btn.icon.mini svg { width: 12px; height: 12px; }
-.btn.icon.mini.fault-locate { float: inline-end; margin-inline-start: 4px; outline: 1px solid var(--muted); outline-offset: -1px; }
+.btn.icon.mini.fault-locate { float: inline-end; margin-inline-start: 4px; height: 1lh; }
 /* T-4726: a right-to-left name (Arabic, Hebrew) is its own bidi run, so the time and icons beside it keep their place */
 .stop-name, .stop-name .name { unicode-bidi: plaintext; }
 .stop-name { cursor: pointer; }
