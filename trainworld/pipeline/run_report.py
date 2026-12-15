@@ -1,13 +1,90 @@
 """world_run.py's text for people: a batch's report.txt (text), `world_run.py status` (status), dry-run plan/preview,
 step help, and orchestrator inbox message bodies."""
+import argparse
 import ast
 import collections
+import getpass
 import json
+import os
+import re
+import shlex
+import subprocess
 from pathlib import Path
 
 import shared_lock
 
 MSG_REASON_MAX = 300
+STOPPED = 4
+
+
+def stop_by(*paths, env=None):
+    env = os.environ if env is None else env
+    for path in (*paths, env.get("TW_JOB_STOP"), env.get("TW_BATCH_STOP"), env.get("TW_WORLD_STOP")):
+        if path and Path(path).is_file():
+            return Path(path).read_text(encoding="utf-8", errors="replace").strip() or "STOP file"
+
+
+def check_stop():
+    if who := stop_by():
+        print(stop_message(who), flush=True)
+        raise SystemExit(STOPPED)
+
+
+def stop_message(who):
+    return f"stopped by {who}"
+
+
+def kill_tree(pid, since, job=None):
+    """A reused PID must never let a stale record stop an unrelated tree."""
+    query = (f'Get-CimInstance Win32_Process -Filter "ProcessId={int(pid)}" | '
+             'Select-Object Name,CommandLine,@{n="started";e={$_.CreationDate.ToString("yyyy-MM-ddTHH:mm:ss")}} '
+             '| ConvertTo-Json -Compress')
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query],
+                            capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+    proc = json.loads(result.stdout.strip() or "{}")
+    args = [a.strip('"') for a in shlex.split(proc.get("CommandLine") or "", posix=False)][1:]
+    while args and re.fullmatch("-[IuB]+", args[0]):
+        args.pop(0)
+    script = Path(args[0]).name.lower() if args else ""
+    matches = (script == "rebuildq.py" and args[1:3] == ["exec", job] if job else
+               script == "world_run.py" and args[1:2] in (["run"], ["join"]))
+    if proc.get("Name", "").lower() != "python.exe" or not proc.get("started") or proc["started"] > since or not matches:
+        raise SystemExit(f"refused --now: pid {pid} does not match the recorded run")
+    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+
+
+def batch_folder(root, real, batch):
+    logs = root / "artifacts" if root != real else real.parent / "artifacts/trainworld/world_run"
+    return logs / batch
+
+
+def stop(argv, real):
+    parser = argparse.ArgumentParser(prog="world_run.py stop")
+    parser.add_argument("target")
+    parser.add_argument("--now", action="store_true")
+    parser.add_argument("--root", type=Path, default=real)
+    args = parser.parse_args(argv)
+    name, root, who = args.target, args.root.resolve(), getpass.getuser()
+    if not re.fullmatch("[a-z0-9-]+", name):
+        parser.error("expected a batch or job id")
+    lock = f"batch-{name}"
+    if shared_lock.is_held(lock, root=root):
+        owner = shared_lock.who(lock, root=root)
+        if not owner:
+            raise SystemExit(f"cannot read owner of {lock}")
+        if " job " not in owner["what"]:
+            folder = batch_folder(root, real, name)
+            shared_lock.write_atomic(folder / "STOP", who)
+            if args.now and shared_lock.is_held(lock, root=root) and shared_lock.who(lock, root=root) == owner:
+                kill_tree(owner["pid"], owner["since"])
+                shared_lock.write_atomic(folder / "report.txt", f"{name}: {stop_message(who)} (--now)\n")
+            print(f"{name}: stop requested by {who}")
+            return
+        name = owner["what"].split(" job ")[1]
+    elif root != real:
+        raise SystemExit(f"no live batch named {name} at {root}")
+    import rebuildq
+    rebuildq.stop_job(name, who, args.now)
 
 
 def clip(text, limit=MSG_REASON_MAX):
@@ -58,6 +135,8 @@ def end_body(report, logs, code=0, err=None):
         body = f"crashed: {clip(f'{type(err).__name__}: {err}')}" + (f" ({counts})" if rows else "")
     elif isinstance(code, str):
         body = f"refused: {clip(code)}"
+    elif report.get("stopped_by"):
+        body = stop_message(report["stopped_by"])
     elif "fault" in report or code == 2:
         body = f"run fault ({counts}): {clip(report.get('fault') or 'exit 2')}"
     elif code in (0, None) and report.get("fit_held"):
@@ -138,7 +217,7 @@ def dry_plan(regs, prev, osm, caches):
 def text(report, rows, jobs):
     """report.txt of a batch: `report` (Run.report) over the plan rows now (`rows`, by id)."""
     lines = [f"world_run batch {report['batch']}: {report['seconds'] / 60:.0f} minutes, jobs {jobs}"
-             f"{', STOPPED early' if report['stopped'] else ''}"]
+             + (", " + stop_message(report["stopped_by"]) if report.get("stopped_by") else "")]
     for res in ("shipped", "gated", "parked", "built", "planned"):
         ids = [i for i in report["rows"] if rows.get(i, {}).get("status") == res]
         ids += [i for rr in report["regions"] for i in rr["rows"] if rows.get(i, {}).get("status") == res and i not in ids]

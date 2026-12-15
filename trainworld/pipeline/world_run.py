@@ -18,16 +18,8 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --countries GB,PT (planned, built and gated rows) |
              --limit N (the next N planned or half-done rows in plan order; default 10)
              --rows a,b,c --rebuild T-123  shipped (parked, built) rows built again on today's code
-                              (T-4659, T-5711): the whole call is refused if any row is gated, held, claimed by a
-                              live run, or shipped but not registered; then the shared files and the packs of every
-                              country their joint solve touches are backed up (tools/country/backup.py T123 <batch>),
-                              and the rows set planned and claimed in one plan write, so no other run or replan takes
-                              them between. A row built, gated, shipped, or parked with its pack intact since a
-                              --rebuild of the same task set it planned (source.rebuilt_for, T-5889, T-5931) keeps its
-                              status: a retry builds only what the last try did not. Builds replace the old pack; the
-                              newest freeze keeps it, unpublished, until the new one gates (freeze.py carried/). The
-                              run exits 3 if any of them ends unshipped (restore.py names the undo). With `plan`, what
-                              it would do; nothing written.
+                              Backs up affected countries and claims rows together. Retries of the
+                              same task keep completed work. See docs/world-run.md for restore and refusals.
              --retry-unchanged "<why>"  retry a parked or failed --rows row unchanged since it failed (T-5719), else skipped
              --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
                               same plan write (old kept as source.origin_was; T-1765,
@@ -45,13 +37,10 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --keep-downloads keep the run's .osm.pbf and OSM caches
              --coarse T       4 km blocks where every 2 km zone makes under T trip ends a weekday
                               (T-852, coarse_zones.py, a step before routes); off by default
-             --root DIR       a scratch tree instead of this one (below)
+             --root DIR       a scratch tree instead of this one
 
-Several runs at once (T-786): each claims its rows (a row claimed by a live run is not selected),
-holds its region's extracts, and takes the shared_lock locks for every read-modify-write of the
-plan, the registry and market rows, and made.json. Gates overlap; a joint solve holds the "packs"
-lock and waits for gates under way, and no gate starts while it is held: a gate's snapshot would
-see the solve's changes.
+Each run claims its rows and holds its region's extracts. Gates overlap, but
+the packs lock keeps gate snapshots and joint solves apart (T-786).
 
 A run goes a region at a time: rows sharing a Geofabrik extract, chained, in plan order. For each:
 download (or reuse) and read its extracts, then per row build_city, places, routes, merge_cells,
@@ -70,22 +59,8 @@ by region. Status and a record of
 times live in each row of pipeline/world_plan.json; a report a batch goes to
 ../artifacts/trainworld/world_run/<batch>/.
 
-Stop: ctrl-c, or create trainworld/data/work/world_run/STOP (`status` and the run's first line print
-the path; with --root, that tree's). The city under way finishes its steps first; the rows a gate
-shipped stay gated, whatever ends the run, and the next run (or `join`) takes up rows where they were:
-built ones are gated, gated ones joined, unless their pack changed since its verdict. A run fault (the TW_SIM_DIR copy without
-its `data`/`app` junctions, a gate or re-gate that leaves no result) stops the run without parking
-anything for it. A step dumps stacks into its log after QUIET_S of silence and once at STEP_ALARM_S (1 h), when
-the runner messages the orchestrator via inbox.send (also on the first parked/failed row and run/join end; skipped under REBUILDQ_JOB, --dry, --root, or non-main trees). The run
-ends by printing `status`, then exits 0 only if it did what it was asked (Run.end, T-5736): 2 a run fault, 1 a row asked
-for not shipped or a report problem (3 with --rebuild).
-
-Each step runs in its own process (`world_run.py step ...`, `python -I`), with OMP_NUM_THREADS and
-CARGO_BUILD_JOBS from --jobs; TW_SIM_DIR and TW_CARGO_TARGET_DIR pass through, for a copy of sim/
-while the tree's own is mid-edit. With --root, every step's paths into data/packs, data/work,
-app/ and the world plan point into that tree instead (data/raw there should be a junction to this
-tree's, so caches are shared; sim/ a copy, for the gate's rates program), and the browser check is
-off, since Vite serves only this tree.
+Stop: world_run.py stop <batch or job> [--now], or ctrl-c. See docs/world-run.md for
+resuming, step alarms, faults, exit codes and running against another tree.
 """
 import ast
 import contextlib
@@ -110,6 +85,7 @@ import gate_record  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
 import run_report  # noqa: E402
+from run_report import STOPPED  # noqa: E402
 import solve_stage  # noqa: E402
 import work_from_home  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
@@ -327,8 +303,7 @@ class Run(Rebuild):
         self.packs, self.work = self.root / "data/packs", self.root / "data/work"
         self.stop_file = self.work / "world_run/STOP"
         self.batch = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        base = (self.root / "artifacts") if self.scratch else (MAPS / "artifacts/trainworld/world_run")
-        self.logs = base / self.batch
+        self.logs = run_report.batch_folder(self.root, REAL, self.batch)
         self.jobs = max(1, int(opts.get("jobs", 2)))
         self.workers = int(opts.get("workers") or self.jobs)
         self.threads = max(1, self.jobs // self.workers)
@@ -425,9 +400,8 @@ class Run(Rebuild):
         self.report.setdefault("notes" if note else "problems", []).append(msg)
 
     def end(self, asked=(), want="shipped", undo=None):
-        """T-5736: the exit code says whether the run did what it was asked, so a queue job is done only when its output
-        shipped: 2 a run fault; else 3 (--rebuild, printing its undo) or 1 when a row asked for ended short of `want`
-        (built < gated < shipped) or the report has a problem; else 0."""
+        if self.report.get("stopped_by"):
+            sys.exit(STOPPED)
         if "fault" in self.report:
             sys.exit(2)
         now, steps, n = {r["id"]: r["status"] for r in self.rows()}, ("built", "gated", "shipped"), len(self.report.get("problems", []))
@@ -465,7 +439,9 @@ class Run(Rebuild):
             return None
 
     def stop_asked(self):
-        return self.stopping or self.stop_file.exists()
+        if who := run_report.stop_by(self.logs / "STOP", self.stop_file):
+            self.report["stopped_by"] = who
+        return self.stopping or "stopped_by" in self.report
 
     # ---------------------------------------------------------------- gated rows (T-5883)
 
@@ -539,7 +515,7 @@ class Run(Rebuild):
         if self.scratch and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
-        e["TW_STEP_LOG"] = str(log)
+        e.update(TW_STEP_LOG=str(log), TW_BATCH_STOP=str(self.logs / "STOP"), TW_WORLD_STOP=str(self.stop_file))
         log.parent.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0  # ctrl-c stops the runner, not a step
@@ -729,9 +705,10 @@ class Run(Rebuild):
     # ---------------------------------------------------------------- the run
 
     def may_start(self, sim=True):
-        """SystemExit, nothing run, while the STOP file is there or (sim) sim/ does not build."""
-        if self.stop_file.exists():
-            raise SystemExit(f"{self.stop_file} exists: delete it to run")
+        if who := run_report.stop_by(self.stop_file):  # start() has yet to reserve a unique batch
+            self.report["stopped_by"] = who
+            print(run_report.stop_message(who), flush=True)
+            sys.exit(STOPPED)
         self.code = simbin_mod().code_on(self.root)
         try:
             if sim:
@@ -749,7 +726,7 @@ class Run(Rebuild):
             self.report["batch"] = self.batch
             self.logs = self.logs.parent / self.batch
             self.logs.mkdir(parents=True, exist_ok=True)
-        return self.held(f"batch-{self.batch}", "the run")
+        return self.held(f"batch-{self.batch}", "the run" + (f" job {j}" if (j := os.getenv("REBUILDQ_JOB")) else ""))
 
     def go(self):
         # asked: every --rows row (a skipped or claimed one too), else the rows selected and --countries' claimed ones
@@ -788,7 +765,7 @@ class Run(Rebuild):
 
     def clean_up(self, asked):
         """A run's or join's end (T-5888): its finished extracts' downloads, then the sweep of fully shipped ones."""
-        if not self.o.get("keep_downloads"):
+        if not self.o.get("keep_downloads") and not self.report.get("stopped_by"):
             self.clean_finished(asked)
             if "fault" not in self.report and not self.scratch:
                 osm_sweep.run(self.rows(), REAL, OSM, go=True)
@@ -803,7 +780,7 @@ class Run(Rebuild):
         print(f"batch {self.batch}: {len(rows)} rows in {len(regs)} regions{f', {len(ready)} gated before' if ready else ''}; "
               f"jobs {self.jobs} ({self.workers} x {self.threads}); "
               f"{'no joint solve (--no-join); ' if self.o.get('no_join') else ''}"
-              f"logs {self.logs}; to stop, create {self.stop_file}", flush=True)
+              f"logs {self.logs}; world_run.py stop {self.batch}", flush=True)
         self.sim_vs_head()
         gated = []
         try:
@@ -839,7 +816,7 @@ class Run(Rebuild):
             self.drop_frozen_sim()
             self.stop_vite()  # one still serving the app copy would keep it from going
             self.drop_frozen()
-        self.write_report(t0, stopped=self.stop_asked())
+        self.write_report(t0)
 
     def join_only(self):
         """T-786: the joint solve for every gated row (of --countries), once, after the parallel
@@ -996,6 +973,7 @@ class Run(Rebuild):
     def on_ctrl_c(self, *_):
         if not self.stopping:
             print("\nctrl-c: stopping once the city under way is done (the steps keep running)", flush=True)
+        self.report["stopped_by"] = "ctrl-c"
         self.stopping = True
 
     def rec(self, cid, **kv):
@@ -1565,6 +1543,8 @@ class Run(Rebuild):
 
     def groups(self, ids, log):
         """The solve units holding `ids` (@groups); a failure is a run fault."""
+        if self.stop_asked():
+            return []
         ok, _, out = self.step("@groups", ids, log, threads=1)
         if not ok or not isinstance(out, list):
             raise RunFault(f"joint gravity groups failed for {' '.join(ids)}: {str(out)[-300:]}")
@@ -1573,12 +1553,14 @@ class Run(Rebuild):
     def join(self, shipped, L):
         changed = set(shipped)
         solved, joined = set(), set()
-        moved = self.seams(L) if shipped else None
+        moved = self.seams(L) if shipped and not self.stop_asked() else None
         if shipped:
             groups = self.groups(shipped, f"{L}.groups.log")
             # T-786: a solve unit is one country's packs of a group, its neighbours within the cut fixed
             # (intercity.solve_units); units solve in turn, so a later one sees an earlier one's factors
             for u in groups:
+                if self.stop_asked():
+                    return
                 g = u["members"]
                 new = [i for i in g if i in shipped]
                 if not new:
@@ -1588,6 +1570,8 @@ class Run(Rebuild):
                 parked, retry, held = self.solve(u, new, L)
                 if retry:  # only some new members failed: the group again without them, once (T-773)
                     for u2 in self.groups(retry, f"{L}.groups-again.log"):
+                        if self.stop_asked():
+                            return
                         joined |= set(u2["members"])
                         p2, _, h2 = self.solve(self.live_unit(u2), [i for i in u2["members"] if i in retry], L, again=True)
                         parked += p2
@@ -1602,6 +1586,8 @@ class Run(Rebuild):
                 drop = set(parked) | set(held)
                 shipped = [i for i in shipped if i not in drop]
                 changed -= drop
+        if self.stop_asked():
+            return
         # a pair whose factor moved with neither pack in a unit this join solved keeps its old solve
         stale = [p for p in (moved or []) if not set(p) & solved]
         ids_stale = self.pair_ids(stale)
@@ -1612,6 +1598,8 @@ class Run(Rebuild):
         order = [c["id"] for c in self.registry()["cities"]]
         ids = sorted((i for i in changed if i in order), key=order.index)  # a unit that parked later took its packs out
         self.market_step(ids, L)
+        if self.stop_asked():
+            return
         for i in shipped:
             missing = [x for x in VITE_FILES if not (self.packs / f"{i}{x}").exists()]
             if missing:
@@ -1643,10 +1631,14 @@ class Run(Rebuild):
         groups = self.groups(ids, f"{L}.groups.log")
         changed = set()
         for u in groups:
+            if self.stop_asked():
+                return
             before = len(self.report.get("problems", []))
             self.solve(self.live_unit(u), [], L)
             if len(self.report.get("problems", [])) == before:
                 changed |= set(u["members"]) | set(u.get("fixed", []))
+        if self.stop_asked():
+            return
         solve_stage.drop(self.root, [i for u in groups for i in u["members"]])  # a reseam never skips a unit
         order = [c["id"] for c in self.registry()["cities"]]
         self.market_step(sorted((i for i in changed if i in order), key=order.index), L)
@@ -1827,14 +1819,17 @@ class Run(Rebuild):
             self.problem(f"run commit note: {what}", note=True)
 
     def freeze(self):
-        """T-928, T-5896: freeze the state this join left (pipeline/freeze.py), unless its market step failed or another
-        run is live, then sync master's game json from the freeze's copies."""
+        """Freeze a completed join when no other run is live, then sync master's game json from the freeze."""
         import freeze
+        if self.stop_asked():
+            return
         if any(p.startswith("market step failed") for p in self.report.get("problems", [])):
             print("  not frozen for publishing: the market step failed", flush=True)
             return
         args = ["settle", "--before", str(self.logs / "fit-before.json")]
         ok, _, res = self.step("fit_board", args, self.logs / "fit.log", threads=1)
+        if self.stop_asked():
+            return
         if not ok or not isinstance(res, dict) or "fit_held_job" not in res:
             return self.problem(f"fit settle failed: {str(res)[-300:]}")
         if held := res["fit_held_job"]:
@@ -1844,6 +1839,8 @@ class Run(Rebuild):
             print(f"  not frozen for publishing: {' '.join(others)} live", flush=True)
             return
         ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
+        if self.stop_asked():
+            return
         if not ok:
             return self.problem(f"freeze failed: {str(res)[-300:]}")
         for note in freeze.run_notes(res):
@@ -2003,12 +2000,13 @@ class Run(Rebuild):
         if gone:
             print(f"  downloads of the run's finished extracts deleted: {', '.join(gone)}", flush=True)
 
-    def write_report(self, t0, join=False, stopped=False):
+    def write_report(self, t0, join=False):
         """The batch's end: its time since t0 (a join's all join time), the run commit, then report.txt and report.json."""
-        self.report.update(seconds=round(time.time() - t0), stopped=stopped)
+        self.report.update(seconds=round(time.time() - t0), stopped=self.stop_asked())
         if join:
             self.report["join_seconds"] = self.report["seconds"]
-        self.commit_outputs()
+        if not self.report.get("stopped_by"):
+            self.commit_outputs()
         text = run_report.text(self.report, {r["id"]: r for r in self.rows()}, self.jobs)
         print("\n" + text, flush=True)
         self.logs.mkdir(parents=True, exist_ok=True)
@@ -2060,6 +2058,8 @@ if __name__ == "__main__":
         sys.exit(step_main(sys.argv[2:]))
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "stop":
+        sys.exit(run_report.stop(sys.argv[2:], REAL))
     opts = parse(sys.argv[2:])
     if cmd == "plan":
         Run(opts).dry()

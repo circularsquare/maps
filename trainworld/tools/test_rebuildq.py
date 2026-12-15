@@ -185,6 +185,56 @@ class Rules(unittest.TestCase):
         self.assertEqual(rebuildq.job_status(self.JOB, rebuildq.load_state())[0], "failed")
         self.assertEqual(self.again(), 1)
 
+    def test_batch_request_reaches_only_its_queue_attempt(self):
+        from unittest import mock
+        log = rebuildq.LOGS / "j-20261215-120000.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        rec = dict(status="running", log=str(log), pid=os.getpid())
+        rebuildq.change_state(lambda st: st["jobs"].update(j=rec))
+        with mock.patch.dict(os.environ, REBUILDQ_JOB="j"), mock.patch.object(rebuildq, "pid_alive", return_value=True):
+            run = rebuildq.world_run.Run({"root": str(self.root)})
+            with run.start(), mock.patch.object(rebuildq.run_report.getpass, "getuser", return_value="operator"):
+                rebuildq.run_report.stop([run.batch, "--root", str(self.root)], rebuildq.world_run.REAL)
+        with mock.patch.dict(os.environ, TW_JOB_STOP=str(rebuildq.job_stop(log, rec["pid"]))):
+            self.assertTrue(run.stop_asked())
+            self.assertEqual(run.report["stopped_by"], "operator")
+        self.assertIsNone(rebuildq.run_report.stop_by(rebuildq.job_stop(log, rec["pid"] + 1)))
+        self.assertFalse(rebuildq.STOP.exists())
+
+    def test_force_verifies_the_recorded_exec_before_ending_the_tree(self):
+        from unittest import mock
+        log = rebuildq.LOGS / "j-20261215-120000.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        rec = dict(status="running", log=str(log), started="2026-12-15T12:00:00", pid=123, spawn="token")
+        rebuildq.change_state(lambda st: st["jobs"].update(j=rec))
+        proc = dict(Name="python.exe", started=rec["started"], CommandLine=r'python.exe "C:\a b\rebuildq.py" exec other')
+        with mock.patch.object(rebuildq, "pid_alive", return_value=True), \
+                mock.patch.object(rebuildq.subprocess, "CREATE_NO_WINDOW", 0, create=True), \
+                mock.patch.object(rebuildq.subprocess, "run") as run:
+            run.return_value.stdout = json.dumps(proc)
+            with self.assertRaises(SystemExit):
+                rebuildq.stop_job("j", "operator", True)
+            self.assertEqual(run.call_count, 1)
+            proc["CommandLine"] = r'python.exe "C:\a b\rebuildq.py" exec j --spawn token'
+            run.return_value.stdout = json.dumps(proc)
+            rebuildq.stop_job("j", "operator", True)
+            self.assertEqual(run.call_args.args[0], ["taskkill", "/PID", "123", "/T", "/F"])
+        ended = rebuildq.load_state()["jobs"]["j"]
+        self.assertEqual(ended["status"], "stopped")
+        self.assertEqual(ended["why"], "stopped by operator")
+        self.assertEqual(rebuildq.ended_from_logs()["j"], ended)
+        self.assertFalse(rebuildq.STOP.exists())
+
+    def test_stopped_job_waits_for_again_without_pausing_others(self):
+        _, result = self.run_job("stopped by STOP file", rebuildq.run_report.STOPPED)
+        self.assertEqual(result, ("stopped", "stopped by STOP file"))
+        self.assertFalse(rebuildq.STOP.exists())
+        rebuildq.STATE.unlink()
+        st = rebuildq.load_state()
+        self.assertEqual(rebuildq.job_status(self.JOB, st), result)
+        self.assertEqual(rebuildq.job_status({"id": "later", "after": ["j"]}, st)[0], "blocked")
+        self.assertEqual(rebuildq.job_status({"id": "other"}, st)[0], "ready")
+
     def test_run_fault_stops_queue_job_stays_ready(self):
         said, (status, _) = self.run_job("RUN FAULT, the run stops (no row parked for it): sim/ did not compile", 2)
         self.assertIn("faulted", said)
@@ -669,14 +719,14 @@ class DirectMessages(unittest.TestCase):
                 rebuildq.run()
         self.assertEqual(self.sent, ['[rebuildq, automatic] runner ended: "raised: RuntimeError: X"'])
 
-        # 4. refused: runner already running -> "runner not started" (not "runner ended")
         self.sent.clear()
+        rebuildq.main(["pause"])
+        self.assertTrue(rebuildq.STOP.exists())
         with rebuildq.shared_lock.held("rebuildq-runner", "test", root=self.root):
-            self.assertEqual(rebuildq.run(), 1)
+            self.assertEqual(rebuildq.run(), 0)
+        self.assertFalse(rebuildq.STOP.exists())
         self.assertEqual(len(self.sent), 1)
-        self.assertIn("runner not started", self.sent[0])
-        self.assertNotIn("runner ended", self.sent[0])
-        self.assertIn("already running", self.sent[0])
+        self.assertIn("live runner carries on", self.sent[0])
 
         # 5. refused: STOP present and retry refused -> "runner not started" (not "runner ended")
         self.sent.clear()

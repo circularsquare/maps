@@ -86,6 +86,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   free cores"): when the world cores are idle, or a job failed and nothing else is running, lift whatever ready job is
   held only for ordering, without waiting for her.
 - The queue file is edited by hand: find a job by its id, never by its place in the list, then `rebuildq.py check`.
+  Use `world_run.py stop <batch-or-job-id>` to stop one attempt (see [world-run.md](world-run.md) for `--now`).
+  A stopped job waits for `rebuildq.py again <id>`. Jobs depending on it wait for it to finish cleanly.
+  Use `rebuildq.py pause` to let running jobs finish and prevent new starts. `rebuildq.py run` clears
+  the pause even while the runner is live.
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
   land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.
 - Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`
@@ -98,8 +102,8 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   its mode ignores: `join --reseam` takes `--ids`, never `--countries`, until T-6646); (2) a `--dry` of the run or join,
   and check its solve units are the region's only; (3) the country's fit-board "before" measured if it isn't on the
   board (`fit_board.py measure <cc> --label "..."`); (4) note in the handoff which seamless factors moved since its last
-  solve (the dry prints them) and expect those zones to move. While T-6629 is open, a row that parks mid-run gets its run
-  stopped at `@groups` (world-tools/stop_at_groups.ps1). After: the three fit numbers' change, to her before it ships.
+  solve (the dry prints them) and expect those zones to move.
+  After: the three fit numbers' change, to her before it ships.
 
 ## Cycling
 At about 500k, bring notes/handoff-world.md current and SendMessage a

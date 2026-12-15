@@ -10,6 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+import run_report  # noqa: E402
+
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
@@ -40,6 +43,8 @@ def main(argv):
         print(__doc__)
         return 2
     for n, cmd in enumerate(plan, 1):
+        if run_report.stop_by():
+            return run_report.STOPPED
         print(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} step {n}/{len(plan)}: {subprocess.list2cmdline(cmd)}", flush=True)
         # explicit handles: with CREATE_NO_WINDOW and none given, a step's output goes to its own hidden console and the job's log never sees it
         rc = subprocess.run(cmd, creationflags=NO_WINDOW, stdout=sys.stdout, stderr=subprocess.STDOUT).returncode

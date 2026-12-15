@@ -594,9 +594,15 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   batch's report (shipped, parked with reasons, warnings, times: a region's download, read,
   builds, gate and `gate_after_builds`, the gate's wall after its builds) and every log go to
   `../artifacts/trainworld/world_run/<batch>/`.
-- **Stopping**: ctrl-c, or the file `trainworld\data\work\world_run\STOP` (the run's first line and
-  `status` print its path; with `--root`, that tree's); the city under way finishes its
-  steps (they run in their own process group, so ctrl-c does not reach them). Rows a gate shipped stay
+- **Stopping a batch or queue job**. Run `world_run.py stop <batch-or-job-id>` using the id from
+  `world_run.py status` or `rebuildq.py status`. For a scratch batch include its `--root <tree>`.
+  A queued batch stops its job. The current work finishes before the next region, gate chunk,
+  solve unit or fit country. A stopped run skips the remaining freeze and exits 4. The request
+  belongs to that attempt. Ctrl-c also stops a run. The old `data/work/world_run/STOP` applies
+  to all runs until removed.
+  If a step is stuck or the command has no stop checks, add `--now` to end the recorded Python
+  process and its descendants on Windows. Check partial writes before retrying.
+  Rows a gate shipped stay
   `gated` and registered (T-5883); the next run takes up `built` rows without rebuilding them (first taking out
   of the registry any registered with no ship verdict: a run that died mid-gate) and gated ones straight to its
   join. The run ends by printing `status`.

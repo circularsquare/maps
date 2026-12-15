@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -41,6 +42,53 @@ class RunEnd(unittest.TestCase):
             except SystemExit as e:
                 code = e.code
         return code, out.getvalue()
+
+    def test_stop_between_solve_units_skips_market_and_freeze(self):
+        run = self.run
+        units = [{"members": [i]} for i in ("khd", "adj")]
+
+        def solve(*args):
+            world_run.run_report.stop([run.batch, "--root", str(run.root)], world_run.REAL)
+            return [], [], []
+
+        with run.start(), mock.patch.object(run, "seams", return_value=[]), \
+                mock.patch.object(run, "groups", return_value=units), \
+                mock.patch.object(run, "live_unit", side_effect=lambda u: u), \
+                mock.patch.object(run, "solve", side_effect=solve) as solved, \
+                mock.patch.object(run, "market_step") as market, mock.patch.object(run, "step") as step:
+            run.join(["khd", "adj"], run.logs / "join")
+            run.freeze()
+            run.write_report(time.time(), join=True)
+        solved.assert_called_once()
+        market.assert_not_called()
+        step.assert_not_called()
+        self.assertEqual(self.end(["khd"])[0], world_run.STOPPED)
+        self.assertIn("stopped by ", (run.logs / "report.txt").read_text(encoding="utf-8"))
+
+    def test_stop_between_fit_countries(self):
+        import fit_board
+        run = self.run
+
+        def measure(cc, root):
+            run.logs.mkdir(parents=True)
+            (run.logs / "STOP").write_text("operator", encoding="utf-8")
+            return {"country": cc}
+
+        with mock.patch.dict(fit_board.os.environ, TW_BATCH_STOP=str(run.logs / "STOP")), \
+                mock.patch.object(fit_board, "records", return_value=[]), \
+                mock.patch.object(fit_board, "measure", side_effect=measure) as measured, \
+                self.assertRaises(SystemExit) as exc:
+            fit_board.measure_stale(run.root, only={"IT", "JP"})
+        measured.assert_called_once_with("IT", run.root)
+        self.assertEqual(exc.exception.code, world_run.STOPPED)
+
+    def test_stop_at_start(self):
+        self.run.stop_file.parent.mkdir(parents=True, exist_ok=True)
+        self.run.stop_file.write_text("operator", encoding="utf-8")
+        with self.assertRaises(SystemExit) as exc:
+            self.run.may_start()
+        self.assertEqual(exc.exception.code, world_run.STOPPED)
+        self.assertIn("stopped by operator", world_run.run_report.end_body(self.run.report, self.run.logs, exc.exception.code))
 
     def test_every_row_asked_shipped_is_done(self):
         self.run.problem("a sim copy unlike HEAD", note=True)

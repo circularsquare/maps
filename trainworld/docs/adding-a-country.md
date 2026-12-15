@@ -246,7 +246,7 @@ later, its children (the cmd's own python.exe child is venv's launcher, alive as
 **Before waiting**, write in the notes: batch id (the log's first lines), log path, cmd and python PIDs,
 liveness (`Get-Process -Id <pid>`, `world_run.py status`), restart (the same command: built rows are taken
 up, not rebuilt; a `--countries` run takes planned and built rows only, so after parks restart with `--rows`), stop
-(`<tw>\data\work\world_run\STOP`). Run `setup_sim.py <kit> check` before every start: the kit's junctions once vanished
+(`world_run.py stop <batch>`). Run `setup_sim.py <kit> check` before every start: the kit's junctions once vanished
 minutes after a start, and every build then failed compiling the sim (T-3764).
 
 **Wait** with one background command, `powershell -File <tc>\waitany.ps1 <python pid>`
@@ -343,7 +343,7 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
 - Your context is past about 200k and a wait of an hour or more is next: write the state in the notes
   (batch, PIDs, log, restart, next step) and hand back; a fresh agent takes the next stage.
 - A fault in shared pipeline code needing more than a small fix, or a third of the rows parked on one
-  reason: stop the run (STOP file), file the task, hand back.
+  reason: stop the run with `world_run.py stop <batch>`, file the task, hand back.
 - A join unit's solve passing two hours, or a choice reaching past this country (a new kind of data, a rule other
   countries would follow): hand back with the question. Rail facts, zone shapes and names are yours to decide.
 

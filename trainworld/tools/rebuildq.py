@@ -4,7 +4,7 @@ started one at a time when the core ledger has room, so free compute does queued
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
                                                                            forget a job's done or failed record so it can run again
     venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, that each command's script is there and does not refuse a flag it is given (--go), and that no two unfinished jobs build the same rows
@@ -102,7 +102,7 @@ FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
 EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
 KINDS = ("rebuild", "check", "country")
 ENDED = ("done", "failed", "not frozen")
-FINISHED = (*ENDED, "fit held")
+FINISHED = (*ENDED, "fit held", "stopped")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "after",
           "not_before", "hold", "est_min", "need_gb", "note", "asked", "folded_into", "again_after", "rows"}
 NO_WINDOW = 0x08000000
@@ -358,11 +358,18 @@ def snapshot():
     return rows, st
 
 
+def pause_reason(q):
+    try:
+        return q.STOP.read_text(encoding="utf-8", errors="replace").strip()
+    except FileNotFoundError:
+        return None
+
+
 def why_not(job, rows, world_cores=None):
     """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
     q = paths()
-    if q.STOP.exists():
-        return "STOP file: " + q.STOP.read_text(encoding="utf-8", errors="replace").strip()
+    if (reason := pause_reason(q)) is not None:
+        return "STOP file: " + reason
     if shared_lock.lock_file_live(q.WORK / "landing.lock"):
         return "a landing is under way"
     free_gb = shutil.disk_usage(q.TW).free / 1e9
@@ -570,22 +577,21 @@ def run(why=None):
     q = paths()
     verb, reason = "runner ended", None
     try:
-        if shared_lock.is_held("rebuildq-runner", root=q.TW):
-            print("a runner is already running")
-            verb, reason = "runner not started", "refused: a runner is already running"
-            return 1
         if q.STOP.exists() and not retry(load_queue(), why):
             verb, reason = "runner not started", "refused: STOP file present and unchanged fault without --why"
             return 1
         q.STOP.unlink(missing_ok=True)
+        if shared_lock.is_held("rebuildq-runner", root=q.TW):
+            print("live runner carries on")
+            verb, reason = "live runner carries on", "no second runner needed"
+            return 0
         with shared_lock.held("rebuildq-runner", "rebuildq run", root=q.TW):
             spawned = []
             while True:
                 print(stamp(), tick(spawned=spawned), flush=True)
                 rows, _ = snapshot()
-                if q.STOP.exists():
+                if (stop_text := pause_reason(q)) is not None:
                     if not any(s == "running" for _, s, _ in rows):
-                        stop_text = q.STOP.read_text(encoding="utf-8", errors="replace").strip()
                         reason = f"stopped: {stop_text}" if stop_text else "stopped"
                         print(stamp(), "stopped")
                         return 0
@@ -674,6 +680,29 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
     return f"{dest.name} deleted"
 
 
+def log_end(rec):
+    with open(rec["log"], "a", encoding="utf-8") as out:
+        out.write(f"{stamp()}{END}{json.dumps(rec, ensure_ascii=False)}\n")
+
+
+def job_stop(log, pid):
+    return Path(log).with_suffix(f".{pid}.stop")
+
+
+def stop_job(jid, who, force):
+    def request(st):
+        rec = st["jobs"].get(jid, {})
+        if rec.get("status") != "running" or not pid_alive(rec["pid"]):
+            raise SystemExit(f"no live batch or job named {jid}")
+        shared_lock.write_atomic(job_stop(rec["log"], rec["pid"]), who)
+        if force:
+            run_report.kill_tree(rec["pid"], rec["started"], jid)
+            rec.update(status="stopped", why=run_report.stop_message(who), rc=run_report.STOPPED, ended=stamp())
+            log_end(rec)
+    change_state(request)
+    print(f"{jid}: stop requested by {who}")
+
+
 def exec_job(jid, spawn=None):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
@@ -709,12 +738,14 @@ def exec_job(jid, spawn=None):
         return f"{jid}: no cores ({r.stderr.strip()})"
     granted = int(r.stdout.strip().splitlines()[-1])
     rc, why, on, freeze_err, fit_held = None, "", None, None, []
+    request = job_stop(log, os.getpid())
     before = log.with_suffix(".fit-before.json")
     owned = writes_packs(job) and job.get("locks", "packs") == "packs"
     try:
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
-            env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
+            env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1",
+                   "TW_JOB_STOP": str(request)}
             if not env.get("TW_SIM_DIR"):
                 sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
                 if sim is not None:
@@ -762,8 +793,11 @@ def exec_job(jid, spawn=None):
         subprocess.run([sys.executable, str(CORES), "release", name], capture_output=True,
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
 
-    why = why or (run_fault(log) if rc else "")
-    if why:
+    who = run_report.stop_by(request)
+    if who or rc == run_report.STOPPED:
+        status, rc = "stopped", run_report.STOPPED
+        why = run_report.stop_message(who or "STOP file")
+    elif why or (rc and (why := run_fault(log))):
         status = "faulted"
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
     elif rc:
@@ -797,8 +831,7 @@ def exec_job(jid, spawn=None):
                 st["jobs"][fid] = {"status": status, "why": f"folded into {jid}", "ended": fields["ended"]}
                 if status == "fit held":
                     st["jobs"][fid]["fit_held"] = fields["fit_held"]
-        with open(log, "a", encoding="utf-8") as out:
-            out.write(f"{stamp()}{END}{json.dumps(st['jobs'][jid], ensure_ascii=False)}\n")
+        log_end(st["jobs"][jid])
         return dict(st["jobs"][jid])
     rec = change_state(end)
     if rec is not None:
@@ -827,8 +860,11 @@ def run_fault(log):
 
 def run_logged(cmd, out, env):
     out.flush()
-    return subprocess.run(cmd, cwd=str(paths().MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                          env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+    if run_report.stop_by(env=env):
+        return run_report.STOPPED
+    rc = subprocess.run(cmd, cwd=str(paths().MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                        env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+    return run_report.STOPPED if run_report.stop_by(env=env) else rc
 
 
 def finish_data(job, out, env, before):
@@ -838,15 +874,21 @@ def finish_data(job, out, env, before):
     tw = paths().TW
     cmd = [str(paths().PY), "-I", str(tw / "pipeline/world_run.py"), "step", "fit_board", "settle", "--before", str(before)]
     if rc := run_logged(cmd, out, env):
-        say(f"fit settle failed, exit {rc}")
+        if rc != run_report.STOPPED:
+            say(f"fit settle failed, exit {rc}")
         raise subprocess.CalledProcessError(rc, cmd)
     freeze_err = None
     try:
         if not freeze.live_runs(tw):
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), contextlib.ExitStack() as hold:
+                # freeze measures stale countries in this process too.
+                os.environ["TW_JOB_STOP"] = env["TW_JOB_STOP"]
+                hold.callback(os.environ.pop, "TW_JOB_STOP")
                 freeze.freeze(tw, f"rebuildq {job['id']}", locked=True,
                               sim=env.get("TW_SIM_DIR"), target=env.get("TW_CARGO_TARGET_DIR"))
     except SystemExit as x:
+        if x.code == run_report.STOPPED:
+            raise subprocess.CalledProcessError(x.code, cmd) from x
         freeze_err = str(x)[:300]
         say(f"not frozen: {x}")
     except Exception as e:  # noqa: BLE001
@@ -1184,7 +1226,7 @@ def main(argv):
         return 0
     if cmd == "run":
         return run(retry_why(argv))
-    if cmd == "stop":
+    if cmd == "pause" and len(argv) == 1:
         q = paths()
         q.STATE_DIR.mkdir(parents=True, exist_ok=True)
         q.STOP.write_text(stamp(), encoding="utf-8")

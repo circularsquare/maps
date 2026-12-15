@@ -55,6 +55,9 @@ def tries(jid):
         with open(p, "rb") as f:
             f.seek(max(0, os.path.getsize(p) - 4000))   # the exit line comes before rebuildq's END record
             for line in f.read().decode("utf-8", "replace").splitlines():
+                if rebuildq.end_record(line).get("status") == "stopped":
+                    rc = rebuildq.run_report.STOPPED
+                    break
                 e = rebuildq.EXIT_RE.search(line)
                 if e:
                     rc = int(e.group(1))
@@ -68,8 +71,10 @@ def short(t):
 
 def job_reason(job, status, why, rows, by_id, runner):
     """Why a job of hers is not done, in words: its state, then its failed tries."""
+    if status == "stopped":
+        return why, True
     runs = tries(job["id"])
-    failed = [r for r in runs if r[1] not in (0, None) or (r[1] is None and not (status == "running" and r is runs[-1]))]
+    failed = [r for r in runs if r[1] not in (0, None, rebuildq.run_report.STOPPED) or (r[1] is None and not (status == "running" and r is runs[-1]))]
     if status == "running":
         started = by_id[job["id"]][3].get("started")
         text = f"running for {rebuildq.age(started) if started else '?'}, try {len(runs)}"

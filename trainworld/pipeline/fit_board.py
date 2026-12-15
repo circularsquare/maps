@@ -17,6 +17,7 @@ from pathlib import Path
 import borders
 import census_targets as census
 from shared_lock import held as lock, is_held, write_atomic
+import run_report
 import simbin
 import survey_targets as survey
 
@@ -371,6 +372,7 @@ def measure_stale(root=ROOT, only=None, *, sim=None, target=None):
     options = {}
     live = {r["country"]: r for r in rows if r["state"] == "live"}
     for cc in live if only is None else sorted(only):
+        run_report.check_stop()
         try:
             # The window compares individual files, finer than the board's compact pack stamps.
             if only is None and not (row := live[cc]).get("error"):
@@ -386,6 +388,7 @@ def measure_stale(root=ROOT, only=None, *, sim=None, target=None):
             measured.append(measure(cc, root, **options))
         except (Exception, SystemExit) as exc:
             errors[cc] = f"{cc}: {exc}"
+    run_report.check_stop()
     if measured or errors or any(row.get("ranges") != ranges(row) or
                                  row.get("default_reach") != default_reach(row["country"])
                                  for row in rows):
