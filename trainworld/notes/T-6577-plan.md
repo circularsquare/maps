@@ -3,6 +3,14 @@
 Read-only plan, 12-15, on master 3c350564b plus T-6576 landing 1 as notes/T-6576-plan.md writes it (not on master yet).
 Paths under `trainworld/sim/src/track/` unless they start with `trainworld/`. Rework: artifacts/trainworld/scratch/
 orchestrator/simplify-track/rework-plan.md sections 1, 3 (B), 6; her 12-14 decisions there. Nothing was run.
+
+**Settled 12-15 mid-build (orchestrator 11), held Construct quote:** the plan's "Quotes still equal charges" holds for
+held Construct too: `construct_quote` prices Construct's neighbour refresh through the existing Construct trial;
+`blueprint_cost()` stays static (no trial, total minus built). In `blueprint_cost_items()` the held difference is one
+signed amount in the existing kind 18 "Track moves" row (the neighbour's rails move), never a new kind or label, excluded
+from OffCost as kind 18 is; count 1 when held-only, the existing count in mixed batches; shown only when |difference|
+is above the existing construction rounding threshold (now shared as CHARGE_EPSILON from world/history.rs) and a built
+held station is in construct_all_ops. Neon review T-6577-review2.md drove the split.
 **Two landings, Astra. Localized, not structural**: no field of Network, Tracks/TrackRec, LineSvc or Cycle, no router or
 cycle writer, no shared test helper. It shares `apply_spread_updates` and `station_owners` with T-6576 landing 1.
 
