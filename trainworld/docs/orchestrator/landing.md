@@ -50,6 +50,13 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs` before the lock and check its verdict
+  again after rebase. Dry runs print the trigger. A refusal lists affected lines and the full verdict file. Compare
+  with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
+  from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes, use
+  `node trainworld/checks/held-saves.mjs pin --lines "<held.save>:<id,id,...>" --wasm <dir> --why "<decision and reason>"`.
+  This keeps the stop counts and checks those lines against their new routes next time. Replace `--lines` and its
+  argument with `--all` only when Anita approves replacing the entire reference.
 - Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an
   unpublished one: merge or hide it yourself (`changelog.py reword`, `hide`), tell her in one line, no question. A `WARNING overlap` names
   another board tree that changed the same files: tell its agent.

@@ -1,0 +1,287 @@
+// Save conversions and repairs must keep every held save's running lines on their old routes.
+// node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
+// pin --wasm <dir> --why "<answer>" (--all | --lines <file.save>:<id,id,...> | [--add <file.save>] [--add-list <json> --from <folder>])
+import { execFileSync, fork } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { gunzipSync } from 'node:zlib';
+import { corePlan, MACHINE_EXIT } from './cores.mjs';
+import { progress } from './lib/progress.mjs';
+import { maps } from './twpaths.mjs';
+
+const script = fileURLToPath(import.meta.url);
+const loadPath = /^trainworld\/sim\/src\/track\/(?:save\/|(?:save|legacy|wasm\/(?:saves|mend)|world\/load)\.rs$)/;
+const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_older|load_level)\b/;
+
+export function saveLoadReason(dir, base, head) {
+  const scope = ['--', 'trainworld/sim/', ':!*tests.rs', ':!**/tests/**'];
+  const git = (...args) => execFileSync('git', [...args, ...scope], {
+    cwd: dir, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28,
+  }).split('\n').filter(Boolean);
+  const diff = (...opts) => git('diff', '--no-renames', ...opts, base, ...(head ? [head] : []));
+  const added = head ? [] : git('ls-files', '--others', '--exclude-standard');
+  const paths = [...diff('--name-only'), ...added];
+  const file = paths.find(p => p.startsWith('trainworld/sim/save-levels/')) ?? paths.find(p => loadPath.test(p));
+  if (file || !paths.length) return file ?? null;
+  // The Rust hunk header catches a changed body even when the signature didn't move.
+  const changed = diff('-U0').filter(l => /^@@|^[+-](?![+-]{2} )/.test(l)).map(l => l.startsWith('@@') ? l : l.slice(1));
+  for (const path of added) if (path.endsWith('.rs')) {
+    for (const line of readFileSync(join(dir, path), 'utf8').split('\n')) changed.push(line);
+  }
+  for (const line of changed) {
+    if (/^\s*\/\//.test(line)) continue;
+    const match = loadName.exec(line);
+    if (match) return match[0];
+  }
+  return null;
+}
+
+const sha = bytes => createHash('sha1').update(bytes).digest('hex');
+const tenth = x => Math.round(x * 10) / 10;
+
+// Use the longest piece's first rail to estimate ground metres per map unit, as in the T-6604 diagnosis.
+function scaleOf(api, { EDGE_INFO_STRIDE, EDGE_COL, RAIL_TRACK }, [stride, , , point]) {
+  const edges = api.edges_info();
+  let longest = 0, piece;
+  for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
+    const length = tenth(edges[i + EDGE_COL.length]);
+    if (length > longest) { longest = length; piece = edges[i + EDGE_COL.id]; }
+  }
+  const v = api.rail_polylines(), start = 1 + v[0] * stride;
+  for (let i = 1; i < start; i += stride) {
+    if (v[i] !== piece || v[i + 5] !== RAIL_TRACK) continue;
+    const first = start + v[i + stride - 2] * point, end = first + v[i + stride - 1] * point;
+    let length = 0;
+    for (let j = first + point; j < end; j += point) length += Math.hypot(v[j] - v[j - point], v[j + 1] - v[j + 1 - point]);
+    return length ? longest / length : 1;
+  }
+  return 1;
+}
+
+function routes(api, { LINE_COL: col, LINE_INFO_STRIDE, LINE_STROKE }, [, stride, , , point]) {
+  const lines = {}, info = api.lines_info();
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
+    const id = info[i + col.id];
+    // A train allocation can change independently of whether the line still works.
+    if (!info[i + col.ok] || info[i + col.broken]) continue;
+    lines[id] = { name: api.line_name(id), stops: api.line_stops(id).length, length: tenth(info[i + col.length]), runs: [[], []] };
+  }
+  const v = api.line_polylines(), start = 1 + v[0] * stride;
+  for (let i = 1; i < start; i += stride) {
+    const line = lines[v[i]];
+    if (!line || v[i + 13] !== -1 || (v[i + 8] & LINE_STROKE)) continue;
+    const run = line.runs[v[i + 1]], first = v[i + stride - 2], count = v[i + stride - 1];
+    for (let j = 0; j < count; j++) {
+      if (j % 3 && j !== count - 1) continue;
+      const p = start + (first + j) * point;
+      run.push([tenth(v[p]), tenth(v[p + 1])]);
+    }
+  }
+  return lines;
+}
+
+function distance(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], squared = dx * dx + dy * dy;
+  const t = squared ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / squared)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+function off(a, b, scale) {
+  let length = 0, at;
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i];
+    let d = b.length === 1 ? distance(p, b[0], b[0]) : Infinity;
+    for (let j = 1; j < b.length && d * scale > 8; j++) d = Math.min(d, distance(p, b[j - 1], b[j]));
+    if (d * scale > 8) {
+      at ??= p;
+      if (i) length += Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) * scale;
+    }
+  }
+  return { metres: Math.round(length), at };
+}
+
+function compare(old, lines) {
+  const failures = [];
+  for (const [id, before] of Object.entries(old.lines)) {
+    const after = lines[id], reasons = [];
+    if (!after) reasons.push('stopped');
+    else {
+      if (before.stops !== after.stops) reasons.push('stops ' + before.stops + ' -> ' + after.stops);
+      if (Math.abs(before.length - after.length) > 1) reasons.push('length ' + before.length + ' -> ' + after.length + ' m');
+      for (const [run, a] of before.runs.entries()) {
+        const b = after.runs[run];
+        if (a.length === b.length && a.every(([x, y], i) => x === b[i][0] && y === b[i][1])) continue;
+        for (const [side, result] of [['old', off(a, b, old.scale)], ['new', off(b, a, old.scale)]]) {
+          if (result.metres > 100) reasons.push(side + ' run ' + run + ' ' + result.metres + ' m off, leaving at (' + result.at + ')');
+        }
+      }
+    }
+    if (reasons.length) failures.push({ id, name: before.name, reasons });
+  }
+  return failures;
+}
+
+async function extract({ wasm, track, level, convert, layout, old }) {
+  const { initSync, TrackApi } = await import(pathToFileURL(join(wasm, 'sim.js')));
+  initSync({ module: readFileSync(join(wasm, 'sim_bg.wasm')) });
+  const api = new TrackApi(0, 0, true);
+  try {
+    if (convert != null) {
+      const net = TrackApi.convert_save_frame(track, convert);
+      if (net.length) track = net;
+    }
+    api.set_load_level(level);
+    api.set_load_older_update(true);
+    const start = performance.now();
+    if (!api.load(track)) throw new Error('load returned false');
+    const seconds = (performance.now() - start) / 1000;
+    const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
+    return old ? compare(old, lines) : { seconds, scale: scaleOf(api, layout, strides), lines };
+  } catch (error) {
+    return { error: String(error) };
+  } finally { api.free(); }
+}
+
+function child(job) {
+  return new Promise((accept, reject) => {
+    const worker = fork(script, ['extract'], { windowsHide: true, serialization: 'advanced' });
+    let result;
+    worker.once('error', reject);
+    worker.once('message', data => { result = data; });
+    worker.once('exit', code => code === 0 && result ? accept(result) : reject(new Error('extract exited ' + code)));
+    worker.send(job);
+  });
+}
+
+export async function loadSaveLayout() {
+  const { loadApp } = await import('./lib.mjs');
+  // The app reads the view hash at import, as in t4153-net.mjs.
+  globalThis.self ??= globalThis;
+  globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
+  return loadApp(
+    "export { trackFrameKind } from '@app/src/workers/saveFile.ts'; export { frameKindNumber } from '@app/src/game/frame.ts';" +
+    "export { NEW_GAME_FRAME } from '@app/src/game/cities.ts'; export { LINE_STROKE, RAIL_TRACK } from '@app/src/workers/railPolylines.ts';" +
+    "export { EDGE_INFO_STRIDE, EDGE_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
+}
+
+// A route approval cannot cover a stopped line, a different stop count or a change in another line.
+export function acceptedRoutes(before, after, ids) {
+  const lines = { ...before };
+  for (const id of ids) {
+    if (!before[id] || !after[id]) throw new Error('Line must run in both builds: L' + id);
+    if (before[id].stops !== after[id].stops) throw new Error('Stop count changed: L' + id);
+    const { length, runs } = after[id];
+    lines[id] = { ...before[id], length, runs };
+  }
+  return lines;
+}
+
+async function run(names, saves, folder, wasm, pin, ids) {
+  const n = corePlan()?.n ?? 3;
+  const { trackFrameKind, frameKindNumber, NEW_GAME_FRAME, ...layout } = await loadSaveLayout();
+  const queue = [...names].sort((a, b) => (saves[b].seconds ?? 0) - (saves[a].seconds ?? 0));
+  const active = new Set(), failures = [];
+  const log = progress('held saves', { total: queue.length, sample: () => [...active].join(', ') });
+  async function next() {
+    while (queue.length) {
+      const save = queue.shift(), old = saves[save];
+      active.add(save);
+      let raw = readFileSync(join(folder, save));
+      if (sha(raw) !== old.sha1) throw new Error('Held bytes changed for ' + save);
+      if (raw[0] === 0x1f) raw = gunzipSync(raw);
+      const end = 8 + raw.readUInt32LE(4), track = raw.subarray(end);
+      const level = JSON.parse(raw.subarray(8, end)).level ?? 0;
+      const convert = trackFrameKind(track) === NEW_GAME_FRAME.kind ? null : frameKindNumber(NEW_GAME_FRAME.kind);
+      const result = await child({ wasm, track, level, convert, layout, old: pin ? null : old });
+      if (result.error) failures.push({ save, reasons: ['save no longer loads: ' + result.error] });
+      else if (ids) old.lines = acceptedRoutes(old.lines, result.lines, ids);
+      else if (pin) Object.assign(old, result);
+      else for (const failure of result) failures.push({ save, ...failure });
+      active.delete(save);
+      log.step(save);
+    }
+  }
+  try { await Promise.all(Array.from({ length: n }, next)); }
+  finally { log.done(); }
+  return failures;
+}
+
+function add(files, folder, saves) {
+  const known = new Set(Object.values(saves).map(s => s.sha1)), names = [];
+  mkdirSync(folder, { recursive: true });
+  for (const file of files) {
+    const sha1 = sha(readFileSync(file));
+    if (known.has(sha1)) continue;
+    let name = basename(file);
+    if (saves[name]) name = basename(dirname(file)) + '-' + name;
+    if (saves[name]) throw new Error('Held name already taken: ' + name);
+    copyFileSync(file, join(folder, name));
+    known.add(sha1);
+    saves[name] = { sha1 };
+    names.push(name);
+  }
+  return names;
+}
+
+function write(file, value) {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = file + '.' + process.pid;
+  writeFileSync(tmp, JSON.stringify(value));
+  renameSync(tmp, file);
+}
+
+async function main() {
+  const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
+  const { values: args, positionals } = parseArgs({ allowPositionals: true, options: {
+    root: string, new: string, wasm: string, why: string, lines: string, all: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
+  } });
+  const pin = positionals[0] === 'pin';
+  const modes = [args.all, args.lines != null, args.add.length || args['add-list'].length].filter(Boolean);
+  if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
+      (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
+    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --all, --lines or additions');
+  }
+  const root = resolve(args.root ?? join(maps(), 'artifacts/trainworld/held-saves'));
+  const folder = join(root, 'saves'), reference = join(root, 'reference.json');
+  const wasm = resolve(args.wasm ?? args.new ?? join(dirname(script), '../app/src/wasm/track'));
+  const hash = sha(readFileSync(join(wasm, 'sim_bg.wasm')));
+  const bytes = pin && !existsSync(reference) ? null : readFileSync(reference);
+  const ref = bytes ? JSON.parse(bytes) : { pins: [], saves: {} };
+  const { saves } = ref;
+  if (args['add-list'].length !== args.from.length) throw new Error('Each --add-list needs a --from folder');
+  const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
+  let names = Object.keys(saves), ids;
+  if (args.lines != null) {
+    const match = /^([^:]+):(\d+(?:,\d+)*)$/.exec(args.lines);
+    if (!match || !Object.hasOwn(saves, match[1])) throw new Error('Expected --lines <held save>:<id,id,...>');
+    names = [match[1]];
+    ids = match[2].split(',');
+  } else if (pin && !args.all) names = add(files, folder, saves);
+  if (!names.length) throw new Error('No saves to check or add');
+  const memo = pin ? null : join(root, 'verdicts', [hash, sha(bytes), sha(readFileSync(script))].join('-') + '.json');
+  const cached = memo && existsSync(memo);
+  const failures = cached ? JSON.parse(readFileSync(memo)) : await run(names, saves, folder, wasm, pin, ids);
+  if (pin && !failures.length) {
+    const keep = join(root, 'wasm-' + hash);
+    mkdirSync(keep, { recursive: true });
+    for (const f of ['sim.js', 'sim_bg.wasm', 'package.json']) if (existsSync(join(wasm, f))) copyFileSync(join(wasm, f), join(keep, f));
+    ref.pins.push({ at: new Date().toISOString(), wasm: hash, saves: names, lines: ids, why: args.why });
+    write(reference, ref);
+  }
+  if (memo && !cached) write(memo, failures);
+  const lines = names.reduce((sum, name) => sum + Object.keys(saves[name].lines ?? {}).length, 0);
+  console.log(names.length + ' saves, ' + lines + ' running lines, ' + failures.length + ' failures' + (cached ? ' (cached)' : ''));
+  for (const { save, id, name, reasons } of failures.slice(0, 30)) {
+    console.log(save + (id ? ' L' + id + ' ' + JSON.stringify(name) : '') + ': ' + reasons.join(', '));
+  }
+  console.log(pin ? (failures.length ? 'Reference unchanged' : reference) : memo);
+  if (failures.length) process.exitCode = 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === script) {
+  if (process.argv[2] === 'extract' && process.send) process.once('message', async job => process.send(await extract(job)));
+  else main().catch(error => { console.error(error); process.exitCode = MACHINE_EXIT; });
+}

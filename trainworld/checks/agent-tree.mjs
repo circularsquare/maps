@@ -28,7 +28,7 @@
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
+// files, the pipeline's unit tests for pipeline/, held saves for load changes, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
@@ -45,6 +45,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
+import { saveLoadReason } from './held-saves.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
@@ -659,6 +660,20 @@ function ruffOwn(dir, tw, ruff, into) {
 const touchesSim = (files) => files.some((f) => f.startsWith('trainworld/sim/'));
 // --force lifts worker rerun limits. Only agent_cargo knows whether the full suite passed on this exact sim/.
 const rustStep = (root) => ['rust tests', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'test', '--full', '--force'], root];
+function previewHeldSaves(dir) {
+  const reason = saveLoadReason(dir, git(dir, 'merge-base', 'master', 'HEAD'));
+  if (reason) console.log(`would run the held-saves check: ${reason}`);
+}
+
+function heldSaves(dir, base) {
+  const reason = saveLoadReason(dir, base);
+  if (!reason) return '';
+  tell(`${path.basename(dir)}: checking held saves (${reason})`);
+  if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
+  const root = path.join(dir, 'trainworld');
+  return runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs')], root]], dir, [], base)[0];
+}
+
 function quickChecks(dir, into = 'master', gate = null) {
   const { tw } = changes(dir, into);
   const simple = sourceGates(dir, tw, into, gate);
@@ -949,6 +964,8 @@ function testBeforeLock(dir, files, skipChecks) {
   try {
     const [result] = runSteps([rustStep(path.join(dir, 'trainworld'))], dir, tw, base);
     tell(`${name}: ${result}`);
+    const held = heldSaves(dir, base);
+    if (held) tell(`${name}: ${held}`);
   } catch (e) {
     gitLoud(dir, 'reset', '-q', base);
     fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again.`);
@@ -987,6 +1004,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
         tell(`${treeName}: running landing checks${touchesSim(tw) ? ' (full Rust tests if sim/ has no matching pass)' : ''}`);
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
         checks = quickChecks(dir, base, gate);
+        const held = touchesSim(tw) && heldSaves(dir, base);
+        if (held) checks += ', ' + held;
       }
       wiki = rebuildWiki(dir, base, skipChecks);
     } catch (e) {
@@ -1516,6 +1535,7 @@ function finishRound(specs) {
         const parked = readPending(s.dir).length;
         const fresh = cl.exists && cl.differs ? cl.items.length : 0;
         if (dry) {
+          if (!s.skipChecks && s.sim) previewHeldSaves(s.dir);
           console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', s.gate)} (on the tree as it is; the landing runs them again after the rebase)`);
           step = 1;
           line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
@@ -1786,7 +1806,12 @@ if (cmd === 'new') {
   if (dry) {
     const pre = preflight(dir);
     if (pre.error) fail(pre.error);
-    if (!skipChecks) { try { console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
+    if (!skipChecks) {
+      try {
+        if (touchesSim(pre.tw)) previewHeldSaves(dir);
+        console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`);
+      } catch (e) { fail(e.message); }
+    }
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw, dir)) console.log(`WARNING overlap: ${w}`);
