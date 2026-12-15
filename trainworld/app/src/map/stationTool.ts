@@ -27,7 +27,7 @@ import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -396,7 +396,7 @@ export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<nu
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const halfM = plat / 2 * perM;
   const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span);
-  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, hemmed: !!span?.hemmed });
+  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, boxKind(spanFlags(span) | (tram ? ST_TRAM : 0), perM));
 }
 
 /** A ghost's outline, as wide as a built station's rim and inside the box's edge as that is (a stroke is
@@ -600,11 +600,11 @@ function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNul
     const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, box.span, way) : shape;
     const hw = rs.halfWidth;
     const boxOff = box.span ? box.span.off : 0;
-    const yAt = (sl: number) => -(offs[sl] - boxOff) * pxPerM;
+    const yAt = (sl: number) => -(offs[sl] - boxOff) * pxPerM - rs.shift;
     const strips: [number, number][] = [];
     if (faceOf(box.lo) & 1) {
       if (each) strips.push([-hw + rimGap, yAt(box.lo) - singleH - gap]);
-      else strips.push([-hw + rimGap, -(faces.length === 1 ? singleH : dblOut) - gap]);
+      else strips.push([-hw + rimGap, -(faces.length === 1 ? singleH : dblOut) - rs.shift - gap]);
     }
     for (let i = box.lo + 1; i <= box.hi; i++) {
       const hasA = (faceOf(i - 1) & 2) !== 0, hasB = (faceOf(i) & 1) !== 0;
@@ -616,7 +616,7 @@ function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNul
     }
     if (faceOf(box.hi) & 2) {
       if (each) strips.push([yAt(box.hi) + singleH + gap, hw - rimGap]);
-      else strips.push([(faces.length === 1 ? singleH : dblOut) + gap, hw - rimGap]);
+      else strips.push([(faces.length === 1 ? singleH : dblOut) - rs.shift + gap, hw - rimGap]);
     }
     const dx = rs.x - shape.x, dy = rs.y - shape.y;
     for (const [y0, y1] of strips) {

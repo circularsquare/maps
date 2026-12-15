@@ -27,7 +27,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
-import { platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
+import { mirrorSpan, platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
  * 2,000 km network, T-063). */
@@ -539,7 +539,7 @@ export function stationSpans(
   end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean },
 ): PlatformSpan[] {
   const spans = anchorSpans(offs, slots, force);
-  return end && spans.length && runsAgainst(end.first, end.pts, end.atA) ? spans.map((s) => ({ ...s, off: -s.off })) : spans;
+  return end && spans.length && runsAgainst(end.first, end.pts, end.atA) ? spans.map(mirrorSpan) : spans;
 }
 
 /** Whether piece `e` is drawn track by track rather than as one stroke: 3+ tracks, station spread, or a double whose
@@ -687,8 +687,7 @@ export function oneTrack(n: OneRow): { slot: number; face: number } | null {
 }
 
 /** T-5891: the one box of a one-platform station (`oneTrack`) over the piece its tracks lie on (`OneRow.slotOffs`, m
- * left of its centre line): `spanForRun` over its track, reaching `ONE_FACE_RIM_M` on its platform's side, both sides
- * `TRAM_BOX` of that for a tram stop. A track with no laid face (a legacy single-track stop) takes the drawn
+ * left of its centre line): `spanForRun` over its track. A track with no laid face (a legacy single-track stop) takes the drawn
  * `outside()`, a side of the box's axis (0: none, no box). `end`: as `stationSpans`. Every one-platform box drawn (the
  * map, the station tool's ghost and placed box, a box drawn ahead, a move's plan) comes from here. */
 export function oneBox(n: OneRow, outside: () => number, tram: boolean, end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean }): OneBox | null {
@@ -704,5 +703,5 @@ export function oneBox(n: OneRow, outside: () => number, tram: boolean, end?: { 
     sides = o * flip < 0 ? 1 : 2;
   }
   const s = spanForRun(offs, slot, slot, sides, tram ? TRAM_BOX : 1);
-  return { span: { ...s, off: flip * s.off }, side: (sides === 1 ? -flip : flip) as 1 | -1, trackOff: flip * offs[slot], use };
+  return { span: back ? mirrorSpan(s) : s, side: (sides === 1 ? -flip : flip) as 1 | -1, trackOff: flip * offs[slot], use };
 }

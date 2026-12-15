@@ -15,7 +15,7 @@ import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
-import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
 import { LINE_K, TRACK_K } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
@@ -704,8 +704,7 @@ uniform float u_line;    // a line's width (px): a station covers the lines thro
 uniform float u_ring;    // its dark rim (px)
 uniform float u_boxes;   // 1: platforms along the track; 0: dots (zoomed out)
 uniform highp int u_no_bp; // 1: blueprint stations are not drawn (Settings' Show blueprints)
-uniform vec2 u_fixed;   // a box's half width (T-204, T-239): px at BOX_WIDTH_ZOOM, and local
-                         // units per px there; the width on the ground, and the least on screen (T-553)
+uniform vec3 u_fixed;   // half width and local units per px at BOX_WIDTH_ZOOM, drawn half pitch now (px)
 uniform highp int u_pass; // stations: 0 every one but the selected, 1 the selected only
 uniform highp int u_layer; // 0 the dark shape, 1 the white inside the rim, 2 riders waiting (T-219)
 uniform highp int u_room; // 1: the waiting rooms joined to the boxes instead (T-1416)
@@ -791,7 +790,11 @@ void main() {
   // quarter, whatever lines are drawn wider (T-239), so its length and width scale together and
   // it keeps one shape from there in; further out it keeps that width on screen (T-553)
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
-  float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, boxes);
+  float mPx = kAt(mid.y) * perLoc;
+  float neg = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_NEG}, boxes);
+  float posSide = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_POS}, boxes);
+  float hw = 0.5 * (posSide + neg);
+  vec2 boxOrigin = cs - across * (0.5 * (posSide - neg));
   // a dot covers a plain line through it as drawn now
   float cover = 0.3 * u_line + u_ring + u_pixel;
   float hl = max(len, hw);
@@ -800,7 +803,7 @@ void main() {
   float lo, hi, xl, xh;
   // the quad's offset from the platform's middle and its axes on screen (a waiting room's own)
   vec2 shift = vec2(0.0), ra = along, rn = across;
-  v_at = vec4(a_st.xy, cs);
+  v_at = vec4(a_st.xy, boxOrigin);
   v_inst = -1;
   if (v_dot > 0.0) {
     v_size = vec3(hl, hw, 0.0);
@@ -816,7 +819,7 @@ void main() {
     vec2 mn = vec2(1e20), mx = vec2(-1e20);
     v_inst = stIdx;
     for (int i = 0; i < ${PLATFORM_POINTS}; i++) {
-      q[i] = centrePoint(stIdx, i, a_st.xy, cs, along, across);
+      q[i] = centrePoint(stIdx, i, a_st.xy, boxOrigin, along, across);
       if (i > 0) total += length(q[i] - q[i - 1]);
       mn = min(mn, q[i]);
       mx = max(mx, q[i]);
@@ -1046,7 +1049,7 @@ precision highp float;
 ${PROJECT_GLSL}
 uniform vec2 u_viewport;
 uniform float u_ring;
-uniform vec2 u_fixed;
+uniform vec3 u_fixed;
 uniform highp int u_pass;
 uniform highp int u_no_bp;
 uniform float u_pixel;
@@ -1084,7 +1087,9 @@ void main() {
   vec2 across = length(nrm) > 1e-6 ? normalize(nrm) : vec2(-along.y, along.x);
   float axisLoc = length(a_axis);
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
-  float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, true);
+  float mPx = kAt(mid.y) * perLoc;
+  float neg = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_NEG}, true);
+  float posSide = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_POS}, true);
   float gap = 0.75 * u_pixel;
   float rimGap = u_ring + 2.0 * u_pixel;
   float singleH = u_track_w.x, dblOut = u_track_w.y;
@@ -1092,23 +1097,23 @@ void main() {
   int mode = packed & 7;
   float y0 = 0.0, y1 = 0.0;
   if (mode == 0) {
-    y0 = max(a_plat.z * perLoc + singleH + gap, -hw + rimGap);
-    y1 = min(a_plat.w * perLoc - singleH - gap, hw - rimGap);
+    y0 = max(a_plat.z * perLoc + singleH + gap, -neg + rimGap);
+    y1 = min(a_plat.w * perLoc - singleH - gap, posSide - rimGap);
   } else if (mode == 1) {
     float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
-    y0 = max(a, -hw + rimGap);
-    y1 = min(a + 0.55 * max(0.0, b - a), hw - rimGap);
+    y0 = max(a, -neg + rimGap);
+    y1 = min(a + 0.55 * max(0.0, b - a), posSide - rimGap);
   } else if (mode == 2) {
     float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
-    y1 = min(b, hw - rimGap);
-    y0 = max(b - 0.55 * max(0.0, b - a), -hw + rimGap);
+    y1 = min(b, posSide - rimGap);
+    y0 = max(b - 0.55 * max(0.0, b - a), -neg + rimGap);
   } else if (mode == 3) {
-    if (a_plat.w < 0.0) { y0 = -hw + rimGap; y1 = a_plat.z * perLoc - singleH - gap; }
-    else { y0 = a_plat.z * perLoc + singleH + gap; y1 = hw - rimGap; }
+    if (a_plat.w < 0.0) { y0 = -neg + rimGap; y1 = a_plat.z * perLoc - singleH - gap; }
+    else { y0 = a_plat.z * perLoc + singleH + gap; y1 = posSide - rimGap; }
   } else {
     float dir = a_plat.w;
     float trackEdge = a_plat.z > 0.5 ? singleH : dblOut;
-    float outerEdge = hw - rimGap;
+    float outerEdge = (dir < 0.0 ? neg : posSide) - rimGap;
     if (dir < 0.0) { y0 = -outerEdge; y1 = -trackEdge - gap; }
     else { y0 = trackEdge + gap; y1 = outerEdge; }
   }

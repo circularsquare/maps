@@ -134,7 +134,7 @@ export class NetworkRenderer {
   detailedTrains = false;
   stationShapeBuf: WebGLBuffer | null = null;
   /** how the last draw sized stations, CSS px (picking, the cut-out above the demand bubbles) */
-  stationStyle: StationStyle = { boxes: false, radius: stationRadii(12), linePx: 0, ringPx: stationRing(12), boxLinePx: interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx: stationRing(BOX_WIDTH_ZOOM) };
+  stationStyle: StationStyle = { boxes: false, halfPitchPx: 0, radius: stationRadii(12), linePx: 0, ringPx: stationRing(12), boxLinePx: interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx: stationRing(BOX_WIDTH_ZOOM) };
   /** zoomed out below STATIONS_ZOOM at the last draw: trains neither drawn nor picked (T-205) */
   trainsHidden = false;
   /** T-3625: the stations are switched off in Settings (set each draw) */

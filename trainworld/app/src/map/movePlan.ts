@@ -4,7 +4,7 @@
 import { groundScale, packToLngLat } from "../game/coords";
 import type { MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { railsByPiece } from "../workers/railPolylines";
-import { toLocal } from "./geo";
+import { kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
@@ -352,7 +352,8 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
   const flag = Math.round(raw.st[i * 3 + 2]);
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
   const buf = { stationShape: raw.shape, stationAxis: raw.axis, stationLine: raw.line };
-  return stationShape(raw.st[i * 3], raw.st[i * 3 + 1], platformShapeAt(buf, i), raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, boxKind(flag));
+  const sh = platformShapeAt(buf, i), y = raw.st[i * 3 + 1];
+  return stationShape(raw.st[i * 3], y, sh, raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, boxKind(flag, kAtY(y + sh.my)));
 }
 
 /** Hit-test planned station boxes in `raw`, returning the station node id or -1. */

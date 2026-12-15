@@ -70,7 +70,8 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const ring = boxes ? stationRing(zoom) : dotRing(zoom);
   const boxLinePx = interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx = stationRing(BOX_WIDTH_ZOOM);
   const wl = wLine / dpr;
-  rnd.stationStyle = { boxes, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
+  const lanes = laneState(zoom);
+  rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
   const project = projector(rnd, cam, a, vp[0] / dpr, vp[1] / dpr);
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
@@ -95,7 +96,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const flatMode = opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1;
   const paintCode: 0 | 1 | 2 | 3 | 4 = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : 0;
   const redraw = !cache || cache.stale(vp[0], vp[1], [zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flatMode, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.strokeCull ? 1 : 0, rnd.strokeLod ? 1 : 0, rnd.strokeGather ? 1 : 0, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours());
-  return { cam, time, zoom, dpr, opt, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw };
+  return { cam, time, lanes, zoom, dpr, opt, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw };
 }
 
 function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
@@ -116,7 +117,7 @@ function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
 }
 
 function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
-  const { zoom, dpr, opt, gl, lc, vp, k, wLine } = c;
+  const { zoom, dpr, opt, gl, lc, vp, k, wLine, lanes } = c;
   gl.useProgram(rnd.strokeProg);
   const u = rnd.strokeU;
   setCamera(gl, u, lc);
@@ -164,7 +165,6 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.slotPx = opt.paint ? 0 : wLine / dpr;
   // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
   // thin out zoomed out and as double track opens into its two tracks close in
-  const lanes = laneState(zoom);
   // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
   const bandOn = !rnd.lineBands || opt.paint || (rnd.trafficWidths && !rnd.trafficBands) ? 0 : bandStrength(wLine / dpr, lanes.grow);
   rnd.bandPx = bandOn * wLine / dpr;
@@ -214,7 +214,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  return { u, mute, lanes, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx };
+  return { u, mute, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
@@ -514,7 +514,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE0);
     // local units per px at BOX_WIDTH_ZOOM (the box's width, T-204)
     const unitAtBox = unitPerPxAt(BOX_WIDTH_ZOOM) / dpr;
-    gl.uniform2f(su.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
+    gl.uniform3f(su.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox, 0.5 * G);
     gl.bindVertexArray(rnd.stationVao);
     gl.uniform1f(su.u_pixel, dpr);
     gl.uniform1i(su.u_layer, 0);
@@ -805,7 +805,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         setCamera(gl, pu, lc);
         gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
         gl.uniform1f(pu.u_ring, ring * dpr);
-        gl.uniform2f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
+        gl.uniform3f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox, 0.5 * G);
         gl.uniform1i(pu.u_pass, stPass);
         gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
         gl.uniform1f(pu.u_pixel, dpr);

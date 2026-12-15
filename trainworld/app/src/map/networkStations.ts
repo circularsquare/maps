@@ -457,7 +457,7 @@ export function buildStations(
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
-      for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half || a![k].hemmed !== b[k].hemmed) return false;
+      for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half || a![k].open !== b[k].open) return false;
       return true;
     };
     if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameNumbers(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1] || c.srcLine !== n.line)) || !sameSpans(c.spans, spans)) {

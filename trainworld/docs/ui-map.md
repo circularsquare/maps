@@ -614,12 +614,12 @@ number) and shows n as its symbol.
   bare (e.g. tracks 1-2 and 4-5 on a 5-track piece leave track 3 visible, keeping one station label, dot, and click
   target; T-5063): each box spans its run's drawn track offsets from `station_slot_offs` plus 4 m past an outer side's track centre, or at most half
   the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191;
-  `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857), and platform faces sit beside each track wherever the piece is drawn track by track (`drawnEach`). Such a box is never narrower than the normal box
-  below, so side-by-side and pushed-apart stations keep the normal width (T-5438), except a box with a track of its piece
-  right beside it that has no platform there (`hemmed`, `ST_HEMMED`): that one keeps its true width, with no tram
-  share and on screen never narrower than the rim plus 1 px (T-4874; `boxHalfPx` and its shader twin). The normal
-  box's width is fixed on the ground
-  like its length from zoom 15 (`BOX_WIDTH_ZOOM`): 1.125 times a plain line and its rim
+  `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857), and platform faces sit beside each track wherever the piece is drawn track by track (`drawnEach`).
+  A platform side with no track of the piece beyond it reaches as far past its track as the normal double's rim
+  reaches past its drawn track, at least 4 m. When both sides are open the box also keeps the normal minimum width.
+  A closed side keeps its ground width with a screen minimum of the rim plus 1 px for visibility. The box shifts
+  across as needed while the strips stay beside their tracks (`boxSidePx` and its shader twin). The normal
+  box's width and length are fixed on the ground from zoom 15 (`BOX_WIDTH_ZOOM`). Its width is 1.125 times a plain line and its rim
   there (11.25 px, about 24 m at New York's latitude; `BOX_NARROW`, T-652), so its shape never changes with zoom and it is
   never shorter than it is wide. Further out, to zoom 14, it keeps that 11.25 px on screen (white 7.25 px
   across) while its length keeps shrinking with the ground, about 40-55 px at zoom 14. The same
@@ -648,12 +648,12 @@ number) and shows n as its symbol.
 - **One-platform stations** [T-5891, Anita 2026-12-08: "every one platform station to look the same"]: a station
   whose platforms are all on one track (`ClockNode.slots`), with edges laid on at most one side of it and its track not
   splitting round a passing loop there, is one box over that track (`oneBox`, `ST_ONE`): any number of tracks, a one
-  way station on double track (T-3332), a stop on single track (T-3540), rail or tram. The box reaches 4 m past
-  the track on the side away from its platform (`SPAN_RIM_M`) and 6.8 m on the platform's side (`ONE_FACE_RIM_M`,
-  Anita: "70% thicker"), each at most half the gap to a track beside it (`spanForRun`), both 0.7 of that on a tram stop.
-  It is hemmed (its true width, no floor). A bulge sits on the platform's side over the middle half of the platform
+  way station on double track (T-3332), a stop on single track (T-3540), rail or tram. An open platform side follows the same rule as above.
+  Facing another track it reaches 6.8 m (`ONE_FACE_RIM_M`), and the side away from the platform reaches 4 m.
+  These closed sides use 0.7 of those distances for trams and stop at half the gap to a neighbouring track
+  on the ground (`spanForRun`). A bulge sits on the platform's side over the middle half of the platform
   (`ONE_BULGE_K`), a quarter of the box's true width deep (`ONE_BULGE_SHARE`, Anita: "its width can be like 25% the
-  width of the station box"); box and bulge are fixed on the ground, so their shape never changes with zoom. Its riders,
+  width of the station box"). The bulge depth stays fixed on the ground. Its riders,
   both ways' on single track, fill the whole box as its fuller side; its one grey platform strip runs from its track
   to the rim on the platform's side; its waiting room is sized by the box. The station tool's ghost for one new
   platform alone is the same box. A passing station keeps a platform each side (T-3564, Anita: "drawing can go back

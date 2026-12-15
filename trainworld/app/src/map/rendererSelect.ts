@@ -1,5 +1,6 @@
 // Station selection, hit-testing, shapes, and reach (T-5108, moved out of renderer.ts).
 
+import { kAtY } from "./geo";
 import { ANNEX_ROOM, PLATFORM_POINTS, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, insideStation, platformPoints, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationReachPx, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { UPGRADE } from "../game/upgrades";
 import { timed } from "../game/stepTimes";
@@ -49,7 +50,8 @@ export function stationShapeOf(rnd: NetworkRenderer, i: number, project: Project
   const n = rnd.net!;
   const flag = Math.round(n.stations[i * 3 + 2]);
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
-  return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, rnd.stationStyle, (flag & 1) !== 0, plain ? 0 : one, boxKind(flag));
+  const sh = platformShapeAt(n, i), y = n.stations[i * 3 + 1];
+  return stationShape(n.stations[i * 3], y, sh, n.stationShape?.[i * 4 + 3] ?? 0, project, rnd.stationStyle, (flag & 1) !== 0, plain ? 0 : one, boxKind(flag, kAtY(y + sh.my, n.anchor)));
 }
 
 /** T-5063: extra platform box `k` of `net.extraBoxes` on screen (`boxes` mode only). */
@@ -57,7 +59,7 @@ export function extraShapeOf(rnd: NetworkRenderer, k: number, project: Project):
   const eb = rnd.net!.extraBoxes!;
   const flag = Math.round(eb.st[k * 3 + 2]), P2 = 2 * PLATFORM_POINTS;
   const sh = { mx: eb.shape[k * 4], my: eb.shape[k * 4 + 1], ax: eb.axis[k * 2], ay: eb.axis[k * 2 + 1], phi: eb.shape[k * 4 + 2], pts: eb.line.subarray(k * P2, (k + 1) * P2) };
-  return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, rnd.stationStyle, (flag & 1) !== 0, 0, boxKind(flag));
+  return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, rnd.stationStyle, (flag & 1) !== 0, 0, boxKind(flag, kAtY(eb.st[k * 3 + 1] + sh.my, rnd.net!.anchor)));
 }
 
 /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two
