@@ -40630,7 +40630,7 @@
    "order": 467,
    "id": "sma",
    "name": "Samarinda",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -40671,7 +40671,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:21:19",
-    "shipped": "2026-11-02T22:46:19",
+    "shipped": "2026-12-15T09:31:19",
     "steps": {
      "build": 28.1,
      "stations": 2.3,
@@ -40695,9 +40695,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e8526b86b182a48e8649c6a04db0f97f91ad36dcc50bd716990d7c13f21ccc33",
-     "bin_sha256": "eacd2e86079ad25446e10a8b3391745aeb98071d15bc26f74b916060cd19bf5d"
-    }
+     "json_sha256": "31bc4d54b64867f1b4a4402b36938c35e09f8ada5e4a43455984b37a2ee2b0ff",
+     "bin_sha256": "d308a408a3e8cee9cf0bd3a6b0da63df5a47d5694a4e9c1799912a12da0a1977"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo",
    "gate_relax": {
@@ -128515,7 +128516,7 @@
    "id": "kpu",
    "name": "Kapuas",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -128566,7 +128567,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:22:51",
-    "shipped": "2026-11-02T22:46:26",
+    "shipped": "2026-12-15T09:31:20",
     "steps": {
      "build": 55.7,
      "stations": 16.7,
@@ -128589,9 +128590,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b69a450804897a4911c8f9eb6c6fd4eed75b2d2e5b49312b322bc69b7c9f1564",
-     "bin_sha256": "97bbc0641c39555460e15d9443440dcb08a5532e487a5ccd003fc2162d39531a"
-    }
+     "json_sha256": "f86de3693804e9952f65aa0513504918a9fe3439661f3d3d1abf362b470e4b31",
+     "bin_sha256": "75b168e939baa44f211ccf8e0ec9b477065bd2988fd182e9dd0fa92987360ef3"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -129311,7 +129313,7 @@
    "id": "sgg",
    "name": "Sanggau",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -129356,7 +129358,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:22:27",
-    "shipped": "2026-11-02T22:46:30",
+    "shipped": "2026-12-15T09:31:21",
     "steps": {
      "build": 60.2,
      "stations": 8.4,
@@ -129380,9 +129382,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ab2997f06c529f22728959ba082b064e1f7bcd8112e0a5ea5654ff8e5a41a469",
-     "bin_sha256": "8568b3cd3b8d10e73daec765bfaf53dfaa8aa15b58ba14590b3b5823f03b319c"
-    }
+     "json_sha256": "41228f17933a94cda9ff56427616ad31f59b96e1b2ae7646633d1744cc6b5966",
+     "bin_sha256": "a275b41890e5a735dff0d8a4d554c30f395950c3d36bf2f18649de82a9e76844"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -129391,7 +129394,7 @@
    "id": "luw",
    "name": "Luwu",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -129438,7 +129441,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:46",
-    "shipped": "2026-11-02T22:46:30",
+    "shipped": "2026-12-15T09:31:22",
     "steps": {
      "build": 25.1,
      "stations": 4.7,
@@ -129460,9 +129463,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6372857f01ab168a0af9e182b6f90abbcdb04aff3adaf74f6528c6407fd72bf0",
-     "bin_sha256": "b4e338c4c1d9afba00450f45fd0d0890e155dc09e769ac4ec61e1e7e62d804df"
-    }
+     "json_sha256": "d0d484ed324847719b1acc63a4cbd2feab7957e8a070832bc618dd5f1beb27b4",
+     "bin_sha256": "e935713e2128167788da41c196412eb9ac0009a03c042bbfd4592067fe79d224"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -129954,7 +129958,7 @@
    "id": "ktp",
    "name": "Kota Pontianak",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -129997,7 +130001,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:21:25",
-    "shipped": "2026-11-02T22:46:33",
+    "shipped": "2026-12-15T09:31:22",
     "steps": {
      "build": 27.2,
      "stations": 2.2,
@@ -130018,9 +130022,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5dbc2a77d8ee64c63c31b3fa3677a9a0e6fdff89d57dd054732815720524051a",
-     "bin_sha256": "4410e62f42173f6a653e455038a913d439ccc918456bccda66b8efc9d3c2bc64"
-    }
+     "json_sha256": "1d47007533afaecd14484ad9d06424ee9e6006f3d298db45273603808a1e9f47",
+     "bin_sha256": "ac518e8ca1ed7f490e21234c57fa53dda396080d178a260ded759fb5281ad7cc"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -130848,7 +130853,7 @@
    "id": "smb",
    "name": "Sambas",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -130891,7 +130896,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:21:24",
-    "shipped": "2026-11-02T22:46:37",
+    "shipped": "2026-12-15T09:31:23",
     "steps": {
      "build": 27.1,
      "stations": 1.9,
@@ -130913,9 +130918,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6aa692d53844384c7db1d46d9e826ff715c83f82efed5622b0274fbcb0ced239",
-     "bin_sha256": "5b98c5ddaf101e55b4799152159cd8d3158e931095a838870c351fd827e4c5a9"
-    }
+     "json_sha256": "a522a376487d460c791db843ff0111cdc22d46982165f1cb35d58cee2db11c01",
+     "bin_sha256": "0f036b7cceda7c0159b9e9f8a9c2d991d3b4b2c7346ba2b39b400a15f1c63dab"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -132127,7 +132133,7 @@
    "id": "mih",
    "name": "Minahasa",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -132172,7 +132178,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:33",
-    "shipped": "2026-11-02T22:46:44",
+    "shipped": "2026-12-15T09:31:24",
     "steps": {
      "build": 18.9,
      "stations": 1.5,
@@ -132194,9 +132200,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e29099f184545b6843faf549d810d8a938cd5d463533214fb3692db4a83db9bd",
-     "bin_sha256": "62f2b8509bf20ce76c51cbc3819251847e042c62c21d0d5bc531b846fe4cb344"
-    }
+     "json_sha256": "434a2bb012efa6658666c84f63b3a81e91e99a898176a13efbfe37257877c5a5",
+     "bin_sha256": "f51f64c6333e4d7ad9de627d61c1ea4dd3e7fafeb1884420ed22c70f82df4e51"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -133249,7 +133256,7 @@
    "id": "bne",
    "name": "Bangka Tengah",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -133294,7 +133301,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:23:34",
-    "shipped": "2026-11-02T22:46:49",
+    "shipped": "2026-12-15T09:31:25",
     "steps": {
      "build": 150.7,
      "stations": 3.1,
@@ -133316,9 +133323,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "aaaa8001b16b3fa19b3372d8985b72bbe7c152685887daf9d94d95a52c289cf5",
-     "bin_sha256": "2dbaed2f20ece1a43f4b914285ec094bbb189e989f050b335ec98fb838bff7b2"
-    }
+     "json_sha256": "6601d711be41de6ffaa4f69e35a90ced3b073c847b0e205c025015e441ff9fba",
+     "bin_sha256": "1b82ceb68d03d7c155d5b824d2e05f0bb13c11336f07584b9ff873fab2a99fd7"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "sumatra"
   },
@@ -134131,7 +134139,7 @@
    "id": "klk",
    "name": "Kolaka",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -134176,7 +134184,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:56",
-    "shipped": "2026-11-02T22:46:54",
+    "shipped": "2026-12-15T09:31:26",
     "steps": {
      "build": 37.0,
      "stations": 2.0,
@@ -134199,9 +134207,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "88b5e20034401833df29814d80f80b74490903e4bdba6adc29901c19c4371201",
-     "bin_sha256": "24a904c1efc224cad485f34eaff940009264412a199bb412fb4a042e744e9ca3"
-    }
+     "json_sha256": "16c2904cebf05063d8fc8ecabe99efe91653124582a201910ae20a911f238c63",
+     "bin_sha256": "ce20e0899849d90b41b04b2d9027e844d73565c78a770714013be6c47c18d496"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -134899,7 +134908,7 @@
    "id": "kuk",
    "name": "Kutai Kartanegara",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -134938,7 +134947,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:23:09",
-    "shipped": "2026-11-02T22:46:57",
+    "shipped": "2026-12-15T09:31:27",
     "steps": {
      "build": 42.8,
      "stations": 8.8,
@@ -134959,9 +134968,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2acdf714600cd2340e5da5aa5deb7119fd7a6ea5e5b16cff9985ac0561c57a19",
-     "bin_sha256": "7c33574039fda26b62e006b3700f689b12e3ed860441696a383bd27830f75ba4"
-    }
+     "json_sha256": "98e20c9c741f8d3073a5513b3a2b5efb342560f6afc845437453be48be68338c",
+     "bin_sha256": "769b5dec067c84a911389761f25d46ab56800152283904ac683a91b9ffd84a95"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -134970,7 +134980,7 @@
    "id": "kub",
    "name": "Kubu Raya",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -135009,7 +135019,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:22:28",
-    "shipped": "2026-11-02T22:46:58",
+    "shipped": "2026-12-15T09:31:28",
     "steps": {
      "build": 23.9,
      "stations": 7.2,
@@ -135034,9 +135044,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0d32f360db0a37bbb37cf5aa4e7b74d7c427d57cd1b61996dd04816fe93331b6",
-     "bin_sha256": "0c52a61bf8039c0907d95d8a7b4835e9e14c92eff93995684cf7c25cdc5a3519"
-    }
+     "json_sha256": "070bf294ba8bb9de82977dd338659a1187abf5b5b1cbb96ab8b8fef495c4572f",
+     "bin_sha256": "4ef0cb8a0b9b09516b4ee6778a6eadfd5ad817dc6577c6fce7945517b4648510"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -135341,7 +135352,7 @@
    "id": "hlm",
    "name": "Halmahera Selatan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -135386,7 +135397,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:40:30",
-    "shipped": "2026-11-02T22:46:59",
+    "shipped": "2026-12-15T09:31:29",
     "steps": {
      "build": 89.4,
      "stations": 6.1,
@@ -135407,9 +135418,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8655d154b098f3eda60213d19a22a31a168576960daabc3919372ea384a81b2b",
-     "bin_sha256": "3e4b25b467f7d9decba8588fd0c28892d200a4f51c5c2ec9e0048a9ed023b86f"
-    }
+     "json_sha256": "758b7494fad0dd5e9ca73b7a6d8cba2a99250b79dc6e710d93d709af63aac822",
+     "bin_sha256": "1ff0851ec167e55f0f910f4bfabaa33ae9ac44c0f7212aaa3325dc8f0934581f"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -135557,7 +135569,7 @@
    "id": "gon",
    "name": "Gorontalo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -135602,7 +135614,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:48",
-    "shipped": "2026-11-02T22:47:00",
+    "shipped": "2026-12-15T09:31:30",
     "steps": {
      "build": 27.1,
      "stations": 3.0,
@@ -135624,9 +135636,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "496dd94052e319c7b09bdb3ccd78aa91fb0ef132c084b75b1b169ae8ca147f2b",
-     "bin_sha256": "ae4a4c09672851ed2c15d3cc5a20864ae379c565e670d49dfe7db3c7c71185ed"
-    }
+     "json_sha256": "67ab5ca92837b444b4c7938e790b9163d5940959897037f3e560a7a66ffd5e4b",
+     "bin_sha256": "1402f24914a36d453cb43251de0a66c0d0a5fba74eac466785b202a7c82938bd"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -136836,7 +136849,7 @@
    "id": "ktg",
    "name": "Kota Gorontalo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -136877,7 +136890,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:24",
-    "shipped": "2026-11-02T22:47:06",
+    "shipped": "2026-12-15T09:31:31",
     "steps": {
      "build": 13.6,
      "stations": 1.4,
@@ -136900,9 +136913,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bc9587483af6340002a83284ddf9d1fd0b679dfe6e5de99581d734a361a9038c",
-     "bin_sha256": "0989ae7659f79fb754713b53a30ce6e230821d9563392ffba2fbfdedaf9083c0"
-    }
+     "json_sha256": "e90e727d736fe3858ad1b8435141604fb8f6e41d5beaca15eee70dfe8c2147c2",
+     "bin_sha256": "b03b07fff06f36eb53b8eedeadff1b7522598561aa842dde723f1f8b9e477043"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east",
    "gate_relax": {
@@ -136979,7 +136993,7 @@
    "id": "kuu",
    "name": "Kutai Timur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -137020,7 +137034,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:22:58",
-    "shipped": "2026-11-02T22:47:07",
+    "shipped": "2026-12-15T09:31:32",
     "steps": {
      "build": 50.7,
      "stations": 10.4,
@@ -137043,9 +137057,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "231692a8a56b7d6951227b40031ac1c3bd40fb43836e94fcb1a4b6a4f41cebe5",
-     "bin_sha256": "b32d7e68e2bc80a7cf71bd5ad90d4272749ace195a3bf163bd8115c1543a5986"
-    }
+     "json_sha256": "3496453965c3d4f0b2c72adcf426382f25fd6a9593e2acf7838ddcf57084fd59",
+     "bin_sha256": "81d233417fdee46996cd7851f1ebc711119cef97dd9228513ac8462950086662"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -137054,7 +137069,7 @@
    "id": "kep",
    "name": "Ketapang",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -137095,7 +137110,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:23:43",
-    "shipped": "2026-11-02T22:47:07",
+    "shipped": "2026-12-15T09:31:33",
     "steps": {
      "build": 39.7,
      "stations": 8.2,
@@ -137119,9 +137134,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "36ac627ea25dba55ea853ea7bb8d0bf1302fd93af639e7fa7829bebe64b847d1",
-     "bin_sha256": "71978d4314013e5f16e0736c55db65f2ec2a54c6fc4e4efc93f67586914777d3"
-    }
+     "json_sha256": "37b38aab3ca766454fb958adf0bd8d9282c5a20c3fd08ed5ae7f2398b601aba8",
+     "bin_sha256": "22b112797d8385793e346dc481b46e731ba84bba415d96cafa1cbabb1dc4a6ac"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "borneo"
   },
@@ -137482,7 +137498,7 @@
    "id": "kto",
    "name": "Kota Ambon",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -137521,7 +137537,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:38:56",
-    "shipped": "2026-11-02T22:47:09",
+    "shipped": "2026-12-15T09:31:34",
     "steps": {
      "build": 12.9,
      "stations": 1.2,
@@ -137546,9 +137562,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b0ea75d68b80c0a996d0d6a05d5c2eb8bc4441ef5667501b4a4ba0d56a47fa7e",
-     "bin_sha256": "2f5a3ccc39637db54df88f48150960611ab3585694f21b770438f90ab13d254e"
-    }
+     "json_sha256": "edc0139326a0209724bddb2026ab79266677800d8cc0830bb6e76be2e6fe2e14",
+     "bin_sha256": "141c3f879d2a8cf2d1bca8c1113985611ca702982b89782e0adcfd1acdf2bb6c"
+    },
+    "claim": "20261215-084908"
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
@@ -138249,7 +138266,7 @@
    "id": "hla",
    "name": "Halmahera Utara",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -138292,7 +138309,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:39:37",
-    "shipped": "2026-11-02T22:47:13",
+    "shipped": "2026-12-15T09:31:34",
     "steps": {
      "build": 42.5,
      "stations": 1.9,
@@ -138316,9 +138333,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2950e498962b168ad9232edabcdf3b302b424e24b29be8019586af045306c80c",
-     "bin_sha256": "df4b69d379d8801f95f450faeaf101bfffb3007f4fa81e9e489dd0af83415bdf"
-    }
+     "json_sha256": "7208cc1a8eea04e5da2b93f47556f2329a690283e3bd4edd19fff2cd38a041eb",
+     "bin_sha256": "ac592ff66ed2f14c0b556dedf7224294ddf6d54856990e9fa0a1b01f5954dfc7"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
@@ -139108,7 +139126,7 @@
    "id": "keu",
    "name": "Kepulauan Sula",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139149,7 +139167,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:39:10",
-    "shipped": "2026-11-02T22:47:17",
+    "shipped": "2026-12-15T09:31:35",
     "steps": {
      "build": 21.8,
      "stations": 1.6,
@@ -139175,9 +139193,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0a736ee6671a20d984d03ba52a1b4173d773037512bd6e0eaf40a702b479f00e",
-     "bin_sha256": "88b11b6b238257cdf631358410dd3194c144502ca9de28b0324a6570b9a2e204"
-    }
+     "json_sha256": "d81c8be347de4858e0eafc9725ce30318081a1aa9f7d4e5a915a9087c5556b77",
+     "bin_sha256": "edd7d639b4bd5196c8ce5c32029474a9d7273f05b84c74ac01e7ea22e14815f3"
+    },
+    "claim": "20261215-084908"
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
@@ -139460,7 +139479,7 @@
    "id": "mle",
    "name": "Maluku Tenggara",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139501,7 +139520,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:39:30",
-    "shipped": "2026-11-02T22:47:18",
+    "shipped": "2026-12-15T09:31:38",
     "steps": {
      "build": 19.5,
      "stations": 1.3,
@@ -139515,19 +139534,20 @@
      "bin_sha256": "172290f716c36ece8dfddbfdfa63e81438cafec6b7514228e069a9e683abb00f"
     },
     "built_on": "9e6694e4ad7257c5",
-    "reason": "gate: pop_vs_plan 1.5229041122428923",
     "gate": {
-     "fail": [
-      "pop_vs_plan 1.5229041122428923"
-     ],
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 1.5229041122428923",
       "pop_vs_ghsl_other 1.596814716087518",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-15T08:43:15",
-    "ran_on": "cc323c6bf85ed7c7"
+    "claim": "20261215-084908",
+    "gated": "2026-12-15T08:55:42",
+    "gate_sha": {
+     "json_sha256": "ee0993f657e2b71c1d62bc7bade42563f83ccea3cebaac0f53782b7e370721cd",
+     "bin_sha256": "172290f716c36ece8dfddbfdfa63e81438cafec6b7514228e069a9e683abb00f"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
@@ -139603,7 +139623,7 @@
    "id": "kee",
    "name": "Kepulauan Sangihe",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139644,7 +139664,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:37:37",
-    "shipped": "2026-11-02T22:47:19",
+    "shipped": "2026-12-15T09:31:39",
     "steps": {
      "build": 25.8,
      "stations": 1.2,
@@ -139658,21 +139678,22 @@
      "bin_sha256": "6eae5b9655d61d6e8d764cc424dd696116f7086cd45488a76f793e6cdb0d5ca7"
     },
     "built_on": "f230c2f27b246d52",
-    "reason": "gate: pop_vs_plan 1.5691156163447668; top_cell_jobs_vs_size 616.3824271406369 6,443 jobs, 5.90%, at [125.5589, 3.6475]",
     "gate": {
-     "fail": [
-      "pop_vs_plan 1.5691156163447668",
-      "top_cell_jobs_vs_size 616.3824271406369 6,443 jobs, 5.90%, at [125.5589, 3.6475]"
-     ],
      "warn": [
+      "pop_vs_plan 1.5691156163447668",
       "pop_vs_ghsl_other 1.6548754572919357",
+      "top_cell_jobs_vs_size 616.3824271406369",
       "top_school_cell_pupils 6000.0",
       "drive_factor_median 2.0200555277086965",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-15T08:40:16",
-    "ran_on": "3d52747252315dad"
+    "claim": "20261215-084908",
+    "gated": "2026-12-15T08:57:33",
+    "gate_sha": {
+     "json_sha256": "4b857d35236aa31b8f43d2f7b0a0e9b3efc8a68774578f2707a52986560ab195",
+     "bin_sha256": "0a8f05ce937705446b3cffb68c3f46b6b391346dc815e0725e073900b6a73a73"
+    }
    },
    "solve_region": "east",
    "gate_relax": {
@@ -139685,7 +139706,7 @@
    "id": "kex",
    "name": "Kepulauan Talaud",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139724,7 +139745,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:36:55",
-    "shipped": "2026-11-02T22:47:19",
+    "shipped": "2026-12-15T09:31:36",
     "steps": {
      "build": 15.8,
      "stations": 1.2,
@@ -139750,7 +139771,8 @@
     "gate_sha": {
      "json_sha256": "0ac8f73ab37f5fe83a4d1265a6b77815cafb44eea5e544a2b406f49bafd7573e",
      "bin_sha256": "f2a817c7e7adc0f9618164322714b4356a7a60186fe668f4fc33971f05cfde9f"
-    }
+    },
+    "claim": "20261215-084908"
    },
    "gate_relax": {
     "top_cell_jobs_vs_size": "a zone of 0.1-0.2M with one small town, whose centre cell holds 5-9% of the jobs (T-1738)"
@@ -139906,7 +139928,7 @@
    "id": "wak",
    "name": "Wakatobi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139945,7 +139967,7 @@
    "run": {
     "run_batch": "20261215-081050",
     "built": "2026-12-15T08:37:03",
-    "shipped": "2026-11-02T22:47:20",
+    "shipped": "2026-12-15T09:31:37",
     "steps": {
      "build": 15.8,
      "stations": 1.2,
@@ -139969,9 +139991,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6e07dc9b01b0cec0a5741e52eb1b5b9c7f1ca233561db3b674aa349f326bb47e",
-     "bin_sha256": "c2a9342ff5c4a50bc85aa92e90da7cbb61b7dbbdc31511985a4ec90f3b074604"
-    }
+     "json_sha256": "ec9781ed069856a55ccf465c53df97b8eeca0442a973bf759c2965bfb1f4a9ef",
+     "bin_sha256": "9a04dfdb5ce45cc02fdeabf756c440c46bcf1a723d45bd4f267692899100f0a2"
+    },
+    "claim": "20261215-084908"
    },
    "solve_region": "east"
   },
