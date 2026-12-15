@@ -17,7 +17,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    are Rosenheim (people -12.8%), Melilla and Alentejo Central. Fit board held EE, FI, NO, SE (below). **Riders report (T-6386)**:
    report done 03:43 (31 min, 7 saves): artifacts/trainworld/review/riders-20261215-031052.md; London +4.9%, Berlin -0.7%, Paris +0.1%,
    Madrid -1.8%, her Tallinn save -4.0%, Moscow and St Petersburg unchanged; no line over 20%. Given to her 12-15 ~04:00. Nothing from Europe
-   ships before she has looked; then `freeze.py keep 20261214-114527 --off`. Publish skill's "about 45 minutes" -> 30 sent to the settings changer.
+   ships before she has looked; then `freeze.py keep 20261214-114527 --off`. Publish skill says about 30 minutes (501371c8d). T-6386 is done in fact, but `tasks.py done` refuses on its old report's "fate: left: the orchestrator's real run" line: close it by hand (orchestrator 8).
    Release 0.5.0.3 is cut from a release branch with freeze 20261214-114527, so master syncs don't touch it.
    **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
 2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
