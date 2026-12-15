@@ -116,7 +116,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her OK 12-06 for one last run (17th): edit_bench on her Asia save and NYC, Traffic view off and on; then close. File a new task only if Traffic-on edits or undo on Asia are clearly slower (notes/T-4153-ceiling.md, split). Waits for the rebuild queue to free cores. Launch with --anita-ok 'yeah fine for one more run'.
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
-- T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
+- T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms (taking, 2026-12-15, agent b4442)
   - Context: Stage 6 + Priority 1 pure-TS incremental touchedRows flags and begin reuse landed (stateRowsParts.test + incremental-state-rows 10/10 PASS; Claude Sonnet audit PASS). Left: 1 perf_bench NYC + Asia edit_bench clickrun timing once rebuildq clears.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
@@ -828,7 +828,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every click where tracks can be told apart names the track under the pointer
   - Other: Plan: notes/T-6476-plan.md
 - T-6483 [P3] {L:track-rework} {goal:T5} Delete the leftover guesses at which track was clicked
-  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named.
+  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named. Also candidate 10 (proposals.md, her 12-15 yes): R57, R66, R69 become one rule; about 90 min; counts toward T8.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
 - T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
@@ -908,6 +908,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
+- T-6664 [P2] {L:track-rework} {goal:T8} Track rules page merges five pairs of rules
+  - Context: Candidates 1-3 and the D5 fix in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'rule removals 1-4 fine'. Removes R54 and R60 as one rule, R72 into R87, E33 into E25. D5 says 2+ track, automatic all along; R77 lists the reorder skips. About 20 min.
+  - Goal: Track rules page states these as single rules; nothing a player sees changes.
+- T-6665 [P2] {L:track-rework} {goal:T8} Out-and-back lines stop where the round trip is quickest
+  - Context: Candidate 4 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'rule removals 1-4 fine'. Removes E20: an out-and-back stop moves direction only when the round trip is quicker; on an exact tie the stop stays. About 15 min. Needs a plan.
+  - Goal: Out-and-back stops follow the quickest round trip; E20 is gone and nothing else changes.
+- T-6666 [P2] {L:track-rework} {goal:T8} A removal or direction change is never refused
+  - Context: Candidate 5 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'i think i've asked for this before'. Removes R64 and E35. T-5830 already stopped refusing a deleted turnback crossover; T-6127 crossover drops and one-way changes still refuse. Affected-lines list still shows first. About 40 min. Needs a plan.
+  - Goal: A one-way change or crossover removal goes through after the affected lines are named; those lines show broken.
+- T-6667 [P2] {L:track-rework} {goal:T8} Removed Terminal crossovers stay removed like any other
+  - Context: Candidate 6 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: '6: yes'. Removes E28: Terminal scissors follow the ordinary removed-crossover-stays-removed rule, so removing one leg stops only that leg coming back. About 30 min. Needs a plan.
+  - Goal: Removing one leg of a Terminal scissors blocks only that leg; E28 is gone.
+- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
+  - Context: Candidate 7 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'yes, this sounds great'. Removes R76, D6 and E26's old-save clause: the ring repair and v0.4 turning retries go. Her yes overrides her 12-12 yes on D6. About 60 min. Needs a plan.
+  - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
+- T-6669 [P2] {L:track-rework} {goal:T8} Tapping another platform of the station moves the stop
+  - Context: Candidate 8 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'i think this is good'. Removes R45, E17, E18: an ordinary platform click that keeps other picks. Her condition: a line must still run through one station several times in the same direction on purpose; a click applies to the visit it was made from. About 90 min. Needs a plan.
+  - Goal: Tapping another platform of the station moves the stop and keeps your other picks; repeat visits still work.
+- T-6670 [P2] {L:track-rework} {goal:T8} One-way stations pick direction like any clicked stop
+  - Context: Candidate 9 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'yes'. Removes R50 and E23: one-way stations use the quickest-slot rule. On a rare tie the stop may land in the other direction. About 60 min. Needs a plan.
+  - Goal: R50 and E23 are gone; one-way stations use the general quickest-slot rule.
+- T-6671 [P2] {L:track-rework} {goal:T8} Turnback crossover spot picked by the quickest round trip
+  - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
+  - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
