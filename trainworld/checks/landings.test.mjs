@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stageResolved, workerRefusal } from './agent-tree.mjs';
+import { stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
@@ -71,6 +71,26 @@ test('continue stages only resolved conflicts and checks the staged version on r
   git(['add', 'staged']);
   assert.deepEqual(stageResolved(cwd), []);
   assert.equal(git(['ls-files', '-u']), '');
+});
+
+test('only a longer track rules page prompts a direct alert with both landed counts', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-rules-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim();
+  git('init', '-q');
+  const file = 'trainworld/docs/track-rules.md';
+  fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+  const snapshot = (text) => {
+    fs.writeFileSync(path.join(cwd, file), text);
+    git('add', file);
+    return git('write-tree');
+  };
+  const base = snapshot('one | two');
+  const longer = snapshot('one | two\nthree');
+  const same = snapshot('three\t| four');
+  assert.match(trackRulesNotice(cwd, base, longer), /Tell Anita .*docs\/track-rules\.md grew from 3 to 4 words/);
+  assert.equal(trackRulesNotice(cwd, longer, same), '');
+  assert.equal(trackRulesNotice(cwd, base, same), '');
 });
 
 test('dayLine sums only the given day, by kind, gross and net', () => {
