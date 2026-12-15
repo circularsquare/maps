@@ -73,7 +73,7 @@ test('continue stages only resolved conflicts and checks the staged version on r
   assert.equal(git(['ls-files', '-u']), '');
 });
 
-test('only a longer track rules page prompts a direct alert with both landed counts', (t) => {
+test('growth in rule rows or words prompts a direct alert with both landed counts', (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-rules-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim();
@@ -88,7 +88,14 @@ test('only a longer track rules page prompts a direct alert with both landed cou
   const base = snapshot('one | two');
   const longer = snapshot('one | two\nthree');
   const same = snapshot('three\t| four');
-  assert.match(trackRulesNotice(cwd, base, longer), /Tell Anita .*docs\/track-rules\.md grew from 3 to 4 words/);
+  const notice = trackRulesNotice(cwd, base, longer);
+  assert.match(notice, /Tell Anita .*docs\/track-rules\.md grew from 3 to 4 words/);
+  assert.match(notice, /0 to 0 rule rows/);
+  const compact = snapshot('|R1|x|rule||none yet|');
+  const expanded = snapshot('|R1|x|rule||none yet|\n|E1|y|exception to R1||none yet|');
+  assert.match(trackRulesNotice(cwd, base, compact), /Tell Anita .*grew from 0 to 1 rule rows \(3 to 2 words\)/);
+  assert.match(trackRulesNotice(cwd, compact, expanded), /grew from 1 to 2 rule rows \(2 to 6 words\)/);
+  assert.match(trackRulesNotice(cwd, compact, base), /grew from 2 to 3 words \(1 to 0 rule rows\)/);
   assert.equal(trackRulesNotice(cwd, longer, same), '');
   assert.equal(trackRulesNotice(cwd, base, same), '');
 });

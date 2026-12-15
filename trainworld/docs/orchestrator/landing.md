@@ -57,8 +57,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `node trainworld/checks/held-saves.mjs pin --lines "<held.save>:<id,id,...>" --wasm <dir> --why "<decision and reason>"`.
   This keeps the stop counts and checks those lines against their new routes next time. Replace `--lines` and its
   argument with `--all` only when Anita approves replacing the entire reference.
-- Whenever the track rules grow, tell Anita directly in the message reporting that landing. Include both word counts
-  printed for that tree, even in a round. Growth alone never blocks a landing.
+- If `docs/track-rules.md` gains rule rows or words, tell Anita directly in the message reporting that landing.
+  Include the before and after counts for both rule rows and words for that tree, even in a round.
+  Growth alone never blocks a landing.
 - Quote the final changelog ids it prints; check each change has its item, with an area. A moved item that repeats or contradicts an
   unpublished one: merge or hide it yourself (`changelog.py reword`, `hide`), tell her in one line, no question. A `WARNING overlap` names
   another board tree that changed the same files: tell its agent.

@@ -50,7 +50,7 @@ import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
-import { wordCount } from './track-rules.mjs';
+import { parseDoc, wordCount } from './track-rules.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
@@ -975,10 +975,17 @@ function testBeforeLock(dir, files, skipChecks) {
 
 const TRACK_RULES = 'trainworld/docs/track-rules.md';
 export function trackRulesNotice(dir, base, tip) {
-  const count = (ref) => git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
-    ? wordCount(gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`)) : 0;
+  const count = (ref) => {
+    const text = git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
+      ? gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`) : '';
+    return { rows: parseDoc(text).length, words: wordCount(text) };
+  };
   const before = count(base), after = count(tip);
-  return after > before ? `Tell Anita in this landing message that docs/track-rules.md grew from ${before} to ${after} words.` : '';
+  const rows = `${before.rows} to ${after.rows} rule rows`;
+  const words = `${before.words} to ${after.words} words`;
+  const prompt = 'Tell Anita in this landing message that docs/track-rules.md grew from';
+  if (after.rows > before.rows) return `${prompt} ${rows} (${words}).`;
+  return after.words > before.words ? `${prompt} ${words} (${rows}).` : '';
 }
 
 const LAND_ATTEMPTS = 4;
@@ -1052,7 +1059,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
         const notice = trackRulesNotice(dir, base, 'HEAD');
         if (notice) tell(`${treeName}: ${notice}`);
       } catch (e) {
-        tell(`${treeName}: Check the track rules word counts manually before reporting to Anita. ${e.message.split('\n')[0]}`);
+        tell(`${treeName}: Count the rule rows and words in docs/track-rules.md manually before reporting to Anita. ${e.message.split('\n')[0]}`);
       }
     }
     break;
