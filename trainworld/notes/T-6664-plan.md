@@ -1,0 +1,4 @@
+# T-6664 plan
+
+**Call made mid-build, 12-15 15:57 (orchestrator, answering t6664's question 1):** Yes, that scope: the page says what is true now, so E36 becomes an ordinary R row about route choice, and R28/R95 about actual waits stay as they are. No future service change. Keep her wording as the row's sentence ('every run stands for the line's turnaround at its end, reversing or looping'); you may add 'in route choice' to place it, but don't otherwise reword her text. (orch 15) Question: "T-6664: service.rs:470 and R95 say a train carrying on waits the normal dwell, while net/cycle.rs:1261 charges the turnaround in route choice for open runs. I would make E36 an ordinary R row saying route choice counts the line turnaround at the end of each open-line run, whether the train reverses or loops, leaving R28/R95 about actual waits intact. Is that the intended scope of every run stands, or should the page state a future service change too?"
+
