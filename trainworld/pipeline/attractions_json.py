@@ -34,10 +34,11 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import checkout  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "app" / "src" / "game" / "attractions.json"
-CACHE = ROOT.parent / "artifacts" / "trainworld" / "t263" / "wikidata.json"
+CACHE = checkout.MAPS / "artifacts" / "trainworld" / "t263" / "wikidata.json"
 EP = "https://qlever.dev/api/wikidata"
 UA = "trainworld-attractions/1.0 (game data script)"
 
@@ -46,7 +47,7 @@ MIN_VISITORS = 100_000
 SAME_M = 100.0
 POP_KM = 25
 POP_TIF = ROOT / "data" / "raw" / "worldplan" / "GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif"
-POP_CACHE = ROOT.parent / "artifacts" / "trainworld" / "t263" / "pop25.json"
+POP_CACHE = checkout.MAPS / "artifacts" / "trainworld" / "t263" / "pop25.json"
 # Figures for 2020 and 2021 are the pandemic's: an older figure is taken over them.
 PANDEMIC = {2020, 2021}
 

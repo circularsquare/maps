@@ -44,6 +44,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import checkout  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
 PACKS = os.path.join(ROOT, "data", "packs")
@@ -52,7 +53,7 @@ REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
 PLAN = os.path.join(ROOT, "pipeline", "world_plan.json")
 FUA = os.path.join(ROOT, "data", "raw", "worldplan", "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.gpkg")
 FLEET = os.path.join(HERE, "pack_gate_fleet.json")
-OUT = os.path.join(os.path.dirname(ROOT), "artifacts", "trainworld", "pack_gate")
+OUT = os.path.join(checkout.MAPS, "artifacts", "trainworld", "pack_gate")
 R_EARTH = 6371008.8
 
 # Every threshold the gate uses. `fail`/`warn`: (low, high), None for an open side; a figure outside
@@ -1096,7 +1097,7 @@ def browser_run(rows, out_dir, stall_s=None, script=None):
     {id: its result}. city-browser.mjs tries a zone whose wait timed out once more in a fresh page
     (the machine busy, T-788); a session silent for BROWSER_STALL_S is stopped (T-2040)."""
     stall_s = BROWSER_STALL_S if stall_s is None else stall_s
-    maps = os.path.dirname(ROOT)
+    maps = checkout.MAPS
     for r in rows:
         if os.path.exists(r["json"]):
             os.remove(r["json"])

@@ -63,7 +63,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-MAPS = os.path.dirname(ROOT)
+sys.path.insert(0, HERE)  # a script run as `python -I` has no script folder on sys.path
+import checkout  # noqa: E402
+
+MAPS = str(checkout.MAPS)
 
 
 def shared_path(*parts):

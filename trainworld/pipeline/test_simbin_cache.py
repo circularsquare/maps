@@ -160,14 +160,18 @@ class BuildTests(unittest.TestCase):
         for key in ("TW_SIM_DIR", "TW_CARGO_TARGET_DIR"):
             os.environ.pop(key, None)
 
-    def build(self, features="demand"):
-        # On Windows a fixture edit can share the build's clock tick. Backdating it would fool Cargo.
+    def past_fixture(self):
+        # On Windows a fixture edit can share the build's clock tick, which gives no key. Backdating it would fool Cargo.
         newest = max(p.stat().st_mtime_ns for p in self.sim.rglob("*") if p.is_file())
         while time.time_ns() <= newest:
             time.sleep(0.001)
+
+    def build(self, features="demand"):
+        self.past_fixture()
         return simbin.build(self.root, "trip_bands", jobs=1, log=self.root / "build.log", features=features)[1]
 
     def test_track_build_uses_separate_target_dir(self):
+        self.past_fixture()
         plain_exe, plain_key = simbin.build(self.root, "trip_bands", jobs=1, features="demand")
         track_exe, track_key = simbin.build(self.root, "trip_bands", jobs=1, features="demand,track-api")
         self.assertIsNotNone(plain_key)

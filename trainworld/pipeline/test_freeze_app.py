@@ -69,6 +69,7 @@ class FreezeAppTests(unittest.TestCase):
             cache = root.parent / "cache"
             shutil.copytree(HERE, root / "pipeline", ignore=shutil.ignore_patterns("__pycache__"))
             (root / "tools").mkdir()
+            shutil.copy2(TW / "tools/twpaths.py", root / "tools/twpaths.py")
             (root / "checks").mkdir()
             probe = root / "checks/probe.py"
             probe.write_text("""
@@ -101,6 +102,16 @@ if __name__ == '__main__':
                     artifacts, *outputs = result.stdout.splitlines()
                     self.assertEqual(artifacts, str(root.parent / "artifacts"))
                     self.assertEqual(outputs, [str(root / p) for p in ("pipeline/world_plan.json", *OUTPUTS)])
+                    # T-6683: a step's own child (osm_features' readers) runs the copy without Redirect, and still
+                    # finds tools/ and the tree's locks, not the cache the copy sits in
+                    child = ("import sys; sys.path.insert(0, sys.argv[1]); import checkout, shared_lock; "
+                             "print(checkout.MAPS); print(shared_lock._dir(None))")
+                    result = subprocess.run([sys.executable, "-I", "-c", child, str(code / "pipeline")],
+                                            env={k: v for k, v in os.environ.items() if k != "TW_TEST_ROOT"},
+                                            capture_output=True, text=True, encoding="utf-8",
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [str(root.parent), str(root / "data/work/world_run/locks")])
                 self.assertFalse(simbin._key_in_use(cache, code.name))
             finally:
                 for entry in cache.glob("*"):

@@ -30,10 +30,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import checkout  # noqa: E402
 import freeze  # noqa: E402
 
 ROOT =Path(__file__).resolve().parent.parent
-MAPS = ROOT.parent
+MAPS = checkout.MAPS
 REG_REL = "trainworld/app/src/game/registry.json"
 REGISTRY = ROOT / "app/src/game/registry.json"
 OUT = ROOT / "app/src/game/zone-successors.json"

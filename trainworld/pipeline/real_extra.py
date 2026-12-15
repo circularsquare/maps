@@ -39,11 +39,13 @@ import osmium
 from pmtiles.tile import Compression, TileType, zxy_to_tileid
 from pmtiles.writer import Writer
 
-NORITETSU = Path(__file__).resolve().parents[2] / "noritetsu"
-sys.path.insert(0, str(NORITETSU))
-import build_tiles as bt  # noqa: E402  (tile maths and the MVT encoder, read only)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkout  # noqa: E402
 import shared_lock  # noqa: E402
+
+NORITETSU = checkout.MAPS / "noritetsu"
+sys.path.insert(1, str(NORITETSU))
+import build_tiles as bt  # noqa: E402  (tile maths and the MVT encoder, read only)
 
 TRACK_KINDS = {"rail", "light_rail", "subway", "tram", "monorail", "funicular", "narrow_gauge", "preserved"}
 STATION_KINDS = {"station", "halt", "tram_stop"}

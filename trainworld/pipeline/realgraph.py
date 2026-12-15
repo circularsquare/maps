@@ -57,8 +57,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # a script run as `python -I` has no script folder on sys.path
+import checkout  # noqa: E402
 import shared_lock  # noqa: E402
-NORI =HERE.parents[1] / "noritetsu"
+NORI = checkout.MAPS / "noritetsu"
 OUT = HERE.parent / "data" / "packs" / "realgraph"
 # T-3790: outside data/packs, since a production build, freeze and deploy take every .rgr in realgraph/; read by
 # realnet.py, never by the game

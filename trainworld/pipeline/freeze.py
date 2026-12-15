@@ -66,11 +66,12 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).parent))
+import checkout  # noqa: E402
 import fit_board  # noqa: E402
 import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-MAPS = ROOT.parent
+MAPS = checkout.MAPS
 WEBSITE = MAPS.parent / "website"
 SITE_DIR = "trainsworld"
 CHANNELS = {"live": SITE_DIR, "beta": f"{SITE_DIR}/beta"}

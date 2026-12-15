@@ -25,12 +25,13 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import checkout  # noqa: E402
 import shared_lock  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEA_FGB = os.path.join(ROOT, "data", "raw", "osmdata", "water-polygons-split-4326.fgb")
 # the maps tree's shared copy (an agent worktree of trainworld reads the main tree's)
-LAKES = next((p for p in (os.path.join(os.path.dirname(ROOT), "data", "ne_10m_lakes", "ne_10m_lakes.shp"),
+LAKES = next((p for p in (os.path.join(checkout.MAPS, "data", "ne_10m_lakes", "ne_10m_lakes.shp"),
                           r"C:\Users\anita\projects\maps\data\ne_10m_lakes\ne_10m_lakes.shp") if os.path.exists(p)),
              "ne_10m_lakes.shp")
 # Natural Earth's ocean (the same folder as its lakes): the estuaries OSM's coastline leaves as land

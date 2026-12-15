@@ -33,8 +33,10 @@ import threading
 import time
 from pathlib import Path
 
-CHECKOUT = Path(__file__).resolve().parents[2]   # this file's checkout: code (cores.py, tools/twpaths.py), never data
-sys.path.append(str(CHECKOUT / "trainworld" / "tools"))
+import checkout  # noqa: E402  (beside this file, so on the path that found it)
+
+if str(checkout.TOOLS) not in sys.path:
+    sys.path.append(str(checkout.TOOLS))
 try:
     import twpaths  # noqa: E402
 except ImportError:  # an AWS wave's bundle ships no tools/: only the swap helpers are used there
@@ -47,6 +49,8 @@ _mine = {}  # path -> [RLock, depth, fd]
 
 
 def _dir(root):
+    if root is None and twpaths is None:
+        raise RuntimeError(f"no tools/twpaths.py in {checkout.TOOLS}, so the shared locks' folder is unknown: pass root")
     return Path(root or twpaths.tree()) / "data/work/world_run/locks"
 
 
@@ -282,8 +286,8 @@ def pid_alive(pid):
     """Whether process `pid` runs (the core ledger's check, cores.py at the maps root)."""
     if not pid:
         return False
-    if str(CHECKOUT) not in sys.path:
-        sys.path.append(str(CHECKOUT))
+    if str(checkout.MAPS) not in sys.path:
+        sys.path.append(str(checkout.MAPS))
     import cores
     return cores.alive(int(pid))
 

@@ -60,7 +60,10 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAPS = os.path.dirname(ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # a script run as `python -I` has no script folder on sys.path
+import checkout  # noqa: E402
+
+MAPS = str(checkout.MAPS)
 RAW = os.path.join(ROOT, "data", "raw")
 WORK = os.path.join(ROOT, "data", "work", "realnet")
 # where geom, route and gamesave write (and read each other's files first): REALNET_OUT stages a

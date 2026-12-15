@@ -30,6 +30,7 @@ from pathlib import Path
 # a script run as `python -I` has no script folder on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import checkout  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
 
@@ -37,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "app/src/game/start-difficulty.json"
-WORK = ROOT.parent / "artifacts/trainworld/t2690"
+WORK = checkout.MAPS / "artifacts/trainworld/t2690"
 RADII_KM = [5.0, 10.0, 15.0]
 RADIUS_KM = 10.0
 # the suggested starts (ui/NewGame.tsx START_CITIES)

@@ -33,13 +33,14 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geom import overlay, unite  # noqa: E402
 import build_city as b  # noqa: E402
+import checkout  # noqa: E402
 import geofabrik  # noqa: E402
 import japan  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, "japan_zones.json")
-ART = os.path.join(ROOT, "..", "artifacts", "trainworld")
+ART = os.path.join(checkout.MAPS, "artifacts", "trainworld")
 PY = sys.executable
 
 PREFS = {"02": "Aomori", "03": "Iwate", "05": "Akita", "06": "Yamagata", "07": "Fukushima", "09": "Tochigi",

@@ -26,13 +26,14 @@ import numpy as np
 from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
+import checkout
 import survey_targets as ST
 import world_field as W
 
 TW = Path(__file__).resolve().parents[1]
-OUT = TW.parent / "artifacts/trainworld/t376"
+OUT = checkout.MAPS / "artifacts/trainworld/t376"
 PARAMS = Path(__file__).parent / "longhaul.json"
-ROUTES = TW.parent / "flights/routes_fr24.json"
+ROUTES = checkout.MAPS / "flights/routes_fr24.json"
 R_GROUND, A_GROUND, ON0, ON1, D0, UREF, EPS = 0.107, 2.37, 25.0, 50.0, 25.0, 1e5, 0.7
 TH_GRID = [0.25, 0.5, 0.75]
 EPS_T_GRID = [0.7, 1.0, 1.5, 2.0, 2.5]

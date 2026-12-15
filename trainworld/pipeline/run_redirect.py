@@ -9,6 +9,7 @@ import sys
 from pathlib import Path, PurePath
 
 import built_dirs
+import checkout
 from run_commit import OUTPUTS
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
@@ -48,8 +49,7 @@ class Redirect:
         self.prefixes = [(_norm(os.path.join(r, *p.split("/"))), os.path.join(self.root, *p.split("/")))
                          for p in ("data/packs", "data/work", built_dirs.RES9, built_dirs.PAIRS,
                                    "app", *OUTPUTS)]
-        # A cached tree has live sibling links, but its parent is a cache, not the maps checkout.
-        self.maps = (REAL / "tools").resolve().parents[1]
+        self.maps = checkout.MAPS
         self.parent = _norm(REAL.parent)
         self.artifacts = _norm(REAL.parent / "artifacts")
         self.code = [_norm(HERE), _norm(REAL / "checks")]

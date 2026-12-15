@@ -47,7 +47,8 @@ from country_rules import (  # noqa: E402
     SOLVE_REGIONS,
     ZONE_RULES,
 )
-sys.path.append(str(Path(__file__).resolve().parents[1] / "tools"))
+import checkout  # noqa: E402
+import shared_lock  # noqa: E402,F401  (puts tools/ on the path)
 import twpaths  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1174,7 +1175,7 @@ def retired_ids():
     row dropped, a new row taking its id would inherit the old zones' saves). A new row never takes one."""
     out = set()
     try:
-        head = subprocess.run(["git", "show", "HEAD:trainworld/app/src/game/registry.json"], cwd=ROOT.parent,
+        head = subprocess.run(["git", "show", "HEAD:trainworld/app/src/game/registry.json"], cwd=checkout.MAPS,
                               capture_output=True, text=True, encoding="utf-8", check=True,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         out |= {c["id"] for c in json.loads(head)["cities"]}

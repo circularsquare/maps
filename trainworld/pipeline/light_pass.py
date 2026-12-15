@@ -37,11 +37,12 @@ import time
 from pathlib import Path
 
 import built_dirs
+import checkout
 import run_report
 
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
-MAPS = TW.parent
+MAPS = checkout.MAPS
 SIM = HERE.parent / "sim"  # the real tree's, also in a scratch run (Redirect moves TW)
 PACKS = TW / "data/packs"
 WORK = TW / "data/work"

@@ -33,8 +33,8 @@ if __name__ == "__main__" and sys.argv[1:2] == ["step"] and CODE != HERE.parent:
     runpy.run_path(str(CODE / "pipeline/world_run.py"), run_name="__main__")
     sys.exit(0)
 
-TOOLS = (HERE.parent / "tools").resolve()
-sys.path[:0] = [str(HERE), str(TOOLS)]
+sys.path.insert(0, str(HERE))
+import checkout  # noqa: E402  (shared_lock puts its TOOLS on the path)
 import built_dirs  # noqa: E402
 import freeze  # noqa: E402
 import gate_record  # noqa: E402
@@ -55,12 +55,12 @@ from run_redirect import Redirect, run_main  # noqa: E402
 from run_report import STOPPED  # noqa: E402
 
 # A step imports its own payload after Redirect. Importing inbox there would put live pipeline/ first.
-if HERE.parent == TOOLS.parent and sys.argv[1:2] != ["step"]:
+if HERE.parent == checkout.TOOLS.parent and sys.argv[1:2] != ["step"]:
     import build_city  # noqa: F401
     import inbox
     import intercity
 REAL = HERE.parent
-MAPS = REAL.parent
+MAPS = checkout.MAPS
 OSM = REAL / "data/raw/osm"
 UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 BUILD_STEPS = ["build", "stations", "places", "routes", "merge", "everyday"]
@@ -172,7 +172,7 @@ def step_main(argv):
 def corridors_file(args):
     """T-4199: the market's corridor file (tools/corridor_file.mjs) over the run root's rows, drives and demand WASM."""
     root = Path(os.environ.get("TW_RUN_ROOT") or REAL)
-    if root.resolve() == TOOLS.parent:  # it loads this tree's demand WASM and app/ sources
+    if root.resolve() == checkout.TOOLS.parent:  # it loads this tree's demand WASM and app/ sources
         shared().wait_app(root)
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     r = subprocess.run(["node", str(root / "tools/corridor_file.mjs"), "--strict", "--need-drives", *args], cwd=str(root.parent),
