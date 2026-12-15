@@ -14,7 +14,16 @@ until we publish it perhaps." So the features below hold the release; publishing
 
 Anita 12-14 16:25: hold off starting the edit speed work (T-6556 to T-6567) until the crash fix (T-6569) is done and tested.
 
-## First: speed that doesn't depend on the save's size (her 12-14, on her North America save)
+## First: each track stores its own shape (her yes 12-14 19:30)
+
+The track rework from Fable's read (artifacts/trainworld/scratch/orchestrator/simplify-track/fable.md; Carbon checking it): a station moves and
+joins its own tracks only when the player edits that station, writes their shape once and never works it out again; an added track copies its
+neighbor; passing tracks are added tracks with one fixed parting. About 7 landings: checks first (T-6519, T-6573), then stored per-track
+shapes (a save level), station edits that write once, passing tracks and loops, the rules page. Her calls: DECISIONS Track 12-14. It replaces
+T-6518, the rest of T-6570, T-6574 and probably T-6534 and T-6479; no more fixes near stations go in before it. An Opus planner splits it into
+tasks once Carbon's check is in.
+
+## Next: speed that doesn't depend on the save's size (her 12-14, on her North America save)
 
 - **Edits, blueprints first.** "nothing that truly and finally and completely separates build response times from scaling with save
   size. we really want like a robust solution here." Fable is designing it (notes/edit-independent-of-save-size-2026-12-14.md).
