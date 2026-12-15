@@ -523,10 +523,9 @@ The most recently measured or approved countries come first. Countries without a
 of their own show “10 km, default” as the no-cut target. Change compares the game with
 the last successful measurement on different packs, or a separate candidate with the live game.
 The board shows the survey or census ratio to two decimals and checks the full value.
-Others places the game among other countries' survey or census figures. A game point
-can appear without a survey. Hover over a point for the country and value.
+A game point can appear without a survey. Hover over a point for the country and value.
 A missing income figure only excludes it from the income plot. A single-zone country
-stays out of both the cross-zone plot and the cross-zone ranking.
+stays out of the cross-zone plot.
 
 Under the packs lock, each join, light pass or queue writer records the registered packs
 in every registered country's measured area, including countries new to the board.

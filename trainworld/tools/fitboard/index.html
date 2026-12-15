@@ -29,19 +29,21 @@
   th { white-space: normal; font-weight: 600; background: #f3f4f6; }
   th:first-child, td:first-child, th:last-child { text-align: left; }
   th:first-child, td:first-child { position: sticky; left: 0; background: #fff; border-right: 1px solid var(--line); }
-  td.peers { white-space: normal; min-width: 110px; text-align: left; }
   td.note { min-width: 130px; overflow-wrap: anywhere; }
   td.note { text-align: left; white-space: normal; color: var(--soft); max-width: 330px; }
   .r { color: var(--soft); }
   .bad { color: var(--off); font-weight: 600; }
   .notes { color: var(--soft); font-size: 12.5px; margin-top: 14px; }
   .notes li { margin: 2px 0; }
+  circle[data-tip] { cursor: default; }
+  #tip { position: fixed; pointer-events: none; display: none; background: var(--ink); color: #fff; font-size: 12px;
+         padding: 3px 7px; border-radius: 4px; white-space: nowrap; z-index: 10; }
 </style>
 </head>
 <body>
 <main>
   <h1>Commute fit board</h1>
-  <p class="sub">The table shows the latest measurements and approvals first. Change compares the game with the previous packs, or a candidate with the live game. Others compares the game with other countries’ surveys and censuses.</p>
+  <p class="sub">The table shows the latest measurements and approvals first. Change compares the game with the previous packs, or a candidate with the live game.</p>
 
   <div class="bar">
     <span><span class="lab">Game</span><span class="seg" id="state">
@@ -56,6 +58,7 @@
     </span>
   </div>
 
+  <div id="tip"></div>
   <div class="plots" id="plots"></div>
   <div style="overflow-x:auto"><table id="tab"></table></div>
   <ul class="notes" id="notes"></ul>
@@ -135,8 +138,7 @@ function plot(num) {
   for (const c of pts) {
     const v = figure(c, num.key), x = X(ax.get(c)), r = v.real, m = v.model;
     const dot = (value, style) => {
-      const point = el('circle', { cx: x, cy: Y(value), ...style }, svg);
-      el('title', {}, point).textContent = c.name + ' ' + num.fmt(value);
+      el('circle', { cx: x, cy: Y(value), ...style, 'data-tip': c.name + ' ' + num.fmt(value) }, svg);
     };
     if (r > 0) {
       const top = Y(v.lower_bound ? y1 : r * (1 + bar));
@@ -172,20 +174,8 @@ function change({model, prev}) {
   return (pct > 0 ? '+' : '') + pct + '%';
 }
 
-function others(country, key, model) {
-  if (model == null) return '—';
-  const peers = countries.filter(c => c !== country && key !== c.skipped && c.live[key]?.real > 0)
-    .sort((a, b) => a.live[key].real - b.live[key].real);
-  if (!peers.length) return 'Unavailable';
-  const i = peers.findIndex(c => c.live[key].real >= model);
-  if (i < 0) return 'above all ' + peers.length;
-  if (peers[i].live[key].real === model) return 'same as ' + peers[i].name;
-  if (!i) return 'below all ' + peers.length;
-  return 'between ' + peers[i - 1].name + ' and ' + peers[i].name;
-}
-
 function table() {
-  const head = '<tr><th>Country</th>' + NUMBERS.map(n => `<th>${n.title}<br><span class="r">real</span></th><th>game</th><th>game / real</th><th>Change</th><th>Others</th>`).join('') + '<th>No cut, at the chosen reach</th></tr>';
+  const head = '<tr><th>Country</th>' + NUMBERS.map(n => `<th>${n.title}<br><span class="r">real</span></th><th>game</th><th>game / real</th><th>Change</th>`).join('') + '<th>No cut, at the chosen reach</th></tr>';
   const rows = countries.map(c => {
     const status = c.held ? '<br><span class="bad">' +
       (c.error ? 'held, measure again' : 'held, waiting for a yes') + '</span>' : '';
@@ -200,12 +190,12 @@ function table() {
       + (b.reach != null ? ', ' + b.reach + ' km' : '') + '</span>' : '';
     const values = NUMBERS.map(n => {
       const v = figure(c, n.key);
-      if (v.skipped) return '<td colspan="5" class="r">One zone</td>';
+      if (v.skipped) return '<td colspan="4" class="r">One zone</td>';
       const real = v.range ? v.range.map(n.fmt).join('-') :
         v.real == null ? 'No figure yet' : n.fmt(v.real) + (v.lower_bound ? ' or more' : '');
       const year = n.key === 'between' && v.year ? ` <span class="r">(${v.year})</span>` : '';
       return `<td>${real}${year}</td>` + cell(v, n.fmt) +
-        `<td>${change(v)}</td><td class="peers">${escapeText(others(c, n.key, v.model))}</td>`;
+        `<td>${change(v)}</td>`;
     }).join('');
     return `<tr><td>${escapeText(c.name)}${before}${status}${drift}</td>${values}<td class="note">${reach}<br>${escapeText(label)}${error}</td></tr>`;
   }).join('');
@@ -245,6 +235,15 @@ const notes = [
   'Dense areas are 2 km squares with at least 1,500 residents per km². Income uses World Bank GDP per person at purchasing power parity. Eurostat car counts use 2019 or the closest available year.',
   'No cut means that crossing a zone boundary within a country carries no penalty. The reach in kilometres controls how quickly commuting falls with distance.'
 ];
+const tip = document.getElementById('tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest?.('circle[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.textContent = t.dataset.tip;
+  tip.style.display = 'block';
+  tip.style.left = e.clientX + 12 + 'px';
+  tip.style.top = e.clientY - 28 + 'px';
+});
 for (const note of notes) {
   const li = document.createElement('li');
   li.textContent = note;
