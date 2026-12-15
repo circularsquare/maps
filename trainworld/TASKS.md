@@ -311,6 +311,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5504 [P2] {L:solve-speed} Fix Belgrade split-pool thread skew in demand workers
   - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
+- T-6641 [P2] {L:solve-speed} Share achievements wait for the settled trip figures (taking, 2026-12-15, agent t6641)
+  - Context: Discord 12-15, weik: 'it seems to be granting achievements before full calculation still (achievement says 20%, actual stable ~14%)', a Singapore save. T-3699 (12-01) added a wait for the intercity result; a rough or refining round can still grant. Version not stated. About 40 min.
+  - Goal: An achievement judged on trip figures is granted only from a settled result, never a rough or refining round
+- T-6644 [P1] {L:solve-speed} Demand never stops on a split solve off the trail (taking, 2026-12-15, agent t6644)
+  - Context: Her 12-15 on live beta 0.5.0.3: 'Demand stopped... split local solve off the trail' after routes in Venice then panning. Diagnosis review/split-trail-diagnosis.md: trailMask and onTrail read a held market's trail through different views; the refine path (T-1609) skips the fix the edit path has. Since 0.5.0.2. About 45 min.
+  - Goal: Both checks read a held market part through its marketOn view, set in one place for every path; the throw becomes a dev-only assert
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -674,6 +680,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-03: 'ensure that the train path drawn is continuous'. T-6405 closed with about 200 gaps up to 3.3 m left on that save. The check now counts gaps over 1 px; nobody has re-run the save.
   - Goal: The line path drawn on the map has no gaps at joins, on big saves too
   - Other: notes/T-6405.md
+- T-6642 [P2] {L:track-drawing} Shift-click flips one-way only in the Direction map mode (taking, 2026-12-15, agent t6642)
+  - Context: Her 12-15 on player group g310: 'i do want shift click to flip in direction map mode. and everywhere else to use legacy.' Also her 12-15: a player says shift+right-click (direction back to Auto) is taken by Firefox's own menu; moved to Alt+click (Option+click on Mac; Ctrl+click is a right-click on Macs). About 40 min.
+  - Goal: Shift-click flips one-way only in the Direction map mode and extends the selection elsewhere; setting a track back to Auto works in Firefox
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -742,11 +751,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6576 [P2] {L:track-simplify} {goal:T1,T4,T5} New track starts on the rail as drawn (taking, 2026-12-15, agent t6576)
-  - Context: New track by a station is first laid as if the station's curve weren't there, then the curve is copied onto it. When that copy can't decide, the edit is refused ('Track can't join both tracks...') or the new end lands metres off the rail. Her 12-14: each track stores its own shape.
-  - Goal: New track always starts exactly on the rail it joins, near stations too, and that refusal is gone. A double drawn off a station still runs straight on.
-  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task A
-- T-6577 [P2] {L:track-simplify} {goal:T1} {after:T-6576} A station changes its curve only when you edit it
+- T-6577 [P2] {L:track-simplify} {goal:T1} A station changes its curve only when you edit it (taking, 2026-12-15, agent t6577)
   - Context: After the hotfix, placing, changing or deleting a station, or Construct, still re-fits nearby stations' curves, and each re-fit can set off another. Tracks the player never touched move. Her 12-14: a station never tidies up afterwards. On close stations she was fine either way, so the one shortened neighbour curve stays.
   - Goal: Editing a station moves only its own tracks and what joins them, plus, once, the closing curve of a station right beside it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task B. T-6519 (r-e291f55b) asks that the moved-rail check's own_station_edit be shared with the planner here, one copy of which tracks a station edit owns
@@ -789,7 +794,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
-- T-6625 [P3] {L:track-simplify} {after:T-6576} {goal:T1} Old saves keep their station-end ramps as saved
+- T-6625 [P3] {L:track-simplify} {goal:T1} Old saves keep their station-end ramps as saved
   - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
   - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
   - Other: Plan: notes/T-6576-plan.md, landing 2
@@ -1042,6 +1047,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
+- T-6643 [P2] {L:checks} Answers to a worker's question land on its plan automatically
+  - Context: Twice on 12-15 (T-6576, T-6537) the close check refused a landing because the orchestrator's answers to worker questions (codex_agent.py say on a question.py wait) were not at the top of master's plan; each cost a rewrite and a second landing. About 30 min.
+  - Goal: An answer to a worker's waiting question is appended, dated, to the top of that task's plan on master by the say command itself
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1104,7 +1112,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6640 [P2] {L:borders} No cut by default, a 10 km commute reach everywhere
+- T-6640 [P2] {L:borders} No cut by default, a 10 km commute reach everywhere (taking, 2026-12-15, agent t6640a)
   - Context: Her 12-15: 'ok yeah no cut 10km is default'. Only countries in borders.json commute_reach_km solve with no cut today; the rest keep the 0.5 line cut at each rebuild. Reach is read in borders.py and the sim's cross::commute_reach, so both change. The fit board compares only Europe. World data's (orch 10 launches).
   - Goal: Countries without their own entry solve at 10 km with no cut; the fit board holds uncompared countries for her and shows percent change, survey gap and rank
   - Other: notes/T-6640.md
