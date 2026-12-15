@@ -24,7 +24,7 @@ import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import type { LineInput, LineVia, TrackEdge, WorldView } from "../game/types";
-import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
+import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
 import { noRoomForCrossovers } from "../game/issues";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
@@ -44,7 +44,7 @@ import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
 import { setGrabbing } from "./nodeDrag";
-import { buildVisitLabels, platsFit, resolveOverlaps, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
+import { ANY_PLACE, buildVisitLabels, platsFit, resolveOverlaps, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
 import { touchInput } from "./touch";
 
 type ViaHit = { edge: number; slot: number; at: number };
@@ -283,6 +283,8 @@ export class StopMarkers {
     });
     effect(() => {
       platformButtons.value;
+      stopRowAdd.value;
+      viaTap.value;
       this.place();
     });
     const box = map.getContainer();
@@ -456,7 +458,9 @@ export class StopMarkers {
    * platforms on, where a click may stop there */
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
     if ((!this.exact && !platformButtons.peek()) || NO_CLICK_TIERS.has(tier)) return null;
-    return this.plats.get(id) ?? null;
+    const rows = this.plats.get(id);
+    if (rows && (viaTap.peek() || stopRowAdd.peek())) return rows.filter(p => p.place !== ANY_PLACE);
+    return rows ?? null;
   }
 
   private platOn(id: string, p: Plat): boolean {
@@ -756,7 +760,7 @@ export class StopMarkers {
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
       const all = on ? this.buttonsFor(id, tier) : null;
-      const plats = all?.length && platsFit(all.length, this.exact, zoom) ? all : null;
+      const plats = all?.length && platsFit(all, this.exact, zoom) ? all : null;
       const ref = plats && (plats.find((p) => p.side === 0) ?? plats[0]);
       const refDeg = ref && headingOnScreen(this.overlay, n, id, ref.heading, this.index);
       if (plats && ref && refDeg !== null && i !== undefined) {
@@ -842,7 +846,8 @@ export class StopMarkers {
         this.box.appendChild(el);
       }
       const isOn = this.platOn(id, p);
-      const label = isOn && this.exact ? p.num : undefined;
+      const any = p.place === ANY_PLACE;
+      const label = any ? t("stopMarkers.anyLetter") : isOn && this.exact ? p.num : undefined;
       const sameUsers = this.exact ? (this.platUsers.get(item.key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
       const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;
@@ -851,8 +856,8 @@ export class StopMarkers {
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const unreachable = reach === false;
       const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
-      const auto = isOn && p.pin === 0;
-      const cls = "plat-btn" + (isOn ? " on" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      const auto = isOn && (any || p.pin === 0);
+      const cls = "plat-btn" + (isOn ? " on" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (any ? " any" : label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
@@ -869,6 +874,7 @@ export class StopMarkers {
       pm.el.style.setProperty("--lv", levelColour(item.level));
       pm.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
       this.setNum(pm, label);
+      if (any) continue;
       this.setPlatHint(pm, sameUsers, heading);
       if (label) {
         pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(item.d / 2 + 5).toFixed(1)}px) scale(${(item.d / 24).toFixed(2)})`;
@@ -1086,6 +1092,7 @@ export class StopMarkers {
     const allPlats = side === null ? undefined : this.plats.get(id);
     const p = allPlats?.find((q) => q.side === side && q.place === place);
     if (p && allPlats) {
+      if (place === ANY_PLACE) return [name, t("stopMarkers.anyPlatform"), t(this.platOn(id, p) ? "stopMarkers.anyOff" : "stopMarkers.anyOn")];
       const lv = this.levels.get(id) ?? 0;
       const num = trackNumber(p, allPlats, this.stationTracks(id));
       const track = t("blueprint.withLevel", {
@@ -1194,7 +1201,7 @@ export class StopMarkers {
       return true;
     }
     const via = id === null && this.line ? this.viaAt(px, py)?.via ?? null : null;
-    const shiftVia = shift && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
+    const shiftVia = shift && h?.place !== ANY_PLACE && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
     this.map.getCanvas().style.cursor = via ? "grab" : id ? "pointer" : "crosshair";
     if (id === null) {
       if (this.reasonFor !== null) return true;

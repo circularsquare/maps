@@ -1,4 +1,4 @@
-//! T-5416: single per-run stop list (`RunStop`, `Pin::Auto` vs `Pin::Pinned`) for every rail line,
+//! T-5416: single per-run stop list (`RunStop`) for every rail line,
 //! and the sole writer (`LineData::sync_stops`) of the derived `stops` view.
 
 use std::f64::consts::PI;
@@ -32,11 +32,12 @@ pub fn legacy_kept(runs: &Runs, mut ends: Vec<u32>) -> Vec<u32> {
 /// Arrival side for a single-platform / non-sided station (`line_platforms`, `platform_stop`, `RunStop::side`).
 pub const EXACT_ONLY: u8 = 2;
 
-/// Whether a stop's platform was chosen by the player (`Pinned`) or settled automatically by routing (`Auto`).
+/// Any keeps an exact end open when routing would otherwise pin Auto.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pin {
     Auto = 0,
     Pinned = 1,
+    Any = 2,
 }
 
 /// One stop of one run: where the train stops, and whether the player chose it.
@@ -102,8 +103,8 @@ impl RunStop {
     pub fn stand(&self) -> Stand {
         Stand {
             node: self.node,
-            serves: if self.is_pinned() { self.node } else { self.serves },
-            side: (self.one && self.side < 2).then_some(self.side),
+            serves: if self.pin == Pin::Auto { self.serves } else { self.node },
+            side: ((self.one || self.pin == Pin::Any) && self.side < 2).then_some(self.side),
             pinned: (self.is_pinned() && self.side < 2).then_some((self.side, self.place)),
         }
     }
@@ -811,6 +812,8 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         let dep0 = departing(runs, r, 0);
         let pin0 = end_pin(runs, r, 0) == Pin::Pinned;
         let run = &mut runs[r];
+        let last = run.len() - 1;
+        let turning = balloon || !exact_closed(run);
         // (with the other run unrouted, no way back, where the train stands first is unknown: a settled stop stays)
         let in_unknown = ins[r].is_none() && !exact_closed(run) && has_other[r] && run[0].side < 2;
         let fill0 = !pin0
@@ -824,7 +827,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                     run[0].node = n0;
                     run[0].side = side;
                     run[0].place = place;
-                    if exact && !dep0 {
+                    if exact && !dep0 && !(balloon && run[0].pin == Pin::Any) {
                         run[0].pin = Pin::Pinned;
                     }
                 } else if run[0].side == EXACT_ONLY {
@@ -845,7 +848,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                     s.node = node;
                     s.side = side;
                     s.place = place;
-                    if exact {
+                    if exact && !(s.pin == Pin::Any && k == last && turning) {
                         s.pin = Pin::Pinned;
                     }
                 } else if exact && s.side == EXACT_ONLY {
@@ -1091,10 +1094,10 @@ pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool
 }
 
 /// Unify each shared end of `runs` (both ends of an open line; a balloon lap's closing and first stops) into one stop:
-/// a Pinned copy beats an Auto one, and where both are Pinned (or both Auto) the arriving copy wins.
+/// a Pinned departure fills an Auto arrival, otherwise the arriving choice wins.
 /// On an open line the pin is stored once, on the arriving copy; the departing copy mirrors it as `Pin::Auto`.
 pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
-    let pick = |arr: RunStop, dep: RunStop| if !arr.is_pinned() && dep.is_pinned() { dep } else { arr };
+    let pick = |arr: RunStop, dep: RunStop| if arr.pin == Pin::Auto && dep.is_pinned() { dep } else { arr };
     if exact_closed(&runs[0]) {
         if kind == crate::track::net::LoopKind::Balloon {
             let last = runs[0].len() - 1;

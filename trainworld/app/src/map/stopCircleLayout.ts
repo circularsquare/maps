@@ -1,7 +1,7 @@
 // T-6442: Platform pairs alternate columns so a half-step across leaves a full step between pairs in the same column.
 
 import { spreadApart } from "./trackButtonRow";
-import { compass } from "../game/oneTrack";
+import { compass } from "../game/trackShare";
 import type { Visit } from "../game/exactRows";
 
 /** Fallback centre-to-centre track spacing in metres (`2 * HALF_GAP_M`) when an anchor piece's drawn slot lines are unavailable. */
@@ -10,6 +10,7 @@ const GAP_PX = 4;
 // Match the old threshold for four exact buttons on a 200 m station in Niigata.
 const PLAT_BUTTON_ZOOM = 14.5;
 const PASSES = 8;
+export const ANY_PLACE = 254;
 
 export interface CirclePlat {
   side: number;
@@ -49,14 +50,15 @@ export interface CircleItem {
   place: number;
 }
 
-export function platsFit(count: number, exact: boolean, zoom: number): boolean {
+export function platsFit(plats: readonly CirclePlat[], exact: boolean, zoom: number): boolean {
+  const count = plats.reduce((n, p) => n + Number(p.place !== ANY_PLACE), 0);
   return count <= (exact ? 1 : 2) || zoom >= PLAT_BUTTON_ZOOM;
 }
 
 export function stationCircles(
   station: string,
   level: number,
-  plats: CirclePlat[],
+  buttons: CirclePlat[],
   sx: number,
   sy: number,
   axisRad: number,
@@ -66,6 +68,7 @@ export function stationCircles(
   anchors?: ReadonlyMap<CirclePlat, readonly [number, number]>,
   totalTracks?: number,
 ): CircleItem[] {
+  const plats = buttons.filter(p => p.place !== ANY_PLACE);
   const ax = Math.cos(axisRad), ay = Math.sin(axisRad);
   const nx = -ay, ny = ax;
   const lo = Math.min(...plats.map((p) => p.across));
@@ -89,7 +92,7 @@ export function stationCircles(
   });
   const spread = spreadApart(positions, step / 2);
   const limit = Math.max(halfLen, 1.5 * step);
-  return tracks.flatMap((track, i) => {
+  const items = tracks.flatMap((track, i) => {
     const acrossPx = -spread[i];
     const centre = tracks.length === 1 ? 0 : i % 2 ? step : -step;
     return track.map((p, j) => {
@@ -103,6 +106,19 @@ export function stationCircles(
       };
     });
   });
+  // Keep the regular pairs fixed when an end starts or stops offering A.
+  let acrossPx = -spread[spread.length - 1];
+  for (const p of buttons) {
+    if (p.place !== ANY_PLACE) continue;
+    acrossPx += step;
+    items.push({
+      key: `${station}/${p.side}/${p.place}`,
+      station, level, sx, sy, ax, ay, acrossPx, along: 0, limit, d,
+      x: sx + nx * acrossPx, y: sy + ny * acrossPx,
+      across: p.across, side: p.side, place: p.place,
+    });
+  }
+  return items;
 }
 
 /** Push overlapping circles from different stations (complexes, stacked levels, crossing lines) apart along
@@ -166,7 +182,7 @@ export function trackNumber(p: CirclePlat, allPlats: readonly CirclePlat[], tota
   if (totalTracks && totalTracks >= 1 && p.place !== 255 && Number.isInteger(p.across) && p.across >= 0 && p.across < totalTracks) {
     return canonical ? p.across + 1 : totalTracks - p.across;
   }
-  const uniq = [...new Set(allPlats.map((q) => q.across))].sort((a, b) => (canonical ? a - b : b - a));
+  const uniq = [...new Set(allPlats.filter(q => q.place !== ANY_PLACE).map((q) => q.across))].sort((a, b) => (canonical ? a - b : b - a));
   const idx = uniq.indexOf(p.across);
   return idx >= 0 ? idx + 1 : 1;
 }

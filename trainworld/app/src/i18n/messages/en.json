@@ -1,4 +1,9 @@
 {
+  "exactStops.anyTip": "Trains use any platform here",
+  "stopMarkers.anyLetter": "A",
+  "stopMarkers.anyPlatform": "Any platform",
+  "stopMarkers.anyOn": "Turn back on any platform",
+  "stopMarkers.anyOff": "Remove the stop",
   "account.unreachable": "The server seems to be down. Try again later.",
   "account.answered": "The server answered {status}.",
   "account.noServer": "This copy of the game has no server to send to.",

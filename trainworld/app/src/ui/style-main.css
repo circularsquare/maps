@@ -817,6 +817,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 /* --chev-unit: screen px per unit of the chevron's drawing (stopMarkers.ts) */
 .plat-btn:not(.numbered) > .heading-chevron path { stroke-width: calc(var(--ring) / var(--chev-unit, 1)); }
 .plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
+.plat-btn.any > .heading-chevron { display: none; }
+.plat-btn.any:not(.on) > .visit-num { color: var(--mk-route-ring); }
 .plat-btn.on.numbered > .heading-chevron { color: var(--c); filter: drop-shadow(0 0 1.5px var(--map-casing, #fff)); }
 /* T-5140: small gray line symbols + direction arrow on occupied exact-stop platforms */
 .plat-hint { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex;

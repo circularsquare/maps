@@ -7,7 +7,7 @@ import { turnedLine } from "./turnedLine";
 /** A row of the list: the run (0 out, 1 back), its index in that run's stored stops, every stored `(run, runIdx)` stop
  * this row stands for (its own, plus any dropped closing copy or merged terminus), the stop's place in the
  * line's stops (-1 where the way back stops at other stations than the way out), the station, its platform `(side, platPlace)`,
- * whether the player chose that platform (`pin` 1 Pinned, 0 Auto), and the exact hop `(afterRun, afterHop, afterFrom, afterTo)` that follows it */
+ * whether the player chose that platform (`pin` 1 Pinned, 0 Auto, 2 Any), and the exact hop `(afterRun, afterHop, afterFrom, afterTo)` that follows it */
 export interface Visit { run: number; runIdx: number; stops: [run: number, runIdx: number][]; place: number; node: number; side: number; platPlace: number; pin: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
 
 function sameStop(a: Visit, b: Visit): boolean {

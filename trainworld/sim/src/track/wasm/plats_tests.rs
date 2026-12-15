@@ -6,6 +6,112 @@ use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
 use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of};
+use super::platforms::ANY_PLACE;
+use crate::track::wasm::test_util::scenes;
+
+fn any_button(a: &TrackApi, l: u32, n: u32) -> Option<(u32, bool)> {
+    a.line_platforms(l).chunks_exact(7).find(|p| p[0] as u32 == n && p[4] as u32 == ANY_PLACE)
+        .map(|p| (p[1] as u32, p[3] == 1.0))
+}
+
+#[test]
+fn t6543_exact_end_uses_all_turning_room() {
+    let scenes::DoubleLine { mut a, line: l, east, mid, .. } = scenes::double_line();
+    assert_eq!(a.set_line_exact(l, true), 0);
+    let (side, lit) = any_button(&a, l, east).unwrap();
+    assert!(!lit);
+    let open = |a: &mut TrackApi| {
+        a.w.settle_owed();
+        assert_eq!(any_button(a, l, east), Some((side, true)));
+        assert_eq!(a.line_platforms(l).chunks_exact(7).filter(|p| p[0] as u32 == east && p[3] == 1.0).count(), 1);
+        assert!(a.line_platform_visits(l).chunks_exact(5).any(|p| p[0] as u32 == east && p[2] as u32 == ANY_PLACE));
+        assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
+    };
+    assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0, "{}", a.issues());
+    open(&mut a);
+    assert_eq!(a.drop_stop(l, 1), 0, "{}", a.issues());
+    assert!(!a.w.net.line_stops(l).contains(&mid));
+    open(&mut a);
+    assert_eq!(a.undo(), 0);
+    open(&mut a);
+    assert_eq!(a.redo(), 0);
+    open(&mut a);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    open(&mut b);
+    let p = b.w.net.line_runs(l)[0].last().unwrap().place.unwrap();
+    assert_eq!(b.platform_stop(l, east, side, p as u32), 0, "{}", b.issues());
+    b.w.settle_owed();
+    assert_eq!(any_button(&b, l, east), Some((side, false)));
+    assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 1);
+}
+
+#[test]
+fn t6543_normal_end_clears_pick_then_removes() {
+    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+    let (side, lit) = any_button(&a, l, east).unwrap();
+    assert!(lit);
+    let simple = |a: &TrackApi| super::platforms::routes_simply(&a.w.net.line_data(l).unwrap());
+    let place = a.w.net.line_runs(l)[0].last().unwrap().place.unwrap();
+    assert_eq!(a.platform_stop(l, east, side, place as u32), 0);
+    assert!(!simple(&a));
+    assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
+    assert!(simple(&a));
+    assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
+    assert!(!a.w.net.line_stops(l).contains(&east));
+}
+
+#[test]
+fn t6543_only_turning_ends_with_extra_room() {
+    let scenes::DoubleRing { mut a, st_a: w, st_b: b, st_c: c, st_d: d } = scenes::double_ring();
+    let l = line(&mut a, &[w, b, c]);
+    assert_eq!(any_button(&a, l, w), None);
+    assert_eq!(a.set_station_upgrade(&[w, b, d], crate::track::upgrades::TERMINAL, true), 0);
+    assert!(any_button(&a, l, w).is_some());
+    assert_eq!(any_button(&a, l, b), None);
+    assert_eq!(any_button(&a, l, d), None);
+    assert_eq!(a.set_stops(l, &[w, b, c, d, w]), 0);
+    assert_eq!(a.line_loop(l), 1);
+    assert_eq!(any_button(&a, l, w), None);
+}
+
+#[test]
+fn t6543_extension_pins_the_old_end() {
+    let scenes::DoubleLine { mut a, line: l, mid, east, .. } = scenes::double_line();
+    assert_eq!(a.drop_stop(l, 2), 0);
+    assert_eq!(a.set_station_upgrade(&[mid], crate::track::upgrades::TERMINAL, true), 0);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    let side = any_button(&a, l, mid).unwrap().0;
+    assert_eq!(a.platform_stop(l, mid, side, ANY_PLACE), 0);
+    let rows = a.line_platforms(l);
+    let button = rows.chunks_exact(7).find(|p| p[0] as u32 == east && p[1] as u32 == side).unwrap();
+    assert_eq!(a.platform_stop(l, east, side, button[4] as u32), 0, "{}", a.issues());
+    let run = &a.w.net.line_runs(l)[0];
+    assert!(run.iter().find(|s| s.node == mid).unwrap().is_pinned());
+    assert_eq!(run.last().unwrap().plat_key(), (east, side as u8, Some(button[4] as u8)));
+}
+
+#[test]
+fn t6543_open_and_picked_share_station_room() {
+    let scenes::DoubleLine { mut a, line: l, west, mid, east, .. } = scenes::double_line();
+    let picked = line(&mut a, &[west, mid, east]);
+    for id in [l, picked] {
+        assert_eq!(a.set_line_exact(id, true), 0);
+    }
+    let side = any_button(&a, l, east).unwrap().0;
+    assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
+    a.w.settle_owed();
+    let cap = &a.w.svc.cap;
+    let mut rooms: Vec<Vec<u32>> = cap.res.iter().enumerate()
+        .filter(|(_, r)| r.node == east && r.kind == crate::track::capacity::ResKind::Terminus)
+        .map(|(r, _)| {
+            let mut ids: Vec<_> = cap.users_of(r).iter().map(|u| u.line).collect();
+            ids.sort();
+            ids
+        }).collect();
+    rooms.sort_by_key(Vec::len);
+    assert_eq!(rooms, [vec![picked], vec![l, picked]]);
+}
 
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;

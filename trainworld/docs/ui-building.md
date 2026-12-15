@@ -1240,9 +1240,9 @@ growth and reversed circle laps after, so a tie on a turned line's stem lands on
 
 **Exact stops** (T-4896, T-3981, T-5122, T-5143, T-5416; `ExactStops.tsx`, `exactRows.ts`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md, notes/T-5416.md): while a rail line's stops are
 edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop and
-platform in order; stops you click stay on their platform"), one edit (`lineExact`) and one undo each way, which changes no run, path or
-figure; on, every stop becomes Pinned, off, every stop Auto (T-5416). Every rail line carries its runs' stops
-(`LineStats.visits`, `line_visits`, seven numbers a stop, the last 1 Pinned / 0 Auto); only an exact line lists them as
+platform in order; stops you click stay on their platform"), one edit (`lineExact`) and one undo each way, which keeps the route.
+Turning it on pins every stop and can reduce turning room. Turning it off makes every stop Auto. Every rail line carries its runs' stops
+(`LineStats.visits`, `line_visits`, seven numbers a stop, the last 1 Pinned / 0 Auto / 2 Any); only an exact line lists them as
 rows. An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring
 (hover "Platform chosen automatically; it may move when the track changes"; a Pinned one "You chose this platform"). An exact line keeps its stop order, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
@@ -1330,6 +1330,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
   along it. The one the line stops at is in its colour; a click on another moves the line there, except where the line's
   stored route already passes that platform that way without stopping, where the click adds a stop at that pass (R67).
+  At a turning end with extra room and multiple platform buttons for the arrival side, **A** lets trains use any platform.
+  The same choice appears with Exact stops. A lit A has a dashed ring and the exact list shows a dashed number.
+  Clicking a platform pins the end again. Clicking the lit A removes the stop. A hides while adding a waypoint or inserting a stop.
   Buttons appear from zoom 14.5 at every station in the same two staggered columns as exact stops.
   Below that zoom, one or two buttons stay visible. Stations with more buttons show the plain marker instead.
   Its tag reads "Add a

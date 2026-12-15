@@ -82,7 +82,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
           <>
             <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
               <span class="grow">
-                <span class={"visit-n num" + (r.pin === 0 ? " auto" : "")} data-tip={tr(r.pin === 0 ? "exactStops.autoTip" : "exactStops.pinnedTip")}>{tNumber(k + 1)}</span>
+                <span class={"visit-n num" + (r.pin === 1 ? "" : " auto")} data-tip={tr(r.pin === 2 ? "exactStops.anyTip" : r.pin === 0 ? "exactStops.autoTip" : "exactStops.pinnedTip")}>{tNumber(k + 1)}</span>
                 <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>{label}</span>
               </span>
               {!editing && (first ? <StopToday line={line} i={r.place} /> : <span class="n" />)}

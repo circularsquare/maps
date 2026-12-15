@@ -7,6 +7,35 @@ use super::*;
 use crate::track::wasm::test_util::{older_save, mid_of, strip_lrs1};
 
 #[test]
+fn t6543_any_and_future_platform_lists() {
+    use crate::track::net::Pin;
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.set_line_exact(s.line, true), 0);
+    let i = s.line as usize;
+    s.a.w.net.line_runs[i][0].last_mut().unwrap().pin = Pin::Any;
+    let mut bytes = encode(&s.a.w.net);
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.line_runs(s.line)[0].last().unwrap().pin, Pin::Any);
+    let mut r = R(&bytes, bytes.windows(4).position(|w| w == b"LRS1").unwrap() + 4);
+    assert_eq!(r.u().unwrap(), 1);
+    r.u().unwrap();
+    for _ in 0..r.u().unwrap() {
+        r.u().unwrap();
+        let flags = r.u().unwrap();
+        r.u().unwrap();
+        if flags & 8 != 0 { r.u().unwrap(); }
+        if flags & 32 != 0 { break; }
+    }
+    let at = r.1;
+    assert_eq!(r.u().unwrap(), 0);
+    bytes.splice(at..at + 1, [2, 0, 0, 0, 1]);
+    let (future, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 1);
+    assert_eq!(future.line_runs(s.line)[0].last().unwrap().pin, Pin::Any);
+}
+
+#[test]
 fn pipeline_readsave_supports_the_written_body_level() {
     let reader = include_str!("../../../../pipeline/readsave.py");
     let value = |name: &str| {

@@ -361,7 +361,7 @@ fn read_lte(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4], windowed: bool) -> Resu
 // --- LRS1 ---
 
 /// T-5416: per-run stored `RunStop` lists for every rail line: count, then per line its dense index
-/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one], slot_or_255, [serves_nid])`.
+/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one, 5=list], slot_or_255, [serves_nid], [count, (nid, slot)...])`.
 pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let run_stops: Vec<(usize, [Vec<(u32, u8, u8, Option<u32>)>; 2])> = c
         .lines
@@ -379,7 +379,8 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                         let flags = side
                             | if rs.is_pinned() { 4 } else { 0 }
                             | if has_serves { 8 } else { 0 }
-                            | if rs.one { 16 } else { 0 };
+                            | if rs.one { 16 } else { 0 }
+                            | if rs.pin == crate::track::net::Pin::Any { 32 } else { 0 };
                         let slot = if nid != u32::MAX && c.net.is_station(rs.node) {
                             rs.place.and_then(|p| plat_slot(c.net, rs.node, p)).unwrap_or(255)
                         } else {
@@ -411,6 +412,9 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                 if let Some(sn) = serves_nid {
                     w.u(sn as u64);
                 }
+                if flags & 32 != 0 {
+                    w.u(0);
+                }
             }
         }
     }
@@ -429,8 +433,18 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
                 let (node, flags, slot) = (r.u()?, r.u()?, r.u()?);
                 let serves_raw = if flags & 8 != 0 { Some(r.u()?) } else { None };
                 let side = (flags & 3) as u8;
-                let bad_flags = (flags >> 5) != 0 || side > crate::track::net::EXACT_ONLY;
-                let pin = if flags & 4 != 0 { crate::track::net::Pin::Pinned } else { crate::track::net::Pin::Auto };
+                let bad_flags = (flags >> 6) != 0 || side > crate::track::net::EXACT_ONLY;
+                use crate::track::net::Pin;
+                let pin = if flags & 32 != 0 {
+                    let count = r.u()?;
+                    if count != 0 {
+                        c.unknown += 1;
+                    }
+                    for _ in 0..count {
+                        (r.u()?, r.u()?);
+                    }
+                    Pin::Any
+                } else if flags & 4 != 0 { Pin::Pinned } else { Pin::Auto };
                 let one = flags & 16 != 0;
                 let n = if !rail || bad_flags {
                     None

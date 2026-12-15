@@ -1,3 +1,11 @@
+export type Bound = "east" | "west" | "north" | "south";
+
+/** The compass word of heading `h` (rad, counter-clockwise from east), the nearest of the four. */
+export function compass(h: number): Bound {
+  const a = ((h % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return a < Math.PI / 4 || a >= 7 * Math.PI / 4 ? "east" : a < 3 * Math.PI / 4 ? "north" : a < 5 * Math.PI / 4 ? "west" : "south";
+}
+
 /** T-4038, T-4024, T-5140, T-5186: the way (1 a to b, 2 b to a, 3 both) track `slot` of a piece of `n` tracks
  * runs by the running side (`rightHand`; the sim's `compile::default_way`): doubles side by side, 4 tracks grouped by
  * direction (`[W, W, E, E]`), and for odd `n >= 3` the middle track runs both ways. */

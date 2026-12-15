@@ -13,6 +13,7 @@ import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/wor
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { railHit, slotLines } from "./trackStrokes";
+import { ANY_PLACE } from "./stopCircleLayout";
 import { type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
@@ -26,6 +27,7 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
   if (tk.busStops?.active) return tk.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
   const n = tk.pickNet;
   if (!n) return;
+  if (e.originalEvent.shiftKey && tk.stops?.pickPlatform(e.point.x, e.point.y)?.place === ANY_PLACE) return;
   // T-4984: the touch Waypoint button is waiting for a tap on a track
   if (viaTap.peek()) {
     viaTap.value = false;

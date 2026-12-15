@@ -245,7 +245,9 @@ impl TrackApi {
                             net.one_side(node).is_some_and(|w| w != rs.side)
                         };
                         if stale {
-                            rs.side = crate::track::runs::EXACT_ONLY;
+                            if rs.pin == crate::track::runs::Pin::Auto {
+                                rs.side = crate::track::runs::EXACT_ONLY;
+                            }
                             rs.place = None;
                         }
                     }
@@ -269,10 +271,9 @@ impl TrackApi {
                     }
                 }
             };
-            if plan_bad && d.runs.iter().any(|r| r.iter().any(|s| s.node == node && !s.is_pinned())) {
-                let mut d2 = d;
-                crate::track::runs::drop_station(&mut d2.runs, |rs| !(rs.node == node && !rs.is_pinned()));
-                planned = self.plan_removal_ops(l, d2);
+            let auto_here = |s: &crate::track::runs::RunStop| s.node == node && s.pin == crate::track::runs::Pin::Auto;
+            if plan_bad && d.runs.iter().flatten().any(auto_here) && crate::track::runs::drop_station(&mut d.runs, |s| !auto_here(s)) {
+                planned = self.plan_removal_ops(l, d);
             }
             ops.extend(planned);
         }
