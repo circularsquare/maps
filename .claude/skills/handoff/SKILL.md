@@ -101,8 +101,9 @@ commits, landings, publishing and 8800 until you are done, so land things proper
   from Next if it was there.
 - When nothing of yours is left in flight, delete the `Previous:` line, update `Updated:`,
   `SendMessage` the new orchestrator (the name on its Orchestrator line) that you are done and what
-  you landed. Your one message to Anita is a single line: "talk to <new name> now". After it you write nothing
-  more to her and never ask her anything (she was getting the same news from two tabs).
+  you landed. Tell Anita in one line that <new name> has taken over. If she writes to this tab after that, answer
+  her questions here and pass what she said to the new orchestrator. Start no new work: anything she asks to have
+  done goes to the new orchestrator.
 - If an agent will run for hours more, don't wait for it: make sure its "In flight" line says how to
   check its result without you, delete your `Previous:` line, tell the new orchestrator it is
   theirs to adopt, send Anita the one line, and stop.

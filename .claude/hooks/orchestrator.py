@@ -248,8 +248,8 @@ def stop(data):
                                  "(/handoff), then start your successor as your project's orchestrator doc "
                                  "describes (trainworld: docs/orchestrator.md, \"Your own cycling\": standby "
                                  "session first, else next_orchestrator.py with its flags), and wind down per "
-                                 "/handoff once it messages you (Anita 2026-11-16). After handing over, send her "
-                                 "one line, 'talk to <new name> now', and nothing more.", replace=True)
+                                 "/handoff once it messages you (Anita 2026-11-16). After handing over, tell her "
+                                 "in one line who has taken over; after that, only answer her questions.", replace=True)
 
 
 READ_GAP = 300            # seconds between two read-code reminders (T-4596, her 11-28: reminders, never blocks)

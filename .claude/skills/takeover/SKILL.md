@@ -50,8 +50,8 @@ and both talk to Anita.
    "I've taken over $ARGUMENTS as <your name>. No rush: wind down per /handoff (no new work, land
    what's in flight), then message me when you're done." If the old line has no name (an
    orchestrator from before names were recorded), check `ListAgents` for it; if you can't tell
-   which session it is, ask Anita in your first message to tell the old tab. From now on you alone talk to Anita: the old tab sends her
-   one line, finishes the landing it is in and stops. In trainworld its agents still running are yours to adopt
+   which session it is, ask Anita in your first message to tell the old tab. From now on new work and new questions to Anita are yours.
+   The old tab only answers her if she writes to it, and passes you what she said. In trainworld its agents still running are yours to adopt
    from the board (`handoff.py status`): act on their reports as on your own (the board watch runs inside serve.py)
    (docs/orchestrator.md "Board inbox", docs/orchestrator/agents.md "Reports"). A project without a report inbox: the old tab passes agents' reports to you.
 5. **While `Previous:` is there, hold off on shared work.** The old session is landing its
