@@ -299,6 +299,36 @@ class RetryGate(Fixture):
         self.assertIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
         self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["diagnosis"], why)
 
+    def test_bench_only_at_hard_limit_claims_nothing_and_adds_no_try(self):
+        for i in range(tasks.HARD_RETRY_RUNS):
+            self.tokens("T-1", f"fix-a: attempt {i}", 10)
+        args = SimpleNamespace(names=["speed"], task="T-1", tree="fix-a", model=None, diagnosis=None,
+                               bench_only="  Measure   NYC edit time  ")
+        with redirect_stdout(io.StringIO()), mock.patch.object(tasks, "overlap_refusal") as overlap:
+            self.assertEqual(tasks.cmd_launch(self.r, args), 0)
+            overlap.assert_not_called()
+        row, = run_history.jsonl(str(self.root / run_history.LAUNCHES))
+        self.assertEqual(row["bench_only"], "Measure NYC edit time")
+        self.assertEqual(row["readonly"], "bench")
+        agent, = self.r.board()["agents"]
+        self.assertEqual(agent["readonly"], "bench")
+        self.assertNotIn("files", agent)
+        run_history.append(self.root / "notes" / "agent-tokens.jsonl",
+                           {"name": "speed", "task": "T-1", "start": row["t"], "minutes": 15})
+        h = run_history.history(str(self.root), ["T-1"], "fix-a")
+        self.assertEqual((h["runs"], h["launches"]), (tasks.HARD_RETRY_RUNS, 0))
+        self.assertEqual(self.launch(diagnosis=self.WHY)[0], 2)
+
+    def test_bench_only_requires_a_reason_and_ignores_file_claims(self):
+        args = SimpleNamespace(names=["speed"], task="T-1", tree="fix-a", model=None, diagnosis=None,
+                               bench_only="   ", files="tools/edit_bench.mjs#*")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.cmd_launch(self.r, args), 2)
+            args.bench_only = "Measure NYC edit time"
+            self.assertEqual(tasks.cmd_launch(self.r, args), 0)
+        self.assertNotIn("files", self.r.board()["agents"][0])
+        self.assertEqual(run_history.history(str(self.root), [], "fix-a")["runs"], 0)
+
     def test_review_launch_needs_no_diagnosis_and_is_not_counted(self):
         self.tokens("T-1", "fix-a: one", 100)
         self.tokens("T-1", "fix-a: two", 100)

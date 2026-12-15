@@ -25,17 +25,18 @@ upnext short "<reason>": when every other open task waits (an {after:...} tag or
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--design | --review | --bench-only "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. Any {after:} must name tasks,
 asks or releases. A writing launch with --tree is refused when
-a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt) or its plan is not committed at HEAD (uncommitted_plan_error), or when
+a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row; code files must be `path#fn1#fn2` / `#use` or `path#*` for a whole file, no folders, other files as paths) meet another open tree's changed or declared parts or the main tree's
 uncommitted files, or, with no --files, another owner holds a shared hotspot file (T-5761, T-6061, T-6086). A launch with no --task takes
 the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
 without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
-that builds nothing) and --review (a read-only review run) skip that gate, are never counted, and are stored as the row's and
+that builds nothing), --review and --bench-only "<why>" (benchmarks without edits, no file claims or overlap check)
+skip that gate, are never counted, and are stored as the row's and
 the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 A launch that would put more than MAX_AGENTS on the board is refused without --her-ok "<her words>".
@@ -520,13 +521,17 @@ def active_upnext_short(r, ends=None):
     return us["reason"] if set(upnext + others) <= set(us.get("ready") or []) else None
 
 
-def trivial_reason(a, who):
-    """Normalized --trivial text, or None if too short (error already printed)."""
-    trivial = " ".join((getattr(a, "trivial", None) or "").split())
-    if trivial and len(trivial) < REASON_MIN_CHARS:
-        print(f"{who}: give --trivial a real reason (at least {REASON_MIN_CHARS} characters)")
+def option_reason(a, option, who):
+    raw = getattr(a, option, None)
+    if raw is None:
+        return ""
+    reason = " ".join(raw.split())
+    if not reason and option == "trivial":
+        return ""
+    if len(reason) < REASON_MIN_CHARS:
+        print(f"{who}: give --{option.replace('_', '-')} a real reason (at least {REASON_MIN_CHARS} characters)")
         return None
-    return trivial
+    return reason
 
 
 def cmd_upnext(r, a):
@@ -563,7 +568,7 @@ def cmd_upnext(r, a):
         if t and t not in ids:
             ids.append(t)
     if a.action == "add":
-        trivial = trivial_reason(a, "upnext add")
+        trivial = option_reason(a, "trivial", "upnext add")
         if trivial is None:
             return 2
         new = []
@@ -703,8 +708,10 @@ def cmd_launch(r, a):
     if len(a.names) > 1 and (ids or a.tree):
         print("--task and --tree go with one agent name")
         return 2
-    # not a try: no gate, never counted
-    readonly = next((k for k in ("design", "review") if getattr(a, k, False)), None)
+    bench_only = option_reason(a, "bench_only", "Not launched")
+    if bench_only is None:
+        return 2
+    readonly = "bench" if bench_only else next((k for k in ("design", "review") if getattr(a, k, False)), None)
     no_task = (getattr(a, "no_task", None) or "").strip()
     # a relaunch of an agent already on the board, or one replacing another on its tree, adds none
     staying = {x["name"] for x in r.board()["agents"] if x["name"] in a.names or not (a.tree and x.get("tree") == a.tree)}
@@ -715,14 +722,14 @@ def cmd_launch(r, a):
     if readonly != "review" and not ids and not no_task:
         ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
         print(f"launch: --task {ids[0]}, from the name or tree" if ids else
-              "warning: a launch with no task: its runs count by tree only (--task, or --no-task \"<why>\" to say why)")
+              "warning: a launch with no task: writing runs count by tree only (--task, or --no-task \"<why>\" to say why)")
     if ids:
         ends = ends_of(r, [])
         for tid in ids:
             if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
                 print(f"Not launched: {tid}: {why}")
                 return 2
-    trivial = trivial_reason(a, "Not launched")
+    trivial = option_reason(a, "trivial", "Not launched")
     if trivial is None:
         return 2
     if ids and a.tree and not readonly and not trivial:
@@ -738,7 +745,7 @@ def cmd_launch(r, a):
         warn_old_plan(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
-    files = [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
+    files = [] if bench_only else [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
     if a.tree and not readonly:
         why = overlap_refusal(r, a.tree, files)
         if why:
@@ -752,7 +759,8 @@ def cmd_launch(r, a):
             print(f"board: {name} already there")
             continue
         code = take(r, ids, name, model=a.model, tree=a.tree, launch=True, readonly=readonly, files=files, no_task=no_task) or code
-        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task, trivial)
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None),
+                                  no_task, trivial, bench_only=bench_only)
     return code
 
 
@@ -1561,6 +1569,7 @@ def main():
     l.add_argument("--files", help="the files the tree will change, comma-separated (code files as path#fn1#fn2 or path#* for a whole file; no folders), from trainworld/; "
                                    "checked by checks/overlap.mjs and stored on the board row")
     ro = l.add_mutually_exclusive_group()
+    ro.add_argument("--bench-only", metavar="WHY", help="run benchmarks without edits or file claims, never counted. Stores the reason on the launch row")
     ro.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
     ro.add_argument("--design", action="store_true", help="a design round that builds nothing: needs no --diagnosis and is "
                                                           "never counted; its build is a new launch")

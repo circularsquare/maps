@@ -14,8 +14,8 @@ Sources, all read-only here:
 Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
 in-session record carry "changed": the source files that run changed; one that is still running, or that
 agent_tokens.py backfill found no evidence for, says nothing and counts. A resumed session (claude_agent.py / gemini_agent.py resume) keeps
-its one record, so it is the same try; "idle_s", the waits between its sessions, is no agent time.Design and review rounds never count either way: the launch row says which a
-run is ("readonly": "design" | "review", tasks.py launch --design / --review), for the row itself and for the one runner
+its one record, so it is the same try; "idle_s", the waits between its sessions, is no agent time.
+Read-only rounds never count. The launch row records the kind ("readonly": "design" | "review" | "bench") for itself and the one runner
 or in-session run paired with it, whatever that run is called. A launch paired with a run that is no try doesn't count.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
 can't reset a count.
@@ -152,7 +152,7 @@ def runner_runs(root, where=RUNNER_DIRS):
 
 
 def readonly_kind(row):
-    """"design" or "review" for a row that is not a try, else None. Rows from before `readonly` say "review": true."""
+    """The read-only launch kind, else None. Rows from before `readonly` say "review": true."""
     return row.get("readonly") or ("review" if row.get("review") else None)
 
 
@@ -479,7 +479,7 @@ def append(path, row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_ok=None, no_task=None, trivial=None):
+def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_ok=None, no_task=None, trivial=None, bench_only=None):
     row = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "name": name, "tasks": list(tasks), "tree": tree or name}
     if diagnosis:
         row["diagnosis"] = diagnosis
@@ -491,4 +491,6 @@ def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_
         row["no_task"] = no_task.strip()
     if (trivial or "").strip():
         row["trivial"] = trivial.strip()
+    if bench_only:
+        row["bench_only"] = bench_only
     append(os.path.join(root, LAUNCHES), row)

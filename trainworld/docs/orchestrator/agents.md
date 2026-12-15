@@ -49,6 +49,9 @@ have been going faster), and tell her which.
   the command that starts the worker, run only if the launch succeeded. `--files` comes from the plan's "Production files" block, and
   what was left out of it is listed above the line. A Claude builder's command prints an Agent call to make (a
   `tw-builder` subagent; `claude_agent.py start` is the fallback).
+- For a builder running only speed tests with no edits, use
+  `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `builder.py new`.
+  Omit `--files`. The launch records the reason, claims no files, skips overlap and leaves the retry count unchanged.
 - Agents don't call the advisor unless the brief says so; log each of your own advisor calls in notes/handoff-log.md (what was
   asked, whether it changed anything).
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB each).
