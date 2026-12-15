@@ -1,5 +1,7 @@
 # T-6679 plan: the watch names only what can start or land now
 
+**Call made mid-build, 12-15 16:53 (orchestrator, answering t6679's question 1):** Yes. Your reading is right: a filed ask without an after tag doesn't hold a landing. Fix only the test setup so tree 8's ask really stays unfiled (mock file_asks for it), keep every expectation and watch guard as they are, rerun the seven planned files and report. Question: "T-6679 tree 8 is actually filed. reports.Box.add calls Box.write which calls file_asks at reports.py:127 before saving. watch.py:277 already calls unfiled_refusal on that report, just like done, so rejecting this filed question would change the settled rule. May I fix only the test setup by mocking file_asks for tree 8 so it genuinely remains unfiled, keeping every expectation and watch guard intact? I recommend that over changing watch.py to block filed asks without an after tag."
+
 Written 12-15 against master bd8e316ac, read-only. Revised after Neon's check (notes/T-6679-check.md, pass with fixes): every
 caller found by search is listed, `idle_line` / `upnext_line` keep their `str | None` type, the `files or []` and LandTest
 fixture details are in, and the commit-then-launch hint is added (the orchestrator's call). Folds in her 12-15 addition (via the orchestrator): "i want the watch to relax on
