@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-15 01:40
+Updated: 2026-12-15 03:25
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,26 +10,24 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-15 01:40)
+## Running now (12-15 03:25)
 
-1. **Europe's second half runs** (eu-rest, T-6263, 18 countries' --reseam), started 12-15 01:32 on 6 cores, her yes relayed by trainworld
-   orchestrator 0 ("i think since we're not gonna release in the next few hours we canjust resume it"). Runner started 01:32 from
-   rebuildq-run.cmd; log artifacts/trainworld/rebuildq/eu-rest-20261215-013207.log; about 3-7 h. 60 GB free at 01:37.
-   The first half finished 12-14 17:54 (12 groups passed, 22 rows shipped, freeze 20261214-175242).
-   Release 0.5.0.3 is cut in the morning from a release branch at T-6604's commit with freeze 20261214-114527, so master syncs don't touch it.
+1. **Europe's second half is done** (eu-rest, T-6263): 12-15 01:32-03:11 on 6 cores, all 19 joint groups passed, freeze 20261215-031052
+   (game json synced 05d4730aa). Since beta (20261214-114527) 198 zones moved over 20%; 195 of them gained trips to other zones; the other 3
+   are Rosenheim (people -12.8%), Melilla and Alentejo Central. Fit board held EE, FI, NO, SE (below). **Riders report (T-6386) runs now**:
+   started about 03:20, `riders_check.py 20261215-031052 --against 20261214-114527` plus her Helsinki day-118 save, log
+   artifacts/trainworld/review/riders-20261215-031052.log. Nothing from Europe ships before she has seen it; then `freeze.py keep 20261214-114527 --off`.
+   Release 0.5.0.3 is cut from a release branch with freeze 20261214-114527, so master syncs don't touch it.
    **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
-   Nothing from Europe ships before her look at the riders report (T-6386, next). Freeze 20261214-114527 (live in beta 0.5.0.2) is kept
-   (`freeze.py keep`) as that report's before side; release it after she has seen it.
 2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
-   people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held, asked her 12-14 18:15 (http://localhost:8800/twfit/):
-   Sweden 0.78 (accepted 0.60) and Norway 1.11 (accepted 0.73), both below Europe's 1.9-11.1 but closer than before. On her yes: `fit_board.py yes SE`, NO
-   (run it without -I).
+   people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held (http://localhost:8800/twfit/), commuters to another zone per 100 people, now against accepted:
+   Sweden 0.78 (0.60) and Norway 1.11 (0.73), asked 12-14 18:15; Estonia 1.07 (1.01) and Finland 0.85 (1.06), new 12-15. On her yes:
+   `fit_board.py yes <cc>` (run it without -I).
 3. **T-6498 (Indonesia solved by island group) is done**: landed 887636d6f, every row marked in world_plan.json. After eu-rest, T-6053: png first, then tak
    and jak, with --merged-solve (no other row is rebuilt), and Kepulauan Seribu added to jak's units; lift the holds on t3033-id-w1 and t2869-jak then.
    Told her 2-3 h, after Europe ("ok shore"). Tell her when the islands are in, and if the split shifts any trips much.
 4. **T-6463 is on master** (575a7abd6): the first rebuild after it recounts every row once, then track changes cause no recount.
-5. **T-6386 (riders on real networks, two freezes)**: the tool works (9 min for two saves; unchanged data moves totals by 0.02%). Left: the Europe run
-   on eu-rest's freeze, its report to her before anything ships. If the time differs much from 45 min, tell the settings changer the new wording.
+5. **T-6386**: running, see item 1. If it takes much more or less than 45 min, tell the settings changer the new wording.
 6. **T-6502 is on master** (92a865872): in eu-rest seams took 642 s the first time (refill), then 8 s; regions 132 s. Told her 12-14.
    The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
 7. Reports can miss you after the app resumes a session: run `handoff.py status` at each wakeup and read `reports.py list` (T-6435 is the fix).
