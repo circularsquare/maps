@@ -186,15 +186,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6559 [P2] {L:edit-speed} {goal:P1} Blueprint track clicks do no train work (taking, 2026-12-15, agent t6559)
-  - Context: Landing 4 of 12 (Neon, about 110 min), the biggest relief. Drawing blueprint track in open ground, across built track or on from a built end takes 350-400 ms on her North America save, nearly all of it train work that nothing needs.
-  - Goal: A blueprint click in open ground, across built track or from a built end does no train work
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, sections 2 and 4
-- T-6560 [P2] {L:edit-speed} {goal:P1} {after:T-6559} Undo and redo of blueprints do no train work
+- T-6560 [P2] {L:edit-speed} {goal:P1} Undo and redo of blueprints do no train work
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6562 [P2] {L:edit-speed} {goal:P1} {after:T-6559} Hover and apply work only on touched track
+- T-6562 [P2] {L:edit-speed} {goal:P1} Hover and apply work only on touched track
   - Context: Landing 7 of 12 (Neon, about 120 min). Hovering with a track tool takes 21 ms on her North America save and applying a click about half of 360 ms. Both look at far more of the save than the edit touches. This also helps the slow ghost in T-6479.
   - Goal: The track ghost keeps up with the pointer on big saves, and an apply costs what the edit touches
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
@@ -202,7 +198,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 8 of 12 (Astra, about 120 min). The map and the page still redraw from whole lists after an edit, which shows as a hitch with a list open. They should redraw only what the edit changed. It can split in two if the page needs its own plan.
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
-- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6559, T-6562 and T-6544} An unbuilt branch no longer splits built track
+- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6562 and T-6544} An unbuilt branch no longer splits built track
   - Context: Landing 9 of 12 (Neon, about 120 min, after a 60 min read-only Opus plan). Branching off a running line cuts the built piece in two, so every line on it is worked out again: 427-449 ms on her North America save. The branch should be stored on the piece and the piece left whole.
   - Goal: Branching off a running line is as fast as drawing in open ground
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
@@ -230,6 +226,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
+- T-6657 [P2] {L:edit-speed} {after:T-6562} {goal:P1} An apply retries only broken lines whose part it touched
+  - Context: Landing 7b of notes/T-6562-plan.md: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
+  - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
@@ -737,7 +736,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6544 [P2] {L:track-simplify} {after:T-6559} End loops run both ways again
+- T-6544 [P2] {L:track-simplify} End loops run both ways again
   - Context: Landing 3 of T-5456. Her 12-14: 'we do def want to restore 0.4 saves.' Saves from 0.5 load as one way. About 115 min.
   - Goal: An end loop set to both ways runs trains around it in both directions, at one or both ends, and 0.4 saves that had it get it back
   - Other: Plan: notes/T-5456-L3-plan.md
