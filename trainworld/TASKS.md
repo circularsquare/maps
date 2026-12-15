@@ -812,6 +812,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
+- T-6617 [P1] {L:track-simplify} Restore Polska passing tracks during old-save conversion
+  - Context: Found by T-6604: between 95c17db60 and T-6551, the Polska day 15922 save loses 1,242.7 m of passing track at 14 stations on load. T-6604 keeps every crossover and every line runs; these passing tracks are still missing. Old-save conversion, lay_old_loops.
+  - Goal: An old save loads with the passing tracks it had at all 14 stations, its joins valid and its lines running
+  - Other: notes/T-6604.md
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -1077,7 +1081,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
-- T-6616 [P2] {L:checks} {goal:T8} Close check asks whether the track rules still say everything
+- T-6616 [P2] {L:checks} {goal:T8} Close check asks whether the track rules still say everything (taking, 2026-12-15, agent t6616)
   - Context: Her 12-15: someone must check the track rules still describe the whole track system after each change. The close check already reads every landing diff on another model, but nothing asks it this. About 25 min, Astra.
   - Goal: A landing that touches the rules page or rule code is refused when its close check finds a behaviour the page no longer states
   - Other: notes/T-6609-plan.md, task G
