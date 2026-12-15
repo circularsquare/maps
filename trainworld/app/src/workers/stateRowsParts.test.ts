@@ -10,6 +10,9 @@ import {
   nodeSetsOf,
   patchEdgeSets,
   patchNodeSets,
+  patchTrackSets,
+  trackDifference,
+  trackSets,
   upgradesOf,
   type EdgeSets,
   type NodeSets,
@@ -212,5 +215,50 @@ fake.resetWhole();
 const singleNode = nodeSetsOf(fake.api, Uint32Array.from([100]));
 assert(fake.getWhole() === 0, `single nodeSetsOf must not call whole-map getters (got ${fake.getWhole()})`);
 assertNodeSetsEqual(singleNode, restrictNodeSets(nodeSets(fake.api, upgradesOf(fake.api)), [100]), "nodeSetsOf cleared upgrades");
+
+// A slot survives deletion of one of its pieces. Reusing an id must not retain any of its old rows.
+const pieces = new Map<number, { slot: number; tracks: number }>();
+function trackApi() {
+  const read = (ids?: Uint32Array) => Array.from(ids ?? pieces.keys()).filter(id => pieces.has(id));
+  const bundles = (ids?: Uint32Array) => Uint32Array.from(read(ids).flatMap(id => [id, 9, pieces.get(id)!.slot]));
+  const tracks = (ids?: Uint32Array) => {
+    const rows = read(ids).flatMap(id => Array.from({ length: pieces.get(id)!.tracks }, (_, i) =>
+      [i, id, 1, i, -1, i, i]).flat());
+    return Float32Array.of(rows.length / 7, ...rows);
+  };
+  const plans = (ids?: Uint32Array) => Uint32Array.from(read(ids).filter(id => pieces.get(id)!.tracks > 2).flatMap(id => [id, 2, 1]));
+  const empty = () => new Uint32Array();
+  return {
+    edge_bundles: bundles, edge_bundles_of: bundles, track_rows: tracks, track_rows_of: tracks,
+    planned_tracks: plans, planned_tracks_of: plans, loose_track_ends: empty, loose_track_ends_of: empty,
+    own_way_pieces: empty, own_way_pieces_of: empty, set_way_tracks: empty, set_way_tracks_of: empty,
+    spreads: empty, spreads_of: empty, platform_continues: empty, platform_continues_of: empty,
+  } as unknown as TrackApi;
+}
+const model = trackApi(), kept = trackSets(model);
+function patchTracks(id: number, wide: boolean) {
+  const ids = Uint32Array.of(id, 100), moved = new Set<number>();
+  patchTrackSets(kept, trackSets(model, ids), ids, moved);
+  assert(moved.size === 1 && moved.has(id), `unexpected changed pieces ${[...moved]}`);
+  const diff = trackDifference(kept, trackSets(model));
+  assert(diff === null, `track patch differs at ${diff}`);
+  assert(kept.width.wide === wide, `wrong wide after changing ${id}`);
+}
+pieces.set(99, { slot: 0, tracks: 1 });
+patchTracks(99, false);
+pieces.set(1, { slot: 1, tracks: 2 });
+patchTracks(1, true);
+pieces.set(2, { slot: 1, tracks: 2 });
+patchTracks(2, true);
+pieces.delete(1);
+patchTracks(1, true);
+pieces.set(2, { slot: 0, tracks: 2 });
+patchTracks(2, false);
+pieces.set(1, { slot: 0, tracks: 3 });
+patchTracks(1, true);
+pieces.delete(1);
+patchTracks(1, false);
+pieces.set(1, { slot: 0, tracks: 1 });
+patchTracks(1, false);
 
 console.log("stateRowsParts.test: ok");

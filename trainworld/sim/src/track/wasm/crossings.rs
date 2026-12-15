@@ -646,14 +646,11 @@ impl TrackApi {
     /// T-3949: the pieces in a bundle, as threes: edge, bundle id, slot. Read with every state, so no geometry: the
     /// track hover counts 4 tracks where another slot of the bundle has double track.
     pub fn edge_bundles(&self) -> Vec<u32> {
-        let net = &self.w.net;
-        (0..net.edge_count() as u32)
-            .filter(|&e| net.edge_ok(e) && net.edge_bundle[e as usize].is_some())
-            .flat_map(|e| {
-                let b = net.edge_bundle[e as usize];
-                [e, b.id, b.slot as u32]
-            })
-            .collect()
+        self.edge_bundles_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn edge_bundles_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.edge_bundles_from(ids.iter().copied())
     }
 }
 
@@ -843,4 +840,17 @@ impl TrackApi {
 #[cfg(test)]
 fn pair_kind(kind: TrackKind) -> TrackKind {
     if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind }
+}
+
+impl TrackApi {
+    fn edge_bundles_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let net = &self.w.net;
+        ids
+            .filter(|&e| net.edge_ok(e) && net.edge_bundle[e as usize].is_some())
+            .flat_map(|e| {
+                let b = net.edge_bundle[e as usize];
+                [e, b.id, b.slot as u32]
+            })
+            .collect()
+    }
 }

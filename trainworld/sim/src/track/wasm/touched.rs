@@ -5,6 +5,9 @@
 use super::*;
 use crate::track::world::Dirty;
 
+#[cfg(test)]
+mod track_changes_tests;
+
 /// T-4299: a stamp's hash, a word at a time (rustc's FxHasher step). Only the lines a settle noted are stamped, and a
 /// line's phase tables reach 276,000 floats on her Asia save: SipHash, a call a float, took most of a state's model time.
 /// A real change moves many words of a line's row, so two rows that differ hash alike only by chance (one in 2^64).
@@ -261,6 +264,14 @@ impl TrackApi {
         let svc = &self.w.svc;
         let len = |l: u32, r: u8| svc.lines.get(l as usize).map_or(f64::NAN, |ls| ls.runs[r as usize].len);
         spans.into_iter().flat_map(|(l, r, s)| [l as f64, r as f64, s.lo, s.hi, s.drift, len(l, r)]).collect()
+    }
+
+    /// Pieces whose track records may have changed, ascending, or [u32::MAX] for all.
+    pub fn take_track_changes(&mut self) -> Vec<u32> {
+        match self.w.net.track_changes.replace(Default::default()) {
+            None => vec![u32::MAX],
+            Some(ids) => ids.into_iter().collect(),
+        }
     }
 
     /// T-4299: the edges and nodes whose list flags (the sets the rows read: an edge's off, high speed, way, joins, limit and ramp; a station's off, named, unbound, one track, one platform, fare zone, upgrades

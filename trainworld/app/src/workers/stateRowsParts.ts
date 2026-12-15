@@ -373,14 +373,14 @@ export function edgeSets(a: TrackApi) {
   return { offEdges, hsrEdges, oneWays, joins, limits, ramps };
 }
 
-/** The track rework's records an edge row reads (T-3955, T-4038, T-4085), each read whole: each piece's bundle and slot,
+/** The track rework's records an edge row reads (T-3955, T-4038, T-4085), by piece: each piece's bundle and slot,
  * each track's offset and where it is drawn at the piece's ends, the ways of pieces whose tracks run ways of their own,
  * and the tracks still in the blueprint on constructed pieces */
-export function trackSets(a: TrackApi) {
-  const bn = a.edge_bundles(), bundles = new Map<number, [number, number]>();
+export function trackSets(a: TrackApi, ids?: Uint32Array) {
+  const bn = ids ? a.edge_bundles_of(ids) : a.edge_bundles(), bundles = new Map<number, [number, number]>();
   for (let k = 0; k + 2 < bn.length; k += 3) bundles.set(bn[k], [bn[k + 1], bn[k + 2]]);
   // T-3955: each track's offset and where it is drawn at the piece's ends, per piece in track id order
-  const tr = a.track_rows(), offsets = new Map<number, number[]>(), rowsEnd = 1 + 7 * tr[0];
+  const tr = ids ? a.track_rows_of(ids) : a.track_rows(), offsets = new Map<number, number[]>(), rowsEnd = 1 + 7 * tr[0];
   // (only pieces not drawn as `offsetsOf` draws them without: single track on its centre line, double 2 m either side)
   for (let k = 1; k + 6 < rowsEnd; k += 7) {
     const e = tr[k + 1], o = tr[k + 3];
@@ -390,10 +390,10 @@ export function trackSets(a: TrackApi) {
     v.push(o, tr[k + 5], tr[k + 6]);
   }
   // T-4038: pieces running ways of their own, each slot's way; drawn track by track, so their offsets stay
-  const own = a.own_way_pieces(), ways = new Map<number, number[]>();
+  const own = ids ? a.own_way_pieces_of(ids) : a.own_way_pieces(), ways = new Map<number, number[]>();
   for (let k = 0; k + 1 < own.length; k += 2 + own[k + 1]) ways.set(own[k], Array.from(own.subarray(k + 2, k + 2 + own[k + 1])));
   // T-4085: tracks still in the blueprint on constructed pieces, by index and by slot
-  const pl = a.planned_tracks(), planned = new Map<number, [number[], number[]]>();
+  const pl = ids ? a.planned_tracks_of(ids) : a.planned_tracks(), planned = new Map<number, [number[], number[]]>();
   for (let k = 0; k + 2 < pl.length; k += 3) {
     let v = planned.get(pl[k]);
     if (!v) planned.set(pl[k], (v = [[], []]));
@@ -405,14 +405,14 @@ export function trackSets(a: TrackApi) {
   // (loose ends, planned tracks) names them by that order
   for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -2 && v[3] === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
   // T-4828: tracks pushed apart at stations (`TrackApi::spreads`), per piece each push as `ClockEdge.spread` has it
-  const sp = a.spreads(), spread = new Map<number, number[]>();
+  const sp = ids ? a.spreads_of(ids) : a.spreads(), spread = new Map<number, number[]>();
   for (let k = 0; k + 8 < sp.length; k += 9) {
     let v = spread.get(sp[k + 1]);
     if (!v) spread.set(sp[k + 1], (v = []));
     v.push(sp[k + 2], sp[k + 3], sp[k + 4], sp[k + 5], sp[k + 6], sp[k + 7]);
   }
   // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
-  const lt = a.loose_track_ends(), loose = new Map<number, number[]>();
+  const lt = ids ? a.loose_track_ends_of(ids) : a.loose_track_ends(), loose = new Map<number, number[]>();
   for (let k = 0; k + 2 < lt.length; k += 3) {
     let v = loose.get(lt[k]);
     if (!v) loose.set(lt[k], (v = []));
@@ -420,16 +420,19 @@ export function trackSets(a: TrackApi) {
     v[lt[k + 1]] |= 1 << lt[k + 2];
   }
   // T-4775, T-6080, T-6108: tracks of 2+ whose way the player set, per piece their slots
-  const st = a.set_way_tracks(), setSlots = new Map<number, number[]>();
+  const st = ids ? a.set_way_tracks_of(ids) : a.set_way_tracks(), setSlots = new Map<number, number[]>();
   for (let k = 0; k + 1 < st.length; k += 2) {
     let v = setSlots.get(st[k]);
     if (!v) setSlots.set(st[k], (v = []));
     v.push(st[k + 1]);
   }
   // T-5789: peer edge across ends [a, b] a platform continues onto (`TrackApi::platform_continues`, R41/R42)
-  const pc = a.platform_continues(), platNext = new Map<number, [number, number]>();
+  const pc = ids ? a.platform_continues_of(ids) : a.platform_continues(), platNext = new Map<number, [number, number]>();
   for (let k = 0; k + 2 < pc.length; k += 3) platNext.set(pc[k], [pc[k + 1], pc[k + 2]]);
-  return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext };
+  const width = new TrackWidth();
+  for (const v of offsets.values()) width.offset(v, 1);
+  for (const v of bundles.values()) width.bundle(v, 1);
+  return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext, width };
 }
 
 /** the model's sets a node row reads, each read whole */
@@ -454,21 +457,66 @@ export type EdgeSets = ReturnType<typeof edgeSets>;
 export type TrackSets = ReturnType<typeof trackSets>;
 export type NodeSets = ReturnType<typeof nodeSets>;
 
-/** the pieces whose `trackSets` records differ between two reads */
-export function tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
-  const pairs = (m: Map<number, [number[], number[]]>, k: number) => { const v = m.get(k); return v ? [...v[0], -1, ...v[1]] : NO_OFFSETS; };
-  const cmp = <V>(x: Map<number, V>, y: Map<number, V>, val: (m: Map<number, V>, k: number) => ArrayLike<number>) => {
-    for (const k of y.keys()) if (!sameNumbers(val(x, k), val(y, k))) into.add(k);
-    for (const k of x.keys()) if (!y.has(k)) into.add(k);
-  };
-  cmp(was.bundles, now.bundles, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.offsets, now.offsets, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.spread, now.spread, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.ways, now.ways, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.planned, now.planned, pairs);
-  cmp(was.loose, now.loose, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.setSlots, now.setSlots, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.platNext, now.platNext, (m, k) => m.get(k) ?? NO_OFFSETS);
+// Several pieces can share a slot. Only its last piece leaving removes that slot.
+class TrackWidth {
+  private count = 0;
+  private slots = new Map<number, Map<number, number>>();
+
+  get wide() { return this.count > 0; }
+
+  offset(v: number[] | undefined, delta: number) {
+    if (v && v.length >= 9) this.count += delta;
+  }
+
+  bundle(v: [number, number] | undefined, delta: number) {
+    if (!v?.[0]) return;
+    const [b, slot] = v, slots = this.slots.get(b) ?? new Map<number, number>();
+    const was = slots.size > 1, n = (slots.get(slot) ?? 0) + delta;
+    if (n) slots.set(slot, n);
+    else slots.delete(slot);
+    this.count += Number(slots.size > 1) - Number(was);
+    if (slots.size) this.slots.set(b, slots);
+    else this.slots.delete(b);
+  }
+}
+
+type TrackKey = Exclude<keyof TrackSets, "width">;
+function trackKeys(sets: TrackSets) {
+  return Object.keys(sets).filter(key => key !== "width") as TrackKey[];
+}
+
+function sameTrack(was: TrackSets, now: TrackSets, key: TrackKey, id: number) {
+  if (key === "planned") {
+    const a = was.planned.get(id), b = now.planned.get(id);
+    return a === b || !!a && !!b && sameNumbers(a[0], b[0]) && sameNumbers(a[1], b[1]);
+  }
+  return sameNumbers(was[key].get(id) ?? NO_OFFSETS, now[key].get(id) ?? NO_OFFSETS);
+}
+
+export function patchTrackSets(kept: TrackSets, now: TrackSets, ids: Uint32Array, moved: Set<number>) {
+  for (const key of trackKeys(now)) for (const id of ids) {
+    if (sameTrack(kept, now, key, id)) continue;
+    moved.add(id);
+    if (key === "offsets") {
+      kept.width.offset(kept.offsets.get(id), -1);
+      kept.width.offset(now.offsets.get(id), 1);
+    }
+    if (key === "bundles") {
+      kept.width.bundle(kept.bundles.get(id), -1);
+      kept.width.bundle(now.bundles.get(id), 1);
+    }
+    const dest: Map<number, number[] | [number[], number[]]> = kept[key], v = now[key].get(id);
+    if (v) dest.set(id, v);
+    else dest.delete(id);
+  }
+}
+
+export function trackDifference(kept: TrackSets, whole: TrackSets): string | null {
+  for (const key of trackKeys(whole)) {
+    for (const id of whole[key].keys()) if (!sameTrack(kept, whole, key, id)) return `piece ${id} ${key}`;
+    for (const id of kept[key].keys()) if (!whole[key].has(id)) return `piece ${id} stale ${key}`;
+  }
+  return kept.width.wide === whole.width.wide ? null : "wide";
 }
 
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */

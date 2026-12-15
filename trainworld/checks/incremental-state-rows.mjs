@@ -16,6 +16,7 @@
 // comes first and leaves regions dirty, which the read after must take. After each read the regions must be the
 // ones a fresh build from the same nodes and edges makes. CAP=n sets the regions' station cap, BUDGET=n the focus
 // budget (low here, so focus reads defer); the work line reports the records read again against the whole.
+//   --self-test-tracks holds back changed track pieces.
 //   --self-test-touched holds back the model's touched records: the check must fail.
 //   node trainworld/checks/incremental-state-rows.mjs --self-test                      the check must fail with the
 //     model's list of changed lines held back, and --self-test-names with its list of changed names
@@ -46,7 +47,7 @@ const NO_APART = new Set();
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const { nearestNode, toLocal } = await loadApp("export { nearestNode } from '@app/src/map/snapIndex.ts'; export { toLocal } from '@app/src/map/geo.ts';");
 
-const SELF = process.argv.includes('--self-test-tables') ? 'tables' : process.argv.includes('--self-test-touched') ? 'touched' : process.argv.includes('--self-test') ? 'lines' : process.argv.includes('--self-test-names') ? 'names' : process.argv.includes('--self-test-phases') ? 'phases' : process.argv.includes('--self-test-trials') ? 'trials' : null;
+const SELF = process.argv.includes('--self-test-tracks') ? 'tracks' : process.argv.includes('--self-test-tables') ? 'tables' : process.argv.includes('--self-test-touched') ? 'touched' : process.argv.includes('--self-test') ? 'lines' : process.argv.includes('--self-test-names') ? 'names' : process.argv.includes('--self-test-phases') ? 'phases' : process.argv.includes('--self-test-trials') ? 'trials' : null;
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SEEDS = Number(args[0] ?? 4), STEPS = Number(args[1] ?? 30), SETUP = args[2] ?? 'nyc';
 // T-3896: Tokyo's has lines timed train by train (T-3346), which New York's has none of
@@ -102,10 +103,11 @@ const read = (rows, api, e = env, focus) => {
   const nodes = rows.nodes(api, e, upgradesOf(api));
   const lines = rows.lines(api, e, nodes);
   e.pl?.setLines(lines);
-  return { edges, nodes, lines };
+  return { edges, nodes, lines, wide: rows.wide };
 };
 /** the first row where two reads differ, for the message */
 function firstDifference(a, b) {
+  if (a.wide !== b.wide) return `wide: kept ${a.wide} against ${b.wide}`;
   for (const k of ['edges', 'nodes', 'lines']) {
     if (a[k].length !== b[k].length) return `${k}: ${a[k].length} rows against ${b[k].length}`;
     for (let i = 0; i < a[k].length; i++) {
@@ -298,6 +300,7 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
   const A = makeModel(seed), B = makeModel(seed);
   B.api.set_wet_cache(false);
   const eA = envFor(A.api), eB = envFor(B.api);
+  if (SELF === 'tracks') A.api.take_track_changes = () => new Uint32Array();
   if (SELF === 'touched') A.api.take_touched = () => Uint32Array.of(0);
   if (SELF === 'lines' || SELF === 'phases') A.api.take_changed_lines = () => [];
   if (SELF === 'names') A.api.take_name_changes = () => [];
@@ -345,7 +348,7 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
     const w = rows.work;
     workDone += w.edges + w.nodes + w.lines + w.buses;
     leavesTaken += w.leaves;
-    const full = read(new StateRows(), B.api, eB);
+    const freshRows = new StateRows(), full = read(freshRows, B.api, eB);
     msBounded += tA1 - tA0; msFull += performance.now() - tA1;
     reads++;
     workWhole += full.edges.length + full.nodes.length + full.lines.length;
@@ -373,7 +376,7 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
     const dp = phaseDifference(phasesNow, B.api.phases());
     if (phasesNow === lastPhases) phasesSame++;
     lastPhases = phasesNow;
-    const d = (SELF === 'phases' ? null : firstDifference(now, full) ?? (JSON.stringify(now) === JSON.stringify(full) ? null : 'serialised rows differ')) ?? (dp ? `the phase tables differ: ${dp}` : null);
+    const d = (SELF === 'phases' ? null : rows.tracksDiffer(freshRows) ?? firstDifference(now, full) ?? (JSON.stringify(now) === JSON.stringify(full) ? null : 'serialised rows differ')) ?? (dp ? `the phase tables differ: ${dp}` : null);
     if (d) {
       failures++;
       console.log(`${SELF ? 'detected' : 'FAIL'}  seed ${seed} step ${step} ${kind} (${r === 0 ? 'applied' : 'refused'}): ${d}`);

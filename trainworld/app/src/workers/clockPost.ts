@@ -412,7 +412,9 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
  * line not running) runs a trial that moves headway lines a little, so with one the lines are not
  * compared here; checks/incremental-state-rows.mjs compares them with two models. */
 export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: ClockLine[] }, a: TrackApi, ups: Map<number, number>) {
-  const fresh = new StateRows(), full = fresh.read(a, rowEnv, cs.frame, ups);
+  const fresh = new StateRows("check"), full = fresh.read(a, rowEnv, cs.frame, ups);
+  const tracks = stateRows.tracksDiffer(fresh);
+  if (tracks) console.error(`T-6556 check: track records differ from a whole read (${tracks})`);
   const planned = got.lines.some((l) => l.ok && !l.running);
   const keys: ("edges" | "nodes" | "lines")[] = planned ? ["edges", "nodes"] : ["edges", "nodes", "lines"];
   const bad = keys.filter((k) => !sameValue(got[k], full[k]));

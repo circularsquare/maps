@@ -123,40 +123,25 @@ impl TrackApi {
         let n = &self.w.net;
         let live: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();
         let leads = n.leads_at(&live);
-        let mut out = vec![0.0];
-        for &e in &live {
-            for t in n.piece_tracks(e) {
-                let tr = n.track(t);
-                let d = n.track_end_offs(t).map(|v| v as f32);
-                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
-            }
-        }
-        out[0] = ((out.len() - 1) / 7) as f32;
+        let mut out = self.track_rows_of(&live);
         out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
         out
+    }
+
+    /// Count and tracks only. Single-lead links belong to the whole drawing.
+    pub fn track_rows_of(&self, ids: &[u32]) -> Vec<f32> {
+        self.track_rows_from(ids.iter().copied())
     }
 
     /// T-4067: the track ends that connect to nothing across their node (`Join::Loose`, or a link no end across holds,
     /// `Join::Link`), which the track tool connects a single to: 3 numbers each, the piece, the track's index in id
     /// order (`track_rows`' order) and its end (0 a, 1 b).
     pub fn loose_track_ends(&self) -> Vec<u32> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        for e in 0..n.edge_count() as u32 {
-            if !n.edge_ok(e) || !n.edge_recs[e as usize].recs().iter().any(|t| t.join.iter().any(|j| j.apart())) {
-                continue;
-            }
-            for (i, t) in n.piece_tracks(e).enumerate() {
-                let tr = n.track(t);
-                for end in 0..2u32 {
-                    let free = tr.loose[end as usize] || tr.linked[end as usize] && n.edge_recs[e as usize].slot_of(tr.key).map_or(true, |s| n.linked_ends(e << 1 | end, s as usize).is_empty());
-                    if free {
-                        out.extend([e, i as u32, end]);
-                    }
-                }
-            }
-        }
-        out
+        self.loose_track_ends_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn loose_track_ends_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.loose_track_ends_from(ids.iter().copied())
     }
 
     /// An edge's centre line for drawing: x, y, height (m) triples.
@@ -371,67 +356,40 @@ impl TrackApi {
     /// T-4038, T-6108: the pieces of two or more tracks running ways other than the running side's (`Tracks::own_ways`),
     /// drawn track by track, each as its edge id, its track count and each slot's way (`WAY_*`, slots from the left looking a to b).
     pub fn own_way_pieces(&self) -> Vec<u32> {
-        let n = &self.w.net;
-        (0..n.edge_count() as u32)
-            .filter(|&e| n.edge_ok(e) && n.piece_own_ways(e))
-            .flat_map(|e| {
-                let ways = n.slot_ways(e);
-                [e, ways.len() as u32].into_iter().chain(ways.into_iter().map(u32::from)).collect::<Vec<_>>()
-            })
-            .collect()
+        self.own_way_pieces_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn own_way_pieces_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.own_way_pieces_from(ids.iter().copied())
     }
     /// T-4775, T-6082, T-6080: the tracks of 2+ whose way the player set (`TrackRec::set`), as pairs: edge, slot
     /// (from the left looking a to b).
     pub fn set_way_tracks(&self) -> Vec<u32> {
-        let n = &self.w.net;
-        (0..n.edge_count() as u32)
-            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].n() >= 2)
-            .flat_map(|e| {
-                n.edge_recs[e as usize]
-                    .recs()
-                    .iter()
-                    .enumerate()
-                    .filter(|&(_, r)| r.set)
-                    .map(move |(s, _)| [e, s as u32])
-                    .collect::<Vec<_>>()
-            })
-            .flatten()
-            .collect()
+        self.set_way_tracks_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn set_way_tracks_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.set_way_tracks_from(ids.iter().copied())
     }
     /// T-5789: per live edge where a platform covering all its tracks continues across at least one end
     /// (`Network::platform_continues_across`, R41/R42), three numbers: edge id, peer edge across end a (-1 if none),
     /// peer edge across end b (-1 if none).
     pub fn platform_continues(&self) -> Vec<i32> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        for e in 0..n.edge_count() as u32 {
-            if !n.edge_ok(e) {
-                continue;
-            }
-            let a = n.platform_continues_across(e, 0).map_or(-1, |p| p as i32);
-            let b = n.platform_continues_across(e, 1).map_or(-1, |p| p as i32);
-            if a >= 0 || b >= 0 {
-                out.extend([e as i32, a, b]);
-            }
-        }
-        out
+        self.platform_continues_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn platform_continues_of(&self, ids: &[u32]) -> Vec<i32> {
+        self.platform_continues_from(ids.iter().copied())
     }
 
     /// T-4085: the tracks still in the blueprint on constructed pieces (`TrackRec::planned`), as threes: edge, the
     /// track's index among its piece's tracks (`track_rows`' order), its slot (from the left looking a to b).
     pub fn planned_tracks(&self) -> Vec<u32> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_planned(e)) {
-            let recs = n.edge_recs[e as usize].recs();
-            for (k, t) in n.piece_tracks(e).enumerate() {
-                let key = n.track(t).key;
-                if let Some(s) = recs.iter().position(|r| r.key == key && r.planned) {
-                    out.extend([e, k as u32, s as u32]);
-                }
-            }
-        }
-        out
+        self.planned_tracks_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn planned_tracks_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.planned_tracks_from(ids.iter().copied())
     }
     /// T-4034: per entry of `line_path`, the track it runs on as its index among its piece's tracks (`track_rows`'
     /// order); empty where no piece on it is drawn track by track (`Network::drawn_by_track`: a train there keeps to its
@@ -912,5 +870,100 @@ impl TrackApi {
             let runs = n.running_trains(l, lev, trip);
             (e.0, lev, runs - n.line_tph[l][lev] as f64 * trip / 3600.0, runs)
         }).collect()
+    }
+}
+
+impl TrackApi {
+    fn track_rows_from(&self, ids: impl Iterator<Item = u32>) -> Vec<f32> {
+        let n = &self.w.net;
+        let mut out = vec![0.0];
+        for e in ids.filter(|&e| n.edge_ok(e)) {
+            for t in n.piece_tracks(e) {
+                let tr = n.track(t);
+                let d = n.track_end_offs(t).map(|v| v as f32);
+                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
+            }
+        }
+        out[0] = ((out.len() - 1) / 7) as f32;
+        out
+    }
+
+    fn loose_track_ends_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in ids {
+            if !n.edge_ok(e) || !n.edge_recs[e as usize].recs().iter().any(|t| t.join.iter().any(|j| j.apart())) {
+                continue;
+            }
+            for (i, t) in n.piece_tracks(e).enumerate() {
+                let tr = n.track(t);
+                for end in 0..2u32 {
+                    let free = tr.loose[end as usize] || tr.linked[end as usize] && n.edge_recs[e as usize].slot_of(tr.key).map_or(true, |s| n.linked_ends(e << 1 | end, s as usize).is_empty());
+                    if free {
+                        out.extend([e, i as u32, end]);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn own_way_pieces_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let n = &self.w.net;
+        ids
+            .filter(|&e| n.edge_ok(e) && n.piece_own_ways(e))
+            .flat_map(|e| {
+                let ways = n.slot_ways(e);
+                [e, ways.len() as u32].into_iter().chain(ways.into_iter().map(u32::from)).collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    fn set_way_tracks_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let n = &self.w.net;
+        ids
+            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].n() >= 2)
+            .flat_map(|e| {
+                n.edge_recs[e as usize]
+                    .recs()
+                    .iter()
+                    .enumerate()
+                    .filter(|&(_, r)| r.set)
+                    .map(move |(s, _)| [e, s as u32])
+                    .collect::<Vec<_>>()
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn platform_continues_from(&self, ids: impl Iterator<Item = u32>) -> Vec<i32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in ids {
+            if !n.edge_ok(e) {
+                continue;
+            }
+            let a = n.platform_continues_across(e, 0).map_or(-1, |p| p as i32);
+            let b = n.platform_continues_across(e, 1).map_or(-1, |p| p as i32);
+            if a >= 0 || b >= 0 {
+                out.extend([e as i32, a, b]);
+            }
+        }
+        out
+    }
+
+    fn planned_tracks_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in ids.filter(|&e| n.edge_planned(e)) {
+            let recs = n.edge_recs[e as usize].recs();
+            for (k, t) in n.piece_tracks(e).enumerate() {
+                let key = n.track(t).key;
+                if let Some(s) = recs.iter().position(|r| r.key == key && r.planned) {
+                    out.extend([e, k as u32, s as u32]);
+                }
+            }
+        }
+        out
     }
 }

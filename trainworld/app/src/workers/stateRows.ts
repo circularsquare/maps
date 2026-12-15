@@ -61,7 +61,8 @@ import {
   shows,
   touchedIds,
   trackSets,
-  tracksMoved,
+  patchTrackSets,
+  trackDifference,
   upgradesOf,
   weekendsOf,
   type BusKept,
@@ -171,7 +172,10 @@ export class StateRows {
   /** T-4113: stations named anew since the last nodes read, read again by it */
   private namesMoved: number[] = [];
   private lastSets = new Map<string, Map<number, unknown> | Set<number>>();
-  /** the track records the last read read (`trackSets`) */
+  constructor(private readonly trackReader: "incremental" | "check" = "incremental") {}
+
+  // A read can be dropped between begin and edges. Null keeps a whole read due.
+  private tracksOwed: Set<number> | null = null;
   private lastTracks: TrackSets | null = null;
   /** T-4299: the sets the last read read, patched in place by the records the model says moved */
   private eSets: EdgeSets | null = null;
@@ -238,6 +242,7 @@ export class StateRows {
     this.carry.clear();
     this.lastSets.clear();
     this.eSets = this.nSets = null;
+    this.lastTracks = this.tracksOwed = null;
     this.flagsOwed = { edgesAll: true, nodesAll: true, edges: new Set(), nodes: new Set() };
     this.lastNodes = null;
     this.nameSent.clear();
@@ -324,10 +329,15 @@ export class StateRows {
     a.set_line_stamps(true);
     const touched = a.take_touched(), changed = a.take_changed_lines();
     this.oweFlags(a.take_flag_changes());
+    if (this.trackReader === "incremental") {
+      const tracks = a.take_track_changes();
+      if (tracks[0] === ALL) this.tracksOwed = null;
+      else for (const id of tracks) this.tracksOwed?.add(id);
+    }
     this.nameSent.clear();
     // every line again after a load or repricing; every edge and node after a load, the focus's first in a rows state
     const linesAll = touched[0] === ALL || (changed.length > 0 && changed[0] === ALL) || !this.lineKept.size;
-    const all = touched[0] === ALL || !this.edgeRows.size;
+    const all = touched[0] === ALL || !this.edgeRows.size || !this.tracksOwed;
     // (repricing for water or terrain moves edge prices no edit touched: every record is visited then)
     const walk = all || linesAll;
     const R = this.regions;
@@ -449,15 +459,16 @@ export class StateRows {
     this.eSets = sets;
     owed.edgesAll = false;
     owed.edges.clear();
-    // T-3444 (a stage of the track rework): the track records are read whole each read, and the pieces whose records moved
-    // join the scope, as the sets' do; the model does not yet name them
-    const tk = trackSets(a);
-    // (a piece of 3 or more has its offsets, 3 numbers a track; T-4827: or pieces side by side, the slots of a bundle)
-    const slotsIn = new Map<number, Set<number>>();
-    for (const [b, s] of tk.bundles.values()) if (b) slotsIn.set(b, (slotsIn.get(b) ?? new Set()).add(s));
-    this.wide = [...tk.offsets.values()].some((v) => v.length >= 9) || [...slotsIn.values()].some((s) => s.size > 1);
-    if (patch && this.lastTracks) tracksMoved(this.lastTracks, tk, setMoved);
-    this.lastTracks = tk;
+    if (!this.lastTracks || !this.tracksOwed) {
+      this.lastTracks = trackSets(a);
+      this.tracksOwed = new Set();
+    } else if (this.tracksOwed.size) {
+      const ids = Uint32Array.from(this.tracksOwed);
+      patchTrackSets(this.lastTracks, trackSets(a, ids), ids, setMoved);
+      this.tracksOwed.clear();
+    }
+    const tk = this.lastTracks;
+    this.wide = tk.width.wide;
     for (const id of setMoved) {
       sc.edges.add(id);
       // (T-4291: a way or a join that moved moves what the rows at its ends derive from the track there, the unusable ends)
@@ -765,7 +776,7 @@ export class StateRows {
     /** the touched edges' ends now, null when gone (a platform line is laid along the edges at its node) */
     const changed = new Map<number, readonly [number, number] | null>(Array.from(edgeIds, (id) => [id, null]));
     if (edgeIds.length) {
-      const ei = a.edges_info_of(edgeIds), sets = edgeSetsOf(a, edgeIds), tk = trackSets(a);
+      const ei = a.edges_info_of(edgeIds), sets = edgeSetsOf(a, edgeIds), tk = trackSets(a, edgeIds);
       for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
         const id = ei[i];
         const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
@@ -852,6 +863,10 @@ export class StateRows {
    * rows read them: an older save's, which showed their own names (`TrackApi.adopt_old_names`). */
   oldApart(): number[] {
     return [...this.apart].sort((x, y) => x - y);
+  }
+
+  tracksDiffer(o: StateRows): string | null {
+    return this.lastTracks && o.lastTracks ? trackDifference(this.lastTracks, o.lastTracks) : "missing track sets";
   }
 
   /** `?patch=check` (T-4300): what renames and buildings read of the complexes (`headOf`, `complexSize`, `complexName`,

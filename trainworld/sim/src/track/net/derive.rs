@@ -50,6 +50,7 @@ impl Network {
 
     /// Mark everything touched (after a bulk load).
     pub fn touch_all(&mut self) {
+        self.track_changes = None;
         self.touch.nodes = (0..self.node_count() as u32).filter(|&n| self.node_ok(n)).collect();
         self.touch.edges = (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e)).collect();
         self.touch.lines = (0..self.line_count() as u32).filter(|&l| self.line_ok(l)).collect();
@@ -279,12 +280,16 @@ impl Network {
         for c in std::mem::take(&mut self.crossings) {
             let is_touched = |e: u32| fresh.binary_search(&e).is_ok() || !self.edge_ok(e);
             if is_touched(c.e1) || is_touched(c.e2) {
+                if let Some(ids) = &mut self.track_changes {
+                    ids.extend([c.e1, c.e2]);
+                }
                 d.crossings.push([c.x, c.y, self.crossing_trams(c.e1, c.e2) as f64]);
             } else {
                 kept.push(c);
             }
         }
         self.crossings = kept;
+        let first_new = self.crossings.len();
         for &e in &fresh {
             let near = self.grid.near(self.edge_pieces(e));
             for f in near {
@@ -294,6 +299,9 @@ impl Network {
                 }
                 self.find_crossings(e, f, &mut d.crossings);
             }
+        }
+        if let Some(ids) = &mut self.track_changes {
+            ids.extend(self.crossings[first_new..].iter().flat_map(|c| [c.e1, c.e2]));
         }
         self.crossings.sort_by(|a, b| (a.e1, a.e2).cmp(&(b.e1, b.e2)).then(a.s1.total_cmp(&b.s1)));
         if t.paths_changed || edges.iter().any(|&e| !self.edge_alive[e as usize] && !self.lines_on_edge(e).is_empty()) {
@@ -368,6 +376,20 @@ impl Network {
         }
         rails.sort_unstable();
         rails.dedup();
+        if let Some(mut ids) = self.track_changes.take() {
+            ids.extend(&rails);
+            // A station at an otherwise unchanged joint can stop platform continuation.
+            for &n in t.nodes.iter().chain(&t.stations) {
+                if let Some(ports) = self.node_ports.get(n as usize) {
+                    ids.extend(ports.ends().iter().map(|c| c >> 1));
+                }
+            }
+            // Construction changes the built flag on every push, even when its geometry stays put.
+            for &n in &t.stations {
+                ids.extend(self.stored_spread(n).iter().map(|p| p.piece));
+            }
+            self.track_changes = Some(ids);
+        }
         d.rails = rails;
         d.edges = edges;
         d.nodes = nodes;

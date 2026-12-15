@@ -81,6 +81,7 @@ impl Network {
             edge_recs: vec![],
             edge_limit: vec![],
             edge_ramp: vec![],
+            track_changes: None,
             edge_bundle: vec![],
             bundle_members: Default::default(),
             next_bundle: 1,
@@ -586,6 +587,9 @@ impl Network {
             }
         }
         self.edge_bundle[i] = b;
+        if let Some(ids) = &mut self.track_changes {
+            ids.insert(e);
+        }
         if b.is_some() {
             self.bundle_members.entry(b.id).or_default().push(e);
             self.next_bundle = self.next_bundle.max(b.id + 1);

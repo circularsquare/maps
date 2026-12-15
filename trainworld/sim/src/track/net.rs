@@ -1413,6 +1413,8 @@ pub struct Network {
     /// carried over to a loaded network like the water mask.
     pub time_zones: super::localtime::TimeZones,
     pub touch: Touch,
+    /// None until the worker has read the whole network. Trials may over-report pieces.
+    pub(crate) track_changes: Option<std::collections::BTreeSet<u32>>,
     /// T-1382: the nodes whose station name was set since `take_name_changes`, for the clock
     /// worker's cache of names; `names_all` while nothing has been taken from this network yet.
     names_changed: Vec<u32>,

@@ -515,9 +515,20 @@ impl TrackApi {
     /// T-4940: a piece an S runs on into past a plain joint has the same row, its span beyond its end. Stations whose
     /// spread has no room are left out.
     pub fn spreads(&self) -> Vec<f64> {
+        self.spreads_from(self.w.net.spread_all().pushes.iter())
+    }
+
+    pub fn spreads_of(&self, ids: &[u32]) -> Vec<f64> {
+        let all = self.w.net.spread_all();
+        self.spreads_from(ids.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| all.on(e)).map(|&i| &all.pushes[i]))
+    }
+}
+
+impl TrackApi {
+    fn spreads_from<'a>(&self, pushes: impl Iterator<Item = &'a (u32, crate::track::net::Push)>) -> Vec<f64> {
         let net = &self.w.net;
         let mut out = vec![];
-        for &(n, p) in &net.spread_all().pushes {
+        for &(n, p) in pushes {
             let len = net.edge_len[p.piece as usize];
             let Some(t) = net.piece_tracks(p.piece).position(|t| net.track(t).key == p.key) else { continue };
             if len <= 0.0 {
