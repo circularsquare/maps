@@ -8145,7 +8145,6 @@
       "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "claim": "20261215-053531",
     "gated": "2026-12-15T05:39:34",
     "gate_sha": {
      "json_sha256": "96f1958d9443afc7e09d92a9cc39f1e7976390d8cb84d2fa6bdeaeb1075d0c97",
@@ -18388,8 +18387,7 @@
     "gate_sha": {
      "json_sha256": "8b53d2750f2c5c123e1fe955d8eee6734a71b32105d5d51af590cd161fd96d82",
      "bin_sha256": "4967baf6280a9942b12a57e55bd4430f6ba6d489810a57e27e783e52327827a8"
-    },
-    "claim": "20261215-053531"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "the row holds Tasikmalaya and Ciamis regencies whole around the FUA's 2.46M"
