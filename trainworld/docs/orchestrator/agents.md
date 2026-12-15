@@ -20,6 +20,10 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
   4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>": that part waits for her yes (docs/orchestrator.md "Unasked visible extras wait"); the rest of the plan builds.
   5. Does any stop rule use a fixed speed or memory number? It must compare with master's figure in the same run instead. Does the plan remove a penalty, rule or test limit? It names what that thing was holding up. "limits: ok" or "limits: ...".
   6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; and when the change adds a step after an edit, each place that prices or charges that edit.
+     For each goal in the task's head tag, read her sentence in GOALS.md (section initial and list number) and the task's
+     Context. Answer "goal <id>: true after this plan" or "goal <id> still untrue: <what>; held by <T-x or nobody>".
+     Tasks can close independently. Ask Anita with the goal id and sentence before marking it achieved.
+     Record her explicit approval with `asks.py answer <ask> --yes <id> --note "<her words>"`.
 - **A call made mid-build** goes at the top of the task's plan on master; the close check reads master's plan, so the tree needs no
   rebase.
 

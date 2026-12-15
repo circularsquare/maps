@@ -69,11 +69,14 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
 import run_history  # noqa: E402
+import goals  # noqa: E402
 import twpaths  # noqa: E402
 
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
 LTAG = re.compile(r"\{L:([^}]*)\}")
+TAG_START = r"\{\s*(L|waits|after|goal)\s*:"
+TAG_RE = re.compile(TAG_START + r"\s*([^}]*)\}\s*")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 # Long entries dated before this predate the check and stay as written (T-5500): `check` counts them on one line outside
@@ -108,7 +111,7 @@ WORLD_LINES = ("world-tooling", "world-rebuild", "new-countries")
 
 def plain_title(rest):
     """A head line's title: the text after the priority without its {tags} and taking mark."""
-    return re.sub(r"\{(?:L|waits|after):[^}]*\}", "", TAKING.sub("", rest)).strip()
+    return TAG_RE.sub("", TAKING.sub("", rest)).strip()
 
 
 def read(path):
@@ -795,7 +798,7 @@ def cmd_set(r, a):
 
 
 FIELD_RE = re.compile(r"^  - (Need from Anita|Context|Goal):(.*)$")
-TAG_RUN = re.compile(r"^(?:\{(?:L|waits|after):[^}]*\}\s*)+")
+TAG_RUN = re.compile(r"^(?:" + TAG_RE.pattern + ")+")
 
 
 def rewrite_open(lines, tid, title, context, goal):
@@ -856,22 +859,40 @@ def top_section(bounds, i):
     return next((name for name, s, e, d in reversed(bounds) if d == 2 and s < i), None)
 
 
-def build_task(lines, bounds, ltext, atexts, a):
+def line_areas(ltext):
+    slugs = {}
+    area = None
+    for line in ltext.splitlines():
+        if line.startswith("## "):
+            match = re.search(r"\{area:([^}]+)\}", line)
+            area = match[1] if match else None
+        elif line.startswith("- ") and " | " in line:
+            slugs[line[2:].split(" |")[0].strip()] = area
+    return slugs
+
+
+def build_task(lines, bounds, ltext, atexts, a, tw=None):
     """(insert index, block lines, notes) for a new task, or (None, None, message). Reads only."""
     tid = a.id
     if not re.fullmatch(r"T-\d+", tid):
         return None, None, f"{tid}: an id looks like T-4880 (the one your brief gives you)"
     if find_head(lines, tid) or any(re.search(rf"^- {tid} \[", t, re.M) for t in atexts):
         return None, None, f"{tid}: already open in TASKS.md or archived in ARCHIVE.md; a new task needs an id nobody has used"
-    slugs = {l[2:].split(" |")[0].strip() for l in ltext.split("\n") if l.startswith("- ") and " | " in l}
-    if a.line not in slugs:
+    if a.line not in line_areas(ltext):
         return None, None, f"{tid}: line '{a.line}' is not in LINES.md (a new task joins an existing line or adds one there first)"
     title = " ".join(a.title.split())
     fields = {"Need from Anita": a.need, "Context": a.context, "Goal": a.goal}
     fields = {k: " ".join(v.split()) for k, v in fields.items() if v}
     problems = [p for p in [title_problem(title)] if p]
-    if re.search(r"\{(?:L|waits|after):", title):
-        problems.append("title carries a tag; give --line, --after and --need instead")
+    if re.search(TAG_START, title):
+        problems.append("title carries a tag; give --line, --serves, --after and --need instead")
+    serves = []
+    if getattr(a, "serves", None) is not None:
+        serves = goals.split_ids(a.serves)
+        try:
+            goals.validate(goals.read_goals(tw or twpaths.main()), serves)
+        except ValueError as exc:
+            problems.append(str(exc))
     for k, v in fields.items():
         if len(v.split()) > FIELD_WORDS[k]:
             problems.append(f"{k} is {len(v.split())} words (at most {FIELD_WORDS[k]}); detail goes in notes/{tid}.md")
@@ -881,6 +902,8 @@ def build_task(lines, bounds, ltext, atexts, a):
     if problems:
         return None, None, f"{tid}: " + "; ".join(problems)
     tags = f"{{L:{a.line}}}" + (" {waits:Anita}" if "Need from Anita" in fields else "") + (f" {{after:{after}}}" if after else "")
+    if serves:
+        tags += f" {{goal:{','.join(serves)}}}"
     block = [f"- {tid} [{a.priority}] {tags} {title}"]
     for k in ("Need from Anita", "Context", "Goal"):
         if k in fields:
@@ -910,7 +933,7 @@ def cmd_add(r, a):
     lines = text.split("\n")
     ltext, leol = read(r.lines)
     atexts = [read(p)[0] for p in [r.archive] + sorted(glob.glob(os.path.join(r.root, "ARCHIVE-to-*.md")))]
-    at, block, err = build_task(lines, section_bounds(lines), ltext, atexts, a)
+    at, block, err = build_task(lines, section_bounds(lines), ltext, atexts, a, r.root)
     if err:
         print(err)
         return 1
@@ -1291,7 +1314,13 @@ def cmd_check(r, a):
     text, _ = read(r.tasks)
     lines = text.split("\n")
     ltext, _ = read(r.lines)
-    slugs = {l[2:].split(" |")[0].strip() for l in ltext.split("\n") if l.startswith("- ") and " | " in l}
+    slugs = line_areas(ltext)
+    try:
+        catalog = goals.read_goals(r.root)
+        goals.list_goals(r.root, gaps_only=True, catalog=catalog)
+    except ValueError as exc:
+        catalog = None
+        problems.append(str(exc))
     try:
         agents = {x["name"]: x for x in r.board()["agents"]}
     except Exception as e:
@@ -1321,11 +1350,15 @@ def cmd_check(r, a):
             problems.append(f"{where}: line '{lm.group(1)}' is not in LINES.md")
         elif not title.startswith(lm.group(0)):
             problems.append(f"{where}: {{L:}} tag is not right after the priority")
-        tags = re.findall(r"\{(?:L|waits|after):[^}]*\}", title)
-        plain = title
-        for tg in tags:
-            plain = plain.replace(tg, "")
-        plain = plain.strip()
+        ids = goals.goal_ids(title)
+        if catalog is not None:
+            try:
+                goals.validate(catalog, ids)
+            except ValueError as exc:
+                problems.append(f"{where}: {exc}")
+        if pri in goals.OPEN and lm and slugs.get(lm[1]) == "track" and not ids:
+            print(f"{where}: open track task without a goal tag")
+        plain = plain_title(rest)
         if title_problem(plain):
             problems.append(f"{where}: {title_problem(plain)}")
         j = block_end(lines, n - 1)
@@ -1459,6 +1492,7 @@ def main():
     ad = sub.add_parser("add")
     ad.add_argument("id", help="the id your brief gives you, T-4880")
     ad.add_argument("--line", required=True, help="slug from LINES.md")
+    ad.add_argument("--serves", help="goal ids from GOALS.md, e.g. T5,L2")
     ad.add_argument("--title", required=True)
     ad.add_argument("--context", required=True)
     ad.add_argument("--priority", default="P3", choices=["P1", "P2", "P3", "P4"], help="default P3; Anita sets it on the board")

@@ -49,6 +49,17 @@ class AnitaAsks(unittest.TestCase):
             code = reports.main()
         return code, buf.getvalue()
 
+    def test_yes_requires_named_goal_and_her_words(self):
+        (self.root / "GOALS.md").write_text("## Track\n1. Stay.\n10. Turn.\n", encoding="utf-8")
+        store = asks.Store(self.root)
+        store.save([{"id": "a-1", "text": "Is T10 achieved?"}])
+        with redirect_stdout(Out()):
+            for ids, note in [("T10,T2", "yes"), ("T1", "yes"), ("T10", " ")]:
+                self.assertEqual(asks.cmd_answer(store, SimpleNamespace(id="a-1", yes=ids, note=note, by="")), 1)
+            self.assertEqual(store.logged(), [])
+            self.assertEqual(asks.cmd_answer(store, SimpleNamespace(id="a-1", yes="T10", note="yes", by="")), 0)
+        self.assertEqual(store.logged()[0]["goals_true"], [{"id": "T10", "sentence": "Turn."}])
+
     def test_finds_report_and_linked_note_lines(self):
         found = reports.anita_asks(str(self.root), self.rec)
         self.assertEqual([w for w, _ in found], ["report", "notes/T-7-extra.md", "notes/T-7.md"])

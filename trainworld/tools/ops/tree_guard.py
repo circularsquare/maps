@@ -25,9 +25,9 @@ except Exception as e:
     sys.stderr.write(f"tree_guard.py could not load its checks ({type(e).__name__}: {e}); retry the call\n")
     sys.exit(2)
 
-DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md")
+DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md", "GOALS.md")
 READ_TOOLS = ("Read", "Grep", "Glob")
-TREE = re.compile(r"^(.*?)[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](trainworld[\\/](?:TASKS|DECISIONS|ARCHIVE|LINES)\.md)$", re.I)
+TREE = re.compile(r"^(.*?)[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](trainworld[\\/](?:" + "|".join(map(re.escape, DOCS)) + r"))$", re.I)
 LINK = re.compile(r"^.*?[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](%s)(?:[\\/].*)?$"
                   % "|".join(re.escape(j).replace("/", r"[\\/]") for j in worker_allowlist.JUNCTIONS), re.I)
 

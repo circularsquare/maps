@@ -39,7 +39,7 @@ _WORKER_TREE = os.environ.get(WORKER_TREE, "")
 # Edited in the main tree only (the orchestrator lands them), and the agents' settings folders (gemini_agent.PROTECTED).
 BOOKKEEPING_FILES = (
     "trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
-    "trainworld/LINES.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
+    "trainworld/LINES.md", "trainworld/GOALS.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
     "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md",
 )
 BOOKKEEPING = (*BOOKKEEPING_FILES, ".agents", ".claude", ".codex", ".git")

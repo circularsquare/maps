@@ -48,6 +48,38 @@ class DoneGuard(unittest.TestCase):
     def archived(self):
         return "- T-7 [" in (self.tw / "ARCHIVE.md").read_text(encoding="utf-8")
 
+    def test_add_checks_goal_ids_before_filing(self):
+        (self.tw / "GOALS.md").write_text("## Track\n5. Stay.\n## Lines\n2. No gaps.\n", encoding="utf-8")
+        a = argparse.Namespace(id="T-9", line="workflow", title="Fix gaps", context="Gap.", priority="P2",
+                               need=None, goal=None, after=None, other=None, section="Interface", dry_run=False, serves="T5,L3")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.cmd_add(self.r, a), 1)
+            a.serves = "T5,L2"
+            self.assertEqual(tasks.cmd_add(self.r, a), 0)
+        self.assertIn("{goal:T5,L2} Fix", tasks.task_block(self.r, a.id))
+
+    def test_goal_survives_left_and_done_without_approval(self):
+        path = self.tw / "TASKS.md"
+        path.write_text(TASKS_MD.replace("Some task", "{goal:T5} Some task"), encoding="utf-8")
+        a = argparse.Namespace(id="T-7", context="Finish.", title="Remaining work", goal=None, dry_run=False)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.cmd_left(self.r, a), 0)
+        self.assertIn("{goal:T5} Remaining work", path.read_text(encoding="utf-8"))
+        self.assertEqual(self.done()[0], 0)
+        self.assertIn("{goal:T5} Remaining work", (self.tw / "ARCHIVE.md").read_text(encoding="utf-8"))
+
+    def test_coverage_advisory_and_unknown_goal_error(self):
+        (self.tw / "LINES.md").write_text("## Rails {area:track}\n- checks | Checks | Work\n", encoding="utf-8")
+        (self.tw / "GOALS.md").write_text("## Track\n5. Stay.\n", encoding="utf-8")
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(tasks.cmd_check(self.r, argparse.Namespace()), 0)
+        self.assertIn("served by no open task", out.getvalue())
+        self.assertIn("T-7: open track task without a goal tag", out.getvalue())
+        (self.tw / "TASKS.md").write_text(TASKS_MD.replace("Some task", "{goal:T8} Some task"), encoding="utf-8")
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(tasks.cmd_check(self.r, argparse.Namespace()), 1)
+        self.assertIn("unknown goal 'T8'", out.getvalue())
+
     def test_fate_left_refused(self):
         self.report("Changed x.\nFate: left: the y half\nEND OF REPORT")
         code, out = self.done()

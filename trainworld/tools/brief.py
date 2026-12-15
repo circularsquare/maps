@@ -23,6 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import builder  # noqa: E402
+import goals  # noqa: E402
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from tasks import AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
@@ -241,6 +242,8 @@ def purpose_lines(live, tid, block):
         s = l.strip()
         if s.startswith(("- Context:", "- Goal:")):
             out.append(s[2:])
+    for gid, sentence in goals.sentences(goals.read_goals(live), head).items():
+        out.append(f"Serves goal {gid}: {sentence} Your report says what of {gid} is still untrue after your change.")
     parts = []
     if m := LTAG.search(head):
         parts.append(f"line {line_title(live, m.group(1).strip())}")

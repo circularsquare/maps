@@ -943,7 +943,7 @@ function taskCard(t, col) {
 const DONE_LIMIT = 50;
 let doneAllQuery = null;    // query for which "Show all" was clicked; resets naturally when the query changes
 
-function stripTags(text) { return (text || '').replace(/\{(L|waits|after):[^}]*\}\s*/g, ''); }
+function stripTags(text) { return (text || '').replace(/\{\s*(L|waits|after|goal)\s*:[^}]*\}\s*/g, ''); }
 function archiveLine(a) {
   const m = a.text.match(/\{L:([\w-]+)\}/);
   return m ? lineOf(m[1]) : null;

@@ -19,6 +19,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
 import inbox  # noqa: E402
+import goals  # noqa: E402
 import twpaths  # noqa: E402
 
 ID =re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
@@ -126,8 +127,25 @@ def cmd_answer(s, a):
         if hit is None:
             print(f"{a.id}: not an open ask (answered already, or a wrong id); `asks.py list` shows the open ones")
             return 1
+        event = {"event": "answer", "at": now(), "id": a.id, "title": hit.get("title", ""), "note": a.note, "by": a.by or ""}
+        if getattr(a, "yes", None) is not None:
+            ids = goals.split_ids(a.yes)
+            try:
+                catalog = goals.read_goals(s.root)
+                goals.validate(catalog, ids)
+            except ValueError as exc:
+                print(exc)
+                return 1
+            if not a.note.strip():
+                print("--yes needs her words in --note")
+                return 1
+            for gid in ids:
+                if not re.search(rf"\b{re.escape(gid)}\b", f"{hit.get('title', '')} {hit.get('text', '')}"):
+                    print(f"{a.id}: the ask does not name goal {gid}")
+                    return 1
+            event["goals_true"] = [{"id": gid, "sentence": catalog[gid].sentence} for gid in ids]
         asks = [x for x in asks if x is not hit]
-        s.append({"event": "answer", "at": now(), "id": a.id, "title": hit.get("title", ""), "note": a.note, "by": a.by or ""})
+        s.append(event)
         s.save(asks)
     print(f"{a.id}: answered, removed ({len(asks)} open)")
     return 0
@@ -166,6 +184,7 @@ def main():
     p = sub.add_parser("answer")
     p.add_argument("id")
     p.add_argument("--note", required=True)
+    p.add_argument("--yes", help="goals she explicitly confirmed, e.g. T5,L2 (quote her in --note)")
     p.add_argument("--by")
     p = sub.add_parser("list")
     p.add_argument("--full", action="store_true")

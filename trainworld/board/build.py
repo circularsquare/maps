@@ -58,7 +58,7 @@ CLOSED_RE = re.compile(r"^(.*?)\s*\((\d{4}-\d\d-\d\d)\):\s*(.*)$")   # an ARCHIV
 
 TASK_RE = re.compile(r"^- (T-\d+)\b\s*(.*)$")
 PRI_RE = re.compile(r"^\[(P\d)\]\s*")
-TAG_RE = re.compile(r"\{\s*(L|waits|after)\s*:\s*([^}]*)\}\s*")
+TAG_RE = task_tool.TAG_RE
 HEAD_RE = re.compile(r"^(#{2,6})\s+(.*?)\s*$")
 AREA_HEAD_RE = re.compile(r"\{area:([a-z-]+)\}")
 FIELD_RE = re.compile(r"^\s+- (Need from Anita|Context|Goal|Other):\s*(.*?)\s*$")
@@ -103,7 +103,7 @@ def parse_tasks(text):
                 lines.append(val)
             elif kind == "waits":
                 waits.append(val)
-            else:
+            elif kind == "after":
                 after.append(val)
         body = TAG_RE.sub("", rest).strip()
         mark = TAKING_RE.search(body)

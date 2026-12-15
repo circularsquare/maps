@@ -64,6 +64,13 @@ class FiledUnderTheId(unittest.TestCase):
             out = brief.build(a, str(self.root))
         return out, err.getvalue()
 
+    def test_goal_sentence_in_brief(self):
+        self.write("GOALS.md", "## Track\n5. Stay put.\n")
+        self.write("TASKS.md", "- T-100 [P1] {L:checks} {goal:T5} The task\n  - Context: Her words.\n")
+        out, _ = self.brief()
+        self.assertIn("Serves goal T5: Stay put.", out)
+        self.assertIn("what of T5 is still untrue", out)
+
     def test_nothing_filed_nothing_added(self):
         out, err = self.brief()
         for absent in ("Plan:", "Other plans", "Earlier findings", "repeat ask", "Her words", "Edit time"):

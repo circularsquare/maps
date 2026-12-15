@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import reports  # noqa: E402
+import goals  # noqa: E402
 import run_history  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -109,13 +110,10 @@ def reviewers_for(builder, has_cw):
 
 
 def task_lines(r, tid):
-    """The task's head line and Goal from TASKS.md."""
-    lines = tasks.read(r.tasks)[0].split("\n")
-    hits = tasks.find_head(lines, tid)
-    if not hits:
+    block = tasks.task_block(r, tid).splitlines()
+    if not block:
         return [f"{tid} (not in TASKS.md)"]
-    block = lines[hits[0]:tasks.block_end(lines, hits[0])]
-    return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith("- Goal:")]
+    return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith(("- Context:", "- Goal:"))]
 
 
 def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
@@ -146,9 +144,29 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
                          f"(compare with the landing's diff above to see only what came after)")
         else:
             extra.append('No commit or patch from the "Code written" review was found; compare the landing\'s diff against the plan.')
+    task = task_lines(r, tid)
+    questions = []
+    catalog = goals.read_goals(r.root)
+    tagged = goals.sentences(catalog, task[0])
+    if tagged:
+        holders = goals.serving(r.root)
+        questions.append("Before the verdict, assess the goals this task serves. An existing gap alone does not block closure.")
+        for gid, sentence in tagged.items():
+            questions.append(f"Goal {gid}: {sentence}")
+            for other in holders[gid]:
+                if other != tid:
+                    questions.extend(f"    {ln}" for ln in task_lines(r, other))
+            questions.append(f"Write one line: goal {gid}: true OR goal {gid} still untrue: <what>; held by <T-x or nobody>")
+    if catalog:
+        questions.extend([
+            "Does this change make ANY goal in GOALS.md less true than before? Include every goal above and below.",
+            *(f"Goal {gid}: {goal.sentence}" for gid, goal in catalog.items() if gid not in tagged),
+            "Write 'further away: none' or 'further away: <goal id> <how it got worse>'.",
+            "Any regression requires a final 'not done: further away: <goal id> <how>', even with --rest.",
+        ])
     text = "\n".join([
         f"Close check for {tid}: is this task done as its goal says, on the evidence below? Read-only; change nothing.",
-        "", "The task in TASKS.md:", *(f"    {ln}" for ln in task_lines(r, tid)), "",
+        "", "The task in TASKS.md:", *(f"    {ln}" for ln in task), "",
         *rest_block,
         f"Newest worker report: {os.path.join(r.root, report) if report else 'none'}",
         f"Notes: {', '.join(note_files) or 'none'}",
@@ -162,6 +180,7 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
         *(["Also check what was added after the \"Code written\" review: is any of it a new special case, a changed "
            "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
            "answer \"not done: <the first such addition, in one line>\" instead of \"done\"."] if post_review else []),
+        *questions,
         "The last line of your answer, before any end marker, must be exactly one of:",
         "done",
         "not done: <the first missing item, in one line>",
@@ -171,14 +190,19 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
 
 
 def answer_of(path):
-    """The reply's last line when it is an answer ("done" or "not done: ..."), else None."""
+    """Keep the goal findings separate from the last line that decides task closure."""
     try:
         with open(path, encoding="utf-8") as f:
             lines = [ln for ln in (re.sub(r"[*`]", "", s).strip() for s in f.read().split("\n")) if ln]
     except OSError:
         return None
+    for line in lines:
+        if re.match(r"^further away:", line, re.I) and not re.fullmatch(r"further away:\s*none\.?", line, re.I):
+            return f"not done: {line}", []
     m = ANSWER.match(lines[-1]) if lines else None
-    return m.group(1) if m else None
+    if m:
+        findings = [line for line in lines[:-1] if re.match(r"goal [A-Z]\d+(?:: true\b| still untrue:)", line, re.I)]
+        return m.group(1), findings
 
 
 def run_tool(script, args):
@@ -229,13 +253,16 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     for who, run in order:
         out = f"{stem}{'-' + who.split()[-1].lower() if failed else ''}.md"
         why = run(brief, patch, out)
-        ans = None if why else answer_of(out)
-        if ans is None:
+        answer = None if why else answer_of(out)
+        if answer is None:
             failed.append(f"{who}: {why or f'no done / not done line at the end of {out}'}")
             continue
         by = who if not failed else f"{who}, {order[0][0]} failed"
+        ans, findings = answer
         if ans == "done":
-            return 0, f"Close check ({by}): done."
+            return 0, " ".join([f"Close check ({by}): done.", *findings])
+        if ans.lower().startswith("not done: further away:"):
+            return 1, f"{tid}: the close check ({by}) says {ans} ({out}). Fix the regression before landing."
         if rest:
             return 1, (f"{tid}: the close check ({by}) says {ans} ({out}); --rest {rest} does not hold that missing item. "
                        f"Land with --left {tid} \"<what is left>\" to keep it open, or file it as a task and pass --rest.")

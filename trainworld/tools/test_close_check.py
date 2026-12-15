@@ -76,6 +76,26 @@ class CloseCheck(unittest.TestCase):
         return close_check.check(self.r, "T-7", str(self.tree), notes=notes, rest=rest, skip=skip, reviewers=reviewers,
                                  maps=str(self.maps), today=date(2026, 12, 8))
 
+    def test_unserved_goal_does_not_refuse_task(self):
+        (self.tw / "GOALS.md").write_text("## Track\n5. Stay put.\n", encoding="utf-8")
+        (self.tw / "TASKS.md").write_text(TASKS_MD.replace("{L:checks}", "{L:checks} {goal:T5}"), encoding="utf-8")
+        finding = "goal T5 still untrue: edits move it; held by nobody"
+        code, msg = self.check([("Neon", answering(finding + "\nfurther away: none\ndone", self.log))])
+        self.assertEqual((code, msg), (0, "Close check (Neon): done. " + finding))
+        text = Path(self.log[0][0]).read_text(encoding="utf-8")
+        for want in ("Stay put.", "Context: x.", "Context: split.", "Finish the y half.", "goal T5 still untrue:"):
+            self.assertIn(want, text)
+
+    def test_regression_refuses_even_without_tags_or_with_rest(self):
+        (self.tw / "GOALS.md").write_text("## Track\n5. Stay put.\n## Lines\n2. No gaps.\n", encoding="utf-8")
+        finding = "further away: L2 edits now leave gaps"
+        code, msg = self.check([("Neon", answering(finding + "\ndone", self.log))], rest="T-8")
+        self.assertEqual(code, 1)
+        self.assertIn("not done: " + finding, msg)
+        text = Path(self.log[0][0]).read_text(encoding="utf-8")
+        for want in ("Goal T5: Stay put.", "Goal L2: No gaps.", "further away:"):
+            self.assertIn(want, text)
+
     def test_done_writes_patch_and_brief(self):
         code, msg = self.check([("Neon", answering("**done**", self.log))])
         self.assertEqual((code, msg), (0, "Close check (Neon): done."))

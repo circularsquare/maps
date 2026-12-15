@@ -17,7 +17,7 @@ SHELL_META = re.compile(r"[;&|<>$`(){}\"'\\*?\[\]!~\r\n]")
 PROTECTED_PREFIXES = ("trainworld/data", "trainworld/artifacts", "trainworld/app/node_modules", "trainworld/.tw-trees",
                       "trainworld/notes/handoff.md", "trainworld/notes/asks.json", "trainworld/notes/asks-log.jsonl",
                       "trainworld/changelog/next.json")
-PROTECTED_NAMES = ("TODO.md", "TASKS.md", "DECISIONS.md", "ARCHIVE*.md", "LINES.md", "CLAUDE.md", "GEMINI.md", "SPEC.md")
+PROTECTED_NAMES = ("TODO.md", "TASKS.md", "DECISIONS.md", "ARCHIVE*.md", "LINES.md", "GOALS.md", "CLAUDE.md", "GEMINI.md", "SPEC.md")
 PROTECTED_DIRS = (".claude", ".git", ".tw-trees", "node_modules", "artifacts")
 
 
