@@ -1,5 +1,7 @@
 # T-6665 plan: out-and-back stops follow the quickest round trip (E20 goes)
 
+**Call made mid-build, 12-15 17:49 (orchestrator, answering t6665's question 1):** B: stop here and report with these four failures and your analysis (Fate: left). Don't add a guard. A design round looks at what E20's 'no slower' was holding up (gaining a stop on the same track ties on cost) before anything else is built. Question: "Full Rust suite ran 2113 passed, 4 failed: (1) onetrack_tests::switching_between_one_track_and_both, (2) perdir_tests::t3348_one_track_pair_on_double_stops_both_ways, (3) station_join_tests::t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station, (4) runs_tests::t5674_reload_resplits_and_routes_predating_line. Why: cycle_cost has no intermediate stop dwell, so when a previously-passing run gains a newly-available stop or stand-in on the exact same physical track (cases 1-3: one-track switched to both, second one-track station built beside, blueprint platform constructed), ca"
+
 ## Mid-build call (design round, 12-15)
 - **Call: the gate compares only runs that are still allowed.** An invalid current run is no option to keep, so it is
   never priced against the candidate. Keep the worker's `quicker` gate as it is.
