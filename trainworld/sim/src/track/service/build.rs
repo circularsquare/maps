@@ -52,6 +52,9 @@ fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEn
     (i > 0 || j > 0).then_some(Span { lo, hi: hi.max(lo), drift })
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum RailDetail { Stops, Timed }
+
 /// One run of the line's stops and path.
 struct Served<'a> {
     cycle: CycleRuns<'a>,
@@ -60,6 +63,7 @@ struct Served<'a> {
     path: &'a [PathEntry],
     running: bool,
     kind: LoopKind,
+    detail: RailDetail,
 }
 
 fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, lent: &mut [bool; 2], train_len: f64, dwell: f64) -> Option<Run> {
@@ -83,62 +87,12 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     for &p in &psegs {
         run.segs.push(net.d_entry(p)?);
     }
+    run.nodes.push(net.d_nodes(*run.segs.first()?).0);
+    run.nodes.extend(run.segs.iter().map(|&p| net.d_nodes(p).1));
     let r = usize::from(rev);
     let c = &on.cycle;
     let own = c.runs[r];
     let visits = serve_walk(net, &run_stands(c, r), c.vias[r], &psegs);
-    let served_nodes = visits.nodes(net, &psegs);
-    let shunt_m = net.shunt_m(net.line_stops(l));
-    let shunt_spans = net.shunt_spans(shunt_m, &served_nodes, &psegs);
-    let shunts: Vec<usize> = shunt_spans.iter().map(|&(k, _)| k).collect();
-    run.shunts = shunts.iter().map(|&k| k as u32).collect();
-    let mut s = 0.0;
-    run.nodes.push(net.d_nodes(run.segs[0]).0);
-    run.node_s.push(0.0);
-    let mut raw: Vec<[f64; 2]> = vec![];
-    let top = net.line_run_top(l);
-    for (i, &p) in run.segs.iter().enumerate() {
-        let e = net.d_piece(p.edge());
-        let leg = shunt_leg(shunts.iter().copied(), i);
-        let len = match leg {
-            Some(into) => net.shunt_len_at(shunt_m, &psegs, if into { i + 1 } else { i }).unwrap_or(shunt_m),
-            None => net.d_len(p),
-        };
-        let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, len);
-        run.seg_off.push(s);
-        // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
-        // and a ramp's; T-4940: and its track's S at a station that spreads it
-        let cap = net.v_cap(e).min(top);
-        let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
-        // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
-        let in_shunt = shunt_spans.iter().any(|&(k, m)| i >= k - m && i < k + m);
-        if !in_shunt {
-            if let Some([a, b]) = net.wrong_slow(psegs[i]) {
-                lims = geom::cap_limits(&lims, &[(a, b, WRONG_WAY_V)]);
-            }
-        }
-        let mut add = |a: f64, v: f64| match raw.last() {
-            Some(l) if profile::same_limit(l[1], v) => {}
-            _ => raw.push([a, v]),
-        };
-        let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);
-        if p.dir() == 0 {
-            for l in lims.iter().filter(inside) {
-                add(if whole { s + l.s0 } else { s + (l.s0.max(w0) - w0) }, l.v);
-            }
-        } else {
-            for l in lims.iter().rev().filter(inside) {
-                add(if whole { s + len - l.s1 } else { s + (w1 - l.s1.min(w1)) }, l.v);
-            }
-        }
-        s += len;
-        run.nodes.push(net.d_nodes(p).1);
-        run.node_s.push(s);
-    }
-    run.len = s;
-    if let Some(f) = raw.first_mut() {
-        f[0] = 0.0;
-    }
     let reversals = net.path_reversals(&psegs);
     let rows = on.rows[r];
     if rows.len() != stops.len() {
@@ -178,9 +132,6 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             run.pass.clear();
         }
     }
-    let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
-    // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
-    let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !visits.entries().any(|i| i as usize == k)).collect();
     // T-5200: a non-exact open line leaving its starting terminus without a crossover (so it turns
     // past the terminus and passes back through its opposite platform before the next stop) stops
     // on that opposite platform too.
@@ -201,10 +152,73 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
                     && net.arrive_side(psegs[k - 1]) == Some(leave_side)
                     && has_plat(psegs[k - 1])
             }) {
-                run.end_back = Some((k as u32, run.node_s[k]));
+                run.end_back = Some((k as u32, 0.0));
             }
         }
     }
+    run.turn = stopped.iter().zip(&run.stop_idx).map(|(&stop, &i)| stop && reversals.contains(&(i as usize))).collect();
+    if on.detail == RailDetail::Stops {
+        if !row_of.is_empty() {
+            run.stop_s.resize(stops.len(), 0.0);
+            run.jump.resize(stops.len(), 0.0);
+            group_visits(&mut run, &row_of, rows.len());
+        }
+        return Some(run);
+    }
+    let served_nodes = visits.nodes(net, &psegs);
+    let shunt_m = net.shunt_m(net.line_stops(l));
+    let shunt_spans = net.shunt_spans(shunt_m, &served_nodes, &psegs);
+    let shunts: Vec<usize> = shunt_spans.iter().map(|&(k, _)| k).collect();
+    run.shunts = shunts.iter().map(|&k| k as u32).collect();
+    let mut s = 0.0;
+    run.node_s.push(0.0);
+    let mut raw: Vec<[f64; 2]> = vec![];
+    let top = net.line_run_top(l);
+    for (i, &p) in run.segs.iter().enumerate() {
+        let e = net.d_piece(p.edge());
+        let leg = shunt_leg(shunts.iter().copied(), i);
+        let len = match leg {
+            Some(into) => net.shunt_len_at(shunt_m, &psegs, if into { i + 1 } else { i }).unwrap_or(shunt_m),
+            None => net.d_len(p),
+        };
+        let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, len);
+        run.seg_off.push(s);
+        // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
+        // and a ramp's; T-4940: and its track's S at a station that spreads it
+        let cap = net.v_cap(e).min(top);
+        let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
+        // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
+        let in_shunt = shunt_spans.iter().any(|&(k, m)| i >= k - m && i < k + m);
+        if !in_shunt {
+            if let Some([a, b]) = net.wrong_slow(psegs[i]) {
+                lims = geom::cap_limits(&lims, &[(a, b, WRONG_WAY_V)]);
+            }
+        }
+        let mut add = |a: f64, v: f64| match raw.last() {
+            Some(l) if profile::same_limit(l[1], v) => {}
+            _ => raw.push([a, v]),
+        };
+        let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);
+        if p.dir() == 0 {
+            for l in lims.iter().filter(inside) {
+                add(if whole { s + l.s0 } else { s + (l.s0.max(w0) - w0) }, l.v);
+            }
+        } else {
+            for l in lims.iter().rev().filter(inside) {
+                add(if whole { s + len - l.s1 } else { s + (w1 - l.s1.min(w1)) }, l.v);
+            }
+        }
+        s += len;
+        run.node_s.push(s);
+    }
+    run.len = s;
+    if let Some(f) = raw.first_mut() {
+        f[0] = 0.0;
+    }
+    if let Some((k, s)) = &mut run.end_back { *s = run.node_s[*k as usize]; }
+    let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
+    // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
+    let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !visits.entries().any(|i| i as usize == k)).collect();
     // Where trains stand still, in path order: a reversal's train takes at most half the gap to
     // its neighbours on each side.
     let mut marks: Vec<f64> = node_s.iter().copied().chain(bare.iter().map(|&k| run.node_s[k])).chain(run.end_back.map(|(_, s)| s)).collect();
@@ -233,8 +247,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         // Unused blueprints do not move the stops of a constructed service. Planned
         // services still preview the complete planned station geometry.
         let ports = if running { net.built_ports(st) } else { net.node_ports[st as usize].n as usize };
-        let turn = stopped[j] && reversals.contains(&(run.stop_idx[j] as usize));
-        run.turn.push(turn);
+        let turn = run.turn[j];
         run.jump.push(0.0);
         if turn {
             // T-797: the train's middle stands d short of the node on arrival and d past it in
@@ -410,6 +423,17 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     if let Some(r) = net.line_ferry[l as usize].as_ref() {
         return build_ferry(net, l, r);
     }
+    rail_line(net, l, RailDetail::Timed)
+}
+
+impl LineSvc {
+    /// Only the stored route's stop fields are valid until the train work has run.
+    pub(crate) fn stored_rail_stops(net: &Network, l: u32) -> Self {
+        rail_line(net, l, RailDetail::Stops)
+    }
+}
+
+fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     let running = net.line_constructed(l);
     let d = net.line_data(l).unwrap();
     let path = net.line_path(l);
@@ -428,15 +452,17 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
     ls.asymmetric = !ls.one_way && net.exact_asymmetric(l);
-    // T-3348: the platforms each run stops at
-    let run_nodes_used = net.line_runs(l).iter().flatten().filter(|rs| stops.contains(&rs.serves)).map(|rs| rs.node);
-    let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
-    let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied()));
-    let want = net.line_cars[l as usize] as u32;
-    ls.cars = if want == 0 { fit } else { want.min(fit) };
-    ls.train_len = ls.cars as f64 * CAR_LEN;
+    if detail == RailDetail::Timed {
+        // T-3348: the platforms each run stops at
+        let run_nodes_used = net.line_runs(l).iter().flatten().filter(|rs| stops.contains(&rs.serves)).map(|rs| rs.node);
+        let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
+        let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied()));
+        let want = net.line_cars[l as usize] as u32;
+        ls.cars = if want == 0 { fit } else { want.min(fit) };
+        ls.train_len = ls.cars as f64 * CAR_LEN;
+    }
     let dwell = net.line_dwell[l as usize] as f64;
-    let on = Served { cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, running, kind: ls.kind };
+    let on = Served { detail, cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, running, kind: ls.kind };
     let mut lent = [false, false];
     let first = build_run(net, l, &on, back.as_ref(), false, &mut lent, ls.train_len, dwell);
     // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094);
@@ -446,7 +472,7 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     match (first, second) {
         (Some(a), Some(b)) => {
             ls.runs = [a, b];
-            ls.ok = true;
+            ls.ok = detail == RailDetail::Timed;
             ls.running = running;
             ls.shift = net.line_shift(l);
         }

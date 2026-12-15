@@ -655,22 +655,10 @@ impl TrackApi {
             _ => self.run(Op::Batch(ops)),
         }
     }
-    /// `[station, runs]` for each distinct stop of `line` where not both runs stop
-    /// (`runs` bit 0 is run 0, bit 1 is run 1); empty when the line has no built service.
+    /// `[station, runs]` for stops served by fewer than both runs (bit 0 outbound, bit 1 return).
     pub fn line_stop_runs(&self, line: u32) -> Vec<u32> {
-        let Some(ls) = self.svc_line(line) else { return vec![] };
-        let mut out = vec![];
-        for (i, &s) in ls.stops.iter().enumerate() {
-            if ls.stops[..i].contains(&s) {
-                continue;
-            }
-            let m = ls.runs_at(s);
-            if m != 3 {
-                out.push(s);
-                out.push(m as u32);
-            }
-        }
-        out
+        let stored = self.stored_stops(line);
+        stored.as_ref().or_else(|| self.svc_line(line)).map_or_else(Vec::new, |ls| stop_masks(&ls.stops, |s| ls.runs_at(s)))
     }
     /// T-4013, T-4333: a line's boarding-only and disembarking-only stops, `[station, packed_kind]` pairs
     /// (`packed_kind = pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`),
@@ -887,6 +875,14 @@ impl TrackApi {
         out
     }
 
+    // An edited rail route already owns its stop directions. Bus and ferry directions come from their plans.
+    fn stored_stops(&self, line: u32) -> Option<crate::track::service::LineSvc> {
+        let net = &self.w.net;
+        (self.w.owed_line(line) && net.line_ok(line) && !net.is_bus(line) && !net.is_ferry(line)
+            && !self.line_broken(line) && !net.line_path(line).is_empty())
+            .then(|| crate::track::service::LineSvc::stored_rail_stops(net, line))
+    }
+
     /// A line's loop (T-798): 0 none, 1 a circle, 2 a balloon.
     pub fn line_loop(&self, line: u32) -> u8 {
         match self.svc_geom(line).map(|l| l.kind) {
@@ -1002,8 +998,9 @@ impl TrackApi {
     /// the map's half dots, the stop list and the hover's chevrons. A bus or ferry loop run one way
     /// answers the same way with the stop's id in place of the node (`route_stop_ways`, T-3142).
     pub fn line_stop_ways(&self, line: u32) -> Vec<f64> {
-        let Some(ls) = self.svc_geom(line) else { return vec![] };
         let net = &self.w.net;
+        let stored = self.stored_stops(line);
+        let Some(ls) = stored.as_ref().or_else(|| self.svc_geom(line)) else { return vec![] };
         if !ls.one_way {
             return if ls.is_bus() { vec![] } else { two_way_stop_ways(net, ls) };
         }
@@ -1012,31 +1009,7 @@ impl TrackApi {
             let pts = net.line_bus.get(l).and_then(|b| b.as_ref()).map(|r| &r.points).or_else(|| net.line_ferry.get(l).and_then(|f| f.as_ref()).map(|r| &r.points));
             return pts.map_or(vec![], |p| route_stop_ways(net, p, plan, ls.ferry));
         }
-        let run = &ls.runs[0];
-        let segs = &run.piece_path(net);
-        if segs.is_empty() {
-            return vec![];
-        }
-        let stops = &ls.stops;
-        let side = |p: PathEntry, leaving: bool| if leaving { net.leave_side(p) } else { net.arrive_side(p) };
-        // per station, the side its trains leave by, None once it is left by both
-        let mut ways: Vec<(u32, Option<u8>)> = vec![];
-        for (i, &node) in run.nodes[..segs.len()].iter().enumerate() {
-            if !stops.contains(&node) {
-                continue;
-            }
-            let arr = if i > 0 { segs[i - 1] } else { segs[segs.len() - 1] };
-            if net.one_side(node).is_some_and(|w| side(arr, false) != Some(w)) {
-                continue;
-            }
-            let out = side(segs[i], true);
-            let way = if out.is_none() || side(arr, false) == out { None } else { out };
-            match ways.iter_mut().find(|w| w.0 == node) {
-                Some(w) => if w.1 != way { w.1 = None },
-                None => ways.push((node, way)),
-            }
-        }
-        ways.into_iter().filter_map(|(n, w)| w.map(|s| [n as f64, net.node_heading[n as usize] + if s == 1 { 0.0 } else { PI }])).flatten().collect()
+        loop_stop_ways(net, &ls.stops, &ls.runs[0].piece_path(net))
     }
 
     /// The bare track ends where a line's trains reverse between stops, as nodes in path order
@@ -1564,6 +1537,42 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
     })
 }
 
+fn stop_masks(stops: &[u32], mask: impl Fn(u32) -> u8) -> Vec<u32> {
+    let mut out = vec![];
+    for (i, &s) in stops.iter().enumerate() {
+        if stops[..i].contains(&s) { continue; }
+        let m = mask(s);
+        if m != 3 { out.extend([s, m as u32]); }
+    }
+    out
+}
+
+fn loop_stop_ways(net: &Network, stops: &[u32], segs: &[PathEntry]) -> Vec<f64> {
+    if segs.is_empty() {
+        return vec![];
+    }
+    let side = |p: PathEntry, leaving: bool| if leaving { net.leave_side(p) } else { net.arrive_side(p) };
+    // per station, the side its trains leave by, None once it is left by both
+    let mut ways: Vec<(u32, Option<u8>)> = vec![];
+    for (i, &p) in segs.iter().enumerate() {
+        let node = net.path_nodes(p).0;
+        if !stops.contains(&node) {
+            continue;
+        }
+        let arr = if i > 0 { segs[i - 1] } else { segs[segs.len() - 1] };
+        if net.one_side(node).is_some_and(|w| side(arr, false) != Some(w)) {
+            continue;
+        }
+        let out = side(segs[i], true);
+        let way = if out.is_none() || side(arr, false) == out { None } else { out };
+        match ways.iter_mut().find(|w| w.0 == node) {
+            Some(w) => if w.1 != way { w.1 = None },
+            None => ways.push((node, way)),
+        }
+    }
+    ways.into_iter().filter_map(|(n, w)| w.map(|s| [n as f64, net.node_heading[n as usize] + if s == 1 { 0.0 } else { PI }])).flatten().collect()
+}
+
 /// T-4817: `line_stop_ways` for a rail line run both ways, `[node, heading]` per station where every train stopping
 /// there heads the same way. Each run's way at a stop is read on the track it stops on (`stop_heading`), so it holds
 /// for one-way track, a one-track station, a one-way stop the player set and a line end its trains leave the way they
@@ -1573,10 +1582,7 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
 fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<f64> {
     let n = ls.stops.len();
     let paths = ls.runs.each_ref().map(|r| r.piece_path(net));
-    // per station, the heading its trains stop with; None once they stop both ways
-    let mut ways: Vec<(u32, Option<f64>)> = vec![];
-    for k in 0..n {
-        let mut at: Vec<(u32, Option<f64>)> = vec![];
+    station_headings(n, |k, at| {
         for (r, run) in ls.runs.iter().enumerate() {
             let j = if r == 0 { k } else { n - 1 - k };
             if !run.stops_at(j) {
@@ -1592,6 +1598,15 @@ fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<
                 at.push((node, if visit.turn { None } else { stop_heading(net, &paths[r], visit.idx as usize, node) }));
             }
         }
+    })
+}
+
+fn station_headings(n: usize, row: impl Fn(usize, &mut Vec<(u32, Option<f64>)>)) -> Vec<f64> {
+    let mut ways: Vec<(u32, Option<f64>)> = vec![];
+    let mut at = vec![];
+    for k in 0..n {
+        at.clear();
+        row(k, &mut at);
         let one = at.first().and_then(|x| x.1).filter(|&h| at.iter().all(|x| x.1.is_some_and(|g| (g - h).cos() > 0.0)));
         for &(node, h) in &at {
             let h = one.and(h);

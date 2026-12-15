@@ -212,14 +212,17 @@ Web first, so it can be shared as a link.
   split is read off. **A station or a track delete is applied from what it touches** [T-4272]: a station placed or removed,
   or track deleted, is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
-  on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first pieces work
-  them out before the state reads them as the whole path would have (`settle_owed`; `?patch=check` names a state built
-  while any are owed), in five (`settle_owed_step`: the trains running noted where they are, the weekdays' services
+  on the undo history and is answered at once, its services owed (`commit_local`). Rail stop and route edits can owe
+  services the same way. Rows can answer edits immediately. If the follow-up builds a network and the work can move
+  running trains, it posts the network without trips first [T-6462]. The stop list, directions, loop and path reflect
+  the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
+  services to be ready (`?patch=check`). The follow-up works them out in five pieces
+  (`settle_owed_step`: the trains running noted where they are, the weekdays' services
   rebuilt, their weekend copy, the settle and placing, the timing), so a click can come between them [T-4442]; then the
   trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
-  dropped and the boarding account's lines they moved stepped, whichever path worked them out (`StateAsk.board`). Any
+  dropped and the boarding account's lines they moved stepped before the final state and trips (`StateAsk.board`). Any
   other edit, an undo or redo, a trial with services and a reload for the water work them out first in the track model
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
   (`owed_left`), and for a quiet moment (1.5 s with no edit, nothing waiting; 3 minutes after the game first went unsaved
@@ -231,7 +234,7 @@ Web first, so it can be shared as a link.
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
   click's undo settles as an edit does. One that sets a line's trains, rates or rows goes the whole way at the click
-  (`sets_rates`), unrefused too. Rows sent to answer an edit before its state hold them, and the patch leaves out a
+  (`sets_rates`), unrefused too. The patch leaves out a
   line whose owed services could say otherwise of it (broken or mended, planned or running, its return run's
   stops). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the
   map** [T-4214]: a click on the map with a tool (a tap, the touch bar's confirm) made while an edit sent before it is not
@@ -279,9 +282,9 @@ Web first, so it can be shared as a link.
   (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
   of `toggle_stop` asked while the pointer is over a station and again behind each click, since the worker answers in
   message order [T-4147, T-4097]) still feeds the hover tag's insert tier and reversal station. The line panel's Delete
-  line still hides the line at the click (`edges: null`). The network, trips,
-  boarding hour and demand's snapshot follow at once in pieces (a click arriving before they finish goes ahead and shares
-  one full state; T-4463). While a stop click is unanswered, the client holds reads other than the line tool's
+  line still hides the line at the click (`edges: null`). The network follows in pieces, ahead of train work that can
+  move running trains. A click arriving between pieces goes ahead and shares the final state and trips [T-4463, T-6462].
+  While a stop click is unanswered, the client holds reads other than the line tool's
   (`STOP_READS`) and releases them as soon as it is answered. The clicked marker is drawn
   in its new tier at the click (`StopMarkers.guessClick`, settled when the edit is answered) and a rows world
   rebuilds no demand layers (`worldIsRows`) [T-3159]. **A name edit's rows go first too** (`nameOnly`: a station,

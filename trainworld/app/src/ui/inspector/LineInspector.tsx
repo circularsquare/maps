@@ -749,7 +749,7 @@ function RailLineInspector({ id }: { id: string }) {
       below = row.last ? -1 : i;
       t = i > 0 ? times[i] : undefined;
       // T-3050: a loop above the stem puts the walk's start partway down the list: times run from the top row
-      if (turned?.start !== undefined) {
+      if (times.length && turned?.start !== undefined) {
         const at = (k: number) => (k <= nStops - 1 ? times[k] : total + (times[k - nStops + 1] ?? 0)) ?? 0;
         const pos = (k: number) => (k >= turned.start! ? k : k + nStops - 1);
         t = row.first ? undefined : at(pos(i)) - at(turned.start);

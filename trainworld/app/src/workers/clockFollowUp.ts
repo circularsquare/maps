@@ -41,8 +41,7 @@ export const HOLD_MS = 5000;
  * count or a name, T-229, T-3803); `name`, a name edit's (the schematic's graph sent again; a full state after all if
  * the drawn pieces are to move to a new anchor); `service`, a train count's (its lead is timed from `at`, when the edit
  * began); `effectiveAt`, the moment it takes effect (T-1071); `trips` sent with it; `early`, taken after the next
- * paint (`ghostFirst`, T-1407); `board`, owed services that moved lines were worked out (T-4272: here, by `standAside`,
- * by the stop clicks' rows or by a save), so the boarding account's lines they moved are stepped before the state */
+ * paint (`ghostFirst`, T-1407); `board`, owed services moved lines whose boarding must catch up before trips */
 interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?: number; trips: boolean; early: boolean; at: number; board?: boolean }
 /** T-3803: an edit in a follow-up that still waits for a world holding it (its answer, or the page's split of an early
  * answer's money, which it reads off the next state it takes), and what to do once one went */
@@ -84,14 +83,15 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   cs.timing = {};
   // (from its first edit's apply to its state begun: the queue and the held wait)
   cs.timing.fromApply = performance.now() - f.ask.at;
-  // T-4272: the services stations and deletes answered from what they touch owe, a piece of their own before the state
-  // reads them (an edit coming after it goes ahead of the rest), then the boarding account's lines they moved, a few a
-  // piece, as an edit's are before its state (`editSteps`), whichever path worked them out (`board`; kept until the
-  // steps end, as an edit between them begins this again)
-  // T-4442: the owed train work itself in pieces (the trains running noted, the weekdays' services, their weekend copy,
-  // the settle and placing, the timing), so a click can come between them: it is owed with the work, which begins again
-  // over both
   const model = cs.api!;
+  const a = f.ask, light = !a.net && !(a.name && mainState.shiftFrom);
+  const state = (trips: boolean) => stateSteps(light, a.effectiveAt, trips, a.early, true, (s) => { f.rows = s; }, a.service ? a.at : undefined);
+  // The route is ready. Keep the current trips until the new services and boarding agree.
+  if (!light && model.owes_trains()) {
+    yield* state(false);
+    worldSent(f);
+    yield;
+  }
   cs.piece = "settle";
   if (model.owes()) {
     model.set_now(gameNow());
@@ -103,8 +103,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
     if (cs.api!.has_riders()) for (const step = editSteps(false); step();) yield;
     f.ask.board = false;
   }
-  const a = f.ask, light = !a.net && !(a.name && mainState.shiftFrom);
-  yield* stateSteps(light, a.effectiveAt, a.trips, a.early, true, (s) => { f.rows = s; }, a.service ? a.at : undefined);
+  yield* state(a.trips);
   // the schematic reads its names off the world when a graph comes, so the same graph again
   if (light && a.name && postCfg.diagramOn) postDiagram();
   if (a.service && !loadsOwed()) followUpState.serviceEditMs = performance.now() - a.at;
@@ -192,17 +191,18 @@ export function isServiceOp(op: EditOp): boolean {
  * follow-up to take it in (`carry`; on its own again if none does) */
 export function standAside(f: FollowUp) {
   clearTimeout(followTimer);
-  if (f.waiting.some((w) => w.owes())) {
-    // T-4272: these rows answer an edit, so they hold what answered edits owe (one whose map had no patch waits for its
-    // world); rows already built came after them
-    if (!f.rows) settleOwed(f);
-    sendRows(f.rows);
-    for (const w of f.waiting) w.worldSent();
-  }
-  f.waiting = [];
+  rowsOwed(f);
   f.job = undefined;
   f.rows = undefined;
   f.carry = true;
+}
+export function rowsOwed(f = followUp) {
+  if (cs.api && f?.waiting.some((w) => w.owes()) && sendRows(f.rows)) worldSent(f);
+}
+function worldSent(f: FollowUp) {
+  for (const w of f.waiting) w.worldSent();
+  f.waiting = [];
+  f.rows = undefined;
 }
 /** the follow-up's steps and state from the next task, not waiting out its wait */
 export function startNow(f: FollowUp) {

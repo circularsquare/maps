@@ -698,8 +698,8 @@ fn turn_end_at_low_cash_is_not_refused() {
     short_fleet(&mut s.a);
     s.a.set_cash(0.0);
     assert_eq!(s.a.turn_end(id, s.mid), 0, "turn_end at $0 cash must not be refused: {}", s.a.issues());
-    s.a.settle_owed();
-    assert_eq!(s.a.line_loop(id), 2, "turned into a balloon");
+    // Turning an end and closing a loop change the timetable, so both edits commit whole.
+    assert_eq!((s.a.line_loop(id), s.a.line_one_way(id)), (2, true));
     assert!(s.a.cash < 0.0, "turn_end bought trains taking cash below zero: {}", s.a.cash);
 }
 
@@ -716,8 +716,7 @@ fn loop_closing_stop_edit_at_low_cash_is_not_refused() {
     short_fleet(&mut a);
     a.set_cash(0.0);
     assert_eq!(a.set_stops(l, &[s1, s2, s3, s1]), 0, "loop-closing stop edit at $0 cash must not be refused: {}", a.issues());
-    a.settle_owed();
-    assert_eq!(a.line_loop(l), 1, "closed into a circle");
+    assert_eq!((a.line_loop(l), a.line_one_way(l)), (1, false));
     assert!(a.cash < 0.0, "loop-closing stop edit bought trains taking cash below zero: {}", a.cash);
 
     // The loop one-way toggle on the closed loop still keeps the money check.

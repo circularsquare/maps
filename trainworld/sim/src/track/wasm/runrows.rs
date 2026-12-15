@@ -67,7 +67,7 @@ impl TrackApi {
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
-        let Some(ls) = self.drawn_run(id, 0).filter(|_| rail) else { return vec![] };
+        let Some(ls) = self.drawn_geom(id, 0).filter(|_| rail) else { return vec![] };
         let r0 = &ls.runs[0];
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
         let own = rows(net, &p0, &windows(net, r0), &st0);
@@ -78,7 +78,7 @@ impl TrackApi {
             flags += SPREADS_0;
         }
         let mut back = vec![];
-        if let Some(r1) = self.drawn_run(id, 1) {
+        if let Some(r1) = self.drawn_geom(id, 1) {
             let r1 = &r1.runs[1];
             let p1 = r1.piece_path(net);
             if p0.len() == p1.len() && p0.iter().rev().zip(&p1).all(|(&a, &b)| net.reverse_entry(a) == b && (!net.drawn_by_track(path_edge(a)) || path_key(a) == path_key(b))) {

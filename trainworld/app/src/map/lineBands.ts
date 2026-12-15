@@ -468,6 +468,7 @@ const blap = (k: string) => { const t = performance.now(); bandLaps[k] = (bandLa
  * lines walked again, those pairs, pairs kept whose lines' paths changed within their walks, and edges whose record
  * changed; and over every call, those pairs kept and the calls that followed the network's changed edges */
 export const bandWork = { orders: 0, pairs: 0, passed: 0, whole: 0, passedAll: 0, followed: 0 };
+const pairIndex = (i: number, j: number, m: number) => (i * (2 * m - i - 1)) / 2 + j - i - 1;
 function sameOrderLines(m: OrderMemo, v: readonly { line: BandRun; k: number }[], diffOf: (q: number[], p: number[]) => PathDiff | null): boolean {
   if (m.lines.length !== v.length) return false;
   for (let i = 0; i < v.length; i++) {
@@ -729,7 +730,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     for (let i = 0, p = 0; i < m; i++) for (let j = i + 1; j < m; j++, p++) {
       const oi = from[i], oj = from[j];
       if (oi >= 0 && oj >= 0) {
-        const op = (oi * (2 * om - oi - 1)) / 2 + oj - oi - 1, J1 = was!.walks[2 * op], J2 = was!.walks[2 * op + 1];
+        const op = pairIndex(oi, oj, om), J1 = was!.walks[2 * op], J2 = was!.walks[2 * op + 1];
         let n1 = J1, n2 = J2;
         if (dif[i] || dif[j]) {
           const ki = was!.ks[oi], kj = was!.ks[oj], [fx, fy] = leadWalk(was!.lines[oi], ki, was!.paths[oj][kj]);
@@ -753,18 +754,24 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
       bandWork.orders++;
       bandWork.pairs += walked;
     }
-    // by how many of the others each is left of: the rule's own order where it is one, and where
-    // three or more lines' partings go round in a circle (some pair has to cross somewhere), a
-    // fixed order rather than whatever a sort makes of a comparison that contradicts itself
-    const wins = new Int32Array(m), c = new Int8Array(m * m);
+    const wins = new Int32Array(m);
     for (let i = 0, p = 0; i < m; i++) for (let j = i + 1; j < m; j++, p++) {
       const r = sign[p];
-      c[i * m + j] = r;
-      c[j * m + i] = -r;
       if (r < 0) wins[i]++;
       else if (r > 0) wins[j]++;
     }
-    const idx = v.map((_, i) => i).sort((i, j) => wins[j] - wins[i] || c[i * m + j] || v[i].line.id - v[j].line.id);
+    // Tied lines can beat one another in a cycle. Insert in line-id order so the engine's
+    // choice of comparisons cannot change the result between the cached and whole builds.
+    const idx: number[] = [];
+    for (let i = 0; i < m; i++) {
+      let k = i;
+      while (k > 0) {
+        const j = idx[k - 1];
+        if (wins[j] > wins[i] || (wins[j] === wins[i] && sign[pairIndex(j, i, m)] <= 0)) break;
+        idx[k--] = j;
+      }
+      idx[k] = i;
+    }
     let ids = idx.map((i) => v[i].line.id);
     if (was && ids.length === was.order.length && ids.every((x, k) => x === was.order[k])) ids = was.order;
     order.set(edge, ids);

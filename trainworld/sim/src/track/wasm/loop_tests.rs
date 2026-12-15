@@ -199,6 +199,14 @@ fn ways(a: &TrackApi, l: u32) -> Vec<(u32, f64)> {
     a.line_stop_ways(l).chunks_exact(2).map(|c| (c[0] as u32, c[1])).collect()
 }
 
+fn check_owed_loop(a: &mut TrackApi, id: u32, expected: &[(u32, f64)]) {
+    let data = a.w.net.line_data(id);
+    a.w.commit_local(Op::Line { id, data }).unwrap();
+    assert!(a.w.owed_line(id));
+    assert_eq!(ways(a, id), expected);
+    a.settle_owed();
+}
+
 /// The ids of a bus line's stops at (x, y), to the metre.
 fn ids_at(a: &TrackApi, l: u32, x: i64, y: i64) -> Vec<u32> {
     stops(a, l).iter().filter(|c| (c[1].round() as i64, c[2].round() as i64) == (x, y)).map(|c| c[0] as u32).collect()
@@ -216,6 +224,7 @@ fn a_one_way_bus_ring_serves_every_stop_one_way_and_a_two_way_one_none() {
     let h = w.iter().find(|x| x.0 == s).expect("the stop on the east side is one way").1;
     assert!((h - std::f64::consts::FRAC_PI_2).abs() < 1e-6, "heading +y: {h}");
     assert_eq!(w.len(), 3, "the closing stop once, the half way one and the placed one: {w:?}");
+    check_owed_loop(&mut a, b, &w);
     assert_eq!(a.set_line_one_way(b, false), 0, "{}", a.issues());
     assert!(ways(&a, b).is_empty(), "run both ways, every stop is both");
 }
@@ -261,6 +270,7 @@ fn a_one_way_ferry_loop_serves_every_port_one_way() {
     assert_eq!(a.set_ferry_line(l, &[p, q, r, p], &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
     let w = ways(&a, l);
     assert_eq!(w.iter().map(|x| x.0).collect::<Vec<_>>(), vec![p, q, r]);
+    check_owed_loop(&mut a, l, &w);
     assert!(w[1].1.abs() > 1.0 && (w[1].1 - (3000.0f64).atan2(-2000.0)).abs() < 1e-6, "B heads on to C: {}", w[1].1);
     assert_eq!(a.set_line_one_way(l, false), 0, "{}", a.issues());
     assert!(ways(&a, l).is_empty());

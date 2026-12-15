@@ -356,12 +356,18 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     w.apply(Op::Station { node: s, data: Some(st) }).unwrap();
     let mut a = api(w);
     let id = clicked(&mut a, &[wn, s, c]);
+    let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
+    assert_eq!(way(&a), None);
     assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    assert!(a.owes());
+    let before = way(&a).expect("served one way before train work");
+    let runs = a.line_stop_runs(id);
+    assert!(runs.chunks_exact(2).any(|c| c[0] == s && matches!(c[1], 1 | 2)));
     a.settle_owed();
+    assert_eq!(a.line_stop_runs(id), runs);
     let ones = ones_at(&a.w.net,id).to_vec();
     assert!(matches!(ones[..], [(x, side)] if x == s && side < 2), "{ones:?}");
-    let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
-    let before = way(&a).expect("served one way");
+    assert_eq!(way(&a), Some(before));
     let wm = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
         .unwrap();
@@ -420,6 +426,13 @@ fn t5200_mid_corridor_terminus_without_crossover_stops_both_ways() {
     // Full two-way stop dot at B (and E): neither is in line_stop_ways
     let ways = a.line_stop_ways(id);
     assert!(ways.is_empty(), "expected both E and B two-way, got {ways:?}");
+    let masks = a.line_stop_runs(id);
+    let data = a.w.net.line_data(id);
+    a.w.commit_local(Op::Line { id, data }).unwrap();
+    assert!(a.w.owed_line(id));
+    assert_eq!(a.line_stop_ways(id), ways);
+    assert_eq!(a.line_stop_runs(id), masks);
+    a.settle_owed();
 
     // Exact mode does not inject end_back
     let mut d = a.w.net.line_data(id).unwrap();

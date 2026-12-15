@@ -130,6 +130,11 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     assert_eq!(back[1].0, loop_back, "{}", s.show());
     assert_eq!(back[2..5], [(stem, 1, 1, 0, 0.0), (stem, 1, 1, 1, 0.0), (stem, 1, 1, 2, 0.0)], "{}", s.show());
     assert!(s.own.iter().filter(|r| r[0] as u32 == stem).all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
+    assert_eq!(a.toggle_stop(l, b), 0, "{}", a.issues());
+    assert!(a.owes_trains());
+    assert_eq!(sent(&a, l).back, s.back, "return trains still use the previous run");
+    a.settle_owed();
+    assert_ne!(sent(&a, l).back, s.back, "the removed stop no longer splits the stem");
 }
 
 /// Her one-way loop: a line between two stops on a ring of one-way track: run 0 goes one way round to the second, run 1 on

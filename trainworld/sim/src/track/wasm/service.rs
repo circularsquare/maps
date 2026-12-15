@@ -909,10 +909,8 @@ impl TrackApi {
         self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(l, s))
     }
 
-    /// A line's old service while its track segments are still live on `net` (not stale): used by phases,
-    /// train-position sampling (`run_samples`), service figures (`line_rows`/`line_tph_rest`),
-    /// line structure (`line_one_way`/`line_loop`/`line_stop_ways`), and map drawing (`line_polylines_in`) so
-    /// figures, structure, drawing, phases and samples stay visible and aligned while a line's new service is owed.
+    /// While the old track segments are live, keep phases, service figures, loop direction and
+    /// drawing (`line_polylines_in`, `line_run_rows`) aligned with the trains still sampled by `run_samples`.
     pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
         self.w.svc.lines.get(l as usize).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
     }

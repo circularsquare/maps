@@ -34,7 +34,7 @@ import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, FOLD_SPLIT, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
@@ -125,16 +125,6 @@ function namePatchSoon() {
     if (g !== game || !cs.api || patchesBuilt() !== at || !touchedSinceRead(cs.api)) return;
     lapped("name patch", () => { const patch = mapPatch(cs.api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
   }).catch((err) => queueError(err, "edit follow-up")); }, 0); // i18n-ignore
-}
-/** the rows for the edits of the follow-up still waiting for a world holding them, then their answers (none can go while
- * the drawn pieces are to move: the full state answers them) */
-function rowsOwed() {
-  const f = followUp;
-  if (!cs.api || !f?.waiting.some((w) => w.owes())) return;
-  // T-4339: these rows answer edits, so they hold what answered edits owe (as `standAside`'s do)
-  settleOwedNow();
-  if (!sendRows()) return;
-  for (const w of f.waiting) w.worldSent();
 }
 // T-4272: demand's results kept while a follow-up waited go into the queue, in order, once none waits; one from a game no
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)

@@ -3,9 +3,8 @@
 // real save: the worker's own code (`stateSteps` in workers/clockMain.ts) run in Node on the track model (WASM), with
 // `?patch=check` on, which builds every network a second time from a new cache and compares the two byte for byte
 // (T-1029, `checkNet`), and works the bands out whole beside the kept ones (T-2238, `setBandCheck`). Each seed first puts
-// a station between the stops of a line on blueprint track (T-4281: its services owed until the follow-up's first step,
-// which every state here takes first, as the worker's do). Between full
-// states: builds dropped part way (an edit came between their pieces, as in the worker), rows states, undo and redo
+// a station between the stops of a line on blueprint track. Between states with trips, the worker can send rows
+// and a network while services are owed. Also covered are builds dropped part way, undo and redo
 // chains, and now and then a move of the draw anchor. Any check's error fails the run.
 //   node trainworld/checks/t4153-net.mjs [seeds] [steps] [asia|nyc|<file.save>]   (from the maps root; 2 seeds of 12 steps
 //     on asia, about 10 min; nyc about 2 min; a world save is laid as nyc's)
@@ -94,18 +93,20 @@ function moveAnchor(dLng, dLat) {
   app.posted.net = null;
   app.sender.forget();
 }
-/** the follow-up's first step (clockFollowUp.ts `settleOwed`): what edits answered from what they touch owe (a station
- * or delete that moves no running line's trains, T-4272) worked out and taken in, before any state reads the model */
+/** As in clockFollowUp.ts, service changes invalidate the drawn lines before trips. */
 function settle() {
   if (!cur.settle_owed()) return;
   app.forget();
   cur.take_service_moved();
+  cur.take_settled_running();
   cur.take_settled_demand();
 }
 /** a full state's pieces; `stopAt`: dropped after that many, as when an edit comes between them */
 function state(stopAt = Infinity) {
-  settle();
-  const g = app.stateSteps(false, undefined, stopAt === Infinity);
+  const complete = stopAt === Infinity;
+  if (complete && cur.owes_trains()) app.sendState(false, undefined, false);
+  if (complete || !cur.owes_trains()) settle();
+  const g = app.stateSteps(false, undefined, complete);
   for (let k = 0; ; k++) {
     if (k >= stopAt) return false;
     if (g.next().done) return true;
@@ -570,14 +571,13 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     let r;
     try { r = plan ? plan[step]() : o[kind](o.model()); } catch (e) { console.log(`FAIL  seed ${seed} step ${step} ${kind}: the model threw ${e.message}`); failures++; break; }
     app.forget();
-    settle();
     if (r === 0) applied[kind] = (applied[kind] ?? 0) + 1;
     const x = plan ? 0.5 : rnd();
     // (a build dropped part way, its edit's follow-up begun when the next edit came: the cache is as the last finished one left it)
     if (x < 0.25) { state(1 + Math.floor(rnd() * 6)); dropped++; continue; }
     if (x < 0.35 && app.sendRows()) rowsStates++;
     if (x > 0.93) { moveAnchor((rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4); moves++; }
-    const patch = !SELF && app.posted.net ? app.mapPatch(cur) : undefined;
+    const patch = !SELF && app.posted.net ? app.mapPatch(cur, [], settle) : undefined;
     state();
     checkPatch(patch);
     checkTraffic(false);

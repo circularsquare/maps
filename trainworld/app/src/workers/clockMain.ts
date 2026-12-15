@@ -564,8 +564,6 @@ function viewRect(): [number, number, number, number] | undefined {
 function buildState(rowsOnly = false): ClockState {
   const tq0 = performance.now();
   const a = cs.api!;
-  // T-4272: the runs and rows of what answered edits still owe are their old ones until the follow-up's first step
-  if (postCfg.patchMode === "check" && a.owes()) console.error("T-4272 check: a state was built while answered edits still owe their services");
   stateRows.bind(a, cs.frame);
   StateRows.alternate = postCfg.patchMode === "check";
   // T-4534: ground that re-priced patched track with no patch since (a road tile mid-burst) is patched again first;
@@ -861,6 +859,7 @@ const NET_PIECES = ["network: counts and splits", "network: track", "network: li
  * then (`loadsLater`, T-3655). */
 export function* stateSteps(service = false, effectiveAt?: number, trips = true, ghostFirst = false, split = false, rowsBuilt?: (s: ClockState) => void, boardAt?: number): Generator<void, void, void> {
   if (cs.midLoad) return; // (`restart` sends the loaded game's)
+  if (trips && postCfg.patchMode === "check" && cs.api!.owes()) console.error("T-4272 check: a state with trips was built while answered edits still owe their services");
   freezeCheckpoint("build-state-start");
   cs.piece = "rows";
   const t0 = performance.now();

@@ -112,12 +112,9 @@ impl TrackApi {
         h.0
     }
 
-    /// T-4299: what `line_back_path` is made from, as the service ran it: the return run's path and whether it runs one way.
-    /// `line_back_path` routes the way back again on every call (1.4 ms over the 9 lines a station noted on her Asia save);
-    /// the service built run 1 from that same route (`build_run`) and builds it again whenever it could move. A line the
-    /// service does not run takes `line_back_path` itself (its way back is still routed from the plan).
+    /// The return rows follow the trains still drawn, even when the edited route has a new way back.
     fn back_stamp(&self, l: u32) -> Vec<u32> {
-        match self.svc_line(l).filter(|x| !x.is_bus()) {
+        match self.svc_geom(l).filter(|x| !x.is_bus()) {
             Some(ls) => std::iter::once(ls.one_way as u32).chain(ls.runs[1].segs.iter().map(|x| x.raw())).collect(),
             None => self.line_back_path(l),
         }

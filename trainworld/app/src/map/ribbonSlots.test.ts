@@ -40,6 +40,36 @@ const net = (list: [number, number, number, Pt[]][]): Net => {
   return { pts, edges, ends: new Map(edges.map((e) => [e.id, e])), len };
 };
 const fwd = (e: number) => e << 1, rev = (e: number) => (e << 1) | 1;
+
+// Three tied lines on a trunk. The east split puts 21 before 13 before 68, but
+// 21 and 68 head west and split there, where 68 beats 21.
+{
+  const n = net([
+    [1, 0, 1, [[0, 0], [500, 0]]],
+    [2, 1, 2, [[500, 0], [1000, 0]]],
+    [3, 1, 3, [[500, 0], [1000, 500]]],
+    [4, 1, 4, [[500, 0], [1000, 200]]],
+    [5, 1, 5, [[500, 0], [1000, -200]]],
+    [6, 0, 6, [[0, 0], [-500, -200]]],
+    [7, 0, 7, [[0, 0], [-500, 200]]],
+  ]);
+  const lines = [
+    { id: 13, ok: true, path: [fwd(1), fwd(2)] },
+    { id: 14, ok: true, path: [fwd(1), fwd(3)] },
+    { id: 21, ok: true, path: [rev(4), rev(1), fwd(6)] },
+    { id: 68, ok: true, path: [rev(5), rev(1), fwd(7)] },
+  ];
+  const state = newBandState();
+  const read = () => lineBands(lines, n.edges, n.pts, { state });
+  const initial = read();
+  assert(initial.rule(1, 13, 21) > 0 && initial.rule(1, 13, 68) < 0 && initial.rule(1, 21, 68) > 0, "cyclic partings");
+  assert(initial.order.get(1)?.join() === "14,21,13,68", "fixed order for a three-way tie");
+  const last = lines.pop()!;
+  read();
+  lines.unshift(last);
+  assert(read().order.get(1)?.join() === "14,21,13,68", "same order after removing and restoring a tied line");
+}
+
 /** a line's strokes: each entry of its first run, then of its return run, a whole piece each, on a stretch of its own */
 const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k, key: k }));
 
