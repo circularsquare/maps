@@ -1,6 +1,7 @@
 //! T-3971: a station on two-way single track stands on a real passing loop (`track::loops`): the station tool lays it, a
 //! load lays a saved station's drawn one, and only the figures part 5 names move (notes/T-3444-design/05-sim.md 4).
 
+use crate::track::wasm::test_util::{from_old_save, lay_piece};
 use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::loops::{wants_loop, RUN_OUT_M};
@@ -489,7 +490,7 @@ fn blueprint_track_at_a_built_end_station_moves_nothing_built() {
         let d = a.w.net.edge_data(piece_at(&a, 1500.0)).unwrap();
         let ops = vec![
             Op::Node { id: m, data: Some(crate::track::net::NodeData { x: -500.0, y: 0.0, level: crate::track::lv::Lv::GROUND, flying: false }) },
-            Op::Edge { id: c, data: Some(EdgeData { a: end, b: m, tracks: Tracks::new(tracks), pis: vec![], built: false, ..d }) },
+            lay_piece(&a.w.net, c, EdgeData { a: end, b: m, tracks: Tracks::new(tracks), pis: vec![], built: false, ..d }),
         ];
         assert_eq!(a.run(Op::Batch(ops)), 0, "{tracks}: {}", a.issues());
         assert!(!a.w.net.edge_built[c as usize] && a.w.net.node_ports[end as usize].n == 2);
@@ -602,7 +603,7 @@ fn t4932_old_drawn_and_auto_loops_get_saved_links_on_load() {
                 for r in d.tracks.recs_mut() {
                     r.end = [0; 2];
                 }
-                clear_ops.push(Op::Edge { id: e, data: Some(d) });
+                clear_ops.push(from_old_save(e, d));
             }
         }
     }

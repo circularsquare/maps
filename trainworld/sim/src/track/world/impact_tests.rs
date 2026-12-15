@@ -1,5 +1,6 @@
 //! T-5417 Stage 1 tests: freeze valid lines on edits & emit break/mend/bridge impact.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::WAY_AB;
 use crate::track::net::RunStop;
@@ -262,7 +263,7 @@ fn t5417_manual_xo_scoped() {
     let xo = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.crossover(e).is_some()).expect("the crossover");
     let d = net.edge_data(xo).unwrap();
     a.w.manual_xo = true;
-    assert_eq!(a.run(Op::Edge { id: xo, data: Some(d) }), 0, "{}", a.issue_text());
+    assert_eq!(a.run(lay_piece(&a.w.net, xo, d)), 0, "{}", a.issue_text());
     assert!(!a.w.manual_xo && !bridged(&a), "an old crossover is no new one");
     assert_eq!((a.undo(), a.undo()), (0, 0));
     assert_eq!(line_snap(&a.w, l4), snap);
@@ -469,7 +470,7 @@ fn t5417_no_silent_change() {
             1 => {
                 let mut d = a.w.net.edge_data(e).unwrap();
                 d.tracks.set_slot_way(0, WAY_AB, true);
-                Op::Edge { id: e, data: Some(d) }
+                lay_piece(&a.w.net, e, d)
             }
             _ => Op::Station { node: s1, data: None },
         };
@@ -605,7 +606,7 @@ fn t5417_carried_line_not_edited() {
     let mut ed = a.w.net.edge_data(e).unwrap();
     ed.tracks.set_slot_way(0, WAY_AB, true);
     let same = Op::Line { id: lb, data: a.w.net.line_data(lb) };
-    assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: e, data: Some(ed) }, same])), 0, "{}", a.issue_text());
+    assert_eq!(a.run(Op::Batch(vec![lay_piece(&a.w.net, e, ed), same])), 0, "{}", a.issue_text());
     assert!(a.line_broken(lb));
     assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
 }

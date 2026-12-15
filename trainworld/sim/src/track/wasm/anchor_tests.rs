@@ -2,6 +2,7 @@
 //! whole; a line stops and turns back there; it slides between its neighbours; a split or a join beside it and its
 //! removal keep the lines over the piece in parts; every edit undoes to the bit.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{path_edge, path_part, PathEntry};
 use crate::track::wasm::test_util::{api_rich as api, ends, free};
@@ -333,7 +334,7 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
         use crate::track::tracks::TrackRec;
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
     }
-    assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, piece, d)), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let m = anchors(&a)[0];
@@ -401,7 +402,7 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
         use crate::track::tracks::TrackRec;
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
     }
-    assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, piece, d)), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let m = anchors(&a)[0];
@@ -430,7 +431,7 @@ fn t4517_a_planned_track_beside_four_platforms_keeps_the_price_on_four() {
         recs.push(TrackRec { key: 9, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: true, held: false, set: true, opened: 0, off: None });
         d.tracks = Tracks::from_recs(recs);
     }
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
     let net = &a.w.net;
     assert!(net.edge_planned(e), "a track in the blueprint");
     assert_eq!(net.platform_tracks_now(m), 4, "as built");
@@ -452,7 +453,7 @@ fn t4517_a_track_gone_beside_four_platforms_repeats_no_track() {
         let key = recs[gone].key;
         recs.retain(|r| r.key != key);
         d.tracks = crate::track::net::Tracks::from_recs(recs);
-        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "track {gone} gone: {}", a.issues());
+        assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "track {gone} gone: {}", a.issues());
         let at = a.w.net.station_data(m).unwrap().at;
         let mut keys: Vec<u8> = at.all().map(|&PlatformAt::On { key, .. }| key).collect();
         let n = keys.len();
@@ -665,6 +666,7 @@ fn t4870_removal_spans_are_what_goes() {
     for &e in &all {
         let mut d = a.w.net.edge_data(e).unwrap();
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+        // T-6583: The removal fixture replaces the four track records.
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
     let e1 = all[0];

@@ -771,14 +771,14 @@ fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> { edge_ops_strip(net, w, 
 
 fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
     let Some(mut d) = net.edge_data(e) else { return (vec![], [false, false]) };
-    let (mut changed, mut laid, mut level_changed, mut strip) = (false, false, false, [false, false]);
+    let (mut changed, mut strip) = (false, [false, false]);
     // judged on the piece as it is: a type change and a track count change go together
     let (wider, fewer) = (wider_ok(net, &d, w, e), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
     if let Some(level) = w.level {
         if !d.pis.iter().chain(d.thru.iter()).all(|p| p.level == level) {
             for p in d.pis.iter_mut().chain(d.thru.iter_mut()) { p.level = level; }
-            (changed, laid, level_changed) = (true, true, true);
+            changed = true;
         }
     }
     let old_n = d.tracks.n();
@@ -788,17 +788,19 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
         if old_n == 1 {
             for r in d.tracks.recs_mut() { r.end = [0; 2]; }
         }
-        (changed, laid) = (true, true);
+        changed = true;
     } else if fewer {
         let target = w.tracks.unwrap();
         d.tracks = if target == 1 { d.tracks.single_at(d.tracks.middle()[usize::from(!w.left.contains(&e))]) } else { d.tracks.without(&fewer_gone(net, w, e), net.right_hand) };
         changed = true;
     }
     if let Some(k) = retype { d.kind = k; changed = true; }
-    let ops = if !changed { vec![] } else if laid && wider && !level_changed && old_n >= 2 {
-        let new_keys: Vec<u8> = d.tracks.recs().iter().map(|r| r.key).filter(|&k| net.edge_recs[e as usize].slot_of(k).is_none()).collect();
-        vec![Op::Edge { id: e, data: Some(d) }, Op::Laid(LaidEnds::tracks(e, &new_keys))]
-    } else if laid { Op::lay(e, d).to_vec() } else { vec![Op::Edge { id: e, data: Some(d) }] };
+    let mut ops = vec![];
+    if changed {
+        let laid = LaidEnds::gained(net, e, &d);
+        ops.push(Op::Edge { id: e, data: Some(d) });
+        if !laid.is_empty() { ops.push(Op::Laid(laid)); }
+    }
     (ops, strip)
 }
 

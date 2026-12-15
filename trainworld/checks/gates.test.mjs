@@ -6,7 +6,24 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { rawShapeOps, rawSwaps, sourceGates, windowRisks } from './gates.mjs';
+import { rawShapeOps, rawSwaps, rawTrackWrites, sourceGates, windowRisks } from './gates.mjs';
+
+const edge = 'Op::Edge { id, data: Some(d) }';
+
+test('sim tests lay pieces through the helper or mark an old save', () => {
+  assert.equal(rawTrackWrites(edge), 1);
+  assert.equal(rawTrackWrites('f(matches!(x, A), ' + edge + ')'), 1);
+  assert.equal(rawTrackWrites('vec![Op::Edge {\n id: e, data: Some(EdgeData { a, ..d }),\n}, ' + edge + ']'), 2);
+  assert.equal(rawTrackWrites('a.w.net.set_edge(e, Some(d)); a.w.net.edge_recs[e] = r;'), 2);
+  assert.equal(rawTrackWrites('w.net.edge_recs[ids[0]] = r; w.net.edge_recs[e].recs_mut()[0] = r;'), 1);
+  assert.equal(rawTrackWrites("fn f<'a>() { " + edge + "; let x: &'static str = \"\"; }"), 1);
+  for (const pattern of ['if let ' + edge + ' = x', 'matches!(x, ' + edge + ')', edge + ' => x', edge + ' if ok => x',
+    edge + ' | other => x', 'Op::Edge { data: Some(_), .. }', 'Op::Edge { data: Some(ref d), .. }']) {
+    assert.equal(rawTrackWrites(pattern), 0, pattern);
+  }
+  assert.equal(rawTrackWrites('Op::Edge { id, data: None }; lay_piece(&net, id, d); from_old_save(id, d); net.set_edge(0, Some(d))'), 0);
+  assert.equal(rawTrackWrites('// ' + edge + '\n/* ' + edge + ' */ "' + edge + '" r#" " ' + edge + ' "#'), 0);
+});
 
 test('a process start without windowsHide, or DETACHED_PROCESS, is a window risk; prose and regex exec are not', () => {
   const js = (code) => windowRisks('trainworld/tools/x.mjs', code);
@@ -32,6 +49,8 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   put('checks/doc_lint.py', fs.readFileSync(fileURLToPath(new URL('doc_lint.py', import.meta.url)), 'utf8'));
   for (const rel of ['TASKS.md', 'app/src/ui/toolKeys.ts', 'app/src/diagram/view.ts', 'docs/a.md']) put(rel, '');
   put('SPEC.md', long);
+  const fixture = 'sim/src/foo_tests.rs';
+  put(fixture, edge);
   put('tools/x.mjs', 'spawn(a);\n');
   git('init', '-q', '-b', 'master');
   git('add', '.');
@@ -42,7 +61,11 @@ test('the gates refuse what a change adds to docs and process starts, not what m
 
   put('SPEC.md', `${long}one more line\n`);
   put('tools/x.mjs', 'spawn(a); // edited\n');
-  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, no raw shape ops, no raw swaps, docs ok/);
+  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, no raw shape ops, no raw swaps, no raw track writes, docs ok/);
+  put(fixture, edge + ' // kept\n');
+  assert.match(gates(fixture), /no raw track writes/);
+  put(fixture, edge + ';\n' + edge);
+  assert.throws(() => gates(fixture), /foo_tests\.rs.*lay_piece/);
 
   put('docs/a.md', `## New\nUpdate: changed.\n${'y\n'.repeat(160)}`);
   assert.throws(() => gates('docs/a.md'), (e) => /\[update\]/.test(e.message) && /\[long-section\] \d+ lines under "New"/.test(e.message) && !/Old/.test(e.message));

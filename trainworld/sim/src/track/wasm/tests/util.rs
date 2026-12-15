@@ -1,11 +1,38 @@
 //! T-5490: helpers the track tests share: the api a test starts from, the route tool's ends, and lookups by place.
 
 use super::TrackApi;
-use crate::track::net::{Network, SavedStops};
+use crate::track::ends::LaidEnds;
+use crate::track::world::Op;
+use crate::track::net::{EdgeData, Network, SavedStops};
 use crate::track::runs::ones_of;
 
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
+
+#[track_caller]
+pub(crate) fn lay_piece(net: &Network, id: u32, data: EdgeData) -> Op {
+    let laid = LaidEnds::gained(net, id, &data);
+    if laid.ends.is_empty() {
+        let stored = &net.edge_recs[id as usize];
+        for r in data.tracks.recs() {
+            if let Some(slot) = stored.slot_of(r.key) {
+                let old = &stored.recs()[slot as usize];
+                let same_eases = stored.eases().iter().filter(|e| e.key == r.key)
+                    .eq(data.tracks.eases().iter().filter(|e| e.key == r.key));
+                assert!(old.end == r.end && old.off == r.off && same_eases,
+                    "piece {id} changed ends, offset or eases of kept key {}. Edit edge_data with recs_mut or use set_tracks_way, set_parts_tracks or add_track", r.key);
+            }
+        }
+    }
+    let mut ops = vec![Op::Edge { id, data: Some(data) }];
+    if !laid.is_empty() { ops.push(Op::Laid(laid)); }
+    Op::Batch(ops)
+}
+
+/// Only for an older save's shape or a break a rule check must catch, never for track the player's tools can lay.
+pub(crate) fn from_old_save(id: u32, data: EdgeData) -> Op {
+    Op::Edge { id, data: Some(data) }
+}
 
 pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
     let len = a.w.net.edge_len[e as usize];

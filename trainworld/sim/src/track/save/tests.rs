@@ -2717,6 +2717,7 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     // 3. Make East's piece single: anchor_follow_ops re-lays both platforms on the one track as a passing place.
     let mut ed = a.w.net.edge_data(e2).unwrap();
     ed.tracks = Tracks::new(1);
+    // T-6583: The relay fixture replaces the tracks with a single.
     assert_eq!(a.unchecked(|a| a.run(Op::Edge { id: e2, data: Some(ed) })), 0, "{}", a.issue_text());
     let single_key = a.w.net.edge_recs[e2 as usize].recs()[0].key;
     let relaid: Vec<_> = a.w.net.node_platforms(east).filter_map(|p| p.1.at()).collect();

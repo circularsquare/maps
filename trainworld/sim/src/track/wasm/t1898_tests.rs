@@ -1,4 +1,5 @@
 //! T-1898: a drag keeps the speed track was drawn for, and a selection's track type.
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::wasm::test_util::{api_bare as api, free};
 
@@ -216,7 +217,7 @@ fn t5749_unchanged_commit_changes_nothing() {
     let mut ed = b.w.net.edge_data(e).unwrap();
     ed.kind = TrackKind::StreetTram;
     ed.thru = ed.pis.clone();
-    assert_eq!(b.run(Op::Edge { id: e, data: Some(ed) }), 0);
+    assert_eq!(b.run(lay_piece(&b.w.net, e, ed)), 0);
     let mut b2 = api();
     assert!(b2.load(&b.save()), "{}", b2.issues());
     assert!(!b2.can_undo());

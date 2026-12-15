@@ -1,5 +1,6 @@
 //! T-5473 stage 5a: the sim's finished rail and line polylines and stand points (invariant I5: drawn equals routed).
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::drawn::spaced;
 use crate::track::net::conns::NodeEnd;
@@ -92,7 +93,7 @@ fn drawn_crossover() -> (TrackApi, u32) {
     for r in d.tracks.recs_mut() {
         r.way = 2;
     }
-    assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, mid, d)), 0, "{}", a.issues());
     for x in [300.0, 3700.0] {
         let e = edge_over(&a, x);
         assert_eq!(a.add_station(2, e, x, 0.0, 120, "S".into()), 0, "{}", a.issues());
@@ -614,6 +615,7 @@ fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
     let next_key = recs.iter().map(|r| r.key).max().unwrap_or(0) + 1;
     recs.push(TrackRec { key: next_key, off: Some(-600), end: [0; 2], ..recs[recs.len() - 1] });
     ed.tracks = crate::track::net::Tracks::from_recs(recs);
+    // T-6583: The third track fixture replaces retained records.
     assert_eq!(a.run(Op::Edge { id: e2, data: Some(ed) }), 0, "{}", a.issue_kinds());
     let key0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
     let k = a.w.net.k_at(0.0);
@@ -705,7 +707,7 @@ fn t5796_spread_over_an_earlier_crossover_keeps_it_joined() {
         for r in d.tracks.recs_mut() {
             r.way = 2;
         }
-        assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{label}: {}", a.issues());
+        assert_eq!(a.run(lay_piece(&a.w.net, mid, d)), 0, "{label}: {}", a.issues());
         // Island station whose platform ends ~10 m before node 1500 so its S runs past the crossover node.
         let west = edge_over(&a, 1390.0);
         assert_eq!(a.add_station_as(3, west, 1390.0, 0.0, 200, "Isl".into(), TEMPLATE_ISLAND, 2, 1390.0, 0.0), 0, "{label}: {}", a.issues());
@@ -772,7 +774,7 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
         for r in d.tracks.recs_mut() {
             r.way = 2;
         }
-        assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{label}: {}", a.issues());
+        assert_eq!(a.run(lay_piece(&a.w.net, mid, d)), 0, "{label}: {}", a.issues());
         for x in [300.0, 3700.0] {
             let ex = edge_over(&a, x);
             assert_eq!(a.add_station(2, ex, x, 0.0, 120, "End".into()), 0, "{label}: {}", a.issues());
@@ -1140,7 +1142,7 @@ fn t6004_double_with_own_ways_is_one_stroke() {
     if let Some(r) = d.tracks.recs_mut().into_iter().next() {
         r.way = 3;
     }
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
     let net = &a.w.net;
     assert!(net.edge_recs[e as usize].own_ways() && net.drawn_by_track(e), "premise: piece {e} runs ways of its own");
     let (strokes, members, _) = strokes_of(&a, s.line);
@@ -1183,7 +1185,7 @@ fn t6004_double_with_a_planned_track_keeps_a_stroke_per_track() {
     if let Some(r) = d.tracks.recs_mut().into_iter().next() {
         r.planned = true;
     }
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
     let net = &a.w.net;
     assert!(net.edge_planned(e) && !net.shares_line_stroke(e), "premise: piece {e} has a planned track");
     let planned = net.edge_recs[e as usize].recs()[0].key as f64;

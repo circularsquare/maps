@@ -2,6 +2,7 @@
 //! times, stops, line figures and every capacity resource agree; an edit of the cut piece and its undo keep every
 //! derived id and figure; extra ids never meet a track id.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::super::capacity::Resource;
 use super::super::params::SLOTS;
 use super::super::tests::{edge, edge_with, edit_line, line, node, single, station, world};
@@ -27,7 +28,7 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
     edge(&mut w, x1, x2, &[], 0).unwrap();
     let mut data = w.net.edge_data(ac).unwrap();
     data.limit = 150;
-    w.apply(Op::Edge { id: ac, data: Some(data) }).unwrap();
+    w.apply(lay_piece(&w.net, ac, data)).unwrap();
     for n in [b0, a, c, d, x1, x2] {
         station(&mut w, n, 200);
     }
@@ -190,7 +191,7 @@ fn t4032_cut_ids_kept_by_edit_and_undo() {
     // an edit of the cut piece itself (its speed limit) and its undo: the piece is derived again twice
     let mut d = w.net.edge_data(e).unwrap();
     d.limit = 80;
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    w.apply(lay_piece(&w.net, e, d)).unwrap();
     assert_eq!(w.net.d_of_piece(e).collect::<Vec<_>>(), parts);
     assert_ne!(exact(&w), before, "the edit changed nothing");
     w.undo().unwrap().unwrap();
@@ -227,7 +228,7 @@ fn t4032_place_kept_when_single_is_doubled() {
     let old = back.segs.clone();
     let mut d = w.net.edge_data(es[1]).unwrap();
     d.tracks = d.tracks.widened(0, 1, w.net.right_hand);
-    w.apply(Op::Edge { id: es[1], data: Some(d) }).unwrap();
+    w.apply(lay_piece(&w.net, es[1], d)).unwrap();
     assert!(!w.net.line_broken[l as usize]);
     let back = &w.svc.lines[l as usize].runs[1];
     assert_ne!(back.segs, old, "the return run is on the doubled piece's other track now");

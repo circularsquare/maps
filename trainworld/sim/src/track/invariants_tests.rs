@@ -1,5 +1,6 @@
 //! T-5477: the runtime invariants pass on valid networks and catch each break put in by hand.
 
+use crate::track::wasm::test_util::from_old_save;
 use super::invariants::{self, EditProbe, NONE};
 use super::net::{Issue, PathEntry};
 use super::wasm::test_util::{api_rich as api, scenes};
@@ -396,11 +397,11 @@ fn i3_on_split_then_delete_or_downgrade() {
         let then = |net: &super::net::Network, from: u32| match (arm, net.edge_data(from)) {
             ("keep one", Some(mut d)) => {
                 d.tracks = d.tracks.single_at(0);
-                Op::Edge { id: new_edge, data: Some(d) }
+                from_old_save(new_edge, d)
             }
             ("re-centre", Some(mut d)) => {
                 d.tracks = super::tracks::Tracks::new(1);
-                Op::Edge { id: new_edge, data: Some(d) }
+                from_old_save(new_edge, d)
             }
             _ => Op::DeleteEdge { id: new_edge },
         };

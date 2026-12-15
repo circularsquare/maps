@@ -1,6 +1,7 @@
 //! T-3976: platforms take room (`Network::station_spread`): the station tool's templates give platforms faces, and a face
 //! between two tracks pushes the tracks side by side apart.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::platpic::PICTURE_ROW;
 use super::*;
@@ -2463,7 +2464,7 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     {
         let mut d = b.w.net.edge_data(eb).unwrap();
         d.tracks = d.tracks.without(&[2], b.w.net.right_hand);
-        assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "{}", b.issues());
+        assert_eq!(b.run(lay_piece(&b.w.net, eb, d)), 0, "{}", b.issues());
     }
     super::tests::offset_tests::assert_rails_kept("t4941 3->2 delete", &b.w.net, &before_b_rails, 1.0);
     let fb = faces_of(&b, mb);
@@ -2479,7 +2480,7 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     {
         let mut d = b.w.net.edge_data(eb).unwrap();
         d.tracks = d.tracks.keep_one(keys_b[0], 1).unwrap();
-        assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "{}", b.issues());
+        assert_eq!(b.run(lay_piece(&b.w.net, eb, d)), 0, "{}", b.issues());
     }
     let f1 = faces_of(&b, mb);
     assert!(f1.iter().all(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "surviving single track keeps face: {f1:?}");
@@ -4528,6 +4529,7 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
         for (r, off) in d.tracks.recs_mut().iter_mut().zip([1300, 900, 200, -200, -600, -1300]) {
             r.off = Some(off);
         }
+        // T-6583: The spacing fixture sets explicit offsets.
         assert!(a.w.sketch(Op::Edge { id: e, data: Some(d) }, false).is_ok());
         let gap = s160(6.0) + s160(9.0);
         let mut ids = [0; 2];
@@ -6557,6 +6559,7 @@ fn t6554_wide_spaced_track_keeps_pitch_and_clears_platform() {
     let mut d = a.w.net.edge_data(e).unwrap();
     d.tracks.recs_mut()[0].off = Some(300);
     d.tracks.recs_mut()[1].off = Some(-300);
+    // T-6583: The spacing fixture sets explicit offsets.
     assert!(a.w.sketch(Op::Edge { id: e, data: Some(d) }, false).is_ok());
     assert_eq!(a.add_track(&[e], 1), 0, "plain 6 m add: {}", a.issues());
     assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].off, Some(900), "6 m double + 1 must sit at +900 cm");

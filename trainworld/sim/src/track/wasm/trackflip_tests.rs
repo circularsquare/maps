@@ -2,6 +2,7 @@
 //! branch points, its lines moved or the edit refused naming one, and undone exactly; the piece then drawn track by
 //! track.
 
+use crate::track::wasm::test_util::lay_piece;
 use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
@@ -352,7 +353,7 @@ fn t6146_a_track_reversed_past_a_branch_keeps_the_single_on_its_track() {
             // Clear Join::Link so Auto's connector reaches `off_track` -> `branch_track`.
             let mut bd = a.w.net.edge_data(bypass).unwrap();
             bd.tracks.recs_mut()[0].join[0] = join;
-            assert_eq!(a.run(Op::Edge { id: bypass, data: Some(bd) }), 0, "{}", a.issues());
+            assert_eq!(a.run(lay_piece(&a.w.net, bypass, bd)), 0, "{}", a.issues());
             assert_ne!(a.w.net.end_join(bypass << 1), Join::Link, "reaches branch_track (rh {rh}, {join:?})");
             // Stop rule: Auto (`branch_track`) must agree with T-5121's drawn track `met`.
             {
@@ -845,6 +846,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+            // T-6583: Both station setups replace four track records.
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
         let at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: xm, key, along: crate::track::net::Where::End(1), face: 0 }).collect());
@@ -881,6 +883,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+            // T-6583: Both station setups replace four track records.
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
         let at = PlatformsAt([0, 3].into_iter().map(|key| PlatformAt::On { piece: xm, key, along: crate::track::net::Where::End(1), face: 0 }).collect());
@@ -914,6 +917,7 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     let e = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 3);
     let mut d = b.w.net.edge_data(e).unwrap();
     d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+    // T-6583: Narrowing changes the retained offset.
     assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
     let s = anchor(&mut b, e, 2000.0, 0, PlatformsAt((0..3).map(|k| PlatformAt::On { piece: e, key: k, along: crate::track::net::Where::Mid(2000.0), face: 0 }).collect()));
     assert_eq!(b.w.net.node_platforms(s).count(), 3);
@@ -921,6 +925,7 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     {
         let mut d = b.w.net.edge_data(e).unwrap();
         d.tracks = d.tracks.without(&[2], b.w.net.right_hand);
+        // T-6583: Narrowing changes the retained offset.
         assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
     }
     assert_eq!(b.w.net.node_platforms(s).count(), 2, "anchor keeps both surviving platforms");
@@ -955,6 +960,7 @@ fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
         let mut d = a.w.net.edge_data(e).unwrap();
         let kept_key = d.tracks.recs()[0].key;
         d.tracks = d.tracks.keep_one(kept_key, 3).unwrap();
+        // T-6583: Narrowing changes the retained offset.
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
     assert_eq!(a.w.net.node_tracks(s), 1);
@@ -994,6 +1000,7 @@ fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
             let mut d = b.w.net.edge_data(eb).unwrap();
             let kept_key = d.tracks.recs()[1 - del_slot as usize].key;
             d.tracks = d.tracks.keep_one(kept_key, 3).unwrap();
+            // T-6583: Narrowing changes the retained offset.
             assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "slot {del_slot}: {}", b.issues());
         }
         assert_eq!(b.w.net.node_platforms(sb).count(), 1, "slot {del_slot}: 1-track anchor keeps 1 platform");
@@ -1164,7 +1171,7 @@ fn t4039_flip_double_checks_lines_on_joined_single() {
             {
                 let mut dn = a.w.net.edge_data(s_nw).unwrap();
                 dn.tracks.set_way(0);
-                assert_eq!(a.run(Op::Edge { id: s_nw, data: Some(dn) }), 0, "{}", a.issues());
+                assert_eq!(a.run(lay_piece(&a.w.net, s_nw, dn)), 0, "{}", a.issues());
             }
             assert_eq!(a.w.net.oneway_of(s_nw), 0);
             assert_eq!(a.w.net.edge_way(s_nw), init_s_way);

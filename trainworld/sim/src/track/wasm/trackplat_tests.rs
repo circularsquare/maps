@@ -1,6 +1,7 @@
 //! T-4035 (track rework stage e): platforms name their tracks, so a station stands on a piece with two tracks one way,
 //! and a track with no platform runs past it; at an anchor (a station off the track) and at a station node alike.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::capacity::ResKind;
@@ -34,6 +35,7 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
         for p in [piece(a, ns[0], ns[1]), piece(a, ns[3], ns[4])] {
             let mut d = a.w.net.edge_data(p).unwrap();
             d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: WAY_AB | WAY_BA, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }]);
+            // T-6583: The fan fixture replaces approach and station records.
             assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
         }
         for n in [ns[0], ns[4]] {
@@ -42,6 +44,7 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
         for p in ps {
             let mut d = a.w.net.edge_data(p).unwrap();
             d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+            // T-6583: The fan fixture replaces approach and station records.
             assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
         }
     });
@@ -89,7 +92,7 @@ fn build(a: &mut TrackApi) {
     let ops: Vec<Op> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]).map(|e| {
         let mut d = a.w.net.edge_data(e).unwrap();
         d.built = true;
-        Op::Edge { id: e, data: Some(d) }
+        lay_piece(&a.w.net, e, d)
     }).chain((0..a.w.net.node_count() as u32).filter_map(|n| {
         let d = a.w.net.station_data(n).filter(|d| !d.built)?;
         Some(Op::Station { node: n, data: Some(StationData { built: true, ..d }) })

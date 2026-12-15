@@ -1,3 +1,4 @@
+use crate::track::wasm::test_util::lay_piece;
 use crate::track::tracks::Tracks;
 use crate::track::lv::Lv;
 use super::super::capacity::ResKind;
@@ -18,7 +19,7 @@ pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
     let n: Vec<u32> = (0..7).map(|k| node(&mut w, k as f64 * 30_000.0, 0.0, 0)).collect();
     for k in 0..6 {
         let id = w.net.alloc_edge();
-        w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: crate::track::params::TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: crate::track::params::TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     }
     for &x in &n {
         station(&mut w, x, 400);
@@ -65,7 +66,7 @@ pub(crate) fn passing_off(w: &TrackWorld, x: u32) -> Vec<Op> {
         let (first, last) = (recs[0].key, recs[recs.len() - 1].key);
         recs.retain(|r| r.key != first && r.key != last);
         d.tracks = Tracks::from_recs(recs);
-        ops.push(Op::Edge { id: e, data: Some(d) });
+        ops.push(lay_piece(net, e, d));
     }
     let mut sd = net.station_data(x).unwrap();
     sd.at.truncate(2);
@@ -364,7 +365,7 @@ fn passing_tracks_refused_on_joint_loop_station() {
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 8000.0, 0.0, 0)];
     for k in 0..2 {
         let id = w.net.alloc_edge();
-        w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(1), pis: vec![], built: true, off: false, thru: vec![], kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(1), pis: vec![], built: true, off: false, thru: vec![], kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     }
     for &x in &n {
         station(&mut w, x, 200);
@@ -393,7 +394,7 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
         let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
         for k in 0..4 {
             let id = w.net.alloc_edge();
-            w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+            w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         }
         for &x in &n {
             station(&mut w, x, 200);
@@ -504,9 +505,9 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 2000.0, 0.0, 0)).collect();
     let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None };
     let e0 = w.net.alloc_edge();
-    w.apply(Op::Edge { id: e0, data: Some(EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(lay_piece(&w.net, e0, EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let e1 = w.net.alloc_edge();
-    w.apply(Op::Edge { id: e1, data: Some(EdgeData { a: n[1], b: n[2], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_AB)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(lay_piece(&w.net, e1, EdgeData { a: n[1], b: n[2], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_AB)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let at = PlatformsAt([0, 2, 1].into_iter().map(|key| PlatformAt::On { piece: e0, key, along: Where::End(1), face: 0 }).collect());
     w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
     assert!(w.net.passing_quote(n[1]).is_nan(), "quote refused on uneven joint layouts");
@@ -532,7 +533,7 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None };
         let e = w.net.alloc_edge();
         let tracks = Tracks::from_recs(vec![rec(0, ways[0], Some(3)), rec(1, ways[1], Some(2)), rec(2, ways[2], Some(1)), rec(3, ways[3], Some(0))]);
-        w.apply(Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, e, EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         for (i, &n) in [n0, n1].iter().enumerate() {
             let end_at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e, key, along: Where::End(i as u8), face: 0 }).collect());
             w.apply(Op::Station { node: n, data: Some(StationData { platform: 200, name: format!("E{i}"), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: end_at, id: None }) }).unwrap();
@@ -617,7 +618,7 @@ fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
             e0 = e;
         }
         let tracks = Tracks::from_recs(vec![rec(0, WAY_AB, Some(3)), rec(1, WAY_AB, Some(2)), rec(2, WAY_BA, Some(1)), rec(3, WAY_BA, Some(0))]);
-        w.apply(Op::Edge { id: e, data: Some(EdgeData { a: u, b: v, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, e, EdgeData { a: u, b: v, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     }
     let at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e0, key, along: Where::End(1), face: 0 }).collect());
     w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
@@ -645,7 +646,7 @@ fn t4858_rush_hour_overtakes_pass_at_tight_headways() {
         let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
         for k in 0..4 {
             let id = w.net.alloc_edge();
-            w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+            w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         }
         for &x in &n {
             station(&mut w, x, 200);

@@ -1,6 +1,7 @@
 //! T-3565: stations on one-way single track (a leg of a one-way pair), each served once a round
 //! trip, by the run along its leg, wherever it was clicked in.
 
+use crate::track::wasm::test_util::from_old_save;
 use super::*;
 use super::order_table::with_order;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, ones_at, stand_in_of};
@@ -787,7 +788,7 @@ fn legacy_auto_conns(a: &mut TrackApi) {
             for r in d.tracks.recs_mut() {
                 r.end = [0, 0];
             }
-            ops.push(Op::Edge { id: e, data: Some(d) });
+            ops.push(from_old_save(e, d));
         }
     }
     if !ops.is_empty() {

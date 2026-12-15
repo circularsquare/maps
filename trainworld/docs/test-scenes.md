@@ -6,6 +6,9 @@ its own setup.
 
 ## Rules every scene keeps
 
+- Outside a scene, lay track with the player's tools or `test_util::lay_piece(&net, id, data)`.
+  Reserve `test_util::from_old_save(id, data)` for an older save's shape or a deliberate break a rule check must catch.
+  `checks/gates.mjs` refuses new raw track writes in sim tests.
 - **Laid only with the player's tools**: the route tool at the final track count, the station tool (`add_station_as`
   with a template), lines, construct, upgrades bought as the player buys them. No raw `Op` edits, no retracking a laid
   piece.

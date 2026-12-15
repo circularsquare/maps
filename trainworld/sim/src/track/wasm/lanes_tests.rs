@@ -1,5 +1,6 @@
 //! T-3137: the tracks of a piece and the moves at nodes, now from the compile (T-3444 stage 3a1, `compile.rs`).
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::capacity::junction_crosses;
 use crate::track::compile::{WAY_AB, WAY_BA};
@@ -23,6 +24,7 @@ fn unjoin(a: &mut TrackApi) {
             let d = a.w.net.edge_data(e).unwrap();
             let mut tracks = d.tracks.cleared_at(0).cleared_at(1);
             tracks.recs_mut()[0].off = None;
+            // T-6583: Unjoining clears stored ends and offsets.
             a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) }).unwrap();
         }
     });
@@ -100,7 +102,7 @@ fn t3951_track_ids_stay_put() {
     let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
     let first = a.w.net.piece_tracks(s).next().unwrap();
     let d = a.w.net.edge_data(s).unwrap();
-    a.unchecked(|a| a.w.apply(Op::Edge { id: s, data: Some(EdgeData { tracks: Tracks::new(2), ..d }) }).unwrap());
+    a.unchecked(|a| a.w.apply(lay_piece(&a.w.net, s, EdgeData { tracks: Tracks::new(2), ..d })).unwrap());
     let now: Vec<_> = a.w.net.piece_tracks(s).collect();
     assert_eq!((now.len(), now[0]), (2, first));
     assert!(ids(&a).iter().filter(|x| x.0 != s).all(|x| after.contains(x)));
@@ -1156,7 +1158,7 @@ fn t5722_ramp_on_far_piece_under_platform_refused() {
     assert!(a.w.net.platforms_on(far, 0.0).iter().any(|p| p.node == s.mid), "platforms_on sees Mid on the far piece");
     let mut ed = a.w.net.edge_data(far).unwrap();
     ed.pis.push(Pi::new(1750.0, 0.0, 0.0, Lv::of(1)));
-    let err = a.w.sketch(Op::Edge { id: far, data: Some(ed) }, true).expect_err("ramp under Mid's platform on the far piece must be refused");
+    let err = a.w.sketch(lay_piece(&a.w.net, far, ed), true).expect_err("ramp under Mid's platform on the far piece must be refused");
     assert!(
         err.iter().any(|i| matches!(i, crate::track::net::Issue::PlatformNotLevel { node } if *node == s.mid)),
         "expected PlatformNotLevel on Mid, got: {err:?}"
@@ -1185,7 +1187,7 @@ fn t5722_preexisting_turnout_on_far_piece_allows_nearby_edit() {
     let far = piece_near(&a, 1700.0, 0.0);
     let mut ed = a.w.net.edge_data(far).unwrap();
     ed.limit = 100;
-    let inv = a.w.sketch(Op::Edge { id: far, data: Some(ed) }, true).expect("checked sketch 100 m away must be accepted");
+    let inv = a.w.sketch(lay_piece(&a.w.net, far, ed), true).expect("checked sketch 100 m away must be accepted");
     a.w.unsketch(inv);
     let r = a.add_point(far, 1700.0, 0.0);
     assert_eq!(r, 0, "unrelated edit 100 m away must be accepted: {}", a.issues());
@@ -1452,7 +1454,7 @@ fn t5418_unjoinable_inline_node() {
     let east = edge_at(&a, 3000.0, 0.0);
     let mut d = a.w.net.edge_data(east).unwrap();
     d.limit = 80;
-    assert_eq!(a.run(Op::Edge { id: east, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, east, d)), 0, "{}", a.issues());
     let (west, _) = nearest_piece(&a, 1500.0, 0.0);
     assert!(a.w.net.inline_other(west, 1).is_some() && a.w.net.joint_joinable(west, 1).is_none(), "an inline node that cannot be joined");
     assert_eq!(a.add_station(2, west, 1960.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
@@ -1464,7 +1466,7 @@ fn t5418_unjoinable_inline_node() {
     // R42: a joint between different track kinds under the platform is refused, named as the track type changing
     let mut d = a.w.net.edge_data(east).unwrap();
     d.kind = crate::track::wasm::TrackKind::HighSpeed;
-    assert_ne!(a.run(Op::Edge { id: east, data: Some(d) }), 0);
+    assert_ne!(a.run(lay_piece(&a.w.net, east, d)), 0);
     assert!(a.issue_kinds().contains("PlatformRoom:Kind:"), "{}", a.issue_kinds());
 }
 
@@ -1546,7 +1548,7 @@ fn t5418_platform_across_an_inline_node_pushes_the_piece_past_it() {
     let (west, east) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 3500.0, 0.0));
     let mut d = a.w.net.edge_data(east).unwrap();
     d.limit = 80;
-    assert_eq!(a.run(Op::Edge { id: east, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, east, d)), 0, "{}", a.issues());
     let net = &a.w.net;
     assert!(net.inline_other(west, 1).is_some() && net.joint_joinable(west, 1).is_none(), "an inline node that cannot be joined");
     for slot in 0..2 {

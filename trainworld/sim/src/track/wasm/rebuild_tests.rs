@@ -886,6 +886,7 @@ fn t5009_wider_track_to_double_and_single() {
     for e in [e1, e2] {
         let mut d = b.w.net.edge_data(e).unwrap();
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_BA, WAY_BA, WAY_AB, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+        // T-6583: The rebuild fixture replaces the four track records.
         assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
     }
     let at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e1, key, along: crate::track::net::Where::End(1), face: 0 }).collect());

@@ -2,6 +2,7 @@
 //! them (`net/conns.rs`); converting a node leaves its moves as they were, a pair decides a move, and a level 7 link
 //! becomes ids and a pair on load.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::trackpaths_tests::{api, at_node, chain, ends, free, lay, node_near, piece};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
@@ -24,6 +25,7 @@ fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
 pub(in crate::track::wasm) fn convert(a: &mut TrackApi, n: u32) -> bool {
     let mut next = a.w.net.next_end;
     let Some(cv) = a.w.net.convert_node(n, &mut next) else { return false };
+    // T-6583: Node conversion assigns new end IDs.
     let mut ops: Vec<Op> = cv.edges.into_iter().map(|(e, t)| Op::Edge { id: e, data: Some(EdgeData { tracks: t, ..a.w.net.edge_data(e).unwrap() }) }).collect();
     ops.push(Op::Conns { node: n, conns: cv.conns });
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
@@ -1115,7 +1117,7 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     sd.tracks.set_join(sw, Join::Auto);
     let mut conns: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|&(x, y)| x != sid && y != sid).collect();
     conns.push((sid.min(w0), sid.max(w0)));
-    assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: s, data: Some(sd) }, Op::Conns { node: j, conns }])), 0, "{}", a.issues());
+    assert_eq!(a.run(Op::Batch(vec![lay_piece(&a.w.net, s, sd), Op::Conns { node: j, conns }])), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
     assert_eq!(mates(&a, s, 0, j), vec![w0], "unlinked single beside continuing 4-track piece stays on w0");
     assert_eq!(a.w.net.end_join(s << 1 | sw as u32), Join::Auto, "join stays Auto");
@@ -1137,7 +1139,7 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     // Pin q's slot 3 end as Join::Link -> reversing keeps its pair
     let mut qd = a.w.net.edge_data(q).unwrap();
     qd.tracks.recs_mut()[3].join[1] = Join::Link;
-    assert_eq!(a.run(Op::Edge { id: q, data: Some(qd) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, q, qd)), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
     assert_eq!(mates(&a, s, 0, end), vec![q3], "mutually linked 4-track end keeps its pair");
 }

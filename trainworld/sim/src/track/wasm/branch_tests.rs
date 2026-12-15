@@ -1,3 +1,4 @@
+use crate::track::wasm::test_util::lay_piece;
 use super::draw::PLAT_TURNOUT_CLEAR;
 use super::offset_tests::stored_ends;
 use super::*;
@@ -718,7 +719,7 @@ fn t5232_branch_bare_northern_tracks_beside_staggered_lower_station() {
             r.way = [WAY_BA, WAY_AB, WAY_BA, WAY_AB][i];
             r.set = true;
         }
-        assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "{}", b.issues());
+        assert_eq!(b.run(lay_piece(&b.w.net, eb, d)), 0, "{}", b.issues());
         let start2 = b.save();
         assert_eq!(b.add_route(&ends([2.0, eb as f64, 1450.0, 0.0, 0.0], free(2200.0, 500.0)), &[], 2, false), 0, "{}", b.issues());
         let n2 = b.w.net.edge_a[b.route_pieces[0] as usize];

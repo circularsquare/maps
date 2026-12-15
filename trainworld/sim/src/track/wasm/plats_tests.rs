@@ -2,6 +2,7 @@
 //! sets one yet: they follow their platforms where an edit renames those (pieces joined giving an anchor's tracks other
 //! keys), save by slot and load on the same tracks, and undo with the line.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
@@ -384,7 +385,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
         r.way = 3;
         r.set = true;
     }
-    assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, q, d)), 0, "{}", a.issues());
     station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();
     (a, w, anchors)
@@ -621,6 +622,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
                         if a.w.net.edge_ok(e) {
                             let mut d = a.w.net.edge_data(e).unwrap();
                             d.tracks = crate::track::tracks::Tracks::single(1, Default::default());
+                            // T-6583: The return fixture replaces the tracks with a single.
                             a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
                         }
                     }
@@ -692,6 +694,7 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
         let e = piece(&a, n0, n1);
         let mut d = a.w.net.edge_data(e).unwrap();
         d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+        // T-6583: The stop fixture replaces the four track records.
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         stations.push(anchor_on_every_track(&mut a, e, 600.0));
         stations.push(anchor_on_every_track(&mut a, e, 1400.0));

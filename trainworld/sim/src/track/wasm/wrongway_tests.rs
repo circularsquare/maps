@@ -2,6 +2,7 @@
 //! `THROAT_MAX_M` (450 m) from where it turns back; the router prices the exact seconds that cap adds (`StubW::slow_s`),
 //! replacing both `wrong_s` and the 400 m reuse cap (D6).
 
+use crate::track::wasm::test_util::lay_piece;
 use super::stubturn_tests::{api, continuous, cycle, double, draw_xo, edge_at, node_near, propose, station, wrong_way};
 use super::*;
 use crate::track::net::{path_edge, CycleRuns, Network, TurnCosts};
@@ -96,7 +97,7 @@ fn t5424_two_way_piece_free() {
     for s in 0..2 {
         d.tracks.set_slot_way(s, 3, true);
     }
-    a.w.apply(crate::track::world::Op::Edge { id: mid, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, mid, d)).unwrap();
     let slow = slow_at(&a.w.net, es).expect("a stub turn at E");
     assert!((slow - 10.125).abs() < 1.0, "only the 150 m one-way stretch past 450 m is slow: {slow}");
 }

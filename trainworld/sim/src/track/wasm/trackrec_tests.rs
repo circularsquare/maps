@@ -1,6 +1,7 @@
 //! T-4031 (track rework stage a): a piece's tracks as records, and the one new thing they hold, a track end that
 //! connects to nothing across its node (`Join::Loose`).
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::span_slot;
 use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
@@ -37,7 +38,7 @@ fn loosen(a: &mut TrackApi, e: u32) -> EdgeData {
     let mut d = a.w.net.edge_data(e).unwrap();
     let slot = span_slot(2, true, 0).unwrap() as usize;
     d.tracks.recs_mut()[slot].join[1] = Join::Loose;
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d.clone()) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d.clone())), 0, "{}", a.issues());
     d
 }
 
@@ -121,7 +122,7 @@ fn t4031_a_loose_end_at_a_station_a_line_runs_through() {
     let e = piece_into(&a, nb);
     let mut d = a.w.net.edge_data(e).unwrap();
     d.tracks.recs_mut()[span_slot(2, true, 0).unwrap() as usize].join[1] = Join::Loose;
-    let r = a.run(Op::Edge { id: e, data: Some(d) });
+    let r = a.run(lay_piece(&a.w.net, e, d));
     let broken = a.w.net.line_broken[l as usize];
     eprintln!("loose at a station a line runs through: run {r} ({}), line broken {broken}, path {:?}", a.issues(), a.w.net.line_path(l));
     // the line cannot run east through B on that track: either the edit is refused or the line is left broken,
@@ -135,9 +136,9 @@ fn t4031_what_the_model_cannot_hold_yet_is_refused() {
     let d = a.w.net.edge_data(e).unwrap();
     let mut left = d.clone();
     left.tracks.recs_mut()[0].join[0] = Join::Left;
-    assert_ne!(a.run(Op::Edge { id: e, data: Some(left) }), 0, "left and right are single track's joins");
+    assert_ne!(a.run(lay_piece(&a.w.net, e, left)), 0, "left and right are single track's joins");
     assert_eq!(a.w.net.edge_data(e).unwrap(), d);
     let mut way = d.clone();
     way.tracks.recs_mut()[0].way = 1;
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(way) }), 0, "T-4033: a double's track may have a way of its own");
+    assert_eq!(a.run(lay_piece(&a.w.net, e, way)), 0, "T-4033: a double's track may have a way of its own");
 }

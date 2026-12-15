@@ -438,6 +438,7 @@ fn t5789_platform_continues_matches_r41_and_r42() {
         off: None,
     });
     d.tracks = d.tracks.laid_beside(recs);
+    // T-6583: Laying beside the platform changes retained records.
     assert_eq!(a.run(Op::Edge { id: e1, data: Some(d) }), 0, "{}", a.issues());
     let s_mid = if w1 == 0 { 0.0 } else { a.w.net.edge_len[e1 as usize] };
     let (bx, by, _) = a.w.net.track_pos_at(e1, 2, s_mid);

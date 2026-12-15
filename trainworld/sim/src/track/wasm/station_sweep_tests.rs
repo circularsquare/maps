@@ -7,6 +7,7 @@
 //! draws, click by click. Prints counts per reason; the drawn one also asserts there are no
 //! refusals over plain joints.
 //!   cargo test --manifest-path sim/Cargo.toml --release station_sweep -- --ignored --nocapture
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::wasm::test_util::{live, meets_of};
 use std::collections::BTreeMap;
@@ -222,7 +223,7 @@ fn kinked(y: f64) -> (TrackApi, [u32; 2]) {
     }
     let e = [a.new_edge_id(), a.new_edge_id()];
     for k in 0..2 {
-        let op = Op::Edge { id: e[k], data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) };
+        let op = lay_piece(&a.w.net, e[k], EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() });
         let r = a.w.apply(op);
         assert!(r.is_ok(), "y {y}: {:?}", r.err());
     }

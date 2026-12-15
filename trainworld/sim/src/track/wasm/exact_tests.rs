@@ -1,6 +1,7 @@
 //! T-3980 (stage 11a of notes/T-3444-design/04-stops.md): exact stops. A line switched to exact changes no run, path or
 //! figure; it keeps the order it has; it lists its stop points in running order; the save carries it.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
@@ -70,7 +71,7 @@ fn detour() -> (TrackApi, [u32; 4]) {
         let mut d = w.net.edge_data(e).unwrap();
         d.tracks.set_slot_way(0, 3, rh);
         d.tracks.set_slot_way(1, 3, rh);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        w.apply(lay_piece(&w.net, e, d)).unwrap();
     }
     let mut t = api();
     t.set_cash(1e9);
@@ -476,7 +477,7 @@ fn diamond() -> (TrackApi, [u32; 6]) {
         let mut d = w.net.edge_data(e).unwrap();
         d.tracks.set_slot_way(0, 3, rh);
         d.tracks.set_slot_way(1, 3, rh);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        w.apply(lay_piece(&w.net, e, d)).unwrap();
     }
     let mut t = api();
     t.set_cash(1e9);
@@ -1151,11 +1152,11 @@ fn t5249_remove_platform_with_stopping_lines() {
         let mut djm = w.net.edge_data(ejm).unwrap();
         djm.tracks.set_slot_way(0, 2, rh);
         djm.tracks.set_slot_way(1, 3, rh);
-        w.apply(Op::Edge { id: ejm, data: Some(djm) }).unwrap();
+        w.apply(lay_piece(&w.net, ejm, djm)).unwrap();
         let mut dmc = w.net.edge_data(emc).unwrap();
         dmc.tracks.set_slot_way(0, 1, rh);
         dmc.tracks.set_slot_way(1, 1, rh);
-        w.apply(Op::Edge { id: emc, data: Some(dmc) }).unwrap();
+        w.apply(lay_piece(&w.net, emc, dmc)).unwrap();
         let mut t = api();
         t.set_cash(1e9);
         t.w = w;

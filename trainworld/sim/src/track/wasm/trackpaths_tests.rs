@@ -129,6 +129,7 @@ fn t4033_relaid_tracks_keep_their_lines() {
     let l = line(&mut a, &[w, e]);
     let mut d = a.w.net.edge_data(xm).unwrap();
     d.tracks = Tracks::new(1);
+    // T-6583: The relay fixture replaces the tracks with a single.
     a.unchecked(|a| assert_eq!(a.run(Op::Edge { id: xm, data: Some(d) }), 0, "{}", a.issues()));
     assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
     assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.entry_track(p).is_some()), "every entry names a valid track");

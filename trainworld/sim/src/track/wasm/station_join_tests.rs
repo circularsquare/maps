@@ -463,6 +463,7 @@ fn t5066_delete_blueprint_track_keeps_built_face0_platform_across_reload() {
         let mut d = a.w.net.edge_data(e).unwrap();
         let keep_key = d.tracks.recs()[1].key;
         d.tracks = d.tracks.keep_one(keep_key, 3).unwrap();
+        // T-6583: Keeping one track materializes its offset.
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
     assert!(!a.w.net.has_blueprint_platforms(sm), "built track must not inherit deleted track's blueprint face");

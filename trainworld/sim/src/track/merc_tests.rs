@@ -2,6 +2,7 @@
 //! the same track near New York in the conic and in Mercator, London and New York in one save,
 //! TWT6, converting a conic save, and the refusals at the plane's edges.
 
+use crate::track::wasm::test_util::lay_piece;
 use crate::track::tracks::Tracks;
 use crate::track::lv::Lv;
 use super::frame::{great_circle, merc_k, FrameKind, MERC_MAX_LAT, WORLD_W};
@@ -34,7 +35,7 @@ fn edge_ll(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64, f64)], level: i
         })
         .collect();
     let id = w.net.alloc_edge();
-    w.apply(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })?;
+    w.apply(lay_piece(&w.net, id, EdgeData { a, b, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }))?;
     Ok(id)
 }
 

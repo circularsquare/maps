@@ -1,5 +1,6 @@
 //! End-to-end tests of the track model through edit operations.
 
+use crate::track::wasm::test_util::lay_piece;
 use crate::track::net::PathEntry;
 use crate::track::lv::Lv;
 use crate::track::tracks::Tracks;
@@ -89,6 +90,7 @@ pub fn single(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8)
 pub fn edge_with(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> Result<u32, Vec<Issue>> {
     let id = w.net.alloc_edge();
     let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
+    // T-6583: The legacy merge fixture requires exactly its supplied eases.
     w.apply(Op::Edge { id, data: Some(EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })?;
     Ok(id)
 }
@@ -237,9 +239,8 @@ fn unused_blueprint_extension_preserves_running_service_but_planned_lines_previe
         let capacity = w.svc.cap.canonical();
         let trips = w.svc.trips(&w.net, 28800.0, 32400.0);
         let blueprint = w.net.alloc_edge();
-        w.apply(Op::Edge { id: blueprint, data: Some(EdgeData {
-            a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default()
-        }) }).unwrap();
+        w.apply(lay_piece(&w.net, blueprint, EdgeData {
+            a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let check = |w: &TrackWorld| {
             let after = &w.svc.lines[l as usize];
             assert!(after.running);
@@ -301,7 +302,7 @@ fn a_partly_built_line_waits_for_construct_and_runs_once_whole() {
     let cd = crate::track::net::path_edge(w.net.line_path(l)[2]);
     let mut e = w.net.edge_data(cd).unwrap();
     e.built = true;
-    w.apply(Op::Edge { id: cd, data: Some(e) }).unwrap();
+    w.apply(lay_piece(&w.net, cd, e)).unwrap();
     let ls = &w.svc.lines[l as usize];
     assert!(ls.running);
     assert_eq!(ls.stops, vec![a, b, c, d]);
@@ -334,14 +335,14 @@ fn a_built_arc_of_a_planned_loop_waits_for_construct() {
     let close = crate::track::net::path_edge(w.net.line_path(l)[w.net.line_path(l).len() - 1]);
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = false;
-    w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
+    w.apply(lay_piece(&w.net, close, arc)).unwrap();
     assert!(!w.net.line_constructed(l));
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && !ls.running);
     // once the closing arc is built the whole loop runs, one way again
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = true;
-    w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
+    w.apply(lay_piece(&w.net, close, arc)).unwrap();
     assert!(w.net.line_runs_once(l));
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running && ls.one_way && ls.kind == LoopKind::Circle);
@@ -368,10 +369,10 @@ fn a_partly_built_one_way_line_waits_for_construct() {
     edge(&mut w, d, a, &[], 0).unwrap();
     edge(&mut w, a, j, &[], 0).unwrap();
     let jb = w.net.alloc_edge();
-    w.apply(Op::Edge { id: jb, data: Some(EdgeData { a: j, b, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(lay_piece(&w.net, jb, EdgeData { a: j, b, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let bj = w.net.alloc_edge();
     let bj_pis = [(7500.0, 0.0), (7500.0, 1500.0), (5000.0, 1500.0), (3400.0, 0.0)].into_iter().map(|(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
-    w.apply(Op::Edge { id: bj, data: Some(EdgeData { a: b, b: j, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: bj_pis, built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(lay_piece(&w.net, bj, EdgeData { a: b, b: j, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: bj_pis, built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     for n in [d, a, b] {
         station(&mut w, n, 200);
     }
@@ -384,7 +385,7 @@ fn a_partly_built_one_way_line_waits_for_construct() {
     assert!(!w.svc.lines[l2 as usize].running);
     let mut e = w.net.edge_data(bj).unwrap();
     e.built = true;
-    w.apply(Op::Edge { id: bj, data: Some(e) }).unwrap();
+    w.apply(lay_piece(&w.net, bj, e)).unwrap();
     assert!(w.svc.lines[l as usize].running && w.svc.lines[l2 as usize].running);
 }
 
@@ -542,24 +543,21 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
         Pi::new(3518.69, 270.138, 0.0, Lv::of(0)),
         Pi::new(3900.0, 400.0, 199.92, Lv::of(0)),
     ];
-    w.apply(Op::Edge {
-        id: e1,
-        data: Some(EdgeData {
-            a,
-            b,
-            tracks: Tracks::new(2),
-            pis,
-            built: true,
-            off: false,
-            thru: vec![],
-            kind: TrackKind::Regular,
-            sep: false,
-            day: 0,
-            limit: 0,
-            ramp: 0,
-            bundle: Default::default(),
-        }),
-    })
+    w.apply(lay_piece(&w.net, e1, EdgeData {
+        a,
+        b,
+        tracks: Tracks::new(2),
+        pis,
+        built: true,
+        off: false,
+        thru: vec![],
+        kind: TrackKind::Regular,
+        sep: false,
+        day: 0,
+        limit: 0,
+        ramp: 0,
+        bundle: Default::default(),
+    }))
     .unwrap();
     let fit_before = w.net.fit(&w.net.edge_vertices(e1));
     assert!(fit_before.clamped.contains(&2), "set corner must start narrowed: {:?}", fit_before.clamped);
@@ -627,24 +625,21 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         Pi::new(300.0, 0.0, 500.0, Lv::of(0)),
         Pi::new(897.446, 252.596, 800.0, Lv::of(0)),
     ];
-    w.apply(Op::Edge {
-        id: e1,
-        data: Some(EdgeData {
-            a,
-            b,
-            tracks: Tracks::new(4),
-            pis,
-            built: true,
-            off: false,
-            thru: vec![],
-            kind: TrackKind::Regular,
-            sep: false,
-            day: 0,
-            limit: 0,
-            ramp: 0,
-            bundle: Default::default(),
-        }),
-    })
+    w.apply(lay_piece(&w.net, e1, EdgeData {
+        a,
+        b,
+        tracks: Tracks::new(4),
+        pis,
+        built: true,
+        off: false,
+        thru: vec![],
+        kind: TrackKind::Regular,
+        sep: false,
+        day: 0,
+        limit: 0,
+        ramp: 0,
+        bundle: Default::default(),
+    }))
     .unwrap();
     let fit_before = w.net.fit(&w.net.edge_vertices(e1));
     assert!(fit_before.clamped.contains(&2), "corner 2 must start narrowed by fit_capped: {:?}", fit_before.clamped);
@@ -708,7 +703,7 @@ fn bad_edits_are_refused_and_change_nothing() {
     let before = w.net.edge_data(e1).unwrap();
     let mut d = before.clone();
     d.pis[0].radius = 20.0;
-    let err = w.apply(Op::Edge { id: e1, data: Some(d) }).unwrap_err();
+    let err = w.apply(lay_piece(&w.net, e1, d)).unwrap_err();
     assert!(err.contains(&Issue::Geom { edge: e1, issue: GeomIssue::RadiusTooSmall(1) }), "{err:?}");
     assert_eq!(w.net.edge_data(e1).unwrap(), before);
     // A second edge leaving B at an angle is a kink, not a switch.
@@ -742,11 +737,11 @@ fn crossings_flat_separated_or_invalid() {
     // Moved down a level (ramps on long legs): separated.
     let mut ed = w.net.edge_data(e).unwrap();
     ed.pis = vec![Pi::new(2000.0, -1000.0, 0.0, Lv::of(-1)), Pi::new(2000.0, 1000.0, 0.0, Lv::of(-1))];
-    w.apply(Op::Edge { id: e, data: Some(ed.clone()) }).unwrap();
+    w.apply(lay_piece(&w.net, e, ed.clone())).unwrap();
     assert!(w.net.crossings.is_empty());
     // A ramp over the other track (from 0 at c to -1 at d, centred on y = 0): refused.
     ed.pis = vec![];
-    let ops = vec![Op::Edge { id: e, data: Some(ed) }, Op::Node { id: d, data: Some(NodeData { x: 2000.0, y: 2000.0, level: Lv::of(-1), flying: false }) }];
+    let ops = vec![lay_piece(&w.net, e, ed), Op::Node { id: d, data: Some(NodeData { x: 2000.0, y: 2000.0, level: Lv::of(-1), flying: false }) }];
     let err = w.apply(Op::Batch(ops)).unwrap_err();
     assert!(err.iter().any(|i| matches!(i, Issue::Crossing { .. })), "{err:?}");
 }
@@ -762,7 +757,7 @@ fn two_separated_edges_make_no_crossing_and_the_flag_is_saved() {
     for e in [e1, e2] {
         let mut ed = w.net.edge_data(e).unwrap();
         ed.sep = true;
-        w.apply(Op::Edge { id: e, data: Some(ed) }).unwrap();
+        w.apply(lay_piece(&w.net, e, ed)).unwrap();
         // one flagged edge still crosses the other flat
         assert_eq!(w.net.crossings.len(), usize::from(e == e1));
     }
@@ -888,7 +883,7 @@ fn blueprint_quote_accounts_for_partial_junctions_and_flyovers() {
     let e = w.net.node_ports[j as usize].ends()[2] >> 1;
     let mut data = w.net.edge_data(e).unwrap();
     data.built = false;
-    w.apply(Op::Edge { id: e, data: Some(data) }).unwrap();
+    w.apply(lay_piece(&w.net, e, data)).unwrap();
     let rows = w.net.blueprint_cost_items();
     assert!(rows.chunks_exact(7).any(|r| r[0] == 2.0));
     assert!(rows.chunks_exact(7).any(|r| r[0] == 3.0));
@@ -2373,7 +2368,7 @@ fn hsr_world(hsr: [bool; 2], fast: bool) -> (TrackWorld, u32) {
     let c = node(&mut w, 80000.0, 0.0, 0);
     for (k, (p, q)) in [(a, b), (b, c)].into_iter().enumerate() {
         let id = w.net.alloc_edge();
-        w.apply(Op::Edge { id, data: Some(EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: p, b: q, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::from_hsr(hsr[k]), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     }
     station(&mut w, a, 200);
     station(&mut w, c, 200);
@@ -2449,7 +2444,7 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     let id = w.net.alloc_edge();
     // one bend of 3,000 m radius in the middle: sqrt(1.1 x 3000) = 57.4 m/s, 207 km/h
     let pis = vec![Pi::new(40000.0, 0.0, 3000.0, Lv::of(0))];
-    w.apply(Op::Edge { id, data: Some(EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(lay_piece(&w.net, id, EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     station(&mut w, a, 200);
     station(&mut w, c, 200);
     let l = line(&mut w, &[a, c], [4.0, 2.0, 1.0]);

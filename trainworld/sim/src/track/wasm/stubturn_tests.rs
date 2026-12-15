@@ -1,6 +1,7 @@
 //! T-5415 Stage 1 (`T-5415a`): Option B stub turns (`stubturn.rs`) on one-way double track: built from drawn
 //! crossovers, run by the route search and the line check, read by the path readers and capacity.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
 pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
@@ -234,7 +235,7 @@ fn t5415_stub_two_way_in_part() {
     for s in 0..2 {
         d.tracks.set_slot_way(s, 3, true);
     }
-    a.w.apply(crate::track::world::Op::Edge { id: mid, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, mid, d)).unwrap();
     let net = &a.w.net;
     let ways: Vec<_> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] >= 2).map(|e| (net.node_x[net.edge_a[e as usize] as usize], net.slot_ways(e))).collect();
     assert!(ways.iter().any(|w| w.1 == [3, 3]) && ways.iter().filter(|w| w.0 > 2500.0).any(|w| w.1 != [3, 3]), "only the middle piece two-way: {ways:?}");

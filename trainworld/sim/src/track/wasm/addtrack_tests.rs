@@ -3,10 +3,37 @@
 //! loaded and undone exactly; priced by the per-track rule; and connected by hand (raw joins: no tool joins a track of
 //! a 3+ track piece yet) without moving a line.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, path_edge, path_key, PlatformAt};
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, mid_of, node_near};
+
+#[test]
+fn t6583_laid_ends_are_what_a_piece_gains() {
+    let single = test_util::scenes::straight(1, 3000.0, &[]).a;
+    let mut double = test_util::scenes::straight(2, 3000.0, &[]).a;
+    let net = &double.w.net;
+    let e = test_util::edge_at(&double, 1500.0);
+    let mut d = net.edge_data(e).unwrap();
+    let new = net.edge_count() as u32;
+    assert_eq!(LaidEnds::gained(net, new, &d), LaidEnds::of(&[new]));
+    let p = test_util::scenes::piece_near(&single, 1500.0, 0.0);
+    let mut wider = single.w.net.edge_data(p).unwrap();
+    wider.tracks = Tracks::new(2);
+    assert_eq!(LaidEnds::gained(&single.w.net, p, &wider), LaidEnds::of(&[p]));
+
+    d.tracks.set_slot_way(0, WAY_AB | WAY_BA, net.right_hand);
+    assert!(LaidEnds::gained(net, e, &d).is_empty());
+    d.tracks = Tracks::new(3);
+    assert_eq!(LaidEnds::gained(net, e, &d), LaidEnds::tracks(e, &[2]));
+    let mut curve = net.edge_data(e).unwrap();
+    curve.pis.push(Pi::new(1500.0, 100.0, 0.0, Lv::of(0)));
+    double.w.apply(lay_piece(net, e, curve)).unwrap();
+    let mut raised = double.w.net.edge_data(e).unwrap();
+    raised.pis[0].level = Lv::of(1);
+    assert_eq!(LaidEnds::gained(&double.w.net, e, &raised), LaidEnds::of(&[e]));
+}
 
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;
@@ -161,7 +188,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
             for r in d.tracks.recs_mut() {
                 r.join = [Join::Auto; 2];
             }
-            ops.push(Op::Edge { id: p, data: Some(d) });
+            ops.push(lay_piece(&a.w.net, p, d));
         }
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_path(l), &path[..], "connecting moves nothing");
@@ -197,6 +224,7 @@ fn t4024_side_and_refusals() {
                 r.join = [Join::Loose; 2];
             }
         }
+        // T-6583: The refusal fixture replaces the bundle with sixteen tracks.
         Op::Edge { id: p, data: Some(d) }
     });
     a.unchecked(|a| assert_eq!(a.run(Op::Batch(ops.to_vec())), 0, "{}", a.issues()));

@@ -1,6 +1,7 @@
 //! T-4727 (notes/T-4727.md): a single drawn off one track of a double runs on that track's line, its centre line moved
 //! off it by the track's offset (`TrackRec::off`), so a branch drawn straight along the track is straight.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near};
@@ -837,6 +838,7 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         for (r, off) in d.tracks.recs_mut().iter_mut().zip([1200i16, 800, -200, -600]) {
             r.off = Some(off);
         }
+        // T-6583: The preview sets explicit offsets.
         assert!(a.w.sketch(Op::Edge { id: e1, data: Some(d) }, false).is_ok());
     }
     let len1 = a.w.net.edge_len[e1 as usize];
@@ -1081,6 +1083,7 @@ fn t5343_taper_placed_track_spacing_to_existing_rails() {
             for (r, off) in d.tracks.recs_mut().iter_mut().zip([800i16, -200]) {
                 r.off = Some(off);
             }
+            // T-6583: The preview sets explicit offsets.
             assert!(a.w.sketch(Op::Edge { id: stn, data: Some(d) }, false).is_ok());
         }
         let len_s = a.w.net.edge_len[stn as usize];
@@ -1125,6 +1128,7 @@ fn t5343_taper_placed_track_spacing_to_existing_rails() {
             for (r, off) in d.tracks.recs_mut().iter_mut().zip([800i16, -200]) {
                 r.off = Some(off);
             }
+            // T-6583: The preview sets explicit offsets.
             assert!(a.w.sketch(Op::Edge { id: stn, data: Some(d) }, false).is_ok());
         }
         let spread_a = a.w.net.slot_offs_at(stn, 0.0);
@@ -2178,7 +2182,7 @@ fn t5427_reverse(a: &mut TrackApi, e: u32) {
     std::mem::swap(&mut d.a, &mut d.b);
     d.tracks = d.tracks.reversed();
     d.tracks.set_eases(eases);
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
 }
 
 /// T-5427 property: a split is undone by a join. On every `t5418_scene` (tapered double, eased single, held single,
@@ -2286,6 +2290,7 @@ fn t5427_overfull_joint_is_not_joinable() {
                 TrackEase { win: [q(x), q(x + 30.0)], ..TrackEase::from_m(key, [0.001 * (1 + i + k * per) as f64, 0.0], [x + 10.0, 0.0], [10.0, 0.0], Shape::Smooth) }
             });
             d.tracks.set_eases(eases.collect());
+            // T-6583: The fixture replaces stored eases.
             assert_eq!(a.run(Op::Edge { id: h, data: Some(d) }), 0, "{}", a.issues());
         }
         let fits = 2 * per <= MAX_RECS;
@@ -2324,6 +2329,7 @@ fn t5474_set_records_are_stored_as_given() {
         TrackEase::from_m(d.tracks.recs()[0].key, [0.0, d0 / 2.0], [0.0, len], [0.0, 40.0], Shape::Smooth)
     };
     d.tracks.set_eases(vec![half]);
+    // T-6583: The fixture replaces stored eases.
     a.w.apply(Op::Edge { id: sgl, data: Some(d) }).unwrap();
     let net = &a.w.net;
     let len = net.edge_len[sgl as usize];

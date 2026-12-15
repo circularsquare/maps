@@ -1,5 +1,6 @@
 //! T-2871: each constructed element's build day, across edits, undo, save and load.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::bus::{BusRoute, K_CORNER};
 use crate::track::net::DAY_UNKNOWN;
@@ -17,7 +18,7 @@ fn piece(a: u32, b: u32, built: bool) -> EdgeData {
 
 fn built_edge(a: &mut TrackApi, from: u32, to: u32) -> u32 {
     let id = a.w.net.alloc_edge();
-    a.w.apply(Op::Edge { id, data: Some(piece(from, to, true)) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, piece(from, to, true))).unwrap();
     id
 }
 
@@ -49,11 +50,11 @@ fn blueprint_is_dated_the_day_it_is_built_not_the_day_it_was_drawn() {
     a.set_game_day(3);
     let (p, q) = (joint(&mut a, 0.0), joint(&mut a, 1000.0));
     let id = a.w.net.alloc_edge();
-    a.w.apply(Op::Edge { id, data: Some(piece(p, q, false)) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, piece(p, q, false))).unwrap();
     assert_eq!(a.w.net.edge_day[id as usize], 0);
     assert_eq!(a.edge_built_days()[id as usize], -2, "not constructed yet");
     a.set_game_day(7);
-    a.w.apply(Op::Edge { id, data: Some(EdgeData { built: true, ..a.w.net.edge_data(id).unwrap() }) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, EdgeData { built: true, ..a.w.net.edge_data(id).unwrap() })).unwrap();
     assert_eq!(a.edge_built_days()[id as usize], 7);
 }
 
@@ -64,7 +65,7 @@ fn a_redrawn_or_upgraded_edge_keeps_its_day() {
     let mut d = a.w.net.edge_data(e).unwrap();
     d.limit = 80;
     d.day = 0; // a fresh description of track that already exists
-    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
     assert_eq!(a.edge_built_days()[e as usize], 5);
 }
 
@@ -94,9 +95,9 @@ fn undo_of_a_construct_clears_the_day_and_redo_restores_it() {
     a.set_game_day(3);
     let (p, q) = (joint(&mut a, 0.0), joint(&mut a, 1000.0));
     let id = a.w.net.alloc_edge();
-    a.w.apply(Op::Edge { id, data: Some(piece(p, q, false)) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, piece(p, q, false))).unwrap();
     a.set_game_day(7);
-    a.w.apply(Op::Edge { id, data: Some(piece(p, q, true)) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, piece(p, q, true))).unwrap();
     assert_eq!(a.edge_built_days()[id as usize], 7);
     a.w.undo().unwrap().unwrap();
     assert_eq!(a.edge_built_days()[id as usize], -2, "a blueprint again");
@@ -165,7 +166,7 @@ fn an_older_save_reads_as_built_before_recording() {
     let far = joint(&mut a, 3000.0);
     // (on from Q, the station end: `e`'s own end is now a turnback's joint)
     let q = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n) && a.w.net.node_x[n as usize] > 1000.0).unwrap();
-    a.w.apply(Op::Edge { id, data: Some(piece(q, far, false)) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, id, piece(q, far, false))).unwrap();
     // stamped nothing: every built element unknown, as a save from before this build
     for n in 0..a.w.net.node_count() as u32 {
         if let Some(s) = a.w.net.station_mut(n) {

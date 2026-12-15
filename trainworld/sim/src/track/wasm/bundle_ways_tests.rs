@@ -2,6 +2,7 @@
 //! the track it carries on from; else the running side's default); after laying only a player act changes it; body
 //! levels 11-13 run `store_old_votes` once on load so old saves run as they did.
 
+use crate::track::wasm::test_util::from_old_save;
 use super::connect_tests::{connect, new_key, scene, Scene};
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
@@ -59,6 +60,7 @@ fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
         t.recs_mut()[s].join = [Join::Loose; 2];
     }
     d.tracks = t;
+    // T-6583: The quad fixture replaces retained records.
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     (a, ns, q)
 }
@@ -320,7 +322,7 @@ fn t6080_a_level12_save_runs_as_it_did() {
         sw.tracks.recs_mut()[0].join[west_end_n0] = Join::Auto;
         sw.tracks.recs_mut()[0].end[west_end_n0] = 0;
         sw.tracks.recs_mut()[0].way = 1;
-        assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: s_west, data: Some(sw) }, Op::Conns { node: n0, conns: vec![] }])), 0, "{}", a.issues());
+        assert_eq!(a.run(Op::Batch(vec![from_old_save(s_west, sw), Op::Conns { node: n0, conns: vec![] }])), 0, "{}", a.issues());
 
         // Single at n1 (Link-joined with non-zero end id to slot 0 of d, which runs rev0).
         assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
@@ -350,8 +352,8 @@ fn t6080_a_level12_save_runs_as_it_did() {
         se.tracks.recs_mut()[0].join[east_end_n1] = Join::Link;
         assert_eq!(
             a.run(Op::Batch(vec![
-                Op::Edge { id: d, data: Some(dd) },
-                Op::Edge { id: s_east, data: Some(se) },
+                from_old_save(d, dd),
+                from_old_save(s_east, se),
                 Op::Conns { node: n1, conns: vec![(id_d0.min(id_se), id_d0.max(id_se))] },
             ])),
             0,

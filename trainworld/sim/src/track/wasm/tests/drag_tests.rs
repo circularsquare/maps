@@ -1,3 +1,4 @@
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 
 /// T-092: a click leaves the track drawn before it alone. The clicks so far with the cursor on
@@ -279,7 +280,7 @@ fn t079_track_keeps_its_shape_until_reshaped() {
     // as T-079 stored it: fitted PIs with set radii, and the point clicked
     let fitted = vec![Pi::new(1200.0, 380.0, 1500.0, Lv::of(0)), Pi::new(2800.0, 380.0, 1500.0, Lv::of(0))];
     let clicks = vec![Pi::new(2000.0, 300.0, 0.0, Lv::of(0))];
-    let op = Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks: Tracks::new(2), pis: fitted.clone(), built: false, off: false, thru: clicks.clone(), kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) };
+    let op = lay_piece(&a.w.net, e, EdgeData { a: n0, b: n1, tracks: Tracks::new(2), pis: fitted.clone(), built: false, off: false, thru: clicks.clone(), kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() });
     assert!(a.w.apply(op).is_ok());
     let bytes = a.save();
     assert_eq!(crate::track::save::twt7_frame(&bytes), Some(crate::track::frame::FrameKind::Equirect));

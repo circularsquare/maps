@@ -17,7 +17,7 @@ use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::drawn::Lead;
 use super::geom;
 use super::lateral::{fits, min_ramp_len, old_ramp, ramp_lens, Shape, TrackEase};
-use super::net::{EndsState, Join, Network};
+use super::net::{EdgeData, EndsState, Join, Network};
 use super::params::TRACK_PITCH_M;
 
 /// Placement precision, m: rails this close meet.
@@ -52,6 +52,24 @@ pub struct LaidEnds {
 }
 
 impl LaidEnds {
+    /// A new alignment or a widened single lays the whole piece. Otherwise only new keys are laid.
+    pub(crate) fn gained(net: &Network, piece: u32, data: &EdgeData) -> Self {
+        let i = piece as usize;
+        if !net.edge_ok(piece) || (net.edge_tracks[i] == 1 && data.tracks.n() >= 2)
+            || net.edge_a[i] != data.a || net.edge_b[i] != data.b
+            || net.pis.get(net.edge_pis[i]) != data.pis || net.edge_thru[i] != data.thru
+        {
+            return Self::of(&[piece]);
+        }
+        let keys: Vec<_> = data.tracks.recs().iter().map(|r| r.key)
+            .filter(|&k| net.edge_recs[i].slot_of(k).is_none()).collect();
+        Self::tracks(piece, &keys)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.ends.is_empty() && self.tracks.is_empty() && self.joints.is_empty() && self.runs.is_empty()
+    }
+
     /// Every end of `pieces`.
     pub fn of(pieces: &[u32]) -> Self {
         Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), tracks: vec![], joints: vec![], runs: vec![] }

@@ -1,5 +1,6 @@
 //! T-5420: a line's crossovers (`turns.rs`) paid for on finalizing, and laid loading a save from before them.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, edge_at, free, scenes};
 
@@ -242,7 +243,7 @@ fn t6604_turn_past_stored_single_branch() {
     let mut d = a.w.net.edge_data(id).unwrap();
     let end = usize::from(d.b == fork);
     d.tracks.recs_mut()[0].join[end] = Join::Auto;
-    assert_eq!(a.run(Op::Edge { id, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, id, d)), 0, "{}", a.issues());
     let branch = id << 1 | end as u32;
     assert_eq!(a.w.net.end_join(branch), Join::Auto);
     assert_eq!(a.w.net.linked_ends(branch, 0).len(), 1);

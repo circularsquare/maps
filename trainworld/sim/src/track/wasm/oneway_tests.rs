@@ -1,5 +1,6 @@
 //! T-3094: one-way single track.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::net::LoopKind;
@@ -23,7 +24,7 @@ fn of_triangle((w, n, e): (crate::track::world::TrackWorld, [u32; 3], [u32; 3]))
 fn force_way(a: &mut TrackApi, e: u32, w: u8) {
     let mut d = a.w.net.edge_data(e).unwrap();
     d.tracks.set_way(w);
-    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
 }
 
 fn runs(a: &TrackApi, l: u32) -> [Vec<crate::track::net::PathEntry>; 2] {
@@ -116,7 +117,7 @@ fn a_broken_line_never_refuses_the_switch() {
     for (x, w) in [(e[0], 2u8), (e[2], 1)] {
         let mut d = a.w.net.edge_data(x).unwrap();
         d.tracks.set_way(w);
-        a.w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
+        a.w.apply(lay_piece(&a.w.net, x, d)).unwrap();
     }
     assert!(a.w.net.line_broken[l as usize], "A - B has no way out of A");
     // a switch on another piece is not refused for it; it takes the whole ring one way (T-3957), which mends it
@@ -290,7 +291,7 @@ fn a_line_does_not_run_while_its_way_back_is_blueprint() {
     assert!(a.w.svc.lines[l as usize].running);
     let mut d = a.w.net.edge_data(e[1]).unwrap();
     d.built = false;
-    a.w.apply(Op::Edge { id: e[1], data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, e[1], d)).unwrap();
     assert!(a.w.net.back_only_edges(l).contains(&e[1]));
     assert!(!a.w.net.line_constructed(l), "its way back is blueprint");
     assert!(!a.w.svc.lines[l as usize].running);

@@ -232,7 +232,7 @@ impl TrackApi {
         }
         let ring = nodes.first() == nodes.last();
         let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
-        let mut items: Vec<(u32, EdgeData, usize, u8, [bool; 2])> = Vec::with_capacity(run.len());
+        let mut items: Vec<(u32, EdgeData, usize, [bool; 2])> = Vec::with_capacity(run.len());
         for &(e, rev) in run {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
@@ -269,34 +269,31 @@ impl TrackApi {
                 (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] >= 2)
             };
             let clear = [clear_end(0), clear_end(1)];
-            let (widened, new_slot, new_key, _, strip) = self.widen_piece(e, d, left_side, join, &all, hold, clear)?;
-            items.push((e, widened, new_slot, new_key, strip));
+            let (widened, new_slot, _, _, strip) = self.widen_piece(e, d, left_side, join, &all, hold, clear)?;
+            items.push((e, widened, new_slot, strip));
         }
         // T-6554: a piece too short for the spacing ramp keeps the 10 m spacing so the next piece carries the ramp.
-        if n >= 2 && items.iter().any(|x| x.4[0] || x.4[1]) {
-            let was: Vec<[bool; 2]> = items.iter().map(|x| x.4).collect();
+        if n >= 2 && items.iter().any(|x| x.3[0] || x.3[1]) {
+            let was: Vec<[bool; 2]> = items.iter().map(|x| x.3).collect();
             let now: Vec<[bool; 2]> = {
-                let mut refs: Vec<(u32, &mut EdgeData, [bool; 2])> = items.iter_mut().map(|x| (x.0, &mut x.1, x.4)).collect();
+                let mut refs: Vec<(u32, &mut EdgeData, [bool; 2])> = items.iter_mut().map(|x| (x.0, &mut x.1, x.3)).collect();
                 net.carry_platform_strip(&mut refs);
                 refs.into_iter().map(|r| r.2).collect()
             };
             for (x, r) in items.iter_mut().zip(now) {
-                x.4 = r;
+                x.3 = r;
             }
-            for ((e, d, slot, _, now), prev) in items.iter().zip(was) {
+            for ((e, d, slot, now), prev) in items.iter().zip(was) {
                 if *now != prev {
                     self.tight_for(*e, net.edge_recs[*e as usize].outer_off_m(), d.tracks.slot_off_m(*slot), kind_min_radius(d.kind))?;
                 }
             }
         }
         let mut ops = vec![];
-        for (e, widened, _, new_key, _) in items {
-            if n >= 2 {
-                ops.push(Op::Edge { id: e, data: Some(widened) });
-                ops.push(Op::Laid(LaidEnds::tracks(e, &[new_key])));
-            } else {
-                ops.extend(Op::lay(e, widened));
-            }
+        for (e, widened, _, _) in items {
+            let laid = LaidEnds::gained(net, e, &widened);
+            ops.push(Op::Edge { id: e, data: Some(widened) });
+            ops.push(Op::Laid(laid));
         }
         Ok(ops)
     }
@@ -508,6 +505,7 @@ impl TrackApi {
             widened.tracks.set_eases(eases);
         }
 
+        let laid = LaidEnds::gained(&self.w.net, p, &widened);
         let mut ops: Vec<Op> = vec![Op::Edge { id: p, data: Some(widened) }];
         let mut ids = self.w.net.next_end;
         let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
@@ -540,7 +538,7 @@ impl TrackApi {
                 rec.set = new_set;
             }
         }
-        ops.push(Op::Laid(if n >= 2 { LaidEnds::tracks(p, &[new_key]) } else { LaidEnds::of(&[p]) }));
+        ops.push(Op::Laid(laid));
 
         let mut verts = vertices_of(&self.w.net, &d, &[]);
         if cand.rev {

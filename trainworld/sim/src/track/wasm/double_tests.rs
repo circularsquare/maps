@@ -1,5 +1,6 @@
 //! T-3296: rebuilding single track as double track; T-3321: double track as single.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::wasm::test_util::{api_bare as api, ends, free, live, node_near};
@@ -133,7 +134,7 @@ fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     let stub = edge_at(&a, 8500.0, 0.0);
     let mut d = a.w.net.edge_data(stub).unwrap();
     d.tracks.set_way(1);
-    a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, stub, d)).unwrap();
     let q = a.rebuild_quote(&[stub], &[], 99.0, 0, 2);
     assert!(q[0] > 0.0 && (q[1], q[3]) == (1.0, 0.0), "{q:?} {}", a.issue_kinds());
     assert_eq!(a.rebuild_pieces(&[stub], &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
@@ -158,7 +159,7 @@ fn a_loose_end_goes_double_one_way_or_not() {
     let stub = edge_at(&a, 4500.0, 600.0);
     let mut d = a.w.net.edge_data(stub).unwrap();
     d.tracks.set_way(1);
-    a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, stub, d)).unwrap();
     assert_eq!(a.set_edges_tracks(&edges, 2), 0, "{}", a.issue_kinds());
     assert_eq!((a.last_skipped(), tracks_of(&a, &edges)), (0, vec![2, 2]));
     assert_eq!(a.set_edges_tracks(&edges, 2), 1, "nothing left to change");
@@ -246,7 +247,7 @@ fn a_piece_with_a_planned_track_keeps_its_count_and_says_why() {
     let mut recs = d.tracks.recs().to_vec();
     recs[1].planned = true;
     d.tracks = crate::track::net::Tracks::from_recs(recs);
-    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
     assert_eq!(a.rebuild_pieces(&[e], &[], 99.0, 0, 1), 1);
     assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "AddTrack:Planned".to_string()));
     let q = a.rebuild_quote(&[e], &[], 99.0, 0, 3);

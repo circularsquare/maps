@@ -1,6 +1,7 @@
 //! T-3961 (track rework stage 4b): old station nodes joined into anchors on load. A station at a node joining two
 //! pieces, merged, gives the stops, paths in parts, run figures and capacity of the same station made as an anchor.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::super::super::legacy::{line_pins, station_merge_within, Unmerged, MERGE_TOL_M};
 use crate::track::lv::Lv;
 use super::super::super::net::{path_edge, PlatformAt, RoutedBack, Where};
@@ -179,7 +180,7 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
         // down to a bored tunnel and back up before the station
         let pis = vec![Pi::new(1000.0, 0.0, 0.0, Lv::of(if ramped { -2 } else { 0 })), Pi::new(2000.0, 0.0, 0.0, Lv::of(0))];
         let id = w.net.alloc_edge();
-        w.apply(Op::Edge { id, data: Some(EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(lay_piece(&w.net, id, EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         edge(&mut w, m, p1, &[], 0).unwrap();
         for n in [p0, m, p1] {
             station(&mut w, n, 200);
@@ -224,7 +225,7 @@ fn t3961_own_ways_stay_a_node() {
         d.tracks.set_slot_way(0, ways[1], rh);
         d.tracks.set_slot_way(1, ways[0], rh);
         assert!(d.tracks.own_ways());
-        Op::Edge { id: q, data: Some(d) }
+        lay_piece(&split.net, q, d)
     }).collect();
     split.apply(Op::Batch(ops)).unwrap();
     assert_eq!(station_merge_within(&split.net, m, MERGE_TOL_M, &line_pins(&split.net)).map(|_| ()), Err(Unmerged::Ways));

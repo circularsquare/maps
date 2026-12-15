@@ -1,5 +1,6 @@
 //! T-3974: crossovers drawn as single track.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::wasm::test_util::{api_bare as api, free};
@@ -174,7 +175,7 @@ fn drawn_crossover_carries_a_line_across() {
     for r in d.tracks.recs_mut() {
         r.way = 2;
     }
-    assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.run(lay_piece(&a.w.net, mid, d)), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, west) in [(300.0, true), (3700.0, false)] {
         let e = half_at(&a, if west { n1 } else { n2 }, west);

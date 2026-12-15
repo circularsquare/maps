@@ -1,6 +1,7 @@
 //! T-4929: rail waypoints. A waypoint moves a line's route onto its track with its stops as they were, a stop put in its
 //! hop keeps it, the save carries it, the track's removal drops it, and on a pair the run the other way takes it.
 
+use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{path_edge, path_key};
 use crate::track::tests::{edge, node, station, world};
@@ -212,13 +213,10 @@ fn has_repeat_seg(path: &[crate::track::net::PathEntry]) -> bool {
 fn single_edge(w: &mut crate::track::world::TrackWorld, a: u32, b: u32, pts: &[(f64, f64)]) -> u32 {
     let id = w.net.alloc_edge();
     let pis = pts.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
-    w.apply(Op::Edge {
-        id,
-        data: Some(EdgeData {
-            a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false, thru: vec![],
-            kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
-        }),
-    })
+    w.apply(lay_piece(&w.net, id, EdgeData {
+        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false, thru: vec![],
+        kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
+    }))
     .unwrap();
     id
 }
@@ -253,7 +251,7 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
         let mut d = t.w.net.edge_data(e).unwrap();
         let w_end = (d.b == n) as usize;
         d.tracks.set_join(w_end, crate::track::tracks::Join::Link);
-        ops.push(Op::Edge { id: e, data: Some(d) });
+        ops.push(lay_piece(&t.w.net, e, d));
     }
     assert_eq!(t.run(Op::Batch(ops)), 0, "{}", t.issues());
     let l = t.new_line_id();
@@ -961,7 +959,7 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     for (e, end, join) in [(d1, 0, crate::track::tracks::Join::Right), (d3, 1, crate::track::tracks::Join::Left)] {
         let mut d = w.net.edge_data(e).unwrap();
         d.tracks.recs_mut()[0].join[end] = join;
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        w.apply(lay_piece(&w.net, e, d)).unwrap();
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
@@ -1031,7 +1029,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
         if let Some((k, join)) = end {
             d.tracks.recs_mut()[0].join[k] = join;
         }
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        w.apply(lay_piece(&w.net, e, d)).unwrap();
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     let arc = single_edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)]);
