@@ -78,6 +78,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-15 01:05 (orchestrator 0), T-5059's 5 judgment calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask a-2026-12-15-3), her words: "zone pieces: i dont particularly care about these places. we should do them on next rebuild of these regions." T-5059's ask tag comes off; fold each call into that region's next rebuild.
 - 12-12 10:10 (orchestrator 9), her answer on players' place requests: "yeah we can add these as build queue, none that high prio": Scranton and Wilkes-Barre (report 1797019689), Palau and Micronesia (1797045625), Sakhalin north of Poronaysk has no trips (1796725019), Chicago's real network in sandbox (1796695391).
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold (evidence: artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real networks differ from the real ones (reports 1796716289, 1796717491; the Shanghai player offers an improved version); Macau's land sits mostly in Zhuhai's zone (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350, 1581288029849395261; OSM has it right).
 

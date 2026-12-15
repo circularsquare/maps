@@ -335,12 +335,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Worker deployed 11-29 on /trainsworld/s/* only and the old routes deleted; the game page no longer runs the Worker. Left: the next game publish, after which Copy link gives /s/ links.
   - Goal: A pasted share link shows its picture in Discord, and the game page no longer runs the Worker.
   - Other: notes/T-3738.md
-- T-3729 [P2] {L:steam} {after:a-2026-12-15-2} Steam store page
+- T-3729 [P4] {L:steam} Steam store page
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
   - Goal: A live Coming soon page, then the downloadable build at least 2 weeks later.
   - Other: research/steam-page.md
-- T-3988 [P3] {L:steam} {after:T-3729} Downloadable build on itch.io, $5 suggested
-  - Context: You, 11-21: the standalone downloadable game with "a suggested donation of 5 dollars (but you can set it to 0)"; itch as the store ("$0 or donate", $5 suggested), and the anita.garden page linking to it. Steam stays free; no in-game donation link in the Steam build unless Valve's rules allow it.
+- T-3988 [P3] {L:steam} {after:v0.6} Downloadable build on itch.io, $5 suggested
+  - Context: Her 12-15: Steam is unresponsive; itch.io after the 0.6 modes. You, 11-21: the standalone downloadable game with "a suggested donation of 5 dollars (but you can set it to 0)"; itch as the store ("$0 or donate", $5 suggested), and the anita.garden page linking to it. Steam stays free; no in-game donation link in the Steam build unless Valve's rules allow it.
   - Goal: An itch.io page with the downloadable build at $0 or donate ($5 suggested), linked from anita.garden.
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
 - T-3853 [P3] {L:steam} Offline version with chosen cities
@@ -1035,9 +1035,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6600 [P2] {L:checks} No task waits on a phrase that never ends (taking, 2026-12-15, agent t6600)
-  - Context: tasks.py treats an {after:phrase} tag as blocked for good, so 91 open tasks look like they wait on her (T-3077, T-4044, T-3247, T-4918, T-3764 and more). Found in the 12-14 narrowed-goals sweep.
-  - Goal: Every open task's wait names a task id, release or her answer; tasks.py refuses phrase tags; old ones rewritten
 - T-6605 [P1] {L:checks} {goal:T3} Load changes keep every held save's line routes
   - Context: Her 12-15 00:10 yes. T-6551's old-save conversion sent 56 lines on held saves other ways (up to 6x longer) and nothing caught it before landing; tests checked lines run, not their routes. Runs only for landings that touch save loading (save level, conversions, load repair); about 5 min on 4 cores. Scripts to build from: artifacts/trainworld/scratch/t6604/, hotfix0503/s1.mjs. About 60 min.
   - Goal: A landing that changes how saves load is refused unless every held save loads with each line on its old route and length, fake links aside
@@ -1128,7 +1125,7 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Approved PH/PE/TR/Outline/Split holds lifted and t5056-ca-edit dropped. Left: run queued builds and settle BD/RU holds after Anita answers.
   - Goal: Both pages built as drawn on zonediff (plus Salug and Godod in Ipil); answers in artifacts/trainworld/review/zone-answers-ph-ca-pe.md
   - Other: notes/T-5056.md
-- T-5059 [P2] {L:region-redraws} {after:a-2026-12-15-3} Zones in pieces the planner missed
+- T-5059 [P2] {L:region-redraws} Zones in pieces the planner missed
   - Context: Audited 40 at-least-10k land pieces in notes/T-5059.md and prepared BLR, EGY, IDN-ktt, RUS-pls, COL specs. Left: dry-run/apply the 5 specs, resolve 9 state.pkl unit lookups (VNM/IDN/BGD/UKR), and confirm 5 judgment calls.
   - Goal: The held jobs run and the tree lands; the other zones with a piece apart get plan edits, biggest first (34 hold 10,000 people or more).
   - Other: notes/T-5059.md

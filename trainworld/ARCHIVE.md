@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6600 [P2] {L:checks} No task waits on a phrase that never ends (2026-12-15): tasks.py and the board resolve waits from asks, releases and the rebuild queue; phrase tags refused; 99 old phrase waits rewritten on master (6034b0940). Close check (Neon): done.
 - T-4332 [P3] {L:community} Leaderboards for continents, regions and every country (2026-12-15): Server side committed (shonei-server b8be819) and live since the 12-14 deploy (0e5d106, her yes a-2026-12-14-68); app side landed earlier.
 - T-6551 [P1] {L:track-simplify} {goal:T2,T3,T7} Joints store which track joins which (2026-12-14): joins stored when laid, save level 94 settles old saves with all 1,871 held-save lines running; Berlin steps 37 -> 0 faulty; full suite 2,029 pass. Rest: T-6573, T-6590, T-6603, T-6604. Close check skipped: her 12-14 23:40: 'i dont care about the old save loading longer. lets please just deploy' (its only finding was World Sandbox day-73 loading 112 s vs 65 s).
 - T-6602 [P1] {L:checks} Goals close only with her yes; checks quote her words (2026-12-14): goals.py, asks.py answer --yes, tasks.py --serves and check listing, close_check goal lines and further-away refusal, brief goal lines; 56 tests. Close check (Neon): done.
