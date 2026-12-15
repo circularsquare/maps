@@ -4,6 +4,10 @@ Call (orchestrator 13, 12-15, from her 13:48 call and goals Track 4 and 9): T-65
 track at an incompatible joint (track count, kind or ways); it stops before the joint, as before a branch or crossover. Where
 this plan says such a joint "is still refused", read "stops there"; the build follows T-6579 as landed. The label (old L3) is
 dropped: her 12-13 answer needs end stations marked, which the count already does.
+Goal Track 8 (orchestrator 13, 12-15): T-6579 lands passing tracks with two reactions, so two rule rows: a branch, crossover or
+track-count/kind change stops one side; another platform, a slope or a post-joint obstruction shortens both sides or refuses. When
+add_tracks_on takes over, judge whether one reaction (stop that side) can cover every obstacle, so the two rows become one; say so
+in the report with what a player would see differ.
 
 Written 12-15 against master 0458c96fa, on top of T-6579 (tree t6579, merge base 69d1ab497, not landed; read from its
 diff). Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
