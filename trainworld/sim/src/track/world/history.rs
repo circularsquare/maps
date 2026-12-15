@@ -300,7 +300,7 @@ impl TrackWorld {
         } else {
             self.net.total_and_built_cost()
         };
-        let refund = self.held_refund(&held, mp_before.as_ref());
+        let refund = self.held_refund(&held, mp_before.as_ref(), der.refresh_delta);
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let value = inspect(self);
         let _ = self.apply_and_derive_trial(inv);
@@ -934,8 +934,9 @@ impl TrackWorld {
         groups
     }
 
-    fn held_refund(&self, held: &[Vec<(u32, f64)>], mp_before: Option<&MovePlanBefore>) -> f64 {
-        held.iter()
+    fn held_refund(&self, held: &[Vec<(u32, f64)>], mp_before: Option<&MovePlanBefore>, refresh_delta: f64) -> f64 {
+        let neighbours = if held.is_empty() { 0.0 } else { (-refresh_delta).max(0.0) };
+        neighbours + held.iter()
             .map(|group| {
                 let (laid, after) = group
                     .iter()
@@ -943,7 +944,7 @@ impl TrackWorld {
                     .fold((0.0, 0.0), |(l, a), &(n, b)| (l + b, a + self.net.spread_split(n).1));
                 (laid - after).max(0.0)
             })
-            .sum()
+            .sum::<f64>()
     }
 
     /// T-4864: when `op` applies items from `net.move_plan` (Construct or its quote), capture the pre-edit built
@@ -1107,6 +1108,7 @@ impl TrackWorld {
         self.impact = if checked { rows } else { vec![] };
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.apply_check");
+        let refresh_delta = der.refresh_delta;
         let dirty = self.services_after(&t, der, &ahead);
         #[cfg(test)]
         self.test_lines_clean(&dirty);
@@ -1114,7 +1116,7 @@ impl TrackWorld {
         let mut t_step = crate::track::scans::start();
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
-        let refund = self.held_refund(&held, mp_before.as_ref());
+        let refund = self.held_refund(&held, mp_before.as_ref(), refresh_delta);
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let rise = built_after - built_before + refund + mp_add;
         let charge = construction_charge(rise);

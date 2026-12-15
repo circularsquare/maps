@@ -441,6 +441,7 @@ fn platform_pieces(data: &Option<StationData>) -> impl Iterator<Item = u32> + '_
 
 struct ProbedStation {
     node: u32,
+    members: Vec<u32>,
     edit: StationEdit,
     owner: Option<u32>,
     plats: Vec<(u32, u8, f64, f64)>,
@@ -492,9 +493,21 @@ impl EditProbe {
         let (splits, joins) = split_parts(op);
         let stations = stations.into_iter().filter_map(|(node, new)| {
             let edit = StationEdit::before(net, node, new.as_ref(), &splits, &joins)?;
-            let owner = edit.needs_old_spread().then(|| net.stored_spread_group(node).0);
+            let (owner, mut members) = if edit.needs_old_spread() {
+                let (owner, members) = net.stored_spread_group(node);
+                (Some(owner), members)
+            } else {
+                (None, vec![])
+            };
+            if let Some(id) = net.station_of(node) {
+                members.extend_from_slice(net.station_nodes(id));
+            } else {
+                members.push(node);
+            }
+            members.sort_unstable();
+            members.dedup();
             let plats = owner.map(|_| net.platform_spans(node, false)).unwrap_or_default();
-            Some(ProbedStation { node, edit, owner, plats })
+            Some(ProbedStation { node, edit, owner, members, plats })
         }).collect();
         let mut points = vec![];
         let mut pushes = BTreeMap::new();
@@ -561,8 +574,12 @@ impl EditProbe {
             if station.edit.own_station_edit(net, &self.splits).0 {
                 own.extend(station.owner);
                 was.extend_from_slice(&station.plats);
+                for &m in &station.members {
+                    if net.station_of(m).is_some() {
+                        own.insert(net.stored_spread_group(m).0);
+                    }
+                }
                 if net.station_of(station.node).is_some() {
-                    own.insert(net.stored_spread_group(station.node).0);
                     now.extend(net.platform_spans(station.node, false));
                 }
             }

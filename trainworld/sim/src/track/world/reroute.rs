@@ -693,6 +693,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     recut.sort_unstable();
     recut.dedup();
     der.recut_only = recut;
+    der.refresh_delta += der2.refresh_delta;
     der.built_crossings |= der2.built_crossings;
     for (v, w) in [
         (&mut t.built_edges, t2.built_edges), (&mut t.built_nodes, t2.built_nodes), (&mut t.built_lines, t2.built_lines),

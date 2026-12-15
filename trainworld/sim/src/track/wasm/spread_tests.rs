@@ -6376,6 +6376,176 @@ fn t6554_delete_track_at_station_keeps_old_rails_and_pushes() {
     assert_ne!(a.w.net.stored_spread(st), before.as_slice(), "removing platforms on staying tracks must recompute spread");
 }
 
+fn middle_gap(template: u8) -> (TrackApi, u32, u32) {
+    let mut a = api();
+    let e = route(&mut a, 6);
+    assert_eq!(place(&mut a, e, 2000.0, template, 6, 0.0), 0, "{}", a.issues());
+    let st = station(&a);
+    for _ in 0..2 {
+        assert_eq!(a.delete_station_track(&[e], &[2], &[], st), 0, "{}", a.issues());
+    }
+    (a, e, st)
+}
+
+#[test]
+fn t6578_a_lengthen_keeps_the_gap() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    let (mut a, _, st) = middle_gap(TEMPLATE_ISLAND);
+    let before = a.w.net.stored_spread(st).to_vec();
+    assert_eq!(before.len(), 4);
+    let mut rails = snapshot_rails(&a.w.net, 10.0);
+    let k = a.w.net.k_at(0.0);
+    for (_, _, points) in &mut rails {
+        points.retain(|p| (p[0] - 2000.0).abs() <= 100.0 * k);
+        assert!(!points.is_empty());
+    }
+    assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+    let after = a.w.net.stored_spread(st);
+    assert_eq!(before.len(), after.len());
+    for p in before {
+        let q = after.iter().find(|q| q.key == p.key && q.piece == p.piece).unwrap();
+        assert!((q.d - p.d).abs() <= 0.001, "{p:?} -> {q:?}");
+        for i in 0..2 {
+            assert!((q.l[i] - p.l[i]).abs() <= 0.001, "{p:?} -> {q:?}");
+            assert!((q.s[i] - p.s[i] - [-10.0, 10.0][i]).abs() <= 0.001, "{p:?} -> {q:?}");
+        }
+    }
+    assert_rails_kept("lengthen across a gap", &a.w.net, &rails, 1.0);
+}
+
+#[test]
+fn t6578_a_lengthen_and_back_keeps_the_store() {
+    let (mut a, _, st) = middle_gap(TEMPLATE_ISLAND);
+    let before = a.w.net.stored_spread(st).to_vec();
+    for len in [220, 200] {
+        assert_eq!(a.set_station_props(st, len, "S".into()), 0, "{}", a.issues());
+    }
+    assert_eq!(before, a.w.net.stored_spread(st));
+}
+
+#[test]
+fn t6578_outer_platform_changes_keep_the_gap() {
+    let (mut a, e, st) = middle_gap(TEMPLATE_ISLAND);
+    let keys: Vec<_> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    let shifts = |a: &TrackApi| keys.iter().map(|&k| a.w.net.spread_push_at(e, k, 2000.0, &[])).collect::<Vec<_>>();
+    let before = shifts(&a);
+    // The next track still faces the same strip when the outer platform goes.
+    assert_eq!(a.set_platform_edges(st, edges_of(&a, st)[0].0, 0.0, 0, 0), 0, "{}", a.issues());
+    let removed = shifts(&a);
+    assert_eq!(a.add_station_platform(st, keys[0], 0.0, 0, 1), 0, "{}", a.issues());
+    for (d, want) in shifts(&a).iter().zip(before) {
+        assert!((d - want).abs() <= 0.001, "{removed:?} -> {d}, expected {want}");
+    }
+    let side = shifts(&a);
+    assert_eq!(a.set_platform_edges(st, edges_of(&a, st)[0].0, 0.0, 1, 1), 0, "{}", a.issues());
+    for (d, want) in shifts(&a).iter().zip(side) {
+        assert!((d - want).abs() <= 0.001, "{want} -> {d}");
+    }
+}
+
+#[test]
+fn t6578_a_lost_curve_comes_back() {
+    use crate::track::world::Op;
+    let (mut a, _, st) = middle_gap(TEMPLATE_ISLAND);
+    assert!(a.w.sketch(Op::Spread { node: st, pushes: vec![] }, false).is_ok());
+    assert!(a.w.net.stored_spread(st).is_empty());
+    assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+    let full = a.w.net.compute_station_spread_full(st, false).1.unwrap();
+    assert!(!full.is_empty());
+    assert_eq!(a.w.net.stored_spread(st), full);
+}
+
+#[test]
+fn t6578_side_by_side_delete_takes_off_only_its_push() {
+    use crate::track::world::Op;
+    for (holder, offset, wide) in [(true, false, false), (false, false, false), (true, true, false), (true, false, true)] {
+        let mut a = api();
+        let (p, q) = if wide {
+            let k = a.w.net.k_at(0.0);
+            (route(&mut a, 2), t6557_double(&mut a, 0.0, 4000.0, -12.0 * k))
+        } else {
+            quad(&mut a)
+        };
+        let y = |e: u32| a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
+        let (top, bottom) = if y(p) > y(q) { (p, q) } else { (q, p) };
+        assert_eq!(place_on(&mut a, top, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        assert_eq!(place_on(&mut a, bottom, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        let (owner, member) = (station_on(&a, top), station_on(&a, bottom));
+        assert_eq!(a.w.net.stored_spread_group(member).0, owner);
+        let key = a.w.net.edge_recs[bottom as usize].recs()[1].key;
+        if offset {
+            let mut pushes = a.w.net.stored_spread(owner).to_vec();
+            pushes.iter_mut().find(|p| p.piece == bottom && p.key == key).unwrap().d -= 1.0;
+            assert!(a.w.sketch(Op::Spread { node: owner, pushes }, false).is_ok());
+        }
+        assert_eq!(a.remove_station(if holder { owner } else { member }), 0, "{}", a.issues());
+        let pushes = a.w.net.stored_spread(if holder { member } else { owner });
+        let (piece, d) = if holder { (top, if wide { 2.0 } else { 6.0 }) } else { (bottom, -6.0) };
+        assert_eq!(pushes.iter().filter(|p| p.piece == piece && near(p.d, d)).count(), 2, "{pushes:?}");
+        assert_eq!(pushes.len(), 2 + usize::from(offset), "{pushes:?}");
+        if offset {
+            assert!(pushes.iter().any(|p| p.piece == bottom && p.key == key && near(p.d, -1.0)), "{pushes:?}");
+        }
+    }
+}
+
+#[test]
+fn t6578_partial_station_delete_keeps_the_other_node() {
+    use crate::track::world::Op;
+    let (mut a, e, st) = middle_gap(TEMPLATE_ISLAND);
+    let other = t6557_double(&mut a, 0.0, 4000.0, -250.0);
+    assert_eq!(place_on(&mut a, other, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let stop = station_on(&a, other);
+    let before = a.w.net.stored_spread(st).to_vec();
+    assert!(!before.is_empty());
+    let check_gap = |a: &TrackApi| {
+        for p in before.iter().filter(|p| p.piece == e) {
+            assert!((a.w.net.spread_push_at(e, p.key, 2000.0, &[]) - p.d).abs() <= 0.001, "{p:?}");
+        }
+    };
+    assert_eq!(a.join_station(stop, st), 0, "{}", a.issues());
+    check_gap(&a);
+    assert_eq!(a.run(Op::Station { node: stop, data: None }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_nodes(a.w.net.station_of(st).unwrap()), &[st]);
+    check_gap(&a);
+}
+
+#[test]
+fn t6578_held_quote_after_a_delete() {
+    for neighbour in [false, true] {
+        let (mut a, e, st, other, slot) = if neighbour {
+            let (mut a, e, first, second, _) = seamed_pair();
+            assert_eq!(a.delete_pick(&[e], &[2], &[]), 0, "{}", a.issues());
+            // Add the strip on the right so the left pair still meets the held station.
+            (a, e, first, Some(second), 3)
+        } else {
+            let (a, e, st) = middle_gap(TEMPLATE_SIDE);
+            (a, e, st, None, 0)
+        };
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
+        let hover = a.w.net.edge_add_price(st, e, key);
+        assert!(hover > 0.0);
+        assert_eq!(a.set_platform_edges(st, edges_of(&a, st)[slot].0, 0.0, 1, 1), 0, "{}", a.issues());
+        assert!(a.w.net.station_planned(st));
+        if let Some(other) = other {
+            let (_, pushes, seamed) = a.w.net.planned_spread(other);
+            pushes.expect("walk to held station");
+            assert!(seamed.contains(&st), "{seamed:?}");
+        }
+        let (all, built) = a.w.net.spread_split(st);
+        assert!(near(all - built, hover), "{all} - {built} vs {hover}");
+        let neighbour_before = other.map(|n| a.w.net.spread_split(n).1);
+        let panel: f64 = a.blueprint_cost_items().chunks_exact(7).map(|row| row[6]).sum();
+        let (quote, charge) = paid(&mut a);
+        assert!(near(panel, charge), "Build panel {panel} vs {charge}");
+        let neighbour_after = other.map(|n| a.w.net.spread_split(n).1);
+        assert!(near(hover, quote) && near(quote, charge),
+            "{hover} vs {quote} vs {charge}, station {built} -> {} (planned {all}), neighbour {neighbour_before:?} -> {neighbour_after:?}",
+            a.w.net.spread_split(st).1);
+    }
+}
+
 #[test]
 fn t6554_platform_edit_after_add_or_middle_delete() {
     // 1) After a first-row add at a 4- and 6-track side platform station, lengthening 20 m keeps pushes
@@ -6404,13 +6574,12 @@ fn t6554_platform_edit_after_add_or_middle_delete() {
     }
 
     // 2) After deleting the two middle tracks of 6 (island), lengthening 20 m still pushes both halves across the 12 m gap.
-    let mut a = api();
-    let e = route(&mut a, 6);
-    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
-    let st = station(&a);
-    assert_eq!(a.delete_station_track(&[e], &[2], &[], st), 0, "{}", a.issues());
-    assert_eq!(a.delete_station_track(&[e], &[2], &[], st), 0, "{}", a.issues());
+    let (mut a, e, st) = middle_gap(TEMPLATE_ISLAND);
+    let before = a.w.net.stored_spread(st).to_vec();
     assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+    for p in before {
+        assert!((a.w.net.spread_push_at(e, p.key, 2000.0, &[]) - p.d).abs() <= 0.001, "{p:?}");
+    }
     let recs = a.w.net.edge_recs[e as usize].recs();
     assert_eq!(recs.len(), 4);
     let left_d = a.w.net.spread_push_at(e, recs[0].key, 2000.0, &[]);

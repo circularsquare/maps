@@ -1099,6 +1099,8 @@ pub struct Touch {
 /// What `derive` rebuilt.
 #[derive(Clone, Debug, Default)]
 pub struct Derived {
+    /// A held build cannot refund a decrease in the neighbours' built spread value.
+    pub(crate) refresh_delta: f64,
     pub built_moved: Vec<u32>,
     pub built_crossings: bool,
     pub edges: Vec<u32>,
@@ -1676,7 +1678,7 @@ pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candid
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;
-pub(crate) use spread::{split_parts, Covered, Room, SpreadAsk, StationEdit};
+pub(crate) use spread::{split_parts, Before, Covered, Room, SpreadAsk, StationEdit};
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;

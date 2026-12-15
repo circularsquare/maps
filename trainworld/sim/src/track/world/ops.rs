@@ -181,8 +181,7 @@ impl TrackWorld {
         der: &mut super::net::Derived,
     ) -> Vec<Issue> {
         let mut spread_issues = vec![];
-        let mut was = vec![];
-        let mut old_partners = vec![];
+        let mut was = plan.join_targets;
         let mut planned_validate = vec![];
         for (node, edit, before) in plan.stations {
             let (laid, held) = edit.own_station_edit(&self.net, &plan.splits);
@@ -190,8 +189,7 @@ impl TrackWorld {
                 if !matches!(edit, StationEdit::Remove) {
                     plan.laid_validate.push(node);
                 }
-                if let Some(mut prev) = before {
-                    old_partners.append(&mut prev.partners);
+                if let Some(prev) = before {
                     was.push(prev);
                 }
             }
@@ -207,7 +205,6 @@ impl TrackWorld {
         if plan.laid_validate.is_empty()
             && plan.removed_push_pieces.is_empty()
             && soft.is_empty()
-            && old_partners.is_empty()
             && was.is_empty()
             && planned_validate.is_empty()
             && planned_neighbors.is_empty()
@@ -230,11 +227,11 @@ impl TrackWorld {
         let mut done = std::collections::BTreeSet::new();
         let mut met = vec![];
         let mut spread_ops = vec![];
-        let record_result = |net: &Network, sn, cluster: Vec<u32>, res: Result<Vec<super::net::Push>, Issue>,
+        let record_result = |net: &Network, sn, cluster: &[u32], res: Result<Vec<super::net::Push>, Issue>,
                                  strict, done: &mut std::collections::BTreeSet<u32>, ops: &mut Vec<Op>, spread_issues: &mut Vec<Issue>| {
             match res {
                 Ok(pushes) => {
-                    ops.extend(cluster_spread_ops(net, sn, &cluster, pushes));
+                    ops.extend(cluster_spread_ops(net, sn, cluster, pushes));
                     done.extend(cluster);
                 }
                 Err(i) => {
@@ -256,15 +253,30 @@ impl TrackWorld {
                 done.insert(sn);
                 continue;
             }
-            let (cluster, res, seamed) = if laid.contains(&sn) {
-                net.compute_station_spread(sn, super::net::SpreadAsk { room: super::net::Room::Others(&skip), ..Default::default() })
-            } else {
-                net.compute_station_spread_full(sn, false)
-            };
+            let before = super::net::Before::combined(was.iter()
+                .filter(|w| w.nodes.iter().any(|&n| net.node_ok(n) && net.spread_node(n) == sn))
+                .map(|w| &w.spread));
+            let room = super::net::Room::Others(if laid.contains(&sn) { &skip } else { &[] });
+            let (cluster, res, seamed) = net.compute_station_spread(sn, super::net::SpreadAsk { before: before.as_deref(), room, ..Default::default() });
             met.extend(seamed);
-            record_result(net, sn, cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
+            record_result(net, sn, &cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
         }
 
+        for prev in &was {
+            for &(m, ref covered) in &prev.partners {
+                if !net.node_ok(m) {
+                    continue;
+                }
+                let sm = net.spread_node(m);
+                if done.contains(&sm) || !net.station_faced(sm) {
+                    continue;
+                }
+                let ask = super::net::SpreadAsk { before: Some(&prev.spread), allowed: Some(covered), ..Default::default() };
+                let (cluster, res, seamed) = net.compute_station_spread(sm, ask);
+                met.extend(seamed);
+                record_result(net, sm, &cluster, res, false, &mut done, &mut spread_ops, &mut spread_issues);
+            }
+        }
         let mut pieces = plan.removed_push_pieces;
         let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
             if ops.is_empty() { return; }
@@ -297,30 +309,28 @@ impl TrackWorld {
             let mut old = vec![];
             for prev in &was {
                 old.extend_from_slice(&prev.plats);
-                pushes.extend_from_slice(&prev.pushes);
+                pushes.extend_from_slice(&prev.spread.pushes);
             }
             let neighbours = net.edit_neighbours(&net.spread_all(), &now, &old, &pushes, &Default::default(), &met);
             let mut adj_ops = vec![];
+            let mut refreshed = vec![];
             for (sn, under) in neighbours {
-                if done.contains(&sn) || (!under && old_partners.iter().any(|&(m, _)| m == sn)) {
+                if done.contains(&sn) {
                     continue;
                 }
                 let (cluster, res, _) = net.refresh_stored_spread_s(sn, false);
-                record_result(net, sn, cluster, res, validate && under, &mut done, &mut adj_ops, &mut spread_issues);
+                let count = adj_ops.len();
+                record_result(net, sn, &cluster, res, validate && under, &mut done, &mut adj_ops, &mut spread_issues);
+                if adj_ops.len() != count {
+                    refreshed.extend(cluster.into_iter().filter(|&m| net.station_built(m)));
+                }
             }
             if spread_issues.is_empty() {
-                for (m, covered) in &old_partners {
-                    if !net.node_ok(*m) {
-                        continue;
-                    }
-                    let sm = net.spread_node(*m);
-                    if done.contains(&sm) || !net.station_faced(sm) {
-                        continue;
-                    }
-                    let (cluster, res, _) = net.compute_station_spread(sm, super::net::SpreadAsk { allowed: Some(covered), ..Default::default() });
-                    record_result(net, sm, cluster, res, false, &mut done, &mut adj_ops, &mut spread_issues);
-                }
+                // Only the change during this batch belongs to the neighbours, even in a mixed build.
+                let built = |net: &Network| refreshed.iter().map(|&n| net.store_split(n).1).sum::<f64>();
+                let before = built(net);
                 apply_batch(self, adj_ops);
+                der.refresh_delta += built(&self.net) - before;
             }
         }
         // An end can still hold the old shift after its station and the last push have gone.
@@ -369,7 +379,7 @@ impl TrackWorld {
 
             let mut pv_res: Vec<(u32, Vec<u32>, Vec<u32>, Vec<super::net::Push>)> = vec![];
             for sn in pv_roots {
-                let (cluster, res, seamed) = self.net.compute_station_spread_full(sn, true);
+                let (cluster, res, seamed) = self.net.planned_spread(sn);
                 match res {
                     Ok(pushes) => pv_res.push((sn, cluster, seamed, pushes)),
                     Err(i) => spread_issues.push(i),
@@ -379,7 +389,7 @@ impl TrackWorld {
             if spread_issues.is_empty() {
                 for sn in pn_roots {
                     if self.net.node_ok(sn) && self.net.station_planned(sn) {
-                        let (cluster, res, seamed) = self.net.compute_station_spread_full(sn, true);
+                        let (cluster, res, seamed) = self.net.planned_spread(sn);
                         match res {
                             Ok(pushes) => pn_res.push((sn, cluster, seamed, pushes)),
                             Err(i) => spread_issues.push(i),
@@ -905,13 +915,15 @@ impl TrackWorld {
 struct SpreadBefore {
     owner: u32,
     plats: Vec<(u32, u8, f64, f64)>,
-    pushes: Vec<super::net::Push>,
+    nodes: Vec<u32>,
+    spread: super::net::Before,
     partners: Vec<(u32, super::net::Covered)>,
 }
 
 #[derive(Clone, Default)]
 pub(super) struct SpreadPlan {
     stations: Vec<(u32, StationEdit, Option<SpreadBefore>)>,
+    join_targets: Vec<SpreadBefore>,
     splits: Vec<(u32, Vec<u32>)>,
     laid_validate: Vec<u32>,
     /// Only neighbours with valid held spreads before the edit can newly fail Construct.
@@ -987,7 +999,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 plan.surviving_nodes.extend(net.station_nodes(sid).iter().copied().filter(|&m| m != node));
             }
         }
-        let before = edit.needs_old_spread().then(|| {
+        let capture = |node| {
             let sn = net.spread_node(node);
             let (owner, members) = if net.station_faced(node) { net.stored_spread_group(sn) } else { (sn, vec![]) };
             let mut partners = vec![];
@@ -999,8 +1011,18 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                     }
                 }
             }
-            SpreadBefore { owner, plats: net.platform_spans(sn, false), pushes: net.stored_spread(owner).to_vec(), partners }
-        });
+            let nodes = net.station_nodes(net.station_of(node).unwrap()).to_vec();
+            SpreadBefore { owner, nodes, plats: net.platform_spans(sn, false), spread: net.spread_before(sn, owner), partners }
+        };
+        // A join can leave every platform at the destination untouched, with no Station op for it.
+        if matches!(edit, StationEdit::Reassign) {
+            if let Some(&target) = data.as_ref().and_then(|d| d.id).and_then(|id| net.station_nodes(id).first()) {
+                if !plan.join_targets.iter().any(|w| w.nodes.contains(&target)) {
+                    plan.join_targets.push(capture(target));
+                }
+            }
+        }
+        let before = edit.needs_old_spread().then(|| capture(node));
         plan.stations.push((node, edit, before));
     }
 
@@ -1031,7 +1053,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
             let near: Vec<_> = edited_pos.iter().filter_map(|&(n, exclude, ex, ey)| {
                 (exclude != Some(leader) && super::frame::wrap_dx(lx - ex).hypot(ly - ey) <= reach).then_some(n)
             }).collect();
-            if !near.is_empty() && net.compute_station_spread_full(leader, true).1.is_ok() {
+            if !near.is_empty() && net.planned_spread(leader).1.is_ok() {
                 plan.planned_neighbors.push((leader, near));
             }
         }
