@@ -1180,7 +1180,6 @@
 "trl": ["Kecamatan Trenggalek", "Karangan"],
 "puo": ["Kecamatan Purworejo", "Kutoarjo"],
 "sio": ["Kecamatan Situbondo"],
-"png": ["Parigi", "Banjar", "Banjar Patroman", "BJR", "Banjar Pataruman", "Kota Banjar", "Kecamatan Pengandaran"],
 "mta": ["Kecamatan Magetan"],
 "rem": ["Kecamatan Rembang"],
 "kuo": ["Wates", "Kecamatan Wates", "Kapanewon Wates"],
@@ -4060,5 +4059,6 @@
 "kat": ["Sosnowiec", "Gliwice", "Zabrze", "Bytom", "Ruda Śląska"],
 "spi": ["Split", "Zadar", "Iader", "Kaštela", "Šibenik", "Dubrovnik", "Ragusa", "Solin"],
 "rse": ["Waldkraiburg", "Traunreut", "Mühldorf am Inn", "Mühldorf", "Mühldorf a. Inn"],
-"mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"]
+"mun": ["München", "Freising", "Dachau", "Germering", "Fürstenfeldbruck", "Olching"],
+"png": ["Parigi", "Kecamatan Pengandaran"]
 }
