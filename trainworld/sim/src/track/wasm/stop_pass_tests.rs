@@ -338,14 +338,10 @@ fn t4817_a_line_out_and_on_round_a_one_way_loop_stops_one_way_at_both_ends() {
     }
 }
 
-/// T-4819: W - M drawn east and C - M drawn west, a one-way stop the player set at an anchor on C - M; the pieces joined
-/// across M (`unjoin_near`) put the anchor on a piece running against its old one, and the stop is still served by the
-/// trains heading the way they were; the undo puts the side back.
-#[test]
-fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
+fn anchored_corridor() -> (TrackApi, u32, u32, u32) {
     let mut w = world();
     let (wn, m, c) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 2000.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0));
-    let wm = edge(&mut w, wn, m, &[], 0).unwrap();
+    edge(&mut w, wn, m, &[], 0).unwrap();
     let cm = edge(&mut w, c, m, &[], 0).unwrap();
     station(&mut w, wn, 200);
     station(&mut w, c, 200);
@@ -356,6 +352,36 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     w.apply(Op::Station { node: s, data: Some(st) }).unwrap();
     let mut a = api(w);
     let id = clicked(&mut a, &[wn, s, c]);
+    (a, id, s, m)
+}
+
+#[test]
+fn t6675_owed_stop_fields_follow_each_click() {
+    let (mut a, id, s, _) = anchored_corridor();
+    let fields = |a: &TrackApi| (a.line_stop_ways(id), a.line_stop_runs(id));
+    let both = fields(&a);
+    assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    assert!(a.w.owed_line(id));
+    let run = a.w.owed_run();
+    let one = fields(&a);
+    assert_ne!(one.0, both.0);
+    assert_ne!(one.1, both.1);
+    assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    assert_eq!(a.w.owed_run(), run);
+    assert_eq!(fields(&a), both);
+    a.take_back();
+    assert!(a.w.owed_line(id));
+    assert_eq!(fields(&a), one);
+    a.settle_owed();
+    assert_eq!(fields(&a), one);
+}
+
+/// T-4819: W - M drawn east and C - M drawn west, a one-way stop the player set at an anchor on C - M; the pieces joined
+/// across M (`unjoin_near`) put the anchor on a piece running against its old one, and the stop is still served by the
+/// trains heading the way they were; the undo puts the side back.
+#[test]
+fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
+    let (mut a, id, s, m) = anchored_corridor();
     let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
     assert_eq!(way(&a), None);
     assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());

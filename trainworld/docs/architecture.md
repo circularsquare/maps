@@ -215,8 +215,10 @@ Web first, so it can be shared as a link.
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
   read changed, trips and boarding stay as they were. Track under a running line's end platform counts even in
-  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately. If the follow-up builds a network and the work can move
-  running trains, it posts the network without trips first [T-6462]. The stop list, directions, loop and path reflect
+  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately.
+  When train work can move running trains, only a follow-up with a stop click posts the network without trips first
+  [T-6462, T-6675]. Station and delete clicks show their map patches and wait for train work before the full update.
+  Patches and rows share each owed line's stored stop service for that click. The stop list, directions, loop and path reflect
   the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
   services to be ready (`?patch=check`). The follow-up works them out in five pieces
   (`settle_owed_step`: the trains running noted where they are, the weekdays' services
@@ -284,7 +286,7 @@ Web first, so it can be shared as a link.
   (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
   of `toggle_stop` asked while the pointer is over a station and again behind each click, since the worker answers in
   message order [T-4147, T-4097]) still feeds the hover tag's insert tier and reversal station. The line panel's Delete
-  line still hides the line at the click (`edges: null`). The network follows in pieces, ahead of train work that can
+  line still hides the line at the click (`edges: null`). For a stop click the network follows in pieces, ahead of train work that can
   move running trains. A click arriving between pieces goes ahead and shares the final state and trips [T-4463, T-6462].
   While a stop click is unanswered, the client holds reads other than the line tool's
   (`STOP_READS`) and releases them as soon as it is answered. The clicked marker is drawn

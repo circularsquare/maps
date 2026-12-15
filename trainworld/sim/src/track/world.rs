@@ -10,7 +10,7 @@ use super::net::RoutedBack;
 use super::lv::Lv;
 use super::moves::Move;
 use super::params::*;
-use super::service::{Service, ServiceDirty};
+use super::service::{LineSvc, Service, ServiceDirty};
 
 // the track-level modules the methods name as `super::x`, now one level down
 use super::{
@@ -222,6 +222,7 @@ fn rates_print(r: &Option<LineRates>) -> u64 {
 /// of clicks is worked out as one edit; `later` counts the clicks after the first, `run` is on each one's undo entry.
 struct Owed {
     t: super::net::Touch,
+    stored_stops: Vec<std::sync::OnceLock<Option<Box<LineSvc>>>>,
     der: super::net::Derived,
     first: usize,
     trains: bool,

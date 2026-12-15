@@ -41,8 +41,9 @@ export const HOLD_MS = 5000;
  * count or a name, T-229, T-3803); `name`, a name edit's (the schematic's graph sent again; a full state after all if
  * the drawn pieces are to move to a new anchor); `service`, a train count's (its lead is timed from `at`, when the edit
  * began); `effectiveAt`, the moment it takes effect (T-1071); `trips` sent with it; `early`, taken after the next
- * paint (`ghostFirst`, T-1407); `board`, owed services moved lines whose boarding must catch up before trips */
-interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?: number; trips: boolean; early: boolean; at: number; board?: boolean }
+ * paint (`ghostFirst`, T-1407); `path`, a stop click needs its route before trains catch up because no patch draws it;
+ * `board`, owed services moved lines whose boarding must catch up before trips */
+interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?: number; trips: boolean; path: boolean; early: boolean; at: number; board?: boolean }
 /** T-3803: an edit in a follow-up that still waits for a world holding it (its answer, or the page's split of an early
  * answer's money, which it reads off the next state it takes), and what to do once one went */
 export interface Waiting { shareRows: boolean; owes: () => boolean; worldSent: () => void }
@@ -69,7 +70,7 @@ export function later(ask: StateAsk, after: () => void, fail: () => void, waitin
 function joined(a: FollowUp, b: FollowUp): FollowUp {
   const x = a.ask, y = b.ask;
   return {
-    ask: { net: x.net || y.net, name: x.name || y.name, service: x.service || y.service, effectiveAt: y.effectiveAt ?? x.effectiveAt, trips: x.trips || y.trips, early: y.early, at: Math.min(x.at, y.at), board: x.board || y.board },
+    ask: { net: x.net || y.net, name: x.name || y.name, service: x.service || y.service, effectiveAt: y.effectiveAt ?? x.effectiveAt, trips: x.trips || y.trips, path: x.path || y.path, early: y.early, at: Math.min(x.at, y.at), board: x.board || y.board },
     after: () => { a.after(); b.after(); },
     fail: () => { a.fail(); b.fail(); },
     waiting: [...a.waiting, ...b.waiting],
@@ -92,7 +93,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
     } else f.rows = s;
   }, a.service ? a.at : undefined);
   // The route is ready. Keep the current trips until the new services and boarding agree.
-  if (!light && model.owes_trains()) {
+  if (!light && a.path && model.owes_trains()) {
     yield* state(false);
     worldSent(f);
     yield;

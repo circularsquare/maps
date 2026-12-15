@@ -819,7 +819,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (charge > 0) saves.due = true;
   };
   const waiting: Waiting = { shareRows, owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, early, at: tA }, rest, () => { if (!answered) { answered = true; failAnswer(msg); } }, waiting, early ? EARLY_WAIT_MS : 0,
+  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || shareRows, early, at: tA }, rest, () => { if (!answered) { answered = true; failAnswer(msg); } }, waiting, early ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
@@ -977,7 +977,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.game !== game || !nameOwedStations(cs.api!, msg.ticket, msg.name, game)) return;
     markEdited();
     namePatchSoon();
-    later({ net: false, name: true, service: false, trips: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
+    later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   demandFeed: takeFeed,
   achieve: (msg) => {

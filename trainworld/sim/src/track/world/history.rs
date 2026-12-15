@@ -1,5 +1,16 @@
 use super::*;
 
+impl Owed {
+    fn reset_stops(&mut self) {
+        self.stored_stops.clear();
+        self.stored_stops.resize_with(self.t.lines.len(), Default::default);
+    }
+
+    fn line_index(&self, line: u32) -> Option<usize> {
+        self.t.lines.binary_search(&line).ok()
+    }
+}
+
 fn construction_charge(rise: f64) -> f64 {
     if rise > EditResult::CHARGE_EPSILON { rise } else { 0.0 }
 }
@@ -587,8 +598,9 @@ impl TrackWorld {
                     p.stale = true;
                 }
             }
-            None => self.owed = Some(Owed { t, der, first: self.undo.len() - 1, trains, later: 0, run, part: None }),
+            None => self.owed = Some(Owed { t, der, first: self.undo.len() - 1, trains, later: 0, run, part: None, stored_stops: vec![] }),
         }
+        self.owed.as_mut().unwrap().reset_stops();
         // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
         Ok(Local::Answered(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }))
     }
@@ -605,7 +617,12 @@ impl TrackWorld {
 
     /// T-6460: whether line `l`'s service is owed by an answered edit (`Owed.t.lines` is kept sorted).
     pub fn owed_line(&self, l: u32) -> bool {
-        self.owed.as_ref().is_some_and(|o| o.t.lines.binary_search(&l).is_ok())
+        self.owed.as_ref().and_then(|o| o.line_index(l)).is_some()
+    }
+
+    pub(crate) fn owed_stops(&self, line: u32, build: impl FnOnce() -> Option<LineSvc>) -> Option<&LineSvc> {
+        let o = self.owed.as_ref()?;
+        o.stored_stops[o.line_index(line)?].get_or_init(|| build().map(Box::new)).as_deref()
     }
 
     /// T-6460: take back the newest click of the owed run without running services or buying trains,
@@ -628,6 +645,7 @@ impl TrackWorld {
                 self.owed = None;
             } else {
                 o.later -= 1;
+                o.reset_stops();
             }
         }
         let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };

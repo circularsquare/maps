@@ -1,6 +1,8 @@
 //! Lines (stops, look, cars, loops).
 
 use crate::track::net::PathEntry;
+use crate::track::service::LineSvc;
+use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{RunStop, Runs, stops_at};
 use super::*;
@@ -658,7 +660,7 @@ impl TrackApi {
     /// `[station, runs]` for stops served by fewer than both runs (bit 0 outbound, bit 1 return).
     pub fn line_stop_runs(&self, line: u32) -> Vec<u32> {
         let stored = self.stored_stops(line);
-        stored.as_ref().or_else(|| self.svc_line(line)).map_or_else(Vec::new, |ls| stop_masks(&ls.stops, |s| ls.runs_at(s)))
+        stored.as_deref().or_else(|| self.svc_line(line)).map_or_else(Vec::new, service_stop_masks)
     }
     /// T-4013, T-4333: a line's boarding-only and disembarking-only stops, `[station, packed_kind]` pairs
     /// (`packed_kind = pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`),
@@ -876,11 +878,22 @@ impl TrackApi {
     }
 
     // An edited rail route already owns its stop directions. Bus and ferry directions come from their plans.
-    fn stored_stops(&self, line: u32) -> Option<crate::track::service::LineSvc> {
+    fn stored_stops(&self, line: u32) -> Option<Cow<'_, LineSvc>> {
         let net = &self.w.net;
-        (self.w.owed_line(line) && net.line_ok(line) && !net.is_bus(line) && !net.is_ferry(line)
+        let build = || (net.line_ok(line) && !net.is_bus(line) && !net.is_ferry(line)
             && !self.line_broken(line) && !net.line_path(line).is_empty())
-            .then(|| crate::track::service::LineSvc::stored_rail_stops(net, line))
+            .then(|| LineSvc::stored_rail_stops(net, line));
+        // A trial sketches a different network without changing the owed work.
+        if self.dry.is_some() {
+            return self.w.owed_line(line).then(build).flatten().map(Cow::Owned);
+        }
+        let stored = self.w.owed_stops(line, build);
+        #[cfg(debug_assertions)]
+        if self.w.owed_line(line) {
+            let fields = |ls: &LineSvc| (service_stop_masks(ls), self.service_stop_ways(line, ls));
+            assert_eq!(stored.map(fields), build().as_ref().map(fields));
+        }
+        stored.map(Cow::Borrowed)
     }
 
     /// A line's loop (T-798): 0 none, 1 a circle, 2 a balloon.
@@ -998,9 +1011,13 @@ impl TrackApi {
     /// the map's half dots, the stop list and the hover's chevrons. A bus or ferry loop run one way
     /// answers the same way with the stop's id in place of the node (`route_stop_ways`, T-3142).
     pub fn line_stop_ways(&self, line: u32) -> Vec<f64> {
-        let net = &self.w.net;
         let stored = self.stored_stops(line);
-        let Some(ls) = stored.as_ref().or_else(|| self.svc_geom(line)) else { return vec![] };
+        let Some(ls) = stored.as_deref().or_else(|| self.svc_geom(line)) else { return vec![] };
+        self.service_stop_ways(line, ls)
+    }
+
+    fn service_stop_ways(&self, line: u32, ls: &LineSvc) -> Vec<f64> {
+        let net = &self.w.net;
         if !ls.one_way {
             return if ls.is_bus() { vec![] } else { two_way_stop_ways(net, ls) };
         }
@@ -1535,6 +1552,10 @@ pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> 
         stops.insert(pos, station);
         Some(stops)
     })
+}
+
+fn service_stop_masks(ls: &LineSvc) -> Vec<u32> {
+    stop_masks(&ls.stops, |s| ls.runs_at(s))
 }
 
 fn stop_masks(stops: &[u32], mask: impl Fn(u32) -> u8) -> Vec<u32> {
