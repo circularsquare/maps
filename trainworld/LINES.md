@@ -69,7 +69,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 ## Interface {area:interface}
 
 - translations | Translations | The game in more languages, and place names in the player's language. | done:2026-12-11
-- help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words. | done:2026-11-28
+- help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words.
 - map-look | Map look | How the map looks: day and night, station faces, zones not loaded yet, sounds, small drawing faults.
 - world-map | World map | The zoomed-out world map: start cameras, labels, the real rail layer at far zooms. | done:2026-12-01
 - small-fixes | Small interface fixes | Panel and hover fixes too small for a line of their own.

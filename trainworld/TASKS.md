@@ -537,7 +537,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-6601 [P2] {L:other-modes} The tutorial shows in sandbox starts
+- T-6601 [P2] {L:help-tutorial} The tutorial shows in sandbox starts
   - Context: Her 12-13: 'make sure the 1% tutorial step works in sandbox too'. Her 12-14: 'yeah lets have tutorial show in sandbox starts all its steps. dont need to show it in real network starts.' Today the card never shows in a sandbox. About 30 min.
   - Goal: A new sandbox game shows every tutorial step; a real-network start shows none
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
