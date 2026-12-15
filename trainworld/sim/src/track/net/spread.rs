@@ -1424,7 +1424,7 @@ impl Network {
 
     /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same
     /// level, with `others` applied as existing spreads), never moving closer into or crossing a neighbour along the
-    /// platforms or either S. Crossing tracks on one level are not neighbours (R72): the moved tracks cross them flat,
+    /// platforms or either S. Crossing tracks on one level are not neighbours (R87): the moved tracks cross them flat,
     /// and only a crossing at the platforms refuses (`PlatformCrossing`). When `allowed` is `Some`, unpushed tracks on
     /// pieces outside `allowed` are skipped (so S-only refreshes do not fail against parallel track drawn after the
     /// spread was stored).
@@ -1435,7 +1435,7 @@ impl Network {
             let shift = pushes.iter().chain(others).filter(|q| q.piece == e).map(|q| q.d.abs()).fold(0.0, f64::max);
             self.edge_recs[e as usize].reach_m() + shift
         };
-        // R72: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
+        // R87: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
         let mut flat_cross: Vec<(u32, f64, f64)> = vec![];
         for c in self.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && c.e1 != c.e2) {
             let (p1, p2) = (pushes.iter().any(|p| p.piece == c.e1), pushes.iter().any(|p| p.piece == c.e2));

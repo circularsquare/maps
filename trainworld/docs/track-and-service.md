@@ -371,7 +371,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `world/reroute.rs` `end_ops`, `close_ops`): every track on a piece of 2 or more stores its laid way once in
   `TrackRec::way` (`0` = the count's default) and is either set by the player (`TrackRec::set`: placing arrow, the
   switch, or Reverse; way `0` resets to default and clears `set` and `opened`) or automatic. Clicking an exact stop
-  against an automatic 2+ track's direction opens that direction along its corridor in `TrackRec::opened` without
+  against a 2+ track's direction opens it only along a wholly automatic corridor, in `TrackRec::opened` without
   setting the track; `Tracks::run_ways` ORs `opened` into the laid way, and `close_ops` clears unused opening bits
   after forward edits once no live rail line's path, return path, or pinned exact stop uses them. A single track holds
   no `set` flag or `opened` bits; its stored `way != 0` is its mark, and automatic singles still work their direction
@@ -935,7 +935,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
-  (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
+  (a track crossing the moved track flat is not one: the moved track crosses it, R87; a crossing at the platforms refuses
   with `PlatformCrossing`) along the platforms or either S (including a track laid at any spacing, another track family,
   a piece split inside the platform span, or a track moved
   by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. Only unfaced stations marked on loading an older save offer the legacy redraw (`LLG1` keeps that offer across saves until redraw). Each station's spread is worked out and stored once when platforms are placed or edited by the player (`Station::spread`, saved in `LSS1` alongside `LFC1`; older saves without `LSS1` compute stored spreads once on load; T-5170). Only player station/platform edits may recompute spreads or refuse with `NoRoomToSpread`: adding a track (Add a track, panel widen, passing tracks, R70) copies the nearest old track's stored pushes onto the new track (`Network::pushes_for_tracks`, T-6554), deleting a track through a station drops only that track's pushes and leaves staying tracks and their gap in place, drawing track beside a side platform, branching, or placing crossovers never re-validates or shifts existing stations' spreads, and piece splits (`Op::Split`) and joins (`unjoin_near`) carry stored pushes along. A crossover or other single track linked onto a moved track of a wider piece is drawn on that track, its linked ends following it (`drawn.rs` `linked_end_offs`, E16; T-5796 landed as 7ab2ba658).
@@ -1678,8 +1678,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. The cycle router
   places stations on one-way track in the run that can serve them (`runs.rs` `autofill_in`, `net/cycle.rs` `route_cycle`). The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there).
-  When the station set changes on a normal open line, `commit_line_in` compares the edit with up to three
-  orders from `quickest_runs` (R77). The hop table ranks moves near the edit and then across the line.
+  For stop edits eligible under R77, `commit_line_in` compares the edit with up to three
+  orders from `quickest_runs`. The hop table ranks moves near the edit and then across the line.
   It can miss a shortcut that needs a new crossover. Only a routed improvement greater than 0.001 s wins.
   A refused reorder or one that would stop a running line falls back to the edit's own order.
   Hover previews, station deletion, End the line here and edits that first change the track skip this comparison.
@@ -1731,7 +1731,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, D5 (T-6119): in exact stops mode, `by_track` through stations on multi-track bundles keep automatic tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an opposite-direction button on an automatic track opens that direction along its corridor (`Network::corridor_trace`, `TrackRec::opened`, without setting `TrackRec::set`) atomically in the same undoable edit and closes it once no line uses it (`close_ops`), and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, D5 (T-6119): in exact stops mode, `by_track` through stations on multi-track bundles keep automatic tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an opposite-direction button on a track that is automatic throughout its corridor opens that direction along it (`Network::corridor_trace`, `TrackRec::opened`, without setting `TrackRec::set`) atomically in the same undoable edit and closes it once no line uses it (`close_ops`), and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
@@ -2054,7 +2054,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   into the next run without reversing, it takes the usual dwell and holds the platform as a stopping
   train. Timetable slack still applies. A turn beyond the platform or a nearby turn using the end's
   turnaround still costs that turnaround once (`LineSvc::carries_on`). Route choice prices both ends
-  as turns even when the train carries on (E36). Riders still disembark at each open end.
+  as turns even when the train carries on (R100). Riders still disembark at each open end.
   A two-way loop's lap is a run and its closing stand. Its round trip is twice the longer lap, and its count
   is even, half each way (the stepper moves by 2, headway mode doubles each way's count, an odd
   count from a save or an edit rounds up), so each way's trains keep the headway over their lap.

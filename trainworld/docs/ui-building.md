@@ -1228,8 +1228,8 @@ the line panel (Edit stops). Map clicks price every insertion slot on the one cy
 `route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
 preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
-drawing only existing track where the click lays new crossovers. On a normal open line, adding or removing a stop
-then puts the whole list in the quickest order found in that same undo step. Hover skips this step (R77, E33).
+drawing only existing track where the click lays new crossovers. For edits covered by R77, the game
+then puts the whole list in the quickest order found in that same undo step. Hover skips this step (E25).
 End the line here keeps the selected station at the end.
 Ties within 0.001 s in
 `choose_runs` keep the player's click order first (a stop clicked after the last stop goes after it), then pick the

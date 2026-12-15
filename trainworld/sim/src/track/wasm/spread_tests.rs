@@ -5102,7 +5102,7 @@ fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
     }
 }
 
-/// T-6206 (R72): a track crossing a station's moved tracks on one level never stops the spread; the moved tracks cross
+/// T-6206 (R87): a track crossing a station's moved tracks on one level never stops the spread; the moved tracks cross
 /// it flat, while a crossing under the platforms still refuses with `PlatformCrossing` and parallel neighbours still
 /// refuse with `NoRoomToSpread`.
 #[test]
