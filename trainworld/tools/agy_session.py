@@ -49,7 +49,7 @@ def read_rules():
 Q = "[\"']*"
 
 
-def git_option_denies(long_options):
+def git_option_denies(long_options, output_exception=None):
     """agy deny regexes for git options (fed `(flag, min_abbrev_len)` pairs from worker_allowlist.GIT_DENY_LONG)."""
     rules = []
     for name, minlen in long_options:
@@ -58,7 +58,8 @@ def git_option_denies(long_options):
         alts = []
         for n in range(minlen - 1, len(body) + 1):
             alts.append(Q.join(re.escape(c) for c in body[:n]))
-        rules.append(r"command(regex:.* %s-%s-%s(%s)%s(=.*| .*)?)" % (Q, Q, Q, "|".join(alts), Q))
+        prefix = other_than(output_exception) if output_exception and name == "--output" else ".*"
+        rules.append(r"command(regex:%s %s-%s-%s(%s)%s(=.*| .*)?)" % (prefix, Q, Q, Q, "|".join(alts), Q))
     rules += [
         # short -O (grep: pager program; diff: orderfile) as a word or inside a cluster such as -nO or -inOless
         r"command(regex:.* %s-([A-Za-z0-9]*O|%sO).*)" % (Q, "[\"']+"),
@@ -75,7 +76,7 @@ def other_than(word):
     rest = r"[^ ].*"
     for c in reversed(word):
         rest = "([^%s].*|%s%s)?" % (re.escape(c), re.escape(c), rest)
-    return rest
+    return rest.replace(r"\ ", " ")
 
 
 def find_agy():

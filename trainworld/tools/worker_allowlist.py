@@ -3,6 +3,7 @@ gemini_agent.py renders it as agy regex rules; for Claude, claude_agent.py's set
 and the tree_guard.py --worker hook refuses, part by part as the shell splits the command, what claude_refusal refuses.
 
     python trainworld/tools/worker_allowlist.py "<command>" [--tree <name>]    whether a Gemini and a Claude worker (on tree <name>) may run it
+    python trainworld/tools/worker_allowlist.py "write_file(<path>)" --tree <name>    Gemini file rules
 
 These rules guard against a worker's accidents, not malice (Anita 12-07). A worker starts only the programs on the list
 (no rm, mv, cp, sed -i, find, node -e or python -c), and inside them two things are refused:
@@ -279,13 +280,22 @@ def py_runs(tree, sep, lower=False):
 
 
 def checks_scripts():
-    """The node checks a Gemini worker may run with any arguments: every one but agent-tree.mjs and smoke.mjs."""
+    """The normal node checks. agy_checks constrains the arguments for translation batches."""
     return sorted(p.name for p in CHECKS.glob("*.mjs") if p.name not in (AGENT_TREE, "smoke.mjs"))
 
 
-def agy_checks(sep, safe):
-    names = "|".join(map(_lit, checks_scripts()))
-    return r"command(regex:node trainworld%schecks%s(%s)( %s*)?)" % (sep, sep, names, safe)
+L10N_BATCH = "node trainworld/checks/l10n.mjs batch"
+
+
+def agy_checks(sep, safe, tree):
+    # The Git --output backstop exempts this prefix, so batch must never take the generic check arguments.
+    names = "|".join(_lit(s) for s in checks_scripts() if s != "l10n.mjs")
+    other = _not_words(["batch"], _OPT_CHARS)
+    rules = [rf"command(regex:node trainworld{sep}checks{sep}({names}|l10n\.mjs {other})( {safe}*)?)"]
+    if tree:
+        scope = rf"(--all-keys|--keys [A-Za-z0-9_][A-Za-z0-9_.,-]*|--folder (\.|[A-Za-z0-9_]{_SEG_TAIL}(/{_SEG_CI})*))"
+        rules.append(rf"command(regex:{_lit(L10N_BATCH)} [a-z]+(-[A-Za-z]+)? {scope}( --all)? --out {_lit(scratch_dir(tree))}/{_SEG_CI}\.json)")
+    return rules
 
 
 def agy_tree_allow(sep, tree):
@@ -388,7 +398,8 @@ def agy_deny_rules(agent_tree=True, ops_deny=True):
         # 8800 also split by quotes (88''00), which PowerShell joins
         r"command(regex:.*(%s).*)" % "|".join(words),
         "mcp(*)",
-    ] + agy_session.git_option_denies([(flag, n) for flag, n, _ in GIT_DENY_LONG])
+    ] + agy_session.git_option_denies([(flag, n) for flag, n, _ in GIT_DENY_LONG],
+                                      output_exception=None if agent_tree else L10N_BATCH)
 
 
 def claude_deny_rules():
@@ -844,6 +855,25 @@ def agy_ok(cmd, allow, deny):
     return hits(allow) and not hits(deny)
 
 
+def agy_write_ok(path, tree, allow, deny):
+    """Model agy's folder rules after junction resolution, including the workspace's implicit grant."""
+    root = twpaths.maps() / ".tw-trees" / tree
+
+    def resolved(p):
+        p = root / p
+        for link in JUNCTIONS:
+            if p.is_relative_to(root / link):
+                return (twpaths.maps() / p.relative_to(root)).resolve()
+        return p.resolve()
+
+    target = resolved(path)
+
+    def hits(rules):
+        prefix = "write_file("
+        return any(target.is_relative_to(resolved(r[len(prefix):-1])) for r in rules if r.startswith(prefix))
+    return (target.is_relative_to(root.resolve()) or hits(allow)) and not hits(deny)
+
+
 def verdict(cmd, tree=None):
     """{"gemini": bool, "claude": bool} for one command, by the rules each runner writes for the worker on `tree`."""
     import claude_agent
@@ -856,6 +886,12 @@ def verdict(cmd, tree=None):
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 4) or (len(sys.argv) == 4 and sys.argv[2] != "--tree"):
         sys.exit(__doc__)
-    v = verdict(sys.argv[1], sys.argv[3] if len(sys.argv) == 4 else None)
+    tree = sys.argv[3] if len(sys.argv) == 4 else None
+    write = re.fullmatch(r"write_file\((.+)\)", sys.argv[1])
+    if tree and write:
+        import gemini_agent
+        v = {"gemini": agy_write_ok(write[1], tree, **gemini_agent.settings(tree)["permissions"])}
+    else:
+        v = verdict(sys.argv[1], tree)
     print(", ".join(f"{k}: {'allowed' if ok else 'refused'}" for k, ok in v.items()))
     sys.exit(0 if all(v.values()) else 1)

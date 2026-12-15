@@ -148,6 +148,28 @@ class Rooted(unittest.TestCase):
 
 
 class SharedRules(Rooted):
+    def test_gemini_translation_scratch(self):
+        mine = wl.scratch_dir("mine")
+        other = wl.scratch_dir("other")
+        batch = "node trainworld/checks/l10n.mjs batch ja --all-keys --out "
+        g = gemini_agent.settings("mine")["permissions"]
+        for path in (other + "/ja.json", mine + "/../other/ja.json", mine + "2/ja.json", mine + "/a/b.json",
+                     mine + "/ja.py", mine + "/ja.json --out x", "trainworld/data/a.json", "x.json"):
+            self.assertFalse(wl.agy_ok(batch + path, **g), path)
+        out = mine + "/ja.json"
+        for cmd in ("git diff --out ", "git log --output ", "python trainworld/tools/task_tree.py --out ",
+                    batch.replace("--all-keys", "--keys --out"), batch.replace("--all-keys", "--folder --out"),
+                    batch.replace("batch", "back"), batch.replace("batch", "compare")):
+            self.assertFalse(wl.agy_ok(cmd + out, **g), cmd)
+        self.assertFalse(wl.verdict(batch + out)["gemini"])
+        self.assertTrue(wl.agy_ok(batch + out, **g))
+        # testroot puts even the workspace under the system temp deny.
+        with mock.patch.object(gemini_agent, "temp_dirs", return_value=set()):
+            files = gemini_agent.settings("mine")["permissions"]
+        self.assertTrue(wl.agy_write_ok(mine + "/ja-tr.json", "mine", **files))
+        for path in (other, mine + "2", mine + "/../other", *gemini_agent.PROTECTED):
+            self.assertFalse(wl.agy_write_ok(path + "/x.json", "mine", **files), path)
+
     def test_both_runners_render_the_shared_lists(self):
         g, c = rules()
         for r in wl.agy_allow(gemini_agent.agy_session.SEP, gemini_agent.agy_session.ARG):
@@ -553,12 +575,34 @@ class SharedRules(Rooted):
 
 
 class BriefCommands(Rooted):
-    def build(self, ids="none"):
+    def build(self, ids="none", kind="tooling"):
         root = twpaths.main()
         Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
-        a = argparse.Namespace(task="T-1", kind="tooling", model="opus", tree="t1", port=6123, ids=ids,
+        a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1", port=6123, ids=ids,
                                decisions=None, invariant=False, todo=None, change=None)
         return brief.build(a, str(root))
+
+    def test_release_translation_commands(self):
+        source = Path("app/src/i18n/intl.ts")
+        dest = twpaths.maps() / ".tw-trees/t1/trainworld" / source
+        dest.parent.mkdir(parents=True)
+        shutil.copyfile(TW / source, dest)
+        text = self.build(kind="translate")
+        langs = re.search(r"in all \d+ languages \((.*?)\)", text)[1].split(", ")
+        self.assertEqual(len(langs), 15)
+        self.assertNotIn("en", langs)
+        self.assertIn("Never rebase", text)
+        self.assertIn("10 lines per language", text)
+        self.assertIn(wl.scratch_dir("t1") + "/<lang>-tr.json", text)
+        self.assertNotIn("dev-nowatch", text)
+        commands = re.findall(r"`((?:node|npm) [^`]+)`", text)
+        commands.append(re.search(r"node trainworld/checks/gates\.mjs --change \w+", text)[0])
+        self.assertEqual(len(commands), 5)
+        g = gemini_agent.settings("t1")["permissions"]
+        for lang in langs:
+            for template in commands:
+                cmd = template.replace("<lang>", lang)
+                self.assertTrue(wl.agy_ok(cmd, **g), cmd)
 
     def test_every_command_the_brief_gives_is_allowed(self):
         for ids in ("none", "T-2"):

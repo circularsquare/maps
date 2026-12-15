@@ -3,7 +3,7 @@
       [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--out <file>]
 --change: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
 --kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
-name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions and
+name), quoted exactly; "tooling" for work with no game runs, "translate" for the release translation sweep. --ids: task ids the agent may file ("none"). --decisions and
 --her-words may repeat (--her-words replaces the handoff.md scrape). --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
 Reads TASKS.md, LINES.md, notes, TODO.md and the board from the main tree (a worktree has no board); opens with the task's Context, Goal, line/chain and her words.
 Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
@@ -27,7 +27,7 @@ import goals  # noqa: E402
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from tasks import AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
-from worker_allowlist import scratch_dir  # noqa: E402
+from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 # her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
@@ -62,6 +62,8 @@ def text(path):
 
 
 def budget_row(root, kind):
+    if kind.lower() == "translate":
+        return "Translate", "typecheck and translation review only, no game runs or benchmarks"
     if kind.lower() == "tooling":
         return "Tooling", "no game runs, no benchmarks"
     rows = []
@@ -340,10 +342,34 @@ def edit_time_line(root, kind):
 
 def gate_line(a, kind):
     """The landing's source gates as the worker's own command, with the --change the orchestrator will land with when known."""
-    change = a.change or ("tooling" if kind == "Tooling" else None)
+    change = a.change or {"Tooling": "tooling", "Translate": "docs"}.get(kind)
     cmd = f"node trainworld/checks/gates.mjs --change {change or '<kind>'}"
     which = "" if change else f" <kind> is what the work is: {', '.join(CHANGES[:-1])} or {CHANGES[-1]}."
     return f"Before you report, run the landing's source gates and fix what they refuse: {cmd}{which}"
+
+
+def translation_job(a, root):
+    release = twpaths.maps() / ".tw-trees" / a.tree / "trainworld"
+    source = os.path.join(release if release.is_dir() else root, "app/src/i18n/intl.ts")
+    match = re.search(r"export const LANGS = (\[.*?\])", text(source), re.S)
+    if not match:
+        sys.exit(f"Cannot read LANGS from {source}")
+    langs = [lang for lang in json.loads(match[1]) if lang != "en"]
+    scratch = scratch_dir(a.tree)
+    return [
+        f"This is the release tree tw/{a.tree}. Never rebase it or land it with finish. Do not revert or commit anything.",
+        f"Translate every missing or stale key from `node trainworld/checks/i18n.mjs --stale`, including the changelog, "
+        f"in all {len(langs)} languages ({', '.join(langs)}). Work about four languages at a time and check each group.",
+        "Follow trainworld/docs/localization.md (Translating and style), each key's context note and the glossary. "
+        "Preserve ICU placeholders exactly. Match changelog terms to that language's interface. Write naturally and briefly.",
+        f"For each <lang>, run `{L10N_BATCH} <lang> --all-keys --out {scratch}/<lang>.json`. "
+        f"Write the JSON object mapping keys to translations to `{scratch}/<lang>-tr.json`, then run "
+        f"`node trainworld/checks/l10n.mjs merge <lang> {scratch}/<lang>-tr.json`. Fix faults and merge again.",
+        f"Change only the languages' messages/ and sources/ files through merge and trainworld/notes/{a.task}.md. "
+        "No manual language file edits, changelog item or screenshot.",
+        "Rerun the stale check until nothing is missing or stale. Run `npm run check --prefix trainworld/app`. "
+        "Review a sample of 10 lines per language against English for meaning and report any remaining doubts.",
+    ]
 
 
 def build(a, root):
@@ -354,7 +380,10 @@ def build(a, root):
     block = task_block(live, a.task)
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
-    L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
+    if kind == "Translate":
+        L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]
+    else:
+        L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
           "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
     L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task)
     L += edit_time_line(root, kind)
@@ -392,9 +421,10 @@ def build(a, root):
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
-    own_vite = a.model in builder.MODELS
+    own_vite = kind != "Translate" and a.model in builder.MODELS
     vite_line = f" Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}." if own_vite else ""
-    L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder.{vite_line}")
+    if kind != "Translate":
+        L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder.{vite_line}")
     filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "

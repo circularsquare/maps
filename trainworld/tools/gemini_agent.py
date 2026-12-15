@@ -138,6 +138,10 @@ def temp_dirs():
 def settings(tree=None):
     """agy settings for the worker on the tree named `tree` (a name, as --tree takes it)."""
     SAFE, SEP, ARG = agy_session.SAFE, agy_session.SEP, agy_session.ARG
+    # agy resolves junctions before matching. Deny the local parent instead so the link's target
+    # stays outside the workspace with just the worker's own scratch grant.
+    protected = [trees_dir().joinpath(tree, "artifacts").as_posix() if tree and p == "artifacts/trainworld" else p
+                 for p in PROTECTED]
     return {
         "agentMode": "accept-edits",
         "toolPermission": "request-review",
@@ -147,7 +151,7 @@ def settings(tree=None):
                 *worker_allowlist.agy_allow(SEP, ARG, tree),
                 *worker_allowlist.agy_write(tree),
                 *worker_allowlist.agy_more_allow(SEP, ARG),
-                worker_allowlist.agy_checks(SEP, SAFE),
+                *worker_allowlist.agy_checks(SEP, SAFE, tree),
                 *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
@@ -156,7 +160,7 @@ def settings(tree=None):
             "deny": worker_allowlist.agy_deny_rules(agent_tree=False, ops_deny=False)
                     + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
-                    + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
+                    + ["write_file(%s)" % p for p in sorted(temp_dirs()) + protected],
         },
     }
 

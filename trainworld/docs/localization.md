@@ -212,7 +212,9 @@ diagnostics (`game/currency.ts`, `saveState.ts`, `crashCount.ts`, `freezeTrace.t
 
 ## Translating
 
-Claude translates and reviews; nobody else reads the result, so each unit of work goes through passes by
+For the release sweep, use `trainworld/tools/brief.py --kind translate` on the release tree for all languages and the final sample review.
+
+For a new language, Claude translates and reviews. Each unit of work goes through passes by
 different agents (the reasons: `research/localization.md` 5). The tools are `checks/l10n.mjs` (its header lists
 the commands), `checks/i18n.mjs` (faults) and `checks/l10n-shots.mjs` (screenshots).
 

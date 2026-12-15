@@ -30,6 +30,7 @@ speed, loading or memory; and before a publish. At release, pause new agents; sm
 1. One Gemini adversarial pass over everything since the last publish, split by area, given each change's Goal (not the builders' reports) and
    `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
    skill's checks. Clear the list after the publish.
+   Generate the translation job with `trainworld/tools/brief.py --kind translate --tree <release-tree>` and never rebase that tree.
 2. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree
    (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch but master there, so every freeze and queue job
