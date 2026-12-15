@@ -29,7 +29,9 @@ The app refuses a session start from a turn an automatic event began, so two sta
   12-12 and done by hand until T-6584).
 - **The handoff file** holds only what is true now: the plan in order, what waits and why, one stage line per running worker, and traps only
   a person knows. Never her words or lasting habits: a habit goes in these docs.
-- **A handed-over session asks her nothing**: it sends its open questions to the successor, who asks or decides.
+- **A handed-over session still answers her** (her 12-15: "please stop refusing my messages"): when she writes to the old tab, it answers
+  there in full, and does small work she asks for (a draft, an explanation); it starts no agents and lands nothing new, and tells the
+  successor what she said and what it answered. It raises no new questions of its own: those go to the successor.
 
 ## Trainworld orchestrator only
 
