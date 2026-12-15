@@ -495,8 +495,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 over 10 km and daily commuters between zones per 100 residents. The survey and census cover the same
 packs as the game figures. England uses the English part of the England and Wales census.
 Countries without a survey use their region's fixed ranges in `pipeline/fit_ranges.json`.
-Europe uses the five surveyed countries' ranges of 1.93–3.13 trips, 22–28% over 10 km
-and 1.9–11.1 commuters per 100. Change these only with Anita's approval.
+Where no regional range exists, the five European surveys supply the worldwide ranges
+of 1.93–3.13 trips and 22–28% over 10 km. Countries with multiple zones and no
+cross-zone census figure use 0.6–10 commuters per 100, or 1.9–11.1 in Europe.
+Change these only with Anita's approval.
 A number misses when the game is more than 40% below the low end or above the high end.
 A single figure sets both ends. A lower bound has no upper end. One pack has no
 between-zone comparison. A first measurement before the switch sets the baseline. A new miss keeps the previous
@@ -510,12 +512,25 @@ A candidate never changes the accepted figures. After Anita approves a live miss
 is free. Otherwise the next freeze includes it.
 
 The first measurement on no cut must pass every bar, even if the country just joined the
-board or already missed that bar. Without a survey or regional range it needs approval. A zero or missing
-reference makes that number unavailable. Other numbers still count. The board shows ratios
-to two decimals and checks the full value.
+board or already missed that bar. An applicable figure without a reference or range
+needs approval. A zero reference makes that comparison unavailable. Other numbers still count.
+For a country without its own survey, including one with regional ranges, a change of more
+than 40% in any applicable figure since the last manual yes holds it again. A rise
+from zero counts. Clean measurements leave that manual comparison in place. The table
+names the figures that moved past the threshold, even when they remain inside a range.
+
+The most recently measured or approved countries come first. Countries without a reach
+of their own show “10 km, default” as the no-cut target. Change compares the game with
+the last successful measurement on different packs, or a separate candidate with the live game.
+The board shows the survey or census ratio to two decimals and checks the full value.
+Others places the game among other countries' survey or census figures. A game point
+can appear without a survey. Hover over a point for the country and value.
+A missing income figure only excludes it from the income plot. A single-zone country
+stays out of both the cross-zone plot and the cross-zone ranking.
 
 Under the packs lock, each join, light pass or queue writer records the registered packs
-in each live country's measured area. Before releasing the lock it measures countries where
+in every registered country's measured area, including countries new to the board.
+Before releasing the lock it measures countries where
 a pack appeared or disappeared or a header, binary or market file changed size or modification
 time. This happens before deciding whether to freeze, even with another run live. A Scottish
 pack is outside England's measure. A rewrite of an English market file counts for England.

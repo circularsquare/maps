@@ -1,5 +1,6 @@
 """The board judges live numbers against the last accepted measurement."""
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -134,6 +135,103 @@ class FitBoard(unittest.TestCase):
             registry.write_text(json.dumps(dict(cities=cities[1:])))
             self.assertEqual(board.settle(root, before)["fit_measured"], ["IT"])
 
+    def test_new_country_without_bank_data_is_measured_only_when_changed(self):
+        doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[4, 1])))],
+                   bands=["0-10", "10+"])
+        with tempfile.TemporaryDirectory() as directory, patch.object(board.census, "RAW", Path(directory)), \
+                patch.object(board, "trip_bands", return_value=doc) as bands, \
+                patch.object(board.borders, "commute_reach", return_value=10):
+            root = Path(directory)
+            registry = root / "app/src/game/registry.json"
+            registry.parent.mkdir(parents=True)
+            registry.write_text(json.dumps(dict(cities=[dict(country="XX", id="a"), dict(country="YY", id="b")])))
+            (root / "t562").mkdir()
+            (root / "t562/worldbank_NY.GDP.PCAP.PP.KD.json").write_text("[{}, []]")
+            (root / "t562/eurostat_road_eqs_carhab.csv").touch()
+            before = root / "before.json"
+            board.write_stamps(root, before)
+            packs = root / "data/packs"
+            packs.mkdir(parents=True)
+            header = dict(arrays=[dict(name="zone", offset=0, count=1), dict(name="pop", offset=4, count=1)],
+                          gravity=dict(zone_m=2000, decay_km=10, decay_pow=1), totals=dict(pop=100))
+            (packs / "a.json").write_text(json.dumps(header))
+            (packs / "a.bin").write_bytes(struct.pack("<If", 0, 100))
+            (packs / "a.market.json").write_text('{"place": 1}')
+            self.assertEqual(board.settle(root, before), {"fit_measured": ["XX"], "fit_held_job": ["XX"]})
+            row, = board.records(root)
+            self.assertEqual(board.reasons(row), ["trips"])
+            self.assertEqual(row["ranges"], {"trips": [1.93, 3.13], "far": [.22, .28]})
+            self.assertEqual(row["name"], "XX")
+            self.assertIsNone(row["traits"]["gdp"])
+            self.assertEqual(row["default_reach"], 10)
+            board.write_stamps(root, before)
+            self.assertEqual(board.settle(root, before)["fit_measured"], [])
+            bands.assert_called_once()
+
+    def test_first_success_after_failure_sets_pre_switch_baseline(self):
+        retry = dict(record(5), chosen=False, packs={"a": [1, 1]})
+        retry["live"]["trips"]["real"] = None
+        with tempfile.TemporaryDirectory() as directory, patch.object(board, "measure", side_effect=[ValueError("bad"), retry]):
+            root = Path(directory)
+            self.assertEqual(board.measure_stale(root, only={"XX"}), {"XX": ["XX: bad"]})
+            rows = board.records(root)
+            for key in ("live", "traits", "accepted", "packs"):
+                self.assertEqual(rows[0][key], {})
+            self.assertTrue(rows[0]["measured"])
+            self.assertEqual(board.measure_stale(root), {})
+            saved, = board.records(root)
+            self.assertNotIn("before", saved)
+            self.assertEqual(saved["off"], ["trips"])
+            self.assertEqual(saved["accepted"], retry["live"])
+            board.update(rows, dict(retry, chosen=True))
+            self.assertEqual(board.reasons(rows[0]), ["trips"])
+
+    def test_retry_on_new_packs_uses_last_success_before_transient_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = []
+            board.update(rows, dict(record(10), packs={"a": [1, 1]}, label="first"))
+            board.update(rows, dict(record(11), packs={"a": [2, 2]}, label="second"))
+            before = rows[0]["before"]
+            self.assertEqual(before["live"], record(10)["live"])
+            self.assertEqual(before["label"], "first")
+            board.save(root, rows)
+            retry = dict(record(12), packs={"a": [3, 3]})
+            with patch.object(board, "measure", side_effect=[ValueError("bad"), retry]):
+                self.assertEqual(board.measure_stale(root, only={"XX"}), {"XX": ["XX: bad"]})
+                self.assertEqual(board.records(root)[0]["before"], before)
+                self.assertEqual(board.measure_stale(root), {})
+            saved, = board.records(root)
+            self.assertEqual(saved["before"]["live"], record(11)["live"])
+            self.assertEqual(saved["before"]["label"], "second")
+
+    def test_unsurveyed_drift_uses_last_yes_even_with_a_regional_range(self):
+        def reading(trips, far=.25, between=0):
+            live = {k: dict(model=v, real=None) for k, v in
+                    dict(trips=trips, far=far, between=between).items()}
+            return dict(record(10), country="PL", chosen=True, live=live, packs={"a": [], "b": []})
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = []
+            board.update(rows, reading(2))
+            board.save(root, rows)
+            board.yes("PL", root)
+            rows = board.records(root)
+            board.update(rows, reading(2.8, .15))
+            self.assertFalse(board.reasons(rows[0]))
+            board.update(rows, reading(2.81, between=2))
+            board.save(root, rows)
+            saved, = board.records(root)
+            self.assertEqual(saved["off"], [])
+            self.assertEqual(saved["drift"], ["trips", "between"])
+            board.update(rows, reading(2.81, .149, 1))
+            self.assertEqual([s.split()[0] for s in board.reasons(rows[0])], ["trips", "far", "between"])
+            board.save(root, rows)
+            board.yes("PL", root)
+            self.assertFalse(board.held(root))
+            self.assertFalse(board.records(root)[0]["drift"])
+
     def test_regional_switch_checks_each_end_and_reports_the_nearest_miss(self):
         def switched(trips, far, between, packs=("a", "b")):
             live = {key: dict(real=None, model=value) for key, value in
@@ -173,20 +271,44 @@ class FitBoard(unittest.TestCase):
             self.assertFalse(saved["held"])
             self.assertEqual(saved["ranges"]["trips"], [1.93, 3.13])
 
-    def test_unsurveyed_switch_without_a_region_needs_one_yes(self):
+    def test_world_ranges_check_all_three_without_replacing_the_census(self):
+        row = dict(record(10), chosen=True, packs={"a": [], "b": []})
+        row["live"] = dict(trips=dict(model=1.15, real=None), far=dict(model=.4, real=None),
+                           between=dict(model=.35, real=None))
+        board.update([], row)
+        self.assertEqual(board.reasons(row), ["trips", "far", "between"])
+        self.assertEqual(board.ranges(row)["between"], [.6, 10])
+        self.assertAlmostEqual(board.ratio(row, "between"), .35 / .6)
+        for value in (.36, 14):
+            row["live"]["between"]["model"] = value
+            self.assertEqual(board.reasons(row), ["trips", "far"])
+        row["live"]["between"]["model"] = 14.01
+        self.assertEqual(board.reasons(row), ["trips", "far", "between"])
+        row["live"]["between"] = number(10)
+        self.assertNotIn("between", board.ranges(row))
+        self.assertEqual(board.reasons(row), ["trips", "far"])
+        self.assertEqual(board.ratio(row, "between"), 1)
+
+    def test_unsurveyed_single_zone_switch_skips_cross_zone_check(self):
         doc = dict(packs=[dict(id="a", country="XX", both=dict(per_resident=dict(total=[3, 1])))],
                    bands=["0-10", "10+"])
-        live = board.numbers("XX", doc, None, {}, None, 100, 2, ["a"])
+        live = board.numbers("XX", doc, None, {}, None, 100, 0, ["a"])
         self.assertEqual(live["far"]["model"], .25)
         rows = []
         for chosen in (False, True):
-            board.update(rows, dict(record(10), chosen=chosen, live=live))
-        self.assertEqual(board.reasons(rows[0]), ["no survey"])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            board.save(root, rows)
-            board.yes("XX", root)
-            self.assertFalse(board.held(root))
+            board.update(rows, dict(record(10), chosen=chosen, live=live, packs={"a": []}))
+        self.assertFalse(board.reasons(rows[0]))
+        self.assertEqual(set(board.ranges(rows[0])), {"trips", "far"})
+
+    def test_missing_reference_and_range_still_need_a_yes(self):
+        rows = []
+        row = dict(record(2), chosen=True, packs={"a": []})
+        row["live"]["trips"]["real"] = None
+        with patch.dict(board.DEFAULT_RANGES, {}, clear=True):
+            board.update(rows, row)
+            self.assertEqual(board.reasons(row), ["no survey"])
+            board.accept(row)
+            self.assertFalse(board.reasons(row))
 
     def test_candidate_never_holds_and_yes_accepts_live(self):
         rows = []
@@ -237,6 +359,7 @@ class FitBoard(unittest.TestCase):
             for suffix in (".bin", ".market.json"):
                 (folder / ("a" + suffix)).touch()
             rows = []
+            board.update(rows, record(9))
             board.update(rows, dict(record(10), reach=12, chosen=True, packs=board.stamps(folder, ["a"])))
             board.save(root, rows)
             with patch.object(board, "geography", return_value=(["a"],)), \
@@ -245,6 +368,7 @@ class FitBoard(unittest.TestCase):
                 measure.assert_not_called()
             row, = board.records(root)
             self.assertEqual(row["reach"], 16)
+            self.assertEqual(row["before"]["live"], record(9)["live"])
             self.assertFalse(row["chosen"])
 
     def test_broken_geography_holds_publication_but_not_an_unrelated_job(self):
