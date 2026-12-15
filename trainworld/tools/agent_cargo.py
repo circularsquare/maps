@@ -1127,12 +1127,10 @@ def note_refusal(entries, text):
     shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
     n = len(sections) + 1
     out = [f"Not run: the last run (at {last.get('at')}) had {last['failed_n']} failing test(s): {shown}.",
-           "Stop at the first unexpected failure, especially in a test you didn't write. Ask the orchestrator "
-           "(Gemini workers use question.py, others stop and report) and wait for an answer before changing "
-           "any test, expected value or production code, or rerunning. Give the test name, "
-           "what it expected, what it got and which result you think is right.",
-           "Only if every failure is clearly a bug in your own new code may you fix that code and rerun without asking.",
-           f"Before an allowed rerun, add a short section to {note}:",
+           "Fix your own code and keep going. You can adjust test setup to lay track the way the game does.",
+           "Ask only before changing an expected result, loosening or skipping a check, or changing a rule. "
+           'See trainworld/CLAUDE.md "A failing test".',
+           f"Before rerunning, add a short section to {note}:",
            f"## Before rerun {n}",
            "- what you think is wrong now (a guess is fine: it is your current reading, not a verdict)",
            "- what you changed since that run"]
