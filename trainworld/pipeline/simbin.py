@@ -54,7 +54,7 @@ def _wait_landing(root, say=None):
     said = False
     while shared_lock.lock_file_live(lock):
         if not said:
-            (say or (lambda m: print(m, flush=True)))("    a landing is under way: waiting before copying sim/")
+            (say or (lambda m: print(m, flush=True)))("    a landing is under way: waiting before copying sources")
             said = True
         time.sleep(5)
 
@@ -147,7 +147,7 @@ def _acquire_lease(cache_dir, key, entry):
     fd = os.open(str(path), os.O_RDWR | os.O_CREAT)
     if not sl._try(fd):
         os.close(fd)
-        raise OSError(f"could not lease sim cache entry {key}")
+        raise OSError(f"could not lease cache entry {key}")
     with _LEASE_GUARD:
         _LEASES.setdefault(Path(entry).resolve(), []).append((fd, path))
 
@@ -202,7 +202,7 @@ def _key_in_use(cache_dir, key):
     return False
 
 
-def _prune_sim_cache(cache_dir, keep_key, keep_old=SIM_CACHE_KEEP):
+def _prune_cache(cache_dir, keep_key, keep_old=SIM_CACHE_KEEP):
     sl = _shared_lock()
     cache_dir = Path(cache_dir)
     if not cache_dir.is_dir():
@@ -230,19 +230,20 @@ def _prune_sim_cache(cache_dir, keep_key, keep_old=SIM_CACHE_KEEP):
             drop_linked(d)
 
 
-def sim_cache_dir(root):
-    """T-6175: content-keyed frozen sim cache outside `root` (and outside `data/`), so junctions back to
+def _cache_dir(root, kind):
+    """Keep frozen sources outside `root` (and outside `data/`), so junctions back to
     `root/data` never create a directory loop or enter nightly backups."""
     tag = hashlib.sha256(str(Path(root).resolve()).lower().encode("utf-8")).hexdigest()[:12]
-    return Path(tempfile.gettempdir()) / "tw-sim-cache" / tag
+    return Path(tempfile.gettempdir()) / f"tw-{kind}-cache" / tag
 
 
-def _stage_sim(root, cache_dir, say=None):
-    """Copy `root/sim` into a private stage dir outside `root` with `root`'s other folders linked beside it,
-    retrying if `landing.lock` appears mid-copy, and return `(stage, sim_hash(stage / 'sim'))`."""
+def sim_cache_dir(root):
+    return _cache_dir(root, "sim")
+
+
+def _stage(root, cache_dir, folders, links, ignore, say):
     global _LEASE_SEQ
     sl = _shared_lock()
-    src = Path(root).resolve() / "sim"
     lock = Path(root).resolve() / "data/work/landing.lock"
     cache_dir.mkdir(parents=True, exist_ok=True)
     while True:
@@ -254,12 +255,13 @@ def _stage_sim(root, cache_dir, say=None):
         if stage.exists():
             drop_linked(stage)
         try:
-            shutil.copytree(src, stage / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
-            link_into(root, stage, [n for n in beside(root, "sim") if n != "target"])
+            for folder in folders:
+                shutil.copytree(root / folder, stage / folder, ignore=ignore)
+            link_into(root, stage, links)
             if sl.lock_file_live(lock):
                 drop_linked(stage)
                 continue
-            return stage, sim_hash(stage / "sim")
+            return stage
         except BaseException:
             drop_linked(stage)
             raise
@@ -274,17 +276,24 @@ def freeze_sim(root, say=None, keep_old=SIM_CACHE_KEEP):
     root = Path(root).resolve()
     if not (root / "sim" / "Cargo.toml").exists():
         return None, None
+    entry = _freeze(root, sim_cache_dir(root), ("sim",), "sim/Cargo.toml",
+                    shutil.ignore_patterns("target", "pkg"), lambda stage: sim_hash(stage / "sim"), say, keep_old)
+    return entry, entry / "sim"
+
+
+def _freeze(root, cache_dir, folders, marker, ignore, digest, say, keep_old=SIM_CACHE_KEEP):
     sl = _shared_lock()
-    cache_dir = sim_cache_dir(root)
-    stage, key = _stage_sim(root, cache_dir, say=say)
-    entry = cache_dir / key
+    links = [n for n in beside(root, *folders) if n != "target"]
+    stage = _stage(root, cache_dir, folders, links, ignore, say)
     try:
-        with sl.held("sim-cache", f"freeze sim {key}", root=root, say=say or (lambda m: print(m, flush=True))):
+        key = digest(stage)
+        entry = cache_dir / key
+        with sl.held("sim-cache", f"freeze {', '.join(folders)} {key}", root=root, say=say or (lambda m: print(m, flush=True))):
             ready = entry / ".ready"
-            if ready.is_file() and (entry / "sim" / "Cargo.toml").is_file():
+            if ready.is_file() and (entry / marker).is_file():
                 drop_linked(stage)
                 stage = None
-                missing = [n for n in beside(root, "sim") if n != "target" and not os.path.lexists(entry / n)]
+                missing = [n for n in links if not os.path.lexists(entry / n)]
                 if missing:
                     link_into(root, entry, missing)
                 try:
@@ -297,13 +306,39 @@ def freeze_sim(root, say=None, keep_old=SIM_CACHE_KEEP):
                 (stage / ".ready").write_text(key + "\n", encoding="utf-8")
                 os.rename(stage, entry)
                 stage = None
+            _prune_cache(cache_dir, key, keep_old=keep_old)
             _acquire_lease(cache_dir, key, entry)
-            _prune_sim_cache(cache_dir, key, keep_old=keep_old)
     except BaseException:
         if stage is not None:
             drop_linked(stage)
         raise
-    return entry, entry / "sim"
+    return entry
+
+
+@contextlib.contextmanager
+def frozen_code(root, say=None):
+    from run_commit import OUTPUTS
+
+    root = Path(root).resolve()
+    folders = ("pipeline", "checks")
+    outputs = {root / name for name in OUTPUTS}
+
+    def ignore(directory, names):
+        return [n for n in names if n == "__pycache__" or Path(directory) / n in outputs]
+
+    def digest(stage):
+        h = hashlib.sha256()
+        for folder in folders:
+            for p in sorted((stage / folder).rglob("*")):
+                if p.is_file():
+                    h.update(p.relative_to(stage).as_posix().encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+        return h.hexdigest()[:16]
+
+    entry = _freeze(root, _cache_dir(root, "code"), folders, "pipeline/world_run.py", ignore, digest, say)
+    try:
+        yield entry
+    finally:
+        _release_lease(entry)
 
 
 def freeze_app(root):

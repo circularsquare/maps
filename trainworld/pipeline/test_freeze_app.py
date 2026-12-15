@@ -6,6 +6,7 @@ gate's step.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,61 @@ def make_tree(root):
 
 
 class FreezeAppTests(unittest.TestCase):
+    def test_step_reads_frozen_code_and_writes_live_outputs(self):
+        from run_commit import OUTPUTS
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "trainworld"
+            cache = root.parent / "cache"
+            shutil.copytree(HERE, root / "pipeline", ignore=shutil.ignore_patterns("__pycache__"))
+            (root / "tools").mkdir()
+            (root / "checks").mkdir()
+            probe = root / "checks/probe.py"
+            probe.write_text("""
+from pathlib import Path
+from run_commit import OUTPUTS
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT.parent / 'artifacts'
+PLAN = ROOT / 'pipeline/world_plan.json'
+PATHS = tuple(ROOT / p for p in OUTPUTS)
+if __name__ == '__main__':
+    print(ARTIFACTS, PLAN, sep="\\n")
+    for p in PATHS:
+        print(p)
+""", encoding="utf-8")
+            try:
+                with mock.patch.object(simbin, "_cache_dir", return_value=cache), simbin.frozen_code(root) as code:
+                    probe.write_text("raise AssertionError('live check')", encoding="utf-8")
+                    self.assertTrue(simbin._key_in_use(cache, code.name))
+                    before = root / "before.json"
+                    with mock.patch.object(world_run, "CODE", code), mock.patch.dict(os.environ, TW_CODE_DIR=str(code)):
+                        run = world_run.Run({"root": str(root)})
+                        ok, _, tail = run.step("fit_board", ["stamps", str(before)], root / "fit.log")
+                        self.assertTrue(ok, tail)
+                        self.assertEqual(before.read_text(encoding="utf-8"), "{}")
+                    env = dict(os.environ, TW_CODE_DIR=str(code), TW_RUN_ROOT=str(root))
+                    result = subprocess.run([sys.executable, "-I", str(root / "pipeline/world_run.py"), "step", "probe"],
+                                            env=env, capture_output=True, text=True, encoding="utf-8",
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    artifacts, *outputs = result.stdout.splitlines()
+                    self.assertEqual(artifacts, str(root.parent / "artifacts"))
+                    self.assertEqual(outputs, [str(root / p) for p in ("pipeline/world_plan.json", *OUTPUTS)])
+                self.assertFalse(simbin._key_in_use(cache, code.name))
+            finally:
+                for entry in cache.glob("*"):
+                    if entry.is_dir():
+                        simbin.drop_linked(entry)
+
+    def test_hand_step_keeps_its_runner_and_scratch_root(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            os.environ.pop("TW_CODE_DIR", None)
+            run = world_run.Run(world_run.parse(["--root", tmp, "--dry"]))
+            with mock.patch.object(run, "select", return_value=[]), mock.patch.object(world_run.subprocess, "Popen") as spawn:
+                spawn.return_value.wait.return_value = 0
+                run.dry()
+            self.assertEqual(Path(spawn.call_args.args[0][3]), HERE / "world_run.py")
+            self.assertEqual(Path(spawn.call_args.kwargs["env"]["TW_RUN_ROOT"]), run.root)
+
     def test_every_path_the_app_and_sim_reach_is_in_their_copy(self):
         app = reached("app", ["vite.config.ts", "src/**/*.ts", "src/**/*.tsx"], APP_REF)
         sim = reached("sim", ["src/**/*.rs", "build.rs"], SIM_REF)

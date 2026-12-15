@@ -703,6 +703,25 @@ def stop_job(jid, who, force):
     print(f"{jid}: stop requested by {who}")
 
 
+def code_command(cmd, code):
+    """Route Python entry points through Redirect, including each command in a chain."""
+    script, args = chain.command(cmd)
+    if not script or script == "world_run.py":
+        return cmd
+    i = len(cmd) - len(args) - 1
+    if script == "chain.py":
+        result = cmd[:i + 1]
+        for n, step in enumerate(chain.steps(args)):
+            if n:
+                result.append("--then")
+            result.extend(code_command(step, code))
+        return result
+    path = Path(cmd[i])
+    if path.suffix == ".py" and path.parent.name in ("pipeline", "checks") and path.parent.parent.name == "trainworld":
+        return [*cmd[:i], str(code / "pipeline/world_run.py"), "step", path.stem, *args]
+    return cmd
+
+
 def exec_job(jid, spawn=None):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
@@ -746,8 +765,17 @@ def exec_job(jid, spawn=None):
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
             env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1",
                    "TW_JOB_STOP": str(request)}
+
+            def say(s):
+                out.write(f"{stamp()} {s.strip()}\n")
+
+            code = hold.enter_context(simbin.frozen_code(q.TW, say=say))
+            env.update(TW_CODE_DIR=str(code), TW_RUN_ROOT=str(q.TW))
+            # Chrome's core registry and pinning tool are located relative to the checkout.
+            env.setdefault("TW_BROWSER_SCRIPT", str(q.TW / "checks/city-browser.mjs"))
+            say(f"pipeline/ and checks/ frozen at {code}")
             if not env.get("TW_SIM_DIR"):
-                sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
+                sim = hold.enter_context(simbin.frozen_sim(q.TW, say=say))
                 if sim is not None:
                     env["TW_SIM_DIR"] = str(sim)
                     env["TW_CARGO_TARGET_DIR"] = str(sim.parent / "target")
@@ -762,12 +790,13 @@ def exec_job(jid, spawn=None):
                     change_state(unstart)
                     return f"{jid}: {owner}"
                 freeze.wait_gates(q.TW)
-                fit_board.write_stamps(q.TW, before)
+                data_step(out, env, "fit_board", "stamps", str(before))
             if has_backup(job):
                 dest, what = backup(job)
                 out.write(f"{stamp()} backup {dest}: {what}\n")
-            cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
-                   for a in job["cmd"]]
+            command = code_command(list(map(str, job["cmd"])), code)
+            cmd = [a.replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
+                   for a in command]
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
             on = simbin.ran_on(q.TW, *job_entries(job))   # at the start: a fix landing mid-run was not tried
@@ -867,34 +896,36 @@ def run_logged(cmd, out, env):
     return run_report.STOPPED if run_report.stop_by(env=env) else rc
 
 
-def finish_data(job, out, env, before):
-    """Settle and freeze under the same packs lock and sim lease as the writer."""
-    def say(s):
-        out.write(f"{stamp()} {s.strip()}\n")
-    tw = paths().TW
-    cmd = [str(paths().PY), "-I", str(tw / "pipeline/world_run.py"), "step", "fit_board", "settle", "--before", str(before)]
+def data_step(out, env, *args):
+    code = Path(env["TW_CODE_DIR"])
+    cmd = [str(paths().PY), "-I", str(code / "pipeline/world_run.py"), "step", *args]
     if rc := run_logged(cmd, out, env):
-        if rc != run_report.STOPPED:
-            say(f"fit settle failed, exit {rc}")
+        if rc != run_report.STOPPED and args[0] == "fit_board":
+            out.write(f"{stamp()} fit {args[1]} failed, exit {rc}\n")
         raise subprocess.CalledProcessError(rc, cmd)
-    freeze_err = None
+
+
+def finish_data(job, out, env, before):
+    """Settle and freeze under the same packs lock and code and sim leases as the writer."""
+    data_step(out, env, "fit_board", "settle", "--before", str(before))
     try:
-        if not freeze.live_runs(tw):
-            with contextlib.redirect_stdout(out), contextlib.ExitStack() as hold:
-                # freeze measures stale countries in this process too.
-                os.environ["TW_JOB_STOP"] = env["TW_JOB_STOP"]
-                hold.callback(os.environ.pop, "TW_JOB_STOP")
-                freeze.freeze(tw, f"rebuildq {job['id']}", locked=True,
-                              sim=env.get("TW_SIM_DIR"), target=env.get("TW_CARGO_TARGET_DIR"))
-    except SystemExit as x:
-        if x.code == run_report.STOPPED:
-            raise subprocess.CalledProcessError(x.code, cmd) from x
-        freeze_err = str(x)[:300]
-        say(f"not frozen: {x}")
-    except Exception as e:  # noqa: BLE001
-        freeze_err = f"{type(e).__name__}: {e}"[:300]
-        say(f"freeze failed: {freeze_err}")
-    return freeze_err
+        if freeze.live_runs(paths().TW):
+            return None
+        start = out.tell()
+        data_step(out, env, "freeze", "--locked", "--label", f"rebuildq {job['id']}")
+        return None
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == run_report.STOPPED:
+            raise
+        # Keep the refusal itself in the job record, even when the writer logged an earlier error.
+        with open(out.name, "rb") as log:
+            log.seek(start)
+            lines = log.read().decode("utf-8", errors="replace").strip().splitlines()
+        why = lines[-1][:300] if lines else f"freeze exited {exc.returncode}"
+    except Exception as exc:  # noqa: BLE001
+        why = f"{type(exc).__name__}: {exc}"[:300]
+    out.write(f"{stamp()} not frozen: {why}\n")
+    return why
 
 
 def sync_data(job, out):

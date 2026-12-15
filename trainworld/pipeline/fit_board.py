@@ -420,6 +420,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("yes").add_argument("cc", type=str.upper)
+    commands.add_parser("stamps").add_argument("path", type=Path)
     commands.add_parser("settle").add_argument("--before", type=Path, required=True)
     m = commands.add_parser("measure")
     m.add_argument("cc", nargs="+", type=str.upper)
@@ -428,6 +429,8 @@ def main():
     m.add_argument("--binary", type=Path, help="already built trip_bands")
     m.add_argument("--bands", type=Path, help="archived candidate trip_bands JSON")
     args = parser.parse_args()
+    if args.command == "stamps":
+        return write_stamps(ROOT, args.path)
     if args.command == "settle":
         print("RESULT " + json.dumps(settle(ROOT, args.before)), flush=True)
         return

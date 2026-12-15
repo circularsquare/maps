@@ -908,7 +908,8 @@ def main(argv):
     pos = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in valued]
     cmd = pos[0] if pos else "freeze"
     if cmd == "freeze":
-        freeze(root, opt("--label", ""), "--force" in argv, "--locked" in argv)
+        freeze(root, opt("--label", ""), "--force" in argv, "--locked" in argv,
+               sim=os.environ.get("TW_SIM_DIR"), target=os.environ.get("TW_CARGO_TARGET_DIR"))
     elif cmd == "list":
         channels, _, _ = published(root)
         for p in freezes(root):

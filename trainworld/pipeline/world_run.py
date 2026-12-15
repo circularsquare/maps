@@ -62,35 +62,58 @@ times live in each row of pipeline/world_plan.json; a report a batch goes to
 Stop: world_run.py stop <batch or job> [--now], or ctrl-c. See docs/world-run.md for
 resuming, step alarms, faults, exit codes and running against another tree.
 """
-import ast
 import contextlib
 import datetime
-import importlib
+import faulthandler
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import requests
+
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, str(HERE))
+CODE = Path(os.environ.get("TW_CODE_DIR") or HERE.parent)
+if __name__ == "__main__" and sys.argv[1:2] == ["step"] and CODE != HERE.parent:
+    # An explicit queue step (including light_pass) still enters through the live runner.
+    runpy.run_path(str(CODE / "pipeline/world_run.py"), run_name="__main__")
+    sys.exit(0)
+
+TOOLS = (HERE.parent / "tools").resolve()
+sys.path[:0] = [str(HERE), str(TOOLS)]
 import built_dirs  # noqa: E402
+import freeze  # noqa: E402
 import gate_record  # noqa: E402
+import geofabrik  # noqa: E402
+import market_rows  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
+import run_commit as commits  # noqa: E402
 import run_report  # noqa: E402
-from run_report import STOPPED  # noqa: E402
+import seam_record  # noqa: E402
+import shared_lock  # noqa: E402
+import simbin  # noqa: E402
 import solve_stage  # noqa: E402
 import work_from_home  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
 from rebuild import Rebuild  # noqa: E402
-from run_redirect import Redirect  # noqa: E402
+from run_redirect import Redirect, run_main  # noqa: E402
+from run_report import STOPPED  # noqa: E402
+
+# A step imports its own payload after Redirect. Importing inbox there would put live pipeline/ first.
+if HERE.parent == TOOLS.parent and sys.argv[1:2] != ["step"]:
+    import inbox
+    import intercity
 REAL = HERE.parent
 MAPS = REAL.parent
 OSM = REAL / "data/raw/osm"
@@ -162,18 +185,11 @@ class Slots:
 
 
 def shared():
-    """pipeline/shared_lock, imported at first use (HERE is on the path from the top of this file)."""
-    return importlib.import_module("shared_lock")
-
-
-def run_commit():
-    """pipeline/run_commit, imported at first use."""
-    return importlib.import_module("run_commit")
+    return shared_lock
 
 
 def simbin_mod():
-    """pipeline/simbin, imported at first use."""
-    return importlib.import_module("simbin")
+    return simbin
 
 
 def step_compile_error(log, tail=None):
@@ -193,26 +209,12 @@ def step_compile_error(log, tail=None):
 
 # ================================================================ a step, in its own process
 
-def run_main(modname, args):
-    """A pipeline script's `if __name__ == "__main__":` block, run in its already imported (and,
-    with --root, redirected) module, with sys.argv as the script would see it."""
-    m = importlib.import_module(modname)
-    tree = ast.parse(Path(m.__file__).read_text(encoding="utf-8-sig"))  # market_drives.py starts with a BOM
-    blocks = [n for n in tree.body if isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
-              and isinstance(n.test.left, ast.Name) and n.test.left.id == "__name__"]
-    if not blocks:
-        raise SystemExit(f"{modname}: no __main__ block")
-    sys.argv = [m.__file__] + list(args)
-    exec(compile(ast.Module(body=blocks[-1].body, type_ignores=[]), m.__file__, "exec"), m.__dict__)
-
-
 def step_main(argv):
     """`step <script> args...` runs a pipeline or checks script; `step @<name> args...` one of
     the runner's own pieces below."""
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     sys.stderr.reconfigure(encoding="utf-8")
     if os.environ.get("TW_FAULT_S"):  # a step that hangs silently: every N seconds its stack goes to its log
-        import faulthandler
         faulthandler.dump_traceback_later(int(os.environ["TW_FAULT_S"]), repeat=True, file=sys.stderr)
     elif os.environ.get("TW_STEP_LOG"):
         quiet_watch(os.environ["TW_STEP_LOG"], int(os.environ.get("TW_QUIET_S", QUIET_S)), int(os.environ.get("TW_STEP_ALARM_S", STEP_ALARM_S)))
@@ -234,8 +236,8 @@ def step_main(argv):
 def corridors_file(args):
     """T-4199: the market's corridor file (tools/corridor_file.mjs) over the run root's rows, drives and demand WASM."""
     root = Path(os.environ.get("TW_RUN_ROOT") or REAL)
-    if root.resolve() == REAL.resolve():  # it loads this tree's demand WASM and app/ sources
-        shared().wait_app(REAL)
+    if root.resolve() == TOOLS.parent:  # it loads this tree's demand WASM and app/ sources
+        shared().wait_app(root)
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     r = subprocess.run(["node", str(root / "tools/corridor_file.mjs"), "--strict", "--need-drives", *args], cwd=str(root.parent),
                        stdout=sys.stdout, stderr=subprocess.STDOUT, creationflags=flags)
@@ -246,7 +248,6 @@ def corridors_file(args):
 def quiet_watch(log, secs, alarm=STEP_ALARM_S):
     """Dump stacks into the step's log after `secs` of silence (C timer, fires even while C holds the GIL),
     re-armed whenever the log grows, plus a one-off dump at `alarm` seconds from step start (T-6037)."""
-    import faulthandler
     faulthandler.dump_traceback_later(secs, repeat=True, file=sys.stderr)
     t0 = time.time()
 
@@ -366,7 +367,6 @@ class Run(Rebuild):
             gone = len(reg["cities"]) != before
             if gone:
                 shared().write_atomic(self.reg_path, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
-                import market_rows  # shared() put the pipeline on the path (the runner runs with -I, T-779)
                 market_rows.save(reg, market_rows.load(self.root), self.root)
             for i in ids:
                 p = self.packs / f"{i}.market.json"
@@ -419,9 +419,8 @@ class Run(Rebuild):
         if self.scratch:
             return None
         try:
-            if not shared().twpaths.is_main(REAL):  # shared() also adds tools/ to sys.path before any lock
+            if not shared().twpaths.is_main(REAL):
                 return None
-            import inbox
             head = f"[world_run, automatic] batch {self.batch}" + (f" (rq {rq})" if (rq := os.environ.get("REBUILDQ_JOB")) else "")
             return inbox.send(" ".join(f"{head}: {text}".split()))
         except Exception as e:  # noqa: BLE001 (messaging must never fail a run or mask its exit code)
@@ -483,7 +482,6 @@ class Run(Rebuild):
         mine = {e for r in rows if r["id"] in reset or self.needs_build(r) for e in r["extracts"]}
         if not mine:
             return None
-        import geofabrik
         why = osm_sweep.over_cap(OSM, mine, {e for r in self.rows() if self.claimed(r) and self.needs_build(r) for e in r["extracts"]}, geofabrik.size)
         if why and not dry:
             raise SystemExit(f"refused, nothing changed: {why}")
@@ -512,7 +510,7 @@ class Run(Rebuild):
         if self.frozen_sim and "TW_SIM_DIR" not in e:
             e["TW_SIM_DIR"] = str(self.frozen_sim / "sim")
             e.setdefault("TW_CARGO_TARGET_DIR", str(self.frozen_sim / "target"))
-        if self.scratch and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
+        if (self.scratch or CODE != REAL) and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
         e.update(TW_STEP_LOG=str(log), TW_BATCH_STOP=str(self.logs / "STOP"), TW_WORLD_STOP=str(self.stop_file))
@@ -523,7 +521,7 @@ class Run(Rebuild):
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"### {datetime.datetime.now().isoformat(timespec='seconds')} {name} {' '.join(args)}\n")
             f.flush()
-            p = subprocess.Popen([sys.executable, "-I", "-u", os.path.abspath(__file__), "step", name, *args],
+            p = subprocess.Popen([sys.executable, "-I", "-u", str(CODE / "pipeline/world_run.py"), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
             limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
             alarm = int(e.get("TW_STEP_ALARM_S", STEP_ALARM_S))
@@ -1184,8 +1182,6 @@ class Run(Rebuild):
 
     def downloads(self, exs, admin):
         """Each extract whose caches are not all on disk, unless its .osm.pbf is: four tries."""
-        import requests
-        import geofabrik
         failed = {}
         for e in exs:
             stem = str(OSM / e.replace("/", "_"))
@@ -1356,11 +1352,12 @@ class Run(Rebuild):
 
     @contextlib.contextmanager
     def packs_window(self, what):
-        import fit_board
-        import freeze
         with self.held("packs", what):
             freeze.wait_gates(self.root)
-            fit_board.write_stamps(self.root, self.logs / "fit-before.json")
+            ok, _, tail = self.step("fit_board", ["stamps", str(self.logs / "fit-before.json")],
+                                    self.logs / "fit.log", threads=1)
+            if not ok:
+                raise RunFault(f"fit stamps failed: {str(tail)[-300:]}")
             yield
 
     def gate_held(self, ids, L):
@@ -1438,7 +1435,6 @@ class Run(Rebuild):
         """T-1079, T-1986: a server already on the gate's port would answer the gate's poll and be taken
         for the runner's own Vite (37 US rows parked on another session's), so a run stops here, at its
         start as well as before each gate."""
-        import socket
         for host in ("127.0.0.1", "::1"):
             try:
                 socket.create_connection((host, self.port), timeout=2).close()
@@ -1447,14 +1443,13 @@ class Run(Rebuild):
             raise (RunFault if fault else SystemExit)(f"port {self.port} is already taken (another session's Vite?); pick a free one with --port")
 
     def start_vite(self, L):
-        import urllib.request
         self.check_port(fault=True)
         log = open(f"{L}.vite.log", "a", encoding="utf-8")
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         self.vite_log = (log.name, os.path.getsize(log.name))  # appended to: an earlier gate's errors don't count
         # T-5885: the run's app copy with the zones' json as the registry lock's writers left it (freeze.GAME: the app
         # imports registry.json, which a Vite reads once); other json stays frozen with the code reading it
-        app, game = self.freeze_app(), run_commit()
+        app, game = self.freeze_app(), commits
         with self.held("registry", f"the game json for {Path(L).name}"):
             for src in (p for p in (self.root / game.GAME_DIR / g for g in game.freeze.GAME) if p.exists()):
                 shutil.copyfile(src, app.parent / game.GAME_DIR / src.name)
@@ -1536,8 +1531,6 @@ class Run(Rebuild):
             if set(want) - set(order):
                 self.problem(f"--ids not registered, not solved: {' '.join(i for i in want if i not in order)}")
             return [i for i in want if i in order]
-        shared()
-        import seam_record
         old = seam_record.stale_ids(seam_record.check(self.packs, self.root / "pipeline/borders.json"))
         return sorted(set(self.pair_ids(moved or [])) | (set(old) & set(order)), key=order.index)
 
@@ -1648,8 +1641,6 @@ class Run(Rebuild):
         (seam_record.py), named in the output and the report; it is a note, not a problem, since the packs it names
         are mostly not this join's (`join --reseam --ids a,b` solves them). A failed check only warns."""
         try:
-            shared()  # puts the pipeline on the path (the runner runs with -I, T-779)
-            import seam_record
             res = seam_record.check(self.packs, self.root / "pipeline/borders.json")
         except Exception as e:
             print(f"  warning: seamless factors of the packs not checked: {e}", flush=True)
@@ -1810,7 +1801,7 @@ class Run(Rebuild):
         """T-4760, T-5896: commit pipeline files and sync master's game json from the newest freeze (run_commit.py)."""
         if self.scratch:
             return
-        fn = run_commit().sync if sync_only else run_commit().commit
+        fn = commits.sync if sync_only else commits.commit
         what, problem = fn(self.root, self.batch)
         if problem and problem not in self.report.get("problems", []):
             self.problem(problem)
@@ -1820,7 +1811,6 @@ class Run(Rebuild):
 
     def freeze(self):
         """Freeze a completed join when no other run is live, then sync master's game json from the freeze."""
-        import freeze
         if self.stop_asked():
             return
         if any(p.startswith("market step failed") for p in self.report.get("problems", [])):
@@ -1900,7 +1890,6 @@ class Run(Rebuild):
             solve_stage.make(self.root, u)
         except OSError as x:
             raise RunFault(f"joint group {name}: its stage was not made ({x}); the live packs are untouched")
-        import intercity
         # the re-gate's baseline: the packs just before this solve, and the rates (a member already outside them is not its doing, T-3682)
         rates = [("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])] if self.everyday else []
         res9 = solve_stage.tree(self.root, name) / built_dirs.RES9

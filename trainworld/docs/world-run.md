@@ -82,6 +82,14 @@ old keys and deletes older unused ones). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_D
 the run prints, and reports as a note, every file where an external copy is not HEAD's `sim/`, saying which match the
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
+**One Python copy per queue job.** At job start `rebuildq.py` leases a separate content-keyed copy of
+`pipeline/` and `checks/` in `%TEMP%/tw-code-cache`. Python steps use that copy (`TW_CODE_DIR`) through the
+fit settle, so a landing between the before stamps and the settle cannot change how the steps compare packs.
+The parent `world_run.py` starts in the checkout and loads its modules at startup. Steps use `TW_RUN_ROOT`
+for live data and tracked outputs, or the scratch or solve tree when one is selected. Hand runs without
+`TW_CODE_DIR` use the checkout. Scripts in `tools/` are not copied. Browser JavaScript runs from the
+checkout so Chrome uses the shared core registry and pinning tool.
+
 **Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
 nothing). It refuses the whole call if any row is gated, held, claimed by a live run, or shipped but missing
 from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve

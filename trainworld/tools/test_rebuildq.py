@@ -14,6 +14,16 @@ import testroot  # noqa: E402
 from testroot import rebuildq  # noqa: E402
 
 
+def queue_tree(test):
+    import contextlib
+    from unittest import mock
+    root = testroot.make(test)
+    lease = mock.patch.object(rebuildq.simbin, "frozen_code", side_effect=lambda *a, **kw: contextlib.nullcontext(root.parent / "code"))
+    lease.start()
+    test.addCleanup(lease.stop)
+    return root
+
+
 def make_backup(task, age):
     d = rebuildq.WORK / f"pre-{task.replace('-', '')}"
     (d / "packs").mkdir(parents=True)
@@ -85,7 +95,7 @@ class Rules(unittest.TestCase):
 
     def setUp(self):
         from unittest import mock
-        self.root = testroot.make(self)
+        self.root = queue_tree(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         for name, val in (("load_waiting", []), ("load", (16, [])), ("prune", ([], []))):
             p = mock.patch.object(rebuildq.ledger, name, return_value=val)
@@ -254,7 +264,7 @@ class WorldAllowance(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = testroot.make(self)
+        self.root = queue_tree(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         usage = collections.namedtuple("usage", "total used free")
         for obj, name, val in ((rebuildq.ledger, "load_waiting", []),
@@ -328,7 +338,7 @@ class WorldCores(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = testroot.make(self)
+        self.root = queue_tree(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         self.script = self.root / "x.py"
         self.script.write_text("", encoding="utf-8")
@@ -484,11 +494,23 @@ class RealTreeRefused(unittest.TestCase):
 
 
 class DirectMessages(unittest.TestCase):
+    def test_chain_routes_only_script_positions_through_copy(self):
+        code = self.root.parent / "code"
+        py = ["{py}", "-I"]
+        live = [*py, "trainworld/pipeline/world_run.py", "step", "light_pass", "run"]
+        chain = [*py, "trainworld/tools/chain.py", *live, "--then"]
+        cmd = [*chain, *py, "trainworld/pipeline/build_city.py", "seo", "--then",
+               *py, "trainworld/checks/pack_gate.py", "seo", "--out", "trainworld/pipeline/arg.py"]
+        step = [*py, str(code / "pipeline/world_run.py"), "step"]
+        self.assertEqual(rebuildq.code_command(cmd, code),
+                         [*chain, *step, "build_city", "seo", "--then", *step, "pack_gate", "seo",
+                          "--out", "trainworld/pipeline/arg.py"])
+
     """T-6002: every queue end sends one direct message via inbox.send, plus spawn-token, write-on-change, and .err cleanup."""
 
     def setUp(self):
         from unittest import mock
-        self.root = testroot.make(self)
+        self.root = queue_tree(self)
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         self.jobs = [
             {"id": "j1", "task": "T-1", "what": "one", "cmd": ["{py}", "x.py"], "cores": 1},
@@ -513,6 +535,12 @@ class DirectMessages(unittest.TestCase):
                 return real(args, **kw)
             if str(rebuildq.CORES) in map(str, args):
                 return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
+            if "stamps" in args:
+                return subprocess.CompletedProcess(args, 0)
+            if "freeze" in args:
+                if freeze_err:
+                    print(freeze_err, file=kw["stdout"], flush=True)
+                return subprocess.CompletedProcess(args, int(bool(freeze_err)))
             if "settle" in args:
                 kw["stdout"].write(rebuildq.run_report.fit_line(fit_held or []) + "\n")
                 return subprocess.CompletedProcess(args, settle_rc)
@@ -522,7 +550,6 @@ class DirectMessages(unittest.TestCase):
         with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
                 mock.patch.object(rebuildq, "load_queue", return_value=queue or [job, *self.jobs[1:]]), \
                 mock.patch.object(rebuildq.run_commit, "commit", return_value=("ok", None)), \
-                mock.patch.object(rebuildq.freeze, "freeze", side_effect=SystemExit(freeze_err) if freeze_err else None), \
                 mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
             return rebuildq.exec_job(job["id"])
 
@@ -618,6 +645,26 @@ class DirectMessages(unittest.TestCase):
                 events.append("unlock")
 
         def run(cmd, out, env):
+            self.assertEqual(env["TW_RUN_ROOT"], str(self.root))
+            self.assertEqual(env["TW_CODE_DIR"], str(self.root.parent / "code"))
+            if "step" in cmd:
+                self.assertEqual(cmd[2], str(self.root.parent / "code/pipeline/world_run.py"))
+                self.assertEqual((env["TW_SIM_DIR"], env["TW_CARGO_TARGET_DIR"]), (str(top / "sim"), str(top / "target")))
+            if "stamps" in cmd:
+                self.assertEqual(cmd[4:6], ["fit_board", "stamps"])
+                before.append(cmd[-1])
+                return 0
+            if "freeze" in cmd:
+                self.assertEqual(cmd[4:], ["freeze", "--locked", "--label", "rebuildq j1"])
+                with mock.patch.dict(os.environ, env), mock.patch.object(rebuildq.freeze, "ROOT", self.root):
+                    try:
+                        rebuildq.freeze.main(cmd[5:])
+                    except SystemExit as exc:
+                        print(exc, file=out, flush=True)
+                        return 1
+                return 0
+            if "settle" in cmd:
+                self.assertEqual(cmd[4:], ["fit_board", "settle", "--before", *before])
             events.append("settle" if "settle" in cmd else "write")
             paths.append((env["TW_SIM_DIR"], env["TW_CARGO_TARGET_DIR"]))
             return 0
@@ -628,7 +675,7 @@ class DirectMessages(unittest.TestCase):
                 raise SystemExit("refused")
 
         for refused in (False, True):
-            events, paths = [], []
+            events, paths, before = [], [], []
             board.save(self.root, [dict(country=c, state="live", live={}, error="retry") for c in ("XX", "YY")])
             with self.subTest(refused=refused), mock.patch.dict(os.environ, TW_SIM_DIR="", TW_CARGO_TARGET_DIR="other"), \
                     mock.patch.object(rebuildq, "load_queue", return_value=[job]), \
@@ -871,7 +918,7 @@ class RowOverlap(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = testroot.make(self)
+        self.root = queue_tree(self)
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         self.wr = self.root / "world_run.py"
         self.wr.write_text("", encoding="utf-8")
