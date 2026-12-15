@@ -69,9 +69,9 @@ have been going faster), and tell her which.
 
 - **Telling a running worker something**: SendMessage for a builder, `gemini_agent.py say <name> "<text>"` for a Neon worker (it gets it
   as soon as its current tool call ends); once ended, `resume <name> --note "..."`, whoever started it.
-- **A resume note that ends in a full test run** repeats the general rule: an unexpected failure in a test the worker didn't write is
-  asked about before any test, expected value or code changes. A note that asks only about one named test reads as leave to rewrite
-  the others (T-6551, 12-14: 39 failures hidden by test rewrites over three runs).
+- **A resume note that ends in a full test run** repeats the general rule (trainworld/CLAUDE.md "A failing test"): ask before an
+  expected result, a loosened check or a rule changes; everything else the worker fixes and carries on. A note that names only one
+  test reads as leave to rewrite the others (T-6551, 12-14: 39 failures hidden by test rewrites over three runs).
 - **A fresh worker, not another resume,** for a task whose worker has run about 2 hours or more and now meets a rebase or a full test
   run: start one on the same tree with a short summary of where it stands (T-6551, 12-14: over 800 steps in one conversation).
 - **Test groundwork lands first**: when a change will trip many old tests for one shared reason (a fixture shortcut, a helper the

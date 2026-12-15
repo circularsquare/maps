@@ -595,7 +595,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path (taking, 2026-12-14, agent t6201)
+- T-6201 [P2] {L:map-look} Trains are drawn on the simulation's own track path
   - Context: Her 12-14, a repeat: 'trains really should not be ever drawn off track.' Trains use a rougher copy of the track's path, worked out again by the map, so they slide sideways at turns. This is the map's half (steps 3 to 6 of notes/T-6201-plan.md, Astra, about 80 min): trains use the path T-6480 gives and the map's sideways copy goes.
   - Goal: No car is drawn more than 0.5 m off the track its train runs on, at stations, turns and crossovers, on her Tallinn save, Amsterdam and NYC
   - Other: notes/line61-tallinn-diagnosis.md
@@ -1013,6 +1013,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
+- T-6584 [P1] {L:checks} Rebase continue stages resolved files itself (taking, 2026-12-14, agent t6584)
+  - Context: Since 12-12 (t6335) an Astra worker can't git add during a rebase conflict: its sandbox can't write the tree's git index. Recorded only as a manual workaround in the handoff; the tooling freeze (12-07 to 12-14) held a fix. Cost T-6551 a run on 12-14. agent-tree.mjs runs outside the sandbox. About 20 min.
+  - Goal: agent-tree.mjs continue stages each conflicted file that has no conflict markers left, so a sandboxed worker finishes its own rebase.
+- T-6585 [P1] {L:checks} Test tool's failure note follows the new rule
+  - Context: Her 12-14 ~21:00: 'yes replace stop and ask rule'. trainworld/CLAUDE.md 'A failing test' now says: fix your own code and keep going; a test setup laying track the game's way is fine; ask only before changing an expected result, loosening or skipping a check, or changing a rule. agent_cargo.py's note_refusal still says stop at any unexpected failure. About 15 min.
+  - Goal: The after-failure note says the same as 'A failing test' in trainworld/CLAUDE.md, in one or two lines, pointing to it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

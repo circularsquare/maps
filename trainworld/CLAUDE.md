@@ -124,9 +124,10 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Before starting**, `git status` and the "taking" marks; leave other agents' files alone. You may change a file
   or function your launch didn't list when a cleaner way needs it; gates.mjs lists those and asks for one line on
   why in your report (her 12-10).
-- **A test you wrote fails unexpectedly** (her 12-10): stop at its first unexpected failure and ask (a Neon worker asks
-  its question; others stop and report), with the test, what it expected and got, and your read of which is right.
-  Don't change its expected result or the code to make it pass first.
+- **A failing test** (her 12-14, replacing 12-10's): fix your own code and keep going. Changing a test's setup so it lays
+  track the way the game does is fine too. Stop and ask only before you change a test's expected result, loosen or skip a
+  check, or change a rule (a Neon worker asks its question; others stop and report), with the test, what it expected and
+  got, and your read of which is right.
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
   `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, `git add`, then `agent-tree.mjs continue <name>`.

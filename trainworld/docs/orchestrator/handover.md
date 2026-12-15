@@ -25,6 +25,8 @@ The app refuses a session start from a turn an automatic event began, so two sta
   answer` with her words, and the successor checks the open asks against the her-words file at takeover. An answer left only in chat
   stays on her list and she is asked again (12-14: the light fill, answered to orchestrator 15, was still open two sessions later:
   "you've asked me this before").
+- **A workaround written into the handoff files a task to remove it**, in the same step (12-14: the sandbox's rebase staging, noted
+  12-12 and done by hand until T-6584).
 - **The handoff file** holds only what is true now: the plan in order, what waits and why, one stage line per running worker, and traps only
   a person knows. Never her words or lasting habits: a habit goes in these docs.
 - **A handed-over session asks her nothing**: it sends its open questions to the successor, who asks or decides.
