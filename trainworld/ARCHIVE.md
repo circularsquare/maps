@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6648 [P2] {L:map-look} Outer-track side platforms drawn as wide as normal ones (2026-12-15): Open platform sides use the normal double's reach at every zoom; both-open boxes equal the plain box; closed sides keep their clearance; Neon review PASS. Close check (Neon): done.
 - T-6577 [P2] {L:track-simplify} {goal:T1} A station changes its curve only when you edit it (2026-12-15): Neighbour refresh one batch, no cascade; one shared neighbour lookup; held quote prices the refresh via the Construct trial in the Track moves row; full Rust suite green. Close check (Neon): done. goal T1 still untrue: platform edits still close gaps, linked singles follow live, adding back or widening moves kept rails, and old-save load repairs move rails; held by T-6578, T-6580, T-6610, T-6611, T-6625, T-6628.
 - T-6641 [P2] {L:solve-speed} Share achievements wait for the settled trip figures (2026-12-15): One settled-figures signal from demandClientPublish; achievements, stars and goals read only it; Neon review PASS. Close check (Neon): done.
 - T-6645 [P3] {L:checks} codex_agent.py accepts astra as the model name (2026-12-15): One table in tools/worker_models.py; --model astra now starts gpt-6.3-astra. Close check (Neon): done.
