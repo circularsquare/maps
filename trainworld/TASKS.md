@@ -67,7 +67,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A parked row's group is left unsolved, and the orchestrator can stop any world run or queue job cleanly with one allowed command
   - Other: Plan: notes/T-6654-plan.md (landings L2 and L4)
 - T-6646 [P2] {L:world-tooling} A world run writes only the packs its job names
-  - Context: 12-15 Indonesia's join re-solved 7 units outside Indonesia (Mexico live): each world_run mode picks its own rows from the flags it reads, and a bare --reseam means every stale unit worldwide. One pack set for every mode, a bare reseam refused unless --world, the solve refusing units outside it, unread flags refused. Her ask 12-15; notes/T-6646.md.
+  - Context: L4 and L5 of notes/T-6654-plan.md: one pack set per job and the three named kinds of run, then the old modes deleted
   - Goal: No world run can solve or write a unit outside the packs its job names, and any flag a mode doesn't read is refused when the job is queued
   - Other: Plan: notes/T-6654-plan.md (landings L3, L4, L5)
 - T-6650 [P3] {L:world-tooling} Work-from-home test reads a copied pack, not France's live one
@@ -231,7 +231,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows
   - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
   - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
-- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update
+- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update (taking, 2026-12-15, agent t6675)
   - Context: Confirmed 12-15 by timing 42ada2a77 (T-6462) against its parent on her Asia save: the commit adds waits behind page rows (660 ms) and name patch (180-210 ms) to later clicks; the parent has none. The early full state was meant for stop clicks only. Details: notes/T-4442-regression-2026-12-15.md. Needs a plan.
   - Goal: Later clicks on running track on her Asia save wait behind no rows or name patch, and stop clicks keep their early path preview
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -886,7 +886,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Adding or removing a track at a station moves no placed rail outside that track and its own platforms; the t4941 test passes without a mark
   - Other: notes/T-6519.md
 - T-6611 [P2] {L:track-rework} {goal:T1} Widening a single to double keeps its existing ramp
-  - Context: Found 12-15 by T-6519's moved-rail check: in high_speed_and_tram_track_go_single_and_back, widening a high-speed single to a double moves the kept ramp 3.7 m, because wasm/rebuild.rs edge_ops_strip and ends.rs end_eases rewrite it. No rework task removes this step. About 45 min; needs a plan.
+  - Context: Found 12-15 by T-6519's moved-rail check: in high_speed_and_tram_track_go_single_and_back, widening a high-speed single to a double moves the kept ramp 3.7 m, because wasm/rebuild.rs edge_ops_strip and ends.rs end_eases rewrite it. Likely also NYC edit_bench's I3: widening edges 1720/1721 to 2 tracks moves piece 1720's rail 1.2 m (T-6624). About 45 min; needs a plan.
   - Goal: Widening or narrowing a track leaves every placed rail it keeps exactly where it was
   - Other: notes/T-6519.md
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
@@ -1067,9 +1067,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
-- T-6624 [P2] {L:checks} edit_bench names the step behind an invariant banner (taking, 2026-12-15, agent t6624)
-  - Context: The 12-15 NYC run flagged 'I3, found later: piece 1720 rail moved 119.9 cm (preview)' in Queens, but play.mjs prints the banner once with no step name and nothing kept the log, so the edit that moved a rail can't be found. The moved-rail check is new (4ddaa5010, 12-15).
-  - Goal: An invariant banner during edit_bench names the step and edit that raised it, and that rail move is traced to its edit
 - T-6627 [P2] {L:checks} Astra workers can run the core hold and git checkout
   - Context: Two gaps in Astra's sandbox on 12-15: bench_hold.ps1 sees no CPUs (Get-CimInstance gives 'hold: -1 physical cores, mask 0x0') so every bench needs a separate builder, and git checkout in its own tree is refused (cannot create .git/worktrees/<tree>/index.lock). Her 12-14: make what Astra can't do uniform with other agents.
   - Goal: An Astra worker runs its own bench under bench_hold and restores a file in its tree with git, as a Neon or Claude worker can
@@ -1138,7 +1135,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart
+- T-6651 [P2] {L:borders} Fit board marks city surveys and upper limits apart (taking, 2026-12-15, agent t6651)
   - Context: Her 12-15: city-only travel surveys (Jakarta, Manila, Karachi, Shanghai, Guangzhou: research/travel-evidence-world.md) show as lighter marks; a source counting smaller units than our zones (Sakernas 2.7 per 100) is an at-most point (survey_targets.py, census_targets.py, fit_ranges.json, tools/fitboard). Also (notes/world-tooling-survey-2026-12-15.md item 6): measure records the reach older packs used instead of refusing them. About 60 min.
   - Goal: The board plots a city survey as a lighter dot and an upper limit as an at-most mark, holds only on national figures, and measures older packs on any reach
 - T-6652 [P2] {L:borders} US and South Africa survey figures on the fit board
