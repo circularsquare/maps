@@ -126,6 +126,17 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6269 [P2] {L:loading} Find where NYC's line slots spend 2.3 s at load
   - Context: Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
   - Goal: NYC's map loads as fast as on v0.4.7.2
+- T-6595 [P2] {L:loading} Workers stay at full count after a big load
+  - Context: Her 12-14 diagnosis: the worker pool is cut from 3 to 1 right after the load, so a solve takes 131 s. T-4263 closed this fault, and it is back. Not covered by any open task.
+  - Goal: A big load keeps its workers until the calculating is done
+  - Other: notes/city-load-scale-2026-12-14.md
+- T-6596 [P2] {L:loading} Tokyo loads and edits within 20% of v0.4.7
+  - Context: Her yes 12-12: 'first map, loads and edits within 20% of 0.4.7 on the three test saves'. Ledger: Tokyo first map 6.9 to 19.8 s; station removal Tokyo 0.7 to 1.3 s, Belgrade 1.9 to 2.6 s, NYC 0.4 to 1.1 s. T-6269 covers NYC's load only.
+  - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
+- T-6594 [P2] {L:loading} The city in view loads without waiting for the save
+  - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
+  - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
+  - Other: notes/city-load-scale-2026-12-14.md
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -529,6 +540,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
   - Goal: A bus stop clicked onto a station stays at that station, and a click that can't work says why
   - Other: notes/picks-as-hints-2026-12-14.md
+- T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
+  - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
+  - Goal: Choose modes is shown again and polished, as she asked for after 0.5
+- T-6601 [P2] {L:other-modes} The tutorial shows in sandbox starts
+  - Context: Her 12-13: 'make sure the 1% tutorial step works in sandbox too'. Her 12-14: 'yeah lets have tutorial show in sandbox starts all its steps. dont need to show it in real network starts.' Today the card never shows in a sandbox. About 30 min.
+  - Goal: A new sandbox game shows every tutorial step; a real-network start shows none
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -614,6 +631,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On Berlin a tram and a high-speed line get thinner when a line on other tracks comes within 20 m. Her 12-14: 'that might end up having knockon consequences. i feel like we should keep this change more focused.' Not started; look at it again once T-6176's widths are live. About 2.5 hours.
   - Goal: A line keeps its full width beside lines on other tracks, at every zoom, and moves aside instead
   - Other: notes/line-width-changes-2026-12-14.md
+- T-6592 [P2] {L:map-look} A line keeps one width along its whole way
+  - Context: Her 12-10: 'this is like the 5th time ... a more general fix'; 12-14: 'gets thinner whenever nearish an island platform'. The one-stroke and per-track widths still differ (10.7 vs 8.0 px zoomed out), and T-6176's Goal keeps the step.
+  - Goal: A line is one width along its whole way, in every view and zoom, with a test that checks it
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -673,6 +693,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6495 [P2] {L:track-drawing} Lines are pushed apart on the map, never pulled together
   - Context: Her 12-14, Guro and Onsu in Seoul: at medium zoom lines bunch on fewer tracks than they run on, then spread when zoomed in. 'they should only be spread outward if too close / overlapping, never pulled inward together.' Pictures: artifacts/trainworld/scratch/t6495/fetched/. Design first.
   - Goal: At every zoom, two lines in a bundle are drawn at least as far apart as their tracks really are
+- T-6593 [P2] {L:track-drawing} A line's drawn path is continuous on boblovespi's save
+  - Context: Her 12-03: 'ensure that the train path drawn is continuous'. T-6405 closed with about 200 gaps up to 3.3 m left on that save. The check now counts gaps over 1 px; nobody has re-run the save.
+  - Goal: The line path drawn on the map has no gaps at joins, on big saves too
+  - Other: notes/T-6405.md
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -981,6 +1005,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6312 [P3] {L:board} {after:the tooling freeze (12-14)} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
+- T-6598 [P2] {L:board} A new ask is checked against her answered ones
+  - Context: Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'. The loading card question, answered 11-20, was asked again 12-14. asks.py has no check; fixes so far were written rules.
+  - Goal: She is never asked what she already answered: asks.py checks a new ask against answered ones, and old board answers are written into docs
 - T-6387 [P3] {L:checks} Weekly non-default settings check
   - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
   - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
@@ -999,10 +1026,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
-- T-6572 [P2] {L:checks} No test fails because the computer is busy (taking, 2026-12-14, agent t6572)
-  - Context: A timetable test allows 5 s of real time and took 6.8 s on a full machine, which refused T-6512's landing on 12-14 after 31 minutes of tests. It should count steps of work, as should any other test with a fixed time limit. About 20 min, Neon.
-  - Goal: A landing's tests give the same answer on a full machine as on a quiet one
-  - Other: test a_rare_local_behind_a_frequent_express_settles
 - T-6573 [P1] {L:checks} {after:T-6519} One table of track edits runs at every track landing
   - Context: Her 12-14: 'why were these regressions not caught'. Each test covered its own change. The table is the hotfix check's: her Berlin steps (49), add a track (225), passing tracks (116), plus lengthening after a delete, two close stations, a double off a station end, one of two side-by-side stations deleted, and one edit at day 4,000.
   - Goal: A landing fails if an edit moves placed track, overlaps it, breaks a line or uses memory that grows with the game's age; a landing that removes a refusal adds the layout it allowed
@@ -1013,22 +1036,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run (taking, 2026-12-14, agent t6586)
-  - Context: Her 12-14 21:00: 'please set up a way to message astra mid session. we need to haev astra set up fully.' Today an Astra (codex_agent.py) worker can only be stopped and started again with a note, which counts as a new run. Neon workers already have gemini_agent.py say and question.py (T-6014). Estimate about 60-90 min.
-  - Goal: codex_agent.py say delivers a message to a running Astra worker, and an Astra worker can ask a question and wait for the answer the same way a Neon worker does.
-- T-6587 [P2] {L:checks} {after:T-6586} Astra's report counts its refused commands
+- T-6587 [P2] {L:checks} Astra's report counts its refused commands
   - Context: Her 12-14 21:20 yes to T-6586's follow-ups ('yes those sound fine'). Neon and Claude reports count refused calls so missing permissions show; Astra's footer does not. About 30 min, Astra.
   - Goal: An Astra worker's report footer names how many commands were refused and which
-- T-6588 [P2] {L:checks} {after:T-6586} Astra's first runs say which permissions they lacked
+- T-6588 [P2] {L:checks} Astra's first runs say which permissions they lacked
   - Context: Her 12-14 21:20 yes to T-6586's follow-ups. Neon's first runs were asked which permissions they lacked, and the answers filled its allowlist; Astra's never were. About 30 min, Astra.
   - Goal: Each Astra report says which commands it needed and was refused, and the orchestrator reviews them for the allowlist
-- T-6589 [P2] {L:checks} {after:T-6586} Claude workers take messages and ask questions mid-run
+- T-6589 [P2] {L:checks} Claude workers take messages and ask questions mid-run
   - Context: Her 12-14 21:20 yes to T-6586's follow-ups. claude_agent.py workers get only a time warning mid-run; T-6586 gives Astra and Neon say and question through one shared module. About 40 min.
   - Goal: claude_agent.py say reaches a running Claude worker, and it can ask a question and wait for the answer, through T-6586's shared module
-- T-6591 [P1] {L:checks} Every long run writes its progress to its log
-  - Context: Her 12-14 22:00: 'can we please just make runs record progress in general? ... we shouldn't be running things blind.' T-6551's before/after check ran 20+ minutes with an empty log, so slow and stuck looked the same. One shared progress helper for Node and Python, used by every long run. About 90 min, Astra.
-  - Goal: Any run that can take over a minute shows in its log what it is doing and how far along it is, updated at least every minute
-  - Other: notes/T-6591.md
+- T-6600 [P2] {L:checks} No task waits on a phrase that never ends
+  - Context: tasks.py treats an {after:phrase} tag as blocked for good, so 91 open tasks look like they wait on her (T-3077, T-4044, T-3247, T-4918, T-3764 and more). Found in the 12-14 narrowed-goals sweep.
+  - Goal: Every open task's wait names a task id, release or her answer; tasks.py refuses phrase tags; old ones rewritten
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -1040,6 +1059,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
+- T-6599 [P3] {L:airports} Japanese players' low airport reports get their own fix
+  - Context: Her 12-06: 'players complain about specific smaller airports, often just across a city boundary'. Two Japanese players' reports were folded into T-3270, a Europe-only source that cannot answer them.
+  - Goal: The airports Japanese players say are too low are looked at and fixed, not only Europe's
 - T-4405 [P3] {L:world-rebuild} {after:the rebuild queue} Japan's small inhabited islands and the Kurils
   - Context: Code landed 12-07: Izu whole and Ogasawara clipped to the inhabited Bonins go into tyo (no new zones, her 12-07). Left: the queued tyo rebuild (job t4405-tyo, delete the old tyo caches listed in notes/T-4405.md first), then one look at japan.py outline tyo.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.

@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6591 [P1] {L:checks} Every long run writes its progress to its log (2026-12-14): progress helpers for Node and Python; cargo, landing steps, smoke, demandFinal, perf_bench and edit_bench pass progress to their logs; tests pass. Close check (Neon): done.
+- T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run (2026-12-14): codex_agent.py say and question.py work for Astra via a PostToolUse hook; 97 tool tests; live check delivered PLUM. Close check (Neon): done.
+- T-6572 [P2] {L:checks} No test fails because the computer is busy (2026-12-14): time limits in Rust, Python and TS tests replaced by work counts; changed suites pass; Neon review PASS. Close check (Neon): done.
 - T-6347 [P2] {L:board} Astra workers can stage files during a rebase (2026-12-14): closed without code: Done by T-6584 (3c0b3b026): agent-tree.mjs continue stages resolved files itself, so an Astra worker finishes its own rebase without git add.
 - T-6584 [P1] {L:checks} Rebase continue stages resolved files itself (2026-12-14): agent-tree.mjs continue stages resolved files and deletions itself; landing tests pass. Close check (Neon): done.
 - T-6585 [P1] {L:checks} Test tool's failure note follows the new rule (2026-12-14): note_refusal now matches trainworld/CLAUDE.md 'A failing test'. Close check (Neon): done.
