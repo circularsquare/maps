@@ -960,16 +960,17 @@ def add_gravity(cells_json, city, extra=None):
     """Solve the 2 km zone gravity with the sim crate's own code (sim/src/bin/pack_gravity.rs)
     and write the finished pack to data/packs/. One implementation of the gravity: the game
     rebuilds zone trips from these factors with the same decay table (notes/archive/t0001-0499/T-019.md). Zones
-    split by the cells' regions, the decay x the city's border factor across them (its config's
-    "border_factor", else BORDER_FACTOR_US; T-162, T-181); `extra` passes other pack_gravity
-    arguments (a later --border-factor wins)."""
+    split by the cells' regions; packs with a commute reach (borders.json `commute_reach_km` or
+    `commute_reach_default_km`) build at factor 1 with power 1 and no flat near end, else the
+    config's "border_factor" (or BORDER_FACTOR_US); `extra` passes other pack_gravity arguments
+    (a later --border-factor wins)."""
     cfg = CITIES[city]
-    factor = cfg.get("border_factor", BORDER_FACTOR_US)
     reach = listed_reach(cfg)
     if reach is not None:
-        decay_pow, decay_km = 1.0, reach
+        factor, decay_pow, decay_km = 1.0, 1.0, reach
         extra = ["--decay-flat-km", "0", *(extra or [])]
     else:
+        factor = cfg.get("border_factor", BORDER_FACTOR_US)
         if isinstance(cfg.get("curve"), str) and "decay_km" not in cfg:
             __import__("tier0").choose_curve(cfg)
         decay_pow = cfg.get("decay_pow", DECAY_POW_US)

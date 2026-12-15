@@ -49,9 +49,9 @@ census or registers then upgrade single inputs by replacing one function. What e
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
   `osm_water.source([<Geofabrik extracts>])` (T-041: OSM coastline sea plus the extracts' inland
   water).
-- Gravity curve: the country's commute_reach_km takes precedence. Otherwise use decay_pow and decay_km,
-  borrow a fitted curve ("borrowed" for cities, "borrowed_zone" for other zones), or fit to the
-  published mean, median or distance bands (fit_curve and fit_curve_bands).
+- Gravity curve: the country's commute reach (`commute_reach_km`, else `commute_reach_default_km` 10 km)
+  takes precedence with factor 1. Otherwise use decay_pow and decay_km, borrow a fitted curve ("borrowed"
+  for cities, "borrowed_zone" for other zones), or fit to published stats (fit_curve, fit_curve_bands).
 - Regions: one region, no border factor; or each cell's admin-1 region from the config's `regions`
   hook, with its `border_factor` across them (the US states, T-1016).
 

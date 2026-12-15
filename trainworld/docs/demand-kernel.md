@@ -35,8 +35,9 @@ levels:
    a hand list of named pairs of packs (T-2984: Gaza with each West Bank pack 0, West Jerusalem and
    the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
    `demand/cross.rs`), else from `pipeline/borders.json`:
-   the pack's own where one pack holds both regions, else 1 within a country listed in
-   `commute_reach_km`, else `admin1_default` (US 0.23), else `pack_line_default` 0.5.
+   the pack's own where a fixed pack holds both regions, else 1 within any country (every country has a
+   commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km; solved packs also take
+   factor 1 inside the pack and write it to their header).
    National borders take `national` for the pair or `national_default`.
 
    **4 km blocks in thin country** (T-852, `zone_size`). A pack may join an aligned 2x2 block of
@@ -57,10 +58,10 @@ levels:
    pack, flatter at the near end so residents of job-rich places commute out to suburban jobs as
    LODES has them, undershooting as Anita asked (how it was fitted and its effect per pack:
    notes/T-185.md, notes/T-198.md). It does not depend on the network, so edits never rerun it.
-   **The flat near end**. The US curve and the national curves in `commute_reach_km`
-   keep their near end. Other curves are held flat inside
-   2 km, f(d) = f(max(d, 2 km)) (`kernel::Curve`, `FLAT_NEAR_KM`), so a job in the home square (its
-   own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
+   **The flat near end**. Every country's commute reach (`commute_reach_km`, else
+   `commute_reach_default_km` 10 km) and the US curve keep their near end. Older packs built before
+   a country's reach solve may still carry a 2 km flat near end (`kernel::Curve`, `FLAT_NEAR_KM`),
+   so a job in the home square (its own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
    A pack carries its value in its gravity block (`decay_flat_km`,
    absent, none), and every reader of the curve takes it from there: the runtime's table
    (`DemandApi::new` copies it into `Params::decay_flat_km`; `kernel::gravity` with no shipped

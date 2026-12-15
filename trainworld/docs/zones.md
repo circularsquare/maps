@@ -388,9 +388,9 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
   links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:
   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984: Gaza and the West Bank
-  packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (New Jersey and Pennsylvania take Philadelphia's,
-  Maryland and DC Washington's 0.45). Otherwise a country in `commute_reach_km` takes 1 between its packs,
-  the US takes 0.23 between states, and the remaining domestic lines default to 0.5 (T-1163).
+  packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (for solved packs
+  this is now 1, written into the header; fixed packs keep their header's). Otherwise every country takes
+  1 between its packs (every country has a commute reach in `commute_reach_km` or `commute_reach_default_km` 10 km).
   A line that runs through **one continuous
   city** takes less damping or none (T-1192, Anita 2026-10-24, instead of merging the two zones;
   `borders.json` `seamless`, written by `pipeline/seams.py`, which every join runs first): two packs of one country

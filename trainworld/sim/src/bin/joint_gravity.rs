@@ -3,7 +3,7 @@
 //!   cargo run --release --features demand --bin joint_gravity -- --packs a,b,.. --out FILE [--root ..]
 //!       [--cut-km 150] [--tol 1e-8] [--threads 3] [--dry] [--check] [--report data/work/joint_report.json]
 //!       [--dump factors.json] [--anderson 12] [--max-iters 500]
-//!       [--admin1 F]  (F in place of borders.json's admin-1 default, for fitting it)
+//!       [--admin1 F]  (F in place of borders.json's domestic line factor, for fitting it)
 //!       [--taper-km L]  (near-line domestic commute taper decay length in km, 0 disables; US off)
 //!       [--no-seamless]  (borders.json's `seamless` pairs take the ordinary factor, for comparing)
 //!       [--fixed c,d [--init F] [--hold-report F [--new a,b]]]
@@ -44,8 +44,8 @@
 //! `LONG_SHARE` of every zone's workers (`--long-share`) commute to jobs `LONG_KM` away outside the
 //! balance, listed with the cross-pack commutes, their own pack's included.
 //!
-//! A listed country's solved packs take its commute reach with power one and no flat near end.
-//! Other solved packs take `kernel::flat_near_km` or the trial `--flat-km`. Fixed packs keep their curves.
+//! Each solved pack takes its country's commute reach (`commute_reach_km`, else `commute_reach_default_km`) with power one,
+//! no flat near end, and its domestic line factor inside the pack and across packs. Fixed packs keep their curves and border factors.
 //!
 //! The balance (T-297) runs per group of packs joined by any pair within the cut, each to `--tol`
 //! on every column (rows exact), with Anderson mixing; `--check` re-measures both after the solve,
@@ -119,6 +119,8 @@ fn solve(args: Vec<String>) {
     let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
     let net_path = get("--net-commuting").unwrap_or_else(|| format!("{root}/pipeline/net_commuting.json"));
     let net_commuting = border_slice::load_net_commuting(&net_path);
+    let admin1: Option<f64> = get("--admin1").map(|v| v.parse().unwrap());
+    let domestic = |country: &str| admin1.unwrap_or_else(|| cross::line_factor(&borders, country));
 
     // ---- the packs and their zones
     let mut packs: Vec<Pk> = vec![];
@@ -161,7 +163,8 @@ fn solve(args: Vec<String>) {
             })
             .collect();
         let n = z.n;
-        packs.push(Pk { id, country, header, bin, pk: kernel::PairKey::of(&z), border: pg.border_factor, curve, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
+        let border = if fixed { pg.border_factor } else { domestic(&country) as f32 };
+        packs.push(Pk { id, country, header, bin, pk: kernel::PairKey::of(&z), border, curve, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
         off += n;
     }
     let nz = off;
@@ -263,11 +266,11 @@ fn solve(args: Vec<String>) {
             } else if let Some(&f) = seamless.get(&(a, b)) {
                 f
             } else if ca == cb {
-                get("--admin1").map_or_else(|| cross::line_factor(&borders, ca), |v| v.parse().unwrap()) as f32
+                domestic(ca) as f32
             } else {
                 cross::border(&borders, ca, cb) as f32
             };
-            // Taper applies to domestic pack-line pairs (admin1 default or partial seamless),
+            // Taper applies to domestic pack-line pairs below 1 (e.g. --admin1 or a fixture without a default reach),
             // never to named overrides, intra-pack region pairs, international borders, or
             // countries with taper disabled (US).
             taper_eligible[i] = a != b
@@ -929,6 +932,7 @@ fn solve(args: Vec<String>) {
         pg.flat_km = p.curve.flat_km;
         pg.decay_km = p.curve.km;
         pg.decay_pow = p.curve.pow;
+        pg.border_factor = p.border;
         let r = p.off..p.off + p.z.n;
         pg.row = row[r.clone()].to_vec();
         pg.col = col[r.clone()].to_vec();
@@ -1385,6 +1389,46 @@ mod tests {
             let (h, b) = pack::load_raw(&format!("{dir}/data/packs/{id}.json")).unwrap();
             let pg = pack::parse(&h, &b).unwrap().gravity.unwrap();
             assert_eq!((pg.decay_pow, pg.decay_km, pg.flat_km), (1.0, 16.0, 0.0));
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn default_commute_reach_sets_curves_and_clears_pack_border_factor() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("joint-default-reach-{}", std::process::id()));
+        for dir in ["pipeline", "app/src/game", "data/packs"] { fs::create_dir_all(root.join(dir)).unwrap(); }
+        let write = |file: &str, data: Value| fs::write(root.join(file), data.to_string()).unwrap();
+        write("pipeline/borders.json", json!({"commute_reach_km": {"FR": 16}, "commute_reach_default_km": 10}));
+        write("pipeline/border_pairs.json", json!({"pairs": []}));
+        let specs: [(&str, Vec<f32>, Vec<u8>, Vec<&str>, kernel::Params); 3] = [
+            ("a", vec![0.0, 2000.0], vec![0, 1], vec!["PA", "NJ"], kernel::Params { border_factor: 0.23, decay_pow: 0.8, decay_km: 30.0, decay_flat_km: 0.0, ..Default::default() }),
+            ("b", vec![6000.0], vec![], vec!["00"], kernel::Params { border_factor: 0.23, decay_pow: 1.3, decay_km: 20.0, decay_flat_km: 2.0, ..Default::default() }),
+            ("c", vec![12000.0], vec![], vec!["00"], kernel::Params { border_factor: 0.23, decay_pow: 0.8, decay_km: 30.0, decay_flat_km: 2.0, ..Default::default() }),
+        ];
+        let mut cities = vec![];
+        for (id, xs, region, rids, params) in specs {
+            let n = xs.len();
+            let mut city = pack::City { name: id.into(), h3: (1..=n as u64).collect(), x: xs, y: vec![0.0; n], pop: vec![100.0; n], jobs: vec![100.0; n], region, gravity: None };
+            let (z, g, _) = kernel::city_gravity(&city, &params);
+            city.gravity = Some(kernel::to_pack_gravity(&z, &g, &params));
+            let (header, bin) = pack::write(&city);
+            let mut h: Value = serde_json::from_str(&header).unwrap();
+            h["regions"] = json!({"ids": rids});
+            cities.push(json!({"id": id, "country": "US", "origin": h["origin"]}));
+            write(&format!("data/packs/{id}.json"), h);
+            fs::write(root.join(format!("data/packs/{id}.bin")), bin).unwrap();
+        }
+        write("app/src/game/registry.json", json!({"cities": cities}));
+        let dir = root.to_str().unwrap();
+        solve(["--root", dir, "--packs", "a,b", "--fixed", "c", "--threads", "1", "--report", &format!("{dir}/report.json"), "--out", &format!("{dir}/market.json")].map(String::from).into());
+        let report: Value = serde_json::from_slice(&fs::read(root.join("report.json")).unwrap()).unwrap();
+        for pair in report["border_pairs"].as_array().unwrap() { assert_eq!(pair[2], json!(1.0), "{pair}"); }
+        for (id, want) in [("a", (1.0, 10.0, 0.0, 1.0)), ("b", (1.0, 10.0, 0.0, 1.0)), ("c", (0.8, 30.0, 2.0, 0.23))] {
+            assert_eq!(report["curves"][id], json!([want.0, want.1, want.2]));
+            let (h, b) = pack::load_raw(&format!("{dir}/data/packs/{id}.json")).unwrap();
+            let pg = pack::parse(&h, &b).unwrap().gravity.unwrap();
+            assert_eq!((pg.decay_pow, pg.decay_km, pg.flat_km, pg.border_factor), want, "{id}");
         }
         fs::remove_dir_all(root).unwrap();
     }

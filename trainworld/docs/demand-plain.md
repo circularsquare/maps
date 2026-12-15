@@ -11,13 +11,12 @@ station buildings and T-2278's parking by income). The full rules are in demand.
 
 ## Who travels, and where to
 
-- **Commutes.** Japan and 31 European countries use one distance curve per country as their
-  packs are rebuilt or solved together. Elsewhere the game can fit a curve to commuting flows
-  or borrow one from cities with good data (Lagos).
+- **Commutes.** Every country uses one distance curve (its own reach in `borders.json`, or
+  10 km by default) as its packs are rebuilt or solved together, giving nearby jobs their full
+  weight with no flat near end. Older packs built before their next solve still carry their earlier
+  curve (fitted, borrowed, or with a 2 km flat near end) until re-solved.
   Jobs come from official counts where they exist, otherwise from buildings, OSM places and
-  population. The US and countries with a national commute reach give nearby jobs their full
-  weight. Elsewhere a job in your own 2 km square counts the same as one in the next square.
-  Extending curves fitted to whole towns down to street level kept too many people walking to work.
+  population.
   Every job is filled from homes nearby, but no place's jobs pull workers more than 20
   times harder than usual for its area: where the job estimate puts far more jobs in one desert
   town than people live near it, some stay empty rather than drawing people from hundreds of km
@@ -49,8 +48,8 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   410,000, Tokyo 380,000. Small next to the city's
   trips, but long trips to single spots, so a station at the Met gets riders it would not have.
 - **Between cities.** A world market of longer trips by rail, car and air, plus commuters between
-  neighbouring cities. In countries with a national commute reach, crossing a zone line
-  within the country no longer halves commuting. The US keeps its own rules for state lines.
+  neighbouring cities. Crossing a zone line or state line within a country no longer cuts commuting
+  once a country's packs are rebuilt or re-solved.
   Open European land borders use 0.07 for commutes and everyday trips, except Italy–Slovenia
   which keeps the usual 0.05. Within a country, errands, visits, school and doctor's trips cross the line
   as if it were not there: a place right on the Guangzhou - Foshan line gets about a quarter of its

@@ -36,7 +36,7 @@ def records(root=ROOT):
 def default_reach(cc):
     data = borders.load()
     if cc not in data["commute_reach_km"]:
-        return data.get("commute_reach_default_km", 10)
+        return data.get("commute_reach_default_km")
 
 
 def save(root, rows):

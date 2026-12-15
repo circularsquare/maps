@@ -42,6 +42,9 @@ def clear_cache():
 def commute_reach(country, data=None):
     d = load() if data is None else data
     km = d.get("commute_reach_km", {}).get(country.upper())
+    if type(km) in (float, int) and km > 0:
+        return km
+    km = d.get("commute_reach_default_km")
     return km if type(km) in (float, int) and km > 0 else None
 
 

@@ -1404,13 +1404,14 @@ notes/T-420.md has the tables.
   zones' centres are within 10 km, walking takes its part of the logit with the local walk cost, weight and walk tier, at
   the centre distance (a local commute walks between six home and six job cells; the walking rule is not applied to
   them). Why that may not carry over: a straight line over water or a barrier between the zones walks more than it should,
-  as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every zone pack, each
-  pack's own curve and border factor inside it, region pairs across packs from the pack holding
-  both, else 1 for a country listed in `pipeline/borders.json` under `commute_reach_km`, else
-  `admin1_default` (US 0.23), else `pack_line_default` 0.5. Every listed pack takes
-  d^-1 exp(-d/R) without a flat near end when built or jointly solved. R is 16 km for the Netherlands
-  and France, 12 km for Germany and the UK, 9 km for Italy and 10 km for Japan and the other 26 European
-  countries listed. Overseas packs follow their pack country. Existing packs keep their curve until solved.
+  as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every
+  zone pack: each country takes its commute reach from `pipeline/borders.json` (`commute_reach_km`,
+  else `commute_reach_default_km` 10 km) as d^-1 exp(-d/R) without a flat near end and factor 1
+  between any two regions of its country, inside one pack or across packs, when built or jointly
+  solved. R is 16 km for the Netherlands and France, 12 km for Germany and the UK, 9 km for Italy,
+  and 10 km for Japan, the other 26 European countries listed, and every unlisted country by default.
+  Overseas packs follow their pack country. Existing packs keep their header curve and border factor
+  until re-solved.
   National borders default to 0.05. Open-area land borders take 0.07 except Italy–Slovenia (0.05).
   Mexico-US takes 0.08 (T-2578), closed borders 0 (Ukraine with Russia and Belarus,
   T-2344). A line through one continuous city (more than 5 km of it with GHS-POP 1 km

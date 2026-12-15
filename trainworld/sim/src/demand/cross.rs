@@ -350,7 +350,8 @@ pub struct Unit {
 }
 
 pub fn commute_reach(borders: &Value, country: &str) -> Option<f32> {
-    borders["commute_reach_km"][country.to_uppercase()].as_f64().map(|km| km as f32).filter(|&km| km > 0.0)
+    let km = |v: &Value| v.as_f64().map(|km| km as f32).filter(|&km| km > 0.0);
+    km(&borders["commute_reach_km"][country.to_uppercase()]).or_else(|| km(&borders["commute_reach_default_km"]))
 }
 
 pub fn line_factor(borders: &Value, country: &str) -> f64 {
@@ -776,13 +777,18 @@ mod tests {
 
     #[test]
     fn commute_reach_sets_the_domestic_line_factor() {
-        let b = json!({"commute_reach_km": {"FR": 16}, "admin1_default": {"FR": 0.4, "US": 0.23}, "pack_line_default": 0.5});
+        let b = json!({"commute_reach_km": {"FR": 16}, "commute_reach_default_km": 10, "admin1_default": {"FR": 0.4, "US": 0.23}, "pack_line_default": 0.5});
         assert_eq!(commute_reach(&b, "fr"), Some(16.0));
         assert_eq!(line_factor(&b, "fr"), 1.0);
-        assert_eq!(commute_reach(&b, "US"), None);
-        assert_eq!(line_factor(&b, "US"), 0.23);
-        assert_eq!(commute_reach(&b, "KR"), None);
-        assert_eq!(line_factor(&b, "KR"), 0.5);
+        assert_eq!(commute_reach(&b, "US"), Some(10.0));
+        assert_eq!(line_factor(&b, "US"), 1.0);
+        assert_eq!(commute_reach(&b, "KR"), Some(10.0));
+        assert_eq!(line_factor(&b, "KR"), 1.0);
+        let no_default = json!({"commute_reach_km": {"FR": 16}, "admin1_default": {"US": 0.23}, "pack_line_default": 0.5});
+        assert_eq!(commute_reach(&no_default, "US"), None);
+        assert_eq!(line_factor(&no_default, "US"), 0.23);
+        assert_eq!(commute_reach(&no_default, "KR"), None);
+        assert_eq!(line_factor(&no_default, "KR"), 0.5);
     }
 
     #[test]
@@ -803,8 +809,11 @@ mod tests {
         assert_eq!(border(&b, "US", "US"), 1.0);
         assert_eq!(border(&b, "JP", "JP"), 1.0);
         assert_eq!(border(&b, "FI", "FI"), 1.0);
-        assert_eq!(line_factor(&b, "US"), 0.23);
+        assert_eq!(line_factor(&b, "US"), 1.0);
         assert_eq!(line_factor(&b, "JP"), 1.0);
-        assert_eq!(b["pack_line_default"].as_f64(), Some(0.5));
+        assert_eq!(commute_reach(&b, "KR"), Some(10.0));
+        assert_eq!(line_factor(&b, "KR"), 1.0);
+        assert!(b.get("pack_line_default").is_none());
+        assert!(b.get("admin1_default").is_none());
     }
 }

@@ -368,7 +368,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   registry order (T-6502, estimated one minute with few changes, about nine from scratch). Population sources,
   census rules or code changes invalidate all zones. Headers and border rules are read every time.
   Delete `data/work/shape_cache` to rebuild both pixels and realm land. Neither step updates its cache under `--dry`.
-  A pair in a country listed in `commute_reach_km` takes factor 1 even partway up the ramp.
+  With `commute_reach_default_km` set, every domestic pair takes factor 1 even partway up the ramp.
   The list records only seamless pairs, so a reach change alone requires explicitly selecting the affected units.
   A pair whose factor moved with neither pack in a unit the join solved is named in the report's notes: its
   packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack

@@ -278,9 +278,9 @@ class UnifiedBordersTests(unittest.TestCase):
         for cc, km in (("jp", 10), ("FR", 16), ("GB", 12), ("IT", 9), ("CH", 10)):
             self.assertEqual(borders.commute_reach(cc), km)
             self.assertEqual(borders.line_factor(cc), 1.0)
-        self.assertIsNone(borders.commute_reach("KR"))
-        self.assertEqual(borders.line_factor("KR"), 0.5)
-        self.assertEqual(borders.line_factor("US"), 0.23)
+        self.assertEqual(borders.commute_reach("KR"), 10)
+        self.assertEqual(borders.line_factor("KR"), 1.0)
+        self.assertEqual(borders.line_factor("US"), 1.0)
 
     def test_build_uses_pack_country_before_choosing_a_local_curve(self):
         for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10)):
@@ -291,9 +291,10 @@ class UnifiedBordersTests(unittest.TestCase):
             self.assertNotIn("decay_pow", cfg)
         self.assertEqual(build_city.listed_reach({"iso2": "BQ"}), 16)
         cfg = {"iso2": "KR", "curve": "borrowed"}
-        self.assertIsNone(build_city.listed_reach(cfg))
+        self.assertEqual(build_city.listed_reach(cfg), 10)
         tier0.choose_curve(cfg, None, None, None, None)
-        self.assertEqual((cfg["decay_pow"], cfg["decay_km"]), tier0.borrowed_curve())
+        self.assertNotIn("decay_km", cfg)
+        self.assertNotIn("decay_pow", cfg)
 
     def test_longhaul_open_area_and_border_floors(self):
         rule = borders.load_longhaul()

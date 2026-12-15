@@ -187,9 +187,9 @@ zone registered by hand needs too.
 
 Every registered zone is in the world market (docs/regional.md 5.1, T-377). Its pack header
 should name its country (`"country"`, ISO 3166 alpha-2; absent means US), which the joint commute
-gravity reads for border factors. In `pipeline/borders.json`, a country in `commute_reach_km`
-uses its national reach and no cut between packs. Only unlisted countries use `admin1_default`
-or the default 0.5. Set exceptions for national pairs in `national`. The market takes the
+gravity reads for border factors. In `pipeline/borders.json`, every country uses its
+`commute_reach_km` entry (else `commute_reach_default_km` 10 km) and factor 1 within the country
+(inside a pack and across packs) on build or solve. Set exceptions for national pairs in `national`. The market takes the
 country from the world field. Then, in order:
 
     venv\Scripts\python.exe trainworld\pipeline\zones.py             (non-city zones: registers built ones)
