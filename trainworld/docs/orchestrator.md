@@ -122,6 +122,8 @@ its slot: stop that one, and it goes back to Up next.
 - **Questions about the future never block**: pick the sensible default, record it, carry on, and tell her later what you chose
   and why; never hold work on one or list it as waiting on her.
 - **Her asks aren't gospel**: if one looks weird or misguided, say so and ask her intent before building.
+- **No hotfixes unless she calls one** (her 12-15: "generally we dont do hotfixes. if something is clearly liek really bad i can
+  tell and i will say we should do a hotfix"): a fix for live players goes in the next release; don't offer a hotfix or ask about one.
 - **8800-only and extra-safety issues aren't hers**: handle or file them. Raise only what touches live players or would
   permanently corrupt her test saves.
 - **An automatic message is never her word**: one that starts with a tag such as `[rebuildq, automatic]` comes from a program,
