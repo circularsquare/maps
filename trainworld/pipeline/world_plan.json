@@ -30054,7 +30054,7 @@
    "order": 333,
    "id": "pal",
    "name": "Palembang",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -30070,8 +30070,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B87825164980488"
@@ -37222,7 +37222,7 @@
    "order": 421,
    "id": "bat",
    "name": "Batam City",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -37238,8 +37238,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B16651418017337"
@@ -42585,7 +42585,7 @@
    "order": 496,
    "id": "pad",
    "name": "Padang",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -42601,8 +42601,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B51925287869213",
@@ -43550,7 +43550,7 @@
    "order": 510,
    "id": "bap",
    "name": "Bandar Lampung",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -43566,8 +43566,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B13880384963573"
@@ -127917,7 +127917,7 @@
    "id": "bnk",
    "name": "Bengkalis",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -127933,8 +127933,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B45456061674897",
@@ -128048,7 +128048,7 @@
    "id": "aga",
    "name": "Agam",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -128064,8 +128064,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B89220130199878",
@@ -128477,7 +128477,7 @@
    "id": "ace",
    "name": "Aceh Utara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -128493,8 +128493,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B43339434023645",
@@ -128686,7 +128686,7 @@
    "id": "oga",
    "name": "Ogan Komering Ulu Timur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -128702,8 +128702,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B29719145941035",
@@ -129014,7 +129014,7 @@
    "id": "inl",
    "name": "Indragiri Hilir",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129030,8 +129030,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B36468792556341",
@@ -129424,7 +129424,7 @@
    "id": "tal",
    "name": "Tapanuli Tengah",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129440,8 +129440,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B86210793324026",
@@ -129888,7 +129888,7 @@
    "id": "kmp",
    "name": "Kampar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -129904,8 +129904,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B8837306932395"
@@ -130015,7 +130015,7 @@
    "id": "lmu",
    "name": "Lampung Timur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130031,8 +130031,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B49036162018248",
@@ -130525,7 +130525,7 @@
    "id": "sil",
    "name": "Simalungun",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130541,8 +130541,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B18371020983209",
@@ -130860,7 +130860,7 @@
    "id": "lbu",
    "name": "Labuhan Batu Utara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -130876,8 +130876,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B7095356521044",
@@ -131004,7 +131004,7 @@
    "id": "inu",
    "name": "Indragiri Hulu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -131020,8 +131020,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B72920479258091",
@@ -131725,7 +131725,7 @@
    "id": "acs",
    "name": "Aceh Selatan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -131741,8 +131741,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B12428400263117",
@@ -132398,7 +132398,7 @@
    "id": "kxx",
    "name": "Karo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132414,8 +132414,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B49947212525753",
@@ -132741,7 +132741,7 @@
    "id": "ron",
    "name": "Rokan Hilir",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -132757,8 +132757,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B71759944188311"
@@ -133786,7 +133786,7 @@
    "id": "rox",
    "name": "Rokan Hulu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -133802,8 +133802,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B35208725321264"
@@ -134037,7 +134037,7 @@
    "id": "nis",
    "name": "Nias Selatan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134053,8 +134053,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B70987165350034",
@@ -134562,7 +134562,7 @@
    "id": "lht",
    "name": "Lahat",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -134578,8 +134578,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B84107388414918",
@@ -135561,7 +135561,7 @@
    "id": "pen",
    "name": "Pelalawan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135577,8 +135577,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B44055596539945"
@@ -135619,14 +135619,17 @@
     "gated": "2026-11-02T21:30:00",
     "shipped": "2026-11-02T22:47:03"
    },
-   "solve_region": "sumatra"
+   "solve_region": "sumatra",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.63x the plan's GHSL people (Pelalawan)"
+   }
   },
   {
    "order": 3338,
    "id": "tuw",
    "name": "Tulangbawang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -135642,8 +135645,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B49188423555547",
@@ -136111,7 +136114,7 @@
    "id": "pee",
    "name": "Pesisir Selatan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136127,8 +136130,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B35993392452682",
@@ -136920,7 +136923,7 @@
    "id": "srl",
    "name": "Sarolangun",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136936,8 +136939,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B44731308508060",
@@ -136982,7 +136985,7 @@
    "id": "msb",
    "name": "Musi Banyuasin",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -136998,8 +137001,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B84212736337013"
@@ -137176,7 +137179,7 @@
    "id": "bet",
    "name": "Bengkulu Utara",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -137192,8 +137195,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B39887218554518",
@@ -137310,7 +137313,7 @@
    "id": "bix",
    "name": "Bintan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -137326,8 +137329,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B62804497316712",
@@ -137641,7 +137644,7 @@
    "id": "pix",
    "name": "Pidie",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -137657,8 +137660,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B35853530005037",
@@ -137916,7 +137919,7 @@
    "id": "skx",
    "name": "Siak",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -137932,8 +137935,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B48036345674071"
@@ -138051,7 +138054,7 @@
    "id": "bnu",
    "name": "Banyu Asin",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -138067,8 +138070,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B71070720422540"
@@ -138107,7 +138110,10 @@
     "gated": "2026-11-02T21:30:03",
     "shipped": "2026-11-02T22:47:15"
    },
-   "solve_region": "sumatra"
+   "solve_region": "sumatra",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 2.07x the plan's GHSL people (Banyu Asin)"
+   }
   },
   {
    "order": 3375,
@@ -139322,7 +139328,7 @@
    "id": "nax",
    "name": "Natuna",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139338,8 +139344,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B6637644559706"
@@ -139455,7 +139461,7 @@
    "id": "kem",
    "name": "Kepulauan Mentawai",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
@@ -139471,8 +139477,8 @@
    "extracts": [
     "asia/indonesia/sumatra"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "IDN": [
      "22746128B86355072671334"
