@@ -1011,9 +1011,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6581 [P2] {L:checks} Occasional long fare run catches fares going stale
   - Context: Her 12-14: past fare bugs showed only after long play (fares reset on edit, a deleted line's fares copied, per-line fare records lost on reload). She asked for a smaller version of a long run, run occasionally: one real save, about 50 game days, one save and reload, a few line edits. About 60 min.
   - Goal: Each release prep runs it once; a fare charged that differs from the fare riders chose by, or one that drifts over days, fails it.
-- T-6583 [P2] {L:checks} Tests lay track only the way the game does
-  - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
-  - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
 - T-6606 [P2] {L:checks} {goal:T1} Passing tracks and four new layouts join the edit table
   - Context: Landing 2 of notes/T-6573-plan.md, about 70 min, Astra. Adds the hotfix check's 96 passing rows laid with the tools, plus lengthening after a middle delete, two close stations, a double off a held island quad's end, and deleting one of two side-by-side stations, each followed by follow-on edits. Rows still faulty name the rework task that fixes them.
   - Goal: Passing tracks and the four layouts run in the table at every landing; each row either holds or names the open task that fixes it
