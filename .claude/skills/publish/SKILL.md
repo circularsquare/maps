@@ -13,7 +13,7 @@ says yes to that action. Commands run from the maps root.
 - **Build the newest publishable freeze** (`freeze.py list` says which): `freeze.py build` and deploy refuse any freeze that, when it was made, lacked a zone once shipped or its intercity drives (T-5705; her 12-07: never publish with a city mid-rebuild). Mark it kept with `freeze.py keep <stamp> "<version>"` before `freeze.py build`, so newer freezes can't rotate it out and rebuilds can go on meanwhile, and clear it with `freeze.py keep <stamp> --off` once `--verify` passes (T-6255).
 
 0. **Release review.** Run one Gemini adversarial pass over everything since the last publish, plus every line in
-   `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator-ref.md "Landing, commits, 8800"); one fix round; clear
+   `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator/publish.md "Release prep"); one fix round; clear
    the list after the publish.
 
 1. **Changelog review (3-pass Neon + blind railfan audit, `docs/changelog-style.md`).**
@@ -39,8 +39,8 @@ says yes to that action. Commands run from the maps root.
    the freeze being built; give her its line (with any warning) and the full path of moved.md, or one line saying
    nothing moved. If `freeze.py moved` lists zones in a country with a real network start, or a re-solve's plan asks
    for it, run `venv\Scripts\python.exe trainworld/tools/release/riders_check.py <stamp>` on the freeze being built
-   (about 45 minutes on 4 cores) and give her the report's full path.
-9. `checks/smoke8800.cmd` (light then dark; logs `artifacts/trainworld/smoke8800-*.log`).
+   (about 30 minutes on 4 cores) and give her the report's full path.
+9. `checks/smoke8800.cmd` (light mode only, her 12-14; log `artifacts/trainworld/smoke8800-light.log`).
 10. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
    <hash> --label <version>`, then `run artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it
    flags (more than 10% worse than the last publish on CPU, memory, bytes or solver time) goes to her as a trade-off

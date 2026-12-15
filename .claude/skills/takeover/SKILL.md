@@ -13,7 +13,7 @@ wrong for the situation, do the sensible thing and say why in your first message
 **A role after the project** (`/takeover trainworld world`): when two words are given, the first is the project and
 every project path below uses it alone (`trainworld/`, not `trainworld world/`). The role is a second orchestrator
 beside the project's main one, with its own file `notes/handoff-<role>.md` (trainworld world:
-`notes/handoff-world.md`; read docs/orchestrator.md "World-data orchestrator" for what it owns). With a role:
+`notes/handoff-world.md`; read docs/orchestrator-world.md "What you own" for what it owns). With a role:
 read and claim that file wherever the steps say `notes/handoff.md`; skip the board's orchestrator name and
 "At takeover start" (the main orchestrator's); steps 4-6 concern only a previous
 session on that file's Orchestrator line (none: skip them). The main orchestrator is never told to wind down,
@@ -53,7 +53,7 @@ and both talk to Anita.
    which session it is, ask Anita in your first message to tell the old tab. From now on you alone talk to Anita: the old tab sends her
    one line, finishes the landing it is in and stops. In trainworld its agents still running are yours to adopt
    from the board (`handoff.py status`): act on their reports as on your own (the board watch runs inside serve.py)
-   (docs/orchestrator.md "Board inbox", orchestrator-ref "Reports"). A project without a report inbox: the old tab passes agents' reports to you.
+   (docs/orchestrator.md "Board inbox", docs/orchestrator/agents.md "Reports"). A project without a report inbox: the old tab passes agents' reports to you.
 5. **While `Previous:` is there, hold off on shared work.** The old session is landing its
    work, so leave alone: landing worktrees or merges, commits, rebuilding or restarting what 8800
    serves, publishing, writes to shared build outputs (`data/packs` and the like), and long runs
