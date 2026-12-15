@@ -4496,40 +4496,7 @@
         "t3033-id-w2"
       ],
       "est_min": 2,
-      "note": "water_ok: the island joins on purpose, past the 10 km water gap of T-897; acb 669,644 -> 701,354 people, bbox grows north to 6.077, same Sumatra extract; the rebuild job after it takes the row",
-      "hold": "world data orch 10 12-15: look before it starts (after Jakarta's wave 2): its join likely needs --merged-solve like T-6053's waves"
-    },
-    {
-      "id": "t3434-id",
-      "task": "T-3434",
-      "what": "acb (Banda Aceh) built again with Kota Sabang, then the join for IDN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "acb",
-        "--rebuild",
-        "T-3434",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3434-id-plan"
-      ],
-      "est_min": 40,
-      "note": "one row; the build is small, the IDN join is the cost; exit 3 names the restore.py undo; check acb's zone on 8800 shows Weh Island with homes and jobs"
+      "note": "water_ok: the island joins on purpose, past the 10 km water gap of T-897; acb 669,644 -> 701,354 people, bbox grows north to 6.077, same Sumatra extract; the rebuild job after it takes the row"
     },
     {
       "id": "t3033-in-plan",
@@ -5234,13 +5201,12 @@
         "t3033-id-w2"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "world data orch 10 12-15: look before it starts (after Jakarta's wave 2): its join likely needs --merged-solve like T-6053's waves"
+      "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
       "id": "t2106-id-sumatra",
       "task": "T-2106",
-      "what": "Sumatra's 33 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "what": "Sumatra's 33 rows built again on the 2020 census by kabupaten (admin_totals ID), and acb (Banda Aceh) with Kota Sabang (Weh Island, T-3434), then Sumatra's join with --merged-solve and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -5248,9 +5214,10 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "pal,bat,pad,bap,bnk,aga,ace,oga,inl,tal,kmp,lmu,sil,lbu,inu,acs,kxx,ron,rox,nis,lht,pen,tuw,pee,srl,msb,bet,bix,pix,skx,bnu,nax,kem",
+        "pal,bat,pad,bap,bnk,aga,ace,oga,inl,tal,kmp,lmu,sil,lbu,inu,acs,kxx,ron,rox,nis,lht,pen,tuw,pee,srl,msb,bet,bix,pix,skx,bnu,nax,kem,acb",
         "--rebuild",
         "T-2106",
+        "--merged-solve",
         "--jobs",
         "{cores}",
         "--port",
@@ -5264,10 +5231,11 @@
       "locks": "own",
       "backup": false,
       "after": [
-        "t2106-id-sumatra-plan"
+        "t2106-id-sumatra-plan",
+        "t3434-id-plan"
       ],
-      "est_min": 170,
-      "note": "29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+      "est_min": 180,
+      "note": "t3434-id folded in 12-15 (one Sumatra join instead of two). 29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo"
     },
     {
       "id": "t2106-id-java-plan",
