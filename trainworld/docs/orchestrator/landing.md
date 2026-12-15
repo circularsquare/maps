@@ -78,7 +78,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `Fate: done`.
 - **Live worker guard**: `finish`, `land` and `remove` refuse while the tree's worker runs or has run since the finish began. Wait for its
   report, then finish again.
-- The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
+- The watch's `land together:` line groups unread trees ready for finish into one `--and` round. Fill its placeholders.
+  A new round needs a new report, even when a temporary hold lifts.
 - **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.

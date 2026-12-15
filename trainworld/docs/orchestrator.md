@@ -215,6 +215,7 @@ The world-data orchestrator skips this section.
   message only points at her actions, which stay hers). A `pad-send` (her scratch pad) arrives at once: split it, merge
   duplicates, file the rest. The watch's lines (idle, quiet, clash, land together, missing, disk, busy, park) arrive as
   `[watch, automatic]` messages, and `handoff.py status` shows its last look.
+  The watch checks starts against launch and landings against finish, and repeats idle and Up next reminders hourly or when the named work changes.
 
 ### Your own cycling
 

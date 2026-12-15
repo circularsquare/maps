@@ -745,6 +745,26 @@ def retire_stale_on_tree(r, tree, exclude=None):
     return gone
 
 
+def launch_refusal(r, ids, tree, files, readonly=None, trivial=None):
+    """Ordered refusals shared by launch and the watch, which can suggest fixing a lone commit refusal."""
+    problems = []
+    if ids:
+        ends = ends_of(r, [])
+        for tid in ids:
+            if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
+                problems.append(("wait", f"Not launched: {tid}: {why}"))
+    if tree and not readonly:
+        if not trivial:
+            for t in ids:
+                if why := plan_problem(r, t):
+                    problems.append(("plan", f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)"))
+                elif why := uncommitted_plan_error(r.root, plan_files(r, t, task_block(r, t))):
+                    problems.append(("commit", f"Not launched: {t}: {why}"))
+        if why := overlap_refusal(r, tree, files):
+            problems.append(("overlap", why))
+    return problems
+
+
 def cmd_launch(r, a):
     """The orchestrator's one call when it starts an agent: the board entry and, with --task, the taking marks."""
     ids = [t.strip() for t in (a.task or "").split(",") if t.strip()]
@@ -766,33 +786,17 @@ def cmd_launch(r, a):
         ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
         print(f"launch: --task {ids[0]}, from the name or tree" if ids else
               "warning: a launch with no task: writing runs count by tree only (--task, or --no-task \"<why>\" to say why)")
-    if ids:
-        ends = ends_of(r, [])
-        for tid in ids:
-            if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
-                print(f"Not launched: {tid}: {why}")
-                return 2
     trivial = option_reason(a, "trivial", "Not launched")
     if trivial is None:
         return 2
-    if ids and a.tree and not readonly and not trivial:
-        for t in ids:
-            if why := plan_problem(r, t):
-                print(f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)")
-                return 2
-            if why := uncommitted_plan_error(r.root, plan_files(r, t, task_block(r, t))):
-                print(f"Not launched: {t}: {why}")
-                return 2
+    files = [] if bench_only else [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
+    if problems := launch_refusal(r, ids, a.tree, files, readonly, trivial):
+        print(problems[0][1])
+        return 2
     if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)
         warn_old_plan(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
-            return 2
-    files = [] if bench_only else [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
-    if a.tree and not readonly:
-        why = overlap_refusal(r, a.tree, files)
-        if why:
-            print(why)
             return 2
     code = 0
     for name in a.names:

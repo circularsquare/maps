@@ -55,6 +55,8 @@ class UpnextShort(unittest.TestCase):
         self.plan("T-1")
         self.assertEqual(self.add("T-1"), 0)
         with mock.patch.object(tasks, "free_cores", return_value=(16, 12)), \
+                mock.patch.object(tasks, "overlap_refusal", return_value=""), \
+                mock.patch.object(watch.brief, "production_files", return_value=(None, [])), \
                 mock.patch.object(watch, "tw", return_value=Path(self.r.root)):
             line = watch.idle_line()
             self.assertIn("running 1 agents", line)

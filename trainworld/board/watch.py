@@ -11,7 +11,7 @@ Her board actions come as [board, automatic] messages from serve.py (board/actio
 read and close the same inbox file (action types in notes/T-3391.md).
 
 serve.py runs `watch.py tick` every minute. Each tick reads and atomically writes `notes/watch-state.json` (when each
-look is next due, told sets, busy/disk memory, last idle line, and when the tick started), runs each due look, and sends
+look is next due, told sets, busy/disk memory, last idle and Up next ids, and when the tick started), runs each due look, and sends
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
 - task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
@@ -22,11 +22,11 @@ Looks and cadences:
 - busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
 - quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
 - clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
-- land together: 2+ finished unread trees with work and no landing.lock (every 5 minutes);
+- land together: 2+ ready trees and no landing.lock, once per new unread report (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
-- idle: fewer than tasks.TARGET_AGENTS running (floor every 5 minutes, repeat hourly);
-- upnext: fewer than tasks.UPNEXT_MIN ready tasks queued, at any agent count (every 5 minutes, repeat hourly);
+- idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
+- upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
 - park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
 """
 import argparse
@@ -46,6 +46,7 @@ sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
 sys.path.insert(0, str(HOME / "pipeline"))
 import actions  # noqa: E402
+import brief  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
 import inbox  # noqa: E402
@@ -93,7 +94,9 @@ def idle_line():
     cores = f", {free} of {cap} cores free" if free is not None else ""
     parts = refill_candidates(r, upnext, others)
     picked, launch = next_launch(r, upnext, parts[3], heads=parts[0])
-    return f"{head}{cores}; {launch}{refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)}"
+    refill = refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)
+    work = (f"; {launch}" if launch else "") + refill
+    return f"{head}{cores}{work}" if work else None
 
 
 def upnext_line():
@@ -102,21 +105,32 @@ def upnext_line():
     _, upnext, others, _ = tasks.start_candidates(r)
     if len(upnext) >= tasks.UPNEXT_MIN:
         return None
-    return refill_line(r, upnext, others).removeprefix("; ")
+    return refill_line(r, upnext, others).removeprefix("; ") or None
 
 
 def next_launch(r, upnext, planned=(), heads=None):
-    """(picked_id_or_None, launch_line) for the top task in Up next + planned (chain_first)."""
+    """First launchable task in chain order, including one that only needs its plan committed."""
     heads = tasks.open_heads(r) if heads is None else heads
     counts = tasks.waiting_counts(heads)
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
-    if not pool:
-        return None, "Up next is empty"
-    t = pool[0]
-    tree = "t" + t.split("-")[1]
-    notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
-        [f"not in Up next: tasks.py upnext add {t} first"] if t not in set(upnext) else []) + ["--files from its plan"]
-    return t, f"start {t} ({'; '.join(notes)}): tasks.py launch {tree} --task {t} --tree {tree}"
+    for t in pool:
+        tree = "t" + t.split("-")[1]
+        plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
+        files, _ = brief.production_files(r.root, t, plans)
+        problems = tasks.launch_refusal(r, [t], tree, files or [])
+        hint = ""
+        if problems:
+            if len(problems) != 1 or problems[0][0] != "commit":
+                continue
+            # A git status failure also blocks launch, but gives no paths to commit.
+            paths = problems[0][1].partition(": commit ")[2].removesuffix(" first")
+            if not paths:
+                continue
+            hint = f"commit {paths}, then: "
+        notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
+            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else []) + ["--files from its plan"]
+        return t, f"start {t} ({'; '.join(notes)}): {hint}tasks.py launch {tree} --task {t} --tree {tree}"
+    return None, None
 
 
 def refill_candidates(r, upnext, others):
@@ -139,7 +153,7 @@ def refill_line(r, upnext, others, skip=(), parts=None):
     unplanned = list(itertools.islice((t for t in tasks.chain_first(mine + after_running(heads, upnext + mine), heads)
                                        if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
     rest = [t for t in planned if t not in skip]
-    if len(upnext) >= tasks.UPNEXT_MIN and not rest and not unplanned:
+    if not rest and not unplanned:
         return ""
     add = f"; add {', '.join(rest)} (tasks.py upnext add)" if rest else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
@@ -232,36 +246,52 @@ def clash_lines(told, root=None):
 
 def with_work(trees):
     """The trees a landing would take something from: one holding only the main tree's game json copies would stop a
-    finish --and round with "nothing to land". All of them when the check cannot run, so the line still shows."""
+    finish --and round with "nothing to land". None when the check cannot run."""
     found = overlap(["work", *trees])
-    return set(trees) if found is None else set(found)
+    return None if found is None else set(found)
 
 
 def land_lines(told):
-    """(line, task_ids) for the trees that are finished and unread, sim/-free first as finish --and lands them;
-    told holds the line reported. A tree counts only by its latest run, so one resumed or reused is not finished."""
+    """Offer a ready round only for a new tree:report pair. Temporary holds don't retire a report."""
     root = tw()
     if (root / "data" / "work" / "landing.lock").exists():
         return []
-    unread = {r["id"]: r for r in reports.Box(str(root)).unread()}
+    r = tasks.Root(str(root))
+    trees = root.parent / ".tw-trees"
+    unread = {rec["id"]: rec for rec in reports.Box(r.root).unread()}
+    busy = run_history.busy_trees(r.root)
+    ends = tasks.ends_of(r, [])
     runs = sorted(run_history.runner_runs(str(root)), key=lambda s: run_history.latest_start(s) or 0)
     sim = {s.get("tree") for s in runs if any(f.startswith("trainworld/sim/") for f in s.get("changed") or [])}
-    ready = [(t, s) for t, s in {s.get("tree"): s for s in runs}.items()
-             if s.get("status") == "done" and s.get("report") in unread
-             and not reports.first_line(unread[s["report"]]).lstrip("#* ").startswith("Code written")
-             and (root.parent / ".tw-trees" / t).is_dir()]
-    if len(ready) > 1:
-        work = with_work([t for t, _ in ready])
-        ready = [(t, s) for t, s in ready if t in work]
-    ordered = sorted(ready, key=lambda x: (x[0] in sim, x[0]))
-    parts = [f'{t} "<sentence>" --task {s.get("task") or "<ids>"} --outcome "<outcome>" --change <kind>'
+    ready = {}
+    for t, s in {s.get("tree"): s for s in runs}.items():
+        rec = unread.get(s.get("report"))
+        if not t or t.lower() in busy or s.get("status") != "done" or not rec or not (trees / t).is_dir():
+            continue
+        if reports.first_line(rec).lstrip("#* ").startswith("Code written"):
+            continue
+        ids = _task_ids(s.get("task"))
+        if not ids or any(tid not in ends["heads"] or tasks.blocker(tid, ends["heads"][tid], ends)
+                          or tasks.open_work(r, tid, tree=trees / t) for tid in ids):
+            continue
+        if reports.unfiled_refusal(r.root, [u for u in unread.values() if u is rec or u.get("task") in ids]):
+            continue
+        ready[t] = s
+    if len(ready) < 2:
+        return []
+    work = with_work(list(ready))
+    if work is None:
+        return []
+    ordered = sorted(((t, s) for t, s in ready.items() if t in work), key=lambda x: (x[0] in sim, x[0]))
+    pairs = {f'{t}:{s["report"]}' for t, s in ordered}
+    if len(pairs) < 2 or pairs <= told:
+        return []
+    told.intersection_update({p for p in told if (trees / p.partition(":")[0]).is_dir()})
+    told.update(pairs)
+    parts = [f'{t} "<sentence>" --task {s["task"]} --outcome "<outcome>" --change <kind>'
              for t, s in ordered]
     tids = list(dict.fromkeys(tid for _, s in ordered for tid in _task_ids(s.get("task"))))
-    now = {"land together: node trainworld/checks/agent-tree.mjs finish " + " --and ".join(parts)} if len(parts) > 1 else set()
-    new = [(l, tids) for l in (now - told)]
-    told.clear()
-    told.update(now)
-    return new
+    return [("land together: node trainworld/checks/agent-tree.mjs finish " + " --and ".join(parts), tids)]
 
 
 def claims():
@@ -447,6 +477,10 @@ def _save_state(path, state):
     shared_lock.write_atomic(path, json.dumps(state, indent=1, ensure_ascii=False) + "\n")
 
 
+def named(line):
+    return sorted(set(re.findall(r"\b(?:T-\d+|[0-9a-f]{7,40})\b", line)))
+
+
 def tick(now=None):
     """One timed pass: run each due look, message its owner via inbox.send, and atomically save watch-state.json."""
     root = tw()
@@ -508,10 +542,11 @@ def tick(now=None):
                 state[last_key] = None
                 due[key] = now + every
             l = fn()
+            names = named(l) if l else None
             # Only store last_* and advance the poll when delivered (or nothing to say), so a new session gets it on its first tick.
-            if not l or l == state.get(last_key) or send(l, ("main",), backlog=False):
+            if not l or names == state.get(last_key) or send(l, ("main",), backlog=False):
                 due[poll_key] = now + FLOOR_EVERY
-                state[last_key] = l
+                state[last_key] = names
 
     _save_state(path, state)
     return state

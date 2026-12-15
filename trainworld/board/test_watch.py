@@ -5,6 +5,7 @@
 import json
 import shutil
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -81,43 +82,73 @@ class SharedTest(unittest.TestCase):
 
 
 class LandTest(unittest.TestCase):
-    def test_finished_unread_trees_are_offered_once_per_set_sim_free_first(self):
+    def test_finished_unread_trees_are_offered_once_per_report_sim_free_first(self):
         root = testroot.make(self)
         box = watch.reports.Box(str(root))
+        heads = [f"- T-{i} [P2] {{L:x}} Open task." for i in range(1, 9)]
+        heads[6] += " {after:a-2026-12-15-3}"
+        (root / "TASKS.md").write_text("\n".join(heads), encoding="utf-8")
+        (root / "notes" / "asks.json").write_text('[{"id":"a-2026-12-15-3","title":"Which route?"}]', encoding="utf-8")
 
         def run(tree, text, status="done", changed=(), hour=10):
             (root.parent / ".tw-trees" / tree).mkdir(parents=True, exist_ok=True)
             d = root.parent / "artifacts" / "trainworld" / "claude" / "agents" / f"{tree}-{hour}"
             d.mkdir(parents=True)
-            state = {"tree": tree, "task": f"T-{tree}", "status": status, "report": box.add(tree, text, kind="claude")["id"],
+            report = box.add(tree, text, task=f"T-{tree}", kind="claude")
+            state = {"tree": tree, "task": f"T-{tree}", "status": status, "report": report["id"],
                      "changed": list(changed), "started": f"2026-01-01 {hour}:00:00"}
             (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
 
         told = set()
-        run("a", "done a", changed=["trainworld/sim/src/x.rs"])
-        run("b", "**Code written**: b")
-        run("c", "Timed out", status="timeout")
+        run("1", "done a", changed=["trainworld/sim/src/x.rs"])
+        run("2", "**Code written**: b")
+        run("3", "Timed out", status="timeout")
         self.assertEqual(watch.land_lines(told), [])
-        run("d", "done d")
+        run("4", "done d")
         lock = root / "data" / "work" / "landing.lock"
         lock.parent.mkdir(parents=True)
         lock.write_text("{}", encoding="utf-8")
         self.assertEqual(watch.land_lines(told), [])
         lock.unlink()
-        run("e", "done e")                                    # only copies of the main tree's game json: nothing to land
-        with mock.patch.object(watch, "with_work", lambda trees: set(trees) - {"e"}):
+        run("5", "done e")
+        run("6", "Fate: left: x")
+        run("7", "done but waiting for her answer")
+        # Box.add normally files questions on arrival; this report still needs filing.
+        with mock.patch.object(watch.reports, "file_asks"):
+            run("8", "Ask Anita: Which station?\nFate: done")
+        with mock.patch.object(watch, "overlap", return_value=None):
+            self.assertEqual(watch.land_lines(told), [])
+            self.assertEqual(told, set())
+        with mock.patch.object(watch, "with_work", lambda trees: set(trees) - {"5"}):
             ((line, tids),) = watch.land_lines(told)
-            self.assertRegex(line, r'finish d "<sentence>" --task T-d .* --and a "<sentence>" --task T-a ')
-            self.assertEqual(tids, ["T-d", "T-a"])
-            self.assertNotIn(" e ", line)
-            self.assertEqual(watch.land_lines(told), [])          # the same set again
-            run("d", "working", status="running", hour=11)
-            self.assertEqual((watch.land_lines(told), told), ([], set()))
-        with mock.patch.object(watch, "overlap", lambda args, root=None: None):   # the check could not run: keep them all
-            self.assertEqual(watch.with_work(["a", "e"]), {"a", "e"})
+            self.assertRegex(line, r'finish 4 "<sentence>" --task T-4 .* --and 1 "<sentence>" --task T-1 ')
+            self.assertEqual(tids, ["T-4", "T-1"])
+            self.assertEqual(watch.land_lines(told), [])
+            builder = root.parent / "artifacts" / "trainworld" / "claude" / "builders" / "bench"
+            builder.mkdir(parents=True)
+            state = dict(name="bench", kind="builder", tree="4", task="T-4", started=time.strftime("%Y-%m-%d %H:%M:%S"))
+            (builder / "state.json").write_text(json.dumps(state), encoding="utf-8")
+            self.assertEqual(watch.land_lines(set()), [])
+            self.assertEqual(watch.land_lines(told), [])
+            (builder / "state.json").unlink()
+            self.assertEqual(watch.land_lines(told), [])
+            run("4", "working", status="running", hour=11)
+            self.assertEqual(watch.land_lines(set()), [])
+            run("4", "revised report", hour=12)
+            ((_, tids),) = watch.land_lines(told)
+            self.assertEqual(tids, ["T-4", "T-1"])
+            self.assertEqual(watch.land_lines(told), [])
 
 
 class IdleTest(unittest.TestCase):
+    def setUp(self):
+        overlap = mock.patch.object(watch.tasks, "overlap_refusal", return_value="")
+        files = mock.patch.object(watch.brief, "production_files", return_value=(None, []))
+        self.overlap = overlap.start()
+        self.addCleanup(overlap.stop)
+        files.start()
+        self.addCleanup(files.stop)
+
     def test_start_ranks_planned_add_suggestions_by_chain(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(
@@ -147,6 +178,9 @@ class IdleTest(unittest.TestCase):
                 )
                 self.assertNotIn("--files trainworld/", line)
                 self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
+                self.overlap.side_effect = lambda r, tree, files: "busy" if tree == "t5875" else ""
+                self.assertIn("start T-5486", watch.idle_line())
+                self.overlap.side_effect = None
 
             # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
@@ -179,6 +213,13 @@ class IdleTest(unittest.TestCase):
             self.assertIn("start T-6101", line)
             self.assertNotIn("T-5861", line)
             self.assertNotIn("T-5877", line)
+            self.assertIsNone(watch.upnext_line())
+            dirty = "plan is not committed at HEAD: commit trainworld/notes/T-6101-plan.md first"
+            with mock.patch.object(watch.tasks, "uncommitted_plan_error", return_value=dirty):
+                self.assertIn("commit trainworld/notes/T-6101-plan.md, then: tasks.py launch t6101", watch.idle_line())
+                self.overlap.return_value = "busy"
+                self.assertIsNone(watch.idle_line())
+            self.assertIsNone(watch.idle_line())
 
     @mock.patch.object(watch.tasks, "UPNEXT_MIN", 2)
     def test_upnext_line_alerts_below_min_at_any_agent_count(self):
@@ -261,7 +302,7 @@ class ClashAndTickTest(unittest.TestCase):
         ])
         saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["at"], 1000.0)
-        self.assertEqual(saved["last_idle"], "idle: running 1 agents")
+        self.assertEqual(saved["last_idle"], [])
 
         # Second tick 60 s later: 5-min and 15-min looks are not due and must not be called; nothing new sent.
         sent.clear()
@@ -302,7 +343,23 @@ class ClashAndTickTest(unittest.TestCase):
             watch.tick(now=2060.0)
             self.assertEqual(send_mock.call_count, 2)
             saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
-            self.assertEqual(saved["last_idle"], "idle: need agents")
+            self.assertEqual(saved["last_idle"], [])
+
+    def test_idle_repeats_for_changed_work_or_hour_but_not_free_cores(self):
+        testroot.make(self)
+        watch._save_state(watch.state_path(), {"due": {k: 10000 for k in ("quiet", "shared", "busy", "disk", "park")}})
+        with mock.patch.object(watch.inbox, "send", return_value="main") as send, \
+                mock.patch.object(watch, "upnext_line", return_value=None), \
+                mock.patch.object(watch, "idle_line", return_value="idle: 2 cores free; start T-1") as idle:
+            watch.tick(now=1000)
+            idle.return_value = "idle: 4 cores free; start T-1"
+            watch.tick(now=1000 + watch.FLOOR_EVERY)
+            self.assertEqual(send.call_count, 1)
+            idle.return_value = "idle: 4 cores free; start T-2"
+            watch.tick(now=1000 + 2 * watch.FLOOR_EVERY)
+            self.assertEqual(send.call_count, 2)
+            watch.tick(now=1000 + watch.IDLE_EVERY)
+            self.assertEqual(send.call_count, 3)
 
     def test_tick_upnext_alert_repeats_hourly_retries_on_drop_and_resets_when_refilled(self):
         root = testroot.make(self)
