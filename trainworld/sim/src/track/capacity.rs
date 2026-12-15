@@ -283,16 +283,14 @@ impl Capacity {
         for r in (0..self.res.len()).filter(|&r| self.res[r].kind == ResKind::Terminus) {
             for lev in net.slots().filter(|&s| self.worked[s] && self.rho[r][s] >= TURN_LIMIT_RHO) {
                 for u in self.users_of(r).iter().filter(|u| u.owner && partway(u.line, u.run, self.res[r].node)) {
-                    if !cand.contains(&(u.line, lev, r)) {
-                        cand.push((u.line, lev, r));
-                    }
+                    if !cand.contains(&(u.line, lev, r)) { cand.push((u.line, lev, r)); }
                 }
             }
         }
-        if cand.is_empty() {
-            return vec![];
-        }
-        // per candidate line and level, its two tightest spots: (most, resource)
+        if cand.is_empty() { return vec![]; }
+        // per candidate line and level, its two tightest spots: (most, resource); turning resources at one node share a spot
+        let same_spot = |a: usize, b: usize| a == b || (a != usize::MAX && b != usize::MAX
+            && self.res[a].kind == ResKind::Terminus && self.res[b].kind == ResKind::Terminus && self.res[a].node == self.res[b].node);
         let mut two: Vec<((u32, usize), [(f64, usize); 2])> = cand.iter().map(|c| ((c.0, c.1), [(f64::INFINITY, usize::MAX); 2])).collect();
         two.sort_by_key(|x| x.0);
         two.dedup_by_key(|x| x.0);
@@ -301,7 +299,9 @@ impl Capacity {
         self.each_limit_of(net, true, &want, |l, lev, most, r| {
             if let Ok(k) = two.binary_search_by_key(&(l, lev), |x| x.0) {
                 let t = &mut two[k].1;
-                if most < t[0].0 {
+                if same_spot(r, t[0].1) {
+                    if most < t[0].0 { t[0] = (most, r); }
+                } else if most < t[0].0 {
                     t[1] = t[0];
                     t[0] = (most, r);
                 } else if most < t[1].0 {
@@ -312,9 +312,7 @@ impl Capacity {
         let mut out: Vec<(u32, u32, f64)> = vec![];
         for &(l, lev, r) in &cand {
             let t = two[two.binary_search_by_key(&(l, lev), |x| x.0).unwrap()].1;
-            if t[0].1 != r || t[1].0 - t[0].0 < TURN_LIMIT_MARGIN_TPH {
-                continue;
-            }
+            if !same_spot(t[0].1, r) || t[1].0 - t[0].0 < TURN_LIMIT_MARGIN_TPH { continue; }
             let n = self.res[r].node;
             match out.iter_mut().find(|o| (o.0, o.1) == (l, n)) {
                 Some(o) => o.2 = o.2.min(t[0].0),
@@ -698,12 +696,11 @@ pub(super) fn turn_places(net: &Network, n: u32, set: bool) -> u8 {
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
-type TermUse = (u32, u32, u8, f64, f64, Option<u8>, bool);
-/// What a train of line `l`'s run `r` turning at `n` holds (SPEC 6.2): pooled turnaround over `turn_places`, arrival track, `spreads`.
-fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, set: bool, term: &mut Vec<TermUse>) {
-    let turn = net.line_turn[l] as f64;
+type TermUse = (u32, u32, u8, f64, Option<u8>, bool, bool); // node, line, run, at, arrival track, picked, partway
+/// Record a turn of line `l`'s run `r` at `n`: arrival platform track, whether picked, and whether partway.
+fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, set: bool, partway: bool, term: &mut Vec<TermUse>) {
     let track = arrive.and_then(|p| net.stop_point_as(n, net.d_arrive_side(p).unwrap_or(0), net.d_track(p.edge()), running)).map(|sp| sp.key);
-    term.push((n, l as u32, r, at, upgrades::pooled_turn_s(turn, TERMINUS_MARGIN_S, turn_places(net, n, set) as f64), track, turn_spreads(net, n, set)));
+    term.push((n, l as u32, r, at, track, set, partway));
 }
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
@@ -729,7 +726,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                         .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| (x.1, false)));
                     if let Some((stand, set)) = stand {
                         let at = stand - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
-                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, set, &mut term);
+                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, set, true, &mut term);
                     }
                     continue;
                 }
@@ -772,7 +769,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 }
             } else if in_n(n) {
                 let at = run.stop_s.last().unwrap() - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
-                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, super::runs::end_platform_set(net.line_runs(l as u32), r, n), &mut term);
+                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, super::runs::end_platform_set(net.line_runs(l as u32), r, n), false, &mut term);
             }
         }
     }
@@ -786,25 +783,33 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         i = end;
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
-    // A turn standing on a platform track another line runs through pays one crossover move (added after pooling so a
-    // Terminal's second place does not halve it); a partway reversal counts half each way, once per round trip (T-4178).
+    // One turning resource per distinct platform set at a station: whole station always, plus each picked platform
+    // when it is tighter than the whole station (E7, E30); partway reversals divide by their count per line (T-4178).
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
-        let n = term[i].0;
+        let (n, at) = (term[i].0, &term[i..end]);
         let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
-        let (mut cross, mut j) = (false, i);
-        while j < end {
-            let le = term[j..end].partition_point(|x| x.1 == term[j].1) + j;
-            let k = (le - j) as f64;
-            for t in &mut term[j..le] {
-                if here.iter().any(|x| x.2 != t.1 && (t.6 || t.5 == Some(x.1))) { t.4 += CROSS_TURN_S; cross = true; }
-                t.4 /= k;
+        let (whole, one) = (turn_places(net, n, false), turn_places(net, n, true));
+        let push_turn = |cap: &mut Capacity, sel: Option<u8>| {
+            let (mut cross, mut users) = (false, vec![]);
+            for t in at {
+                if sel.is_some() && !(t.5 && t.4 == sel) { continue; }
+                let places = if sel.is_some() || (t.5 && t.4.is_none()) { one } else { whole };
+                let mut occ = upgrades::pooled_turn_s(net.line_turn[t.1 as usize] as f64, TERMINUS_MARGIN_S, places as f64);
+                if here.iter().any(|x| x.2 != t.1 && (turn_spreads(net, n, t.5) || t.4 == Some(x.1))) { occ += CROSS_TURN_S; cross = true; }
+                if t.6 { occ /= at.iter().filter(|u| u.1 == t.1 && u.6).count() as f64; }
+                users.push(User { line: t.1, run: t.2, owner: true, occ, at: t.3, stop: -1 });
             }
-            j = le;
+            push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross });
+        };
+        push_turn(cap, None);
+        if one < whole {
+            let mut keys: Vec<u8> = at.iter().filter_map(|t| t.5.then_some(t.4).flatten()).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            for k in keys { push_turn(cap, Some(k)); }
         }
-        let users: Vec<User> = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
-        push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross });
         i = end;
     }
     moves.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then((a.3, a.4).cmp(&(b.3, b.4))));
@@ -1937,33 +1942,33 @@ impl Capacity {
         // ---- build them again
         let first_new = self.res.len();
         let mut mark = vec![false; lines.len()];
-        let mut cand = |edges: &mut dyn Iterator<Item = u32>| -> Vec<u32> {
+        let mut cand = |cap: &Capacity, edges: &mut dyn Iterator<Item = u32>| -> Vec<u32> {
             mark.iter_mut().for_each(|m| *m = false);
             let mut v = vec![];
+            let mut add = |l: u32| if !mark[l as usize] { mark[l as usize] = true; v.push(l); };
             for e in edges {
-                for &l in net.lines_on_edge(e) {
-                    if !mark[l as usize] {
-                        mark[l as usize] = true;
-                        v.push(l);
-                    }
-                }
+                for &l in net.lines_on_edge(e) { add(l); }
+                // `lines_on_edge` omits return runs; pull lines already using `e` from kept resources too
+                for r in cap.resources_at(&[e], &[]) { for u in cap.users_of(r as usize) { add(u.line); } }
             }
             v.sort_unstable();
             v
         };
         kk_list.sort_unstable();
         kk_list.dedup();
-        let c = cand(&mut kk_list.iter().copied());
+        let c = cand(self, &mut kk_list.iter().copied());
         build_sections(net, lines, &c, &|k| kk.get(net.d_slot(k)).copied().unwrap_or(false), self);
-        let c = cand(&mut dn_list.iter().flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
+        let sec_end = self.res.len();
+        self.places_attach(first_new);
+        let c = cand(self, &mut dn_list.iter().flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
         build_nodes(net, lines, &c, &|n| flag(&dn, n), self);
         let sel = |x: &Crossing| flag(&he, x.e1) || flag(&he, x.e2);
-        let c = cand(&mut net.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_)) && sel(x)).flat_map(|x| [x.e1, x.e2]));
+        let c = cand(self, &mut net.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_)) && sel(x)).flat_map(|x| [x.e1, x.e2]));
         build_crossings(net, lines, &c, &sel, self);
         let diamonds = crossover_diamonds(net);
         if !diamonds.is_empty() {
             let dsel = |d: &CrossoverDiamond| flag(&he, d.e1) || flag(&he, d.e2);
-            let c = cand(&mut diamonds.iter().filter(|d| dsel(d)).flat_map(|d| [d.e1, d.e2]));
+            let c = cand(self, &mut diamonds.iter().filter(|d| dsel(d)).flat_map(|d| [d.e1, d.e2]));
             build_crossover_diamonds(net, lines, &diamonds, &c, &dsel, self);
         }
         let owners: Vec<u32> = (0..lines.len() as u32).filter(|&l| follow[l as usize]).collect();
@@ -2003,7 +2008,7 @@ impl Capacity {
             }
         }
         self.index_attach(first_new);
-        self.places_attach(first_new);
+        self.places_attach(sec_end);
 
         // ---- solve the new ones, and the old ones a rescheduled line uses
         let mut streams = vec![];
@@ -2138,58 +2143,43 @@ pub fn holds_for(cap: &Capacity, lines: &[LineSvc], want: Option<&[bool]>) -> Ve
 /// `holds_for` with each resource's delays from `delay` in place of the capacity's own (`probe`).
 pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], want: Option<&[bool]>) -> Vec<LineHolds> {
     let wanted = |l: usize| want.map_or(true, |w| w.get(l).copied().unwrap_or(false));
-    let mut out: Vec<LineHolds> = lines
-        .iter()
-        .enumerate()
-        .map(|(l, ls)| {
-            std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))
-        })
-        .collect();
+    let mut out: Vec<LineHolds> = lines.iter().enumerate().map(|(l, ls)| {
+        std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))
+    }).collect();
     // T-4444: only the resources of the lines wanted, in resource order, so the holds come out in the same order
     let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
-    let all = 0..cap.res.len() as u32;
-    for r in some.unwrap_or_else(|| all.collect()).into_iter().map(|r| r as usize) {
+    let mut td: Vec<(u32, u8, u32, usize, f64, f64)> = vec![]; // (line, run, node, lev, at, delay) deduplicated across platform sets
+    for r in some.unwrap_or_else(|| (0..cap.res.len() as u32).collect()).into_iter().map(|r| r as usize) {
         if let Tag::Follow { line } = cap.tag[r] {
-            // T-2018: the loss as slower running over the whole stretch, never a stand between
-            // stops (the app's trainGuard keeps it behind the train it follows)
-            if !wanted(line as usize) {
-                continue;
-            }
+            // T-2018: the loss as slower running over the whole stretch, never a stand between stops
+            if !wanted(line as usize) { continue; }
             for u in cap.users_of(r).iter().filter(|u| u.owner) {
-                for lev in (0..SLOTS).filter(|&s| cap.worked[s]) {
-                    let d = delay[r][lev];
-                    if d > 0.0 {
-                        out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: d, span: (u.occ - u.at).max(0.0) });
-                    }
+                for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[r][s] > 0.0) {
+                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: delay[r][lev], span: (u.occ - u.at).max(0.0) });
                 }
             }
             continue;
         }
-        for u in cap.users_of(r) {
-            if !u.owner || !wanted(u.line as usize) {
-                continue;
-            }
-            for lev in (0..SLOTS).filter(|&s| cap.worked[s]) {
+        let is_term = cap.res[r].kind == ResKind::Terminus;
+        for u in cap.users_of(r).iter().filter(|u| u.owner && wanted(u.line as usize)) {
+            for lev in (0..SLOTS).filter(|&s| cap.worked[s] && delay[r][s] > 0.0) {
                 let d = delay[r][lev];
-                if d <= 0.0 {
-                    continue;
-                }
-                let slot = &mut out[u.line as usize][u.run as usize][lev];
-                if u.stop >= 0 {
-                    slot.1[u.stop as usize] += d;
+                if is_term {
+                    td.push((u.line, u.run, cap.res[r].node, lev, u.at, d));
+                } else if u.stop >= 0 {
+                    out[u.line as usize][u.run as usize][lev].1[u.stop as usize] += d;
                 } else {
-                    slot.0.push(Hold { s: u.at, delay: d, span: 0.0 });
+                    out[u.line as usize][u.run as usize][lev].0.push(Hold { s: u.at, delay: d, span: 0.0 });
                 }
             }
         }
     }
-    for l in &mut out {
-        for r in l.iter_mut() {
-            for lev in r.iter_mut() {
-                lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay)));
-            }
-        }
+    td.sort_unstable_by_key(|x| (x.0, x.1, x.2, x.3, x.4.to_bits()));
+    for g in td.chunk_by(|a, b| (a.0, a.1, a.2, a.3, a.4.to_bits()) == (b.0, b.1, b.2, b.3, b.4.to_bits())) {
+        let best = g.iter().max_by(|a, b| a.5.total_cmp(&b.5)).unwrap();
+        out[best.0 as usize][best.1 as usize][best.3].0.push(Hold { s: best.4, delay: best.5, span: 0.0 });
     }
+    for l in &mut out { for r in l { for lev in r { lev.0.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.delay.total_cmp(&b.delay))); } } }
     out
 }
 

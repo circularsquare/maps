@@ -439,8 +439,8 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     };
     let term_occ = |a: &TrackApi, es: u32| {
         let cap = &a.w.svc.cap;
-        let r = cap.res.iter().position(|r| r.node == es && r.kind == ResKind::Terminus).expect("E Terminus");
-        cap.users_of(r)[0].occ
+        cap.res.iter().enumerate().filter(|(_, r)| r.node == es && r.kind == ResKind::Terminus)
+            .map(|(r, _)| cap.users_of(r)[0].occ).reduce(f64::max).expect("E Terminus")
     };
     let (mut a, _, es, l) = w_e_line(false);
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
@@ -1697,7 +1697,8 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     // T-5800: lines turning on their own 3rd-track bay pay no CROSS_TURN_S (no through line uses the bay track).
     b.w.settle_owed();
     let cap = &b.w.svc.cap;
-    let tr = cap.res.iter().position(|r| r.node == fb && r.kind == crate::track::capacity::ResKind::Terminus).expect("Fulton Terminus");
+    let tr = (0..cap.res.len()).filter(|&r| cap.res[r].node == fb && cap.res[r].kind == crate::track::capacity::ResKind::Terminus)
+        .max_by(|&a, &b| cap.users_of(a)[0].occ.total_cmp(&cap.users_of(b)[0].occ)).expect("Fulton Terminus");
     let bay_users = cap.users_of(tr);
     let want_bay_occ = crate::track::upgrades::pooled_turn_s(180.0, crate::track::params::TERMINUS_MARGIN_S, crate::track::capacity::turn_places(&b.w.net, fb, true) as f64);
     assert_eq!(bay_users.len(), 2, "bay owners only: {bay_users:?}");

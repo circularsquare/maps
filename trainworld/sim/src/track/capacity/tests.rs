@@ -1179,3 +1179,197 @@ fn passing_train_holds_before_platform() {
     let cfront = cu.at + cls.train_len / 2.0;
     assert!(cfront <= cf - HOLD_MARGIN_M + 1e-6, "circle hold front {cfront} inside platform [{cf}, {ct}]");
 }
+
+/// T-6542 (E7, E30): each picked platform of a terminal turns its own trains while the whole station still caps all
+/// turns together; turning delay is deduplicated per (line, run, node); incremental update matches a full build.
+#[test]
+fn t6542_terminal_platforms_turn_separately() {
+    use crate::track::wasm::test_util::{api_bare as api, free};
+    use crate::track::wasm::TrackApi;
+    let node_near = |a: &TrackApi, x: f64| {
+        let n = &a.w.net;
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k))
+            .min_by(|&p, &q| (n.node_x[p as usize] - x).abs().total_cmp(&(n.node_x[q as usize] - x).abs())).unwrap()
+    };
+    let terms_at = |a: &TrackApi, es: u32| -> Vec<(Vec<(u32, f64)>, usize)> {
+        let cap = &a.w.svc.cap;
+        let mut out: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].node == es && cap.res[r].kind == ResKind::Terminus).map(|r| {
+            let mut us: Vec<(u32, f64)> = cap.users_of(r).iter().map(|u| (u.line, u.occ)).collect();
+            us.sort_by_key(|x| x.0);
+            (us, r)
+        }).collect();
+        out.sort_by(|a, b| a.0.len().cmp(&b.0.len()).then(a.0[0].0.cmp(&b.0[0].0)));
+        out
+    };
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issue_text());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issue_text());
+    let (ws, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
+    let p_edge = a.w.net.home_of(es).unwrap().0;
+    let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
+    assert_eq!(keys.len(), 2);
+    let end1 = *a.w.net.line_runs(l1)[0].last().unwrap();
+    let (side0, k0) = (end1.side as u32, end1.place.expect("L1 pinned at E"));
+    let k1 = keys.iter().copied().find(|&k| k != k0).unwrap();
+    if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k1) {
+        assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "move L2 to k1 ({side0}, {k1}): {}", a.issue_text());
+    }
+    assert!(!a.line_broken(l2) && a.w.svc.lines[l2 as usize].running, "L2 must run on k1");
+    assert!(a.w.net.blueprint_edges().is_empty(), "no blueprint track left");
+    a.w.settle_owed();
+
+    let occ_1 = upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0);
+    let occ_2 = upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, 2.0);
+    let eq_occ = |got: &[(u32, f64)], want: &[(u32, f64)]| {
+        got.len() == want.len() && got.iter().zip(want).all(|(g, w)| g.0 == w.0 && (g.1 - w.1).abs() < 1e-9)
+    };
+
+    // 1. Two exact lines on East's two platforms: each has its own 1-place room, and both load the 2-place station room.
+    let ts = terms_at(&a, es);
+    assert_eq!(ts.len(), 3, "two platform rooms + station room: {ts:?}");
+    assert!(eq_occ(&ts[0].0, &[(l1, occ_1)]), "L1 platform: {:?}", ts[0]);
+    assert!(eq_occ(&ts[1].0, &[(l2, occ_1)]), "L2 platform: {:?}", ts[1]);
+    assert!(eq_occ(&ts[2].0, &[(l1, occ_2), (l2, occ_2)]), "whole station: {:?}", ts[2]);
+
+    // 2. Both lines on the same platform: one 1-place room shared by both, plus the 2-place station room.
+    assert_eq!(a.platform_stop(l2, es, side0, k0 as u32), 0, "move L2 to k0: {}", a.issue_text());
+    a.w.settle_owed();
+    let ts = terms_at(&a, es);
+    assert_eq!(ts.len(), 2, "one shared platform room + station room: {ts:?}");
+    let (whole, plat) = if ts[0].0[0].1 < ts[1].0[0].1 { (&ts[0], &ts[1]) } else { (&ts[1], &ts[0]) };
+    assert!(eq_occ(&plat.0, &[(l1, occ_1), (l2, occ_1)]), "shared platform: {plat:?}");
+    assert!(eq_occ(&whole.0, &[(l1, occ_2), (l2, occ_2)]), "whole station: {whole:?}");
+
+    // Deduplicated turning delay: add a 3rd line on the other platform so both {p} and {all} have positive delay.
+    let l3 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
+    if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
+        assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "move L3 to k1: {}", a.issue_text());
+    }
+    a.w.settle_owed();
+    let ts3 = terms_at(&a, es);
+    let r_whole = ts3.iter().find(|t| t.0.len() == 3).unwrap().1;
+    let r_p0 = ts3.iter().find(|t| t.0.len() == 2).unwrap().1;
+    let (d_whole, d_p0) = (a.w.svc.cap.delay[r_whole][0], a.w.svc.cap.delay[r_p0][0]);
+    assert!(d_whole > 0.0 && d_p0 > 0.0, "both station ({d_whole}) and platform ({d_p0}) have delay");
+    let want_d = d_whole.max(d_p0);
+    let l1_term_at = a.w.svc.cap.users_of(r_p0).iter().find(|u| u.line == l1).unwrap().at;
+    let h = holds(&a.w.svc.cap, &a.w.svc.lines);
+    let at_e: Vec<&Hold> = h[l1 as usize][0][0].0.iter().filter(|x| (x.s - l1_term_at).abs() < 1e-6).collect();
+    assert_eq!(at_e.len(), 1, "one deduplicated Hold at East: {at_e:?}");
+    assert!((at_e[0].delay - want_d).abs() < 1e-9, "Hold delay {} != max {}", at_e[0].delay, want_d);
+    let ld = a.line_delays(l1, 0);
+    let e_rows: Vec<&[f64]> = ld.chunks_exact(5).filter(|c| c[0] == 3.0 && c[1] == es as f64).collect();
+    assert_eq!(e_rows.len(), 1, "one deduplicated line_delays row at East: {e_rows:?}");
+    assert!((e_rows[0][4] - want_d).abs() < 1e-9, "line_delays {} != max {}", e_rows[0][4], want_d);
+
+    // 7. Incremental update parity after adding and removing L3.
+    same_as_global(&a.w, "after L3 added");
+    assert_eq!(a.remove_line(l3), 0, "{}", a.issue_text());
+    a.w.settle_owed();
+    same_as_global(&a.w, "after L3 removed");
+
+    // 3. One picked (L1) and one unpicked (L2): L1 held to 1 place, station room holds both at 2 places.
+    assert_eq!(a.set_line_exact(l2, false), 0, "{}", a.issue_text());
+    a.w.settle_owed();
+    let ts = terms_at(&a, es);
+    assert_eq!(ts.len(), 2, "L1 platform + station room: {ts:?}");
+    assert!(eq_occ(&ts[0].0, &[(l1, occ_1)]), "L1 platform: {:?}", ts[0]);
+    assert!(eq_occ(&ts[1].0, &[(l1, occ_2), (l2, occ_2)]), "whole station: {:?}", ts[1]);
+
+    // 4. Same two picks without Terminal: one station room (1 place) holds both, as on master.
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
+    if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k1) {
+        assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "move L2 to k1 again: {}", a.issue_text());
+    }
+    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, false), 0, "{}", a.issue_text());
+    a.w.settle_owed();
+    let ts = terms_at(&a, es);
+    assert_eq!(ts.len(), 1, "plain double has one station room: {ts:?}");
+    assert!(eq_occ(&ts[0].0, &[(l1, occ_1), (l2, occ_1)]), "plain double shared: {:?}", ts[0]);
+}
+
+/// T-6542: `Capacity::turn_limits` collapses turning resources at one station so `{p}` and `{all}` never self-tie
+/// and suppress a partway-reversal warning.
+#[test]
+fn t6542_turn_limits_no_self_tie() {
+    use super::super::tests::{reversal_fixture, set_rate};
+    let (mut w, [_, t, _, m, br]) = reversal_fixture();
+    let l = super::super::tests::line(&mut w, &[br, t, m], [3.0, 0.0, 0.0]);
+    let mut d = w.net.line_data(l).unwrap();
+    d.turnaround_s = 300.0;
+    w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    set_rate(&mut w, l, [12.0, 6.0, 3.0]);
+    for n in [m, br] { set_terminal(&mut w, n, true); }
+    let one = partway_limits(&w);
+    assert_eq!(one.len(), 1, "T limits the line before the copy: {one:?}");
+    let mut cap = w.svc.cap.clone();
+    let r = (0..cap.res.len()).find(|&r| cap.res[r].node == t && cap.res[r].kind == ResKind::Terminus).unwrap();
+    let (x, us, rho, delay) = (cap.res[r].clone(), cap.users_of(r).to_vec(), cap.rho[r], cap.delay[r]);
+    let k = cap.res.len();
+    push_res(&mut cap, ResKind::Terminus, x.x, x.y, t, u32::MAX, &us, Tag::Terminus { cross: false });
+    (cap.rho[k], cap.delay[k]) = (rho, delay);
+    cap.index_attach(k);
+    let lines = &w.svc.lines;
+    let two = cap.turn_limits(&w.net, |l, r, n| lines[l as usize].runs[r as usize].nodes.last() != Some(&n));
+    assert_eq!(two, one, "a second full room at T is the same spot");
+}
+
+/// Pre-existing `Capacity::update` bug: `cand()` missed lines that only use a scissors leg on run 1 (`line_back`),
+/// dropping both diamond `Crossing` resources when a third line joins the other leg on run 0.
+#[test]
+fn t6542_update_scissors_diamond_run1_parity() {
+    use crate::track::wasm::test_util::{api_bare as api, free};
+    use crate::track::wasm::TrackApi;
+    let node_near = |a: &TrackApi, x: f64| {
+        let n = &a.w.net;
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k))
+            .min_by(|&p, &q| (n.node_x[p as usize] - x).abs().total_cmp(&(n.node_x[q as usize] - x).abs())).unwrap()
+    };
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issue_text());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issue_text());
+    let (ws, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
+    let p_edge = a.w.net.home_of(es).unwrap().0;
+    let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
+    let end1 = *a.w.net.line_runs(l1)[0].last().unwrap();
+    let (side0, k0) = (end1.side as u32, end1.place.expect("L1 pinned at E"));
+    let k1 = keys.iter().copied().find(|&k| k != k0).unwrap();
+    if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k0) {
+        assert_eq!(a.platform_stop(l2, es, side0, k0 as u32), 0, "{}", a.issue_text());
+    }
+    let l3 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
+    if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
+        assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "{}", a.issue_text());
+    }
+    a.w.settle_owed();
+    assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Crossing), "scissors diamond Crossings built incrementally");
+    same_as_global(&a.w, "scissors diamond run 1 parity");
+}

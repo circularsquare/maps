@@ -387,9 +387,23 @@ impl TrackApi {
     fn line_delays_at(&self, line: u32, lev: usize) -> Vec<f64> {
         let (net, cap) = (&self.w.net, &self.w.svc.cap);
         let mut v: Vec<(usize, f64)> = vec![];
+        // A picked turn loads both its platform and the whole station; take the worst per (node, run, at), then sum at one node.
+        let mut term: Vec<(u32, u8, u64, usize, f64)> = vec![];
         for r in 0..cap.res.len() {
             let d = cap.delay[r][lev];
             if d <= 0.0 {
+                continue;
+            }
+            if cap.res[r].kind == crate::track::capacity::ResKind::Terminus {
+                let n = cap.res[r].node;
+                for u in cap.users_of(r).iter().filter(|u| u.owner && u.line == line) {
+                    let at = u.at.to_bits();
+                    match term.iter_mut().find(|t| t.0 == n && t.1 == u.run && t.2 == at) {
+                        Some(t) if d > t.4 => { t.3 = r; t.4 = d; }
+                        Some(_) => {}
+                        None => term.push((n, u.run, at, r, d)),
+                    }
+                }
                 continue;
             }
             let k = cap.users_of(r).iter().filter(|u| u.owner && u.line == line).count();
@@ -398,6 +412,10 @@ impl TrackApi {
                 let sum = if cap.wire_kind(r) == 11 { d } else { d * k as f64 };
                 v.push((r, sum));
             }
+        }
+        term.sort_unstable_by_key(|t| t.0);
+        for g in term.chunk_by(|a, b| a.0 == b.0) {
+            v.push((g[0].3, g.iter().map(|t| t.4).sum()));
         }
         v.sort_by(|a, b| b.1.total_cmp(&a.1));
         v.iter()
