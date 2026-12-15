@@ -25,7 +25,7 @@
 //              money, notes (the tool notes and notice), status, toolbar
 //   g.state.*  named game-state reads for asserts the screen can't answer (counts, lines, stations, edgesFrom,
 //              drawing, demand, selection, view); a check's own probes stay in the check, through `g.page`
-//   g.toScreen([[lng, lat]]) / g.toLngLat([[x, y]]) page px both ways; a press where a panel covers the map throws.
+//   g.toScreen([[lng, lat]]) / g.toLngLat([[x, y]]) page px both ways. Map actions retry covered targets after a pan.
 // Options of openGame: url; city (a new game there, `?new=1&city=`) or save (a .save file, opened through the Saved
 // games panel's Open a file; `saveVia: 'post'` posts it as smoke does, faster); mode ('sandbox'); paused (true);
 // ui (the trainworld-ui localStorage object, verbatim); query (more URL parameters); size ([1400, 900]); touch (a

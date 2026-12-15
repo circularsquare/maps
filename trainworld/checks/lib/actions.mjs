@@ -53,37 +53,48 @@ export function actions(d) {
 
   const isAim = (p) => !!p && typeof p === 'object' && !Array.isArray(p) && p.edge !== undefined;
 
-  /** an edge aim hint { edge, slot?, frac? } aimed by state.trackPoint; when no point of it near `frac` can be pressed,
-   * the camera is centred on it (zoom kept) and it is aimed again */
-  async function aimAt(p) {
-    const aim = () => state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
-    let pt = await aim();
-    if (pt && !pt.screen.onMap) {
-      await act.camera(pt.lngLat);
-      pt = await aim();
+  async function project(p) {
+    if (Array.isArray(p)) {
+      const [screen] = await state('toScreen', [p]);
+      return { lngLat: p, screen };
     }
+    if (!isAim(p)) throw new Error(`expected [lng, lat] or { edge, slot?, frac? }, got ${JSON.stringify(p)}`);
+    const pt = await state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
     if (!pt) throw new Error(`no drawn track for ${JSON.stringify(p)}`);
     return pt;
+  }
+
+  function mean(points) {
+    return [0, 1].map(i => points.reduce((sum, p) => sum + p[i], 0) / points.length);
+  }
+
+  // A pan invalidates every pixel in a gesture, including the start of a drag.
+  async function aimAt(points, center) {
+    const read = () => Promise.all(points.map(project));
+    const targets = await read();
+    if (targets.every(t => t.screen.onMap)) return targets;
+    await act.camera(center ?? mean(targets.map(t => t.lngLat)));
+    return read();
   }
 
   /** resolve either [lng, lat] or an edge aim hint { edge, slot?, frac? } to [lng, lat] */
   async function resolvePoint(p) {
     if (Array.isArray(p)) return p;
-    if (isAim(p)) return (await aimAt(p)).lngLat;
-    throw new Error(`expected [lng, lat] or { edge, slot?, frac? }, got ${JSON.stringify(p)}`);
+    return (await aimAt([p]))[0].lngLat;
   }
 
   /** page px of a point, refusing one a press would not reach the map at (for an aim hint, would not hit its track) */
-  async function at(p, why = 'press') {
-    if (isAim(p)) {
-      const { lngLat, screen: s } = await aimAt(p);
-      if (!s.onMap) throw new Error(`can't ${why} on ${JSON.stringify(p)}: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
-      return { ...s, lngLat };
+  function reachable({ lngLat, screen: s }, p, why) {
+    if (!s.onMap) {
+      const where = isAim(p) ? `on ${JSON.stringify(p)}` : `at [${lngLat}]`;
+      throw new Error(`can't ${why} ${where}: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
     }
-    const pt = await resolvePoint(p);
-    const [s] = await state('toScreen', [pt]);
-    if (!s.onMap) throw new Error(`can't ${why} at [${pt}]: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
-    return { ...s, lngLat: pt };
+    return { ...s, lngLat };
+  }
+
+  async function at(p, why = 'press', center) {
+    const [target] = await aimAt([p], center);
+    return reachable(target, p, why);
   }
 
   /** a press at a lon/lat: a click with the mouse, a tap with a finger */
@@ -212,7 +223,8 @@ export function actions(d) {
       if ((await see('toolbar')).tool !== 'Track') throw new Error('drawTrack wants the track tool in hand: act.tool("track", ...) first');
       if (points.length < 2) throw new Error('drawTrack wants two points or more');
       const segments = [];
-      const s0 = await at(points[0]);
+      const center = points.every(Array.isArray) ? mean(points) : undefined;
+      const s0 = await at(points[0], 'press', center);
       if (d.input === 'touch') await d.tap(s0.x, s0.y);
       else {
         await d.move(s0.x, s0.y, { steps: 3 });
@@ -221,7 +233,7 @@ export function actions(d) {
       }
       await d.sleep(PRESS_SETTLE_MS);
       for (let i = 1; i < points.length; i++) {
-        const s = await at(points[i]);
+        const s = await at(points[i], 'press', center);
         const before = await state('counts');
         if (d.input === 'touch') await d.tap(s.x, s.y);
         else await d.move(s.x, s.y, { steps: 8 });
@@ -338,8 +350,9 @@ export function actions(d) {
     /** T-5151: drag the pointer on the map from `from` to `to` (each [lng, lat] or { edge, slot?, frac? }) */
     async drag(from, to, { steps = 12, shift = false, ctrl = false, holdMs = 100 } = {}) {
       const b0 = await state('bonks');
-      const s0 = await at(from, 'drag start');
-      const s1 = await at(to, 'drag end');
+      const [start, end] = await aimAt([from, to]);
+      const s0 = reachable(start, from, 'drag start');
+      const s1 = reachable(end, to, 'drag end');
       await d.drag(s0.x, s0.y, s1.x, s1.y, { steps, shift, ctrl, holdMs });
       await d.sleep(PRESS_SETTLE_MS);
       return {
