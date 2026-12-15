@@ -486,7 +486,7 @@ impl TrackApi {
         self.kept_now();
         self.kept.costs(&self.w).to_vec()
     }
-    /// What constructing the whole blueprint would cost now.
+    /// Unbuilt value including switched-off pieces. Construct's quote is in `blueprint_cost_items`.
     pub fn blueprint_cost(&self) -> f64 {
         let (t, b) = self.w.net.total_and_built_cost();
         (t - b).max(0.0)
@@ -509,6 +509,8 @@ impl TrackApi {
             return rows;
         }
         let ops = self.construct_all_ops();
+        let held = moves == 0 && ops.iter().any(|op| matches!(op, Op::Station { node, .. }
+            if net.station_built(*node) && net.station_planned(*node)));
         let Some((r, buy)) = self.construct_quote(ops) else {
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
@@ -519,10 +521,10 @@ impl TrackApi {
             return rows;
         };
         let infra: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
-        if moves > 0 {
-            // signed, as the busway credit is: a move can shorten an attached blueprint edge below its own price, so the rows
-            // sum to the charge
-            rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, r.charge - infra]);
+        // Moves can shorten attached track. Held platforms can change a shared neighbour's curves once per batch.
+        let moved = r.charge - infra;
+        if moves > 0 || (held && moved.abs() > EditResult::CHARGE_EPSILON) {
+            rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves.max(1) as f64, moved]);
         }
         let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
         if cost > 0.0 {

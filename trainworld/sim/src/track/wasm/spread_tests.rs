@@ -4299,6 +4299,116 @@ fn six_island_shifts() -> [f64; 2] {
     [m[1].1, m[0].1]
 }
 
+fn seamed_pair() -> (TrackApi, u32, u32, u32, f64) {
+    let [inner, outer] = six_island_shifts().map(s160);
+    let spacing = 200.0 + inner + outer;
+    let mut a = api();
+    let e = route(&mut a, 6);
+    for x in [1000.0, 1000.0 + spacing] {
+        assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    }
+    let first = station(&a);
+    let middle = other_anchor(&a, first);
+    assert!(a.w.net.stored_spread(first).iter().all(|p| p.l[1] == 0.0));
+    (a, e, first, middle, 1000.0 + 2.0 * spacing)
+}
+
+#[test]
+fn t6577_a_station_two_along_keeps_its_curves() {
+    let (mut a, e, first, _, x) = seamed_pair();
+    assert_eq!(a.delete_pick(&[e], &[1], &[]), 0, "{}", a.issues());
+    let saved = a.w.net.stored_spread(first).to_vec();
+    assert_eq!(saved.len(), 5);
+    assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 5, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.stored_spread(first), saved);
+
+    // A seam needs matching shifts, which the five-track template and the gapped station lack.
+    let (mut a, e, first, middle, x) = seamed_pair();
+    let saved = a.w.net.stored_spread(first).to_vec();
+    let check = |a: &TrackApi, closed: bool| {
+        assert_eq!(a.w.net.stored_spread(first), saved);
+        let curves = a.w.net.stored_spread(middle);
+        assert!(!curves.is_empty());
+        for p in curves {
+            assert!(near(p.l[1], if closed { 0.0 } else { s160(p.d.abs()) }), "{p:?}");
+        }
+    };
+    assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    let last = a.last_stations()[0];
+    check(&a, true);
+    let mut placed = api();
+    assert!(placed.load(&a.save()));
+    charged_as_quoted(&mut placed, Some(a.blueprint_cost()), "place");
+    assert_eq!(a.remove_station(last), 0, "{}", a.issues());
+    check(&a, false);
+    charged_as_quoted(&mut a, None, "delete");
+    check(&a, false);
+    // Only changes to an already built station's faces wait for Construct.
+    // Each held step must fit beside B. Outer platforms move no track, and adding inner platforms on tracks 1 and 4,
+    // then 2, reaches B's shifts in one step; turning a Side station's faces one by one passes through shifts that
+    // match B's on only some tracks, which has no room.
+    assert_eq!(place(&mut a, e, x, super::draw::TEMPLATE_OUTER, 6, 0.0), 0, "{}", a.issues());
+    let last = a.last_stations()[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let rows: Vec<(u8, f64)> = picture_rows(&a, last, |r| (r[1] as u8, r[3]));
+    assert_eq!(rows.iter().map(|r| r.1 >= 0.0).collect::<Vec<_>>(), [true, false, false, false, false, true], "{rows:?}");
+    for i in [1, 4, 2, 3, 0, 5] {
+        let (up, down) = if i % 2 == 0 { (0, 1) } else { (1, 0) };
+        let (key, platform) = rows[i];
+        let r = if platform < 0.0 { a.add_station_platform(last, key, 0.0, up, down) } else { a.set_platform_edges(last, platform as u32, 0.0, up, down) };
+        assert_eq!(r, 0, "row {i} of {rows:?}: {}", a.issues());
+    }
+    assert!(a.w.net.station_planned(last));
+    check(&a, false);
+    let unbuilt = a.blueprint_cost();
+    let rows = a.blueprint_cost_items();
+    let quote: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
+    let moves: Vec<_> = rows.chunks_exact(7).filter(|r| r[0] == 18.0).collect();
+    assert_eq!(moves.len(), 1, "{rows:?}");
+    assert_eq!(moves[0][5], 1.0);
+    assert!(moves[0][6] > 0.0 && (quote - moves[0][6] - unbuilt).abs() < 1e-6, "{rows:?}");
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let charged = cash - a.cash();
+    assert!((quote - charged).abs() < 1e-6, "Construct: charged {charged} against the quote {quote}");
+    check(&a, true);
+}
+
+#[test]
+fn t6577_a_rename_or_track_delete_moves_no_neighbour() {
+    let (mut a, e, first, middle, x) = seamed_pair();
+    assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    let ends = [first, a.last_stations()[0]];
+    let before = ends.map(|n| a.w.net.stored_spread(n).to_vec());
+    assert_eq!(a.set_station_props(middle, 200, "Renamed".into()), 0, "{}", a.issues());
+    assert_eq!(ends.map(|n| a.w.net.stored_spread(n).to_vec()), before);
+    let key = a.w.net.edge_recs[e as usize].recs()[1].key;
+    assert_eq!(a.delete_pick(&[e], &[1], &[]), 0, "{}", a.issues());
+    for (n, mut kept) in ends.into_iter().zip(before) {
+        kept.retain(|p| p.key != key);
+        assert_eq!(a.w.net.stored_spread(n), kept);
+    }
+}
+
+#[test]
+fn t6577_the_game_and_the_check_name_the_same_neighbours() {
+    use crate::track::invariants::EditProbe;
+    let (mut a, e, first, middle, x) = seamed_pair();
+    assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 6, 0.0), 0, "{}", a.issues());
+    let last = a.last_stations()[0];
+    let placement = Op::Station { node: last, data: a.w.net.station_data(last) };
+    assert_eq!(a.undo(), 0);
+    let probe = EditProbe::before(&a.w.net, &placement, false, (0, 0), 0).unwrap();
+    assert_eq!(a.redo(), 0);
+    let net = &a.w.net;
+    let spreads = net.spread_all();
+    assert!(spreads.owners_on(&[e]).contains(&first));
+    let neighbours = net.edit_neighbours(&spreads, &net.platform_spans(last, false), &[], net.stored_spread(last), &Default::default(), &[]);
+    let direct: Vec<_> = neighbours.into_iter().map(|(n, _)| n).filter(|&n| n != last).collect();
+    assert_eq!(direct, [middle]);
+    assert_eq!(probe.station_owners(net, &spreads).1, direct.into_iter().collect());
+}
+
 #[test]
 fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
     let [inner, outer] = six_island_shifts().map(s160);

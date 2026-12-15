@@ -211,6 +211,10 @@ pub struct Spreads {
 }
 
 impl Spreads {
+    pub(crate) fn owners_on<'a>(&self, pieces: impl IntoIterator<Item = &'a u32>) -> std::collections::BTreeSet<u32> {
+        pieces.into_iter().flat_map(|&e| self.on(e)).map(|&i| self.pushes[i].0).collect()
+    }
+
     /// Indices into `pushes` for piece `e`, in push order.
     pub fn on(&self, e: u32) -> &[usize] {
         self.by_piece.get(&e).map_or(&[], Vec::as_slice)
@@ -609,13 +613,23 @@ impl Network {
         }
     }
 
-    /// T-5170: whether already-spread station `owner` had its stored spread shortened, seamed, or span-extended by
-    /// another station whose laid platforms are `plats` (`(piece, key, lo, hi)`) and stored spread is `pushes`.
-    pub(crate) fn spread_affected_by(&self, owner: u32, plats: &[(u32, u8, f64, f64)], pushes: &[Push]) -> bool {
-        let own = self.stored_spread(owner);
-        if own.is_empty() || plats.is_empty() {
-            return false;
+    pub(crate) fn platform_spans(&self, node: u32, held: bool) -> Vec<(u32, u8, f64, f64)> {
+        let nodes = self.station_of(node).map_or(std::slice::from_ref(&node), |s| self.station_nodes(s));
+        let mut spans = vec![];
+        for &m in nodes {
+            let h = self.platform_len(m) as f64 / 2.0;
+            for (_, p) in self.node_platforms(m) {
+                if let Some(PlatformAt::On { piece, key, along: Where::Mid(s), face }) = p.at() {
+                    if self.edge_ok(piece) && (held || !face_blueprint(face)) {
+                        spans.push((piece, key, s - h, s + h));
+                    }
+                }
+            }
         }
+        spans
+    }
+
+    fn spread_affected_by(&self, own: &[Push], plats: &[(u32, u8, f64, f64)], pushes: &[Push]) -> bool {
         for q in own {
             if !self.edge_ok(q.piece) {
                 continue;
@@ -649,27 +663,37 @@ impl Network {
         false
     }
 
-    /// Every station outside `skip` whose stored spread has a zero-length end meeting `old_pushes`.
-    pub(crate) fn spread_seamed_with(&self, skip: &[u32], old_pushes: &[Push]) -> Vec<u32> {
-        if old_pushes.is_empty() {
-            return vec![];
+    /// Old platforms can release a curve. Only a platform still there can require it to fit.
+    pub(crate) fn edit_neighbours(
+        &self,
+        spreads: &Spreads,
+        now: &[(u32, u8, f64, f64)],
+        was: &[(u32, u8, f64, f64)],
+        pushes: &[Push],
+        before: &std::collections::BTreeMap<u32, Vec<Push>>,
+        met: &[u32],
+    ) -> Vec<(u32, bool)> {
+        let plats: Vec<_> = now.iter().chain(was).copied().collect();
+        let mut pieces: std::collections::BTreeSet<_> = plats.iter().map(|p| p.0).chain(pushes.iter().map(|p| p.piece)).collect();
+        let ends: Vec<_> = pieces.iter().copied().filter(|&e| self.edge_ok(e))
+            .flat_map(|e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();
+        for n in ends {
+            pieces.extend(self.node_ports[n as usize].ends().iter().map(|c| c >> 1));
         }
-        let spreads = self.spread_all();
-        let mut out = vec![];
-        for bp in old_pushes {
-            if !self.edge_ok(bp.piece) {
-                continue;
-            }
-            for &i in spreads.on(bp.piece) {
-                let (other, q) = &spreads.pushes[i];
-                if !skip.contains(other) && zero_seam_meets(q, bp) {
-                    out.push(*other);
-                }
-            }
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
+        let mut owners = spreads.owners_on(&pieces);
+        // A new half-seam can stop several short pieces before the other station's old curve.
+        owners.extend(met.iter().copied());
+        owners.extend(before.iter().filter(|(_, ps)| ps.iter().any(|p| pieces.contains(&p.piece))).map(|(&o, _)| o));
+        owners.into_iter().filter_map(|owner| {
+            let current = self.stored_spread(owner);
+            let under = current.iter().any(|q| {
+                let (qlo, qhi) = q.throat();
+                now.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
+            });
+            (under || met.contains(&owner) || self.spread_affected_by(current, &plats, pushes)
+                || before.get(&owner).is_some_and(|old| self.spread_affected_by(old, &plats, pushes)))
+                .then_some((owner, under))
+        }).collect()
     }
 
     /// T-5170: pairwise clearance check between two stations' push lists (used for held-until-Construct validation).

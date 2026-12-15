@@ -1,11 +1,13 @@
 use super::*;
 
 fn construction_charge(rise: f64) -> f64 {
-    // Below a millionth of a dollar is rounding from re-summing the same shapes.
-    if rise > 1e-9 { rise } else { 0.0 }
+    if rise > EditResult::CHARGE_EPSILON { rise } else { 0.0 }
 }
 
 impl EditResult {
+    // Re-summing the same shapes can differ by a thousandth of a dollar.
+    pub(crate) const CHARGE_EPSILON: f64 = 1e-9;
+
     pub(crate) fn replacement_charge(&self, moved: f64) -> f64 {
         construction_charge(self.rise + moved)
     }

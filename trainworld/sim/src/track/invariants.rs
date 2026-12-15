@@ -337,7 +337,7 @@ impl Network {
         edges.retain(|&e| self.live_piece(e));
         if !edges.is_empty() {
             let spreads = self.spread_all();
-            let owners = owners_on(&spreads, &edges);
+            let owners = spreads.owners_on(&edges);
             for owner in owners {
                 edges.extend(self.stored_spread(owner).iter().map(|p| p.piece).filter(|&e| self.live_piece(e)));
             }
@@ -440,10 +440,6 @@ fn end_ramps(net: &Network, e: u32, key: u8, s: f64) -> [f64; 2] {
     ramps
 }
 
-fn owners_on<'a>(spreads: &Spreads, pieces: impl IntoIterator<Item = &'a u32>) -> BTreeSet<u32> {
-    pieces.into_iter().flat_map(|&e| spreads.on(e)).map(|&i| spreads.pushes[i].0).collect()
-}
-
 fn track_pushes(spreads: &Spreads, e: u32, key: u8) -> impl Iterator<Item = &(u32, Push)> {
     spreads.on(e).iter().map(|&i| &spreads.pushes[i]).filter(move |(_, p)| p.key == key)
 }
@@ -473,6 +469,7 @@ fn platform_pieces(data: &Option<StationData>) -> impl Iterator<Item = u32> + '_
 }
 
 struct StationEdit {
+    plats: Vec<(u32, u8, f64, f64)>,
     node: u32,
     owner: Option<u32>,
     old: Option<StationData>,
@@ -550,7 +547,8 @@ impl EditProbe {
                 d.id = net.station_of(node);
                 net.stored_spread_group(node).0
             });
-            StationEdit { node, owner, old, new }
+            let plats = owner.map(|_| net.platform_spans(node, false)).unwrap_or_default();
+            StationEdit { node, owner, old, new, plats }
         }).collect();
         let mut points = vec![];
         let mut pushes = BTreeMap::new();
@@ -559,7 +557,7 @@ impl EditProbe {
             for &e in &pieces {
                 net.rail_points(e, &spreads, &mut points);
             }
-            for owner in owners_on(&spreads, &pieces) {
+            for owner in spreads.owners_on(&pieces) {
                 pushes.insert(owner, net.stored_spread(owner).to_vec());
             }
         }
@@ -610,9 +608,10 @@ impl EditProbe {
         }
     }
 
-    fn station_owners(&self, net: &Network, spreads: &Spreads) -> (BTreeSet<u32>, BTreeSet<u32>) {
+    pub(crate) fn station_owners(&self, net: &Network, spreads: &Spreads) -> (BTreeSet<u32>, BTreeSet<u32>) {
         let mut own = BTreeSet::new();
-        let mut pieces = BTreeSet::new();
+        let mut was = vec![];
+        let mut now = vec![];
         let root = |e| self.splits.iter().find(|(_, parts)| parts.contains(&e)).map_or(e, |x| x.0);
         let kept = |e, key| {
             self.points.iter().any(|p| p.edge == root(e) && p.key == key)
@@ -623,22 +622,19 @@ impl EditProbe {
         for edit in &self.stations {
             if own_station_edit(edit, root, kept) {
                 own.extend(edit.owner);
+                was.extend_from_slice(&edit.plats);
                 if net.station_of(edit.node).is_some() {
                     own.insert(net.stored_spread_group(edit.node).0);
+                    now.extend(net.platform_spans(edit.node, false));
                 }
-                pieces.extend(platform_pieces(&edit.old).chain(platform_pieces(&edit.new)));
             }
         }
+        let mut pushes = vec![];
         for &owner in &own {
-            pieces.extend(self.pushes.get(&owner).into_iter().flatten().chain(net.stored_spread(owner)).map(|p| p.piece));
+            pushes.extend(self.pushes.get(&owner).into_iter().flatten().chain(net.stored_spread(owner)).copied());
         }
-        // Only the edited owners' pieces seed the search. A neighbour cannot bring in another neighbour.
-        let mut neighbours = owners_on(spreads, &pieces);
-        for (&owner, pushes) in &self.pushes {
-            if pushes.iter().any(|p| pieces.contains(&p.piece)) {
-                neighbours.insert(owner);
-            }
-        }
+        let neighbours = net.edit_neighbours(spreads, &now, &was, &pushes, &self.pushes, &[])
+            .into_iter().map(|(n, _)| n).filter(|n| !own.contains(n)).collect();
         (own, neighbours)
     }
 
