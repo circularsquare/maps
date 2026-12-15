@@ -182,21 +182,21 @@
           "model": 1.743175585080877,
           "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
           "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.23706333872904808,
           "model": 0.21116337538077898,
           "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
           "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 0.6049646933789761,
           "model": 1.0203972523931926,
           "source": "Census table 4, employed people by municipality, home workplaces excluded",
           "year": 2020,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -212,21 +212,21 @@
           "model": 1.743175585080877,
           "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
           "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.23706333872904808,
           "model": 0.21116337538077898,
           "source": "MLIT nationwide person-trip survey (zenkoku toshi kotsu tokusei chosa) H27 (FY2015), cross-tab a006_H27, gross rate, all modes",
           "year": "FY2015 (H27); taken over the 2021 edition, which was surveyed under COVID-19 (her 12-09)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 0.6049646933789761,
           "model": 1.0203972523931926,
           "source": "Census table 4, employed people by municipality, home workplaces excluded",
           "year": 2020,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "ranges": {},
@@ -316,21 +316,21 @@
           "model": 2.7070355047866452,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.259613875372783,
           "model": 0.2173259314510809,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 9.407973774474527,
           "model": 9.275022982798887,
           "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
           "year": 2024,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -346,21 +346,21 @@
           "model": 2.7070355047866452,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.259613875372783,
           "model": 0.2173259314510809,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 9.407973774474527,
           "model": 9.275022982798887,
           "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
           "year": 2024,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "accepted_chosen": true,
@@ -574,21 +574,21 @@
           "model": 2.790494623556468,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.22315886274810323,
           "model": 0.2008300778262921,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 5.183291948582468,
           "model": 5.490151655769177,
           "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -604,21 +604,21 @@
           "model": 2.790494623556468,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.22315886274810323,
           "model": 0.2008300778262921,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 5.183291948582468,
           "model": 5.490151655769177,
           "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "accepted_chosen": true,
@@ -940,21 +940,21 @@
           "model": 2.818070407795594,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2185386088066369,
           "model": 0.21618556698771693,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 6.681882538974465,
           "model": 6.567915348855324,
           "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
           "year": 2023,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -970,21 +970,21 @@
           "model": 2.818070407795594,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2185386088066369,
           "model": 0.21618556698771693,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 6.681882538974465,
           "model": 6.567915348855324,
           "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
           "year": 2023,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "accepted_chosen": true,
@@ -1230,21 +1230,21 @@
           "model": 2.709039101771536,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2808245227047996,
           "model": 0.21048181356988097,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 2.8620277472069624,
           "model": 3.8090413387406037,
           "source": "INSEE MOBPRO, employed people by commune of usual workplace",
           "year": 2022,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -1260,21 +1260,21 @@
           "model": 2.709039101771536,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2808245227047996,
           "model": 0.21048181356988097,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 2.8620277472069624,
           "model": 3.8090413387406037,
           "source": "INSEE MOBPRO, employed people by commune of usual workplace",
           "year": 2022,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "accepted_chosen": true,
@@ -1524,21 +1524,21 @@
           "model": 2.426712159856219,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2322814278323849,
           "model": 0.19592840035234538,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 1.9177293203963832,
           "model": 3.7104722795167273,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -1554,21 +1554,21 @@
           "model": 2.426712159856219,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2322814278323849,
           "model": 0.19592840035234538,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 1.9177293203963832,
           "model": 3.7104722795167273,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "accepted_chosen": true,
@@ -1596,21 +1596,21 @@
           "model": 2.83790254186077,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.259613875372783,
           "model": 0.2271546098870545,
           "source": "Netherlands ODiN 2019 (Onderweg in Nederland), CBS StatLine 84708NED, trips by distance class, all modes",
           "year": "2019 (the last edition before 2020, the register's pre-COVID rule)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 11.065600769788906,
           "model": 10.903113433097465,
           "source": "CBS StatLine 85481NED, December employee jobs by COROP (provisional)",
           "year": 2024,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -1623,7 +1623,8 @@
       "ranges": {},
       "off": [],
       "default_reach": null,
-      "drift": []
+      "drift": [],
+      "packs_reach": 16
     },
     {
       "country": "GB",
@@ -1830,21 +1831,21 @@
           "model": 2.825740328322605,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.22315886274810323,
           "model": 0.2018908381484734,
           "source": "England National Travel Survey 2019, table NTS0308a (trips by trip length and main mode), all modes",
           "year": "2019 (NTS0308 as updated 10 September 2026)",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 5.183519075619189,
           "model": 6.185318223336841,
           "source": "Census WU01EW, MSOA of residence to workplace in England and Wales",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -1857,7 +1858,8 @@
       "ranges": {},
       "off": [],
       "default_reach": null,
-      "drift": []
+      "drift": [],
+      "packs_reach": 12
     },
     {
       "country": "FR",
@@ -2096,21 +2098,21 @@
           "model": 2.757506433984378,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2808245227047996,
           "model": 0.21417094857758287,
           "source": "France EMP 2019, local and long-distance trips by distance class (SDES, 'Les pratiques de mobilite des Francais varient selon la densite des territoires', 29 August 2024, figure 1 and complementary table 1)",
           "year": "2018-2019, labelled 2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 3.0715777628774656,
           "model": 4.302591140456618,
           "source": "INSEE MOBPRO, employed people by commune of usual workplace",
           "year": 2022,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -2125,7 +2127,8 @@
         "between"
       ],
       "default_reach": null,
-      "drift": []
+      "drift": [],
+      "packs_reach": 16
     },
     {
       "country": "IT",
@@ -2368,21 +2371,21 @@
           "model": 2.4437542130191856,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2322814278323849,
           "model": 0.19653430544293246,
           "source": "Italy ISFORT Audimob 2019 (17th report on Italians' mobility, 2020), trips by length class, all modes",
           "year": "2019",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 1.9177769032442362,
           "model": 3.85470875742833,
           "source": "ISTAT Matrice del pendolarismo, daily work trips between communes (L)",
           "year": 2011,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -2397,7 +2400,8 @@
         "between"
       ],
       "default_reach": null,
-      "drift": []
+      "drift": [],
+      "packs_reach": 9
     },
     {
       "country": "DE",
@@ -2712,21 +2716,21 @@
           "model": 2.8677077969872196,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "far": {
           "real": 0.2185386088066369,
           "model": 0.21942468592992712,
           "source": "Germany MiD 2017 (Mobilitaet in Deutschland), table volume, Tabelle A W1 rows Wegelaenge, all legs, all modes",
           "year": "2017 edition, fieldwork 2016-2017",
-          "lower_bound": false
+          "kind": "national"
         },
         "between": {
           "real": 7.072032339871397,
           "model": 7.206301404479019,
           "source": "BA Pendlerverflechtungen nach Kreisen, employees subject to social insurance, 30 June",
           "year": 2023,
-          "lower_bound": false
+          "kind": "national"
         }
       },
       "traits": {
@@ -2739,7 +2743,8 @@
       "ranges": {},
       "off": [],
       "default_reach": null,
-      "drift": []
+      "drift": [],
+      "packs_reach": 12
     },
     {
       "country": "CH",
@@ -2797,21 +2802,21 @@
           "model": 2.6829277522655657,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19773028713147567,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 5.769795415290209,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -2827,21 +2832,21 @@
           "model": 2.6829277522655657,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19773028713147567,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 5.769795415290209,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -2884,21 +2889,21 @@
           "model": 2.5821336613104173,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19921848866237063,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -2914,21 +2919,21 @@
           "model": 2.5821336613104173,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19921848866237063,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3139,21 +3144,21 @@
           "model": 2.572888764057361,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19273018725717606,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 4.430814448450443,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3169,21 +3174,21 @@
           "model": 2.572888764057361,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19273018725717606,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 4.430814448450443,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3306,21 +3311,21 @@
           "model": 2.3979479123697875,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18956673101536664,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.3153534364632864,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3336,21 +3341,21 @@
           "model": 2.3979479123697875,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18956673101536664,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.3153534364632864,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3445,21 +3450,21 @@
           "model": 2.5071978243907105,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16220647375999211,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.4218013324553775,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3475,21 +3480,21 @@
           "model": 2.5071978243907105,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16220647375999211,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.4218013324553775,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3572,21 +3577,21 @@
           "model": 2.533684239393209,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16524574363045694,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.7836954356193792,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3602,21 +3607,21 @@
           "model": 2.533684239393209,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16524574363045694,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.7836954356193792,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3701,21 +3706,21 @@
           "model": 2.5895565625129393,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16427411961795046,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.113000869141246,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3731,21 +3736,21 @@
           "model": 2.5895565625129393,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16427411961795046,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.113000869141246,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3830,21 +3835,21 @@
           "model": 2.5433677030026023,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19703451842317657,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 4.29516693523362,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3860,21 +3865,21 @@
           "model": 2.5433677030026023,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19703451842317657,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 4.29516693523362,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -3937,21 +3942,21 @@
           "model": 2.453410645817069,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16798987790173658,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.3297953121830386,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -3967,21 +3972,21 @@
           "model": 2.453410645817069,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16798987790173658,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.3297953121830386,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4064,21 +4069,21 @@
           "model": 2.6064000984952007,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.20455784427022614,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 5.608798932489769,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4094,21 +4099,21 @@
           "model": 2.6064000984952007,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.20455784427022614,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 5.608798932489769,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4183,21 +4188,21 @@
           "model": 2.6282811232338603,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18499668505689648,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.345812052415946,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4213,21 +4218,21 @@
           "model": 2.6282811232338603,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18499668505689648,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.345812052415946,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4290,21 +4295,21 @@
           "model": 2.689387218893065,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18229164126783198,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.6499635176704373,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4320,21 +4325,21 @@
           "model": 2.689387218893065,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18229164126783198,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.6499635176704373,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4417,21 +4422,21 @@
           "model": 2.4604407804205115,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1577517382698767,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.8533238562466009,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4447,21 +4452,21 @@
           "model": 2.4604407804205115,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1577517382698767,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.8533238562466009,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4530,21 +4535,21 @@
           "model": 2.6625248658597447,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19903847926203938,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.91138873703473,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4560,21 +4565,21 @@
           "model": 2.6625248658597447,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19903847926203938,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.91138873703473,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4653,21 +4658,21 @@
           "model": 2.5363447679829734,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19530708365591257,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.3615134450620747,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4683,21 +4688,21 @@
           "model": 2.5363447679829734,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19530708365591257,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.3615134450620747,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4764,21 +4769,21 @@
           "model": 2.405202658418895,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.20264718455799774,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.1420208779919294,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4794,21 +4799,21 @@
           "model": 2.405202658418895,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.20264718455799774,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.1420208779919294,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4855,21 +4860,21 @@
           "model": 2.5206402436607225,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19074411171350772,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.3999958859587782,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -4885,21 +4890,21 @@
           "model": 2.5206402436607225,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19074411171350772,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.3999958859587782,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -4970,21 +4975,21 @@
           "model": 2.4087326224855516,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18107174814456828,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.171781030715276,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5000,21 +5005,21 @@
           "model": 2.4087326224855516,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.18107174814456828,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.171781030715276,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5069,21 +5074,21 @@
           "model": 2.5932803822788446,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15661008749994623,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.1694338408856213,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5099,21 +5104,21 @@
           "model": 2.5932803822788446,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15661008749994623,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.1694338408856213,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5164,21 +5169,21 @@
           "model": 2.5296270676725867,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15765667340324133,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.591955866607253,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5194,21 +5199,21 @@
           "model": 2.5296270676725867,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15765667340324133,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.591955866607253,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5263,21 +5268,21 @@
           "model": 2.553656489880993,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.13525294703621898,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.0733800009502472,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5293,21 +5298,21 @@
           "model": 2.553656489880993,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.13525294703621898,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.0733800009502472,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5532,21 +5537,21 @@
           "model": 2.485744849777154,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16365101218324257,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.4882084256704957,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5562,21 +5567,21 @@
           "model": 2.485744849777154,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16365101218324257,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 1.4882084256704957,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5663,21 +5668,21 @@
           "model": 2.5371941026114735,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19171587456107708,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.4636535190298883,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5693,21 +5698,21 @@
           "model": 2.5371941026114735,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.19171587456107708,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 3.4636535190298883,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": true,
@@ -5750,21 +5755,21 @@
           "model": 2.795455360536878,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16056933803145385,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5780,21 +5785,21 @@
           "model": 2.795455360536878,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.16056933803145385,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -5833,21 +5838,21 @@
           "model": 2.863786267041773,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.0766691818674419,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5863,21 +5868,21 @@
           "model": 2.863786267041773,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.0766691818674419,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -5918,21 +5923,21 @@
           "model": 2.8921754755775777,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.034134864139822134,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -5948,21 +5953,21 @@
           "model": 2.8921754755775777,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.034134864139822134,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -5989,8 +5994,9 @@
       "state": "live",
       "label": "",
       "reach": 5,
+      "packs_reach": null,
       "chosen": false,
-      "measured": "2026-12-15T20:15:12.628081+00:00",
+      "measured": "2026-12-15T21:15:36.658523+00:00",
       "packs": {
         "acb": [
           448558,
@@ -6825,23 +6831,31 @@
         "trips": {
           "real": null,
           "model": 2.6888223576553116,
+          "kind": null,
+          "cities": [
+            {
+              "place": "Jakarta",
+              "real": 1.5409,
+              "source": "JICA SITRAMP Phase I",
+              "year": 2000
+            }
+          ],
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "far": {
           "real": null,
           "model": 0.142370490733529,
+          "kind": null,
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "between": {
-          "real": null,
+          "real": 2.7,
           "model": 3.2390104498116776,
-          "source": null,
-          "year": null,
-          "lower_bound": false
+          "source": "BPS Sakernas, August 2024 labour force release",
+          "year": 2024,
+          "kind": "at most"
         }
       },
       "traits": {
@@ -6858,21 +6872,21 @@
             "model": 2.6953494413486547,
             "source": null,
             "year": null,
-            "lower_bound": false
+            "kind": null
           },
           "far": {
             "real": null,
             "model": 0.18004464551144547,
             "source": null,
             "year": null,
-            "lower_bound": false
+            "kind": null
           },
           "between": {
             "real": null,
             "model": 5.319140413782397,
             "source": null,
             "year": null,
-            "lower_bound": false
+            "kind": null
           }
         },
         "measured": "2026-12-15T18:15:25.085600+00:00",
@@ -6884,23 +6898,31 @@
         "trips": {
           "real": null,
           "model": 2.6888223576553116,
+          "kind": null,
+          "cities": [
+            {
+              "place": "Jakarta",
+              "real": 1.5409,
+              "source": "JICA SITRAMP Phase I",
+              "year": 2000
+            }
+          ],
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "far": {
           "real": null,
           "model": 0.142370490733529,
+          "kind": null,
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "between": {
-          "real": null,
+          "real": 2.7,
           "model": 3.2390104498116776,
-          "source": null,
-          "year": null,
-          "lower_bound": false
+          "source": "BPS Sakernas, August 2024 labour force release",
+          "year": 2024,
+          "kind": "at most"
         }
       },
       "accepted_chosen": false,
@@ -6915,10 +6937,6 @@
         "far": [
           0.22,
           0.28
-        ],
-        "between": [
-          0.6,
-          10
         ]
       },
       "off": []
@@ -7359,21 +7377,21 @@
           "model": 2.589895580575089,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.17222952197794306,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.520620313798513,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -7389,21 +7407,21 @@
           "model": 2.589895580575089,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.17222952197794306,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.520620313798513,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -7446,21 +7464,21 @@
           "model": 2.752384809787117,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1282585325316333,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -7476,21 +7494,21 @@
           "model": 2.752384809787117,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1282585325316333,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -7643,21 +7661,21 @@
           "model": 2.7513498903356104,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.17877560170929277,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.209986295841075,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -7673,21 +7691,21 @@
           "model": 2.7513498903356104,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.17877560170929277,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.209986295841075,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -7716,8 +7734,9 @@
       "state": "live",
       "label": "",
       "reach": 10,
+      "packs_reach": null,
       "chosen": false,
-      "measured": "2026-12-15T20:15:39.474876+00:00",
+      "measured": "2026-12-15T21:15:56.224721+00:00",
       "packs": {
         "ang": [
           1401835,
@@ -8120,23 +8139,31 @@
         "trips": {
           "real": null,
           "model": 2.579160198969405,
+          "kind": null,
+          "cities": [
+            {
+              "place": "Manila",
+              "real": 1.6134,
+              "source": "JICA MUCEP household interview survey",
+              "year": 2014
+            }
+          ],
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "far": {
           "real": null,
           "model": 0.17656082104045767,
+          "kind": null,
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "between": {
           "real": null,
           "model": 3.8084234920662463,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -8150,23 +8177,31 @@
         "trips": {
           "real": null,
           "model": 2.579160198969405,
+          "kind": null,
+          "cities": [
+            {
+              "place": "Manila",
+              "real": 1.6134,
+              "source": "JICA MUCEP household interview survey",
+              "year": 2014
+            }
+          ],
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "far": {
           "real": null,
           "model": 0.17656082104045767,
+          "kind": null,
           "source": null,
-          "year": null,
-          "lower_bound": false
+          "year": null
         },
         "between": {
           "real": null,
           "model": 3.8084234920662463,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -8209,21 +8244,21 @@
           "model": 2.9494822982564135,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1811644803972355,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -8239,21 +8274,21 @@
           "model": 2.9494822982564135,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.1811644803972355,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 0.0,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -8304,21 +8339,21 @@
           "model": 2.4852593391962703,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15743537848237907,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.336910642836389,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "traits": {
@@ -8334,21 +8369,21 @@
           "model": 2.4852593391962703,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "far": {
           "real": null,
           "model": 0.15743537848237907,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         },
         "between": {
           "real": null,
           "model": 2.336910642836389,
           "source": null,
           "year": null,
-          "lower_bound": false
+          "kind": null
         }
       },
       "accepted_chosen": false,
@@ -8370,6 +8405,1475 @@
         ]
       },
       "off": []
+    },
+    {
+      "country": "ZA",
+      "name": "South Africa",
+      "state": "live",
+      "label": "",
+      "reach": 10,
+      "packs_reach": null,
+      "chosen": false,
+      "measured": "2026-12-15T21:14:10.893980+00:00",
+      "packs": {
+        "ald": [
+          2306733,
+          1796024457079639400
+        ],
+        "bff": [
+          1866475,
+          1796024454305689300
+        ],
+        "buh": [
+          790220,
+          1796024458369330200
+        ],
+        "cap": [
+          1054745,
+          1796024453941295200
+        ],
+        "chf": [
+          2197223,
+          1796024458856129000
+        ],
+        "cit": [
+          914461,
+          1796024458572197000
+        ],
+        "clh": [
+          617055,
+          1796024458556883200
+        ],
+        "drk": [
+          2551472,
+          1796024457112476400
+        ],
+        "dur": [
+          1249535,
+          1796024455615989900
+        ],
+        "ema": [
+          1554774,
+          1796024455943938000
+        ],
+        "emf": [
+          1969435,
+          1796024454183896500
+        ],
+        "eno": [
+          6294761,
+          1796024457407146200
+        ],
+        "geg": [
+          2336881,
+          1796024457523400600
+        ],
+        "geu": [
+          2414032,
+          1796024458938638100
+        ],
+        "gez": [
+          1082507,
+          1796024458272978900
+        ],
+        "gob": [
+          1426738,
+          1796024458351832400
+        ],
+        "gre": [
+          1628937,
+          1796024455917385900
+        ],
+        "joh": [
+          2532408,
+          1796024453915914000
+        ],
+        "joz": [
+          2733696,
+          1796024454362691300
+        ],
+        "kib": [
+          2897680,
+          1796024454271326000
+        ],
+        "kwa": [
+          1358146,
+          1796024458308230900
+        ],
+        "lot": [
+          959080,
+          1796024457442980500
+        ],
+        "mbo": [
+          1831884,
+          1796024454218751300
+        ],
+        "mfi": [
+          2435837,
+          1796024457154348200
+        ],
+        "mgn": [
+          4098164,
+          1796024455998443100
+        ],
+        "mlh": [
+          2211052,
+          1796024458597462000
+        ],
+        "mow": [
+          3919233,
+          1796024455836652400
+        ],
+        "mtj": [
+          3238239,
+          1796024458247476900
+        ],
+        "mtt": [
+          2143006,
+          1796024457486001000
+        ],
+        "nec": [
+          1964549,
+          1796024457036493600
+        ],
+        "nes": [
+          2549748,
+          1796024453986337100
+        ],
+        "nyn": [
+          1662719,
+          1796024456095121300
+        ],
+        "plo": [
+          1753444,
+          1796024454021413800
+        ],
+        "rae": [
+          2270100,
+          1796024455891082900
+        ],
+        "rue": [
+          1436057,
+          1796024456022618800
+        ],
+        "slb": [
+          1120178,
+          1796024458879896500
+        ],
+        "slj": [
+          5355309,
+          1796024457000270500
+        ],
+        "sos": [
+          1717776,
+          1796024459557405400
+        ],
+        "swt": [
+          2670127,
+          1796024458414093200
+        ],
+        "teb": [
+          563703,
+          1796024458325950000
+        ],
+        "tha": [
+          1770150,
+          1796024456123152200
+        ],
+        "ths": [
+          856358,
+          1796024457173099600
+        ],
+        "umh": [
+          1727670,
+          1796024456060290600
+        ],
+        "ves": [
+          936078,
+          1796024458899883100
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 0.975,
+          "model": 2.369797434266643,
+          "kind": "at least",
+          "cities": [],
+          "source": "Stats SA National Household Travel Survey",
+          "year": 2020
+        },
+        "far": {
+          "real": null,
+          "model": 0.1712495540351554,
+          "kind": null,
+          "source": "Stats SA National Household Travel Survey",
+          "year": 2020
+        },
+        "between": {
+          "real": null,
+          "model": 1.761276509890469,
+          "source": null,
+          "year": null,
+          "kind": null
+        }
+      },
+      "traits": {
+        "gdp": 13592.0484020929,
+        "gdp_year": "2025",
+        "dense": 0.5578185662453508,
+        "cars": null,
+        "cars_year": null
+      },
+      "accepted": {
+        "trips": {
+          "real": 0.975,
+          "model": 2.369797434266643,
+          "kind": "at least",
+          "cities": [],
+          "source": "Stats SA National Household Travel Survey",
+          "year": 2020
+        },
+        "far": {
+          "real": null,
+          "model": 0.1712495540351554,
+          "kind": null,
+          "source": "Stats SA National Household Travel Survey",
+          "year": 2020
+        },
+        "between": {
+          "real": null,
+          "model": 1.761276509890469,
+          "source": null,
+          "year": null,
+          "kind": null
+        }
+      },
+      "accepted_chosen": false,
+      "default_reach": 10,
+      "held": false,
+      "drift": [],
+      "ranges": {
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          0.6,
+          10
+        ]
+      },
+      "off": []
+    },
+    {
+      "country": "US",
+      "name": "United States",
+      "state": "live",
+      "label": "",
+      "reach": 10,
+      "packs_reach": null,
+      "chosen": false,
+      "measured": "2026-12-15T21:39:19.082033+00:00",
+      "packs": {
+        "abn": [
+          2063561,
+          1796024423216414200
+        ],
+        "adr": [
+          2545454,
+          1796024431105552300
+        ],
+        "adu": [
+          1667188,
+          1796024424877324700
+        ],
+        "alq": [
+          852216,
+          1796024334668569300
+        ],
+        "alu": [
+          1805318,
+          1796942438688866800
+        ],
+        "anm": [
+          2455123,
+          1796024429205832800
+        ],
+        "ata": [
+          998233,
+          1796024335792421000
+        ],
+        "atl": [
+          5427073,
+          1796024332179626700
+        ],
+        "aus": [
+          1705983,
+          1796024332638190500
+        ],
+        "bal": [
+          2941305,
+          1796024320916437800
+        ],
+        "bcc": [
+          1721217,
+          1796024428089700700
+        ],
+        "bcn": [
+          1141130,
+          1796024426503316100
+        ],
+        "bcu": [
+          1788789,
+          1796024429410181600
+        ],
+        "bke": [
+          1626286,
+          1796024430734444000
+        ],
+        "bmc": [
+          1525875,
+          1796024424138488500
+        ],
+        "bos": [
+          3414447,
+          1796024320563346200
+        ],
+        "brb": [
+          666207,
+          1796024335396211700
+        ],
+        "brv": [
+          762150,
+          1796024332426676900
+        ],
+        "btc": [
+          2713760,
+          1796024425599180800
+        ],
+        "bte": [
+          1530824,
+          1796024426908159000
+        ],
+        "btw": [
+          1381473,
+          1796024428378909100
+        ],
+        "bub": [
+          2306363,
+          1796024430163898500
+        ],
+        "buf": [
+          1089052,
+          1796024335380716500
+        ],
+        "bvl": [
+          1165984,
+          1796024424993218200
+        ],
+        "bwc": [
+          3393495,
+          1796024427507393300
+        ],
+        "byu": [
+          2923187,
+          1796024427563630100
+        ],
+        "cci": [
+          1667805,
+          1796024428853277800
+        ],
+        "cdo": [
+          2937563,
+          1796024422168788200
+        ],
+        "cec": [
+          2764692,
+          1796024428772047000
+        ],
+        "cey": [
+          1648264,
+          1796024424275143400
+        ],
+        "chq": [
+          1377036,
+          1796024424317869800
+        ],
+        "cic": [
+          4572327,
+          1796024333275274900
+        ],
+        "cin": [
+          2146254,
+          1796024333517108800
+        ],
+        "cle": [
+          1666159,
+          1796024333558587600
+        ],
+        "cll": [
+          470363,
+          1796024425007268300
+        ],
+        "cmc": [
+          3035581,
+          1796024430990248300
+        ],
+        "cmi": [
+          1254912,
+          1796024428554271600
+        ],
+        "cmu": [
+          631548,
+          1796024426558962500
+        ],
+        "cob": [
+          2030388,
+          1796024333375379600
+        ],
+        "crc": [
+          2012232,
+          1796024430893100300
+        ],
+        "crg": [
+          2373752,
+          1796024425792701500
+        ],
+        "crt": [
+          2265807,
+          1796024332708158800
+        ],
+        "css": [
+          12124616,
+          1796024334075644300
+        ],
+        "cub": [
+          3088744,
+          1796024430016864200
+        ],
+        "cud": [
+          4894018,
+          1796024335928375600
+        ],
+        "dac": [
+          3189107,
+          1796024427011017500
+        ],
+        "day": [
+          1063289,
+          1796024424056769700
+        ],
+        "der": [
+          2314034,
+          1796024334652671000
+        ],
+        "des": [
+          2107775,
+          1796024334534967700
+        ],
+        "det": [
+          3209745,
+          1796024333694892200
+        ],
+        "dll": [
+          5298626,
+          1796024332940936300
+        ],
+        "doc": [
+          4380036,
+          1796024453401167600
+        ],
+        "doy": [
+          1700691,
+          1796024428999220700
+        ],
+        "eaa": [
+          4383589,
+          1796024422065295200
+        ],
+        "elo": [
+          690554,
+          1796024426032525200
+        ],
+        "elp": [
+          2052889,
+          1796024427759117600
+        ],
+        "eri": [
+          1288268,
+          1796024424020154900
+        ],
+        "esa": [
+          2204008,
+          1796024429629584900
+        ],
+        "fab": [
+          1163886,
+          1796024429488790800
+        ],
+        "fac": [
+          1291637,
+          1796024423547200700
+        ],
+        "fot": [
+          1880437,
+          1796024430287983600
+        ],
+        "frl": [
+          3304053,
+          1796024427928339900
+        ],
+        "frt": [
+          2104839,
+          1796024423333612700
+        ],
+        "fru": [
+          1567144,
+          1796024426608873300
+        ],
+        "gec": [
+          1005572,
+          1796024427681159000
+        ],
+        "gev": [
+          1820342,
+          1796024430935179400
+        ],
+        "grf": [
+          2836581,
+          1796024426543058200
+        ],
+        "gry": [
+          2989397,
+          1796024427842928800
+        ],
+        "guc": [
+          2857518,
+          1796024430100438700
+        ],
+        "gys": [
+          3317390,
+          1796024426100758900
+        ],
+        "hfd": [
+          2875363,
+          1796024335353381700
+        ],
+        "his": [
+          3792110,
+          1796024492130422600
+        ],
+        "hit": [
+          3724800,
+          1796024422376040700
+        ],
+        "hmt": [
+          2934948,
+          1796024429275990100
+        ],
+        "hoo": [
+          343684,
+          1796024335274795200
+        ],
+        "hos": [
+          4659101,
+          1796024332601507700
+        ],
+        "hrs": [
+          1131296,
+          1796024422473387500
+        ],
+        "hry": [
+          1970686,
+          1796024431154273800
+        ],
+        "hwa": [
+          668072,
+          1796024335285477300
+        ],
+        "ina": [
+          2082892,
+          1796024333463630900
+        ],
+        "inc": [
+          1096000,
+          1796024427646932300
+        ],
+        "ire": [
+          2400310,
+          1796024430236804800
+        ],
+        "jas": [
+          1168485,
+          1796024332409281700
+        ],
+        "jck": [
+          1196047,
+          1796024334552476000
+        ],
+        "jec": [
+          2935655,
+          1796024425230723600
+        ],
+        "jeu": [
+          2274499,
+          1796024426406335200
+        ],
+        "kac": [
+          2054078,
+          1796024333410592800
+        ],
+        "kec": [
+          2412680,
+          1796024427075553600
+        ],
+        "ken": [
+          805457,
+          1796024334262471700
+        ],
+        "klz": [
+          1926453,
+          1796024427260743100
+        ],
+        "knw": [
+          2204614,
+          1796024430686547100
+        ],
+        "kuc": [
+          140021,
+          1796024334858482400
+        ],
+        "kxc": [
+          2591232,
+          1796024422690432500
+        ],
+        "lav": [
+          932374,
+          1796024334571926100
+        ],
+        "lbo": [
+          3575345,
+          1796024425905395600
+        ],
+        "lck": [
+          2383002,
+          1796024423488374900
+        ],
+        "lcs": [
+          1884113,
+          1796024335844193500
+        ],
+        "lct": [
+          3332095,
+          1796024425435748100
+        ],
+        "lcu": [
+          2102529,
+          1796024334498799400
+        ],
+        "lcy": [
+          3268539,
+          1796024422442214500
+        ],
+        "let": [
+          2630934,
+          1796024429519422300
+        ],
+        "lfa": [
+          3687853,
+          1796024422120070500
+        ],
+        "lhg": [
+          1645351,
+          1796024422843758200
+        ],
+        "lke": [
+          701949,
+          1796024333630443000
+        ],
+        "lns": [
+          3339772,
+          1796024428151969200
+        ],
+        "lnu": [
+          2848028,
+          1796024424376425000
+        ],
+        "lny": [
+          2122765,
+          1796024429916585200
+        ],
+        "los": [
+          2083486,
+          1796024431433092600
+        ],
+        "lou": [
+          1671741,
+          1796024333604354500
+        ],
+        "lra": [
+          2864629,
+          1796024335212852900
+        ],
+        "lrm": [
+          1551314,
+          1796024427791032100
+        ],
+        "lrn": [
+          2293828,
+          1796024422909773200
+        ],
+        "lsc": [
+          1265808,
+          1796024423428515400
+        ],
+        "lsn": [
+          5566042,
+          1796024335109483500
+        ],
+        "lxi": [
+          1898884,
+          1796024431205119700
+        ],
+        "lze": [
+          2239873,
+          1796024423167578700
+        ],
+        "mbi": [
+          1518206,
+          1796024425470293800
+        ],
+        "mcl": [
+          639262,
+          1796024332651922400
+        ],
+        "mco": [
+          2224889,
+          1796024426372677000
+        ],
+        "mdd": [
+          1276358,
+          1796024426474780100
+        ],
+        "mdk": [
+          1989525,
+          1796024423665712900
+        ],
+        "mdo": [
+          2418544,
+          1796024425366481700
+        ],
+        "mdy": [
+          2042553,
+          1796024429325983600
+        ],
+        "mem": [
+          1051080,
+          1796024332834336200
+        ],
+        "mey": [
+          1870872,
+          1796024429369074400
+        ],
+        "mgy": [
+          1612012,
+          1796024430773508400
+        ],
+        "mhn": [
+          1308662,
+          1796024423924273100
+        ],
+        "mic": [
+          13129612,
+          1796024333998959300
+        ],
+        "mik": [
+          1375442,
+          1796024333737000700
+        ],
+        "mim": [
+          2678784,
+          1796024332221664700
+        ],
+        "mip": [
+          3760521,
+          1796024334143274200
+        ],
+        "mnv": [
+          3965505,
+          1796024430488235000
+        ],
+        "mny": [
+          832453,
+          1796024334853221900
+        ],
+        "mrc": [
+          2710707,
+          1796024429585152500
+        ],
+        "mry": [
+          1986546,
+          1796024422739648300
+        ],
+        "msu": [
+          2461372,
+          1796024428899362600
+        ],
+        "mtg": [
+          2301016,
+          1796024422541480900
+        ],
+        "mtm": [
+          3406479,
+          1796024425305693200
+        ],
+        "mtn": [
+          3728956,
+          1796024427146774600
+        ],
+        "mty": [
+          1877896,
+          1796024423722281600
+        ],
+        "muo": [
+          3999804,
+          1796024430850694400
+        ],
+        "nak": [
+          71142,
+          1796024335849405200
+        ],
+        "nal": [
+          1706268,
+          1796024332812825300
+        ],
+        "neo": [
+          2400504,
+          1796024332848355600
+        ],
+        "nhv": [
+          912302,
+          1796024320993734100
+        ],
+        "nsh": [
+          1831401,
+          1796024430370113100
+        ],
+        "nuc": [
+          1288178,
+          1796024426422975900
+        ],
+        "nyc": [
+          10557075,
+          1796024320341754900
+        ],
+        "okl": [
+          1555061,
+          1796024333173252700
+        ],
+        "ols": [
+          3565567,
+          1796024424776771300
+        ],
+        "onl": [
+          1960460,
+          1796024430326617600
+        ],
+        "ono": [
+          2481598,
+          1796024422787040200
+        ],
+        "orl": [
+          2832752,
+          1796024332507291700
+        ],
+        "otw": [
+          950918,
+          1796024427713936600
+        ],
+        "out": [
+          2039120,
+          1796024427203555900
+        ],
+        "phl": [
+          5025313,
+          1796024320483169100
+        ],
+        "pho": [
+          2450329,
+          1796024334186204400
+        ],
+        "pib": [
+          3143551,
+          1796024335522536200
+        ],
+        "piy": [
+          1676838,
+          1796024428525213300
+        ],
+        "pke": [
+          1818516,
+          1796024423983696900
+        ],
+        "plc": [
+          2396673,
+          1796024424430731900
+        ],
+        "plk": [
+          3225909,
+          1796024425540565700
+        ],
+        "pof": [
+          1572702,
+          1796024429708044000
+        ],
+        "pol": [
+          2099587,
+          1796024334464386500
+        ],
+        "ptc": [
+          1739844,
+          1796024430401784200
+        ],
+        "pvd": [
+          1957282,
+          1796024320962809300
+        ],
+        "pyn": [
+          1383631,
+          1796024426580975600
+        ],
+        "rac": [
+          1078727,
+          1796024333774599400
+        ],
+        "ral": [
+          2171794,
+          1796024332762163600
+        ],
+        "ric": [
+          2065017,
+          1796024335588251800
+        ],
+        "rid": [
+          932820,
+          1796024431460204900
+        ],
+        "rin": [
+          2141137,
+          1796024431046517800
+        ],
+        "riv": [
+          2083531,
+          1796024335169117500
+        ],
+        "roy": [
+          1624875,
+          1796024424190909000
+        ],
+        "ruh": [
+          2498911,
+          1796024423114628400
+        ],
+        "sca": [
+          1805606,
+          1796024334831674900
+        ],
+        "sci": [
+          966341,
+          1796024429729167500
+        ],
+        "scy": [
+          1114064,
+          1796024426682176100
+        ],
+        "sdw": [
+          2263035,
+          1796024426016003200
+        ],
+        "sea": [
+          3153137,
+          1796024335266061800
+        ],
+        "sfc": [
+          1144275,
+          1796024429029417500
+        ],
+        "sgn": [
+          1635822,
+          1796024427612433100
+        ],
+        "sgo": [
+          2479668,
+          1796024428440567500
+        ],
+        "sjh": [
+          1017289,
+          1796024429943286100
+        ],
+        "sjn": [
+          1023238,
+          1796024429474579700
+        ],
+        "sjs": [
+          1745621,
+          1796024428301219600
+        ],
+        "skc": [
+          3473232,
+          1796024422634043200
+        ],
+        "slt": [
+          1132629,
+          1796024334690789400
+        ],
+        "slv": [
+          2087448,
+          1796024423271586600
+        ],
+        "smc": [
+          3972805,
+          1796024425966923000
+        ],
+        "smm": [
+          983088,
+          1796024423584970700
+        ],
+        "smu": [
+          1110975,
+          1796024426849259100
+        ],
+        "snc": [
+          794519,
+          1796024334292264800
+        ],
+        "snd": [
+          1588505,
+          1796024334246759600
+        ],
+        "snf": [
+          3133503,
+          1796024334784420300
+        ],
+        "snn": [
+          2036064,
+          1796024332985538600
+        ],
+        "snq": [
+          1328020,
+          1796024426657402400
+        ],
+        "spf": [
+          1323766,
+          1796024321023517200
+        ],
+        "spo": [
+          3259592,
+          1796024424839140000
+        ],
+        "srg": [
+          2491706,
+          1796024335434586500
+        ],
+        "ssa": [
+          1384804,
+          1796024426934352800
+        ],
+        "ssl": [
+          1333668,
+          1796024426629577200
+        ],
+        "sst": [
+          1326893,
+          1796024429665242200
+        ],
+        "stm": [
+          2071942,
+          1796024424235723400
+        ],
+        "sts": [
+          2345225,
+          1796024333330053700
+        ],
+        "suo": [
+          7156319,
+          1796024424711289300
+        ],
+        "sus": [
+          2480261,
+          1796024335759519800
+        ],
+        "swe": [
+          2060969,
+          1796024426144933100
+        ],
+        "tap": [
+          2235470,
+          1796024332270961400
+        ],
+        "tie": [
+          1356705,
+          1796024428333581100
+        ],
+        "tlr": [
+          1011057,
+          1796024426875995300
+        ],
+        "tst": [
+          1603568,
+          1796024424939339900
+        ],
+        "tuc": [
+          790503,
+          1796024334210097700
+        ],
+        "tut": [
+          2259032,
+          1796024425833228500
+        ],
+        "tyl": [
+          2839865,
+          1796024426325846700
+        ],
+        "uth": [
+          1865676,
+          1796024334720750700
+        ],
+        "vah": [
+          2510102,
+          1796024428199347200
+        ],
+        "veu": [
+          582589,
+          1796024334278877600
+        ],
+        "vig": [
+          1840088,
+          1796024335548903000
+        ],
+        "vio": [
+          2215550,
+          1796024429449111100
+        ],
+        "vou": [
+          922866,
+          1796024332446690300
+        ],
+        "wah": [
+          1566526,
+          1796024334602840200
+        ],
+        "wao": [
+          1613707,
+          1796024427314380900
+        ],
+        "way": [
+          2162534,
+          1796024423390988300
+        ],
+        "wdc": [
+          5612051,
+          1796024320687234000
+        ],
+        "web": [
+          722519,
+          1796024334735623000
+        ],
+        "weu": [
+          1019805,
+          1796024426442354700
+        ],
+        "whi": [
+          2170244,
+          1796024431390485800
+        ],
+        "wht": [
+          1178134,
+          1796024424967078200
+        ],
+        "wia": [
+          1710784,
+          1796024428590669000
+        ],
+        "wib": [
+          1701926,
+          1796024428487335100
+        ],
+        "wod": [
+          1670983,
+          1796024424468491300
+        ],
+        "wor": [
+          1590394,
+          1796024322149834100
+        ],
+        "yap": [
+          1678531,
+          1796024428809577000
+        ],
+        "yau": [
+          1447692,
+          1796024424905411500
+        ],
+        "yeo": [
+          3932337,
+          1796024428953959200
+        ],
+        "yor": [
+          1110073,
+          1796024424094839600
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": 3.1323,
+          "model": 3.158199378946025,
+          "kind": "national",
+          "cities": [],
+          "source": "FHWA National Household Travel Survey",
+          "year": 2017
+        },
+        "far": {
+          "real": 0.2619480892634805,
+          "model": 0.23565390705885314,
+          "kind": "national",
+          "source": "FHWA National Household Travel Survey",
+          "year": 2017
+        },
+        "between": {
+          "real": 3.3126497271208897,
+          "model": 4.211982616224305,
+          "source": "ACS 2016-2020 5-year, residence county to workplace county, workers 16+",
+          "year": 2020,
+          "kind": "national"
+        }
+      },
+      "traits": {
+        "gdp": 76931.3106990408,
+        "gdp_year": "2025",
+        "dense": 0.34542467046151754,
+        "cars": null,
+        "cars_year": null
+      },
+      "accepted": {
+        "trips": {
+          "real": 3.1323,
+          "model": 3.158199378946025,
+          "kind": "national",
+          "cities": [],
+          "source": "FHWA National Household Travel Survey",
+          "year": 2017
+        },
+        "far": {
+          "real": 0.2619480892634805,
+          "model": 0.23565390705885314,
+          "kind": "national",
+          "source": "FHWA National Household Travel Survey",
+          "year": 2017
+        },
+        "between": {
+          "real": 3.3126497271208897,
+          "model": 4.211982616224305,
+          "source": "ACS 2016-2020 5-year, residence county to workplace county, workers 16+",
+          "year": 2020,
+          "kind": "national"
+        }
+      },
+      "accepted_chosen": false,
+      "default_reach": 10,
+      "held": false,
+      "drift": [],
+      "ranges": {},
+      "off": []
+    },
+    {
+      "country": "BO",
+      "name": "Bolivia",
+      "state": "live",
+      "label": "",
+      "reach": 10,
+      "packs_reach": null,
+      "chosen": false,
+      "measured": "2026-12-15T22:56:15.885056+00:00",
+      "packs": {
+        "ach": [
+          1278209,
+          1797156770905808300
+        ],
+        "coc": [
+          1118957,
+          1796024476143190000
+        ],
+        "coj": [
+          334803,
+          1797076603206501000
+        ],
+        "lap": [
+          1125394,
+          1797156759600936900
+        ],
+        "ltx": [
+          717378,
+          1797076614402768900
+        ],
+        "mte": [
+          1091903,
+          1797374034581599000
+        ],
+        "orr": [
+          2772980,
+          1797156767252170800
+        ],
+        "pbf": [
+          2795670,
+          1797156767045437600
+        ],
+        "pca": [
+          1073414,
+          1797156773537504300
+        ],
+        "rbe": [
+          911420,
+          1797076618345881200
+        ],
+        "sac": [
+          3130834,
+          1797374031589805800
+        ],
+        "scw": [
+          2052463,
+          1797374041480220500
+        ],
+        "sjx": [
+          752459,
+          1796024476168361900
+        ],
+        "srj": [
+          1245083,
+          1797076622689797900
+        ],
+        "suc": [
+          1899501,
+          1796024475029403600
+        ],
+        "tda": [
+          972080,
+          1796024475140701800
+        ],
+        "tjx": [
+          3119203,
+          1797156776684953200
+        ],
+        "vlt": [
+          2337046,
+          1796024475069859700
+        ]
+      },
+      "live": {
+        "trips": {
+          "real": null,
+          "model": 2.6541956705067355,
+          "kind": null,
+          "cities": [],
+          "source": null,
+          "year": null
+        },
+        "far": {
+          "real": null,
+          "model": 0.12374318158031332,
+          "kind": null,
+          "source": null,
+          "year": null
+        },
+        "between": {
+          "real": null,
+          "model": 1.7033210803449612,
+          "source": null,
+          "year": null,
+          "kind": null
+        }
+      },
+      "traits": {
+        "gdp": 11000.5345220728,
+        "gdp_year": "2025",
+        "dense": 0.6255848028321461,
+        "cars": null,
+        "cars_year": null
+      },
+      "before": {
+        "live": {
+          "trips": {
+            "real": null,
+            "model": 2.6568832464068,
+            "kind": null,
+            "cities": [],
+            "source": null,
+            "year": null
+          },
+          "far": {
+            "real": null,
+            "model": 0.12639009000862284,
+            "kind": null,
+            "source": null,
+            "year": null
+          },
+          "between": {
+            "real": null,
+            "model": 1.9578441949331167,
+            "source": null,
+            "year": null,
+            "kind": null
+          }
+        },
+        "measured": "2026-12-15T22:14:50.259548+00:00",
+        "reach": 10,
+        "chosen": false,
+        "label": "Before the airport move (T-5571)"
+      },
+      "accepted": {
+        "trips": {
+          "real": null,
+          "model": 2.6541956705067355,
+          "kind": null,
+          "cities": [],
+          "source": null,
+          "year": null
+        },
+        "far": {
+          "real": null,
+          "model": 0.12374318158031332,
+          "kind": null,
+          "source": null,
+          "year": null
+        },
+        "between": {
+          "real": null,
+          "model": 1.7033210803449612,
+          "source": null,
+          "year": null,
+          "kind": null
+        }
+      },
+      "accepted_chosen": false,
+      "default_reach": 10,
+      "held": false,
+      "drift": [],
+      "ranges": {
+        "trips": [
+          1.93,
+          3.13
+        ],
+        "far": [
+          0.22,
+          0.28
+        ],
+        "between": [
+          0.6,
+          10
+        ]
+      },
+      "off": [
+        "far"
+      ]
     }
   ]
 }

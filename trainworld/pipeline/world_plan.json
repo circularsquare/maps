@@ -44184,52 +44184,109 @@
   {
    "id": "akt",
    "name": "Akita",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6590,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "aom",
    "name": "Aomori",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6591,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "bal",
    "name": "Baltimore",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6592,
+   "extracts": [
+    "north-america/us/delaware",
+    "north-america/us/district-of-columbia",
+    "north-america/us/maryland",
+    "north-america/us/pennsylvania",
+    "north-america/us/virginia"
+   ]
   },
   {
    "id": "ber",
    "name": "Berlin",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "DE",
+   "order": 6593,
+   "extracts": [
+    "europe/germany/brandenburg"
+   ]
   },
   {
    "id": "bos",
    "name": "Boston",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6594,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/massachusetts",
+    "north-america/us/new-hampshire",
+    "north-america/us/rhode-island"
+   ]
   },
   {
    "id": "ehm",
    "name": "Ehime",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6595,
+   "extracts": [
+    "asia/japan/shikoku"
+   ]
   },
   {
    "id": "fki",
    "name": "Fukui",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6596,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "fks",
    "name": "Fukushima",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6597,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "fuk",
    "name": "Fukuoka",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6598,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "gnm",
    "name": "Gunma",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6599,
+   "extracts": [
+    "asia/japan/kanto"
+   ]
   },
   {
    "order": 2360,
@@ -44302,7 +44359,12 @@
   {
    "id": "hij",
    "name": "Hiroshima",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6600,
+   "extracts": [
+    "asia/japan/chugoku"
+   ]
   },
   {
    "id": "ibr",
@@ -44312,37 +44374,72 @@
   {
    "id": "isk",
    "name": "Ishikawa",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6601,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "iwt",
    "name": "Iwate",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6602,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "kch",
    "name": "Kochi",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6603,
+   "extracts": [
+    "asia/japan/shikoku"
+   ]
   },
   {
    "id": "kgs",
    "name": "Kagoshima",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6604,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "kgw",
    "name": "Kagawa",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6605,
+   "extracts": [
+    "asia/japan/shikoku"
+   ]
   },
   {
    "id": "kmk",
    "name": "Kamikawa",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6606,
+   "extracts": [
+    "asia/japan/hokkaido"
+   ]
   },
   {
    "id": "kmm",
    "name": "Kumamoto",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6607,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "ksr",
@@ -44352,62 +44449,129 @@
   {
    "id": "lag",
    "name": "Lagos",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "NG",
+   "order": 6608,
+   "extracts": [
+    "africa/nigeria"
+   ]
   },
   {
    "id": "lon",
    "name": "London",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "GB",
+   "order": 6609,
+   "extracts": [
+    "europe/united-kingdom/england"
+   ]
   },
   {
    "id": "mum",
    "name": "Mumbai",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "IN",
+   "order": 6610,
+   "extracts": [
+    "asia/india/western-zone"
+   ]
   },
   {
    "id": "mzk",
    "name": "Miyazaki",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6611,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "ngn",
    "name": "Nagano",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6612,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "ngo",
    "name": "Nagoya",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6613,
+   "extracts": [
+    "asia/japan/chubu",
+    "asia/japan/kansai"
+   ]
   },
   {
    "id": "ngs",
    "name": "Nagasaki",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6614,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "nhv",
    "name": "New Haven",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6615,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/new-york"
+   ]
   },
   {
    "id": "nig",
    "name": "Niigata",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6616,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "nyc",
    "name": "New York",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6617,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/massachusetts",
+    "north-america/us/new-jersey",
+    "north-america/us/new-york",
+    "north-america/us/pennsylvania",
+    "north-america/us/rhode-island"
+   ]
   },
   {
    "id": "oit",
    "name": "Oita",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6618,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "oka",
    "name": "Okinawa",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6619,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "okh",
@@ -44417,67 +44581,138 @@
   {
    "id": "oky",
    "name": "Okayama",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6620,
+   "extracts": [
+    "asia/japan/chugoku"
+   ]
   },
   {
    "id": "osa",
    "name": "Osaka",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6621,
+   "extracts": [
+    "asia/japan/kansai"
+   ]
   },
   {
    "id": "osh",
    "name": "Oshima",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6622,
+   "extracts": [
+    "asia/japan/hokkaido"
+   ]
   },
   {
    "id": "par",
    "name": "Paris",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "FR",
+   "order": 6623,
+   "extracts": [
+    "europe/france/ile-de-france"
+   ]
   },
   {
    "id": "phl",
    "name": "Philadelphia",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6624,
+   "extracts": [
+    "north-america/us/delaware",
+    "north-america/us/maryland",
+    "north-america/us/new-jersey",
+    "north-america/us/pennsylvania"
+   ]
   },
   {
    "id": "pvd",
    "name": "Providence",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6625,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/massachusetts",
+    "north-america/us/new-york",
+    "north-america/us/rhode-island"
+   ]
   },
   {
    "id": "sag",
    "name": "Saga",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6626,
+   "extracts": [
+    "asia/japan/kyushu"
+   ]
   },
   {
    "id": "sao",
    "name": "São Paulo",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "BR",
+   "order": 6627,
+   "extracts": [
+    "south-america/brazil/sudeste"
+   ]
   },
   {
    "id": "sdj",
    "name": "Sendai",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6628,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "seo",
    "name": "Seoul",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "KR",
+   "order": 6629,
+   "extracts": [
+    "asia/south-korea"
+   ]
   },
   {
    "id": "sha",
    "name": "Shanghai",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "CN",
+   "order": 6630,
+   "extracts": [
+    "asia/china/shanghai"
+   ]
   },
   {
    "id": "shg",
    "name": "Shiga",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6631,
+   "extracts": [
+    "asia/japan/kansai"
+   ]
   },
   {
    "id": "smn",
    "name": "Shimane",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6632,
+   "extracts": [
+    "asia/japan/chugoku"
+   ]
   },
   {
    "id": "sor",
@@ -44487,82 +44722,172 @@
   {
    "id": "spf",
    "name": "Springfield",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6633,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/massachusetts",
+    "north-america/us/new-hampshire",
+    "north-america/us/vermont"
+   ]
   },
   {
    "id": "spk",
    "name": "Sapporo",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6634,
+   "extracts": [
+    "asia/japan/hokkaido"
+   ]
   },
   {
    "id": "szo",
    "name": "Shizuoka",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6635,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "tcg",
    "name": "Tochigi",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6636,
+   "extracts": [
+    "asia/japan/kanto"
+   ]
   },
   {
    "id": "tkc",
    "name": "Tokachi",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6637,
+   "extracts": [
+    "asia/japan/hokkaido"
+   ]
   },
   {
    "id": "tks",
    "name": "Tokushima",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6638,
+   "extracts": [
+    "asia/japan/shikoku"
+   ]
   },
   {
    "id": "tor",
    "name": "Toronto",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "CA",
+   "order": 6639,
+   "extracts": [
+    "north-america/canada/ontario"
+   ]
   },
   {
    "id": "ttr",
    "name": "Tottori",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6640,
+   "extracts": [
+    "asia/japan/chugoku"
+   ]
   },
   {
    "id": "tym",
    "name": "Toyama",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6641,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "id": "tyo",
    "name": "Tokyo",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6642,
+   "extracts": [
+    "asia/japan/kanto"
+   ]
   },
   {
    "id": "wdc",
    "name": "Washington, DC",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6643,
+   "extracts": [
+    "north-america/us/district-of-columbia",
+    "north-america/us/maryland",
+    "north-america/us/pennsylvania",
+    "north-america/us/virginia",
+    "north-america/us/west-virginia"
+   ]
   },
   {
    "id": "wky",
    "name": "Wakayama",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6644,
+   "extracts": [
+    "asia/japan/kansai"
+   ]
   },
   {
    "id": "wor",
    "name": "Worcester County",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "US",
+   "order": 6645,
+   "extracts": [
+    "north-america/us/connecticut",
+    "north-america/us/massachusetts",
+    "north-america/us/new-hampshire",
+    "north-america/us/rhode-island"
+   ]
   },
   {
    "id": "ygt",
    "name": "Yamagata",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6646,
+   "extracts": [
+    "asia/japan/tohoku"
+   ]
   },
   {
    "id": "ymg",
    "name": "Yamaguchi",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6647,
+   "extracts": [
+    "asia/japan/chugoku"
+   ]
   },
   {
    "id": "yns",
    "name": "Yamanashi",
-   "status": "built"
+   "status": "shipped",
+   "iso2": "JP",
+   "order": 6648,
+   "extracts": [
+    "asia/japan/chubu"
+   ]
   },
   {
    "order": 86,
@@ -367933,7 +368258,8 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Viru Viru airport (VVI) lies in Warnes municipality, 17 km from Santa Cruz, which sat in its own zone (wae)."
-    }
+    },
+    "rebuilt_for": "T-5571"
    },
    "run": {
     "run_batch": "20261119-003349",
@@ -367955,7 +368281,14 @@
      ]
     },
     "gated": "2026-11-19T01:38:32",
-    "shipped": "2026-11-19T02:50:43"
+    "shipped": "2026-11-19T02:50:43",
+    "claim": "20261215-172843",
+    "failed": {
+     "stage": "extract",
+     "reason": "extract south-america/bolivia: t, pbf)\n  File \"C:\\Users\\anita\\AppData\\Local\\Temp\\tw-code-cache\\72c64e3c117f\\a8ef5cf6605d29ce\\pipeline\\osm_features.py\", line 286, in _read_areas\n    raise RuntimeError(f\"{extract}: the relations or unfiltered pass failed\")\nRuntimeError: south-america/bolivia: the relations or unfiltered pass failed",
+     "at": "2026-12-15T17:39:21",
+     "ran_on": "f25b430596527b27"
+    }
    }
   },
   {
