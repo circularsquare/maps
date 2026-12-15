@@ -44,6 +44,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
+import { MARK } from './lib/progress.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
@@ -72,11 +73,25 @@ const say = (m) => (LOG ? fs.appendFileSync(LOG, `${m}
 `) : console.log(m));
 const warn = (m) => { if (LOG) { warned++; fs.appendFileSync(LOG, `WARNING ${m}
 `); } else console.warn(m); };
-// Runs a command; with LOG its output is appended there and a non-zero exit throws with the stderr in full.
-function run(cmd, args, opts = {}) {
+function runToLog(cmd, args, opts) {
+  say(`$ ${cmd} ${args.join(' ')}`);
+  const fd = fs.openSync(LOG, 'a+');
+  try {
+    const start = fs.fstatSync(fd).size;
+    const r = spawnSync(cmd, args, { ...opts, windowsHide: true, stdio: ['ignore', fd, fd] });
+    if (r.status !== 0) {
+      const bytes = Buffer.alloc(fs.fstatSync(fd).size - start);
+      fs.readSync(fd, bytes, 0, bytes.length, start);
+      r.stdout = bytes.toString();
+    }
+    return r;
+  } finally { fs.closeSync(fd); }
+}
+
+function run(cmd, args, { live, ...opts } = {}) {
   if (!LOG) { execFileSync(cmd, args, { stdio: 'inherit', ...opts }); return ''; }
-  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 30, ...opts });
-  fs.appendFileSync(LOG, `$ ${cmd} ${args.join(' ')}
+  const r = live ? runToLog(cmd, args, opts) : spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 30, ...opts });
+  if (!live) fs.appendFileSync(LOG, `$ ${cmd} ${args.join(' ')}
 ${r.stdout ?? ''}${r.stderr ?? ''}`);
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (exit ${r.status}):
@@ -673,13 +688,16 @@ function runSteps(steps, dir, tw, into) {
       continue;
     }
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    const r = LOG ? runToLog(cmd, args, { cwd, env }) : spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
+    if (LOG) say(`quick check ${label} (${secs} s, exit ${r.status})`);
     if (r.error || r.status !== 0) {
       let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
       // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
-      if (label === 'rust tests') all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
+      if (label === 'rust tests') {
+        all = all.filter((l) => !l.startsWith(MARK));
+        all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
+      }
       const out = all.slice(-40).join('\n');
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
@@ -821,7 +839,7 @@ function rebuildTreeWasm(dir) {
   say("the tree's WASM bindings are older than the sim/ it now sits on: rebuilding them (agent_cargo.py wasm)");
   const t0 = Date.now();
   treeBuilds.set(dir, t0);
-  try { run(pythonExe(), [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'], { cwd: dir, windowsHide: true }); } catch (e) {
+  try { run(pythonExe(), [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'], { cwd: dir, windowsHide: true, live: true }); } catch (e) {
     throw new Error(`the tree's WASM rebuild (agent_cargo.py wasm) failed: ${e.message.split('\n').slice(0, 12).join('\n')}`);
   }
   if (!treeWasmFresh(dir)) throw new Error("the tree's WASM rebuild finished but the bindings carry no stamp for this sim/ (was sim/ edited while it ran?)");
@@ -1158,6 +1176,7 @@ function rebuildWasm() {
     say(`Rust changed: rebuilding the WASM in the main tree, light (npm run ${script})`);
     const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
     run('npm', ['run', script, '--prefix', path.join(maps, 'trainworld', 'app')], {
+      live: true,
       shell: true,
       windowsHide: true,
       env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },

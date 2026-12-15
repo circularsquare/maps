@@ -131,7 +131,8 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
                      mock.patch.object(agent_cargo, "compile_check", return_value=0) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
-                     mock.patch.object(agent_cargo.subprocess, "run", return_value=done) as m_run, \
+                     mock.patch.object(agent_cargo.subprocess, "run", return_value=done), \
+                     mock.patch.object(agent_cargo.progress, "run_child", return_value=done) as m_run, \
                      mock.patch("builtins.print"), \
                      self.assertRaises(SystemExit) as ex:
                     agent_cargo.main(argv)
@@ -457,7 +458,7 @@ class Lnk1120RetryTests(unittest.TestCase):
             inc = Path(d, "target", "agent", "incremental")
             if make_incremental:
                 inc.mkdir(parents=True)
-            with mock.patch.object(agent_cargo, "SIM", d), mock.patch.object(agent_cargo.subprocess, "run", fake_run):
+            with mock.patch.object(agent_cargo, "SIM", d), mock.patch.object(agent_cargo.progress, "run_child", fake_run):
                 proc = agent_cargo.run_cargo_captured(["cargo", "test"], {}, False)
             return proc, calls, inc.exists()
 
@@ -507,7 +508,7 @@ class Lnk1120RetryTests(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 0, stdout="[INFO]: Done\n")
 
                 with mock.patch.object(agent_cargo, "SIM", d), \
-                     mock.patch.object(agent_cargo.subprocess, "run", fake_run), \
+                     mock.patch.object(agent_cargo.progress, "run_child", fake_run), \
                      mock.patch("builtins.print") as m_print:
                     proc = agent_cargo.run_cargo_captured(
                         ["npm", "run", "wasm:agent"], {}, False, target="wasm32-unknown-unknown",
@@ -534,7 +535,7 @@ class Lnk1120RetryTests(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 1, stdout=msg)
 
                 with mock.patch.object(agent_cargo, "SIM", d), \
-                     mock.patch.object(agent_cargo.subprocess, "run", fake_run):
+                     mock.patch.object(agent_cargo.progress, "run_child", fake_run):
                     proc = agent_cargo.run_cargo_captured(
                         ["npm", "run", "wasm:agent"], {}, False, target="wasm32-unknown-unknown",
                     )
@@ -593,6 +594,7 @@ class Lnk1120RetryTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
                      mock.patch.object(agent_cargo, "demand_wasm_fresh", return_value=True), \
                      mock.patch.object(agent_cargo.subprocess, "run", fake_run), \
+                     mock.patch.object(agent_cargo.progress, "run_child", fake_run), \
                      mock.patch("sys.stdout", new_callable=io.StringIO), \
                      self.assertRaises(SystemExit) as ex:
                     agent_cargo.main(argv)

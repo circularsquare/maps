@@ -6,6 +6,7 @@
 // (e.g. 'error|panicked'). The timeout is at most 170 s: a tool call still running at 180 s is moved to the
 // background, so a longer job is waited for in a second call.
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { MARK } from './lib/progress.mjs';
 
 const args = process.argv.slice(2), pos = [], opt = {};
 for (let i = 0; i < args.length; i++) {
@@ -19,23 +20,46 @@ if (!file || !pattern || !(timeout > 0)) { console.log('usage: node trainworld/c
 if (timeout > 170) { console.log(`timeout ${timeout} s is over 170 (a tool call is moved to the background at 180 s): wait again in a second call`); process.exit(2); }
 const want = new RegExp(pattern, 'i'), bad = opt.fail ? new RegExp(opt.fail, 'i') : null, pid = opt.pid ? Number(opt.pid) : null;
 const alive = (p) => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-const size = () => { try { return statSync(file).size; } catch { return 0; } };
 const tail = (text, n = 8) => text.trimEnd().split(/\r?\n/).slice(-n).join('\n');
+function readLog() {
+  try {
+    const bytes = readFileSync(file);
+    // Windows PowerShell redirects native output as UTF-16 with a BOM.
+    return bytes[0] === 255 && bytes[1] === 254 ? bytes.toString('utf16le', 2) : bytes.toString('utf8');
+  } catch { return ''; }
+}
 
 const t0 = Date.now();
-let from = opt.new ? size() : 0;
+let from = opt.new ? readLog().length : 0;
+let last = '', grew = t0, length = 0;
 for (;;) {
   let text = '';
   if (existsSync(file)) {
-    try { text = readFileSync(file, 'utf8'); } catch { /* being written */ }
+    text = readLog();
+    if (text.length !== length) {
+      length = text.length;
+      try { grew = statSync(file).mtimeMs; } catch { grew = Date.now(); }
+      last = text.split(/\r?\n/).findLast((line) => line.startsWith(MARK)) ?? '';
+    }
     if (text.length < from) from = 0; // the file was started again
-    for (const line of text.slice(from).split(/\r?\n/)) {
+    // --new can start halfway through a marker. Keep its prefix for the filter.
+    const lineStart = from ? text.lastIndexOf('\n', from - 1) + 1 : 0;
+    const start = text.startsWith(MARK, lineStart) ? lineStart : from;
+    for (const line of text.slice(start).split(/\r?\n/)) {
+      if (line.startsWith(MARK)) continue;
       if (want.test(line)) { console.log(line.trim()); process.exit(0); }
       if (bad?.test(line)) { console.log(`failed: ${line.trim()}\n--- last lines of ${file}\n${tail(text)}`); process.exit(1); }
     }
   }
   const s = Math.round((Date.now() - t0) / 1000);
-  if (pid && !alive(pid)) { console.log(`process ${pid} ended after ${s} s with no "${pattern}"\n--- last lines of ${file}\n${tail(text)}`); process.exit(1); }
-  if (Date.now() - t0 > timeout * 1000) { console.log(`timed out after ${timeout} s waiting for "${pattern}"${existsSync(file) ? `\n--- last lines of ${file}\n${tail(text)}` : ` (${file} was never written)`}`); process.exit(1); }
+  const ended = pid && !alive(pid);
+  if (ended || Date.now() - t0 > timeout * 1000) {
+    const reason = ended ? `process ${pid} ended after ${s} s with no` : `timed out after ${timeout} s waiting for`;
+    const age = Math.round((Date.now() - grew) / 1000);
+    console.log(`${reason} "${pattern}"` + (existsSync(file)
+      ? `\nlast growth ${age}s ago\n${last || 'no progress line'}\n--- last lines of ${file}\n${tail(text)}`
+      : ` (${file} was never written)`));
+    process.exit(1);
+  }
   await new Promise((r) => setTimeout(r, 500));
 }

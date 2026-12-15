@@ -71,6 +71,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 import twpaths  # noqa: E402
+import progress  # noqa: E402
 import win_pin  # noqa: E402
 
 TREE = FILE_TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
@@ -631,10 +632,12 @@ def compile_check(extra_args=()):
     CHECKED with the sim/ hash taken before it, so sim/ edited during the run leaves a stamp that no longer matches."""
     env = _cargo_env(CHECK_JOBS)
     checked_on = None if extra_args else sim_tree()
-    for extra in CHECKS:
-        rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
-        if rc:
-            return rc
+    with progress.Progress("cargo check", len(CHECKS)) as status:
+        for extra in CHECKS:
+            status.step(" ".join(extra))
+            rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
+            if rc:
+                return rc
     if checked_on:
         write_stamp(CHECKED, checked_on)
     return 0
@@ -697,14 +700,33 @@ def _is_corrupt_incremental(output):
     return ("rust-lld" in output or "lld-link" in output) and ("undefined symbol:" in output or ".rcgu.o" in output)
 
 
+def cargo_progress():
+    crates = total = tests = failed = 0
+
+    def parse(line):
+        nonlocal crates, total, tests, failed
+        if line.lstrip().startswith("Compiling "):
+            crates += 1
+            return f"compiling, {crates} crate{'s' if crates != 1 else ''}"
+        if match := re.match(r"running (\d+) tests?\b", line):
+            total, tests, failed = int(match[1]), 0, 0
+        elif match := re.match(r"test .+ \.\.\. (ok|FAILED|ignored)\b", line):
+            tests += 1
+            failed += match[1] == "FAILED"
+        else:
+            return None
+        return f"tests {tests} of {total}, {failed} failed"
+
+    return parse
+
+
 # A worker killed mid-link leaves target[/<target>]/<profile>/incremental half-written and the next link dies with
 # LNK1120 (link.exe) or rust-lld/lld-link undefined-symbol / .rcgu.o errors. Clearing just that folder fixes it;
 # one retry, so a real unresolved external still fails.
-def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent"):
+def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent", log=None, echo=False):
     run_cwd = SIM if cwd is None else cwd
     def once():
-        return subprocess.run(cmd, cwd=run_cwd, env=env, shell=sh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, encoding="utf-8", errors="replace")
+        return progress.run_child(cmd, cwd=run_cwd, env=env, shell=sh, log=log, echo=echo, parse=cargo_progress())
     proc = once()
     inc = incremental_dir(target=target, profile=profile, env=env)
     out = proc.stdout or ""
@@ -1431,6 +1453,7 @@ def set_tree(tree_path):
 
 
 def main(argv=None):
+    progress.line_buffered()
     raw = list(sys.argv[1:] if argv is None else argv)
     try:
         tree_name, args = parse_global_args(raw)
@@ -1506,7 +1529,8 @@ def main(argv=None):
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-    seed_target(wasm=cmd == "wasm")
+    with progress.Progress("preparing build folder"):
+        seed_target(wasm=cmd == "wasm")
     if cmd in ("check", "test"):
         rc = compile_check(rest if cmd == "check" else ())
         if rc and cmd == "test":
@@ -1517,7 +1541,8 @@ def main(argv=None):
             print("no sim/src module changed against master: no test to run (--full runs them all)")
             sys.exit(0)
     name = "rust-" + os.path.basename(TREE)
-    jobs = claim(name)
+    with progress.Progress("waiting for cores"):
+        jobs = claim(name)
     win_pin.pin_claimed(jobs)
     env = _cargo_env(jobs)
     sh = os.name == "nt"
@@ -1529,33 +1554,18 @@ def main(argv=None):
             if skip_note:
                 print(skip_note)
             t0, failed = time.time(), None
-            if verbose:
-                chunks = []
+            chunks = []
+            log_path = os.path.join(SIM, "target", "agent-test.log")
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+            with open(log_path, "w", encoding="utf-8", newline="\n") as log:
                 for extra in suites:
-                    # streamed and kept: the record needs the test names a verbose run printed too
-                    proc = subprocess.Popen(_test_cmd(extra, jobs, cargo_args, harness), cwd=SIM, env=env, shell=sh,
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                            errors="replace")
-                    for line in proc.stdout:
-                        sys.stdout.write(line)
-                        chunks.append(line)
-                    rc = proc.wait()
-                    if rc:
-                        break
-                combined = "".join(chunks)
-            else:
-                chunks = []
-                for extra in suites:
-                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh)
+                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh, log=log, echo=verbose)
                     chunks.append(proc.stdout or "")
                     rc = proc.returncode
                     if rc:
                         break
-                combined = "\n".join(chunks)
-                log_path = os.path.join(SIM, "target", "agent-test.log")
-                os.makedirs(os.path.dirname(log_path), exist_ok=True)
-                with open(log_path, "w", encoding="utf-8", newline="\n") as f:
-                    f.write(combined)
+            combined = "\n".join(chunks)
+            if not verbose:
                 summary = summarize_test_output(combined, rc)
                 if summary:
                     print(summary)

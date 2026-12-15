@@ -1110,13 +1110,13 @@ async function main() {
     for (const sn of saveNames) {
       const file = SAVES[sn] ?? resolve(sn);
       if (!existsSync(file)) throw new Error('no save ' + file);
-      for (const pass of passes) {
+      for (const [index, pass] of passes.entries()) {
         const t = Date.now();
         // how busy the claimed cores are with nothing of ours running
         const c0 = coreTimes(); await sleep(2500);
         const pre = plan ? busyOn(c0, coreTimes(), plan.cores) : null;
         const c1 = coreTimes();
-        log('\n' + sn + ' / ' + pass + ': cores ' + (plan?.cores.join(',') ?? 'unpinned') + ', those cores ' + pre + '% busy before the game');
+        log(`\n${sn} / pass ${index + 1} of ${passes.length} (${pass}): cores ` + (plan?.cores.join(',') ?? 'unpinned') + ', those cores ' + pre + '% busy before the game');
         // calc: a flag no code reads, so the cached result of this save (or of the quiet pass before) is not found
         const query = pass === 'calc' ? { perfOff: 'nocache' + process.pid + '-' + Date.now() } : '';
         const g = await openGame({ url, save: file, saveVia: 'post', paused: true, query, prefix: 'tw-editbench-', size: [1400, 900] });

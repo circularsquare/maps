@@ -13,7 +13,8 @@
 // bubbles in the bare new game and on the real save (T-994); a click on a station
 // and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: picking-stacking, station-geometry, preview-strokes, station-complexes, removed-zone-ids (no zone ever shipped is lost), t5495-clock-msg-table, and the others in the list
 // below; loan-schedule runs with --experimental-strip-types (it imports app .ts).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { runChild } from './lib/progress.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -33,13 +34,7 @@ const t0 = Date.now();
 const secs = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
 
 function runNode(file, flags = [], args = []) {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [...flags, join(HERE, file), ...args], { cwd: MAPS, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    let out = '';
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
-    child.on('close', (code) => resolve({ code, out }));
-  });
+  return runChild(file, process.execPath, [...flags, join(HERE, file), ...args], { cwd: MAPS });
 }
 
 /** the last meaningful line of a failed check's output (bundled code comes out as huge data: urls) */
@@ -342,9 +337,9 @@ try {
   // change that breaks it shows here and not as a gate that waits 300 s a zone and parks them
   if (!served && !only && !process.env.SMOKE_NO_ZONE) {
     const zone = process.env.SMOKE_ZONE ?? 'mcu';
-    const z = spawnSync(join(MAPS, 'venv', 'Scripts', 'python.exe'), ['-I', join(HERE, 'pack_gate.py'), zone, '--browser-only', '--out', join(tmpdir(), 'tw-smoke-zone')],
-      { cwd: MAPS, encoding: 'utf8', windowsHide: true, env: { ...process.env, BASE: base.replace(/\/$/, ''), WORKERS: '1' } });
-    report('gate browser check on ' + zone, z.status === 0, z.status === 0 ? '' : tail((z.stdout || '') + (z.stderr || '')));
+    const z = await runChild('gate browser check', join(MAPS, 'venv', 'Scripts', 'python.exe'), ['-I', join(HERE, 'pack_gate.py'), zone, '--browser-only', '--out', join(tmpdir(), 'tw-smoke-zone')],
+      { cwd: MAPS, env: { ...process.env, BASE: base.replace(/\/$/, ''), WORKERS: '1' } });
+    report('gate browser check on ' + zone, z.code === 0, z.code === 0 ? '' : tail(z.out));
   }
   await browserChecks(base);
 } catch (e) {

@@ -3,6 +3,7 @@
 // Vite of its own, and the demand worker run in Node. Import it from a check next to it:
 //   import { playwright, launchChrome, collectErrors } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import { progress } from './lib/progress.mjs';
 import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -171,12 +172,17 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
  * sent after it, and the view never takes its version, so the log's last entry stays one the view never reaches.
  * A check that reads the log the same way takes `d.log.findLast((x) => !d.client.fversions?.has(x.version))`.
  */
-export const demandFinal = (page, { timeout = 300000, polling = 500, strict = true, after = null, held = false, lines = null } = {}) =>
-  page.waitForFunction(({ strict, after, held, lines }) => {
+export const demandFinal = async (page, { timeout = 300000, polling = 500, strict = true, after = null, held = false, lines = null } = {}) => {
+  const check = ({ strict, after, held, lines, describe }) => {
     const d = window.twDemand, s = d?.log?.findLast((x) => !d.client.fversions?.has(x.version)), v = d?.view?.();
+    if (describe) return `round ${v?.round ?? '?'}, view v${v?.version ?? '?'}, newest solve v${s?.version ?? '?'}`;
     return !!v && (!strict || (s && v.version === s.version && v.version !== 0)) && v.final && !d.client.waiting
       && (after === null || v.version > after) && (!held || !window.tw.clock.held.peek()) && (lines === null || v.lines.size > lines);
-  }, { strict, after, held, lines }, { timeout, polling });
+  };
+  const status = progress('waiting for trips', { sample: () => page.evaluate(check, { describe: true }) });
+  try { return await page.waitForFunction(check, { strict, after, held, lines }, { timeout, polling }); }
+  finally { status.done(); }
+};
 
 /**
  * A line of stations through `pts` ([lng, lat] each), built with the edit API: track between them,

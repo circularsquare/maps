@@ -32,6 +32,7 @@
 // is a fresh headless Chrome with its own profile and 3 demand workers whatever the cores, so the work counts compare
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
+import { progress } from '../checks/lib/progress.mjs';
 import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -469,7 +470,7 @@ const PICK = () => {
   return line ? { node: mid(line), line: line.id, stops: line.stops.length, name: ids.get(mid(line)).name } : null;
 };
 
-async function runOnce(save, base, srv, log) {
+async function runOnce(save, base, srv, label) {
   const { GAME_NAVIGATION, launchChrome, collectErrors, GL } = await import('../checks/lib.mjs');
   const port = 9300 + Math.floor(Math.random() * 600);
   const chrome = await launchChrome({ prefix: 'tw-perf-', size: [1400, 900], args: [...GL, '--remote-debugging-port=' + port, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
@@ -481,6 +482,10 @@ async function runOnce(save, base, srv, log) {
   let sampling = true;
   const sampler = (async () => { while (sampling) { try { for (const [k, v] of Object.entries(await probe(false))) ctxPeak[k] = Math.max(ctxPeak[k] ?? 0, v.heap); } catch { /* closing */ } await sleep(2000); } })();
   const rec = { errors, last: null };
+  const status = progress(label, { sample: () => {
+    const { round, final, loads } = rec.last ?? {};
+    return `round ${round ?? '?'}, final ${final ?? '?'}, loads ${loads?.got ?? '?'}/${loads?.n ?? '?'}`;
+  } });
   try {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors, /favicon|openfreemap|AJAXError|ERR_NAME_NOT_RESOLVED|Failed to load resource/);
@@ -564,9 +569,9 @@ async function runOnce(save, base, srv, log) {
   } catch (e) {
     rec.failed = String(e.message ?? e).slice(0, 300) + (rec.last ? ' | last ' + JSON.stringify(rec.last) : '');
   } finally {
+    status.done();
     sampling = false; await sampler; procs.stop(); raw.close(); await chrome.close().catch(() => {});
   }
-  log?.(rec);
   return rec;
 }
 
@@ -725,7 +730,7 @@ async function measure(dist, names, runs, name) {
   try {
     for (let i = 0; i < runs; i++) for (const n of names) {
       const t = Date.now();
-      const rec = await runOnce(SAVES[n], srv.url, srv);
+      const rec = await runOnce(SAVES[n], srv.url, srv, `${n} run ${i + 1} of ${runs}`);
       mkdirSync(join(HOME, 'runs'), { recursive: true });
       writeFileSync(join(HOME, 'runs', name.replace(/^perfbench-/, '') + '-' + n + '-' + (i + 1) + '.json'), JSON.stringify(rec));
       (out[n] ??= []).push(summarise(rec));
@@ -805,7 +810,11 @@ async function main() {
     try {
       for (let i = 0; i < runs; i++) for (const n of names) {
         const order = i % 2 ? [['head', sb], ['base', sa]] : [['base', sa], ['head', sb]];
-        for (const [k, srv] of order) { (res[k][n] ??= []).push(summarise(await runOnce(SAVES[n], srv.url, srv))); console.log('  ' + n + ' ' + k + ' run ' + (i + 1)); }
+        for (const [k, srv] of order) {
+          const label = `${n} ${k} run ${i + 1} of ${runs}`;
+          (res[k][n] ??= []).push(summarise(await runOnce(SAVES[n], srv.url, srv, label)));
+          console.log('  ' + label);
+        }
       }
     } finally { sa.close(); sb.close(); release(name); }
     if (!withinCap(since)) console.log('THE CORES LEDGER WENT OVER ITS CAP DURING THE COMPARE: its wall-clock is not fair');
