@@ -9,13 +9,15 @@
 add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
 line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format CLAUDE.md gives and refuses,
 changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
-{waits:Anita}. Priority defaults to P3. A line marked done in LINES.md loses the mark.
+{waits:Anita}. --after takes open task ids, open ask ids and future releases in one tag. Priority defaults to P3.
+A line marked done in LINES.md loses the mark.
 left: a landing left the task open. Rewrites the main tree's TASKS.md from anywhere (an agent's tree too): the Context, and the
 title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
-(title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
+(title 10, Need 30, Context 60, Goal 30), a task not open or a repeated {after:} or one naming anything
+but tasks, asks or releases. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] [--trivial "<why>"] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done
 and close drop their ids from it. Every reader orders it by chain_first: the task most open tasks wait on first, and --at places a
-task only among those with as many waiting. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived,
+task only among those with as many waiting. add refuses a task with {waits:Anita}, a pending wait or an unfinished rebuild job,
 and (T-5763) one with no plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>" in its
 block. A plan never expires (her 12-08); add and launch print a caution over one older than PLAN_OLD_DAYS. --trivial "<why>"
 passes a simple task.
@@ -24,7 +26,8 @@ startable tasks; stored as board-live.json "upnext_short" with the ready tasks, 
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
-starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
+starts an agent: puts it on the board and, with --task, marks those tasks as start does. Any {after:} must name tasks,
+asks or releases. A writing launch with --tree is refused when
 a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row; code files must be `path#fn1#fn2` / `#use` or `path#*` for a whole file, no folders, other files as paths) meet another open tree's changed or declared parts or the main tree's
 uncommitted files, or, with no --files, another owner holds a shared hotspot file (T-5761, T-6061, T-6086). A launch with no --task takes
@@ -40,7 +43,7 @@ release <name or tree> ...: takes the agent off the board and clears its taking 
 reports hook call it when a tree is removed (after tasks are archived/left) or a treeless agent's report arrives.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
-goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
+goes when no item is left), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py). Both first refuse, changing nothing, while any unread report for the task has an
 unfiled Ask Anita line (reports.unfiled_refusal; runs before --dry-run too). done also refuses while the task's newest worker report says
@@ -48,7 +51,8 @@ unfiled Ask Anita line (reports.unfiled_refusal; runs before --dry-run too). don
 trainworld/) has a heading saying "not done" (T-5839), unless --rest names open tasks holding the rest (the archive line
 gets "Rest: T-y."); --dry-run runs only those guards, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
 match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
-check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
+check: badly formed task lines, repeated or invalid {after:} tags, ended task, ask or release waits,
+tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
 ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md or handoff-world.md, a DECISIONS.md entry over 50 words, or a DECISIONS.md entry dated on or after DECISIONS_SOURCE_FROM whose parenthesis names no source (ask/ack id or her words). Exit 1 when it finds
 anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
@@ -68,6 +72,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
+import asks  # noqa: E402
 import run_history  # noqa: E402
 import goals  # noqa: E402
 import twpaths  # noqa: E402
@@ -217,29 +222,97 @@ def heads_of(text):
     return {m.group(1): f"{m.group(2)} {m.group(3)}" for m in (HEAD.match(l) for l in text.split("\n")) if m}
 
 
-def blocker(rest, open_set):
-    """Why a task can't be started yet, or None. {waits:Anita} always blocks (her answer isn't a task that gets
-    archived); {after:...} blocks until every task id it names is archived, and for good when it names a phrase
-    ("next week") instead of ids, since nothing marks a phrase done."""
-    if "{waits:" in rest:
-        return "waits for Anita"
-    m = re.search(r"\{after:([^}]*)\}", rest)
-    if not m:
-        return None
-    ids = re.findall(r"T-\d+", m.group(1))
-    if re.sub(r"T-\d+|\band\b|[\s,]", "", m.group(1)):
-        return f"waits until {m.group(1).strip()}, which is not a task id"
-    pending = [t for t in ids if t in open_set]
-    return f"waits for {', '.join(pending)}, still open" if pending else None
-
-
-AFTER_TAG = re.compile(r"\{after:([^}]*)\}\s*")
+AFTER_TAG = re.compile(r"\{\s*after\s*:([^}]*)\}\s*")
 AFTER_SEP = re.compile(r"\s*,\s*(?:and\s+)?|\s+and\s+")
 PURE_ID = re.compile(r"T-\d+$")
+WAIT_FORMS = "an open task (T-1), an open ask (a-2026-12-15-3) or a future release (v0.6)"
+
+
+def release_number(item):
+    if re.fullmatch(r"v\d+(?:\.\d+)+", item):
+        return tuple(map(int, item[1:].split(".")))
+
+
+def unfinished_jobs(queue_rows):
+    if queue_rows == []:
+        return {}
+    import rebuildq
+
+    jobs = {}
+    try:
+        if queue_rows is None:
+            rows, _ = rebuildq.snapshot()
+            queue_rows = (dict(job, status=status, why=why) for job, status, why in rows)
+        for job in queue_rows:
+            if job.get("task") and job["status"] not in rebuildq.FINISHED:
+                jobs.setdefault(job["task"], []).append(dict(kind="job", item=job["id"], pending=True, why=job["why"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(f"Cannot read rebuild queue, ignoring job waits: {exc}", file=sys.stderr)
+        return {}
+    return jobs
+
+
+def ends_of(r, queue_rows=None, *, heads=None, ask_rows=None):
+    """Use the board's rows when supplied. Tag validation passes [] because jobs never go in a tag."""
+    store = asks.Store(r.root)
+    if ask_rows is None:
+        ask_rows = store.asks()
+    titles = {a["id"]: a.get("title") or a["id"] for a in ask_rows}
+    versions = (release_number(p.stem) for p in Path(r.root, "changelog").glob("v*.json") if p.is_file())
+    return dict(heads=open_heads(r) if heads is None else heads, asks=titles, jobs=unfinished_jobs(queue_rows),
+                known_asks=set(titles) | {a.get("id") for a in store.logged()},
+                published=max(filter(None, versions), default=()))
+
+
+def wait_items(tid, rest, ends):
+    out = []
+    for body in AFTER_TAG.findall(rest):
+        for item in after_items(body) or [""]:
+            if PURE_ID.fullmatch(item):
+                kind, pending = "task", item in ends["heads"]
+            elif asks.ID.fullmatch(item) and item in ends["known_asks"]:
+                kind, pending = "ask", item in ends["asks"]
+            elif version := release_number(item):
+                kind, pending = "release", version > ends["published"]
+            else:
+                kind, pending = "phrase", True
+            out.append(dict(kind=kind, item=item, pending=pending))
+    return out + ends["jobs"].get(tid, [])
+
+
+def invalid_wait(item):
+    return f"{item!r} names no task, ask or release; rewrite the tag with {WAIT_FORMS}"
+
+
+def wait_problems(tid, rest, ends, *, ended=False, single=True):
+    tags = AFTER_TAG.findall(rest)
+    if single and len(tags) > 1:
+        yield f"second {{after:{tags[1]}}} tag; use one tag naming {WAIT_FORMS}"
+    for w in wait_items(tid, rest, ends):
+        if w["kind"] == "phrase":
+            yield invalid_wait(w["item"])
+        elif ended and not w["pending"]:
+            yield f"{{after:}} names {w['item']}, which is not open; take it out or use {WAIT_FORMS}"
+
+
+def blocker(tid, rest, ends):
+    if "{waits:" in rest:
+        return "waits for Anita"
+    for w in wait_items(tid, rest, ends):
+        if not w["pending"]:
+            continue
+        kind, item = w["kind"], w["item"]
+        if kind == "phrase":
+            return invalid_wait(item)
+        if kind == "job":
+            return f"its rebuild job {item} is in the queue: {w['why'] or 'pending'}"
+        if kind == "ask":
+            return f"waits for her answer to {item} ({ends['asks'][item]})"
+        return f"waits for {item}" + (", still open" if kind == "task" else "")
 
 
 def after_items(body):
-    """The items of an {after:...} tag: "T-1, T-2 and next week" -> ["T-1", "T-2", "next week"]."""
+    """The items of an {after:...} tag: "T-1, T-2 and v0.6" -> ["T-1", "T-2", "v0.6"]."""
     return [x.strip() for x in AFTER_SEP.split(body.strip()) if x.strip()]
 
 
@@ -249,7 +322,7 @@ def join_items(items):
 
 def drop_after_ids(rest, gone):
     """A head line's rest with the task ids in gone taken out of its {after:...}: the tag goes when nothing is left.
-    Only an item that is a bare task id counts; a phrase ("T-3346 stage 2 landing", "next week") stays."""
+    Only an item that is a bare task id counts. Ask ids and releases stay."""
     m = AFTER_TAG.search(rest)
     if not m:
         return rest
@@ -258,12 +331,6 @@ def drop_after_ids(rest, gone):
     if len(left) == len(items):
         return rest
     return rest[:m.start()] + (f"{{after:{join_items(left)}}} " if left else "") + rest[m.end():]
-
-
-def done_after_ids(rest, open_set):
-    """Task ids a head line's {after:...} still names that are no longer open (archived)."""
-    m = AFTER_TAG.search(rest)
-    return [x for x in after_items(m.group(1)) if PURE_ID.match(x) and x not in open_set] if m else []
 
 
 def waiting_counts(heads):
@@ -304,7 +371,7 @@ def free_cores(maps_root):
     return None, None
 
 
-def start_candidates(r):
+def start_candidates(r, ends=None):
     """(agents, upnext, others, titles) for the board watch, the one place that says what can be
     started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue and others the rest of
     the ready tasks, both in chain_first order (ties: queue order; priority then file order); titles id -> plain title. Ready: P1-P3, not
@@ -315,11 +382,13 @@ def start_candidates(r):
         live = {}
     agents = live.get("agents") or []
     onboard = {a.get("task") for a in agents}
-    heads = open_heads(r)
+    if ends is None:
+        ends = ends_of(r)
+    heads = ends["heads"]
     ranked = []
     for tid, rest in heads.items():
         pr, _, tail = rest.partition(" ")
-        if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tail, set(heads)):
+        if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tid, tail, ends):
             ranked.append((pr, len(ranked), tid))
     ready = {t for _, _, t in ranked}
     upnext = chain_first((t for t in live.get("upnext") or [] if t in ready), heads)
@@ -438,12 +507,12 @@ def plan_texts(r, tid):
             continue
 
 
-def active_upnext_short(r):
+def active_upnext_short(r, ends=None):
     """The standing reason Up next may hold under UPNEXT_MIN startable tasks, or None. It holds while every ready task
     now was already ready when the reason was given; a task that became startable since ends it."""
     try:
         us = r.board().get("upnext_short")
-        _, upnext, others, _ = start_candidates(r)
+        _, upnext, others, _ = start_candidates(r, ends)
     except (OSError, ValueError):
         return None
     if not isinstance(us, dict) or not us.get("reason"):
@@ -462,11 +531,12 @@ def trivial_reason(a, who):
 
 def cmd_upnext(r, a):
     b = r.board()
-    have = open_heads(r)
+    ends = ends_of(r)
+    have = ends["heads"]
     q = chain_first(b.get("upnext") or [], have)   # --at counts places as listed
     if a.action == "short":
         reason = " ".join(" ".join(a.ids).split())
-        _, upnext, others, _ = start_candidates(r)
+        _, upnext, others, _ = start_candidates(r, ends)
         if len(reason) < REASON_MIN_CHARS:
             print(f"upnext short: give a real reason (at least {REASON_MIN_CHARS} characters)")
             return 2
@@ -478,11 +548,14 @@ def cmd_upnext(r, a):
         r.save_board(b)
         print(f"upnext short ({len(upnext)}/{UPNEXT_MIN}): {reason} (clears when another task becomes startable)")
         return 0
-    if b.get("upnext_short") and not active_upnext_short(r):
+    if b.get("upnext_short") and not active_upnext_short(r, ends):
         del b["upnext_short"]
     if a.action == "list":
-        print("\n".join(f"{i}. {t}" + (f"  (blocked: {blocker(have[t], set(have))})" if t in have and blocker(have[t], set(have)) else "")
-                        for i, t in enumerate(q, 1)) or "queue is empty")
+        for i, t in enumerate(q, 1):
+            why = blocker(t, have[t], ends) if t in have else None
+            print(f"{i}. {t}" + (f"  (blocked: {why})" if why else ""))
+        if not q:
+            print("queue is empty")
         return 0
     ids = []
     for t in a.ids:
@@ -499,8 +572,8 @@ def cmd_upnext(r, a):
                 print(f"{t}: not an open task, skipped")
             elif t in q:
                 print(f"{t}: already queued, skipped")
-            elif blocker(have[t], set(have)):
-                print(f"{t}: {blocker(have[t], set(have))}, so not queued (Up next holds tasks that can start)")
+            elif why := blocker(t, have[t], ends):
+                print(f"{t}: {why}, so not queued (Up next holds tasks that can start)")
             elif not trivial and (why := plan_problem(r, t)):
                 print(f"{t}: {why}, so not queued (Up next holds planned tasks; a simple one: --trivial \"<why>\")")
             else:
@@ -643,6 +716,12 @@ def cmd_launch(r, a):
         ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
         print(f"launch: --task {ids[0]}, from the name or tree" if ids else
               "warning: a launch with no task: its runs count by tree only (--task, or --no-task \"<why>\" to say why)")
+    if ids:
+        ends = ends_of(r, [])
+        for tid in ids:
+            if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
+                print(f"Not launched: {tid}: {why}")
+                return 2
     trivial = trivial_reason(a, "Not launched")
     if trivial is None:
         return 2
@@ -898,7 +977,13 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
             problems.append(f"{k} is {len(v.split())} words (at most {FIELD_WORDS[k]}); detail goes in notes/{tid}.md")
     if "Context" not in fields:
         problems.append("a Context is needed")
-    after = " ".join(a.after.split()) if a.after else None
+    after = " ".join(a.after.split()) if a.after is not None else None
+    if after is not None:
+        if "{" in after or "}" in after:
+            problems.append(invalid_wait(after))
+        else:
+            ends = ends_of(Root(tw or twpaths.main()), [], heads=heads_of("\n".join(lines)))
+            problems.extend(wait_problems(tid, f"{{after:{after}}}", ends, ended=True))
     if problems:
         return None, None, f"{tid}: " + "; ".join(problems)
     tags = f"{{L:{a.line}}}" + (" {waits:Anita}" if "Need from Anita" in fields else "") + (f" {{after:{after}}}" if after else "")
@@ -961,6 +1046,11 @@ def cmd_left(r, a):
         print(err)
         return 1
     i, j, block = res
+    ends = ends_of(r, [], heads=heads_of(text))
+    for head in {lines[i], block[0]}:
+        if why := next(wait_problems(a.id, head, ends), None):
+            print(f"{a.id}: {why}")
+            return 1
     if a.dry_run:
         print(f"{a.id}: would become\n" + "\n".join(block))
         return 0
@@ -1089,7 +1179,7 @@ def finish(r, a, how):
     freed = []
     for n, l in enumerate(lines):
         hm = HEAD.match(l)
-        if hm and "{after:" in hm.group(3):
+        if hm:
             new = drop_after_ids(hm.group(3), {a.id})
             if new != hm.group(3):
                 lines[n] = f"- {hm.group(1)} [{hm.group(2)}] {new}"
@@ -1382,10 +1472,11 @@ def cmd_check(r, a):
                 problems.append(f"{where}: {{waits:Anita}} without a Need from Anita field")
             if "Need from Anita" in names and "{waits:Anita}" not in title:
                 problems.append(f"{where}: Need from Anita field without {{waits:Anita}}")
+    ends = ends_of(r, [], heads=seen)
     for n, l in enumerate(lines, 1):
-        hm = HEAD.match(l)
-        for gone in (done_after_ids(hm.group(3), seen) if hm else []):
-            problems.append(f"TASKS.md:{n} {hm.group(1)}: {{after:}} names {gone}, which is not open; take it out of the tag")
+        if hm := HEAD.match(l):
+            for why in wait_problems(hm[1], hm[3], ends, ended=True):
+                problems.append(f"TASKS.md:{n} {hm[1]}: {why}")
     problems += partial_landings(r, lines, seen)
     atext, _ = read(r.archive)
     for tid in seen:
@@ -1498,7 +1589,7 @@ def main():
     ad.add_argument("--priority", default="P3", choices=["P1", "P2", "P3", "P4"], help="default P3; Anita sets it on the board")
     ad.add_argument("--goal")
     ad.add_argument("--need", help="what Anita must answer (adds {waits:Anita})")
-    ad.add_argument("--after", help='task ids or a phrase, as in {after:T-4772 and T-4811}')
+    ad.add_argument("--after", help=f"wait for {WAIT_FORMS}, joining multiple items with 'and'")
     ad.add_argument("--other", help="notes link last")
     ad.add_argument("--section", help="heading in TASKS.md; default: beside the line's other open tasks")
     ad.add_argument("--dry-run", action="store_true", help="check and print; change nothing")

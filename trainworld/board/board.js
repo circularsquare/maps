@@ -1227,13 +1227,13 @@ function queuedTo(pend, type, current) {
 function taskRow(t, key, q) {
   const notes = [];
   if (t.agent) notes.push([`agent ${t.agent}`]);
-  const waits = [...t.waits.map((w) => (w === 'Anita' ? 'you' : w)), ...t.after];
+  const waits = [...t.waits.map((w) => [w === 'Anita' ? 'you' : w]),
+    ...(t.wait_items || []).filter((w) => w.pending).map((w) => waitParts(w))];
   if (waits.length) {
     const parts = ['waits on '];
     waits.forEach((w, i) => {
       if (i) parts.push(', ');
-      if (/^T-\d+$/.test(w)) parts.push(taskLink(w), DATA.tasks[w] ? '' : ' (closed)');
-      else parts.push(rich(w));
+      parts.push(...w);
     });
     notes.push(parts);
   }
@@ -1303,25 +1303,29 @@ function taskBody(t) {
   return rows.length ? el('div', { class: 'fields' }, rows) : null;
 }
 
-/** T-3867: a task that waits on another task or a phrase gets its own short section saying what */
-function waitingOn(t) {
-  if (!t.after || !t.after.length) return null;
-  const items = [];
-  for (const w of t.after) {
-    const ids = /^\s*T-\d+(\s*(,|and|&)?\s*T-\d+)*\s*$/.test(w) ? w.match(/T-\d+/g) : null;
-    if (!ids) { items.push(el('div', { class: 'wait-item' }, rich(w))); continue; }
-    for (const id of ids) {
-      let title = '', done = false;
-      if (DATA.tasks[id]) title = DATA.tasks[id].text.replace(/\s*\(taking[^)]*\)\s*$/, '');
-      else if (knownTask(id)) {
-        done = true;
-        if (ARCHIVE) title = stripTags((ARCHIVE[id] || {}).text);
-        else loadArchive();
-      }
-      items.push(el('div', { class: 'wait-item' }, taskLink(id), title ? ' ' : '', title ? rich(title) : '', done ? el('span', { class: 'meta' }, ' (done)') : ''));
+function waitParts({ kind, item, pending, why }, detail = false) {
+  if (kind === 'ask') return [pending ? askOf(item)?.title || item : item + ' (answered)'];
+  if (kind === 'job') return [item, why ? ' · ' + why : ''];
+  if (kind === 'release') return [item, pending ? '' : ' (published)'];
+  if (kind !== 'task') return [rich(item)];
+  const parts = [taskLink(item)];
+  if (detail) {
+    let title = DATA.tasks[item]?.text;
+    if (!title && knownTask(item)) {
+      if (ARCHIVE) title = stripTags((ARCHIVE[item] || {}).text);
+      else loadArchive();
     }
+    if (title) parts.push(' ', rich(title));
+    if (!pending) parts.push(el('span', { class: 'meta' }, ' (done)'));
   }
-  return el('div', { class: 'waiting' }, el('div', { class: 'wait-lab' }, 'Waiting on'), items);
+  return parts;
+}
+
+function waitingOn(t) {
+  if (!t.wait_items?.length) return null;
+  const items = t.wait_items.map((w) => el('div', { class: 'wait-item' }, ...waitParts(w, true)));
+  const label = t.wait_items.every((w) => w.pending) ? 'Waiting on' : 'Dependencies';
+  return el('div', { class: 'waiting' }, el('div', { class: 'wait-lab' }, label), items);
 }
 
 function queuePanel() {

@@ -73,7 +73,7 @@ def read(path):
         return None
 
 
-def parse_tasks(text):
+def parse_tasks(text, ends=None):
     """Every task line: id, priority, tags, the text without tags, its section, Someday or not."""
     tasks, heads = [], {}
     for raw in text.splitlines():
@@ -120,6 +120,8 @@ def parse_tasks(text):
             "taking": bool(mark), "taken": mark.group(1).strip() if mark else None,
             "taker": mark.group(2).strip() if mark else None,
         })
+        if ends is not None:
+            tasks[-1]["wait_items"] = task_tool.wait_items(tid, rest, ends)
     return tasks
 
 
@@ -180,14 +182,25 @@ def read_asks(path, warnings):
     return sorted(out, key=lambda a: a["since"] or "9")
 
 
-def task_status(t, busy):
-    if t["id"] in busy or t["taking"]:
-        return "progress"
+def wait_status(t, ends):
     if t["waits"]:
         return "you"
-    if t["after"]:
-        return "after"
-    return "ready"
+    if ends is None:
+        return "after" if t["after"] else "ready"
+    items = t.get("wait_items")
+    if items is None:
+        rest = " ".join(f"{{after:{body}}}" for body in t["after"])
+        items = task_tool.wait_items(t["id"], rest, ends)
+    pending = {w["kind"] for w in items if w["pending"]}
+    if "ask" in pending:
+        return "you"
+    return "after" if pending else "ready"
+
+
+def task_status(t, busy, ends=None):
+    if t["id"] in busy or t["taking"]:
+        return "progress"
+    return wait_status(t, ends)
 
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -269,9 +282,9 @@ def _local_to_iso(s):
     return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else ""
 
 
-def _is_waiting(tasks_by_id, tid):
+def _is_waiting(tasks_by_id, tid, ends=None):
     t = tasks_by_id.get(tid)
-    return bool(t and (t.get("waits") or t.get("after")))
+    return bool(t and wait_status(t, ends) != "ready")
 
 
 def _task_for_tree(tree, raw_agents, tasks_by_id):
@@ -458,7 +471,7 @@ def _agent_doing(a, tasks_by_id):
 
 
 def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None,
-                  runs=None):
+                  runs=None, ends=None):
     """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
     check_alive = alive_fn or run_history._pid_alive
     if procs is None:
@@ -502,7 +515,7 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
         for a in dropped:
             task = str(a.get("task") or "")
             tids = TASK_TOKEN_RE.findall(task)
-            if tids and not any(tid in tasks_by_id and not _is_waiting(tasks_by_id, tid) for tid in tids):
+            if tids and not any(tid in tasks_by_id and not _is_waiting(tasks_by_id, tid, ends) for tid in tids):
                 continue
             latest = run_history._latest_runner(a, runs)
             reported = _local_to_iso((latest or {}).get("ended") or (latest or {}).get("started")) or str(a.get("started") or "")
@@ -581,7 +594,6 @@ def main():
     tasks_text = read(args.tasks)
     if tasks_text is None:
         sys.exit(f"no {args.tasks}")
-    tasks = parse_tasks(tasks_text)
     lines_text = read(args.lines)
     lines, warnings = parse_lines(lines_text)
     if lines_text is None:
@@ -599,15 +611,21 @@ def main():
     agents = filter_live_agents(raw_agents, root=live_root, runs=run_sources["runners"])
     wt = worktrees()
     co = cores()
+    queue = rebuild_queue()
+    asks = read_asks(args.asks, warnings)
+    heads = task_tool.heads_of(tasks_text)
+    ends = task_tool.ends_of(task_tool.Root(Path(args.tasks).resolve().parent), queue["jobs"] if queue else None,
+                             heads=heads, ask_rows=asks)
+    tasks = parse_tasks(tasks_text, ends)
     tasks_by_id = {t["id"]: t for t in tasks}
-    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=run_sources["runners"])
+    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root, runs=run_sources["runners"], ends=ends)
     busy, task_stage = {}, {}
     for a in agents:
         for tid in TASK_TOKEN_RE.findall(str(a.get("task", ""))):
             busy.setdefault(tid, a.get("name"))
     for it in running:
         for tid in TASK_TOKEN_RE.findall(str(it.get("task", ""))):
-            if it["stage"] == "between" and not _is_waiting(tasks_by_id, tid):
+            if it["stage"] == "between" and not _is_waiting(tasks_by_id, tid, ends):
                 busy.setdefault(tid, it.get("name"))
             task_stage.setdefault(tid, (it["stage"], it["stage_label"]))
 
@@ -628,7 +646,7 @@ def main():
             warnings.append(f"{t['id']} is in TASKS.md twice")
             continue
         seen.add(t["id"])
-        t["status"] = task_status(t, busy)
+        t["status"] = task_status(t, busy, ends)
         # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
         t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
         t["agent"] = busy.get(t["id"]) or t["taker"]
@@ -682,13 +700,13 @@ def main():
         "updates": [{"key": k, "name": n} for k, n in UPDATES.items()],
         "lines": out_lines,
         "tasks": task_out,
-        "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], task_tool.heads_of(tasks_text)) if i in task_out],
+        "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], heads) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
                  "builds": builds, "agents": agents, "running": running, "runs": live.get("runs") or []},
         "cores": co,
-        "rebuildq": rebuild_queue(),
+        "rebuildq": queue,
         "worktrees": wt,
-        "asks": read_asks(args.asks, warnings),
+        "asks": asks,
         "track": track_view(task_out, Path(args.tasks).resolve().parent),
         "warnings": warnings,
     }

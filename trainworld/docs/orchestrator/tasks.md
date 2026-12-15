@@ -11,7 +11,9 @@ Read before filing or splitting a task, and for tasks, asks and bookkeeping. Bot
 3. **File fewer, bigger tasks.** A task is one rule of hers or one deletion. Work that serves the same rule and edits the same files is
    one task: one plan, one landing, up to what one worker run holds (about 300 changed lines, a few groups of old tests moved, 120
    minutes). Title it by the change it makes.
-4. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with
+4. **Use one `{after:}` tag for open task ids, open ask ids or future releases.** Join items with `and`.
+   A task dependency lands on master by itself. For a data task, queue its rebuild with the task id.
+   The unfinished job holds the task automatically. Max 1 hop of waiting for P1 tasks; a longer chain is one task with
    stages. Exception: the stages of a split plan are their own tasks chained by `{after:}`, since tries are counted per task and each
    stage is one landing.
 5. **Never file half a layer.** An export goes with its first consumer (and done test).
@@ -24,7 +26,7 @@ Read before filing or splitting a task, and for tasks, asks and bookkeeping. Bot
    build starts; the close check reads the Goal.
 9. **No speed-for-memory swaps unasked**: no task whose goal is saving memory if it could cost a non-negligible slowdown, or whose goal is
    saving time at a substantial memory cost. Such an idea goes to her as a question instead.
-10. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
+10. **Post-release ideas are P3 with a release tag such as `{after:v0.6}`** (no multi-task chains).
 11. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in
     `notes/T-x.md`, which finish takes as `--deletes` by itself).
 
