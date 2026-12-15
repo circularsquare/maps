@@ -92,20 +92,39 @@ class Step(unittest.TestCase):
         """The merge's own check runs read_pack on the scaled pack, gravity included."""
         import contextlib
         import io
-        import shutil
+        import h3
         import read_pack
-        if not (Path(read_pack.PACKS) / "loi.bin").exists():
-            self.skipTest("no shipped loi pack")
-        for e in (".json", ".bin"):
-            shutil.copyfile(Path(read_pack.PACKS) / ("loi" + e), self.root / "data/packs" / ("loi" + e))
-        self.b.CITIES["loi"] = {"iso2": "FR"}
-        before = json.loads(Path(self.stem.replace("zon", "loi") + ".json").read_text(encoding="utf-8"))
-        r = w.scale_pack("loi", self.stem.replace("zon", "loi"))
+
+        cell = h3.latlng_to_cell(47.2, -1.55, 8)
+        lat, lon = h3.cell_to_latlng(cell)
+        jobs, kept = 1000, 800
+        external = jobs - kept
+        before = {
+            "format": 1, "cells": 1, "zones": 1, "arrays": [], "h3_res": 9, "origin": {"lat": lat, "lon": lon},
+            "merged": {"cells_before": 7, "cells": 1, "parents": 1},
+            "totals": {"pop": 2000, "jobs": jobs, "commute_home": jobs, "commute_work": jobs},
+            "commute": {"work": w.PLAIN.format(0.0), "region_share": 0.0},
+            "gravity": {"zone_m": 2000, "grid_origin_m": [-1000, -1000], "grid": [1, 1],
+                        "decay": "exp", "decay_km": 1, "intrazonal_km": 1, "trips": kept,
+                        "pull": {"band": [0.95, 1.05], "cap": 1.05, "held": 0, "fill": 1},
+                        "joint": {"packs": ["zon", "other"], "commuters_out": external, "commuters_in": external}},
+        }
+        # One zone at one decay length keeps row * col / e trips within the pack.
+        Path(self.stem + ".bin").touch()
+        packio.put_arrays(self.stem, before, {
+            "h3": ([h3.str_to_int(cell)], "u64", "cell"),
+            "x_m": ([0], "f32", "cell"), "y_m": ([0], "f32", "cell"),
+            **{name: ([value], "f32", "cell") for name, value in before["totals"].items()},
+            "zone": ([0], "u32", "cell"), "zone_gx": ([0], "u32", "zone"), "zone_gy": ([0], "u32", "zone"),
+            "zone_row": ([np.e * kept / jobs], "f64", "zone"), "zone_col": ([jobs], "f64", "zone"),
+            "zone_home": ([kept], "f64", "zone"), "zone_work": ([kept], "f64", "zone"),
+        })
+        r = w.scale_pack("zon", self.stem)
         self.assertIsNotNone(r)
         self.assertLess(r[1], before["totals"]["commute_work"])
         with contextlib.redirect_stdout(io.StringIO()):
-            read_pack.check("loi", str(self.root / "data/packs"))
-        self.assertIsNone(w.scale_pack("loi", self.stem.replace("zon", "loi")))
+            read_pack.check("zon", self.b.PACKS)
+        self.assertIsNone(w.scale_pack("zon", self.stem))
 
     def test_a_local_figure_leaves_the_pack_alone(self):
         self.make(0.0)
