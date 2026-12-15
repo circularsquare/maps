@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "이곳에 정차하는 노선이 있어요. 먼저 그 노선에서 이 역을 빼세요.",
   "issues.stationInWater": "지상 역은 물 위에 세울 수 없어요.",
   "issues.stationOnJunction": "역은 분기 위에 놓을 수 없어요.",
-  "issues.stationThroatRoom": "역에 너무 가까워서 선로가 다시 합쳐질 공간이 부족합니다.",
   "issues.stationTrack": "여기는 승강장 옆 선로만 남았어요. 먼저 역을 철거하세요.",
   "issues.stopNotStation": "이 노선의 정차역 하나가 이제 역이 아니에요.",
   "issues.stopTwice": "노선은 같은 역에 두 번 연속 정차할 수 없어요.",

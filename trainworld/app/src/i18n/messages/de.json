@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "Eine Linie hält hier. Nimm die Station erst aus dieser Linie.",
   "issues.stationInWater": "Eine ebenerdige Station kann nicht im Wasser stehen.",
   "issues.stationOnJunction": "Eine Station kann nicht auf einem Abzweig liegen.",
-  "issues.stationThroatRoom": "Zu nah an einer Station, damit ihre Gleise wieder zusammenlaufen können.",
   "issues.stationTrack": "Hier ist nur noch das Gleis am Bahnsteig übrig. Entferne zuerst die Station.",
   "issues.stopNotStation": "Einer der Halte der Linie ist keine Station mehr.",
   "issues.stopTwice": "Eine Linie kann nicht zweimal hintereinander an derselben Station halten.",

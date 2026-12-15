@@ -906,7 +906,6 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::NotAtBrtStation { node }
             | Issue::PortBerth { node }
             | Issue::NoRoomToSpread { node }
-            | Issue::StationThroatRoom { node }
             | Issue::StationCurve { node }
             | Issue::StrokeTooShort { node } => at_node(node, &mut out),
             // T-3889, T-5009: a train line the change would put on tram track or leave with no way: the picked pieces it runs on

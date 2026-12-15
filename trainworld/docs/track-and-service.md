@@ -936,7 +936,6 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
-  Extending track from a station is never refused with `StationThroatRoom` (which remains only for legacy load re-spreads).
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R72; a crossing at the platforms refuses
   with `PlatformCrossing`) along the platforms or either S (including a track laid at any spacing, another track family,

@@ -57,8 +57,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.spreads_known = false;
     net.ends_state = if level < super::ENDS_LEVEL {
         EndsState::None
-    } else if level < super::PUSHFREE_LEVEL {
-        EndsState::WithPushes
     } else {
         EndsState::PushFree
     };

@@ -124,7 +124,7 @@ impl TrackWorld {
                 }
             }
             if let Some(plan) = spread_plan.as_mut() {
-                let (_, carried, refused) = self.net.opened_spreads(&laid);
+                let (carried, refused) = self.net.opened_spreads(&laid);
                 if !carried.is_empty() && refused.is_empty() {
                     let branch_ops: Vec<Op> = self.net.carried_pushes(&carried, &laid.runs)
                         .into_iter()

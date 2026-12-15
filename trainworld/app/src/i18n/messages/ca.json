@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "Aquí hi para una línia. Primer treu l’estació d’aquesta línia.",
   "issues.stationInWater": "Una estació en superfície no pot estar dins l’aigua.",
   "issues.stationOnJunction": "Una estació no pot estar en una bifurcació.",
-  "issues.stationThroatRoom": "Massa a prop d’una estació perquè les seves vies tornin a ajuntar-se.",
   "issues.stationTrack": "Aquí només queda la via de l’andana. Primer elimina l’estació.",
   "issues.stopNotStation": "Una de les parades de la línia ja no és una estació.",
   "issues.stopTwice": "Una línia no pot parar dues vegades seguides a la mateixa estació.",

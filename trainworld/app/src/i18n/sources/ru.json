@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "A line stops here. Take the station out of that line first.",
   "issues.stationInWater": "A station at ground level cannot stand in water.",
   "issues.stationOnJunction": "A station cannot be on a junction.",
-  "issues.stationThroatRoom": "Too close to a station for its tracks to come back together.",
   "issues.stationTrack": "Only the track at the platform is left here. Remove the station first.",
   "issues.stopNotStation": "One of the line's stops is not a station any more.",
   "issues.stopTwice": "A line cannot stop at the same station twice in a row.",

@@ -202,7 +202,6 @@ impl TrackWorld {
         let mut soft: Vec<u32> = followed_stations.to_vec();
         soft.extend_from_slice(&plan.surviving_nodes);
         if plan.laid_validate.is_empty()
-            && plan.opened.is_empty()
             && plan.refused.is_empty()
             && soft.is_empty()
             && plan.old_partners.is_empty()
@@ -304,23 +303,6 @@ impl TrackWorld {
         process(&self.net, &plan.laid_validate, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues, &|net, sn| {
             net.compute_station_spread(sn, super::net::SpreadAsk { room: super::net::Room::Others(&hit_others), ..Default::default() })
         });
-        for (owner, extra) in &plan.opened {
-            if !self.net.node_ok(*owner) {
-                continue;
-            }
-            let sn = self.net.spread_node(*owner);
-            if done.contains(&sn) || !self.net.station_faced(sn) {
-                continue;
-            }
-            let (owner, members) = self.net.stored_spread_group(sn);
-            let allowed = self.net.covered(&self.net.live_stored_spread(owner), &members, extra, false);
-            let (cluster, res, seamed) = self.net.compute_station_spread(sn, super::net::SpreadAsk { allowed: Some(&allowed), ..Default::default() });
-            let res = res.map_err(|issue| match issue {
-                Issue::NoRoomToSpread { node } if validate => Issue::StationThroatRoom { node },
-                other => other,
-            });
-            record_result(&self.net, sn, cluster, res, seamed, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
-        }
         process(&self.net, &soft, false, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues, &|net, sn| {
             net.compute_station_spread_full(sn, false)
         });
@@ -1012,8 +994,6 @@ pub(super) struct SpreadPlan {
     s_refresh: Vec<u32>,
     /// Candidate stations that only dropped platforms (deferred until post-edit track keys are known).
     pending_track_drops: Vec<PendingTrackDrop>,
-    /// Stations with a pushed track continuing or branching onto a laid piece, each with the laid pieces it meets.
-    pub(super) opened: Vec<(u32, Vec<u32>)>,
     /// Nodes where one laid track would join multiple pushed tracks (refused `StationCurve`, E29).
     pub(super) refused: Vec<u32>,
 }

@@ -1512,13 +1512,6 @@ impl Network {
         self.edge_limits(e, cap).iter().filter(|l| l.s1 > s0 && l.s0 < s1).map(|l| l.v).fold(cap, f64::min)
     }
 
-    // A loose end can shorten the stored S so it has already closed before a new continuation.
-    pub(crate) fn within_full_spread(&self, p: &Push, end: usize, s: f64) -> bool {
-        let distance = (p.s[end] - s).abs();
-        let full = geom::s_len(p.d.abs(), self.spread_speed(p.piece, p.s[0], p.s[1]));
-        distance < full + SPREAD_CLEAR_M
-    }
-
     /// T-5170: auto-compute and store spreads once on load for older saves written without `LSS1`.
     pub fn init_legacy_spreads(&mut self) {
         let mut done: std::collections::HashSet<u32> = std::collections::HashSet::new();

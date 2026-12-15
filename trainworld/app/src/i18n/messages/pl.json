@@ -1383,7 +1383,6 @@
   "issues.stationInUse": "Zatrzymuje się tu linia. Najpierw usuń tę stację z linii.",
   "issues.stationInWater": "Stacja na poziomie gruntu nie może stać w wodzie.",
   "issues.stationOnJunction": "Stacja nie może stać na rozjeździe.",
-  "issues.stationThroatRoom": "Zbyt blisko stacji, aby jej tory mogły się z powrotem zejść.",
   "issues.stationTrack": "Został tu tylko tor przy peronie. Najpierw usuń stację.",
   "issues.stopNotStation": "Jeden z przystanków linii nie jest już stacją.",
   "issues.stopTwice": "Linia nie może zatrzymać się na tej samej stacji dwa razy z rzędu.",

@@ -145,9 +145,9 @@ impl TrackWorld {
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();
         }
-        if self.net.ends_state != super::net::EndsState::PushFree {
+        if self.net.ends_state == super::net::EndsState::None {
             step("track ends");
-            self.ends_push_free();
+            self.store_missing_ends();
         }
         step("service");
         self.svc.update_all(&self.net);
@@ -185,120 +185,39 @@ impl TrackWorld {
         self.retime();
     }
 
-    /// T-5474, T-6070: store track ends once on load for saves below `ENDS_LEVEL` (drawn store — unpushed ends first so
-    /// any push-holding ramp lands on the extension rather than the station's piece — then through the `WithPushes`
-    /// step) or `PUSHFREE_LEVEL` (ramped ends only, re-spreading stations onto one-to-one continuations so stored eases
-    /// hold no station push).
-    fn ends_push_free(&mut self) {
-        use super::net::EndsState;
-        use super::ops::SpreadPlan;
+    /// Saves below `ENDS_LEVEL` have no stored ends. Preserve the rails they drew at each joint.
+    fn store_missing_ends(&mut self) {
         use crate::track::ends::{EndFrame, LaidEnds};
-        use std::collections::HashSet;
 
-        match self.net.ends_state {
-            EndsState::PushFree => return,
-            EndsState::None => {
-                let all: Vec<u32> = (0..self.net.edge_count() as u32).collect();
-                // Ease unpushed ends first so a joint between a pushed station piece and an unpushed extension puts the
-                // push-holding ramp on the extension, never a cancelling negative ramp on the station's piece.
-                let net = &self.net;
-                let unpushed: Vec<u32> = all
-                    .iter()
-                    .copied()
-                    .filter(|&e| net.edge_ok(e))
-                    .flat_map(|e| {
-                        let len = net.edge_len[e as usize];
-                        [0u32, 1].into_iter().filter_map(move |w| {
-                            let s = if w == 0 { 0.0 } else { len };
-                            let clear = net.edge_recs[e as usize]
-                                .recs()
-                                .iter()
-                                .all(|r| net.spread_push_at(e, r.key, s, &[]).abs() <= 1e-6);
-                            clear.then_some(e << 1 | w)
-                        })
-                    })
-                    .collect();
-                for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
-                    for (e, recs) in self.net.end_eases(&laid, EndFrame::Drawn) {
-                        self.net.edge_recs[e as usize].set_eases(recs);
-                        self.net.touch.edges.push(e);
-                    }
-                }
-                // These legacy profiles change node order and rail crossings even where no later spread edit runs.
-                self.derive_pending();
+        let all: Vec<u32> = (0..self.net.edge_count() as u32).collect();
+        // Ease unpushed ends first so a joint between a pushed station piece and an unpushed extension puts the
+        // push-holding ramp on the extension, never a cancelling negative ramp on the station's piece.
+        let net = &self.net;
+        let unpushed: Vec<u32> = all
+            .iter()
+            .copied()
+            .filter(|&e| net.edge_ok(e))
+            .flat_map(|e| {
+                let len = net.edge_len[e as usize];
+                [0u32, 1].into_iter().filter_map(move |w| {
+                    let s = if w == 0 { 0.0 } else { len };
+                    let clear = net.edge_recs[e as usize]
+                        .recs()
+                        .iter()
+                        .all(|r| net.spread_push_at(e, r.key, s, &[]).abs() <= 1e-6);
+                    clear.then_some(e << 1 | w)
+                })
+            })
+            .collect();
+        for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
+            for (e, recs) in self.net.end_eases(&laid, EndFrame::Drawn) {
+                self.net.edge_recs[e as usize].set_eases(recs);
+                self.net.touch.edges.push(e);
             }
-            EndsState::WithPushes => {}
         }
-        let mut laid = LaidEnds { ends: self.net.ramped_ends(), ..Default::default() };
-        if laid.ends.is_empty() {
-            self.net.ends_state = EndsState::PushFree;
-            return;
-        }
-        // When a ramped end's own piece carries a station push there (an old negative ramp cancelling its own push
-        // against an unramped neighbour), the opposite-side ends at its node also need `opened_spreads` checked.
-        let ends_for = |net: &Network, spreads: &super::net::Spreads, c: u32| -> Vec<u32> {
-            let mut v = vec![c];
-            let (e, w) = (c >> 1, (c & 1) as usize);
-            if !net.edge_ok(e) {
-                return v;
-            }
-            let elen = net.edge_len[e as usize];
-            let es = if w == 0 { 0.0 } else { elen };
-            let own_pushed = spreads.pieces.contains(&e)
-                && spreads.on(e).iter().any(|&k| super::net::push_at(&spreads.pushes[k].1, es, elen).abs() > 1e-6);
-            if own_pushed {
-                let n = net.end_node(e, w as u32);
-                if net.node_ok(n) {
-                    let p = &net.node_ports[n as usize];
-                    if let Some(j) = p.find(e, w as u32) {
-                        for q in 0..p.n as usize {
-                            if p.side[q] != p.side[j] {
-                                v.push(p.end[q]);
-                            }
-                        }
-                    }
-                }
-            }
-            v
-        };
-        let spreads = self.net.spread_all();
-        let mut check_ends: Vec<u32> = laid.ends.iter().flat_map(|&c| ends_for(&self.net, &spreads, c)).collect();
-        drop(spreads);
-        check_ends.sort_unstable();
-        check_ends.dedup();
-        let (mut opened, carried, mut refused) = self.net.opened_spreads(&LaidEnds { ends: check_ends.clone(), ..Default::default() });
-        refused.extend(carried.into_iter().filter(|b| !b.one_to_one).map(|b| b.node));
-        if !refused.is_empty() {
-            let refused_set: HashSet<u32> = refused.into_iter().collect();
-            let unrefused = LaidEnds {
-                ends: check_ends
-                    .into_iter()
-                    .filter(|&c| !refused_set.contains(&self.net.end_node(c >> 1, c & 1)))
-                    .collect(),
-                ..Default::default()
-            };
-            opened = self.net.opened_spreads(&unrefused).0;
-        }
-        if !opened.is_empty() {
-            let mut plan = SpreadPlan::default();
-            plan.opened = opened.into_iter().collect();
-            let mut inv = Op::Batch(vec![]);
-            let mut t = super::net::Touch::default();
-            let mut der = super::net::Derived::default();
-            let _ = self.apply_spread_updates(plan, &[], false, false, &mut inv, &mut t, &mut der);
-        }
-        let spreads = self.net.spread_all();
-        laid.ends.retain(|&c| {
-            let one = LaidEnds { ends: ends_for(&self.net, &spreads, c), ..Default::default() };
-            let (o, b, r) = self.net.opened_spreads(&one);
-            o.is_empty() && b.iter().all(|x| x.one_to_one) && r.is_empty()
-        });
-        drop(spreads);
-        let ops = self.end_ops(&laid, EndFrame::Laid);
-        if !ops.is_empty() {
-            let _ = self.apply_and_derive_with(Op::Batch(ops), false, false);
-        }
-        self.net.ends_state = EndsState::PushFree;
+        // These legacy profiles change node order and rail crossings even where no later spread edit runs.
+        self.derive_pending();
+        self.net.ends_state = super::net::EndsState::PushFree;
     }
 
     /// One load pass per rail line: re-split open simple lines through the routed accept rule,

@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "この駅に停車する路線があります。先にその路線からこの駅を外してください。",
   "issues.stationInWater": "地上の駅は水の中には置けません。",
   "issues.stationOnJunction": "分岐の上には駅を置けません。",
-  "issues.stationThroatRoom": "駅に近すぎて、線路を再び合流させられません。",
   "issues.stationTrack": "ここにはホーム沿いの線路だけが残っています。先に駅を撤去してください。",
   "issues.stopNotStation": "この路線の停車駅のひとつが、もう駅ではありません。",
   "issues.stopTwice": "路線は同じ駅に2回続けて停車できません。",

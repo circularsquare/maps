@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "Uma linha tem parada aqui. Tire a estação dessa linha primeiro.",
   "issues.stationInWater": "Uma estação no nível do solo não pode ficar na água.",
   "issues.stationOnJunction": "Uma estação não pode ficar numa bifurcação.",
-  "issues.stationThroatRoom": "Perto demais de uma estação para que suas vias voltem a se juntar.",
   "issues.stationTrack": "Só resta a via junto à plataforma aqui. Remova a estação primeiro.",
   "issues.stopNotStation": "Uma das paradas da linha não é mais uma estação.",
   "issues.stopTwice": "Uma linha não pode parar duas vezes seguidas na mesma estação.",

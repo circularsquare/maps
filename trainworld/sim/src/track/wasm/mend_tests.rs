@@ -773,6 +773,63 @@ fn t6604_day212_turn_past_branches() {
     assert!((len - baseline).abs() <= baseline * 0.01, "{len} m");
 }
 
+#[test]
+#[ignore]
+fn t6518_held_saves_keep_station_pushes() {
+    use crate::track::save::{decode_at, ENDS_LEVEL, PUSHFREE_LEVEL};
+    use crate::track::wasm::{test_util::dist_to, tests::offset_tests::snapshot_rails};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/held-saves/saves");
+    let mut checked = 0;
+    for file in std::fs::read_dir(root).unwrap() {
+        let path = file.unwrap().path();
+        let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
+        let name = &format!("{} level {level}", path.file_name().unwrap().to_str().unwrap());
+        if level < ENDS_LEVEL {
+            eprintln!("Skipping {name} without stored ends");
+            continue;
+        }
+        if level >= PUSHFREE_LEVEL {
+            continue;
+        }
+        let c = TrackApi::convert_save_frame(&raw, 2);
+        let bytes = if c.is_empty() { &raw } else { &c };
+        let mut saved = decode_at(bytes, level).unwrap();
+        saved.touch_all();
+        let t = saved.take_touch();
+        saved.derive(&t);
+        let world = load_fill(bytes, level);
+        let api = load_real_bytes(name, level, bytes);
+        let net = &api.w.net;
+        for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
+            assert_eq!(net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
+        }
+        for e in (0..saved.edge_count()).filter(|&e| saved.edge_ok(e as u32)) {
+            assert!(net.edge_ok(e as u32), "{name} missing piece {e}");
+            assert_eq!(net.edge_recs[e].eases(), saved.edge_recs[e].eases(), "{name} piece {e}");
+        }
+        let before = snapshot_rails(&saved, 5.0);
+        // Later line repairs can split pieces and change the live target of a linked single.
+        for (stage, current) in [("stored", &world.net), ("repaired", net)] {
+            let after: std::collections::HashMap<_, _> = snapshot_rails(current, 5.0).into_iter().map(|(e, k, pts)| ((e, k), pts)).collect();
+            for &(e, k, ref pts) in &before {
+                let rail = after.get(&(e, k)).unwrap_or_else(|| panic!("{name} {stage} missing piece {e} key {k}"));
+                if pts == rail {
+                    continue;
+                }
+                let m = pts.iter().map(|&p| dist_to(p, rail) / current.k_at(p[1])).fold(0.0, f64::max);
+                eprintln!("{name} {stage} piece {e} key {k} moved {m} m, linked {:?} -> {:?}, endpoints {:?} -> {:?}",
+                    saved.linked_end_offs(e), current.linked_end_offs(e), (pts.first(), pts.last()), (rail.first(), rail.last()));
+                if stage == "stored" {
+                    assert!(m < 1e-3, "{name} piece {e} key {k} moved {m} m");
+                }
+            }
+        }
+        eprintln!("Checked {name}");
+        checked += 1;
+    }
+    assert!(checked > 0, "no held saves with old stored ramps");
+}
+
 /// A game save at `path` loaded at its header level as the game loads it, None where there is no such file.
 pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
     load_real_at(path, None)

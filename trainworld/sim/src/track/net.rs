@@ -1049,8 +1049,6 @@ pub enum Issue {
     PlatformsThere { node: u32 },
     /// T-3976: station `node`'s platforms between tracks have no room to push them apart (`Network::station_spread`).
     NoRoomToSpread { node: u32 },
-    /// A one-to-one extension leaves too little room for the station's tracks to come back together.
-    StationThroatRoom { node: u32 },
     /// One laid track would join two tracks held apart by a station (E29).
     StationCurve { node: u32 },
     /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
@@ -1441,7 +1439,7 @@ pub struct Network {
     /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
     /// older saves until `init_legacy_spreads` computes them once on load).
     pub spreads_known: bool,
-    /// T-5474, T-6070: how stored track eases stand until `TrackWorld::ends_push_free` runs once on load. Never saved.
+    /// Whether the loader still has to store the drawn ends. Never saved.
     pub ends_state: EndsState,
     /// T-5600: whether its stored sides and slots read node axes as a save below `save::AXIS_LEVEL` did (the lowest
     /// end's), until `remap::home_saved` turns them once on load. Never saved.
@@ -1461,16 +1459,12 @@ pub struct Network {
     pub move_plan: move_plan::MovePlan,
 }
 
-/// T-5474, T-6070: how a loaded network's stored track eases stand before `TrackWorld::ends_push_free` runs once on load.
-/// Never saved.
+/// Only saves from before stored track ends need a first pass in the drawn frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndsState {
-    /// Below `save::ENDS_LEVEL`: no track ends stored yet; stored once on load in the drawn frame (`EndFrame::Drawn`,
-    /// unpushed ends first) and then passed through the `WithPushes` step so station pushes move out of eases.
+    /// Below `save::ENDS_LEVEL`, until `TrackWorld::store_missing_ends` runs.
     None,
-    /// `save::ENDS_LEVEL` up to `save::PUSHFREE_LEVEL`: stored eases may hold a station's push.
-    WithPushes,
-    /// `save::PUSHFREE_LEVEL` and up, or new networks: stored eases hold no station push.
+    /// Ready for edits. A stored ramp from an older save may still include a station push.
     PushFree,
 }
 

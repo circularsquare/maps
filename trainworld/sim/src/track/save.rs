@@ -439,7 +439,7 @@ const fn parse_level(s: &str) -> u32 {
     n
 }
 /// T-5474: the first level whose tracks' `LTE2` records hold where their ends meet the rails across their nodes; a save
-/// below it has them stored once on load (`TrackWorld::ends_push_free`).
+/// below it has them stored once on load (`TrackWorld::store_missing_ends`).
 pub const ENDS_LEVEL: u32 = 73;
 /// T-5600: the first level whose stored platform slots and stop sides at a node read its axis from all its ends
 /// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`remap::home_saved`).
@@ -459,8 +459,7 @@ pub const ONES_LEVEL: u32 = 81;
 pub const STORED_JOINS_LEVEL: u32 = 94;
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
-/// T-6070: the first level whose stored track eases hold no station push; a save below it has its ramped ends stored
-/// again once on load and stations re-spread onto plain continuations (`TrackWorld::ends_push_free`).
+/// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.
 pub const PUSHFREE_LEVEL: u32 = 87;
 const _: () = assert!(LEVEL >= STORED_JOINS_LEVEL);
 const _: () = assert!(LEVEL >= LEGACY_LEVEL);

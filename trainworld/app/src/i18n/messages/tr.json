@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "Bir hat burada duruyor. Önce istasyonu o hattan çıkar.",
   "issues.stationInWater": "Zemin seviyesindeki istasyon suda duramaz.",
   "issues.stationOnJunction": "İstasyon kavşağın üstüne kurulamaz.",
-  "issues.stationThroatRoom": "Rayların yeniden birleşmesi için bir istasyona fazla yakın.",
   "issues.stationTrack": "Burada yalnızca perondaki ray kaldı. Önce istasyonu kaldır.",
   "issues.stopNotStation": "Hattın duraklarından biri artık bir istasyon değil.",
   "issues.stopTwice": "Bir hat aynı istasyonda art arda iki kez duramaz.",

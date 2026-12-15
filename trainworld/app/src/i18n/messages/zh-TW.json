@@ -1296,7 +1296,6 @@
   "issues.stationInUse": "有路線停靠這裡。請先把車站從那條路線移除。",
   "issues.stationInWater": "地面車站不能設在水裡。",
   "issues.stationOnJunction": "車站不能設在分岔上。",
-  "issues.stationThroatRoom": "離車站太近，軌道沒有足夠空間重新會合。",
   "issues.stationTrack": "這裡只剩下月台旁的軌道。請先移除車站。",
   "issues.stopNotStation": "這條路線的一個停靠站已經不是車站了。",
   "issues.stopTwice": "路線不能連續兩次停靠同一座車站。",

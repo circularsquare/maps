@@ -1381,7 +1381,6 @@
   "issues.stationInUse": "Una linea ferma qui. Rimuovi prima la stazione da quella linea.",
   "issues.stationInWater": "Una stazione a livello terra non può stare in acqua.",
   "issues.stationOnJunction": "Una stazione non può trovarsi su un bivio.",
-  "issues.stationThroatRoom": "Troppo vicino a una stazione perché i suoi binari tornino a riunirsi.",
   "issues.stationTrack": "Qui resta solo il binario alla banchina. Rimuovi prima la stazione.",
   "issues.stopNotStation": "Una delle fermate della linea non è più una stazione.",
   "issues.stopTwice": "Una linea non può fermare nella stessa stazione due volte di seguito.",

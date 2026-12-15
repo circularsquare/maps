@@ -38,7 +38,6 @@ const TEXT: Record<string, () => string> = {
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),
   NoRoomToSpread: () => t("issues.noRoomToSpread"),
-  StationThroatRoom: () => t("issues.stationThroatRoom"),
   StationCurve: () => t("issues.stationCurve"),
   StrokeTooShort: () => t("issues.strokeTooShort"),
   PlatformsThere: () => t("issues.platformsThere"),
