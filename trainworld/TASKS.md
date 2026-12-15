@@ -181,14 +181,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 2 of notes/T-6460-plan.md (Astra, about 50 min): rowsOwed and standAside stop doing owed train work before sending rows; followSteps sends a state with no trips first when the train work can move running trains, then the usual state; the ?patch=check error narrowed; t4153-net.mjs updated. Stop rule: edit_bench on boblovespi, tree and master back to back.
   - Goal: After a stop click on boblovespi's save, the panel's new stop list and then the new path on the map show before the train work ends
   - Other: Plan: notes/T-6460-plan.md
-- T-6556 [P2] {L:edit-speed} {goal:P1} Track tables read by piece, not whole (taking, 2026-12-15, agent t6556)
-  - Context: Her 12-14 ask: 'completely separates build response times from scaling with save size'. This is landing 1 of 12 (Astra, about 85 min). Each edit now reads all eight track tables twice. On her North America save that is about 160 ms of every edit, half of it before the map's patch goes.
-  - Goal: On her North America save each edit is about 160 ms faster and the tables read only what changed
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-L1-plan.md
-- T-6557 [P2] {L:edit-speed} {goal:P1} Money and flags updated only for what changed (taking, 2026-12-15, agent t6557)
-  - Context: Landing 2 of 12 (Neon, Opus review, about 110 min). After each edit the game works out money and flags for every station and line. That is about 140 ms of an edit on her North America save. Starts at once, but not beside landing 1, since both change one file.
-  - Goal: On her North America save each edit is about 140 ms faster, with the same money and flags
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
 - T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes
   - Context: Landing 3 of 12 (Neon, about 120 min). Nothing stops an edit from growing with the save again. The guard runs the same edit at one, two and four New Yorks and lists what still grows, worst first.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
@@ -229,6 +221,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
+- T-6622 [P1] {L:edit-speed} edit_bench's NYC run dies on its first track draw (taking, 2026-12-15, agent eb6622)
+  - Context: On master e9039e561 and on T-6557's tree, edit_bench --runs 1 on NYC stops at its first drawTrack: 'can't press at ...: svg.rtl-chevron Track is there; move the camera or close the panel' (actions.mjs:85). A panel chevron covers the bench's click point. Every edit-speed landing's NYC bench needs it.
+  - Goal: edit_bench's NYC run on master gets through all its steps and reports their figures again
+- T-6623 [P2] {L:edit-speed} edit_bench times only edits a player can make
+  - Context: Diagnosis notes/T-6623.md: the bench's stop reorder swaps two stops of a normal line, which players can't do since 12-13 (ff5c5ffdc); since T-5684 the game keeps and routes that swap, so the step went 170 -> 1,000+ ms with no player regression. One way on's 943 ms is one first sample. About 20 min plus a bench builder.
+  - Goal: The reorder step times undo after a stop click (or the exact-mode drag), and three NYC runs on master say whether one way on really slowed
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -655,11 +653,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
   - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
   - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
-- T-6525 [P2] {L:fares} Riders pay the fare they chose by (taking, 2026-12-15, agent t6525)
-  - Context: Her 12-14 on the impossible profit score: 'try to do that fix you mentioned, and also maybe do a cap somewhere deeper in the code ... not letting passengers ever pay more than x dollars per point.' With fares by city, riders choose by their home city's fares but pay the fares of the stops they use.
-  - Goal: No rider pays a fare different from the one their choice used, or more than a set limit, as a rule of the game
-  - Other: notes/T-6523-diag.md; notes/T-6525-plan.md
-- T-6531 [P2] {L:fares} {after:T-6525} Base fares count once, where each trip starts
+- T-6531 [P2] {L:fares} Base fares count once, where each trip starts
   - Context: Landing 2 of notes/T-6525-plan.md, about 35 min, Neon. Income counts the base at every boarding's fare, so changing trains in a dearer city charges more base than the trip's one start.
   - Goal: Base fare income equals the sum of each trip's base where it starts
   - Other: notes/T-6525-plan.md, notes/T-6525-check.md
@@ -755,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains
+- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains (taking, 2026-12-15, agent t6542)
   - Context: Landing 1 of T-5456. Three lines ending on three platforms of one terminal share one platform's 15 turns an hour, though each has its own. About 65 min, Neon.
   - Goal: Lines ending on different picked platforms of a terminal each get that platform's full turning room
   - Other: Plan: notes/T-5456-L1-plan.md
@@ -818,6 +812,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
+- T-6625 [P3] {L:track-simplify} {after:T-6576} {goal:T1} Old saves keep their station-end ramps as saved
+  - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
+  - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
+  - Other: Plan: notes/T-6576-plan.md, landing 2
 - T-5951 [P3] {L:track-rework} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -889,7 +887,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay
+- T-6518 [P3] {L:track-rework} {goal:T1,T4} Old saves keep their station curves without a re-lay (taking, 2026-12-15, agent t6518)
   - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
   - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
@@ -951,7 +949,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
   - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
   - Goal: One function checks uploaded and shared saves
-- T-6523 [P3] {L:accounts-server} {after:T-6525} An impossible score tops the profit leaderboard
+- T-6523 [P3] {L:accounts-server} An impossible score tops the profit leaderboard
   - Context: Her 12-14: 'someone has an unrealistic score on profit leaderboard. maybe worth looking into and patching as an exploit of some sort', not high priority. Tokyo board: $1.19T a weekday, second place $5.83B. The page sends its own profit figure (T-3879).
   - Goal: The cause is known, and a score like it can't be posted again
   - Other: artifacts/trainworld/review/profit-leaderboard-tokyo-2026-12-14.png
@@ -967,10 +965,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pass 2a landed (3639/3639 across all 16 locales, 0 stale, 0 faults). Remaining: quick final Pass 2b check if T-5357, T-5407, or T-5409 add or change strings before 0.5.
   - Goal: Zero i18n.mjs faults, all new 0.5 UI strings translated across all 16 locales, and player-facing wording audited.
   - Other: DECISIONS.md 2026-12-02
-- T-5218 [P3] {L:cleanup} Approximate cross-border fare proration across countries
-  - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
-  - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
-  - Other: DECISIONS.md T-3753
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
@@ -1061,6 +1055,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6608 [P3] {L:checks} A plan with no deletes passes the deletes gate
   - Context: 12-15, T-6519: a plan's Deletes block reading 'symbols: none' made gates.mjs --deletes search for the word none (3,417 hits), and deletes.mjs also refuses an empty list, so the worker had to skip the plan's done command. The planner brief asks every plan for a Deletes block. About 15 min.
   - Goal: gates.mjs --deletes <plan> passes when the plan deletes nothing
+- T-6624 [P2] {L:checks} edit_bench names the step behind an invariant banner
+  - Context: The 12-15 NYC run flagged 'I3, found later: piece 1720 rail moved 119.9 cm (preview)' in Queens, but play.mjs prints the banner once with no step name and nothing kept the log, so the edit that moved a rail can't be found. The moved-rail check is new (4ddaa5010, 12-15).
+  - Goal: An invariant banner during edit_bench names the step and edit that raised it, and that rail move is traced to its edit
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
