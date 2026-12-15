@@ -936,8 +936,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
   - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
 - T-6672 [P2] {L:track-rework} {goal:T8} Passing tracks use the normal add tracks feature
-  - Context: Her 12-15: keep the button, 'close to a thin wrapper over just adding tracks more generally'. Fable (passing-tracks-question/answer.md in scratch/orchestrator): overtaking and price already come from the track; Add a track runs the whole stretch with loose ends. Plan: a station-only Add a track, the button calling it each side; the 'already has' label from the timetable's check. Needs an Opus plan.
-  - Goal: One way lays station tracks: the Passing tracks button runs the station's Add a track on each side, with no placement rules of its own
+  - Context: Her 12-15: keep the button, 'close to a thin wrapper over just adding tracks more generally'. Fable (passing-tracks-question/answer.md in scratch/orchestrator): overtaking and price already come from the track; Add a track runs the whole stretch with loose ends. Landing 1 of notes/T-6672-plan.md (checked): one function lays every added track, passing tracks included. After T-6579. About 120 min, Astra; landing 2 is T-6674.
+  - Goal: Every added track, passing tracks included, is laid by one function; new passing tracks are refused on curves too tight for them
+- T-6674 [P2] {L:track-rework} {after:T-6672} {goal:T8} The Passing tracks button runs the station's Add a track
+  - Context: Landing 2 of notes/T-6672-plan.md (her 12-15: a thin wrapper over adding tracks). After T-6672's one laying function, the station walk moves into Add a track and the button only picks sides, adds platforms and moves lines out. Nothing changes for players. About 90 min, Astra.
+  - Goal: The Passing tracks button has no placement code of its own
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
