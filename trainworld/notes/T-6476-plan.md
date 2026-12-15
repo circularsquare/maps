@@ -20,7 +20,7 @@ She clicked the east track and drew a double, and it came off the west one:
 `TrackPick` (`pick_at`) already holds the fact, so no new struct. The list has k entries for k tracks drawn, left to right, and always holds the clicked track:
 - **Which side first.** New track joins ends across the node from the way it leaves. A pick on the route's own side (a joint clicked, then dragged back over that piece) is followed to the track it is joined to across the node; where it joins several, the straightest on. Around that track the list is built. A pick already across stays.
 - **Clicked end loose:** it and the loose ends right beside it, up to k. Where fewer than k are loose, the other new tracks join the nearest of those, so an end can appear twice. With one loose end, both tracks of a double join it (settled; R13's fan).
-- **Clicked end joined:** the k ends side by side that include it (R69). Wider than the piece: each on the nearest.
+- **Clicked end joined:** the k ends side by side that include it (R69). Wider than all the ends across (every piece at the node): ends repeat only then; otherwise the window extends over neighbouring pieces, one to one (R57). (Mid-build call 12-15, orchestrator 0, from artifacts/trainworld/review/T-6476-diagnosis-2026-12-15.md.)
 - `slot2` only breaks ties. It never brings in a joined track beside a loose one.
 - **Nothing to choose:** where the clicked piece is the only one at the node and all its tracks are in the list, there is no list, and today's steps run as they are. A plain extension must store exactly what it does now.
 
