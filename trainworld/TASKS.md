@@ -1048,7 +1048,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Twice on 12-15 (T-6576, T-6537) the close check refused a landing because the orchestrator's answers to worker questions (codex_agent.py say on a question.py wait) were not at the top of master's plan; each cost a rewrite and a second landing. About 30 min.
   - Goal: An answer to a worker's waiting question is appended, dated, to the top of that task's plan on master by the say command itself
 - T-6649 [P2] {L:checks} Diagnosis runs may print and rerun the failing tests
-  - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra, Astra Neon. About 60 min.
+  - Context: Her 12-15: diagnoses only read code, so they report a likely cause and the next run finds out (T-6559 needed two). Diagnoses may add temporary prints and rerun only the named failing tests, at most 3 runs; their report is held unless the tree diff matches the start apart from notes. Neon diagnoses Astra and Opus builds, Opus diagnoses Neon; never Astra. About 60 min.
   - Goal: A diagnosis reports a proven cause and leaves the worker's code exactly as it found it
 
 ## Waits on a rebuild
