@@ -29,7 +29,7 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
    queue, with --merged-solve added 12-15. Jakarta's islands (T-6053) are done:
    Java joined 06:03, freeze 20261215-060355; jak has a top_cell_jobs relax (Sudirman 53,600); Java's zones gained 20-36% trips to
    other zones (told her). Sendai (T-3325) is shipped (06:30): both Senzan patterns stop at Toshogu, nothing else lost; data/work/
-   realgraph-lines/ was missing and is rebuilt (all 19 regions); changelog item c678 is in next.json, uncommitted (orchestrator 0 commits it).
+   realgraph-lines/ was missing and is rebuilt (all 19 regions); changelog item c678 is in next.json, uncommitted; forwarded with the parked-row group task (P2) to trainworld orchestrator 8 (session ede69081), the main orchestrator since 12-15 01:55.
 4. **T-6463 is on master** (575a7abd6): the first rebuild after it recounts every row once, then track changes cause no recount.
 6. **T-6502 is on master** (92a865872): in eu-rest seams took 642 s the first time (refill), then 8 s; regions 132 s. Told her 12-14.
    The world before 12-09 is kept for good (her 12-14): `%USERPROFILE%\backups\trainworld\keep\` and gdrive:trainworld-backup/keep/. Windows updates are paused until 01-18.
