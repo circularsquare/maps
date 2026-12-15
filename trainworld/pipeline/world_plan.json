@@ -135729,7 +135729,7 @@
    "id": "png",
    "name": "Pangandaran",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -135766,28 +135766,37 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Kota Banjar lies apart from Pangandaran; goes to Tasikmalaya (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261102-155959",
+    "run_batch": "20261215-034710",
+    "built": "2026-12-15T04:34:47",
+    "shipped": "2026-12-15T04:57:10",
+    "claim": "20261215-034710",
     "steps": {
-     "build": 10.7,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 14.6,
+     "build": 22.8,
+     "stations": 1.4,
+     "places": 1.5,
+     "routes": 18.6,
      "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.1
+     "everyday": 1.0
     },
-    "built": "2026-11-02T16:39:48",
+    "built_sha": {
+     "json_sha256": "830d196176302e32e7d55c79a610c4ed17bb0c02d605a801a589ad30bd199651",
+     "bin_sha256": "542858fb3fd2fbadc4efa3438378ced33a93fc16a085ac9ad6ebf26c23e5873d"
+    },
+    "built_on": "e994afe96ac8690a",
+    "gated": "2026-12-15T04:36:41",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12162588738707829",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:29:47",
-    "shipped": "2026-11-02T22:47:04"
+    "gate_sha": {
+     "json_sha256": "d6801d32fa171529232b01f9df1bfb3d3fd403ceb2418df8af15027e33aaa1d8",
+     "bin_sha256": "05a5d615d213f3cb14b007d15a83c93a714cfcccfc554dcfb28308cbd6e8ea73"
+    }
    },
    "solve_region": "java"
   },
