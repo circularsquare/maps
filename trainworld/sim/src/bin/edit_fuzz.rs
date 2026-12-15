@@ -370,7 +370,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         }
         "insertStopQ" => {
             a.click_path(u(0), u(1));
-            a.stop_gap(u(0), u(1));
+            a.route_faults(&[u(0)], &[u(1)]);
         }
         "dropStop" => {
             a.drop_stop(u(0), u(1));

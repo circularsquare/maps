@@ -179,12 +179,24 @@ function fitAll(lng: number[], lat: number[]) {
 
 /** T-2269: the map fitted to track nodes (a blueprint stretch's ends); one node as a station. */
 export function locateNodes(ids: readonly number[]) {
-  const map = live.map, w = world.peek();
-  const at = ids.flatMap((id) => w?.nodes.get(id) ?? []);
+  const w = world.peek();
+  locatePoints(ids.flatMap((id) => w?.nodes.get(id) ?? []), 15);
+}
+
+export function locatePoints(at: readonly { lng: number; lat: number }[], closest: number, furthest?: number) {
+  const map = live.map;
   if (!map || !at.length) return;
   const lng = at.map((n) => n.lng), lat = at.map((n) => n.lat);
-  if (Math.max(...lng) - Math.min(...lng) + Math.max(...lat) - Math.min(...lat) < 1e-4) return locateStation(lng[0], lat[0]);
-  map.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 60, maxZoom: 15, duration: 0 });
+  const bounds: [[number, number], [number, number]] = [[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]];
+  if (bounds[1][0] - bounds[0][0] + bounds[1][1] - bounds[0][1] < 1e-4) {
+    if (furthest === undefined) return locateStation(lng[0], lat[0]);
+    map.jumpTo({ center: at[0], zoom: closest });
+  } else {
+    const options = { padding: 60, maxZoom: closest };
+    if (furthest !== undefined && (map.cameraForBounds(bounds, options)?.zoom ?? 0) < furthest)
+      map.jumpTo({ center: at[0], zoom: furthest });
+    else map.fitBounds(bounds, { ...options, duration: 0 });
+  }
   const c = map.getCenter();
   activeCity.value = zoneAt(c.lng, c.lat);
 }

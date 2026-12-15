@@ -102,7 +102,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `ferry.rs`: ferry line exports
 - `flip.rs`: switching running side
 - `flyover.rs`: flyover placement at junctions
-- `gap.rs`: unreachable-stop gap queries
+- `gap.rs`: missing track between neighboring stops of broken lines and refused stop additions
 - `groups.rs`: line groups and manual order
 - `joins.rs`: joining and splitting stations
 - `keeps.rs`: kept bus stop exports
@@ -302,6 +302,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `links.ts`, `busLinks.ts`, `busConnections.ts`: station passages and bus stop links/places
 - `stationBinding.ts`, `stationLayout.ts`, `upgrades.ts`, `upgradeEligibility.ts`: station naming, layouts, upgrades
 - `lineActions.ts`, `newLine.ts`, `newHeadway.ts`, `cloneNames.ts`: new/copy line, defaults, naming
+- `routeFaults.ts`: route fault queries shared by the map, line panel and Issues list, and dismissed gaps
 - `colourPick.ts`, `lineColour.ts`, `lineShape.ts`, `lineShapeState.ts`, `lineLetter.ts`: line colours, shapes, fallback chips
 - `lineGroups.ts`, `handOrder.ts`, `groupsClosed.ts`, `groupLayout.ts`: line groups, manual order, group diagram layout
 - `placeLineOrder.ts`: the order of the lines at a station, stop, track or junction (Settings' Sort lines by)
@@ -374,7 +375,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `edgeEdit.ts`, `nodeDrag.ts`, `dragHandles.ts`, `endMarkers.ts`, `movePlan.ts`: PI/node/platform drags and built-track move plans
 - `blueprintBox.ts`: Select drag box, move, rebuild highlights
 - `fareZoneTool.ts`, `fareZoneCells.ts`: fare-zone paint tool and cell overlay
-- `joinButtons.ts`, `stopMarkers.ts`, `gapFlash.ts`, `curveCircle.ts`, `screenPlace.ts`: tool DOM marks and screen projection
+- `joinButtons.ts`, `stopMarkers.ts`, `routeMarks.ts`, `curveCircle.ts`, `screenPlace.ts`: tool marks, route gaps and screen projection
 - `realSnap.ts`, `streetSnap.ts`, `realNetwork.ts`, `realStations.ts`, `regionsJson.ts`: real-rail/tram snapping and reference layer
 - `trainGuard.ts`, `terminalBays.ts`, `trainFollow.ts`, `cameraFollow.ts`: train spacing, crossing holds, terminal bays, camera follow
 - `tripView.ts`: trip explorer route overlay

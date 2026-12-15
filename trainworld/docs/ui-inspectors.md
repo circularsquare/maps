@@ -441,7 +441,8 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   held per level beneath it ("Medium demand: 1 train held out of service"), one alert for each
   full place. Alerts are a plain list, each with a red (bad) or yellow (warning) circled
   exclamation point (`Alert` in `ui/widgets.tsx`, `--bad`, `--yellow`), no box [T-748]; a broken
-  line's "Track this line ran on is gone" is one too.
+  line's "Track this line ran on is gone" is one too. With a gap (T-6515, ui-building.md, Stops),
+  the alert reads "No route between {from} and {to}" and "Show where" restores and frames the mark.
 
 #### Today on a running line
 

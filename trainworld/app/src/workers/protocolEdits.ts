@@ -567,7 +567,7 @@ export type ToClock =
    * (`removal_lines`, T-859), the blueprint's quote rows (`blueprint_cost_items`, seven numbers a
    * row, US$M) or a planned line's [build, trains, ...line_plan_info] (US$M), both prefixed by
    * 1 for complete ground or 0 for an estimate, its pieces' prices (`blueprint_piece_costs`, five a row, T-2269),
-   * or the gap between a line and a station no track joins it to (`stop_gap`, T-1896) */
+   * or the gaps in the requested lines */
   | {
       kind: "query";
       seq: number;
@@ -581,7 +581,7 @@ export type ToClock =
         | { what: "linePlatformUsers"; line: number }
         | { what: "linePlatformVisits"; line: number }
         | { what: "platformReach"; line: number; station: number; side: number; place: number }
-        | { what: "stopGap"; line: number; station: number }
+        | { what: "routeFaults"; lines: number[]; stations: number[] }
         | { what: "passedStations"; line: number }
         | { what: "droppableCrossovers"; line: number }
         | { what: "junction"; node: number }

@@ -44,7 +44,7 @@ const RAMP_R: [number, number][] = [[11, 3.5], [13, 5], [15, 7]];
 /** Below these zooms the marks are not drawn, so a region is not covered in them. */
 const LOUD_ZOOM = 9, QUIET_ZOOM = 11, RAMP_ZOOM = 11;
 /** How opaque a built mark is. */
-const QUIET_ALPHA = 0.85;
+export const QUIET_ALPHA = 0.85;
 /** T-3899: a ramp end's colour is its level's, this much towards the mark ink, and this opaque. */
 const RAMPEND_DARK = 0.3, RAMPEND_ALPHA = 0.9;
 /** A preview's crossing or junction this close (local units) to one already marked is not drawn. */

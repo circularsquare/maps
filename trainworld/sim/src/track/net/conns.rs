@@ -1342,6 +1342,35 @@ impl Network {
         }
     }
 
+    /// Every pair of track ends `(a, b)` across node `n` that its `connector` joins (`(piece, end, slot)` each,
+    /// `end`: 0 a, 1 b), each pair once in `node_ends(n)` order.
+    pub fn joined_at(&self, n: u32) -> Vec<((u32, usize, usize), (u32, usize, usize))> {
+        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            return vec![];
+        }
+        let p = &self.node_ports[n as usize];
+        let ends = self.node_ends(n);
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, p, &at, true);
+        let mut out = vec![];
+        for i in 0..ends.len() {
+            let a = ends[i];
+            if self.end_node(a.edge, 1 - a.w as u32) == n {
+                continue;
+            }
+            for j in i + 1..ends.len() {
+                let b = ends[j];
+                if a.edge == b.edge || self.end_node(b.edge, 1 - b.w as u32) == n {
+                    continue;
+                }
+                if connect(i, j) {
+                    out.push(((a.edge, a.w, a.slot), (b.edge, b.w, b.slot)));
+                }
+            }
+        }
+        out
+    }
+
     /// T-6135: every track end across the node from track `slot` of piece `e` (its end `end`, 0 a, 1 b) that the node's
     /// `connector` joins to it (converted pairs and unconverted `Auto` joints alike; no 1-to-1 test).
     pub fn joined_ends(&self, e: u32, end: usize, slot: usize) -> Vec<(u32, usize, usize)> {
@@ -1349,21 +1378,10 @@ impl Network {
             return vec![];
         }
         let n = self.end_node(e, end as u32);
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
-            return vec![];
-        }
-        let p = &self.node_ports[n as usize];
-        let ends = self.node_ends(n);
-        let Some(mine) = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot) else {
-            return vec![];
-        };
-        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, p, &at, true);
-        (0..ends.len())
-            .filter(|&y| connect(mine, y))
-            .map(|y| ends[y])
-            .filter(|x| x.edge != e && self.end_node(x.edge, 1 - x.w as u32) != n)
-            .map(|x| (x.edge, x.w, x.slot))
+        let me = (e, end, slot);
+        self.joined_at(n)
+            .into_iter()
+            .filter_map(|(a, b)| if a == me { Some(b) } else if b == me { Some(a) } else { None })
             .collect()
     }
 

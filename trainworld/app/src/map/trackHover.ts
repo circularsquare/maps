@@ -446,6 +446,11 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
   const tipAt = (px: number, py: number): TipLine[] | null => {
     const t = tool.peek();
     if (ask.peek()) return null;
+    const gap = live.tools?.routeMarks?.hoverAt(px, py);
+    if (gap) {
+      setPointerNet(null);
+      return gap;
+    }
     if (t === "select") {
       if (live.nodeDrag?.dragging) return null;
       if (hoverAt(map, px, py)) return null; // a demand bubble above the network

@@ -48,6 +48,7 @@ import { type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
+import type { RouteMarks } from "./routeMarks";
 import { type BusStopMarkers } from "./busStops";
 import { type Layout } from "./stationSnap";
 import { RealSnap, type RealClick } from "./realSnap";
@@ -72,7 +73,7 @@ import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
-import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
+import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
   start: Placed | null = null;
@@ -156,6 +157,7 @@ export class Tools {
   editingLine: number | null = null;
   /** the toggle markers on every station while a line's stops are edited (T-233); set by main.ts */
   stops: StopMarkers | null = null;
+  routeMarks: RouteMarks | null = null;
   busStops: BusStopMarkers | null = null;
   /** T-3731: the busy tag's token while stop clicks are still being sent after stop editing ended */
   savingStops = 0;
@@ -760,7 +762,6 @@ export class Tools {
   loopStop(station: number, tier: StopTier) { loopStop(this, station, tier); }
   queueStop(station: number, tier?: StopTier, oneWay = false) { queueStop(this, station, tier, oneWay); }
   platformStop(station: number, side: number, place: number) { platformStop(this, station, side, place); }
-  toggle(station: number, id: number, game: number, tier?: StopTier, oneWay = false) { return toggle(this, station, id, game, tier, oneWay); }
   autoFast(id: number): boolean { return autoFast(id); }
   noteFast(id: number) { noteFast(id); }
 

@@ -4,6 +4,7 @@ import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
+import { stopClick } from "../game/routeFaults";
 import { stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
@@ -98,7 +99,7 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     const via = shiftVia ? tk.viaTrack(e.point.x, e.point.y) : null;
     if (via) return tk.addVia(via);
     if (shiftVia) say(tr("toolNotes.exactWaypointHint", { touch: false }), true);
-    else say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
+    else if (!tk.routeMarks?.dismissAt(e.point.x, e.point.y)) say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
     return;
   }
   // T-5122: in exact mode, when platform circles are shown for a station, only clicking a circle toggles that platform
@@ -230,6 +231,7 @@ function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
 /** T-5143, T-5263: insert `(station, side, place)` into exact-stops line `id` right after the chosen row
  * (`addExactStopAfter`), preserving the clicked platform and waiting its turn among stop edits. */
 function addExactStopAfter(tk: Tools, id: number, after: { afterRun: number; afterHop: number }, station: number, side: number, place: number) {
+  stopClick();
   const game = gameStamp.peek();
   const go = async () => {
     if (game !== gameStamp.peek()) return;
@@ -276,7 +278,8 @@ export function queueStop(tk: Tools, station: number, tier?: StopTier, oneWay = 
     if (line && !(oneWay && on)) guessRow(String(station), on, line.num);
   }
   // T-4114: a plain click goes at once (the worker reads the stops it holds then); a loop's or a shift-click waits its turn
-  const go = () => tk.toggle(station, id, game, tier, oneWay);
+  const refusedAt = stopClick();
+  const go = () => toggle(tk, station, id, game, refusedAt, tier, oneWay);
   void (!tier && !oneWay ? sendStopEdit(go) : queueStopEdit(go)).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
   }).finally(() => {
@@ -319,7 +322,7 @@ function stopEdited(tk: Tools, id: number) {
   void settleNewLineColour(id);
 }
 
-export async function toggle(tk: Tools, station: number, id: number, game: number, tier?: StopTier, oneWay = false) {
+async function toggle(tk: Tools, station: number, id: number, game: number, refusedAt: ReturnType<typeof stopClick>, tier?: StopTier, oneWay = false) {
   if (game !== gameStamp.peek()) return;
   const line = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
   if (!line) return;
@@ -357,7 +360,10 @@ export async function toggle(tk: Tools, station: number, id: number, game: numbe
   if (game !== gameStamp.peek()) return;
   if (a.ok) stopEdited(tk, id);
   else {
-    if (!a.crossoverOffer) tk.stops?.clearHot();
+    if (!a.crossoverOffer) {
+      tk.stops?.clearHot();
+      if (!tier && !before.includes(station)) refusedAt(id, station);
+    }
     if (!a.issues.length) say(tr("issues.insertStop"), true);
   }
 }

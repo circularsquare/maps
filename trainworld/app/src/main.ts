@@ -92,6 +92,8 @@ import { JoinButtons } from "./map/joinButtons";
 import { hoverAbove } from "./map/demandHover";
 import { CapacityMarkers } from "./map/capacityMarkers";
 import { ReversalMarks } from "./map/reversalMarks";
+import { RouteMarks } from "./map/routeMarks";
+import { startRouteFaults } from "./game/routeFaults";
 import { lineSizeAt, startTrackHover } from "./map/trackHover";
 import { startTerrainTint } from "./map/terrainTint";
 import { startRestList } from "./map/hoverRest";
@@ -496,6 +498,8 @@ tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleSto
 tools.busStops = new BusStopMarkers(map, overlay);
 // T-797: a large icon over every station where a line reverses partway
 new ReversalMarks(map, overlay);
+startRouteFaults();
+const routeMarks = tools.routeMarks = new RouteMarks(tools);
 // The trip explorer (T-195): its clicks, its query and its drawing over the demand views.
 const tripTool = startTripView(map, overlay);
 // Reshaping a selected stretch of blueprint track (T-064).
@@ -536,7 +540,7 @@ const netFirst = (x: number, y: number) => {
   netFirstAt = { x, y, t, hit };
   return hit;
 };
-hoverAbove.at = (x, y) => onMark(x, y) || buildAbove(x, y) || netFirst(x, y) || !!prevAbove?.(x, y);
+hoverAbove.at = (x, y) => onMark(x, y) || !!routeMarks.hoverAt(x, y) || buildAbove(x, y) || netFirst(x, y) || !!prevAbove?.(x, y);
 effect(() => {
   document.documentElement.classList.toggle("building", isBuildTool(tool.value));
 });
@@ -701,6 +705,7 @@ map.on("dblclick", (e) => {
 function selectAt(x: number, y: number, add: boolean, ctrl = false) {
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
+  else if (!add && !ctrl && routeMarks.dismissAt(x, y)) return;
   // T-6135: Shift+click in Direction view sets or toggles the track's direction instead of adding to the pick
   else if (add && directionClick(overlay, x, y, false, true)) return;
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
@@ -788,7 +793,15 @@ if (!perfOff("hover")) // ?perfOff=hover: T-045 measurement only
       if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
       return;
     }
-    if (tool.peek() !== "select") return tools.move(e);
+    if (tool.peek() !== "select") {
+      tools.move(e);
+      if (stopEditing.peek() && !e.originalEvent.shiftKey && routeMarks.hoverAt(e.point.x, e.point.y)) map.getCanvas().style.cursor = "pointer";
+      return;
+    }
+    if (routeMarks.at(e.point.x, e.point.y)) {
+      map.getCanvas().style.cursor = "pointer";
+      return;
+    }
     // a blueprint point drags even over a demand bubble (T-474), so its grab cursor comes first
     const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
     // (written only when it changes: a style write each mouse move costs a restyle)

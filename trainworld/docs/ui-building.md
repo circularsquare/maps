@@ -1356,18 +1356,23 @@ running line's trains stop at then wins over one they do; then the nearest.
   for a bare track end), "Click to remove
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), or "No track joins it to this line", under the station's
-  name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds (and `cut` flashes the missing track), while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
+  name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; refused, with a notice, when the line would then have no way to turn back. Undo brings it back.
-- **The gap** (T-1896; `map/gapFlash.ts`, `TrackApi::stop_gap`): that click also draws where the
-  track is missing for about five seconds (4.2 s full, then a 0.8 s fade), in the trip explorer's
-  look for a straight line (a dotted ink line on a casing band, an open ring at each end). The two
-  sides are the track the line router can reach from the line's stops and from the station
-  (`reach_from`, the same search that marks the station unreachable). The gap runs from the loose
-  end (a node with one track end or none) of either side nearest the other side's track to that
-  nearest point of track, so a stretch built up to a line but not joined shows from its end to the
-  line; a side with no loose ends tries its nodes. Nothing is drawn when the two sides share track
-  (unreachable only by turning back). If either end is outside the view (less 45 px), the camera
-  fits the gap with 90 px of room, never zooming in.
+- **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line
+  or a refused stop marks the first neighboring stops without joined track, outward then back.
+  A refused addition uses the first order the click tries. The search follows joined tracks either
+  way, including planned and disabled track. A train route joined only over tram track or sides
+  sharing a piece on different tracks give no gap. From either side's loose ends (all ends if
+  neither side has one), try the nearest point of the other side. Minimize the straight gap plus
+  half the extra distance over going straight between stops via those points. Within 1 m prefer
+  less extra distance, then the lower node number.
+  From station zoom (9), a dotted line connects empty red rings the size of flat junction badges.
+  Overlapping rings merge at the middle. Hover shows the distance above 50 m. A refused stop
+  frames an offscreen gap without zooming closer. A gap too wide to fit at zoom 9 centers on its first end.
+  The mark follows the edited or selected line through tool changes and track edits until repaired,
+  another line is chosen or Select has no line. Another stop click clears the refused addition.
+  Clicking a ring in Select or Edit stops dismisses that place across lines for this game until
+  its ends move or the player locates it again. Stations take priority. Track drawing ignores rings.
 - **Loops** (T-798): the first stop's marker says "Right click to close the loop" (tier 5, under "Click
   to remove the stop") while the line has two or more stops and track leads round from the last stop back to it
   without the train going back the way it came or back over the line's own track (a ring, a circle; T-3021); the

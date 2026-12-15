@@ -6,6 +6,7 @@ import { queryClock } from "../workers/clockClient";
 import { t } from "../i18n";
 import { distance } from "./format";
 import { noWay } from "./issues";
+import { edgesById } from "./stops";
 import type { WorldView } from "./types";
 import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
@@ -21,7 +22,7 @@ export function brokenReason(w: WorldView, path: readonly number[], issue?: stri
   if (issue === "NoWayBack") return "noTurn";
   if (issue === "NoLapBack") return "noLap";
   if (!path.length) return "noRoute";
-  const edges = new Map(w.edges.map((e) => [e.id, e]));
+  const edges = edgesById(w);
   let against = false;
   for (const p of path) {
     const e = edges.get(p >> 1);

@@ -1172,7 +1172,7 @@ impl TrackApi {
         None
     }
 
-    fn one_way_station_tracks(&self, node: u32, tram: bool) -> Vec<crate::track::compile::TrackId> {
+    pub(super) fn one_way_station_tracks(&self, node: u32, tram: bool) -> Vec<crate::track::compile::TrackId> {
         use crate::track::compile::TrackId;
         let net = &self.w.net;
         if !net.node_ok(node) {

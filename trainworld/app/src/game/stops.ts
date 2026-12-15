@@ -11,6 +11,7 @@ import { timed } from "./stepTimes";
 import type { KeepInput, LineInput, LineStats, Save, StationInput, WorldView } from "./types";
 
 const looked = new WeakMap<readonly unknown[], Map<string, unknown>>();
+export const edgesById = (w: WorldView) => lookup(w.edges, "edges", edges => new Map(edges.map(e => [e.id, e])));
 function lookup<L extends readonly unknown[], T>(list: L, key: string, build: (list: L) => T): T {
   let m = looked.get(list);
   if (!m) looked.set(list, (m = new Map()));

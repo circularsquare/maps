@@ -4,7 +4,7 @@
 // that limit their line (redrawn with the world) and the past 24 hours' counts, asked once a game hour.
 
 import { h, render, type ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { accountVersion } from "../game/boarding";
 import { capacityKind } from "../game/capacityKinds";
 import { clock } from "../game/clock";
@@ -15,7 +15,9 @@ import { nearestStation, stationNameNear } from "../game/places";
 import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
-import { display, selection, tool } from "../game/ui";
+import { display, selection, tool, troubleOpen } from "../game/ui";
+import { faultText, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
+import { pickTool } from "./toolKeys";
 import { sortLines } from "../game/placeLineOrder";
 import { brokenReason, type BrokenReason } from "../game/oneWay";
 import { world } from "../game/world";
@@ -69,7 +71,7 @@ const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
 const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
 
-function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null): Item[] {
+function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null, faults?: Map<number, RouteFault>): Item[] {
   const out: Item[] = [];
   for (const l of w.save.lines) {
     if (!l.stops.length) {
@@ -80,10 +82,17 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     const st = w.lineStats[l.id];
     if (!st) continue;
     if (st.status === "broken") {
-      const why = brokenReason(w, st.path, st.issue);
-      const tip = why === "noTurn" || why === "noLap" ? t(BROKEN_TIP[why]) : t(BROKEN_TIP[why]) + "\n" + t("troubleList.fixBroken");
+      const fault = faults?.get(l.num);
+      const why = fault ? null : brokenReason(w, st.path, st.issue);
+      const text = fault ? faultText(w, fault) : t(BROKEN_TIP[why!]);
+      const tip = why === "noTurn" || why === "noLap" ? text : text + "\n" + t("troubleList.fixBroken");
+      const go = fault ? () => {
+        if (!selecting()) pickTool("select");
+        pick({ kind: "line", line: l.id });
+        showFault(fault);
+      } : goLine(l);
       out.push({ key: "b" + l.id, tier: 0, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
-        value: <span class="crowd-bad"><Icon.alert /></span>, tip, go: goLine(l) });
+        value: <span class="crowd-bad"><Icon.alert /></span>, tip, go });
       continue;
     }
     const d = st.status === "running" ? day?.get(l.id) : undefined;
@@ -158,8 +167,8 @@ function Trouble({ w }: { w: WorldView }) {
   // the past 24 hours once a game hour and when the riders are worked out again, not the panels'
   // four times a second
   const day = useClockQuery({ what: "today" }, [hour, acct], readToday);
-  const [open, setOpen] = useState(readOpen);
-  const items = useMemo(() => itemsOf(w, level, day), [w, level, day, display.value.placeLineOrder]);
+  const open = troubleOpen.value, faults = open ? routeFaults.value : undefined;
+  const items = useMemo(() => itemsOf(w, level, day, faults), [w, level, day, faults, display.value.placeLineOrder]);
   // the map's attribution sits left of the button, whatever its width (a count of 10+ is wider)
   const btn = useRef<HTMLButtonElement>(null);
   const shown = items.length > 0;
@@ -174,7 +183,7 @@ function Trouble({ w }: { w: WorldView }) {
   }, [shown, items.length]);
   if (!items.length) return null;
   const toggle = () => {
-    setOpen(!open);
+    troubleOpen.value = !open;
     try { localStorage.setItem(STORE, open ? "0" : "1"); } catch { /* remembered for this visit only */ }
   };
   return (
@@ -200,6 +209,7 @@ function Trouble({ w }: { w: WorldView }) {
 
 /** Mount the trouble list in the map's container. */
 export function startTroubleList(container: HTMLElement) {
+  troubleOpen.value = readOpen();
   const root = document.createElement("div");
   container.appendChild(root);
   render(h(TroubleList, null), root);

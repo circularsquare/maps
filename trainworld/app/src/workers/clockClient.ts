@@ -88,7 +88,7 @@ export function workerText(s: string | undefined): string | undefined {
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
-const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "linePlatformUsers", "linePlatformVisits", "platformReach", "stopGap", "clickPath", "passedStations"]);
+const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "linePlatformUsers", "linePlatformVisits", "platformReach", "routeFaults", "clickPath", "passedStations"]);
 /** Identity distinguishes a skipped read from a computed empty answer. */
 export const SKIPPED_QUERY = new Float64Array(0);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];

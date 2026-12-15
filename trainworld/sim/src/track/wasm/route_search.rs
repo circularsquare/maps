@@ -325,12 +325,6 @@ pub(super) fn turn_nodes(net: &Network, stops: &[u32], path: &[PathEntry]) -> Ve
 /// turning back at bare track ends. Moves work both ways, so a node outside it has no route to or
 /// from a stop either.
 pub(super) fn reachable_from(net: &Network, stops: &[u32]) -> Vec<bool> {
-    reach_from(net, stops).0
-}
-
-/// `reachable_from`'s nodes, and per edge end code (`edge << 1 | end`) whether the search left
-/// through it, so an edge is reached when either of its two codes is (T-1896).
-pub(super) fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>) {
     let mut seeds = vec![];
     for &s in stops {
         if !net.node_ok(s) {
@@ -342,13 +336,13 @@ pub(super) fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>)
             None => seeds.extend_from_slice(net.node_ports[s as usize].ends()),
         }
     }
-    let (mut seen_node, seen) = reach_from_ends(net, &seeds, true);
+    let (mut seen_node, _) = reach_from_ends(net, &seeds, true);
     for &s in stops {
         if net.node_ok(s) {
             seen_node[s as usize] = true;
         }
     }
-    (seen_node, seen)
+    seen_node
 }
 
 /// Nodes and edge end codes reached from `seeds` (`edge << 1 | end` left by), over valid moves and

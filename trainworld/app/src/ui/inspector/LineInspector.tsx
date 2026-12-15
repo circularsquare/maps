@@ -25,6 +25,7 @@ import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "..
 import { toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenReason, type BrokenReason } from "../../game/oneWay";
+import { faultText, routeFaults, showFault } from "../../game/routeFaults";
 
 const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   trackGone: "lineInspector.broken",
@@ -916,7 +917,8 @@ function RailLineInspector({ id }: { id: string }) {
     </>
   );
 
-  const broken = st.status === "broken" ? brokenReason(w, st.path, st.issue) : null;
+  const fault = st.status === "broken" && routeFaults.value.get(l.num);
+  const broken = st.status === "broken" && !fault ? brokenReason(w, st.path, st.issue) : null;
 
   return (
     <>
@@ -927,9 +929,11 @@ function RailLineInspector({ id }: { id: string }) {
           <Alert key={s} inline tip={tr("lineInspector.legacyTurnTip")}>{tr("lineInspector.legacyTurn", { station: name.get(String(s)) ?? "" })}</Alert>
         ))}
       </LineSub>
-      {broken && (
+      {(fault || broken) && (
         <>
-          <ul class="alerts"><Alert>{tr(BROKEN_TEXT[broken])}</Alert></ul>
+          <ul class="alerts"><Alert>{fault ? <>
+            {faultText(w, fault)} <button class="btn text mini" onClick={() => showFault(fault)}>{tr("routeFault.show")}</button>
+          </> : broken && tr(BROKEN_TEXT[broken])}</Alert></ul>
           {broken === "noLap" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
         </>
       )}

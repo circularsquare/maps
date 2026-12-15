@@ -37,7 +37,7 @@ import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
-import { GapFlash } from "./gapFlash";
+import { stopClick } from "../game/routeFaults";
 import { hoverStop, hoverTier } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
@@ -214,9 +214,6 @@ export class StopMarkers {
   private tram = false;
   private seenWorld: WorldView | null = null;
   private seenLine: number | null = null;
-  private gap: GapFlash;
-  /** the last gap asked for; an older answer is dropped */
-  private gapAsked = 0;
   /** T-3159: a clicked marker drawn in its new tier at the click, until its edit is answered; `n` clicks are out */
   private guess = new Map<string, { tier: StopTier; prev: StopTier; n: number }>();
   /** a guess's key: the line's, since its clicks may still be out while another line is edited (T-3731) */
@@ -267,7 +264,6 @@ export class StopMarkers {
   private fingers = new Set<number>();
 
   constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private dropVia: (index: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (index: number, at: ViaHit) => void) {
-    this.gap = new GapFlash(map, overlay);
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
     this.box.style.display = "none";
@@ -316,8 +312,6 @@ export class StopMarkers {
         this.clearPlats();
         this.clearHot();
         this.hideTag();
-        this.gapAsked++;
-        this.gap.clear();
         this.overlay.invalidate();
         return;
       }
@@ -950,7 +944,7 @@ export class StopMarkers {
   }
 
   /** T-4929: the waypoint whose dot is under a map point (CSS px), or null */
-  private viaAt(px: number, py: number, slop = 3): { via: LineVia; k: number } | null {
+  viaAt(px: number, py: number, slop = 3): { via: LineVia; k: number } | null {
     let best: { via: LineVia; k: number } | null = null, bestD = Infinity;
     this.vias.forEach((v, k) => {
       const m = this.viaMarks[k];
@@ -1241,6 +1235,7 @@ export class StopMarkers {
    * served one way, or a stop made one way or both ways again. */
   activate(id: string, px: number, py: number, shift = false) {
     if (this.swallow) return void (this.swallow = false);
+    const refusedAt = stopClick();
     // T-3118: the touch Loop button was on
     if (loopTap.peek()) {
       loopTap.value = false;
@@ -1261,7 +1256,7 @@ export class StopMarkers {
     if (refused === "cut") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
       this.refuseMark(id, [t("stopMarkers.cutOff", { name }), t("stopMarkers.drawFirst")], px, py);
-      this.showGap(id);
+      if (this.line?.stops.length) refusedAt(this.line.num, Number(id));
       return;
     }
     this.hideTag();
@@ -1441,17 +1436,4 @@ export class StopMarkers {
     if (this.press) window.clearTimeout(this.press.timer);
     this.press = null;
   }
-
-  /** T-1896: where the line's track and station `id`'s are nearest, drawn for a few seconds. */
-  private showGap(id: string) {
-    if (!this.line || !this.line.stops.length) return;
-    const asked = ++this.gapAsked, line = this.line.num;
-    void queryClock({ what: "stopGap", line, station: Number(id) }).then((d) => {
-      if (asked !== this.gapAsked || this.line?.num !== line) return;
-      if (d && d.length === 4) this.gap.show([d[0], d[1]], [d[2], d[3]]);
-      if (DEBUG) (window as unknown as { twGap?: number[] | null }).twGap = d && d.length === 4 ? Array.from(d) : null;
-    });
-  }
 }
-
-const DEBUG = new URLSearchParams(location.search).get("debug") === "1";

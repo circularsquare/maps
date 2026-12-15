@@ -326,6 +326,7 @@ const trackColour = (saved.v ?? 1) < 10
 
 export const tab = signal<Tab>(saved.tab && TABS.includes(saved.tab) ? saved.tab : "lines");
 export const selection = signal<Selection>(null);
+export const troubleOpen = signal(false);
 
 /** T-2774: `?video=1`, the launch video's view (video.tsx). Its settings hold for that page only and
  * nothing is stored, so the player's own come back on the next ordinary load. */
