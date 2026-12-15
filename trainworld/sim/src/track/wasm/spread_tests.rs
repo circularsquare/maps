@@ -41,6 +41,111 @@ fn s160(d: f64) -> f64 {
     geom::s_len(d, 160.0 / 3.6)
 }
 
+mod placed_rails {
+    use super::*;
+    use crate::track::invariants::{take_noted, EditProbe};
+    use crate::track::world::Op;
+
+    fn island() -> (TrackApi, u32, u32) {
+        let mut a = api();
+        let e = route(&mut a, 4);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        let n = station(&a);
+        (a, e, n)
+    }
+
+    fn second(a: &mut TrackApi, e: u32, first: u32) -> u32 {
+        assert_eq!(place(a, e, 3500.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+        (0..a.w.net.node_count() as u32).find(|&n| n != first && a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap()
+    }
+
+    fn shift(a: &TrackApi, node: u32, e: u32) -> Op {
+        let mut pushes = a.w.net.stored_spread(node).to_vec();
+        pushes.iter_mut().find(|p| p.piece == e).unwrap().d += 1.0;
+        Op::Spread { node, pushes }
+    }
+
+    fn props(a: &TrackApi, node: u32, platform: u16) -> Op {
+        let mut d = a.w.net.station_data(node).unwrap();
+        d.platform = platform;
+        d.name = "Renamed".into();
+        Op::Station { node, data: Some(d) }
+    }
+
+    fn check(a: &mut TrackApi, e: u32, owner: u32, probe: &Op, raw: Op) {
+        let p = EditProbe::before(&a.w.net, probe, false, (0, 0), 0).unwrap();
+        a.unchecked(|a| a.w.apply(raw).unwrap());
+        p.after(&a.w.net, &Ok(()), &super::super::test_util::live(a));
+        let (b, dropped) = take_noted();
+        assert_eq!((b.len(), dropped), (1, 0), "{b:?}");
+        assert_eq!(b[0].inv, "I3");
+        assert!(b[0].detail.contains(&format!("piece {e} track ")) && b[0].detail.contains(&format!("station {owner} at ")), "{b:?}");
+    }
+
+    #[test]
+    fn t6519_a_curve_change_outside_a_station_edit_is_noted() {
+        let (mut a, e, n) = island();
+        let op = shift(&a, n, e);
+        check(&mut a, e, n, &op, op.clone());
+    }
+
+    #[test]
+    fn t6519_a_rename_forgives_nothing() {
+        let (mut a, e, n) = island();
+        let op = Op::Batch(vec![props(&a, n, 200), shift(&a, n, e)]);
+        check(&mut a, e, n, &op, op.clone());
+    }
+
+    #[test]
+    fn t6519_a_station_edit_moves_only_its_own_tracks() {
+        let (mut a, e, n) = island();
+        assert_eq!(a.set_station_props(n, 220, "S".into()), 0, "{}", a.issues());
+        drag(&mut a, n, false);
+        let m = second(&mut a, e, n);
+        let op = Op::Batch(vec![props(&a, n, 240), shift(&a, m, e)]);
+        check(&mut a, e, m, &op, op.clone());
+    }
+
+    #[test]
+    fn t6519_the_probe_samples_every_piece_a_station_edit_names() {
+        let (mut a, e, n) = island();
+        let m = second(&mut a, e, n);
+        let placement = Op::Station { node: m, data: a.w.net.station_data(m) };
+        assert_eq!(a.undo(), 0);
+        let raw = shift(&a, n, e);
+        check(&mut a, e, n, &placement, raw);
+
+        let mut a = api();
+        let local = route(&mut a, 1);
+        let y = 6.0 * a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_ISLAND, 2, 3.0), 0, "{}", a.issues());
+        // An island across two pieces has one anchor on each, both in the same station.
+        let n = a.w.net.spread_node(station(&a));
+        let home = a.w.net.home_of(n).unwrap().0;
+        let members = a.w.net.station_nodes(a.w.net.station_of(n).unwrap());
+        let other = members.iter().filter_map(|&m| a.w.net.home_of(m)).map(|(e, _)| e).find(|&e| e != home).unwrap();
+        let rename = props(&a, n, 200);
+        let raw = shift(&a, n, other);
+        check(&mut a, other, n, &rename, raw);
+    }
+
+    #[test]
+    fn t6519_only_a_real_change_is_a_station_own_edit() {
+        let (mut a, e, n) = island();
+        let new_edge = a.w.net.alloc_edge();
+        let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.alloc_node(), new_edge };
+        a.w.apply(split.clone()).unwrap();
+        let op = Op::Batch(vec![split, props(&a, n, 200), shift(&a, n, new_edge)]);
+        assert_eq!(a.undo(), 0);
+        check(&mut a, e, n, &op, op.clone());
+
+        let (mut a, e, n) = island();
+        let op = Op::Batch(vec![props(&a, n, 220), props(&a, n, 200), shift(&a, n, e)]);
+        check(&mut a, e, n, &op, op.clone());
+    }
+}
+
 #[test]
 fn t6314_station_spreads_over_tracks_drawn_beside() {
     use super::test_util::live;
@@ -2173,7 +2278,7 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     }
     let f1 = faces_of(&b, mb);
     assert!(f1.iter().all(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "surviving single track keeps face: {f1:?}");
-    assert_eq!(b.add_track(&[eb], -1), 0, "{}", b.issue_kinds());
+    assert_eq!(b.moves_placed_rails("T-6610", |b| b.add_track(&[eb], -1)), 0, "{}", b.issue_kinds());
     let f2 = faces_of(&b, mb);
     assert!(f2.iter().any(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "original track keeps face after 1 -> 2 add_track: {f2:?}");
     let p2 = b.w.net.station_spread(mb).unwrap();

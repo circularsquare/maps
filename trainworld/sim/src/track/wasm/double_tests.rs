@@ -373,7 +373,7 @@ fn high_speed_and_tram_track_go_single_and_back() {
         assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == which));
         assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_kind[e as usize] == which));
-        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
+        assert_eq!(a.moves_placed_rails("T-6611", |a| a.rebuild_pieces(&edges, &[], 99.0, 0, 2)), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_kind[e as usize] == which));
     }
     let (mut a, _, _) = run_one(1);

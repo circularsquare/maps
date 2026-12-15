@@ -6,6 +6,10 @@ use super::wasm::test_util::{api_rich as api, scenes};
 use super::wasm::TrackApi;
 use super::world::{Dirty, Op, TrackWorld};
 
+thread_local! {
+    static EXPECT_MOVE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 // T-5583: every test edit and every world dropped asserts the rule checks while they are on (`invariants::on`), unless
 // the test breaks them on purpose (`allow_invariant_breaks`) or a fixture's raw step (`unchecked`).
 impl TrackWorld {
@@ -19,6 +23,11 @@ impl TrackWorld {
         }
         let (breaks, dropped) = invariants::take_noted();
         if !self.invariants {
+            return;
+        }
+        // A single tool call can report the same move in its trials and again at commit.
+        if EXPECT_MOVE.get().is_some() && dropped == 0 && matches!(breaks.as_slice(), [b] if b.inv == "I3") {
+            EXPECT_MOVE.set(Some(true));
             return;
         }
         assert!(breaks.is_empty() && dropped == 0, "invariant break on edit: {breaks:?} (dropped {dropped})");
@@ -37,6 +46,14 @@ impl TrackWorld {
 }
 
 impl TrackApi {
+    pub(crate) fn moves_placed_rails<R>(&mut self, task: &str, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.w.test_noted_clean();
+        EXPECT_MOVE.set(Some(false));
+        let result = f(self);
+        assert_eq!(EXPECT_MOVE.replace(None), Some(true), "{task} no longer moves placed rails: remove this");
+        result
+    }
+
     pub(crate) fn allow_invariant_breaks(&mut self) {
         self.w.allow_invariant_breaks();
     }
