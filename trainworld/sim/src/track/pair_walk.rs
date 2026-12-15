@@ -1,10 +1,17 @@
 use super::net::Network;
 
-/// A single joining either end can chain two wrong-way stubs without taking either crossover.
+/// A hand link bounds the walk even when it cannot start a turn. Storing an Auto pair
+/// must only block the walk where it could chain two wrong-way stubs.
 pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize)) -> bool {
     let ours = [(e << 1 | w, slot), (o << 1 | which as u32, s)];
     let ports = &net.node_ports[net.end_node(e, w) as usize];
-    !ports.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 1 && net.linked_ends(c, 0).iter().any(|x| ours.contains(x)))
+    !ports.ends().iter().any(|&c| {
+        let single = c >> 1;
+        net.edge_tracks[single as usize] == 1 && {
+            let links = if net.end_join(c).is_link() { net.linked_ends(c, 0) } else { net.stub_links(single, c & 1, false) };
+            links.iter().any(|x| ours.contains(x))
+        }
+    })
 }
 
 pub(super) mod placement {

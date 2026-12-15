@@ -199,11 +199,8 @@ fn t6313_stub_reaches_the_diverging_platform() {
     }), "the crossover serves B even though the other double continues straight");
 }
 
-/// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
-#[test]
-fn t6313_a_line_turns_back_past_a_junction() {
+fn junction_turn_scene(branch_tracks: u8) -> (TrackApi, u32, u32, u32) {
     use crate::track::tests::{edge, node};
-    use crate::track::throat::THROAT_MAX_M;
     use crate::track::wasm::test_util::at_node;
 
     let mut a = api();
@@ -213,8 +210,8 @@ fn t6313_a_line_turns_back_past_a_junction() {
         edge(&mut a.w, u, v, &[], 0).unwrap();
     }
     // The second fork keeps a far turn from reaching the bare western end.
-    for (n, x) in [(fork, 2500.0), (far, -2500.0)] {
-        assert_eq!(a.add_route(&[at_node(&a, n), free(x, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    for (n, x, tracks) in [(fork, 2500.0, branch_tracks), (far, -2500.0, 2)] {
+        assert_eq!(a.add_route(&[at_node(&a, n), free(x, 900.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
     }
     for (x, name) in [(236.232, "B"), (2600.0, "A")] {
         assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 200, name.into()), 0, "{}", a.issues());
@@ -224,7 +221,37 @@ fn t6313_a_line_turns_back_past_a_junction() {
     let (e, mid) = net.anchor_of(b).unwrap();
     assert!((mid - 236.232).abs() < 0.01 && (net.edge_len[e as usize] - 356.232).abs() < 0.01);
     assert_eq!(net.node_ports[fork as usize].n, 3);
+    (a, start, b, fork)
+}
+
+/// Without a nearby crossover B runs 2.2 km wrong-way to A's crossover, adding 118 seconds.
+#[test]
+fn t6313_a_line_turns_back_past_a_junction() {
+    let (a, start, b, fork) = junction_turn_scene(2);
+    let net = &a.w.net;
+    let (e, _) = net.anchor_of(b).unwrap();
     assert!((0..2).all(|s| net.track_on_past_crossover(e, 1, s).is_none()));
+    check_junction_turn(a, start, b, fork);
+}
+
+#[test]
+fn t6604_turn_past_stored_single_branch() {
+    let (mut a, start, b, fork) = junction_turn_scene(1);
+    // Day 212's conversion stores the same pair as the draw tool, with an Auto end.
+    let id = singles(&a)[0];
+    let mut d = a.w.net.edge_data(id).unwrap();
+    let end = usize::from(d.b == fork);
+    d.tracks.recs_mut()[0].join[end] = Join::Auto;
+    assert_eq!(a.run(Op::Edge { id, data: Some(d) }), 0, "{}", a.issues());
+    let branch = id << 1 | end as u32;
+    assert_eq!(a.w.net.end_join(branch), Join::Auto);
+    assert_eq!(a.w.net.linked_ends(branch, 0).len(), 1);
+    check_junction_turn(a, start, b, fork);
+}
+
+fn check_junction_turn(mut a: TrackApi, start: u32, b: u32, fork: u32) {
+    use crate::track::throat::THROAT_MAX_M;
+    let (_, mid) = a.w.net.anchor_of(b).unwrap();
     a.set_auto_crossovers(true);
     add_line(&mut a, 0, start, b);
     assert!(!a.line_broken(0) && a.runs_join(0));

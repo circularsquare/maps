@@ -144,11 +144,18 @@ impl TrackApi {
             return;
         }
         let fleet = SavedFleet::of(net);
-        self.mend.mended = self.mend_cycles(&m, &partway);
+        let mended = self.mend_cycles(&m, &partway);
         // Try One way only after the mend has had its chance to save both laps.
-        self.mend.one_way = self.one_way_old_rings(&old);
-        self.mend.mended.extend_from_slice(&self.mend.one_way);
+        let one_way = self.one_way_old_rings(&old);
+        // A line that loses a join after its first mend keeps only the final result.
+        self.mend.mended.retain(|l| m.binary_search(l).is_err());
+        self.mend.mended.extend(mended);
+        self.mend.mended.extend_from_slice(&one_way);
         self.mend.mended.sort_unstable();
+        self.mend.one_way.extend(one_way);
+        self.mend.one_way.sort_unstable();
+        self.mend.laid.sort_unstable();
+        self.mend.laid.dedup();
         fleet.restore(&mut self.w.net);
         self.reload_as_saved(&m);
         let net = &self.w.net;
@@ -274,11 +281,13 @@ impl TrackApi {
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
             laid.sketched.clear();
-            // T-6551 (R13): store joins for kept sketches before `end_ops` reads them
-            let join_nodes: Vec<u32> = laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
-            let joins = self.w.store_joins_ops(&join_nodes);
-            if !joins.is_empty() {
-                let _ = self.w.sketch(Op::Batch(joins), false);
+            // The first mend must leave Auto ends alone until all lines have placed their turns.
+            if !self.w.net.conns_old {
+                let join_nodes: Vec<u32> = laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
+                let joins = self.w.store_joins_ops(&join_nodes);
+                if !joins.is_empty() {
+                    let _ = self.w.sketch(Op::Batch(joins), false);
+                }
             }
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
             let ends = self.w.end_ops(&laid_ends, crate::track::ends::EndFrame::Laid);

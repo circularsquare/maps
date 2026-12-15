@@ -1455,8 +1455,7 @@ pub struct Network {
     /// `lap_kind` on its first derive. Never saved.
     pub balloons_old: bool,
     pub legacy_old: bool,
-    /// T-6111 / T-6146 / T-6150: whether a save or clip below `save::FAN_TRACK_LEVEL` still needs `drop_cross_pairs` run once
-    /// after its first derive. Never saved.
+    /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,

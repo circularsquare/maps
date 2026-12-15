@@ -754,6 +754,25 @@ pub(crate) fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
     Some((level, b[8 + n..].to_vec()))
 }
 
+#[test]
+#[ignore]
+fn t6604_day212_turn_past_branches() {
+    let path = std::env::var("T6179_SAVE").expect("pass trainsworld-game-day-212.save with --save");
+    let a = load_real(&path).unwrap();
+    let net = &a.w.net;
+    // The old load's e135 (n798 to n797) lies just beyond the two single branches at n22.
+    // Splits allocate fresh ids, so identify it by the tracks the train takes through it.
+    let out = net.line_path(7);
+    assert!(a.w.svc.lines[7].running && !a.line_broken(7));
+    assert_eq!(net.path_nodes(out[0]).1, 22);
+    let xo = path_edge(out[2]);
+    assert!(a.is_auto_turnback(xo) && net.is_crossover_single(xo));
+    assert_eq!(path_edge(out[3]), 21);
+    let len = a.w.svc.lines[7].runs[0].len;
+    let baseline = 62159.4;
+    assert!((len - baseline).abs() <= baseline * 0.01, "{len} m");
+}
+
 /// A game save at `path` loaded at its header level as the game loads it, None where there is no such file.
 pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
     load_real_at(path, None)

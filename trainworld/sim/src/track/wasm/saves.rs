@@ -117,6 +117,20 @@ pub(super) fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::
     false
 }
 
+impl TrackApi {
+    fn broken_by_joins(&mut self, change: fn(&mut Network) -> Vec<u32>) -> Vec<u32> {
+        let mut lines: Vec<_> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
+        if change(&mut self.w.net).is_empty() {
+            lines.clear();
+        } else {
+            let t = self.w.net.take_touch();
+            self.w.net.derive(&t);
+            lines.retain(|&l| self.w.net.check_line(l).is_err());
+        }
+        lines
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-3647: the save level (the game header's `level`) of the player's game the next `load` opens, so a game
@@ -190,7 +204,6 @@ impl TrackApi {
                 let mut link_broken = vec![];
                 if self.w.net.conns_old {
                     crate::progress::step("old off-track links");
-                    let was_ok: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
                     let auto_jumped: Vec<u32> = self
                         .rail_lines()
                         .filter(|&l| {
@@ -199,11 +212,7 @@ impl TrackApi {
                                     || self.w.net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| has_auto_off_track_step(&self.w.net, &b.path)))
                         })
                         .collect();
-                    if !self.w.net.settle_old_joins().is_empty() {
-                        let t = self.w.net.take_touch();
-                        self.w.net.derive(&t);
-                        link_broken.extend(was_ok.into_iter().filter(|&l| self.w.net.check_line(l).is_err()));
-                    }
+                    link_broken = self.broken_by_joins(Network::drop_cross_pairs);
                     link_broken.extend(auto_jumped);
                     link_broken.sort_unstable();
                     link_broken.dedup();
@@ -244,6 +253,16 @@ impl TrackApi {
                 let mut routed = std::mem::take(&mut self.w.load_routed);
                 routed.extend(changed);
                 self.relay_load_lines(routed);
+                // Both old cycles and relayed lines need their original joins to place turnbacks.
+                if self.w.net.conns_old {
+                    let broken = self.broken_by_joins(Network::settle_old_joins);
+                    if !broken.is_empty() {
+                        self.mend_old_cycles(false, &broken, &[]);
+                        link_broken.extend(broken);
+                        link_broken.sort_unstable();
+                        link_broken.dedup();
+                    }
+                }
                 crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();

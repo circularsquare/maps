@@ -5,7 +5,7 @@
 //! **The rule.** W follows a track on pieces of 2+ tracks from a crossover single's end X to the first station
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
-//! A single joining the track ends the walk.
+//! The walk stops at a hand-linked single or another single that can start a stub turn on that track.
 //! Single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -80,35 +80,40 @@ fn flip(p: PathEntry) -> PathEntry {
 }
 
 impl Network {
-    /// A taper can have several stored pairs onto one piece without providing a fork to turn through.
+    /// A stored branch or taper cannot chain two wrong-way walks unless it can start a stub turn itself.
+    pub(super) fn stub_links(&self, s: u32, w: u32, xo: bool) -> Vec<(u32, usize)> {
+        let mut ends = self.linked_ends(s << 1 | w, 0);
+        if xo {
+            ends.truncate(1);
+        } else {
+            // A stored pair survives a reversal even when trains can no longer run through it.
+            let way = self.edge_way(s);
+            if way != 0 {
+                let away = (way == 1) == (w == 0);
+                ends.retain(|&(c, slot)| super::ways::fits_single(away, (c & 1) as usize, self.slot_way(c >> 1, slot)));
+            }
+            if ends.len() < 2 {
+                ends.clear();
+            } else {
+                let piece = ends[0].0 >> 1;
+                let fork = ends.iter().any(|&(c, _)| c >> 1 != piece);
+                if !fork && !super::loops::passing_loop_end(self, piece) {
+                    ends.clear();
+                }
+            }
+        }
+        ends
+    }
+
     pub(crate) fn compile_stub_turns(&mut self) {
         let mut st = StubTurns::default();
         for s in 0..self.edge_count() as u32 {
             if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
                 continue;
             }
-            let xo = self.crossover(s).is_some();
+            let xo = self.is_crossover_single(s);
             for w in 0..2 {
-                let mut ends = self.linked_ends(s << 1 | w, 0);
-                if xo {
-                    ends.truncate(1);
-                } else {
-                    // A stored pair survives a reversal even when trains can no longer run through it.
-                    let way = self.edge_way(s);
-                    if way != 0 {
-                        let away = (way == 1) == (w == 0);
-                        ends.retain(|&(c, slot)| super::ways::fits_single(away, (c & 1) as usize, self.slot_way(c >> 1, slot)));
-                    }
-                    if ends.len() < 2 {
-                        continue;
-                    }
-                    let piece = ends[0].0 >> 1;
-                    let fork = ends.iter().any(|&(c, _)| c >> 1 != piece);
-                    if !fork && !super::loops::passing_loop_end(self, piece) {
-                        continue;
-                    }
-                }
-                for (c, slot) in ends {
+                for (c, slot) in self.stub_links(s, w, xo) {
                     self.stub_at(s, w, c, slot, &mut st);
                 }
             }

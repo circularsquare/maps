@@ -744,26 +744,33 @@ impl Network {
         (edge_map.into_iter().collect(), conns_out)
     }
 
-    /// T-6111 / T-6146 / T-6150 / T-6551: where `conns_old` (a save or clip below `save::STORED_JOINS_LEVEL`),
-    /// drop `off_track_pairs`, give every track end at every joint an id and its joins, and settle any non-meeting
-    /// joins between two 2+ pieces (keeping meeting joins, pairing displaced ends with meeting non-loose rails, and
-    /// pairing the rest nearest-first 1-to-1 with extra merges dropped). Returns nodes whose ids or pairs changed.
-    pub fn settle_old_joins(&mut self) -> Vec<u32> {
-        if !std::mem::take(&mut self.conns_old) {
-            return vec![];
+    /// Old cycles need their original Auto joins for turnback placement, but cannot use invalid saved pairs.
+    pub(crate) fn drop_cross_pairs(&mut self) -> Vec<u32> {
+        let mut changed = vec![];
+        for n in 0..self.node_count() as u32 {
+            if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+                continue;
+            }
+            let bad = self.off_track_pairs(n);
+            if !bad.is_empty() {
+                let kept: Vec<(u32, u32)> = self.conns_at(n).iter().copied().filter(|p| !bad.contains(p)).collect();
+                self.set_conns(n, kept);
+                changed.push(n);
+            }
         }
+        changed
+    }
+
+    /// After `drop_cross_pairs`, store Auto joins and settle non-meeting joins between two 2+ pieces.
+    /// Keep meeting joins, pair displaced ends with meeting rails, then pair the rest nearest-first 1-to-1.
+    pub fn settle_old_joins(&mut self) -> Vec<u32> {
+        self.conns_old = false;
         let mut changed = vec![];
         for n in 0..self.node_count() as u32 {
             if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
                 continue;
             }
             let mut node_changed = false;
-            let bad = self.off_track_pairs(n);
-            if !bad.is_empty() {
-                let kept: Vec<(u32, u32)> = self.conns_at(n).iter().copied().filter(|p| !bad.contains(p)).collect();
-                self.set_conns(n, kept);
-                node_changed = true;
-            }
             let mut next = self.next_end;
             if let Some(cv) = self.convert_node(n, &mut next) {
                 for (e, tracks) in cv.edges {
