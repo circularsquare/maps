@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6582 [P1] {L:small-fixes} Map unit tests fail on a startup order fault (2026-12-14): quotes no longer registers a listener at import; clockClient calls it on blueprintGround; one shared test location; all 15 map test files pass. Close check (Neon): done.
 - T-6554 [P1] {L:track-simplify} Adding or deleting a track moves no placed track (2026-12-14): a new track copies its neighbor's stored push and spacing; adds and deletes no longer work a station out again; 2,018 tests and the Berlin save test pass; before/after check: add-a-track table 119 to 0 of 225 faulty, passing tracks 60 to 37 of 116, Berlin steps 42 to 37 of 49, held saves unchanged; the case tables as standing tests are T-6573. Rest: T-6573. Close check (Claude Opus): done.
 - T-6575 [P1] {L:checks} Test tool asks before a test is changed (2026-12-14): agent_cargo.py's after-failure note asks the orchestrator before any test, expected value or code changes over an unexpected failure; no more 'run again'. Close check (Neon): done.
 - T-6540 [P2] {L:accounts-server} Save and quit right after opening a game keeps it (2026-12-14): Leaving waits for the picked game's slot or a failed load, one request owns the wait; t3734-load-gap.mjs passes whole, 19 of 19. Close check (Neon): done.
