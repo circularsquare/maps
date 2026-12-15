@@ -40630,7 +40630,7 @@
    "order": 467,
    "id": "sma",
    "name": "Samarinda",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -40665,27 +40665,40 @@
     ],
     "fua": [
      6794
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:21:19",
+    "shipped": "2026-11-02T22:46:19",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 8.1,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 7.0,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 28.1,
+     "stations": 2.3,
+     "places": 2.3,
+     "routes": 18.7,
+     "merge": 1.0,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T21:10:48",
+    "built_sha": {
+     "json_sha256": "e8526b86b182a48e8649c6a04db0f97f91ad36dcc50bd716990d7c13f21ccc33",
+     "bin_sha256": "eacd2e86079ad25446e10a8b3391745aeb98071d15bc26f74b916060cd19bf5d"
+    },
+    "built_on": "8e4734444eca45a2",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
+      "pop_vs_plan 0.6122987636028036",
+      "pop_vs_fua_other 0.7518113208787511",
+      "pop_vs_ghsl_other 0.6149127224666476",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:30:16",
-    "shipped": "2026-11-02T22:46:19"
+    "gate_sha": {
+     "json_sha256": "e8526b86b182a48e8649c6a04db0f97f91ad36dcc50bd716990d7c13f21ccc33",
+     "bin_sha256": "eacd2e86079ad25446e10a8b3391745aeb98071d15bc26f74b916060cd19bf5d"
+    }
    },
    "solve_region": "borneo",
    "gate_relax": {
@@ -128503,7 +128516,7 @@
    "id": "kpu",
    "name": "Kapuas",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -128548,29 +128561,39 @@
      "Barito Utara",
      "Pulang Pisau",
      "Barito Timur"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:22:51",
+    "shipped": "2026-11-02T22:46:26",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 32.3,
-     "stations": 0.8,
-     "places": 1.7,
-     "routes": 52.4,
-     "merge": 2.1,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 55.7,
+     "stations": 16.7,
+     "places": 3.9,
+     "routes": 61.6,
+     "merge": 2.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T21:11:59",
+    "built_sha": {
+     "json_sha256": "b69a450804897a4911c8f9eb6c6fd4eed75b2d2e5b49312b322bc69b7c9f1564",
+     "bin_sha256": "97bbc0641c39555460e15d9443440dcb08a5532e487a5ccd003fc2162d39531a"
+    },
+    "built_on": "734a96d84c27e997",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
-      "area_km2 58789.1035012411",
-      "top_school_cell_pupils 5857.794921875",
+      "area_km2 59721.68686644522",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:16",
-    "shipped": "2026-11-02T22:46:26"
+    "gate_sha": {
+     "json_sha256": "b69a450804897a4911c8f9eb6c6fd4eed75b2d2e5b49312b322bc69b7c9f1564",
+     "bin_sha256": "97bbc0641c39555460e15d9443440dcb08a5532e487a5ccd003fc2162d39531a"
+    }
    },
    "solve_region": "borneo"
   },
@@ -129290,7 +129313,7 @@
    "id": "sgg",
    "name": "Sanggau",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -129329,30 +129352,40 @@
      "Sintang",
      "Melawi",
      "Sekadau"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:22:27",
+    "shipped": "2026-11-02T22:46:30",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 30.3,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 28.9,
-     "merge": 2.8,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 60.2,
+     "stations": 8.4,
+     "places": 3.6,
+     "routes": 36.5,
+     "merge": 3.8,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T21:11:35",
+    "built_sha": {
+     "json_sha256": "ab2997f06c529f22728959ba082b064e1f7bcd8112e0a5ea5654ff8e5a41a469",
+     "bin_sha256": "8568b3cd3b8d10e73daec765bfaf53dfaa8aa15b58ba14590b3b5823f03b319c"
+    },
+    "built_on": "ea6cf04e2972b2db",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "area_km2 51031.27335742417",
-      "top_school_cell_pupils 6011.1005859375",
+      "area_km2 51021.04315887384",
+      "top_school_cell_pupils 6073.2626953125",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:30:17",
-    "shipped": "2026-11-02T22:46:30"
+    "gate_sha": {
+     "json_sha256": "ab2997f06c529f22728959ba082b064e1f7bcd8112e0a5ea5654ff8e5a41a469",
+     "bin_sha256": "8568b3cd3b8d10e73daec765bfaf53dfaa8aa15b58ba14590b3b5823f03b319c"
+    }
    },
    "solve_region": "borneo"
   },
@@ -129361,7 +129394,7 @@
    "id": "luw",
    "name": "Luwu",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -129402,28 +129435,38 @@
      "Toraja Utara",
      "Enrekang",
      "Kota Palopo"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:46",
+    "shipped": "2026-11-02T22:46:30",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 13.5,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 18.5,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 25.1,
+     "stations": 4.7,
+     "places": 2.2,
+     "routes": 22.6,
+     "merge": 1.2,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T20:55:34",
+    "built_sha": {
+     "json_sha256": "6372857f01ab168a0af9e182b6f90abbcdb04aff3adaf74f6528c6407fd72bf0",
+     "bin_sha256": "b4e338c4c1d9afba00450f45fd0d0890e155dc09e769ac4ec61e1e7e62d804df"
+    },
+    "built_on": "1dcca36da5d1f7c8",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5557.984375",
+      "top_school_cell_pupils 5999.99951171875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:09",
-    "shipped": "2026-11-02T22:46:30"
+    "gate_sha": {
+     "json_sha256": "6372857f01ab168a0af9e182b6f90abbcdb04aff3adaf74f6528c6407fd72bf0",
+     "bin_sha256": "b4e338c4c1d9afba00450f45fd0d0890e155dc09e769ac4ec61e1e7e62d804df"
+    }
    },
    "solve_region": "east"
   },
@@ -129915,7 +129958,7 @@
    "id": "ktp",
    "name": "Kota Pontianak",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -129952,27 +129995,37 @@
      "Kota Pontianak",
      "Landak",
      "Mempawah"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:21:25",
+    "shipped": "2026-11-02T22:46:33",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 15.2,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 17.2,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 27.2,
+     "stations": 2.2,
+     "places": 2.6,
+     "routes": 19.4,
+     "merge": 1.4,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T21:11:27",
+    "built_sha": {
+     "json_sha256": "5dbc2a77d8ee64c63c31b3fa3677a9a0e6fdff89d57dd054732815720524051a",
+     "bin_sha256": "4410e62f42173f6a653e455038a913d439ccc918456bccda66b8efc9d3c2bc64"
+    },
+    "built_on": "c6a581073d53cff3",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6100.09130859375"
+      "top_school_cell_pupils 6086.2412109375"
      ]
     },
-    "gated": "2026-11-02T21:30:17",
-    "shipped": "2026-11-02T22:46:33"
+    "gate_sha": {
+     "json_sha256": "5dbc2a77d8ee64c63c31b3fa3677a9a0e6fdff89d57dd054732815720524051a",
+     "bin_sha256": "4410e62f42173f6a653e455038a913d439ccc918456bccda66b8efc9d3c2bc64"
+    }
    },
    "solve_region": "borneo"
   },
@@ -130800,7 +130853,7 @@
    "id": "smb",
    "name": "Sambas",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -130837,28 +130890,38 @@
      "Sambas",
      "Bengkayang",
      "Kota Singkawang"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:21:24",
+    "shipped": "2026-11-02T22:46:37",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 14.6,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 15.2,
-     "merge": 1.2,
-     "nocar": 1.8,
+     "build": 27.1,
+     "stations": 1.9,
+     "places": 2.2,
+     "routes": 22.5,
+     "merge": 1.4,
      "everyday": 1.3
     },
-    "built": "2026-11-02T21:12:05",
+    "built_sha": {
+     "json_sha256": "6aa692d53844384c7db1d46d9e826ff715c83f82efed5622b0274fbcb0ced239",
+     "bin_sha256": "5b98c5ddaf101e55b4799152159cd8d3158e931095a838870c351fd827e4c5a9"
+    },
+    "built_on": "80582d2a81a2b406",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.16155771738009614",
-      "top_school_cell_pupils 6075.68505859375"
+      "top_school_cell_pupils 6163.93310546875",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:18",
-    "shipped": "2026-11-02T22:46:37"
+    "gate_sha": {
+     "json_sha256": "6aa692d53844384c7db1d46d9e826ff715c83f82efed5622b0274fbcb0ced239",
+     "bin_sha256": "5b98c5ddaf101e55b4799152159cd8d3158e931095a838870c351fd827e4c5a9"
+    }
    },
    "solve_region": "borneo"
   },
@@ -132070,7 +132133,7 @@
    "id": "mih",
    "name": "Minahasa",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -132109,28 +132172,38 @@
      "Minahasa Selatan",
      "Minahasa Tenggara",
      "Kota Tomohon"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:33",
+    "shipped": "2026-11-02T22:46:44",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 14.4,
-     "stations": 0.9,
-     "places": 1.3,
-     "routes": 12.9,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 1.0
+     "build": 18.9,
+     "stations": 1.5,
+     "places": 2.3,
+     "routes": 16.7,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T20:56:09",
+    "built_sha": {
+     "json_sha256": "e29099f184545b6843faf549d810d8a938cd5d463533214fb3692db4a83db9bd",
+     "bin_sha256": "62f2b8509bf20ce76c51cbc3819251847e042c62c21d0d5bc531b846fe4cb344"
+    },
+    "built_on": "b8c37d61c4c9118e",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
       "top_school_cell_pupils 5999.99951171875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:10",
-    "shipped": "2026-11-02T22:46:44"
+    "gate_sha": {
+     "json_sha256": "e29099f184545b6843faf549d810d8a938cd5d463533214fb3692db4a83db9bd",
+     "bin_sha256": "62f2b8509bf20ce76c51cbc3819251847e042c62c21d0d5bc531b846fe4cb344"
+    }
    },
    "solve_region": "east"
   },
@@ -133183,7 +133256,7 @@
    "id": "bne",
    "name": "Bangka Tengah",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -133222,27 +133295,38 @@
      "Bangka Selatan",
      "Belitung",
      "Belitung Timur"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:23:34",
+    "shipped": "2026-11-02T22:46:49",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 18.9,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 19.2,
+     "build": 150.7,
+     "stations": 3.1,
+     "places": 2.0,
+     "routes": 24.2,
      "merge": 1.1,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "everyday": 1.1
     },
-    "built": "2026-11-02T21:12:44",
+    "built_sha": {
+     "json_sha256": "aaaa8001b16b3fa19b3372d8985b72bbe7c152685887daf9d94d95a52c289cf5",
+     "bin_sha256": "2dbaed2f20ece1a43f4b914285ec094bbb189e989f050b335ec98fb838bff7b2"
+    },
+    "built_on": "07ec16a677531142",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
+      "pop_vs_plan 0.8244771591353917",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-02T21:30:19",
-    "shipped": "2026-11-02T22:46:49"
+    "gate_sha": {
+     "json_sha256": "aaaa8001b16b3fa19b3372d8985b72bbe7c152685887daf9d94d95a52c289cf5",
+     "bin_sha256": "2dbaed2f20ece1a43f4b914285ec094bbb189e989f050b335ec98fb838bff7b2"
+    }
    },
    "solve_region": "sumatra"
   },
@@ -134055,7 +134139,7 @@
    "id": "klk",
    "name": "Kolaka",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -134094,28 +134178,39 @@
      "Bombana",
      "Kolaka Utara",
      "Kolaka Timur"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:56",
+    "shipped": "2026-11-02T22:46:54",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 20.7,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 12.9,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 37.0,
+     "stations": 2.0,
+     "places": 3.2,
+     "routes": 17.7,
+     "merge": 1.2,
+     "everyday": 1.6
     },
-    "built": "2026-11-02T20:56:52",
+    "built_sha": {
+     "json_sha256": "88b5e20034401833df29814d80f80b74490903e4bdba6adc29901c19c4371201",
+     "bin_sha256": "24a904c1efc224cad485f34eaff940009264412a199bb412fb4a042e744e9ca3"
+    },
+    "built_on": "1cea59a582603d3c",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6044.5986328125",
+      "pop_vs_plan 0.8296287838584655",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:12",
-    "shipped": "2026-11-02T22:46:54"
+    "gate_sha": {
+     "json_sha256": "88b5e20034401833df29814d80f80b74490903e4bdba6adc29901c19c4371201",
+     "bin_sha256": "24a904c1efc224cad485f34eaff940009264412a199bb412fb4a042e744e9ca3"
+    }
    },
    "solve_region": "east"
   },
@@ -134813,7 +134908,7 @@
    "id": "kuk",
    "name": "Kutai Kartanegara",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -134846,27 +134941,37 @@
     "zone": "T-723",
     "unit_names": [
      "Kutai Kartanegara"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:23:09",
+    "shipped": "2026-11-02T22:46:57",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 28.5,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 43.0,
-     "merge": 1.1,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 42.8,
+     "stations": 8.8,
+     "places": 3.6,
+     "routes": 49.0,
+     "merge": 1.5,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T21:13:23",
+    "built_sha": {
+     "json_sha256": "2acdf714600cd2340e5da5aa5deb7119fd7a6ea5e5b16cff9985ac0561c57a19",
+     "bin_sha256": "7c33574039fda26b62e006b3700f689b12e3ed860441696a383bd27830f75ba4"
+    },
+    "built_on": "fa78cb8d1944c25f",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
       "drive_factor_median 2.117000016612675"
      ]
     },
-    "gated": "2026-11-02T21:30:19",
-    "shipped": "2026-11-02T22:46:57"
+    "gate_sha": {
+     "json_sha256": "2acdf714600cd2340e5da5aa5deb7119fd7a6ea5e5b16cff9985ac0561c57a19",
+     "bin_sha256": "7c33574039fda26b62e006b3700f689b12e3ed860441696a383bd27830f75ba4"
+    }
    },
    "solve_region": "borneo"
   },
@@ -134875,7 +134980,7 @@
    "id": "kub",
    "name": "Kubu Raya",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -134908,30 +135013,41 @@
     "zone": "T-723",
     "unit_names": [
      "Kubu Raya"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:22:28",
+    "shipped": "2026-11-02T22:46:58",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 13.1,
-     "stations": 0.9,
-     "places": 1.2,
-     "routes": 16.2,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.4
+     "build": 23.9,
+     "stations": 7.2,
+     "places": 2.3,
+     "routes": 23.5,
+     "merge": 1.5,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T21:13:09",
+    "built_sha": {
+     "json_sha256": "0d32f360db0a37bbb37cf5aa4e7b74d7c427d57cd1b61996dd04816fe93331b6",
+     "bin_sha256": "0c52a61bf8039c0907d95d8a7b4835e9e14c92eff93995684cf7c25cdc5a3519"
+    },
+    "built_on": "4392207fe69d1e46",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6099.755859375",
-      "drive_factor_median 2.2535347872132085",
+      "pop_vs_plan 0.8476916886993368",
+      "top_school_cell_pupils 6082.7373046875",
+      "drive_factor_median 2.398875293967098",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:20",
-    "shipped": "2026-11-02T22:46:58"
+    "gate_sha": {
+     "json_sha256": "0d32f360db0a37bbb37cf5aa4e7b74d7c427d57cd1b61996dd04816fe93331b6",
+     "bin_sha256": "0c52a61bf8039c0907d95d8a7b4835e9e14c92eff93995684cf7c25cdc5a3519"
+    }
    },
    "solve_region": "borneo"
   },
@@ -135236,7 +135352,7 @@
    "id": "hlm",
    "name": "Halmahera Selatan",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -135275,27 +135391,37 @@
      "Kota Ternate",
      "Kota Tidore Kepulauan",
      "Halmahera Tengah"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-213234",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:40:30",
+    "shipped": "2026-11-02T22:46:59",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 68.0,
-     "stations": 1.4,
-     "places": 1.9,
-     "routes": 12.6,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.7
+     "build": 89.4,
+     "stations": 6.1,
+     "places": 3.1,
+     "routes": 14.0,
+     "merge": 1.1,
+     "everyday": 1.3
     },
-    "built": "2026-11-02T21:55:15",
+    "built_sha": {
+     "json_sha256": "8655d154b098f3eda60213d19a22a31a168576960daabc3919372ea384a81b2b",
+     "bin_sha256": "3e4b25b467f7d9decba8588fd0c28892d200a4f51c5c2ec9e0048a9ed023b86f"
+    },
+    "built_on": "b935c4b6cdf1b679",
+    "gated": "2026-12-15T08:43:01",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-02T21:59:49",
-    "shipped": "2026-11-02T22:46:59"
+    "gate_sha": {
+     "json_sha256": "8655d154b098f3eda60213d19a22a31a168576960daabc3919372ea384a81b2b",
+     "bin_sha256": "3e4b25b467f7d9decba8588fd0c28892d200a4f51c5c2ec9e0048a9ed023b86f"
+    }
    },
    "solve_region": "east"
   },
@@ -135443,7 +135569,7 @@
    "id": "gon",
    "name": "Gorontalo",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -135482,27 +135608,38 @@
      "Boalemo",
      "Pohuwato",
      "Gorontalo Utara"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:48",
+    "shipped": "2026-11-02T22:47:00",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 13.5,
-     "stations": 1.1,
-     "places": 1.4,
-     "routes": 12.7,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 27.1,
+     "stations": 3.0,
+     "places": 3.3,
+     "routes": 17.2,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T20:56:58",
+    "built_sha": {
+     "json_sha256": "496dd94052e319c7b09bdb3ccd78aa91fb0ef132c084b75b1b169ae8ca147f2b",
+     "bin_sha256": "ae4a4c09672851ed2c15d3cc5a20864ae379c565e670d49dfe7db3c7c71185ed"
+    },
+    "built_on": "08fee46cc9676211",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6033.6298828125"
+      "pop_vs_plan 1.2072156876333113",
+      "top_school_cell_pupils 6071.044921875"
      ]
     },
-    "gated": "2026-11-02T21:30:13",
-    "shipped": "2026-11-02T22:47:00"
+    "gate_sha": {
+     "json_sha256": "496dd94052e319c7b09bdb3ccd78aa91fb0ef132c084b75b1b169ae8ca147f2b",
+     "bin_sha256": "ae4a4c09672851ed2c15d3cc5a20864ae379c565e670d49dfe7db3c7c71185ed"
+    }
    },
    "solve_region": "east"
   },
@@ -136712,7 +136849,7 @@
    "id": "ktg",
    "name": "Kota Gorontalo",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -136747,28 +136884,39 @@
     "unit_names": [
      "Kota Gorontalo",
      "Bone Bolango"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:24",
+    "shipped": "2026-11-02T22:47:06",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 5.6,
-     "stations": 1.0,
-     "places": 1.3,
-     "routes": 4.4,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 1.1
+     "build": 13.6,
+     "stations": 1.4,
+     "places": 2.1,
+     "routes": 7.5,
+     "merge": 1.0,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T20:57:04",
+    "built_sha": {
+     "json_sha256": "bc9587483af6340002a83284ddf9d1fd0b679dfe6e5de99581d734a361a9038c",
+     "bin_sha256": "0989ae7659f79fb754713b53a30ce6e230821d9563392ffba2fbfdedaf9083c0"
+    },
+    "built_on": "0132bafe3fded13b",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.17483280116432018",
-      "fleet_range 1"
+      "pop_vs_plan 0.6097428135630372",
+      "pop_vs_ghsl_other 0.6310718655603562",
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:30:13",
-    "shipped": "2026-11-02T22:47:06"
+    "gate_sha": {
+     "json_sha256": "bc9587483af6340002a83284ddf9d1fd0b679dfe6e5de99581d734a361a9038c",
+     "bin_sha256": "0989ae7659f79fb754713b53a30ce6e230821d9563392ffba2fbfdedaf9083c0"
+    }
    },
    "solve_region": "east",
    "gate_relax": {
@@ -136845,7 +136993,7 @@
    "id": "kuu",
    "name": "Kutai Timur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -136880,30 +137028,39 @@
     "unit_names": [
      "Kutai Timur",
      "Kota Bontang"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:22:58",
+    "shipped": "2026-11-02T22:47:07",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 18.2,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 18.5,
-     "merge": 1.2,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 50.7,
+     "stations": 10.4,
+     "places": 2.5,
+     "routes": 22.8,
+     "merge": 1.3,
+     "everyday": 1.2
     },
-    "built": "2026-11-02T21:13:29",
+    "built_sha": {
+     "json_sha256": "231692a8a56b7d6951227b40031ac1c3bd40fb43836e94fcb1a4b6a4f41cebe5",
+     "bin_sha256": "b32d7e68e2bc80a7cf71bd5ad90d4272749ace195a3bf163bd8115c1543a5986"
+    },
+    "built_on": "e3f86a525da4c65d",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11616402911027561",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 546.4",
+      "road_snap_median_m 536.4",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:20",
-    "shipped": "2026-11-02T22:47:07"
+    "gate_sha": {
+     "json_sha256": "231692a8a56b7d6951227b40031ac1c3bd40fb43836e94fcb1a4b6a4f41cebe5",
+     "bin_sha256": "b32d7e68e2bc80a7cf71bd5ad90d4272749ace195a3bf163bd8115c1543a5986"
+    }
    },
    "solve_region": "borneo"
   },
@@ -136912,7 +137069,7 @@
    "id": "kep",
    "name": "Ketapang",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -136947,30 +137104,40 @@
     "unit_names": [
      "Ketapang",
      "Kayong Utara"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:23:43",
+    "shipped": "2026-11-02T22:47:07",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 26.5,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 14.8,
-     "merge": 1.0,
-     "nocar": 1.1,
-     "everyday": 0.8
+     "build": 39.7,
+     "stations": 8.2,
+     "places": 3.3,
+     "routes": 18.6,
+     "merge": 1.3,
+     "everyday": 1.1
     },
-    "built": "2026-11-02T21:13:37",
+    "built_sha": {
+     "json_sha256": "36ac627ea25dba55ea853ea7bb8d0bf1302fd93af639e7fa7829bebe64b847d1",
+     "bin_sha256": "71978d4314013e5f16e0736c55db65f2ec2a54c6fc4e4efc93f67586914777d3"
+    },
+    "built_on": "7a5a5213816e9475",
+    "gated": "2026-12-15T08:26:09",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.13014820839806307",
-      "top_school_cell_pupils 6067.53173828125",
+      "pop_vs_plan 1.200876901744416",
+      "top_school_cell_pupils 6131.326171875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:20",
-    "shipped": "2026-11-02T22:47:07"
+    "gate_sha": {
+     "json_sha256": "36ac627ea25dba55ea853ea7bb8d0bf1302fd93af639e7fa7829bebe64b847d1",
+     "bin_sha256": "71978d4314013e5f16e0736c55db65f2ec2a54c6fc4e4efc93f67586914777d3"
+    }
    },
    "solve_region": "borneo"
   },
@@ -137331,7 +137498,7 @@
    "id": "kto",
    "name": "Kota Ambon",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -137364,30 +137531,41 @@
     "zone": "T-723",
     "unit_names": [
      "Kota Ambon"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:38:56",
+    "shipped": "2026-11-02T22:47:09",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 5.5,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 2.8,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.1
+     "build": 12.9,
+     "stations": 1.2,
+     "places": 1.8,
+     "routes": 4.5,
+     "merge": 1.0,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T21:25:51",
+    "built_sha": {
+     "json_sha256": "b0ea75d68b80c0a996d0d6a05d5c2eb8bc4441ef5667501b4a4ba0d56a47fa7e",
+     "bin_sha256": "2f5a3ccc39637db54df88f48150960611ab3585694f21b770438f90ab13d254e"
+    },
+    "built_on": "13ebd243a50e81cd",
+    "gated": "2026-12-15T08:43:01",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.2618361266385741",
+      "pop_vs_plan 0.6306967287853492",
+      "pop_vs_ghsl_other 0.6403737433202711",
+      "top_zone_jobs_share 0.2674357910071386",
       "top_school_cell_pupils 6000.0",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-11-02T21:29:04",
-    "gated": "2026-11-02T21:59:49",
-    "shipped": "2026-11-02T22:47:09"
+    "gate_sha": {
+     "json_sha256": "b0ea75d68b80c0a996d0d6a05d5c2eb8bc4441ef5667501b4a4ba0d56a47fa7e",
+     "bin_sha256": "2f5a3ccc39637db54df88f48150960611ab3585694f21b770438f90ab13d254e"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
@@ -138088,7 +138266,7 @@
    "id": "hla",
    "name": "Halmahera Utara",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -138125,30 +138303,40 @@
      "Halmahera Utara",
      "Halmahera Barat",
      "Halmahera Timur"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:39:37",
+    "shipped": "2026-11-02T22:47:13",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 22.8,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 7.7,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 42.5,
+     "stations": 1.9,
+     "places": 2.3,
+     "routes": 12.3,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T21:26:14",
+    "built_sha": {
+     "json_sha256": "2950e498962b168ad9232edabcdf3b302b424e24b29be8019586af045306c80c",
+     "bin_sha256": "df4b69d379d8801f95f450faeaf101bfffb3007f4fa81e9e489dd0af83415bdf"
+    },
+    "built_on": "c5414a0d4fa2de77",
+    "gated": "2026-12-15T08:43:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.13605744712921283",
+      "pop_vs_plan 0.8380521673175502",
       "top_school_cell_pupils 6000.00048828125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T21:30:23",
-    "shipped": "2026-11-02T22:47:13"
+    "gate_sha": {
+     "json_sha256": "2950e498962b168ad9232edabcdf3b302b424e24b29be8019586af045306c80c",
+     "bin_sha256": "df4b69d379d8801f95f450faeaf101bfffb3007f4fa81e9e489dd0af83415bdf"
+    }
    },
    "solve_region": "east"
   },
@@ -138938,7 +139126,7 @@
    "id": "keu",
    "name": "Kepulauan Sula",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -138973,32 +139161,42 @@
     "unit_names": [
      "Kepulauan Sula",
      "Pulau Taliabu"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:39:10",
+    "shipped": "2026-11-02T22:47:17",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 11.7,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 5.2,
-     "merge": 0.6,
-     "nocar": 1.2,
-     "everyday": 1.1
+     "build": 21.8,
+     "stations": 1.6,
+     "places": 2.2,
+     "routes": 8.5,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-02T21:26:00",
+    "built_sha": {
+     "json_sha256": "0a736ee6671a20d984d03ba52a1b4173d773037512bd6e0eaf40a702b479f00e",
+     "bin_sha256": "88b11b6b238257cdf631358410dd3194c144502ca9de28b0324a6570b9a2e204"
+    },
+    "built_on": "c7f854f4a55e65f5",
+    "gated": "2026-12-15T08:43:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.23230445292988286",
+      "pop_vs_plan 0.8112217454337817",
       "top_school_cell_pupils 6000.0",
-      "road_snap_median_m 504.4",
-      "fleet_range 4"
+      "drive_factor_median 2.1503379159523",
+      "road_snap_median_m 581.5",
+      "fleet_range 3"
      ]
     },
-    "parked": "2026-11-02T21:29:05",
-    "gated": "2026-11-02T21:59:50",
-    "shipped": "2026-11-02T22:47:17"
+    "gate_sha": {
+     "json_sha256": "0a736ee6671a20d984d03ba52a1b4173d773037512bd6e0eaf40a702b479f00e",
+     "bin_sha256": "88b11b6b238257cdf631358410dd3194c144502ca9de28b0324a6570b9a2e204"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
@@ -139281,7 +139479,7 @@
    "id": "mle",
    "name": "Maluku Tenggara",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "IDN"
@@ -139316,30 +139514,40 @@
     "unit_names": [
      "Maluku Tenggara",
      "Kota Tual"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:39:30",
+    "shipped": "2026-11-02T22:47:18",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 11.2,
-     "stations": 0.9,
-     "places": 1.2,
-     "routes": 3.7,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 1.0
+     "build": 19.5,
+     "stations": 1.3,
+     "places": 2.0,
+     "routes": 7.2,
+     "merge": 1.1,
+     "everyday": 1.6
     },
-    "built": "2026-11-02T21:26:30",
+    "built_sha": {
+     "json_sha256": "ee0993f657e2b71c1d62bc7bade42563f83ccea3cebaac0f53782b7e370721cd",
+     "bin_sha256": "172290f716c36ece8dfddbfdfa63e81438cafec6b7514228e069a9e683abb00f"
+    },
+    "built_on": "9e6694e4ad7257c5",
+    "reason": "gate: pop_vs_plan 1.5229041122428923",
     "gate": {
+     "fail": [
+      "pop_vs_plan 1.5229041122428923"
+     ],
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.22205117013250109",
+      "pop_vs_ghsl_other 1.596814716087518",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-02T21:29:06",
-    "gated": "2026-11-02T21:59:50",
-    "shipped": "2026-11-02T22:47:18"
+    "parked": "2026-12-15T08:43:15",
+    "ran_on": "cc323c6bf85ed7c7"
    },
    "gate_relax": {
     "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
@@ -139414,7 +139622,7 @@
    "id": "kee",
    "name": "Kepulauan Sangihe",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "IDN"
@@ -139449,28 +139657,42 @@
     "unit_names": [
      "Kepulauan Sangihe",
      "Siau Tagulandang Biaro"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:37:37",
+    "shipped": "2026-11-02T22:47:19",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 14.7,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 4.7,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 1.0
+     "build": 25.8,
+     "stations": 1.2,
+     "places": 2.2,
+     "routes": 8.4,
+     "merge": 1.3,
+     "everyday": 2.5
     },
-    "built": "2026-11-02T20:57:53",
+    "built_sha": {
+     "json_sha256": "ad43573cbfaa2a82a2f7d25fa58868a1806fec3acc7d65a246c7db0896f0fb4e",
+     "bin_sha256": "6eae5b9655d61d6e8d764cc424dd696116f7086cd45488a76f793e6cdb0d5ca7"
+    },
+    "built_on": "f230c2f27b246d52",
+    "reason": "gate: pop_vs_plan 1.5691156163447668; top_cell_jobs_vs_size 616.3824271406369 6,443 jobs, 5.90%, at [125.5589, 3.6475]",
     "gate": {
+     "fail": [
+      "pop_vs_plan 1.5691156163447668",
+      "top_cell_jobs_vs_size 616.3824271406369 6,443 jobs, 5.90%, at [125.5589, 3.6475]"
+     ],
      "warn": [
+      "pop_vs_ghsl_other 1.6548754572919357",
+      "top_school_cell_pupils 6000.0",
       "drive_factor_median 2.0200555277086965",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:30:15",
-    "shipped": "2026-11-02T22:47:19"
+    "parked": "2026-12-15T08:40:16",
+    "ran_on": "3d52747252315dad"
    },
    "solve_region": "east"
   },
@@ -139479,7 +139701,7 @@
    "id": "kex",
    "name": "Kepulauan Talaud",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -139512,31 +139734,40 @@
     "zone": "T-723",
     "unit_names": [
      "Kepulauan Talaud"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:36:55",
+    "shipped": "2026-11-02T22:47:19",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 7.9,
-     "stations": 0.9,
-     "places": 1.2,
-     "routes": 3.5,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 15.8,
+     "stations": 1.2,
+     "places": 1.9,
+     "routes": 6.9,
+     "merge": 0.9,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T20:58:00",
+    "built_sha": {
+     "json_sha256": "0ac8f73ab37f5fe83a4d1265a6b77815cafb44eea5e544a2b406f49bafd7573e",
+     "bin_sha256": "f2a817c7e7adc0f9618164322714b4356a7a60186fe668f4fc33971f05cfde9f"
+    },
+    "built_on": "b722fa34ca5e9b09",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_cell_jobs_vs_size 611.6872145370471",
-      "top_zone_jobs_share 0.12574311208065753",
+      "pop_vs_plan 0.8008075941124049",
+      "top_cell_jobs_vs_size 628.6594976093315",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-02T21:01:45",
-    "gated": "2026-11-02T21:59:53",
-    "shipped": "2026-11-02T22:47:19"
+    "gate_sha": {
+     "json_sha256": "0ac8f73ab37f5fe83a4d1265a6b77815cafb44eea5e544a2b406f49bafd7573e",
+     "bin_sha256": "f2a817c7e7adc0f9618164322714b4356a7a60186fe668f4fc33971f05cfde9f"
+    }
    },
    "gate_relax": {
     "top_cell_jobs_vs_size": "a zone of 0.1-0.2M with one small town, whose centre cell holds 5-9% of the jobs (T-1738)"
@@ -139692,7 +139923,7 @@
    "id": "wak",
    "name": "Wakatobi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -139725,30 +139956,40 @@
     "zone": "T-723",
     "unit_names": [
      "Wakatobi"
-    ]
+    ],
+    "rebuilt_for": "T-2106"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261215-081050",
+    "built": "2026-12-15T08:37:03",
+    "shipped": "2026-11-02T22:47:20",
+    "claim": "20261215-081050",
     "steps": {
-     "build": 6.9,
-     "stations": 0.9,
-     "places": 1.2,
-     "routes": 3.0,
+     "build": 15.8,
+     "stations": 1.2,
+     "places": 2.6,
+     "routes": 5.6,
      "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "everyday": 1.2
     },
-    "built": "2026-11-02T20:58:00",
+    "built_sha": {
+     "json_sha256": "6e07dc9b01b0cec0a5741e52eb1b5b9c7f1ca233561db3b674aa349f326bb47e",
+     "bin_sha256": "c2a9342ff5c4a50bc85aa92e90da7cbb61b7dbbdc31511985a4ec90f3b074604"
+    },
+    "built_on": "5a047180dbd6bacf",
+    "gated": "2026-12-15T08:39:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.12172097027282178",
-      "top_school_cell_pupils 6000.0",
+      "pop_vs_plan 1.314034801250718",
+      "top_school_cell_pupils 6025.8447265625",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-02T21:30:15",
-    "shipped": "2026-11-02T22:47:20"
+    "gate_sha": {
+     "json_sha256": "6e07dc9b01b0cec0a5741e52eb1b5b9c7f1ca233561db3b674aa349f326bb47e",
+     "bin_sha256": "c2a9342ff5c4a50bc85aa92e90da7cbb61b7dbbdc31511985a4ec90f3b074604"
+    }
    },
    "solve_region": "east"
   },
