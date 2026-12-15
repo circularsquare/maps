@@ -749,19 +749,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6577 [P2] {L:track-simplify} {goal:T1} A station changes its curve only when you edit it (taking, 2026-12-15, agent tb6577)
-  - Context: After the hotfix, placing, changing or deleting a station, or Construct, still re-fits nearby stations' curves, and each re-fit can set off another. Tracks the player never touched move. Her 12-14: a station never tidies up afterwards. On close stations she was fine either way, so the one shortened neighbour curve stays.
-  - Goal: Editing a station moves only its own tracks and what joins them, plus, once, the closing curve of a station right beside it.
-  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task B. T-6519 (r-e291f55b) asks that the moved-rail check's own_station_edit be shared with the planner here, one copy of which tracks a station edit owns
-- T-6578 [P2] {L:track-simplify} {goal:T1} {after:T-6577,T-6634} Platform changes keep the gaps you left
+- T-6578 [P2] {L:track-simplify} {goal:T1} {after:T-6634} Platform changes keep the gaps you left
   - Context: After the hotfix, deleting a track at a station leaves a gap, but the next time you lengthen the station or change a platform, its whole curve is worked out from scratch and the station closes up. Her 12-14: the gap stays for good.
   - Goal: Lengthening a station or adding, removing or converting a platform moves tracks only as far as that platform needs, and the price matches the quote.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task C. Simpler, per claude-reviews/t6554-code.md "Simplicity": a delete could skip its own station edit and PendingTrackDrop go
-- T-6579 [P2] {L:track-simplify} {goal:T4} {after:T-6577} Passing tracks part from the line with one shape
+- T-6579 [P2] {L:track-simplify} {goal:T4} Passing tracks part from the line with one shape
   - Context: Add passing tracks still bends them to fit around a junction near the station. Her 12-14: they no longer bend, and where a real branch or crossover leaves no room the button may be refused; players can lay their own. Replaces T-6570.
   - Goal: Passing tracks part from the line with the same shape at every station, across plain joints. The line never moves, and a branch or crossover in the way refuses.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task D. Check at landing that these are gone too: the line's own track squeezed to about 33 km/h beside platforms on both sides with a joint within 30-37 m (claude-reviews/t6570-code.md finding 5, t6570-code2.md finding 4); two bends under the least radius on a 30 m piece a platform runs onto (t6571-code.md finding 4)
-- T-6580 [P2] {L:track-simplify} {goal:T1,T2} {after:T-6577} A single joined onto one track keeps its shape
+- T-6580 [P2] {L:track-simplify} {goal:T1,T2} A single joined onto one track keeps its shape
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
@@ -796,7 +792,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
   - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
   - Other: Plan: notes/T-6576-plan.md, landing 2
-- T-6634 [P2] {L:track-simplify} {after:T-6577} {goal:T1} Game and rail check agree on a station edit's tracks
+- T-6634 [P2] {L:track-simplify} {goal:T1} Game and rail check agree on a station edit's tracks
   - Context: Landing 2 of notes/T-6577-plan.md (Astra, about 50 min): own_station_edit, StationEdit and split_parts move to net/spread.rs, one copy shared by the game and the I3 check; track_only_diff, the join-carry test and PendingTrackDrop go. Covers T-6578's PendingTrackDrop note.
   - Goal: One function decides which tracks a station edit owns, read by both the game and the moved-rail check
   - Other: Plan: notes/T-6577-plan.md, landing 2
