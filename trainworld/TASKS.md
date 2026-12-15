@@ -996,7 +996,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-14: a test build of sim/ took 10 to 15 minutes while rustc used about one core of the three claimed; the tests run in minutes. Every fix, rerun and landing waits for one. Measure where the time goes first, then the smallest fix, for example the 72,000 lines of tests in their own crate.
   - Goal: A one-function edit's test build takes at most half of master's time in the same run, with the same tests passing.
   - Other: T-5738, T-5463; sim/Cargo.toml profile.agent
-- T-6572 [P2] {L:checks} No test fails because the computer is busy
+- T-6572 [P2] {L:checks} No test fails because the computer is busy (taking, 2026-12-14, agent t6572)
   - Context: A timetable test allows 5 s of real time and took 6.8 s on a full machine, which refused T-6512's landing on 12-14 after 31 minutes of tests. It should count steps of work, as should any other test with a fixed time limit. About 20 min, Neon.
   - Goal: A landing's tests give the same answer on a full machine as on a quiet one
   - Other: test a_rare_local_behind_a_frequent_express_settles
@@ -1013,6 +1013,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run
   - Context: Her 12-14 21:00: 'please set up a way to message astra mid session. we need to haev astra set up fully.' Today an Astra (codex_agent.py) worker can only be stopped and started again with a note, which counts as a new run. Neon workers already have gemini_agent.py say and question.py (T-6014). Estimate about 60-90 min.
   - Goal: codex_agent.py say delivers a message to a running Astra worker, and an Astra worker can ask a question and wait for the answer the same way a Neon worker does.
+- T-6587 [P2] {L:checks} {after:T-6586} Astra's report counts its refused commands
+  - Context: Her 12-14 21:20 yes to T-6586's follow-ups ('yes those sound fine'). Neon and Claude reports count refused calls so missing permissions show; Astra's footer does not. About 30 min, Astra.
+  - Goal: An Astra worker's report footer names how many commands were refused and which
+- T-6588 [P2] {L:checks} {after:T-6586} Astra's first runs say which permissions they lacked
+  - Context: Her 12-14 21:20 yes to T-6586's follow-ups. Neon's first runs were asked which permissions they lacked, and the answers filled its allowlist; Astra's never were. About 30 min, Astra.
+  - Goal: Each Astra report says which commands it needed and was refused, and the orchestrator reviews them for the allowlist
+- T-6589 [P2] {L:checks} {after:T-6586} Claude workers take messages and ask questions mid-run
+  - Context: Her 12-14 21:20 yes to T-6586's follow-ups. claude_agent.py workers get only a time warning mid-run; T-6586 gives Astra and Neon say and question through one shared module. About 40 min.
+  - Goal: claude_agent.py say reaches a running Claude worker, and it can ask a question and wait for the answer, through T-6586's shared module
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
