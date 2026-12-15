@@ -40,9 +40,9 @@ class WorkerMessages(unittest.TestCase):
         self.assertEqual(parts, ["5 refused (" + "x" * 60 + "; b; c; d)", "1 message not delivered",
                                  "1 question (1 answered)"])
 
-    def say(self):
+    def say(self, label="Astra"):
         with mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(io.StringIO()):
-            return wm.say_cmd(self.args, self.root, "Astra")
+            return wm.say_cmd(self.args, self.root, label)
 
     def hook(self, env=None):
         with mock.patch.dict(os.environ, env or {}, clear=True), mock.patch.object(sys, "stdin", io.StringIO("{}")), \
@@ -85,6 +85,7 @@ class WorkerMessages(unittest.TestCase):
         del self.state["hook"]
         wm.save_json(self.path, self.state)
         self.assertEqual(self.say(), 1)
+        self.assertEqual(self.say("Claude"), 1)
         self.assertFalse((self.run_dir / wm.MESSAGES).exists())
 
     def test_warning_only_once_before_deadline(self):

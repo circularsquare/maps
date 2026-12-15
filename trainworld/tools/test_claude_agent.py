@@ -22,6 +22,7 @@ import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
 import run_history  # noqa: E402
 import testroot  # noqa: E402
+import worker_messages as wm  # noqa: E402
 
 
 class ClaudeAgentLockdownTests(unittest.TestCase):
@@ -167,6 +168,15 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         self.assertTrue(any("trainworld/tools/ops/tree_guard.py" in c for c in cmds))
         self.assertFalse(any("orchestrator.py" in c or "reports.py" in c for c in cmds))
 
+    def test_post_tool_hook_names_the_run(self):
+        run = claude_agent.runs_dir() / "demo run"
+        hooks = claude_agent.worker_settings("demo", run)["hooks"]
+        entry, = hooks["PostToolUse"]
+        self.assertEqual(entry["matcher"], ".*")
+        hook, = entry["hooks"]
+        self.assertEqual(hook["timeout"], 10)
+        self.assertIn(f'worker_messages.py hook "{run.as_posix()}"', hook["command"])
+
     def test_dry_run_outputs_isolated_cmd_and_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
             brief = Path(tmp) / "brief.md"
@@ -203,6 +213,9 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
 class ResumeTests(unittest.TestCase):
     def setUp(self):
         self.root = testroot.make(self)
+        rounds = mock.patch.object(wm, "ASK_ROUNDS", 0)
+        rounds.start()
+        self.addCleanup(rounds.stop)
         maps = self.root.parent
         (maps / ".tw-trees" / "fix-a" / ".git").mkdir(parents=True)
         self.dir = claude_agent.runs_dir() / "fix-a-1"
@@ -287,6 +300,100 @@ class ResumeTests(unittest.TestCase):
         # the board row a resume puts up is newer than the record's start
         row = {"name": "fix-a", "started": datetime.fromtimestamp(run_history.latest_start(again)).astimezone().isoformat()}
         self.assertEqual(run_history.run_folder(str(self.root), row), self.dir.name)
+
+    def run_worker(self, execute):
+        a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
+                               account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(self.dir),
+                               resume=True, note="Continue", pool="main")
+        self.save(self.state)
+        with (
+            mock.patch.object(claude_agent.win_pin, "pin_self"),
+            mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"),
+            mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}),
+            mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)),
+            mock.patch.object(claude_agent.run_history, "tree_snapshot", return_value={}),
+            mock.patch.object(claude_agent.run_history, "changed_since", return_value=[]),
+            mock.patch.object(claude_agent, "run_until", side_effect=execute),
+            mock.patch.object(gemini_agent, "report_held", return_value=None),
+            mock.patch.object(gemini_agent, "close_game"),
+            mock.patch.object(gemini_agent, "release_cores"),
+            mock.patch.object(gemini_agent, "sh", return_value=(0, "")),
+        ):
+            self.assertEqual(claude_agent.run(a), 0)
+        return (self.dir / "report.md").read_text(encoding="utf-8")
+
+    def test_answer_and_late_message_reach_the_session_once(self):
+        import inbox
+        prompts = []
+        for name in ("question.json", "reply.json", "claude-perm.json"):
+            wm.save_json(self.dir / name, {"n": 1})
+
+        def say(text):
+            with mock.patch.object(sys, "argv", ["claude_agent.py", "say", "fix-a", text]), \
+                    mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(mock.Mock()):
+                self.assertEqual(claude_agent.main(), 0)
+
+        def execute(cmd, prompt, tree, env, run, until, tick):
+            prompts.append(prompt)
+            self.assertEqual(cmd[cmd.index("--resume") + 1], "sid-1")
+            if len(prompts) == 1:
+                self.assertTrue(wm.load_json(run / "state.json", {})["hook"])
+                self.assertEqual(env["TW_WORKER_QUESTION"], str(run / "question.json"))
+                self.assertEqual(env["TW_WORKER_DELIVERED"], str(run / "delivered.json"))
+                self.assertEqual(env["BASH_MAX_TIMEOUT_MS"], "1080000")
+                self.assertIn("1080000", prompt)
+                self.assertIn(wm.QUESTION_LINE, prompt)
+                for name in ("question.json", "reply.json", "claude-perm.json"):
+                    self.assertFalse((run / name).exists())
+                wm.save_json(run / "question.json", {"n": 1, "text": "Which fruit?"})
+                with mock.patch.object(inbox, "send", return_value="main") as send:
+                    tick()
+                    self.assertIn("claude_agent.py say fix-a", send.call_args.args[0])
+                    say("PEAR")
+                    tick()
+                self.assertIn("PEAR", wm.load_json(run / "reply.json", {})["text"])
+                say("PLUM")
+            self.assertLessEqual(len(prompts), 2)
+            denial = {"tool_name": "Bash", "tool_input": {"command": f"test{len(prompts)}"}}
+            wm.save_json(run / "claude.json", {"result": "Complete.\nFate: done", "permission_denials": [denial]})
+            (run / "claude-stderr.txt").touch()
+            return 0, False
+
+        report = self.run_worker(execute)
+        self.assertEqual(len(prompts), 2)
+        self.assertEqual(prompts[1].count("PLUM"), 1)
+        self.assertNotIn("PEAR", prompts[1])
+        self.assertEqual(wm.delivered(self.dir, {}), 2)
+        self.assertIn("2 refused (Bash: test1; Bash: test2)", report)
+        self.assertIn("1 question (1 answered)", report)
+
+    def test_only_claude_takes_a_permissions_round(self):
+        path = self.root / "notes" / "agent-rounds.json"
+        wm.save_json(path, {"gemini": {"asked": 1}})
+        calls = []
+
+        def execute(cmd, prompt, tree, env, run, until, out_name="claude.json", **kwargs):
+            calls.append(out_name)
+            if out_name == "claude.json":
+                (run / "claude-stderr.txt").touch()
+                wm.save_json(run / out_name, {"result": "Complete.", "permission_denials": [
+                    {"tool_name": "Write", "tool_input": {"file_path": "notes.md"}}]})
+            else:
+                self.assertEqual(cmd[cmd.index("--resume") + 1], "sid-1")
+                self.assertIn("Write: notes.md", prompt)
+                wm.save_json(run / out_name, {"result": "Missing write access.\nEND OF ANSWER"})
+            return 0, False
+
+        with mock.patch.object(wm, "ASK_ROUNDS", 1):
+            first = self.run_worker(execute)
+            later = self.run_worker(execute)
+        self.assertEqual(calls, ["claude.json", "claude-perm.json", "claude.json"])
+        self.assertIn("Permissions\nMissing write access.", first)
+        self.assertNotIn("END OF ANSWER", first)
+        self.assertNotIn("Permissions", later)
+        rounds = wm.load_json(path, {})
+        self.assertEqual(rounds["gemini"], {"asked": 1})
+        self.assertEqual(rounds["claude"]["asked"], 1)
 
     def test_second_hold_ends_claude_run_with_report_and_reason(self):
         run_dir = claude_agent.runs_dir() / "fix-a-held"

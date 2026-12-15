@@ -5,7 +5,7 @@ Use when a plan gap or a choice the brief leaves open matters and you would othe
     venv/Scripts/python.exe trainworld/tools/question.py '<what is unclear, the options, which you would pick and why>'
 
 Use single quotes with no single quote inside. The runner forwards the question to the orchestrator's inbox and turns
-the orchestrator's next `gemini_agent.py say` or `codex_agent.py say` into the reply printed here.
+the orchestrator's next `gemini_agent.py say`, `codex_agent.py say` or `claude_agent.py say` into the reply printed here.
 """
 import json
 import os
@@ -44,7 +44,7 @@ def main(argv=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     q_env = os.environ.get(twpaths.WORKER_QUESTION, "").strip()
     if not q_env:
-        print("question.py works only inside a Neon or Astra worker run; stop and report your question instead")
+        print("question.py works only inside a Neon, Astra or Claude worker run; stop and report your question instead")
         return 2
     args = sys.argv[1:] if argv is None else argv
     text = " ".join(args).strip()

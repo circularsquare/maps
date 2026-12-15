@@ -68,7 +68,8 @@ have been going faster), and tell her which.
 ## While it runs
 
 - **Telling a running worker something** takes SendMessage for a builder, `gemini_agent.py say <name> "<text>"` for Neon,
-  or `codex_agent.py say <name> "<text>"` for Astra. The worker gets the message when its current tool call ends.
+  `codex_agent.py say <name> "<text>"` for Astra, or `claude_agent.py say <name> "<text>"` for Claude.
+  The worker gets the message when its current tool call ends or when it finishes its turn.
   If the worker is waiting on `question.py`, the message answers it. Once the run ends, use `resume <name> --note "..."`.
 - **A resume note that ends in a full test run** repeats the general rule (trainworld/CLAUDE.md "A failing test"): ask before an
   expected result, a loosened check or a rule changes; everything else the worker fixes and carries on. A note that names only one
@@ -79,7 +80,7 @@ have been going faster), and tell her which.
   change makes wrong), land the test fix as its own task before the change (T-6551, 12-14: 11 failures from raw fixtures, T-6583).
 - **Many failures go to a builder that can run tests**: a diagnosis of more than about 5 unexpected failures is a builder's (it runs the
   suite and sorts them all in one pass), not a read-only helper's, which explains one batch at a time.
-- **A Neon worker's question** reaches you at once as `[question, automatic]`; your next `say` to it is its answer. It waits up to 15
+- **A worker's question** reaches you at once as `[question, automatic]`. Your next `say` to it is its answer. It waits up to 15
   minutes, then reports with the question: answer quickly.
 - **Stopped on a refused command**: clear the block (the permission below, or run the step and leave its output where the worker can read
   it), then SendMessage the builder what changed, or `resume <name> [--note "what changed"]` a `claude_agent.py` or `gemini_agent.py`

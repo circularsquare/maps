@@ -531,7 +531,7 @@ class QuestionTests(unittest.TestCase):
                            env=env, capture_output=True, text=True, encoding="utf-8", timeout=10,
                            **gemini_agent.hidden())
         self.assertEqual(r.returncode, 2)
-        self.assertIn("only inside a Neon or Astra worker run", r.stdout)
+        self.assertIn("only inside a Neon, Astra or Claude worker run", r.stdout)
 
         env2 = dict(env, **{twpaths.WORKER_QUESTION: str(self.run_dir / question.QUESTION)})
         r2 = subprocess.run([sys.executable, str(TOOLS / "question.py"), "too short"],

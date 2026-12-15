@@ -1,4 +1,4 @@
-"""Messages and questions shared by unattended workers and the Astra PostToolUse hook."""
+"""Messages and questions shared by unattended workers and their PostToolUse hooks."""
 import json
 import os
 import sys
@@ -299,8 +299,8 @@ def say_cmd(a, runs_dir, label):
         st = "dead?" if r.get("status") == "running" else (r.get("status") or "unknown")
         print('%s is not running (%s, run folder %s): use resume %s --note "..."' % (a.name, st, r["dir"], a.name))
         return 1
-    if label == "Astra" and not r.get("hook"):
-        print("%s started before say reached Astra: it gets messages at its next resume" % a.name)
+    if label != "Gemini" and not r.get("hook"):
+        print("%s started before say reached %s: it gets messages at its next resume" % (a.name, label))
         return 1
     run_dir = Path(r["dir"])
     line = json.dumps({"at": now(), "text": a.text}, ensure_ascii=False) + "\n"

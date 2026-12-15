@@ -7,6 +7,9 @@
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py list [--all]   (as gemini_agent.py list)
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py stop <name>
+    venv\\Scripts\\python.exe trainworld/tools/claude_agent.py say <name> "<text>"
+
+say reaches the worker after a tool call or at turn end. While question.py waits, say answers it.
 
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
@@ -44,12 +47,14 @@ sys.path.insert(0, str(HERE))
 import claude_audit  # noqa: E402
 import gemini_agent  # noqa: E402
 import handoff  # noqa: E402
+import question  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
+import worker_messages  # noqa: E402
 
 
 def trees_dir():
@@ -114,11 +119,11 @@ def worker_deny_rules(tree=None):
     return deny
 
 
-def worker_hooks():
-    """Safety PreToolUse hooks only (aws/guard.py + ops/tree_guard.py); never inherits orchestrator hooks."""
+def worker_hooks(run_dir=None):
+    """Only a worker with a runner has a message queue."""
     maps_posix = twpaths.maps().as_posix()
     py_posix = maps_posix + "/venv/Scripts/python.exe"
-    return {
+    hooks = {
         "PreToolUse": [
             {
                 "matcher": "Bash|PowerShell",
@@ -142,6 +147,10 @@ def worker_hooks():
             },
         ]
     }
+    if run_dir is not None:
+        command = f'{py_posix} {maps_posix}/trainworld/tools/worker_messages.py hook "{Path(run_dir).as_posix()}"'
+        hooks["PostToolUse"] = [{"matcher": ".*", "hooks": [{"type": "command", "command": command, "timeout": 10}]}]
+    return hooks
 
 
 DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch", "NotebookEdit", "PowerShell"]
@@ -150,7 +159,7 @@ WRAPUP_TOOLS = ["Read", "Edit", "Write"]
 EMPTY_MCP_CONFIG = {"mcpServers": {}}
 
 
-def worker_settings(tree=None):
+def worker_settings(tree=None, run_dir=None):
     """Isolated Claude Code settings for an unattended dev worker (never inherits .claude/settings.json)."""
     return {
         "permissions": {
@@ -159,7 +168,7 @@ def worker_settings(tree=None):
         },
         "disableClaudeAiConnectors": True,
         "enableAllProjectMcpServers": False,
-        "hooks": worker_hooks(),
+        "hooks": worker_hooks(run_dir),
     }
 
 SYSTEM_PROMPT = (
@@ -281,13 +290,29 @@ def run_until(cmd, prompt, tree, env, run_dir, until, tick=None,
             gemini_agent.agy_session._end_job(job)
 
 
+def _payload(stdout):
+    try:
+        return json.loads(stdout or "")
+    except ValueError:
+        return None
+
+
+def denials(stdout):
+    payload = _payload(stdout)
+    calls = payload.get("permission_denials") if isinstance(payload, dict) else None
+    refused = []
+    for call in calls or []:
+        if isinstance(call, dict):
+            args = call.get("tool_input") or {}
+            if isinstance(args, dict):
+                args = args.get("command") or args.get("file_path") or args
+            refused.append(worker_messages.call_preview(f"{call.get('tool_name', '?')}: {args}"))
+    return refused
+
+
 def parse_result(rc, stdout, stderr):
     """(finished with a report, text, session id, cost, turns) from claude -p --output-format json."""
-    payload = None
-    try:
-        payload = json.loads(stdout or "")
-    except ValueError:
-        payload = None
+    payload = _payload(stdout)
     is_error, session_id, cost_usd, num_turns = False, "", None, None
     if isinstance(payload, dict):
         session_id = payload.get("session_id") or ""
@@ -325,12 +350,13 @@ def _changed_file_count(tree):
     return str(count)
 
 
-def _summary(tree, minutes, num_turns=None, cost_usd=None):
+def _summary(tree, minutes, num_turns=None, cost_usd=None, refused=(), undelivered=0, questions=None):
     parts = ["%s files changed in its tree" % _changed_file_count(tree), "%d min" % minutes]
     if num_turns is not None:
         parts.append("%s turns" % num_turns)
     if cost_usd is not None:
         parts.append("$%.4f" % cost_usd)
+    parts.extend(worker_messages.footer_parts(refused, undelivered, questions))
     return ", ".join(parts)
 
 
@@ -387,7 +413,9 @@ def run(a):
         changed_before = old.get("changed")
         state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
         gemini_agent.set_aside(run_dir, len(state["continued"]),
-                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "report.md"), a.note)
+                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "claude-perm.json",
+                                "claude-perm-stderr.txt", "report.md", question.QUESTION, question.REPLY), a.note)
+    state["hook"] = True
     gemini_agent.save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
@@ -397,6 +425,7 @@ def run(a):
 
     t0 = time.time()
     text, status = "", "failed"
+    refused = []
     session_id, cost_usd, num_turns = state.get("session_id") or "", None, None
     log_path = run_dir / "claude.json"
     before, started = None, False
@@ -411,7 +440,7 @@ def run(a):
             prompt = worker_prompt(a.name, tree, a.tree, a.task, brief, game_text)
         settings_path = run_dir / "worker-settings.json"
         mcp_path = run_dir / "mcp-empty.json"
-        gemini_agent.save_json(settings_path, worker_settings(tree))
+        gemini_agent.save_json(settings_path, worker_settings(tree, run_dir))
         gemini_agent.save_json(mcp_path, EMPTY_MCP_CONFIG)
         session_id = state["session_id"] = session_id or str(uuid.uuid4())   # chosen here so a stopped session can be resumed
         gemini_agent.save_json(state_path, state)
@@ -420,40 +449,55 @@ def run(a):
 
         warn_at, until, stop = worker_clock.times(t0, a.timeout)
         run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account),
-                                          task=a.task, pool=getattr(a, "pool", None))
+                                          task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION)
+        timeout_ms = str((question.WAIT_MIN + 3) * 60 * 1000)
+        run_env["BASH_MAX_TIMEOUT_MS"] = timeout_ms
+        prompt += "\n" + worker_messages.QUESTION_LINE + f"  Give that Bash call a timeout of {timeout_ms} ms.\n"
         run_env["TW_WORKER_WARN_AT"] = str(warn_at)
         run_env["TW_WORKER_DEADLINE"] = str(until)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
+
+        def tick():
+            gemini_agent.pump_spinning(run_dir, tree, a.name, a.task)
+            worker_messages.pump_question(run_dir, state, state_path, a, until, say, runner="claude_agent.py")
+
+        def worker_cmd(resume):
+            return build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
+                                    tree=a.tree, session_id=session_id, resume=resume)
+
+        def result(rc, stdout, stderr):
+            nonlocal cost_usd, num_turns, session_id
+            ok, reply, sid, cost, turns = parse_result(rc, stdout, stderr)
+            cost_usd, num_turns, session_id = _plus(cost_usd, cost), _plus(num_turns, turns), sid or session_id
+            refused.extend(denials(stdout))
+            return ok, reply
+
         resume_now = a.resume
         holds = []
         timed_out = False
         while True:   # one session: a held report goes back to it as the next prompt (T-5755)
-            cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
-                                   tree=a.tree, session_id=session_id, resume=resume_now)
-            rc, timed_out = run_until(
-                cmd, prompt, tree, run_env, run_dir, until,
-                tick=lambda: gemini_agent.pump_spinning(run_dir, tree, a.name, a.task),
-            )
+            rc, timed_out = run_until(worker_cmd(resume_now), prompt, tree, run_env, run_dir, until, tick=tick)
             if timed_out:
                 break
             say("claude exited %s" % rc)
             out = log_path.read_text(encoding="utf-8", errors="replace")
             err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
-            done, text, sid, cost, turns = parse_result(rc, out, err)
-            cost_usd, num_turns, session_id = _plus(cost_usd, cost), _plus(num_turns, turns), sid or session_id
+            done, text = result(rc, out, err)
             held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
-            if not held:
-                break
-            say("report held: %s" % held.splitlines()[0])
-            holds.append(held)
-            if len(holds) >= gemini_agent.MAX_HOLDS:
-                say("report held %d times; ending run" % len(holds))
-                text, done = gemini_agent.held_stop_report(text, held), False
+            if held:
+                say("report held: %s" % held.splitlines()[0])
+                holds.append(held)
+                if len(holds) >= gemini_agent.MAX_HOLDS:
+                    say("report held %d times; ending run" % len(holds))
+                    text, done = gemini_agent.held_stop_report(text, held), False
+                    break
+            elif not done or not worker_messages.unread(run_dir, state):
                 break
             if time.time() >= until:   # run_until looks at the time only while a call runs
-                timed_out = True
+                timed_out = bool(held)
                 break
-            prompt, resume_now = gemini_agent.held_prompt(held), True
+            parts = worker_messages.deliver(run_dir, state, say, say)
+            prompt, resume_now = gemini_agent.followup_prompt(parts, held, done), True
         if timed_out:
             why = worker_clock.limit_reason(a.timeout)
             say("stopping for the write-up: %s" % why)
@@ -469,8 +513,7 @@ def run(a):
                                     timeout=wrap_s, creationflags=claude_audit.CREATE_NO_WINDOW)
                 claude_audit.write_utf8(run_dir / "claude-wrapup.json", wp.stdout or wp.stderr)
                 say("write-up exited %d" % wp.returncode)
-                done, wtext, _, cost, turns = parse_result(wp.returncode, wp.stdout, wp.stderr)
-                cost_usd, num_turns = _plus(cost_usd, cost), _plus(num_turns, turns)
+                done, wtext = result(wp.returncode, wp.stdout, wp.stderr)
             except subprocess.TimeoutExpired as ex:
                 done, wtext = False, "write-up timed out after %d s: %s" % (
                     wrap_s, _decode_partial(ex.stdout).strip()[-1500:])
@@ -478,6 +521,20 @@ def run(a):
             text = wtext if done else "Stopped (%s); the write-up gave no report. %s" % (why, wtext)
         else:
             status = "done" if done else "failed"
+        if status == "done" and session_id and worker_messages.permissions_asked("claude", a.name, a.task):
+            answer = ""
+            try:
+                rc, expired = run_until(worker_cmd(True), worker_messages.permissions_prompt(refused), tree, run_env,
+                                        run_dir, time.time() + 600, out_name="claude-perm.json",
+                                        err_name="claude-perm-stderr.txt")
+                if not expired:
+                    out = (run_dir / "claude-perm.json").read_text(encoding="utf-8", errors="replace")
+                    ok, reply = result(rc, out, "")
+                    if ok:
+                        answer = _strip_marker(reply, worker_messages.ANS_MARK)
+            except OSError as ex:
+                say("permissions question failed: %s" % ex)
+            text += worker_messages.permissions_section(answer)
     except Exception as ex:
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or ("Failed before finishing: %s" % ex)
@@ -490,7 +547,8 @@ def run(a):
             a.name,
             a.model,
             a.tree,
-            _summary(tree, minutes, num_turns=num_turns, cost_usd=cost_usd),
+            _summary(tree, minutes, num_turns, cost_usd, refused, len(worker_messages.unread(run_dir, state)),
+                     state.get("questions")),
             log_path,
         )
         report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name)
@@ -571,6 +629,7 @@ def _add_claude_args(s):
 def main():
     a = gemini_agent.parse_agent_cli(
         __doc__, default_model="opus", model_choices=("opus", "sonnet", "claude-fable-5-2"), add_extra=_add_claude_args,
+        say=True,
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
@@ -578,6 +637,8 @@ def main():
         return resume(a)
     if a.cmd == "stop":
         return stop(a)
+    if a.cmd == "say":
+        return worker_messages.say_cmd(a, runs_dir(), "Claude")
     gemini_agent.list_runs(runs_dir(), a.all)
     return 0
 
