@@ -5,7 +5,11 @@
 1. A placed track stays exactly where it is unless you edit that track or its own station.
 2. Laying or deleting a track only affects that track.
 3. Trains run only on the track you can see, and turn back only where that track lets them.
-4. A track you draw is refused only if it partly overlaps another track or runs into a platform, or the place's own limits stop it (a curve too tight, a slope too steep, ground track over water, not enough money); everything else gets built.
+4. A track you draw is refused only in these cases:
+   - it overlaps another track that is between 0 and 1 track level apart
+   - it runs directly over an identical track
+   - it intersects with a platform
+   - curve too tight, slope too steep, ground track over water, not enough money
 5. Drawing or extending track starts and ends on the track you actually clicked.
 6. Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits.
 7. Every crossover mark is a real crossover you can select and delete.

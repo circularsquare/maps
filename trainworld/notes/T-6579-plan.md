@@ -170,6 +170,11 @@ trainworld/wiki/read/station-upgrades.md
 
 VERDICT: simplest
 
+**Settled 12-15 13:48 (her words, replaces the branch/crossover refusal):** "i dont like that exception. can we get rid
+of it?" Passing tracks are never refused for a branch or crossover the player built inside the reach: they stop before
+it (shorten down to base), as at a neighbour platform or the station's own turnback. t6571's branch test goes back to
+expecting success with shortened passing tracks and no rail moved. GOALS Track 4 is now her own list (GOALS.md).
+
 **Settled 12-15 mid-build (orchestrator 11, from Neon's Diagnosis 2 in the tree's notes):** (a) crowded and the
 shortening search keep the 1.0 m platform clearance that placement checks (platform_clear), so quote and placement read
 one rule; 0.0 only at the base fallback. (b) A non-joint hit met only while extending past a crossed plain joint is
