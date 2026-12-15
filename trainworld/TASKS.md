@@ -227,6 +227,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6657 [P2] {L:edit-speed} {after:T-6562} {goal:P1} An apply retries only broken lines whose part it touched
   - Context: Landing 7b of notes/T-6562-plan.md: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
   - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
+- T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows
+  - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
+  - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
