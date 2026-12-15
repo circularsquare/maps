@@ -139530,7 +139530,8 @@
     "ran_on": "cc323c6bf85ed7c7"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)"
+    "top_zone_jobs_share": "a one-town zone: the town centre's cell zone holds 0.20-0.26 of the jobs (T-1738)",
+    "pop_vs_plan": "2020 census by kabupaten: Maluku Tenggara 121k plus Kota Tual 88k, about 210k; the plan's 148k was GHSL's, which misses the small islands (T-2106)"
    },
    "solve_region": "east"
   },
