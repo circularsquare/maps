@@ -706,8 +706,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
   a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
-  R59 allows a branch to start on the curve at the click). A single rail cannot join two pushed rails
-  (E29, `StationCurve`: "Track can't join both tracks where a station is curving them apart.").
+  R59 allows a branch to start on the curve at the click).
   Drawn back toward its approach from either its node or its platform it branches past
   the track's own platform into a Y (T-4860, T-5173, T-6170).
   Refused where a junction, another station's platform, or a crossover is in the way
@@ -919,13 +918,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
-  a drawn route is a piece per segment, so a curve is several pieces). New track off a station's curve—whether
-  carrying straight on or branching—takes the rest of the placed track's curve without changing any stored push on
-  already-placed track, and a later station edit moves its first stretch with its own tracks (R59). A short piece
-  keeps the rest of the curve to its loose end (so a line drawn in short clicks gets the same curve as one long
-  click), or closes over the length there is when ending on track or a platform. Where a stroke meets pushes at both
-  ends, matching pushes hold to the middle at full speed (when held or short of both curves' room); otherwise each
-  closes within its own half. The S keeps 20 m from
+  a drawn route is a piece per segment, so a curve is several pieces). New track off a station's curve starts on
+  the drawn rail and stores its own shape. Where the new track already holds the shift, the station's curve stops
+  at the joint. Later edits to that station ease only the new track's end onto the moved rail (R59).
+  The S keeps 20 m from
   a station or a loose end on the main track, another station's platform on any connected track, a ramp,
   or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
   before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over

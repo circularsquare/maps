@@ -40,7 +40,7 @@ fn passing_parting(net: &Network, n: u32, e: u32) -> f64 {
         .iter()
         .map(|&(_, slot)| (tracks.slot_off_m(slot) - d.tracks.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
         .fold(0.0_f64, f64::max);
-    if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, || false)[0].ceil() } else { 0.0 }
+    if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, |_| false)[0].ceil() } else { 0.0 }
 }
 
 /// Where station `n`'s passing tracks go: the pieces cut and the stretch of each they take (from end a, m).

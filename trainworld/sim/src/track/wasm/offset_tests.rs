@@ -672,7 +672,7 @@ fn t6233_single_between_tracks_runs_straight() {
             let mut data = a.w.net.edge_data(e).unwrap();
             data.tracks.recs_mut()[0].off = None;
             let delta = [2.0, 0.0];
-            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens(delta, len, || true), Shape::Smooth)]);
+            data.tracks.set_eases(vec![TrackEase::from_m(key, delta, [0.0, len], ramp_lens(delta, len, |_| true), Shape::Smooth)]);
             a.w.net.set_edge(e, Some(data)).unwrap();
             a.w.reload();
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
@@ -700,7 +700,7 @@ fn t5171_draw_params_and_golden_vectors() {
     // a track of a piece of `n` with base `own` laid to meet `ea` and `eb`, at `s` on a piece `len` m long
     let eased = |n: usize, own: f64, ea: f64, eb: f64, s: f64, len: f64| {
         let d = [ea - own, eb - own];
-        own + ease_value(Shape::Smooth, d, [0.0, len], ramp_lens(d.map(f64::abs), len, || n == 1), s)
+        own + ease_value(Shape::Smooth, d, [0.0, len], ramp_lens(d.map(f64::abs), len, |_| n == 1), s)
     };
     // 1. Single track easing from +2 m at a to own 0 over EASE_M = 80 m (len = 400 m)
     assert!((eased(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
@@ -708,7 +708,7 @@ fn t5171_draw_params_and_golden_vectors() {
     assert!((eased(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
     assert!((eased(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
     // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
-    assert_eq!(ramp_lens([3.0; 2], 100.0, || true), [100.0, 100.0]);
+    assert_eq!(ramp_lens([3.0; 2], 100.0, |_| true), [100.0, 100.0]);
     assert!((eased(1, 0.0, 2.0, 6.0, 200.0, 400.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
@@ -932,8 +932,9 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         let v_after = d.w.net.track_limits(ds, k, cap_d).iter().map(|l| l.v).fold(cap_d, f64::min);
         assert!(v_after >= min_v_d[i] - 1e-6, "t5230 slot {i} speed dropped: {v_after} < {}", min_v_d[i]);
     }
-    // Platform edit after extension keeps rails joined with no step.
-    assert_eq!(d.set_station_props(st_d, 220, "S".into()), 0, "{}", d.issues());
+    // The longer platform reaches the connector's own shift.
+    assert_ne!(d.set_station_props(st_d, 220, "S".into()), 0);
+    assert!(d.issue_kinds().starts_with("PlatformRoom:Shift:"), "{}", d.issues());
     let ds_offs_edit = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
     let conn_start_edit = d.w.net.slot_offs_at(conn, 0.0);
     for (got, want) in ds_offs_edit.iter().zip(&conn_start_edit) {
@@ -1427,7 +1428,7 @@ fn t5401_immutable_existing_rails_invariant() {
 }
 
 /// Split `preview_route` output polyline into disconnected rail polylines using `preview_speeds` (`< 0` breaks).
-fn preview_polylines(pv: &[f64], speeds: &[f32]) -> Vec<Vec<[f64; 2]>> {
+pub(in crate::track::wasm) fn preview_polylines(pv: &[f64], speeds: &[f32]) -> Vec<Vec<[f64; 2]>> {
     let n_verts = pv[3] as usize;
     let pts: Vec<[f64; 2]> = pv[5 + 4 * n_verts..].chunks_exact(3).map(|c| [c[0], c[1]]).collect();
     if pts.is_empty() {
@@ -1926,11 +1927,9 @@ fn t5399_spread_double_to_spread_double_invariant() {
         let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
         let mid_w = mid_offs[0] - mid_offs[1];
         if seamed {
-            // Short/seamed piece connecting equal spreads holds its spacing plus the station spread without hourglass pinch.
-            let want_w = spread_w + (pitch - 4.0);
             assert!(
-                (mid_w - want_w).abs() < 0.02,
-                "{label}: short piece pinched at midpoint: width {mid_w:.3} vs expected {want_w:.3}"
+                (mid_w - spread_w).abs() < 0.02,
+                "{label}: short piece midpoint width {mid_w:.3} vs expected {spread_w:.3}"
             );
             // Splitting the short piece mid-span must preserve all rail coordinates.
             let snap_split = snapshot_rails(&a.w.net, 2.0);
@@ -2705,8 +2704,6 @@ fn t5447_tracks_off_any_run_of_any_kind_start_on_their_rails() {
     }
 }
 
-/// T-6114 (R5, R36): an unpicked single drawn dead straight off a double's island-station dead end is refused
-/// (`StationCurve`) and its ghost starts on one of the double's drawn rails, not on the centre line.
 #[test]
 fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let mut b = api_rich();
@@ -2722,16 +2719,21 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let snap = snapshot_rails(&b.w.net, 2.0);
     let single_ext = [1.0, nb as f64, bx, by, 0.0, 0.0, 0.0, bx + 400.0, by, 0.0];
     let pv = b.preview_route(&single_ext, &[], 1, false);
-    assert!(b.issues().contains("StationCurve"), "1-track dead-end preview issues: {}", b.issues());
+    assert!(b.issues().is_empty(), "{}", b.issues());
     assert_rails_unchanged("t6114 1-track dead-end preview", &b.w.net, &snap, 0.001);
     let polys = preview_polylines(&pv, &b.preview_speeds);
-    assert!(!polys.is_empty(), "1-track dead-end refused ghost emitted no polylines");
+    assert!(!polys.is_empty(), "1-track dead-end ghost emitted no polylines");
     let p0 = polys[0][0];
     let k_by = b.w.net.k_at(by);
     let min_drawn_cm = drawn_pts.iter().map(|&w| (p0[0] - w[0]).hypot(p0[1] - w[1]) / k_by * 100.0).fold(f64::INFINITY, f64::min);
     let from_centre_m = (p0[0] - bx).hypot(p0[1] - by) / k_by;
-    assert!(min_drawn_cm <= 1.5, "refused ghost started {min_drawn_cm:.2} cm off drawn rails (p0={p0:?}, drawn={drawn_pts:?})");
-    assert!(from_centre_m > 1.0, "refused ghost started only {from_centre_m:.2} m from centre line (p0={p0:?}, centre=({bx}, {by}))");
+    assert!(min_drawn_cm <= 0.1, "turnout ghost started {min_drawn_cm:.2} cm off drawn rails (p0={p0:?}, drawn={drawn_pts:?})");
+    assert!(from_centre_m > 1.0, "turnout ghost started only {from_centre_m:.2} m from centre line (p0={p0:?}, centre=({bx}, {by}))");
+    assert_eq!(b.add_route(&single_ext, &[], 1, false), 0, "{}", b.issues());
+    let br = b.route_pieces[0];
+    let p = b.w.net.rail(br, b.w.net.edge_recs[br as usize].recs()[0].key).point(0.0);
+    assert!((p[0] - p0[0]).hypot(p[1] - p0[1]) / k_by < 1e-3);
+    assert_rails_kept("turnout", &b.w.net, &snap, 1.0);
 }
 
 /// T-6571: Add a track at a side-platform station (2, 4, 6 tracks, each side) with a plain joint 30 m past the
@@ -2935,7 +2937,7 @@ fn t6571_no_platform_keeps_exact_stored_eases() {
         assert_eq!(a.w.net.end_room(e), ([len, len], false), "{label}: no platform");
         let eases = a.w.net.edge_recs[e as usize].eases();
         let jump = eases.iter().fold([0.0_f64; 2], |acc, r| [acc[0].max(r.d_m()[0].abs()), acc[1].max(r.d_m()[1].abs())]);
-        let want_rlen = ramp_lens(jump, len, || false);
+        let want_rlen = ramp_lens(jump, len, |_| false);
         for r in eases {
             let expected = TrackEase::from_m(r.key, r.d_m(), [0.0, len], want_rlen, Shape::Smooth);
             assert_eq!(*r, expected, "{label}: stored ease differs from master ramp_lens");
@@ -2957,7 +2959,7 @@ fn t6571_no_platform_keeps_exact_stored_eases() {
         let eases = s.a.w.net.edge_recs[e as usize].eases();
         let jump = eases.iter().fold([0.0_f64; 2], |acc, r| [acc[0].max(r.d_m()[0].abs()), acc[1].max(r.d_m()[1].abs())]);
         let n = s.a.w.net.edge_tracks[e as usize] as usize;
-        let want_rlen = ramp_lens(jump, len, || n == 1);
+        let want_rlen = ramp_lens(jump, len, |_| n == 1);
         for r in eases {
             let expected = TrackEase::from_m(r.key, r.d_m(), [0.0, len], want_rlen, Shape::Smooth);
             assert_eq!(*r, expected, "single_loop piece {e}: stored ease differs from master ramp_lens");

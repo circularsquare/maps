@@ -202,19 +202,13 @@ impl TrackWorld {
         let mut soft: Vec<u32> = followed_stations.to_vec();
         soft.extend_from_slice(&plan.surviving_nodes);
         if plan.laid_validate.is_empty()
-            && plan.refused.is_empty()
+            && plan.removed_push_pieces.is_empty()
             && soft.is_empty()
             && plan.old_partners.is_empty()
             && plan.s_refresh.is_empty()
             && plan.planned_validate.is_empty()
             && plan.planned_neighbors.is_empty()
         {
-            return spread_issues;
-        }
-        if validate && !plan.refused.is_empty() {
-            for &node in &plan.refused {
-                spread_issues.push(Issue::StationCurve { node });
-            }
             return spread_issues;
         }
         // Existing stations whose stored spread on a track is overlapped by any newly placed/edited station's platform
@@ -307,12 +301,20 @@ impl TrackWorld {
             net.compute_station_spread_full(sn, false)
         });
 
-        if !spread_ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(spread_ops), true, note) {
+        let mut pieces = plan.removed_push_pieces;
+        let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
+            if ops.is_empty() { return; }
+            for op in &ops {
+                if let Op::Spread { node, pushes } = op {
+                    pieces.extend(world.net.stored_spread(*node).iter().chain(pushes).map(|p| p.piece));
+                }
+            }
+            if let Ok((inv2, t2, der2)) = world.apply_and_derive_with(Op::Batch(ops), true, note) {
                 merge_derived(t, der, t2, der2);
                 *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
             }
-        }
+        };
+        apply_batch(self, spread_ops);
         // Second pass (after edited stations' spreads are stored): refresh overlapped neighbors (strict, S-only),
         // former cluster partners (restricted to old cluster pieces), shortened/seamed neighbors (S-only),
         // and stations newly seamed onto (S-only). None of these pull in parallel track drawn since.
@@ -344,11 +346,8 @@ impl TrackWorld {
                 }
                 seamed_neighbors.extend(extra_seamed);
             }
-            if !adj_ops.is_empty() && spread_issues.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(adj_ops), true, note) {
-                    merge_derived(t, der, t2, der2);
-                    *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
-                }
+            if spread_issues.is_empty() {
+                apply_batch(self, adj_ops);
             }
             while !seamed_neighbors.is_empty() && spread_issues.is_empty() {
                 seamed_neighbors.sort_unstable();
@@ -356,12 +355,31 @@ impl TrackWorld {
                 let wave = std::mem::take(&mut seamed_neighbors);
                 let mut wave_ops = vec![];
                 process(&self.net, &wave, false, &mut done, &mut wave_ops, &mut seamed_neighbors, &mut spread_issues, &fit_s_only);
-                if !wave_ops.is_empty() && spread_issues.is_empty() {
-                    if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(wave_ops), true, note) {
-                        merge_derived(t, der, t2, der2);
-                        *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+                if spread_issues.is_empty() {
+                    apply_batch(self, wave_ops);
+                }
+            }
+        }
+        // An end can still hold the old shift after its station and the last push have gone.
+        let net = &self.net;
+        let nodes: std::collections::BTreeSet<_> = pieces.iter().copied().filter(|&e| net.edge_ok(e))
+            .flat_map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]]).collect();
+        let mut laid = crate::track::ends::LaidEnds::default();
+        for node in nodes {
+            for (a, b) in net.joined_at(node) {
+                for (from, to) in [(a, b), (b, a)] {
+                    if pieces.contains(&from.0) && net.holds_own_shift(from, to) {
+                        let (e, w, slot) = to;
+                        laid.tracks.push((e << 1 | w as u32, net.edge_recs[e as usize].recs()[slot].key));
                     }
                 }
+            }
+        }
+        let ends = self.end_ops(&laid, crate::track::ends::EndFrame::Drawn);
+        if !ends.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ends), true, note) {
+                merge_derived(t, der, t2, der2);
+                *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
             }
         }
         // Held platform-side changes on constructed stations (`face_plan` / `FACE_BLUEPRINT`): validate both edited
@@ -994,8 +1012,8 @@ pub(super) struct SpreadPlan {
     s_refresh: Vec<u32>,
     /// Candidate stations that only dropped platforms (deferred until post-edit track keys are known).
     pending_track_drops: Vec<PendingTrackDrop>,
-    /// Nodes where one laid track would join multiple pushed tracks (refused `StationCurve`, E29).
-    pub(super) refused: Vec<u32>,
+    /// Removing a station can erase its pushes before any spread batch runs.
+    removed_push_pieces: std::collections::BTreeSet<u32>,
 }
 
 pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
@@ -1094,6 +1112,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     };
     let record_neighbors = |plan: &mut SpreadPlan, node: u32, old_sid: Option<StationId>, lost_node: bool| {
         if lost_node {
+            plan.removed_push_pieces.extend(net.stored_spread(node).iter().map(|p| p.piece));
             if let Some(sid) = old_sid {
                 for &m in net.station_nodes(sid) {
                     if m != node {

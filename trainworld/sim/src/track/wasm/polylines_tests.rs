@@ -637,8 +637,8 @@ fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
 }
 
 /// T-5796 (E16): checks that every crossover single in `singles` has no spread push of its own, joins its linked
-/// host tracks within `JOIN_M` (`track_pos_at`), passes `check_i5`, and (when `expect_drift`) its host moved more than
-/// 0.5 m from the single's stored end.
+/// host tracks within `JOIN_M` (`track_pos_at`) and passes `check_i5`. Only a crossover laid before
+/// the station relies on live following to meet the spread.
 fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, label: &str) {
     let net = &a.w.net;
     let mut max_drift = 0.0f64;
@@ -667,6 +667,8 @@ fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, la
     }
     if expect_drift {
         assert!(max_drift > 0.5, "{label}: premise: host moved >0.5 m from single's stored end (got {max_drift:.3} m)");
+    } else {
+        assert!(max_drift < 1e-3, "{label}: stored crossover end differs from host by {max_drift:.4} m");
     }
     check_i5(a, label);
 }
@@ -749,7 +751,6 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
             assert_eq!(a.add_route(&pts, &[], 1, false), 0, "{label} second single: {}", a.issues());
             singles.push(a.route_pieces[0]);
         }
-        // Premise: while the station is present, each single's drawn ends follow the pushed host rails by E16 (while stored eases stay push-free).
         for &s in &singles {
             let key = a.w.net.edge_recs[s as usize].recs()[0].key;
             let len = a.w.net.edge_len[s as usize];
@@ -794,7 +795,7 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
         assert_eq!(a.undo(), 0, "{label}: undo remove_station");
         let push_back: f64 = a.w.net.edge_recs[host_at_n1 as usize].recs().iter().map(|r| a.w.net.spread_push_at(host_at_n1, r.key, h_s, &[]).abs()).fold(0.0, f64::max);
         assert!(push_back > 0.5, "{label}: premise: undo restores host push > 0.5 m (got {push_back:.3} m)");
-        assert_crossover_joined(&a, &singles, true, &format!("{label}-after-undo"));
+        assert_crossover_joined(&a, &singles, false, &format!("{label}-after-undo"));
     }
 }
 

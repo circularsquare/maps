@@ -87,13 +87,13 @@ fn ramp_ends(d: [f64; 2]) -> [bool; 2] {
 }
 
 /// Separate ramps let a passing loop open to its own spacing even when both ends close onto the same rail.
-pub fn ramp_lens(jump: [f64; 2], len: f64, blend: impl FnOnce() -> bool) -> [f64; 2] {
+pub fn ramp_lens(jump: [f64; 2], len: f64, blend: impl FnOnce(f64) -> bool) -> [f64; 2] {
     let owes = ramp_ends(jump);
     let want = [0, 1].map(|k| if owes[k] { EASE_M.max(EASE_M * jump[k] / EASE_JUMP_M) } else { 0.0 });
     let total = want[0] + want[1];
     if owes != [true, true] {
         want.map(|r| r.min(len))
-    } else if blend() {
+    } else if blend(total) {
         [len; 2]
     } else if total > len {
         want.map(|r| r * (len / total))

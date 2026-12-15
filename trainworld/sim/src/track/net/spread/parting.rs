@@ -104,7 +104,11 @@ impl Network {
                     return (Ahead::Station(self.spread_node(node)), full + other > dist);
                 }
             }
-            Stop::Loose(end) => return (Ahead::Loose(end), (end - SPREAD_CLEAR_M).min(full) < least - 1e-9),
+            Stop::Loose(end) => {
+                let g = way.legs.last().unwrap();
+                let connected = !self.is_loose_end(g.piece, g.fwd as usize, g.slot);
+                return (Ahead::Loose(end), connected || (end - SPREAD_CLEAR_M).min(full) < least - 1e-9);
+            }
             Stop::Hard(_) => {}
         }
         (Ahead::Separate, false)

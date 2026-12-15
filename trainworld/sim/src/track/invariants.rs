@@ -279,7 +279,7 @@ impl Network {
             for s in (1..=SAMPLES).map(|j| len * j as f64 / (SAMPLES + 1) as f64).chain(mids) {
                 let (x, y, th) = rail.pos_at(s);
                 let shares = shares_at(spreads, e, r.key, &rail, s);
-                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, shares, moved: rail.off_at(s) - rail.laid_at(s) });
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, shares, moved: rail.off_at(s) - rail.laid_at(s), ramps: end_ramps(self, e, r.key, s) });
             }
         }
     }
@@ -422,6 +422,22 @@ struct RailPoint {
     shares: BTreeMap<u32, Share>,
     /// How far station spreads (E1) and linked-end following (E16) moved it aside there, ground m, left looking a to b (`Rail::off_at - Rail::laid_at`).
     moved: f64,
+    ramps: [f64; 2],
+}
+
+fn end_ramps(net: &Network, e: u32, key: u8, s: f64) -> [f64; 2] {
+    let mut ramps = [0.0; 2];
+    for rec in net.edge_recs[e as usize].eases().iter().filter(|r| r.key == key && r.holds(s)) {
+        for (w, value) in ramps.iter_mut().enumerate() {
+            let end = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+            if rec.holds(end) {
+                let mut one = rec.clone();
+                one.d[1 - w] = 0;
+                *value += one.value(s);
+            }
+        }
+    }
+    ramps
 }
 
 fn owners_on<'a>(spreads: &Spreads, pieces: impl IntoIterator<Item = &'a u32>) -> BTreeSet<u32> {
@@ -641,6 +657,19 @@ impl EditProbe {
         near.dedup();
         let spreads = net.spread_all();
         let (edited, neighbours) = self.station_owners(net, &spreads);
+        let mut changes = BTreeMap::new();
+        for &owner in &edited {
+            let before = self.pushes.get(&owner).into_iter().flatten().map(|p| (p, -1.0));
+            let after = net.stored_spread(owner).iter().map(|p| (p, 1.0));
+            for (p, sign) in before.chain(after).filter(|(p, _)| net.live_piece(p.piece)) {
+                let len = net.edge_len[p.piece as usize];
+                for (w, s) in [0.0, len].into_iter().enumerate() {
+                    let node = net.end_node(p.piece, w as u32);
+                    *changes.entry((node, owner, p.piece, p.key)).or_insert(0.0) += sign * super::net::push_at(p, s, len);
+                }
+            }
+        }
+        let moved_nodes: BTreeSet<_> = changes.into_iter().filter(|(_, d)| *d != 0.0).map(|((n, ..), _)| n).collect();
         for p in &self.points {
             // (on a split piece, the part holding the point and its chainage there are read from where the split put its
             // node, which may lie off the asked chainage: the live part nearest the point)
@@ -685,6 +714,13 @@ impl EditProbe {
             // E16 follows a joined track, but a split must preserve the ramp itself.
             if split.is_none() {
                 delta += rail.off_at(s) - rail.laid_at(s) - p.moved;
+                if !moved_nodes.is_empty() {
+                    for (w, ramp) in end_ramps(net, part, p.key, s).into_iter().enumerate() {
+                        if moved_nodes.contains(&net.end_node(part, w as u32)) {
+                            delta += ramp - p.ramps[w];
+                        }
+                    }
+                }
             }
             let o = delta * net.k_at(p.at[1]);
             let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], own, &near, RAIL_KEPT_M);

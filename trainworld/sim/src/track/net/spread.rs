@@ -1433,7 +1433,8 @@ impl Network {
         if ended {
             if let Some(g) = way.last() {
                 let d_end = g.at + g.len;
-                if self.is_loose_end(g.piece, g.fwd as usize, g.slot) {
+                let here = (g.piece, g.fwd as usize, g.slot);
+                if self.is_loose_end(here.0, here.1, here.2) || self.joined_ends(here.0, here.1, here.2).into_iter().any(|x| self.holds_own_shift(here, x)) {
                     soft = Stop::Loose(d_end);
                 } else {
                     hard = hard.min(d_end);

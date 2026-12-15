@@ -22,6 +22,9 @@ enum Edit {
     DeleteSouth,
     Station(Vec<u8>, u32),
     Whole(u8),
+    Branch,
+    Lengthen(u16),
+    RemoveStation,
     Undo,
 }
 
@@ -39,6 +42,12 @@ impl Edit {
             Station(slots, part) => api.delete_station_track(&vec![*piece; slots.len()], slots,
                 &vec![*part; slots.len()], *station),
             Whole(slot) => api.delete_station_track(&[*piece], &[*slot], &[u32::MAX], u32::MAX),
+            Branch => {
+                let from = at_node(api, node_near(api, 0.0, 0.0));
+                api.add_route(&ends(from, free(350.0, -700.0)), &[], 1, false)
+            }
+            Lengthen(len) => api.set_station_props(*station, *len, "S".into()),
+            RemoveStation => api.remove_station(*station),
             Undo => api.undo(),
         }
     }
@@ -74,8 +83,12 @@ fn run_rows(group: &str, rows: Vec<Row>) {
         let mut faults = Vec::new();
         for (i, (edit, expected)) in steps.into_iter().enumerate() {
             let label = format!("step {} {edit:?}", i + 1);
+            let saved = matches!(expected, Outcome::Refused(_)).then(|| snapshot_rails(&layout.api.w.net, 5.0));
             let (code, breaks) = TrackApi::collect_breaks(|| edit.apply(&mut layout));
             let a = &layout.api;
+            if saved.is_some_and(|rails| rails != snapshot_rails(&a.w.net, 5.0)) {
+                faults.push(format!("{label}: refused edit changed rails"));
+            }
             let actual = if code == 0 { Outcome::Laid } else { Outcome::Refused(a.issue_kinds()) };
             if actual != expected {
                 let why = match (&expected, &actual) {
@@ -233,6 +246,24 @@ fn shapes(counts: &[u8], pasts: &[Past]) -> Vec<Shape> {
         }
     }
     shapes
+}
+
+#[test]
+fn branch_off_a_station() {
+    let mut rows = vec![];
+    for shape in shapes(&[2, 4], &[Past::Joint(30), Past::Joint(50), Past::Joint(100)]) {
+        rows.push(shape.row("branch".into(), vec![Branch]));
+        let mut longer = shape.row("branch and lengthen".into(), vec![Branch, Lengthen(280)]);
+        // The fixed middle puts the longer platform 10 m past the turnout.
+        if matches!(shape.past, Past::Joint(30)) {
+            let spread = shape.template == TEMPLATE_ISLAND || shape.template == TEMPLATE_SIDE && shape.n == 4;
+            let extra = if spread { "\nNoRoomToSpread" } else { "" };
+            longer.steps[1].1 = Outcome::Refused(format!("PlatformRoom:Junction:1:-1.0{extra}"));
+        }
+        rows.push(longer);
+        rows.push(shape.row("branch and remove".into(), vec![Branch, RemoveStation]));
+    }
+    run_rows("branch off a station", rows);
 }
 
 #[test]

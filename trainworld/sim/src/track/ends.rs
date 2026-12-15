@@ -28,17 +28,16 @@ pub(crate) const LEAD_M: f64 = 0.5;
 /// Which rail frame `end_eases` reads on both sides of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndFrame {
-    /// Edits and mends use laid offsets (`Network::track_laid_at`), so edits can carry station pushes separately.
+    /// Station-free offsets for tests of stored geometry.
     Laid,
-    /// Drawn offsets (`Rail::off_at`), for a refused preview's sketch (no spread step follows, so the ghost lands on
-    /// the drawn rail) and a save below `ENDS_LEVEL`'s ends as it drew them, once on load.
+    /// Edits, sketches and mends meet the same drawn rail.
     Drawn,
 }
 
 /// End moves owed per (piece, track key), m at its a and b, before they are stored.
 type Owed = HashMap<(u32, u8), [f64; 2]>;
 
-/// What an edit laid, marked on it by the code that lays the track (`Op::Laid`), for `end_eases` and `opened_spreads`:
+/// What an edit laid, marked by the code that lays the track (`Op::Laid`) for `end_eases`:
 /// the track ends it laid (`edge << 1 | end`), and the joints where a piece took in track the edit laid (a lengthened
 /// loop its newly doubled stretch): `(piece, chainage m, side)`, the piece's records whose window's `side` bound is the
 /// joint (side 0: starting at it) losing their ramp there.
@@ -72,18 +71,6 @@ impl LaidEnds {
     }
 }
 
-/// A newly laid track end joined to a placed track that carries a station's push at `node`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct CarriedSpread {
-    pub(crate) node: u32,
-    pub(crate) owner: u32,
-    /// Placed track end `(edge, end, slot)` being joined from.
-    pub(crate) from: (u32, usize, usize),
-    /// Newly laid track end `(edge, end, slot)` leaving `node`.
-    pub(crate) to: (u32, usize, usize),
-    pub(crate) one_to_one: bool,
-}
-
 impl Network {
     /// Track `t`'s offset at its piece's end `w` in `frame`, plus `owed`.
     fn end_off(&self, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
@@ -91,7 +78,8 @@ impl Network {
         let s = if w == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
         let base = match frame {
             EndFrame::Laid => self.track_laid_at(tr.piece, tr.key, s),
-            EndFrame::Drawn => self.track_rail(t).off_at(s),
+            // A live link can hide the ramp that still needs storing.
+            EndFrame::Drawn => self.track_rail(t).stored_at(s),
         };
         base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w])
     }
@@ -331,7 +319,7 @@ impl Network {
                 }
                 jump = [0, 1].map(|w| jump[w].max(d[w].abs()));
             }
-            // Returning to the piece's pitch would pinch a bundle between two wider ends.
+            // Blend wider ends only where the ramps meet. Longer pieces return to their own pitch.
             let wider_ends = || {
                 let mut delta = [[0.0; 2]; super::tracks::MAX_TRACKS];
                 for &(key, d) in &keys {
@@ -342,7 +330,7 @@ impl Network {
                 (1..n).all(|s| (0..2).all(|w| at(s - 1, w) - at(s, w) > pitch))
             };
             let (room, has_plat) = if push_free { room_of(e) } else { ([len, len], false) };
-            let mut shared = ramp_lens(jump, len, || !has_plat && (n == 1 || wider_ends()));
+            let mut shared = ramp_lens(jump, len, |total| !has_plat && (n == 1 || (total >= len && wider_ends())));
             if push_free && has_plat {
                 let r_min = self.edge_kind[e as usize].spec().min_radius;
                 for k in 0..2 {
@@ -362,86 +350,6 @@ impl Network {
             }
         }
         out
-    }
-
-    /// A laid rail can carry a push from one track. Joining two pushed tracks refuses the node.
-    pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (Vec<CarriedSpread>, Vec<u32>) {
-        let spreads = self.spread_all();
-        if spreads.pieces.is_empty() {
-            return Default::default();
-        }
-        let mut carried: Vec<CarriedSpread> = vec![];
-        let mut refused = vec![];
-        let ends_set: HashSet<u32> = laid.ends.iter().copied().collect();
-        let track_set: HashSet<(u32, u8)> = laid.tracks.iter().copied().collect();
-        let mut check_ends: Vec<u32> = laid.ends.iter().copied().chain(laid.tracks.iter().map(|&(c, _)| c)).collect();
-        check_ends.sort_unstable();
-        check_ends.dedup();
-        for c in check_ends {
-            let (e, w) = (c >> 1, (c & 1) as usize);
-            if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.is_crossover_single(e) {
-                continue;
-            }
-            let n = self.end_node(e, w as u32);
-            if !self.node_ok(n) {
-                continue;
-            }
-            let p = &self.node_ports[n as usize];
-            let Some(j) = p.find(e, w as u32) else { continue };
-            if !p.ends().iter().any(|&other| other >> 1 != e && spreads.pieces.contains(&(other >> 1))) {
-                continue;
-            }
-            let pairs = self.node_at(n);
-            let spreads = &spreads;
-            let pushed = |edge: u32, end: usize, slot: usize| {
-                let len = self.edge_len[edge as usize];
-                let s = if end == 0 { 0.0 } else { len };
-                let key = self.edge_recs[edge as usize].recs()[slot].key;
-                spreads.on(edge).iter().filter_map(move |&i| {
-                    let (owner, push) = &spreads.pushes[i];
-                    (push.key == key && super::net::push_at(push, s, len).abs() > 1e-6).then_some(*owner)
-                })
-            };
-            for (i, x) in pairs.ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
-                let x_key = self.edge_recs[e as usize].recs()[x.slot].key;
-                if !ends_set.contains(&c) && !track_set.contains(&(c, x_key)) {
-                    continue;
-                }
-                let mut real_connected = pairs.conn[i].iter().filter_map(|&k| {
-                    let y = pairs.ends[k];
-                    if y.edge == e || !spreads.pieces.contains(&y.edge) {
-                        return None;
-                    }
-                    let mut owners = pushed(y.edge, y.w, y.slot).peekable();
-                    owners.peek()?;
-                    Some((y, owners))
-                });
-                if let Some((y, owners)) = real_connected.next() {
-                    if real_connected.next().is_some() {
-                        refused.push(n);
-                        continue;
-                    }
-                    let one_to_one = self.track_partner(y.edge, y.w, y.slot) == Some((e, w, x.slot));
-                    for owner in owners {
-                        if pushed(e, w, x.slot).any(|o| o == owner) {
-                            continue;
-                        }
-                        carried.push(CarriedSpread {
-                            node: n,
-                            owner,
-                            from: (y.edge, y.w, y.slot),
-                            to: (e, w, x.slot),
-                            one_to_one,
-                        });
-                    }
-                }
-            }
-        }
-        carried.sort_unstable();
-        carried.dedup();
-        refused.sort_unstable();
-        refused.dedup();
-        (carried, refused)
     }
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends

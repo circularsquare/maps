@@ -55,7 +55,7 @@ impl TrackWorld {
                 _ => false,
             }
         }
-        let mut spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
+        let spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
         let mp_snap = if rerouted && !self.net.move_plan.is_empty() {
             let has_mp = has_move_plan_op(&op);
             let off_items = self.net.move_plan.off_items(&self.net);
@@ -116,34 +116,12 @@ impl TrackWorld {
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
         if let Some(laid) = laid {
-            let ops = self.end_ops(&laid, EndFrame::Laid);
+            let ops = self.end_ops(&laid, EndFrame::Drawn);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }
-            }
-            if let Some(plan) = spread_plan.as_mut() {
-                let (carried, refused) = self.net.opened_spreads(&laid);
-                if !carried.is_empty() && refused.is_empty() {
-                    let branch_ops: Vec<Op> = self.net.carried_pushes(&carried, &laid.runs)
-                        .into_iter()
-                        .filter_map(|(owner, added)| {
-                            (!added.is_empty()).then(|| {
-                                let mut pushes = self.net.stored_spread(owner).to_vec();
-                                pushes.extend(added);
-                                Op::Spread { node: owner, pushes }
-                            })
-                        })
-                        .collect();
-                    if !branch_ops.is_empty() {
-                        if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(branch_ops), watch, !trial) {
-                            merge_derived(&mut t, &mut der, t2, der2);
-                            inv = Op::Batch(vec![inv2, inv]);
-                        }
-                    }
-                }
-                plan.refused = refused;
             }
         }
         // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or

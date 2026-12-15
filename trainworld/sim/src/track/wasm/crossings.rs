@@ -501,7 +501,7 @@ impl TrackApi {
             ease_d[0] - (self.w.net.track_laid_at(p, adj_key, 0.0) - adj_own),
             ease_d[1] - (self.w.net.track_laid_at(p, adj_key, p_len) - adj_own),
         ];
-        let rlen = ramp_lens(rem.map(f64::abs), p_len, || true);
+        let rlen = ramp_lens(rem.map(f64::abs), p_len, |_| true);
         if rem.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&x| x > 1e-6) {
             let mut eases = widened.tracks.eases().to_vec();
             eases.push(TrackEase::from_m(new_key, rem, [0.0, p_len], rlen, Shape::Smooth));

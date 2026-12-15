@@ -1200,9 +1200,7 @@ impl TrackApi {
             }
         }
         self.route_end = rb.node;
-        let (targets, push) = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks, [toward_a, toward_b], picks) } else { ([0.0; 2], 0.0) };
-        // Fit through the drawn clicks, leaving the station's share out of the stored track offsets.
-        let aim = targets.map(|t| t + push);
+        let aim = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks, [toward_a, toward_b], picks) } else { [0.0; 2] };
         self.route_shift = aim;
         let widen = aim[0].abs().max(aim[1].abs());
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
@@ -1248,7 +1246,7 @@ impl TrackApi {
             design_radii(&mut verts, &made, cap, scaled);
             Ok((verts, used_pis, first_click, sa, sb, lead_a, lead_b))
         };
-        let blend = (targets[0] - targets[1]).abs() > 1e-4;
+        let blend = (aim[0] - aim[1]).abs() > 1e-4;
         let lay_clicks: Vec<Pi> = if blend && !pis.is_empty() {
             let sa = on_track(&ra, aim[0], (pis[0].x, pis[0].y), scaled);
             let sb = on_track(&rb, -aim[1], (pis[pis.len() - 1].x, pis[pis.len() - 1].y), scaled);
@@ -1368,7 +1366,7 @@ impl TrackApi {
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, ra.node, rb.node, tracks, quad.then_some((side > 0.0, false)), &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
-        let cm = (targets[0] * 100.0).round() as i16;
+        let cm = (aim[0] * 100.0).round() as i16;
         if cm != 0 || blend {
             let (base, mut total_len) = (cm as f64 / 100.0, 0.0);
             let starts: Vec<f64> = if blend { pieces.iter().map(|(p, _)| { let s = total_len; total_len += geom::fit_in(p, scaled).len; s }).collect() } else { vec![] };
@@ -1384,7 +1382,7 @@ impl TrackApi {
                     }
                 }
                 if blend && total_len > 1e-6 {
-                    let (s0, dd) = (starts[idx], [targets[0] - base, targets[1] - base]);
+                    let (s0, dd) = (starts[idx], [aim[0] - base, aim[1] - base]);
                     let eases = d.tracks.recs().iter().map(|t| crate::track::lateral::TrackEase::from_m(t.key, dd, [-s0, total_len - s0], [total_len, total_len], crate::track::lateral::Shape::Smooth)).collect();
                     d.tracks.set_eases(eases);
                 }
@@ -1653,31 +1651,26 @@ impl TrackApi {
         })
     }
 
-    /// Start and end offsets (m left looking start to end) and common station push; a free end copies the other.
-    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8, toward: [(f64, f64); 2], picks: [Option<TrackPick>; 2]) -> ([f64; 2], f64) {
+    /// Drawn offsets in metres left looking start to end. A free end copies the other.
+    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8, toward: [(f64, f64); 2], picks: [Option<TrackPick>; 2]) -> [f64; 2] {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
         let target = |i: usize, r, other, out: &[Pi], sign: f64| {
-            if free[i] { return (None, 0.0); }
-            match self.end_target_offs(r, other, out, (picks[i], toward[i]), tracks, free[1 - i]) {
-                Some((m, push)) => (Some(sign * m), sign * push),
-                None => (Some(0.0), 0.0),
-            }
+            (!free[i]).then(|| sign * self.end_target_offs(r, other, out, (picks[i], toward[i]), tracks).unwrap_or_default())
         };
-        let (a, pa) = target(0, ra, rb, &out, 1.0);
+        let a = target(0, ra, rb, &out, 1.0);
         out.reverse();
-        let (b, pb) = target(1, rb, ra, &out, -1.0);
-        let targets = match (a, b) {
+        let b = target(1, rb, ra, &out, -1.0);
+        match (a, b) {
             (Some(a), Some(b)) => [a, b],
             (Some(s), None) | (None, Some(s)) => [s, s],
             (None, None) => [0.0, 0.0],
-        };
-        (targets, pa + pb)
+        }
     }
 
-    /// Unpushed midpoint and common station push in metres left looking out along the stroke.
-    fn end_target_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], (pick, toward): (Option<TrackPick>, (f64, f64)), tracks: u8, free: bool) -> Option<(f64, f64)> {
+    /// Drawn midpoint in metres left looking out along the stroke.
+    fn end_target_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], (pick, toward): (Option<TrackPick>, (f64, f64)), tracks: u8) -> Option<f64> {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { return None; }
         let shifted_view = Self::shifted_orig(net, r).map(|(_, _, orig)| orig);
@@ -1685,18 +1678,14 @@ impl TrackApi {
         let k = tracks as usize;
         let end_s = |e: u32, w: usize| if w == 0 { 0.0 } else { net.edge_len[e as usize] };
         let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
-        let single = |e, w, slot, split: Option<f64>| free.then(|| net.even_hold(std::iter::once((e, w, slot)), split, split.is_none() && net.unconnected_end(e, w, slot))).flatten().unwrap_or_default();
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let (key, s) = (net.edge_recs[e as usize].recs()[slot].key, end_s(e, w));
-                return Some((sign(w) * net.rail(e, key).unpushed_at(s), single(e, w, slot, None)));
+                return Some(sign(w) * net.rail(e, key).off_at(s));
             }
             if let Some(target) = self.single_track_pick(r_eff, other, out, pick) {
-                let key = net.edge_recs[target.edge as usize].recs()[target.slot].key;
-                let s = if target.split { net.project(target.edge, r_eff.x, r_eff.y).0.clamp(0.0, net.edge_len[target.edge as usize]) } else { end_s(target.edge, target.w) };
-                let push = single(target.edge, target.w, target.slot, target.split.then_some(s));
-                return Some((target.offset_m - sign(target.w) * net.rail(target.edge, key).push_at(s), push));
+                return Some(target.offset_m);
             }
         }
         let mut parted = false;
@@ -1705,12 +1694,9 @@ impl TrackApi {
             if let Some(p) = end_pick(net, r_eff.node, view, pick, k, self.route_outer_parting, false) {
                 parted = !p.side_by_side;
                 if p.side_by_side && p.slots.len() == k {
-                    let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
-                    return (!multi || offs.windows(2).all(|w| w[0] >= w[1] - 1e-3)).then(|| {
-                        let push = free.then(|| net.even_hold(p.slots.iter().map(|e| (e.edge, e.w, e.slot)), None, !multi && p.slots.iter().all(|e| net.unconnected_end(e.edge, e.w, e.slot)))).flatten();
-                        ((offs[0] + offs[k - 1]) * 0.5, push.unwrap_or_default())
-                    });
+                    return (!multi || p.slots.windows(2).all(|w| w[0].place >= w[1].place - 1e-3))
+                        .then(|| (p.slots[0].place + p.slots[k - 1].place) * 0.5);
                 }
             }
         }
@@ -1732,19 +1718,19 @@ impl TrackApi {
             if let Some((e, s, h, slot)) = pick.and_then(|pk| ends.iter().find(|&&(e, ..)| e == pk.piece).and_then(|&(e, s, h, _)| net.edge_recs[e as usize].slot_of(pk.key).map(|sl| (e, s, h, sl as usize)))) {
                 let dir = (th - h).cos();
                 let key = net.edge_recs[e as usize].recs()[slot].key;
-                return Some((net.rail(e, key).unpushed_at(s) * dir.signum(), single(e, (dir > 0.0) as usize, slot, split.map(|_| s))));
+                return Some(net.rail(e, key).off_at(s) * dir.signum());
             }
             if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
                 let dir = (th - h).cos();
-                return Some((net.rail(e, t.key).unpushed_at(s) * dir.signum(), single(e, (dir > 0.0) as usize, 0, split.map(|_| s))));
+                return Some(net.rail(e, t.key).off_at(s) * dir.signum());
             }
             if net.node_ok(r_eff.node) && net.node_ports[r_eff.node as usize].n >= 2 {
                 if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(_, _, _, dot)| dot > 0.0).max_by(|a, b| a.3.total_cmp(&b.3)) {
                     let (dir, end_w) = ((th - h).cos().signum(), usize::from(s > 0.0));
                     let recs = net.edge_recs[e as usize].recs();
-                    let best = |skip_loose: bool| recs.iter().filter(|r| !skip_loose || r.join[end_w] != Join::Loose).map(|r| net.rail(e, r.key).unpushed_at(s) * dir).max_by(|a, b| (prefer * a).total_cmp(&(prefer * b)));
-                    return best(true).or_else(|| best(false)).map(|m| (m, 0.0));
+                    let best = |skip_loose: bool| recs.iter().filter(|r| !skip_loose || r.join[end_w] != Join::Loose).map(|r| net.rail(e, r.key).off_at(s) * dir).max_by(|a, b| (prefer * a).total_cmp(&(prefer * b)));
+                    return best(true).or_else(|| best(false));
                 }
             }
             return None;
@@ -1759,25 +1745,24 @@ impl TrackApi {
                 let (recs, dir, end_w) = (net.edge_recs[e as usize].recs(), (th - h).cos(), usize::from(s > 0.0));
                 let w = pick.and_then(|pk| pick_window(net, pk, e, k, s, toward)).unwrap_or_else(|| {
                     let best = (0..=recs.len() - k).max_by(|&a, &b| {
-                        let score = |i: usize| (recs[i..i + k].iter().filter(|r| r.join[end_w] != Join::Loose).count(), prefer * (net.rail(e, recs[i].key).unpushed_at(s) + net.rail(e, recs[i + k - 1].key).unpushed_at(s)) * dir.signum());
+                        let score = |i: usize| (recs[i..i + k].iter().filter(|r| r.join[end_w] != Join::Loose).count(), prefer * (net.rail(e, recs[i].key).off_at(s) + net.rail(e, recs[i + k - 1].key).off_at(s)) * dir.signum());
                         score(a).0.cmp(&score(b).0).then_with(|| score(a).1.total_cmp(&score(b).1))
                     }).unwrap_or(0);
                     (best..best + k).collect()
                 });
                 Some((e, s, h, w))
             }).flatten());
-        let across = across_slots.map(|(e, s, h, slots)| (e, s, h, slots, split.is_none())).or_else(|| {
+        let across = across_slots.or_else(|| {
             // A narrower piece still supplies a midpoint, even when it lies on the centre line.
             ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3))
-                .map(|&(e, s, h, _)| (e, s, h, (0..net.edge_recs[e as usize].recs().len()).collect(), false))
+                .map(|&(e, s, h, _)| (e, s, h, (0..net.edge_recs[e as usize].recs().len()).collect()))
         });
-        if let Some((e, s, h, slots, one_to_one)) = across {
+        if let Some((e, s, h, slots)) = across {
             let recs = net.edge_recs[e as usize].recs();
-            let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).unpushed_at(s))).collect();
+            let offs: Vec<f64> = slots.iter().filter_map(|&sl| recs.get(sl).map(|r| net.rail(e, r.key).off_at(s))).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
                 let dir = (th - h).cos();
-                let push = free.then(|| net.even_hold(slots.iter().map(|&slot| (e, (dir > 0.0) as usize, slot)), split.map(|_| s), one_to_one && slots.iter().all(|&slot| net.unconnected_end(e, (dir > 0.0) as usize, slot)))).flatten();
-                return Some(((lo + hi) * 0.5 * dir.signum(), push.unwrap_or_default()));
+                return Some((lo + hi) * 0.5 * dir.signum());
             }
         }
         None
