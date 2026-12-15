@@ -603,7 +603,7 @@
 "hlm": {"name": "Ternate", "aliases": ["Halmahera Selatan"]},
 "ktg": {"name": "Gorontalo", "aliases": ["Kota Gorontalo"]},
 "gon": {"name": "Limboto", "aliases": ["Gorontalo"]},
-"acb": {"name": "Banda Aceh", "aliases": ["Aceh Besar"]},
+"acb": {"name": "Banda Aceh", "aliases": ["Aceh Besar", "Sabang", "Kota Sabang"]},
 "ktr": {"name": "Kotabaru", "aliases": ["Kota Baru"]},
 "kts": {"name": "Sorong", "aliases": ["Kota Sorong"]},
 "boa": {"name": "Kotamobagu", "aliases": ["Bolaang Mongondow"]},
