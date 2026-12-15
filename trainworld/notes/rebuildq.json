@@ -71,8 +71,7 @@
         "t5571-de-w2"
       ],
       "note": "notes/T-6263-plan.md; ids: every registered pack of FR NL BE AT DK FI PT IE HU SK SI BG LT LV EE CY MT IS (registry order, 12-12); never-joined islands in the list solve nothing and keep their curve",
-      "cores": 6,
-      "hold": "world data orch 10 12-14: waits for trainworld orchestrator 16 to say the hotfixes T-6569 T-6551 T-6570 T-6571 T-6554 have landed (the cores are Anita's hotfixes')"
+      "cores": 6
     },
     {
       "id": "t5933-move",

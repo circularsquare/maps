@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 5a7b655f-c314-4215-8612-3fe39e1fb60e, name world data orch 10, account 1, since 2026-12-14 10:59
-Updated: 2026-12-14 18:15
+Updated: 2026-12-15 01:40
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run it after any resume too, so queue messages reach
@@ -10,18 +10,16 @@ see notes/handoff.md's Orchestrator line. The plan of record for the commuter cu
 My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts/trainworld/scratch/orchestrator/world-tools/
 (each says its usage at the top).
 
-## Running now (12-14 18:15)
+## Running now (12-15 01:40)
 
-1. **Nothing runs: Europe is paused halfway for Anita's hotfixes.** First half of eu-rest (DE GB IT ES PL RO GR SE NO CZ HR) finished 12-14 17:54 in
-   3.5 h: 12 groups passed, 22 rows shipped, freeze 20261214-175242, 127 zones moved over 20% (nearly all more trips to other zones; its moved.md).
-   The job `eu-rest` now holds only the second half (18 countries' --reseam) and is on hold until trainworld orchestrator 16
-   (local_95778490-af01-4489-86e9-beb27eec659b) says T-6569 T-6551 T-6570 T-6571 T-6554 have landed. Then: disk at 44 GB or more (35 at 18:00; their
-   trees are the big part, asked 18:02), ask it to leave cores, `set_hold.py ... eu-rest --off`, start the runner
-   (`powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/country/start_hidden.ps1 artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd`),
-   look after 5 min and 2 h. The 18:00 "faulted" message was me ending its second step while it only read packs.
+1. **Europe's second half runs** (eu-rest, T-6263, 18 countries' --reseam), started 12-15 01:32 on 6 cores, her yes relayed by trainworld
+   orchestrator 0 ("i think since we're not gonna release in the next few hours we canjust resume it"). Runner started 01:32 from
+   rebuildq-run.cmd; log artifacts/trainworld/rebuildq/eu-rest-20261215-013207.log; about 3-7 h. 60 GB free at 01:37.
+   The first half finished 12-14 17:54 (12 groups passed, 22 rows shipped, freeze 20261214-175242).
+   Release 0.5.0.3 is cut in the morning from a release branch at T-6604's commit with freeze 20261214-114527, so master syncs don't touch it.
    **A STOP file does not stop a join** (world_run reads it once, at start): to split a chain, end the @groups step before any join.group-* log exists.
-   Nothing from either half ships before her look at the riders report. Freeze 20261214-114527 (live in beta 0.5.0.2) is kept (`freeze.py keep`)
-   as that report's before side; release it after she has seen it.
+   Nothing from Europe ships before her look at the riders report (T-6386, next). Freeze 20261214-114527 (live in beta 0.5.0.2) is kept
+   (`freeze.py keep`) as that report's before side; release it after she has seen it.
 2. **Her standing OK for held countries ended 09:00 on 12-14.** Italy accepted on her yes 12-14 19:40 (3.71 commuters to another zone per 100
    people, 1.93x its census, as planned; `fit_board.py yes IT` froze 20261214-193958). Still held, asked her 12-14 18:15 (http://localhost:8800/twfit/):
    Sweden 0.78 (accepted 0.60) and Norway 1.11 (accepted 0.73), both below Europe's 1.9-11.1 but closer than before. On her yes: `fit_board.py yes SE`, NO
@@ -41,7 +39,8 @@ My helper scripts (queue edits, relax jobs, OSM frees, water lookups): artifacts
 
 ## Next
 
-1. **Europe's no-cut re-solve (T-6263)**: the second half, as above (about 7 h at most: the first half took 3.5 h against 11 planned for both).
+1. **Europe's no-cut re-solve (T-6263)**: the second half, as above. Then T-6386's riders report, then Jakarta's islands (T-6053), then queue
+   Sendai (T-3325, her "rebuild sendai: yeah whenever", 12-15 via orchestrator 0; its hold is gone).
    - **Her standing OK, 12-13 ~13:05 until ~12-14 09:00:** "for the next 20 hours or so just go ahead unless something
      looks clearly wrong AND it needs my input to help resolve it": run `fit_board.py yes <cc>` for a held country
      yourself. After 09:00 a held country waits for her look at http://localhost:8800/twfit/.
