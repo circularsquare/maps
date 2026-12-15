@@ -221,9 +221,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6622 [P1] {L:edit-speed} edit_bench's NYC run dies on its first track draw (taking, 2026-12-15, agent eb6622)
-  - Context: On master e9039e561 and on T-6557's tree, edit_bench --runs 1 on NYC stops at its first drawTrack: 'can't press at ...: svg.rtl-chevron Track is there; move the camera or close the panel' (actions.mjs:85). A panel chevron covers the bench's click point. Every edit-speed landing's NYC bench needs it.
-  - Goal: edit_bench's NYC run on master gets through all its steps and reports their figures again
 - T-6623 [P2] {L:edit-speed} edit_bench times only edits a player can make
   - Context: Diagnosis notes/T-6623.md: the bench's stop reorder swaps two stops of a normal line, which players can't do since 12-13 (ff5c5ffdc); since T-5684 the game keeps and routes that swap, so the step went 170 -> 1,000+ ms with no player regression. One way on's 943 ms is one first sample. About 20 min plus a bench builder.
   - Goal: The reorder step times undo after a stop click (or the exact-mode drag), and three NYC runs on master say whether one way on really slowed
@@ -749,11 +746,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6542 [P1] {L:track-simplify} Each platform of a terminal turns its own trains (taking, 2026-12-15, agent t6542)
-  - Context: Landing 1 of T-5456. Three lines ending on three platforms of one terminal share one platform's 15 turns an hour, though each has its own. About 65 min, Neon.
-  - Goal: Lines ending on different picked platforms of a terminal each get that platform's full turning room
-  - Other: Plan: notes/T-5456-L1-plan.md
-- T-6543 [P2] {L:track-simplify} {after:T-6542} A line's end uses one platform or any
+- T-6543 [P2] {L:track-simplify} A line's end uses one platform or any
   - Context: Landing 2 of T-5456. Her 12-14: 'one or any is fine', any being an extra bubble with an A. Needs an ack before it builds. About 100 min.
   - Goal: The player picks one platform or any at a line's end, and any uses every platform's turning room
   - Other: Plan: notes/T-5456-L2-plan.md
@@ -839,7 +832,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6481 [P1] {L:track-rework} {goal:T5} Track moved off a platform stays on the track clicked
+- T-6481 [P1] {L:track-rework} {goal:T5} Track moved off a platform stays on the track clicked (taking, 2026-12-15, agent t6481)
   - Context: Second half of T-6476 (task B in its plan, Neon, about 45 min). When new track would start under or beside a platform, the game slides the start along the track, and past a joint it can end up on another track. Until this lands, a double or wider started that close can still join the wrong one.
   - Goal: A start slid off a platform stays on the clicked track, past joints too
   - Other: Plan: notes/T-6476-plan.md
@@ -891,7 +884,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First landing of the track rework plan (was landing 2 of T-6501's plan), about 40 min, Neon. Loading a save from before T-6070 is the last thing that re-lays a station's curve after track edits. Deletes that step and its refusal, 'Too close to a station for its tracks to come back together.'
   - Goal: Old saves load with the same running lines and every rail where it was, and nothing re-lays a station for new track.
   - Other: notes/T-6501-plan.md, Landing 2; artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, T-6518
-- T-6522 [P2] {L:track-rework} Trains never stand over track that isn't built
+- T-6522 [P2] {L:track-rework} {after:T-6462} Trains never stand over track that isn't built
   - Context: Her 12-14, on T-6362's main risk: 'why dont we just fix the main risk? it seems fixable'. With stations and track built apart, a train can stop with its tail over planned track.
   - Goal: No train stands or runs over unbuilt track, and no running line stops because something was placed or lengthened.
   - Other: notes/T-6362-plan.md, 'The lie'
@@ -899,7 +892,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
   - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
   - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
-- T-6537 [P2] {L:track-rework} A line that loops without reversing has no turnaround waits
+- T-6537 [P2] {L:track-rework} {after:T-6462} A line that loops without reversing has no turnaround waits
   - Context: Her 12-14, Line 62: 'it also says it's turning at 2 stations but idk what that means, its just looping'. Its out and back make one lap, so trains wait 3 min at both ends, and distance and running cost count only the outward part twice. 8 of her 55 lines do this. Plan first.
   - Goal: Trains wait to turn only where they reverse; length, speed and running cost use the whole lap
   - Other: artifacts/trainworld/claude-reviews/line62-diag.md, parts B and C
