@@ -770,6 +770,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
+- T-6590 [P1] {L:track-simplify} {after:T-6551} NYC load time and size checked after stored joins
+  - Context: T-6551's plan asks for an NYC load time and bytes check after it lands (stored joins add data to every joint; save level 94). Its close check found it not run. It folds into 0.5.0.3 release prep's perf_bench run on the three saves. About 20 min, a Sonnet bench builder.
+  - Goal: NYC's load time and save bytes on master after T-6551 are within the usual run-to-run spread of 0.5.0.2's, or the difference goes to Anita
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -1010,7 +1013,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6583 [P2] {L:checks} {after:T-6551} Tests lay track only the way the game does
   - Context: Her 12-14 ask. Rust tests build track by writing a piece's records directly (149 raw writes in 42 test files), skipping the game's laying step, which now stores joins and eases ends. 11 T-6551 failures came from that. Old-save fixtures need raw shapes on purpose. About 90 min.
   - Goal: Tests build track through one helper that lays it as the player does; a raw write is refused by a check unless marked as an old-save fixture.
-- T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run
+- T-6586 [P1] {L:checks} Astra workers take messages and ask questions mid-run (taking, 2026-12-14, agent t6586)
   - Context: Her 12-14 21:00: 'please set up a way to message astra mid session. we need to haev astra set up fully.' Today an Astra (codex_agent.py) worker can only be stopped and started again with a note, which counts as a new run. Neon workers already have gemini_agent.py say and question.py (T-6014). Estimate about 60-90 min.
   - Goal: codex_agent.py say delivers a message to a running Astra worker, and an Astra worker can ask a question and wait for the answer the same way a Neon worker does.
 - T-6587 [P2] {L:checks} {after:T-6586} Astra's report counts its refused commands
@@ -1022,6 +1025,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6589 [P2] {L:checks} {after:T-6586} Claude workers take messages and ask questions mid-run
   - Context: Her 12-14 21:20 yes to T-6586's follow-ups. claude_agent.py workers get only a time warning mid-run; T-6586 gives Astra and Neon say and question through one shared module. About 40 min.
   - Goal: claude_agent.py say reaches a running Claude worker, and it can ask a question and wait for the answer, through T-6586's shared module
+- T-6591 [P1] {L:checks} Every long run writes its progress to its log
+  - Context: Her 12-14 22:00: 'can we please just make runs record progress in general? ... we shouldn't be running things blind.' T-6551's before/after check ran 20+ minutes with an empty log, so slow and stuck looked the same. One shared progress helper for Node and Python, used by every long run. About 90 min, Astra.
+  - Goal: Any run that can take over a minute shows in its log what it is doing and how far along it is, updated at least every minute
+  - Other: notes/T-6591.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

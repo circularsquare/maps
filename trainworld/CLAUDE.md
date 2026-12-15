@@ -161,7 +161,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Waiting**: no `sleep` or polling loops of your own: `node trainworld/checks/wait.mjs` for a log or build, `play.mjs do 'wait.final()'` for the game. Never end your turn while
   something you need is running (a watch on a background process doesn't hold the turn open). Work that needs no
   result from you may run in the background, with at most one light check every 4-5 minutes. Final checks
-  write a log: wait on it and read its result before you report.
+  write a log: wait on it and read its result before you report. A run that can take over a minute writes a progress line to
+  its log at least once a minute: what it is on, how many of how many, time so far. A check or script you write does the same
+  (T-6591 gives a shared helper).
 - **Testing and measuring budget** (her 11-24, one table; your brief names your row and nothing adds to it):
 
   | Kind of change | In your tree |
