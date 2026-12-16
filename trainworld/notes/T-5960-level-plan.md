@@ -137,5 +137,11 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
   at 300 km and `survey_targets.tiling` raises Mismatch from `fit_board.py`: filter tiling to the 0-start survey's
   source and add "US" to `test_distance_classes`. (2) `Scenario.rates()` hard-codes "100-300" and "300+": iterate over
   `BANDS` once 25-100 joins it. (3) `world_level` and `trend_level` report with and without Brazil.
+- **Poorer countries** (research/long-trips-by-income.md, 12-16): no global study counts trips past 300 km by income.
+  National overnight-trip surveys (India, Thailand, South Africa, Brazil, Turkey; Eurostat; UN Tourism) put 0.7 right
+  for trips under 300 km but suggest a steeper power, about 1.0-1.2, for far trips; Brazil's and Vietnam's 2008 pairs
+  fit that once their GDP is taken at 2008. Lb's trend step tests a separate far-rate power against these rows as
+  checks (a demand rule change: an ack to her if the table supports it). Brazil PNAD Turismo microdata (free) is the
+  best candidate for real fit rows; India's needs her registration.
 
 VERDICT: simplest
