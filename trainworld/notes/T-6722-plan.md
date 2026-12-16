@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-16 09:50 (orchestrator, answering t6603's question 1):** Accepted: a temporary test switch that runs master's load and mend path and yours back to back on the same sim code under one agent_cargo claim. Remove the switch before you report, and give the numbers from both sides. The landing rebases onto current master and runs the full suite there. Question: "Master has changed 56 track files from this worktree base, but its load and mend files match that base. Only t6603 can be edited. For the same-run native comparison I would reproduce the master load and mend code in this tree via a temporary test switch, so both paths run back to back on identical sim code under one agent_cargo claim as in the T-6603 diagnosis. Is that accepted or do you need a separate current master binary from the orchestrator?"
 
+**Call made mid-build, 12-16 09:55 (orchestrator, to t6603):** Clash: you changed settle.rs settle_counts, which T-6723 (tree t6723) owns and lands first. If that change is your temporary master-vs-tree switch, take it out of settle_counts before you report. If it's a real change, say why in your report and keep it as small as possible: after T-6723 lands you rebase onto it (agent-tree.mjs rebase t6603) and resolve settle_counts there.
+
 Design round, 12-16. Written against master c2cc29130 and T-6603's tree patch (artifacts/trainworld/scratch/p6722/fetched/).
 Paths are under `trainworld/sim/src/track/` unless they start otherwise. Nothing here was run.
 
