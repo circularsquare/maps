@@ -6,33 +6,38 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
 (T-6671 landed as b3091d09d), with T-5951's tree read as `git -C .tw-trees/t5951 diff`. Read, not run. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/` or `docs/`.
 
-## Step 0: measure first (builder, about 15 min, read-only)
-- **What:** on the held saves, per save: running rail lines; line ends that run more than 450 m past their last stop
-  before reversing (line id, station, km); running lines with an end station that can't turn trains (`turnless`), i.e.
-  lines that use a lent turn point today, with the km of their turn where it comes back through the stop; lines already
-  on v0.4 turning (`line_legacy_ends`) and already broken.
-- **Script:** a temporary test-only probe `wasm/t6705_probe.rs` (test `t6705_measure`, `#[ignore]`), hooked in the
-  way T-6706's was, cut down from `artifacts/trainworld/scratch/s6706/t6706_probe.rs`: keep `entry_len`, `run_past`,
-  the per-save thread loop with `mend_tests::load_real` and the `out-<n>.txt` skip-if-done files; drop `trace_lay`,
-  `diag_end`, `diag_walk` (the slow replay). Prints one row per flagged line and a per-save summary line.
-- **Saves** (one per game, list file `artifacts/trainworld/scratch/<tree>/saves.txt`, one absolute path per line): from
-  `artifacts/trainworld/held-saves/saves/`: game-day-324, game-day-212, world-sandbox-day-73, delhi-day-244,
-  seoul-day-26, niigata-day-26, niigata-day-5, niigata-day-1, sydney-day-3, berlin-day-2, new-york-day-1,
-  helsinki-day-121, sao-paulo-day-925, shanghai-metro-reality-dalex-day-8, new-york-boblovespi-day-511, then
-  a-realistic-united-korea-gloomilktea-day-1737 and polska-day-15922 last (large; T-6706 didn't finish them).
-- **Command** (from the tree root):
-  `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6705_measure --ignored --nocapture --save ../../artifacts/trainworld/scratch/<tree>/saves.txt`
-  `worker_allowlist.py` says allowed for Gemini and Claude in this relative form; the absolute `C:/...` form is refused.
-- **Stop at 20 min**: report the saves done (the probe resumes where it left off). Delete the probe and its hook
-  before reporting. Results: a table in `trainworld/notes/T-6705.md`; raw rows stay in the scratch folder.
-- The orchestrator shows the counts to her with the R27 wording below; the build starts after.
+## Step 0 results (measured 12-16 on master ead2eaa6f)
+Counts: `artifacts/trainworld/scratch/t6705/T-6705-step0.md`, raw rows `out-00..16.txt` beside it (probe
+`t6705_measure`, removed). 17 held saves, one per game, all loaded; 679 running rail lines.
+- **Measured from the station node to where the train reverses** (out and back halved, shunt legs counted at the
+  shunt length), 37 lines read over 450 m. 24 of them read exactly 0.46 km: an ordinary turnback beside the station
+  (half the platform, a short run to the crossover, then the train length plus 40 m shunt beyond it). Under the rule
+  below their crossover is about 120 m past the platform end, well inside 450 m: **they keep running.**
+- Between 0.5 and 1 km: seoul-26 l2 Dongincheon 0.52, game-day-324 l86 Bifuka 0.61 (inside the reach: keep running),
+  game-day-324 l84 Otoineppu 0.91 (borderline: keeps running only if its crossover's near end is within 450 m of the
+  platform end; the build's held-saves run says which).
+- **Over 1 km, 13 lines on 6 saves lose today's route:** game-day-324 l16 (Hama-Sarooma 86.6 km, Engaru 27.7), l153
+  Sunagawa 54.7, l41 Shihoro 29.7, l76 Atsutoko 29.4, l154 Sunagawa 19.1, l54 Kitami-Chuo 7.7, l56 Shari 1.9;
+  world-sandbox-73 l2 Manoteras 10.7; boblovespi-511 l34 Norfolk St 17.5, l5 Fulton St 1.1; seoul-26 l2 Noryangjin 3.2;
+  helsinki-121 l17 Sojamae 5 1.1; sao-paulo-925 l3 Republica 1.4. Each then gets a crossover at the end station
+  where one fits, else v0.4 turning there (D6), else shows broken; held-saves at build time gives the split.
+- **Lent turn points: 0 seen** on every save (counted where the stored route runs out and back past a `turnless`
+  end; a lent turn that never comes back through the stop would be missed, so "none seen", not proof).
+- 6 ends already on v0.4 turning and 4 lines already broken; unchanged by this task.
 
 ## Simplest model and invariant
 - **Invariant: a run's end turn happens at its end station.** After a train leaves its run's first stop without
-  reversing (the `FRESH` bit of `TurnState`), its one turn must come within that stop's reach: the switch it reverses
-  through, or the track end or platform it reverses at, lies within the platform reach plus 450 m (`THROAT_MAX_M`,
-  the same 450 m R80 searches) along built track. Out of reach no reversal of any kind is allowed while the turn is
-  owed. Nothing lends a turn: an end station that can't turn trains just has no turn, so the line shows broken.
+  reversing (the `FRESH` bit of `TurnState`), its one turn must come within that stop's reach: the crossover it turns
+  through, or the track end or platform it reverses at, lies within 450 m (`THROAT_MAX_M`) of the platform's end along
+  built track. Out of reach no reversal of any kind is allowed while the turn is owed. Nothing lends a turn: an end
+  station that can't turn trains just has no turn, so the line shows broken.
+- **Where the 450 m is measured, from the code, so R27 accepts exactly what R80 lays:** from the platform end
+  (`past_platform_start`: the station's anchor plus `platform_reach`, i.e. `platform_reach + 450` from the station
+  node), to the crossover's near end. That is R80's own measure: `walk_turnback_side` starts at the platform end and
+  `spot_on_side_ex` caps the crossover's near end at 450 m (`near_limit`). A shunt reverses through the crossover's
+  far switch, one crossover length further, so the check takes that switch as near when it or the other end of its
+  crossover host piece (`is_crossover_host`) is in reach. The shunt's train length plus 40 m beyond the switch is
+  never counted: R27 already sets it. No new margin; the 24 ordinary 0.46 km turnbacks pass with room.
 - Today the owed turn is free anywhere (`TurnState::reverse` returns `RunEnd` for any shunt, track end or platform),
   and a turnless end hands it to a turn point on the next stretch (`Lends`, `Turn::Lent`, `match_lent`). Both become
   one bounded rule in the one place that already owns run-end turns (`TurnState`), read by the router, the line check
@@ -49,14 +54,19 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
 - **R27**, old (master): "A train turns back only at a stop, a track end, a turn point an end stop lends, or a train
   length plus 40 m past a branch." (Her 12-16 00:30: the junction clause is not a rule; T-5951 leaves R27 unchanged.)
   New, whichever of T-5951 and T-6705 lands first: "A train turns back only at a stop, at a track end, or a train
-  length plus 40 m past a branch. At a line's end it turns within 450 m of its last stop's platform." Code column: drop `end_turns_on`'s
+  length plus 40 m past a branch. At a line's end, the crossover or track end it turns at is within 450 m of its last
+  stop's platform." (Names the crossover, since the train itself reverses a train length plus 40 m beyond it.)
+  Code column: drop `end_turns_on`'s
   lending role, add `net/validate.rs` `end_reach`, `TurnState::reverse`, `check_route_with`; Check adds the new test.
 - **D6**, old: "Loaded lines without crossover space on built track turn at the last stop without added delay under an
   alert, and each new update retries stopped lines and legacy turns once."
-  New: "Loaded lines that can't turn back on built track within 450 m of an end turn at that end's last stop without
-  added delay under an alert, and each new update retries stopped lines and legacy turns once." Text only: no D6 code
-  changes. After T-6668's second landing the retry clause is gone; after its third D6 is gone and there is nothing to
-  reword.
+  New, in plain words: "In a save from an older version, a line with no room for a crossover within 450 m of its end
+  station uses v0.4 turning there, and its panel shows an alert. Each new update tries once more to fit a crossover."
+  Text only: no D6 code changes.
+- **T-6668 changes D6 again, but she has already said yes to that** (12-15, "yes, this sounds great", on removing D6):
+  its second landing drops the second sentence, its third deletes D6, and lines like these then show broken until a
+  crossover is laid. So she reviews D6's wording once, here; T-6668's landings need no new ask about it. If T-6668's
+  third landing lands before T-6705, skip the D6 edit.
 - docs/track-and-service.md "Reversing partway" (about :1835): "at a lent turn point" goes; add that a run end's turn
   lies within 450 m of the platform; the T-3595 sentence (a station at a track end turned at without stopping) gains
   "within that reach". The module comment at the top of net/cycle.rs drops its lending sentence.
@@ -64,11 +74,16 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
 ## Changes
 - **net/validate.rs**
   - New `Network::end_reach(stop)`: the nodes within `platform_reach(stop) + THROAT_MAX_M` of station `stop` along
-    built track, any direction, through any node; a small bounded Dijkstra, sorted node list.
+    built track (within 450 m of the platform end), any direction, through any node; a small bounded Dijkstra, sorted
+    node list. It steps through piece parts and cuts as well as node ports (an anchored station has no ports of its
+    own and joins its piece through `cut_at`, as `turnless` reads it today), or an anchored end station's reach is
+    empty. A turn's node is near when it is in the list, or when it ends a crossover host piece whose other end is
+    (the far switch of a crossover R80 laid).
   - `Turn`: `Lent` becomes `Far` (an owed turn out of reach); `covered` is `RunEnd` only.
   - `TurnState`: `START`, `END`, `SEG`, `lent`, `can_lend` and the `ends` parameters go; `needs_stop` is `FRESH`.
-    `reverse` takes `near: bool` and, owing the turn and not `near`, returns `Far`; the lend branch goes. `depart`
-    loses `lent`.
+    `reverse` takes `near: bool` and, owing the turn and not `near`, returns `Far`, checked before the `own` test, so
+    an out-of-reach reversal at a node of another of the run's stops can't fall through to `Bare`; the lend branch
+    goes. `depart` loses `lent`.
   - `Lends` and `turnless`: deleted.
   - `run_turns`, `end_turns_on`, `open_end_turns`: no `lent` threading. `run_turns` works out `near` for a reversal
     only while the turn is owed and off the stop (a shunt's switch from `shunt_span`, else the reversal's node),
@@ -77,12 +92,18 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
     `Issue::NoWayBack` (the app shows "Trains can't turn back at the end of this line. Add a crossover near the end
     station."). The load mend closes the lenient window before it picks failing lines, so old saves' run-past lines
     go to the mend.
-- **net/cycle.rs**: `Pass` holds `reach: [Vec<u32>; 2]` (end_reach of stop 0, and of the k0 stop for run 1) instead of
-  `lends`; `search` passes `near` (the state's end node in `reach[run]`) to both `reverse` calls; `allowed` refuses
-  `Far`; the `point` test is `turn_end(n)` only; `TurnCosts::of` drops `Lent`. `price_visits`, `lap_price`: drop the
-  `lent` argument.
+- **net/cycle.rs**: `Pass` holds `reach: [Vec<u32>; 2]` instead of `lends`, `reach[r]` being `end_reach` of
+  `c.runs[r].first()` (empty for a circle lap or an empty run), so it names the same stop as `run_turns`' `stops[0]`
+  even where run 0's last stop and run 1's first are different nodes of one complex; `search` passes `near` (the
+  state's end node in `reach[run]`) to both `reverse` calls; `allowed` refuses `Far`; the `point` test is
+  `turn_end(n)` only. `TurnCosts::of` drops `Lent` and gets a `Far` arm (priced as `Bare`): `cycle_cost` and
+  `lap_price` call it on stored paths, which can still hold a far turn until the line is checked. `price_visits`,
+  `lap_price`: drop the `lent` argument.
 - **perdir.rs**: `match_lent` deleted; `match_run_passable` uses `match_kept` alone.
-- **runs.rs `reversals_ok`**: takes the far list and refuses any reversal in it (was: allows the borrowed ones).
+- **runs.rs `reversals_ok`**: takes the far list and refuses any reversal in it (was: allows the borrowed ones), only
+  when `!net.cycle_lenient`, the same gate as `check_route_with`. Unconditional, an old save's run-past line would be
+  neither broken nor running during the lenient load, so `running_before_repairs` (wasm/mend.rs) would drop it and
+  `record_stopped` would miss it if the mend failed.
 - **service/build.rs**: `build_run` and `rail_line` drop `lent` (the swap, and the `!lent[r]` term in `end_short`).
 - Not touched: `mend.rs`, `saves.rs`, `turns.rs` (the load mend and v0.4 trials work as now), and every file T-5951
   edits (`shunt.rs`, `pair_walk.rs`, `net/propose.rs`, `wasm/turns.rs`).
@@ -102,7 +123,8 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
 | `reversals_ok` | runs.rs:170 | service/build.rs:235 | runs.rs |
 | `lent` arrays | net/validate.rs:58, :731, :742, :777 | service/build.rs:69, :232, :511-525 | goes |
 | `match_lent` | perdir.rs:294 | perdir.rs:276 | goes |
-| `check_route_with` | net/validate.rs:517 | validate.rs:438; perdir.rs:703, :706; save/migrate_runs.rs:117 | validate.rs |
+| `check_route_with` (signature unchanged) | net/validate.rs:517 | validate.rs:438; perdir.rs:703, :706; save/migrate_runs.rs:117; wasm/mend.rs:178; wasm/onetrack.rs:223, :270; world/load.rs:71, :78, :106, :251, :281; tests wasm/plats_tests.rs:364, wasm/tests/route_tests.rs:412, world/impact_tests.rs:849 | validate.rs |
+| `cut_at` (stays) | net | net/validate.rs:655 (`turnless`, goes); net/cycle.rs:563; new `end_reach` | net |
 | `THROAT_MAX_M` | throat.rs:29 | shunt.rs:10, :122; stubturn.rs:70, :265, :321 | throat.rs |
 | `platform_reach` | net/stations.rs:1042 | shunt.rs:78 | stations.rs |
 
@@ -113,7 +135,7 @@ turn point ("lets fold it in and measure how many cases get messed up"). Written
 
 ## What the player will see
 A line whose end station has no turnback within 450 m no longer runs on to reverse at a far branch, track end or
-station (her game-day-324 lines ran 0.5-100 km past). Ending a line there is refused, as it is today where nothing at
+station (on the held saves 13 lines ran 1.1-87 km past; ordinary turnbacks beside the station are untouched). Ending a line there is refused, as it is today where nothing at
 all turns. A track edit that leaves a running line no turn within 450 m (removing its crossover) lays one where it fits
 (auto crossovers on) or leaves the line broken with "Trains can't turn back at the end of this line. Add a crossover
 near the end station." A line ending at a station that can't turn trains (one-way single track, like an airport loop
@@ -140,8 +162,9 @@ shows broken." This changes how lines route: the orchestrator files the big-desi
 - **New, turns_tests.rs `t6705_a_line_turns_back_within_450_m_of_its_end`**: `scenes::straight` double track, auto
   crossovers off; A's platform 100 m from the west track end, E's in the middle with track going on 2.4 km to a bare
   end. Shown on the base in the same run: [A, E] runs, turning 2.4 km past E. After: the line is refused (or broken
-  with `NoWayBack`). A crossover drawn (`draw_xo`) 200 m past E's platform: the line runs, turning there. Moved to 700 m
-  past: refused again.
+  with `NoWayBack`). A crossover drawn (`draw_xo`) with its near end 440 m past E's platform end: the line runs,
+  turning through its far switch and reversing a train length plus 40 m beyond (the edge R80 can lay, and the 0.46 km
+  shape). Near end 600 m past: refused again.
 - **Expected results that change (her 23:55 call; listed here for the close check):** wasm/balloon_tests.rs
   `t5426_tallinn_balloon_first_two_stops`, `t5426_tallinn_two_way_trunk_lent_turn`, `t5426_heathrow_t4` (its
   [T4, T23] half; the half with Hatton Cross in the line still runs), `t5426_lent_reversal_only_from_turnless_end`,
@@ -157,8 +180,9 @@ shows broken." This changes how lines route: the orchestrator files the big-desi
 - Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`; `agent_cargo.py wasm`; `node
   trainworld/checks/held-saves.mjs`; `node trainworld/checks/gates.mjs --change fix`.
 - **Stop rules:** a guard's turn moves or breaks: stop, report it with seconds before and after. held-saves: lines
-  that change should be those step 0 listed, each now shorter (a crossover), on v0.4 turning, or broken; any other
-  changed line: stop and report (save, line, station, km). The listed ones are the orchestrator's to pin with
+  that change should be the 13 over-1-km lines in "Step 0 results" (plus Otoineppu l84 if borderline), each now
+  shorter (a crossover), on v0.4 turning, or broken; any of the 24 0.46 km lines or any other line that changes:
+  stop and report (save, line, station, km). The listed ones are the orchestrator's to pin with
   `--why "T-6705: her 12-15 a-45 and 23:55, no run past the last stop, no lent turns"`.
 
 ## Production files
