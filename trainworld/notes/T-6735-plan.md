@@ -1,0 +1,4 @@
+# T-6735 plan
+
+**Call made mid-build, 12-16 10:26 (orchestrator, answering t6735's question 1):** Yes to all three: add the 'goal trade approved: <ask id>' sentence to the commit only on --goal-ok landings (the archive line records it too); leave CLAUDE.md alone, the main tree already has the new Goals wording and lands it separately; and any other not-done verdict still blocks, even beside an approved further-away one. Question: "T-6735: This tree has no commit close-check line (landTree uses message and coauthors only), and the read-only CLAUDE.md Goals bullet still bars regressions. Should I append the per-task close-check sentence to the commit only on --goal-ok landings or all finishes? I prefer only --goal-ok to preserve other commits, and leave CLAUDE.md to main. I will keep unrelated not done verdicts blocking even when an earlier further away finding is present."
+
