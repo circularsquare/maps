@@ -1086,6 +1086,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Changing a default like the reversal cost or the fleet cap doesn't break tests that only rely on it.
 - T-6692 [P2] {L:checks} Landing ignores master moves that touch only notes and docs
   - Context: Her 12-15 yes. Under landing.lock, agent-tree.mjs landTree reruns held saves and loops (4 attempts, then gives up) whenever master moved, even when the new commits touch only notes, docs or TASKS, which no check reads. Skip the reruns then; drop landing.md's 'no commits while a landing runs'. Worker answers, plan commits and world data commit automatically mid-landing anyway.
+- T-6708 [P1] {L:checks} edit_bench never builds a tree's WASM from another tree's cache
+  - Context: 12-15 T-6701's Asia bench ran a WASM without the tree's change: edit_bench.mjs (snap_wasm.py --if-light) builds in the shared editbench target-track folder without touching sim/, so cargo reused t6563's newer build and every click failed. The T-4189 trap perf_bench.mjs already guards. Fix in one place: touch sim/ or a per-tree target.
+  - Goal: A bench's tree WASM always holds that tree's sim code, and a mismatch stops the run
   - Goal: A landing is never delayed or given up by a notes or docs commit.
 - T-6693 [P2] {L:checks} Code and game data reach master only under landing.lock
   - Context: Her 12-15 yes after world data agreed. A commit touching code or game json outside a landing is refused. run_commit.py sync picks its freeze outside the lock, writes an owed-sync file and moves on; the commit goes in under landing.lock from the newest passing freeze, folding owed syncs. Publish refuses while one is owed. world_plan.json, borders.json stay uncommitted.
@@ -1097,7 +1100,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
 - T-6707 [P2] {L:checks} The close check reads the bench builder's report too
-  - Context: Twice on 12-15 (T-6675, T-6563) the close check refused a landing because it read only the worker's newest report, which predates the bench a builder ran afterwards, so the worker had to be resumed just to copy the figures. close_check.py's newest_report should take the newest report on the task from any agent, bench builders included.
+  - Context: Three times on 12-15 (T-6675, T-6563, T-6673) the close check refused a landing because it read only the worker's newest report, which predates the bench a builder ran afterwards, so the worker had to be resumed just to copy the figures. close_check.py's newest_report should take the newest report on the task from any agent, bench builders included.
   - Goal: A landing whose bench ran after the worker's report passes the close check without resuming the worker
 
 ## Waits on a rebuild
