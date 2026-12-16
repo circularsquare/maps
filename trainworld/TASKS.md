@@ -126,7 +126,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-14: splitting each market across workers costs nothing (73-85 s either way). What v0.4.7.2 lacked in the bench was the 9 markets, so it is no fair base; late November's master is (about 70 s). Left: the same figure after T-6269's map cuts.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load
-  - Context: Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
+  - Context: Next cut filed as T-6738. Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
   - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-6595 [P2] {L:loading} {goal:P2,P3} Workers stay at full count after a big load
   - Context: Her 12-14 diagnosis: the worker pool is cut from 3 to 1 right after the load, so a solve takes 131 s. T-4263 closed this fault, and it is back. Not covered by any open task.
@@ -199,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6702 [P2] {L:edit-speed} {goal:P1} Track readers see a planned branch as a junction
+- T-6702 [P2] {L:edit-speed} {goal:P1} Track readers see a planned branch as a junction (taking, 2026-12-16, agent t6702)
   - Context: Plan: notes/T-6564-plan.md, landing 9b (Astra, about 120 min). About 65 checks of a node's port count, and the app's snapping, would read a planned branch's node as a dead end; they move to one accessor counting the host as two, and end geometry, crossings, spreads, price and badge follow.
   - Goal: Every reader treats a planned branch's node as the junction today's split makes, with tests unchanged
 - T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
@@ -757,15 +757,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723)
+- T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent d6723)
   - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
   - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
-- T-6736 [P2] {L:track-simplify} A tram gets the room crossing trains actually leave (taking, 2026-12-16, agent t6736)
-  - Context: Plan: notes/T-6723-design.md, landing A (about 40 min, Astra). Capacity::fill charges a train at a tram's crossing its wanted rate (60 tph on World Sandbox line 4, which runs 5.1), so tram line 24 gets none and settling loops: 465 load rounds on master, 653 with T-6723. Master bug; lands before T-6723.
-  - Goal: Trams run in the gaps the trains really leave, as the docs say, and T-6723 can land without a slower load
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -836,16 +833,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back (taking, 2026-12-16, agent t6705b)
+- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back (taking, 2026-12-16, agent d6705b)
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
 - T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track
   - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
   - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
-- T-6728 [P2] {L:track-rework} End stations move along their track across joints (taking, 2026-12-16, agent t6728)
-  - Context: Plan: notes/T-6661-plan.md, landing L2. end_kept_op walks along the track to put the station's middle on the next piece instead of unjoining; anchor_clear_of drops the unjoin first try. About 50 min, Astra.
-  - Goal: An end station placed or lengthened across a joint moves along its own track, and no joint is unjoined to make room
-- T-6729 [P2] {L:track-rework} {after:T-6728} Stations across a change in track count
+- T-6729 [P2] {L:track-rework} Stations across a change in track count
   - Context: Plan: notes/T-6661-plan.md, landing L3, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
   - Goal: A station whose platform crosses a change in the number of tracks is built, each track followed on its own
 - T-6737 [P2] {L:track-rework} Station platforms drawn clear of tracks narrowing beside them
@@ -1184,6 +1178,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-16: one page with every in-game city on a map, model dials with near-live results, a city's pairs and trips by distance, all our real data marked by kind and as floor or estimate, and disagreements highlighted by severity. Details in notes/T-6741.md.
   - Goal: She can see the model and the real data side by side and spot where they disagree
   - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
+- T-6742 [P3] {L:world-rebuild} Long trips split by purpose
+  - Context: Her 12-16: replace ground and far trips with purposes, like short trips: business, tourism, shopping, visiting home. Visiting home could keep the same trips per person and reach farther as a country's people spread out; shopping should depend on what is nearby. Would also answer T-6740 (Yakutsk). Her words in notes/T-6742.md.
+  - Goal: Long trips follow why people travel, each purpose fitted to surveys
+  - Other: notes/T-6742.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

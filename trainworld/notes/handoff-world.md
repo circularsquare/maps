@@ -57,6 +57,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   and wire; helper spawned windowless, exits on stdin EOF; gates in each done-when; Market.directed needs a
   ground/far split; seconds limits as measured, not gates). Put them in stage 1's brief. Asked
   her: flights / GTMD judging rules, and the exact one-city mode later.
+  Her ~14:00 calls: China takes the blend (DECISIONS 12-09 line updated); trips abroad fixed in shape per border
+  but generous overall (T-6730). T-6742 filed: long trips by purpose (her idea), design round on her yes.
   She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
   light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
