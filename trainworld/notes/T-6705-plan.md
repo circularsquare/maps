@@ -1,5 +1,65 @@
 # T-6705 plan: no line runs past its last stop to turn back, and no end station lends its turn
 
+## Design round 2 (12-16)
+Read against master ba7972787, tree t6705b's diff and its notes/T-6705-diagnosis.md. **t6705b stays the base**: its
+model is the plan's. This section overrides any later line or mid-build call it contradicts.
+
+**1. Planned track.** Rule: the reach walks every track the line's route may use, built or planned, so a planned line
+turns where it will once built. `end_reach` drops its `edge_built` test (ports and cuts list only live pieces). That
+clears the 18 blueprint failures; one still failing after it is reported, not re-expected.
+
+**2. T-3595 is a partway reversal; the 11:28 call is overturned.** M and Br are stations at track ends, so each run's
+end turn happens at their platforms (the departure is not `FRESH`). The reversal out west is the one change of ends the
+branch's facing needs between two stops, priced as one. R27's 450 m binds only the turn at a line's end. Restore
+master's `built_past_a_headshunt_to_a_station_leaves_the_line_running` as it was, and master's T-3595 sentence in
+track-and-service.md (drop the tree's "Within that reach"). In "What the player will see", the sentence "Building track
+on from a line's end ... its own end station." becomes "A line reversing partway between two stops is unchanged."
+
+**3. Faults.**
+- Hang: the cut chainage comes from `anchor_of`, whose `Where::Mid` is rounded to the mm (net/stations.rs, "as the save
+  holds it"), so a station at a piece's end can sit 0.4 mm past it. `anchor_of` returns `mid.min(edge_len[piece])`:
+  every cut lies on its piece, no part is negative, and `end_reach` needs no clamp.
+- `her_r3_reverse_right_past_a_switch`: the router leaves stop 0 not knowing how the cycle closes, so `FRESH` is a guess.
+  On the first stretch an out-of-reach reversal returns `Bare` and sets `FAR0` (carried like `FRESH_USED0`);
+  `close(rev)` returns `Far` when `FAR0 && !rev`, and the closing step refuses `Far`. `run_turns` knows `came_in`: no change.
+- `t6283_table_hops_match_the_router`: `HopTable::search` offers `Included` only where `turn_near(end_reach(start.0), n)`
+  (reach once per search). A reverse search can't know the departure stop: it offers no `Included` and records no fresh
+  hop; `hop` fills a missing fresh pair with its forward search. Edit time: a few more searches, each bounded by `limit`.
+
+**4. One-way split clicks: intended.** A line ending on a one-way leg has no turn within 450 m, and the plan refuses
+ending a line there, as today where nothing turns. Clicking P then a leg station is refused ("No way back from this
+station on one-way track."); P, Q, then the leg works. Her 11-17 click-order acceptance is about the finished line,
+which every order still reaches. In `same_line_every_order` a click refused for want of a turn is clicked again after
+the next accepted stop, as a player would, and the final line must still match.
+
+**5. Rule wording: nothing new.** The plan's R27 text stands; its "At a line's end" is what settles item 2. The tree's
+shortened R27 ("... with turnback crossovers or track ends within 450 m of the end platform.") reads as a cap on every
+reversal: put back the plan's words. D6 as in the tree.
+
+**6. Expected results that change**, metres from the end stop's platform end to the turn (fixture geometry). Where the
+far turn is the test's point the line is refused or broken (`NoWayBack`); where it is only setup, the setup moves
+within reach and the asserts stay.
+
+| Test | m | Change |
+|---|---|---|
+| t5666_teardrop_balloon_turns_on_its_tail, t5666_teardrop_lap_one_goes_the_other_way_around, t6021_a_rerouted_balloon_reverses_at_mid_when_quicker, t5729_balloon_flag_stored_saved_and_migrated, t5683_end_walk_after_tail_turn_walks_past_first_stop, t5695_run_end_turnaround_counted_once (teardrop half), t5788_balloon_first_stop_stands_at_arrival, t6027_a_change_of_ends_costs_what_the_train_stands, t6537_only_the_tail_uses_a_turnaround, t6544_end_loop_one_way_track | 640 | setup: scene 8's single tail starts at x 250, not 0 (tail end 390 m out; scenes.rs `teardrop`, docs/test-scenes.md); only a metres or seconds figure that moves with the shorter tail may change |
+| her_t5348_turn_past_crossover, layout 5 only | 675 | broken: W, on a one-way siding, borrows no turn |
+| t5426_tallinn_dead_end_trunk | 1,570 | broken (the plan wrongly listed it as a guard) |
+| t5674_resplit_invariant_across_leg_flips | 2,940 | setup: [P, N] and [S, Q] run on through the split to the far end stop; invariant asserts stay |
+| t6390_planned_double_turns_at_the_distant_bare_end | 2,940 | crossover laid within 450 m past B, none near the far end; renamed t6705_... |
+| t6400_load_routed_line_gets_the_edit_crossovers | 1,940 | setup: the crossovers routed before saving go within 450 m of W and E |
+| t5415_stub_turn_far_side_tail | 490 (switch), 940 (end) | setup: tail ends 440 m past E's platform end, its crossover inside that |
+| t3952_turns_read_the_table, case [M, B] | 2,400 | that case is refused; the first case stays |
+| t3565_click_order_never_matters, t3565_three_and_one_three_and_none, t3651_passing_tracks_click_order_never_matters | 2,400-2,900 | item 4; sets whose finished line ends on a leg ("an end on a leg", "both legs past the end") refused in every order |
+| t3565_drop_and_end_beside_a_leg | 2,900 | ending at the leg stop is refused |
+| t3711_one_way_stop_at_a_two_way_platform, "built in order" | 2,900 | the far end stop is clicked before the leg stop |
+| t4748_leg_end_served_once_by_the_arriving_run | 2,900 | the line ending on a leg is refused |
+| t5009_wider_track_to_double_and_single | 1,400 | setup: bare ends 400 m past S0's and S1's platform ends |
+
+Any other failure, or a listed test failing some other way, is reported (test, expected, got) before any edit.
+
+VERDICT: simplest (one clamp at the cut's source, one state bit, one gate, one restore; no new rule)
+
 **Call made mid-build, 12-16 11:28 (orchestrator, to t6705b):** Orchestrator call on your T-3595 stop, from the approved plan (her yes): the far station is 4,000 m past T, over 450 m, so built_past_a_headshunt_to_a_station_leaves_the_line_running's expectation changes to 'turns within 450 m of its end stop, or broken', as the plan's What the player will see says: building track on from a line's end to a station far beyond no longer moves the line's turn out there. It is not a partway reversal: the line does not stop at that station, so a train going there only to turn is the run-past this task removes. Change that expectation, name it in your report, then build the plan and run the full Rust suite. General rule: fix your own code and carry on; stop and ask only before you change any other test's expected result, loosen or skip a check, or change a rule.
 
 **Call made mid-build, 12-16 11:38 (orchestrator, answering t6705b's question 1):** Yes: use short single-track tails joined to the double (same stations, 2.4 km to the bare end), laid the way the game lays them (draw them), so the base turns at the bare end and the new rule refuses it. Keep the 440 m crossover case. On T-3595 and blueprint_past_a_headshunt: build it, and if both still run past after the change, report the conflict with the metres rather than changing either expectation. Question: "T-6705 baseline probe: scenes::straight(2,5400,A=160,E=3000), built, Auto off gives NO cycle in all three cases including the 440 m crossover. Opposing one-way tracks cannot turn trains at either bare end by themselves. May I use short single-track ends joined to the double (same stations and 2.4 km distance to the bare end), so the base can turn at the bare end and the new rule can refuse it? Alternative: a west crossover and a distant east crossover, but that loses the bare-end case. I recommend the single tails. Also T-3595 uses exactly the same M-Br out-and-back geometry as the protected b"
