@@ -7,7 +7,7 @@
 // points in a new array of the same values remaking nothing. T-6275: a moved line's unchanged edges steadied again
 // nowhere, and a piece whose ends alone changed named as changed and steadied as a whole pass would.
 // Run with: npx vite-node src/map/corridors.test.ts
-import { besideSamples, newBesideState, steadyBeside, type Beside } from "./corridors";
+import { besideSamples, newBesideState, steadyBeside, type Beside, type RawBeside } from "./corridors";
 import { makeAnchor, setAnchor } from "./geo";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -50,7 +50,7 @@ const raw = besideSamples(ids, pts, ends, undefined, st);
 const raw1 = { n: raw.edges.get(1)!.edge.length, n10: raw.edges.get(10)!.n };
 const out = steadyBeside(raw, pts, ends, st);
 /** the samples of edge e that see edge f */
-const seeing = (b: Beside, e: number, f: number) => {
+const seeing = (b: RawBeside, e: number, f: number) => {
   const s = b.edges.get(e)!, v: number[] = [];
   for (let i = 0; i < s.n; i++) for (let x = s.first[i]; x < s.first[i + 1]; x++) if (s.edge[x] === f) v.push(i);
   return v;

@@ -5,7 +5,7 @@
 // corridors.ts' beside table, so an express on its own tracks shares the local's edges.
 
 import { anchor, kAtY, type Anchor } from "../map/geo";
-import { SAMPLE_M, type Beside, type EdgeSamples } from "../map/corridors";
+import { SAMPLE_M, type EdgeSamples, type RawBeside } from "../map/corridors";
 import { runWindowsOf } from "../map/lineRows";
 import type { RunRows } from "../map/runRows";
 
@@ -131,7 +131,7 @@ export function bandEdges(lines: readonly GraphLine[]): number[] {
  * complex, NO_COMPLEX for a node with no platform; `beside`: corridors.ts' table over `bandEdges`; `placedOn`: per
  * piece, the stations placed on it without cutting it (T-4037), [share of the piece from its end a, node] pairs in order.
  */
-export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphEdge[], pts: ReadonlyMap<number, Float32Array>, complexOf: Uint32Array, beside: Beside, at: Anchor = anchor(), placedOn?: ReadonlyMap<number, readonly number[]>): DiagramGraph {
+export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphEdge[], pts: ReadonlyMap<number, Float32Array>, complexOf: Uint32Array, beside: RawBeside, at: Anchor = anchor(), placedOn?: ReadonlyMap<number, readonly number[]>): DiagramGraph {
   const ends = new Map<number, GraphEdge>();
   for (const e of edges) ends.set(e.id, e);
   const isStation = (n: number) => n < complexOf.length && complexOf[n] !== NO_COMPLEX;

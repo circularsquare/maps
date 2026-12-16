@@ -38,14 +38,17 @@ export interface EdgeSamples {
   rel: Int8Array;
 }
 
-export interface Beside {
+export interface RawBeside {
   edges: Map<number, EdgeSamples>;
+  /** T-4153: the edges whose samples, points or ends may differ from the last call's, null when any may (the maps
+   * are the last call's, changed in place, when it gives a list) */
+  remade?: readonly number[] | null;
+}
+
+export interface Beside extends RawBeside {
   /** per edge, per edge beside it anywhere: [its offset averaged over every sample where they are
    * side by side (m, left of the first's a to b), rel, samples] */
   pair: Map<number, Map<number, [number, number, number]>>;
-  /** T-4153: the edges whose samples, pairs, points or ends may differ from the last call's, null when any may (the maps
-   * are the last call's, changed in place, when it gives a list) */
-  remade?: readonly number[] | null;
 }
 
 interface Prep {
@@ -117,9 +120,8 @@ const withPoints = (r: Raw, p: Float32Array): Raw => (r.prep.p === p ? r : { ...
 let cache = new Map<number, Raw>();
 let cacheWithin = 0;
 /** what the last call gave, handed back while nothing has changed */
-let lastOut: Beside | null = null;
-/** per edge, its samples as last given (the same object while unchanged) and its pair sums */
-let made = new Map<number, { samples: EdgeSamples; sums: Map<number, [number, number, number]> }>();
+let lastOut: RawBeside | null = null;
+let made = new Map<number, EdgeSamples>();
 /** per edge, the edges whose own records see it */
 let seenBy = new Map<number, Set<number>>();
 /** T-4153: `cache`'s edges' boxes in square cells of `size` local units (ids in no set order; one over more than IX_WIDE
@@ -189,7 +191,7 @@ function ixNear(ix: BoxIx, b: Prep["box"], pad: number, out: Set<number>) {
  * gives what it gave before. Without this a far jump of the view worked every edge out again. */
 /** T-4153: what `besideSamples` keeps between calls, one per network cache (map/network.ts), so a build from scratch
  * beside the kept one (`?patch=check`) neither reads nor moves it; the module's variables hold the one in use */
-export interface BesideState { cache: Map<number, Raw>; within: number; lastOut: Beside | null; made: typeof made; seenBy: Map<number, Set<number>>; boxIx: BoxIx | null; steady: Steady | null }
+export interface BesideState { cache: Map<number, Raw>; within: number; lastOut: RawBeside | null; made: typeof made; seenBy: Map<number, Set<number>>; boxIx: BoxIx | null; steady: Steady | null }
 export const newBesideState = (): BesideState => ({ cache: new Map(), within: 0, lastOut: null, made: new Map(), seenBy: new Map(), boxIx: null, steady: null });
 const sharedBeside: BesideState = { cache, within: cacheWithin, lastOut, made, seenBy, boxIx, steady: null };
 let inUse = sharedBeside;
@@ -245,7 +247,8 @@ function prepOf(id: number, p: Float32Array, a: number, b: number): Prep | null 
 /** whether `f` carries on from `e` through a node they share (the next stretch of the same track,
  * which is beside `e` only where they meet), rather than leaving it side by side */
 function carriesOn(e: Prep, f: Prep): boolean {
-  for (const [n, d] of [[e.a, e.da], [e.b, e.db]] as const) {
+  for (let i = 0; i < 2; i++) {
+    const n = i ? e.b : e.a, d = i ? e.db : e.da;
     const g = f.a === n ? f.da : f.b === n ? f.db : null;
     // arriving along e is the reverse of leaving along it
     if (g && -(d[0] * g[0] + d[1] * g[1]) > 0.5) return true;
@@ -270,7 +273,7 @@ const overlaps = (a: Prep["box"], b: Prep["box"], pad: number) => !(a[2] + pad <
  * check asks otherwise. `changes` (T-4153): the edges whose points, ends or place in `ids` may differ from the last
  * call's, so the call looks again only at those and the edges near them, and changes the last call's maps in place.
  */
-export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unknown>, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within = CORRIDOR_M, st: BesideState = sharedBeside, changes?: { edges: Iterable<number>[]; has: (id: number) => boolean }): Beside {
+export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unknown>, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within = CORRIDOR_M, st: BesideState = sharedBeside, changes?: { edges: Iterable<number>[]; has: (id: number) => boolean }): RawBeside {
   useBeside(st);
   if (within !== cacheWithin) (cache = new Map()), (lastOut = null), (boxIx = null);
   cacheWithin = within;
@@ -348,12 +351,8 @@ export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unkno
   ixOf();
   for (const id of [...made.keys()]) if (!raw.has(id)) (made.delete(id), seenBy.delete(id));
   remakeSamples(remake);
-  const out: Beside = { edges: new Map(), pair: new Map(), remade: null };
-  for (const id of raw.keys()) {
-    const m = made.get(id)!;
-    out.edges.set(id, m.samples);
-    for (const [f, x] of m.sums) putPair(out, id, f, x);
-  }
+  const out: RawBeside = { edges: new Map(), remade: null };
+  for (const id of raw.keys()) out.edges.set(id, made.get(id)!);
   return (lastOut = out);
 }
 
@@ -386,7 +385,7 @@ function unpair(out: Beside, f: number, g: number) {
  * whose points, ends or place among the edges with lines changed are prepared again, and the edges near them worked out
  * again as a whole call would (in id order where order counts). Null when so much changed that a whole call is quicker.
  */
-function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) => boolean }, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within: number): Beside | null {
+function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) => boolean }, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within: number): RawBeside | null {
   const out = lastOut!;
   const changed: Prep["box"][] = [], fresh = new Map<number, Prep>(), gone: number[] = [];
   const looked = new Set<number>();
@@ -455,29 +454,15 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
     if (p && fault !== "corridors") ixAdd(ix, p);
   }
   const remake = seersMoved(redone, (g) => was.get(g), (g) => cache.get(g), (g) => named.get(g));
-  const oldSums = new Map<number, Map<number, [number, number, number]> | undefined>();
   for (const id of gone) {
-    oldSums.set(id, made.get(id)?.sums);
     made.delete(id);
     seenBy.delete(id);
+    out.edges.delete(id);
   }
-  for (const f of remake) if (!oldSums.has(f)) oldSums.set(f, made.get(f)?.sums);
   const remade = remakeSamples(remake);
-  // the samples and pairs of the edges whose own changed, in the last call's maps
-  const touched = [...gone, ...remade];
-  for (const f of touched) {
-    for (const g of oldSums.get(f)?.keys() ?? []) unpair(out, f, g);
-    const m = made.get(f);
-    if (!m) {
-      out.edges.delete(f);
-      continue;
-    }
-    out.edges.set(f, m.samples);
-  }
-  for (const f of remade) for (const [g, x] of made.get(f)!.sums) putPair(out, f, g, x);
-  // (a fresh edge whose samples came out the same is named too, as its points or ends differ; not in `touched` above,
-  // whose unpairing only `remade`'s pairs put back)
-  out.remade = [...new Set([...touched, ...fresh.keys()])];
+  for (const f of remade) out.edges.set(f, made.get(f)!);
+  // Fresh edges can have different points or ends even when their samples match.
+  out.remade = [...new Set([...gone, ...remade, ...fresh.keys()])];
   return out;
 }
 
@@ -580,14 +565,14 @@ function recordsOf(redo: readonly Prep[], near: readonly Prep[], reach: number, 
         for (const code of v) {
           const fi = Math.floor(code / 1048576);
           if (fi === me) continue;
-          let on = carry.get(fi);
-          if (on === undefined) carry.set(fi, (on = carriesOn(e, near[fi])));
-          if (on) continue;
           const j = code - fi * 1048576, Q = near[fi].p;
           const ax = Q[j * 3], ay = Q[j * 3 + 1], ex = Q[j * 3 + 3] - ax, ey = Q[j * 3 + 4] - ay, l2 = ex * ex + ey * ey;
           const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2)) : 0;
           const d = (ax + ex * t - px) ** 2 + (ay + ey * t - py) ** 2;
           if (d > r * r) continue;
+          let on = carry.get(fi);
+          if (on === undefined) carry.set(fi, (on = carriesOn(e, near[fi])));
+          if (on) continue;
           if (bestD[fi] === Infinity) touched.push(fi);
           if (d < bestD[fi]) {
             bestD[fi] = d;
@@ -691,6 +676,7 @@ function remakeSamples(remake: ReadonlySet<number>): number[] {
     // (per sample the edges it lists, kept once a mirror comes to it, rather than its list looked
     // through for each: a sample in a bundle of thirty tracks takes hundreds)
     const nS = r.prep.n, F0 = r.first, extra = new Map<number, number[]>(), lists = new Map<number, Set<number>>(), by = seenAt.get(f) ?? [];
+    let total = r.edge.length;
     for (let t = 0; t < by.length; t += 3) {
       const g = by[t], i = by[t + 1], U = cache.get(g)!, x = by[t + 2], s = U.at[x];
       let has = lists.get(s);
@@ -704,47 +690,34 @@ function remakeSamples(remake: ReadonlySet<number>): number[] {
       let e = extra.get(s);
       if (!e) extra.set(s, (e = []));
       e.push(g, -U.off[x] * U.rel[x], i, U.rel[x]);
-    }
-    const own = (s: number, each: (edge: number, off: number, at: number, rel: number) => void) => {
-      if (F0) for (let y = F0[s]; y < F0[s + 1]; y++) each(r.edge[y], r.off[y], r.at[y], r.rel[y]);
-      const e = extra.get(s);
-      if (e) for (let y = 0; y < e.length; y += 4) each(e[y], e[y + 1], e[y + 2], e[y + 3]);
-    };
-    // each pair's offset over all the places it is side by side, from the lower id edge
-    const sums = new Map<number, [number, number, number]>();
-    let total = 0;
-    for (let s = 0; s < nS; s++) own(s, (g, d, _at, rl) => {
       total++;
-      if (g < f) return;
-      const old = sums.get(g);
-      if (old) {
-        old[0] += d;
-        old[2]++;
-      } else sums.set(g, [d, rl, 1]);
-    });
+    }
     const first = new Int32Array(nS + 1), edge = new Int32Array(total), off = new Float32Array(total), at = new Int32Array(total), rel = new Int8Array(total);
     let o = 0;
+    const append = (g: number, d: number, a: number, rl: number) => {
+      edge[o] = g;
+      off[o] = d;
+      at[o] = a;
+      rel[o] = rl;
+      o++;
+    };
     for (let s = 0; s < nS; s++) {
       first[s] = o;
-      own(s, (g, d, a, rl) => {
-        edge[o] = g;
-        off[o] = d;
-        at[o] = a;
-        rel[o] = rl;
-        o++;
-      });
+      if (F0) for (let y = F0[s]; y < F0[s + 1]; y++) append(r.edge[y], r.off[y], r.at[y], r.rel[y]);
+      const e = extra.get(s);
+      if (e) for (let y = 0; y < e.length; y += 4) append(e[y], e[y + 1], e[y + 2], e[y + 3]);
     }
     first[nS] = o;
-    const len = r.prep.cum[r.prep.cum.length - 1] / r.prep.k, was = made.get(f)?.samples;
+    const len = r.prep.cum[r.prep.cum.length - 1] / r.prep.k, was = made.get(f);
     // the same samples as before stay the same object, which tells `lineBands` nothing changed there
     if (was && was.n === r.prep.n && Object.is(was.len, len) && sameArr(was.first, first) && sameArr(was.edge, edge) && sameArr(was.off, off) && sameArr(was.at, at) && sameArr(was.rel, rel)) continue;
-    made.set(f, { samples: { n: r.prep.n, len, first, edge, off, at, rel }, sums });
+    made.set(f, { n: r.prep.n, len, first, edge, off, at, rel });
     changed.push(f);
   }
   return changed;
 }
 
-/** an edge's samples' pair sums, from the lower id edge of each pair (as `remakeSamples` makes them) */
+/** an edge's samples' pair sums, from the lower id edge of each pair */
 function sumsOf(f: number, s: EdgeSamples): Map<number, [number, number, number]> {
   const sums = new Map<number, [number, number, number]>();
   for (let x = 0; x < s.edge.length; x++) {
@@ -782,8 +755,6 @@ const FILL = 5;
  * a gap's far end is among them however the gap sits against the partner's pieces, and as far as an edit's change
  * is followed to the gaps that may join or split over it */
 const TRACK_M = 2 * HOLD_RUN_M;
-/** record keys: edge times this plus record or sample index */
-const KEY_M = 2 ** 21;
 
 /**
  * T-6079 (notes/draw-redesign-design.md L2): `besideSamples`' records steadied once per pair of tracks, for every drawing
@@ -799,7 +770,7 @@ const KEY_M = 2 ** 21;
  * of its edges, so an edit's call looks again only where `beside.remade` names; an edge whose result is the same keeps
  * the same samples object.
  */
-export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, reach = 0): Beside {
+export function steadyBeside(beside: RawBeside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, reach = 0): Beside {
   const raw = beside.edges, old = st.steady, whole = !old || !beside.remade || old.reach !== reach;
   const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null }, reach } : old;
   st.steady = S;
@@ -909,13 +880,29 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
   // stepping to the next sample of its track beside the same track, and across to the record mirroring it. A track
   // goes on through a joint (any, not only plain) only onto a piece carrying it on, so a stretch is one pair of tracks:
   // a branch's graze with the track beside its trunk, or the pieces of a station throat beside each other, stay apart
-  const fate = new Map<number, Uint8Array>();
-  const fateOf = (g: number) => {
-    let v = fate.get(g);
-    if (!v) fate.set(g, (v = new Uint8Array(raw.get(g)!.edge.length)));
+  const marks = new Map<number, { fate: Uint8Array; seen: Int32Array; counted: Int32Array }>();
+  const marksOf = (g: number) => {
+    let v = marks.get(g);
+    if (!v) {
+      const s = raw.get(g)!, n = s.edge.length;
+      v = { fate: new Uint8Array(n), seen: new Int32Array(n), counted: new Int32Array(s.n) };
+      marks.set(g, v);
+    }
     return v;
   };
-  const sameTrack = (g: number, f: number) => g === f || carriesOn(cache.get(g)!.prep, cache.get(f)!.prep);
+  const continuations = new Map<number, number[]>();
+  const continuationsOf = (g: number) => {
+    let next = continuations.get(g);
+    if (!next) {
+      next = [];
+      const e = cache.get(g)!.prep;
+      const meeting = new Set([...(S.at.get(e.a) ?? []), ...(S.at.get(e.b) ?? [])]);
+      for (const h of meeting) if (h !== g && carriesOn(e, cache.get(h)!.prep)) next.push(h);
+      continuations.set(g, next);
+    }
+    return next;
+  };
+  const sameTrack = (g: number, f: number) => g === f || continuationsOf(g).includes(f);
   const sampleOf = (s: EdgeSamples, x: number) => {
     let lo = 0, hi = s.n - 1;
     while (lo < hi) {
@@ -925,23 +912,26 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
     }
     return lo;
   };
+  let stamp = 0;
   const settle = (e: number, x: number): number => {
-    const fe = fateOf(e);
+    const fe = marksOf(e).fate;
     if (fe[x]) return fe[x];
-    const seen = new Set<number>(), smp = new Set<number>(), list: number[] = [];
+    stamp++;
+    const list: number[] = [];
     let metres = 0, big = false;
     const visit = (g: number, y: number) => {
-      const k = g * KEY_M + y;
-      if (seen.has(k)) return;
-      seen.add(k);
+      const m = marksOf(g);
+      if (m.seen[y] === stamp) return;
+      m.seen[y] = stamp;
       list.push(g, y);
-      if (fateOf(g)[y] === 1) big = true;
+      if (m.fate[y] === 1) big = true;
     };
     visit(e, x);
     for (let q = 0; q < list.length && !big; q += 2) {
       const g = list[q], y = list[q + 1], s = raw.get(g)!, i = sampleOf(s, y), f = s.edge[y];
-      if (!smp.has(g * KEY_M + i)) {
-        smp.add(g * KEY_M + i);
+      const counted = marksOf(g).counted;
+      if (counted[i] !== stamp) {
+        counted[i] = stamp;
         // (both tracks' samples counted: a stretch is as long as half of them)
         if ((metres += s.len / s.n) >= 2 * CORRIDOR_MIN_M) big = true;
       }
@@ -964,7 +954,7 @@ export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Arr
       const t = raw.get(f);
       if (t) for (let z = t.first[s.at[y]]; z < t.first[s.at[y] + 1]; z++) if (t.edge[z] === g) visit(f, z);
     }
-    for (let q = 0; q < list.length; q += 2) fateOf(list[q])[list[q + 1]] = big ? 1 : 2;
+    for (let q = 0; q < list.length; q += 2) marksOf(list[q]).fate[list[q + 1]] = big ? 1 : 2;
     return big ? 1 : 2;
   };
 
