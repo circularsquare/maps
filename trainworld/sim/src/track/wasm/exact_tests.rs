@@ -1947,7 +1947,7 @@ fn t5263_stage3_visits_platforms_remove_and_add_after() {
 
     // 3. `add_exact_stop_after` re-inserts B into run 0 with exact (side, place) preserved.
     let b_side0 = t.w.net.side_places(b, 0)[0];
-    assert_eq!(t.add_exact_stop_after(l, 0, 0, b, 0, b_side0 as u32), 0, "{}", t.issues());
+    assert_eq!(t.add_exact_stop_after(l, 0, 0, b, 0, b_side0 as u32, None), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_runs(l)[0].len(), 3);
     assert_eq!(t.w.net.line_runs(l)[0][1], crate::track::net::RunStop::pinned(b, 0, Some(b_side0)));
 
@@ -2030,7 +2030,7 @@ fn t5342_reject_unroutable_exact_stop_adds() {
     assert_eq!(t.w.net.line_stops(l), &[a]);
     assert!(!t.line_broken(l));
 
-    assert_ne!(t.add_exact_stop_after(l, 0, 0, b, 0, b_p0), 0, "unroutable 2nd add_exact_stop_after rejected");
+    assert_ne!(t.add_exact_stop_after(l, 0, 0, b, 0, b_p0, None), 0, "unroutable 2nd add_exact_stop_after rejected");
     assert_eq!(t.w.net.line_stops(l), &[a]);
     assert!(!t.line_broken(l));
 
@@ -2049,7 +2049,7 @@ fn t5342_reject_unroutable_exact_stop_adds() {
     assert_ne!(t.platform_stop(m, d, 2, 255), 0, "one-way 2nd platform_stop with no way back rejected");
     assert_eq!(t.w.net.line_stops(m), &[c]);
     assert!(!t.line_broken(m));
-    assert_ne!(t.add_exact_stop_after(m, 0, 0, d, 2, 255), 0, "one-way 2nd add_exact_stop_after rejected");
+    assert_ne!(t.add_exact_stop_after(m, 0, 0, d, 2, 255, None), 0, "one-way 2nd add_exact_stop_after rejected");
     assert_eq!(t.w.net.line_stops(m), &[c]);
     assert!(!t.line_broken(m));
 
@@ -2069,7 +2069,7 @@ fn t5342_reject_unroutable_exact_stop_adds() {
     assert_eq!(t.w.net.line_runs(k)[0].len(), 1);
     assert_eq!(t.w.net.line_runs(k)[1].len(), 2);
     let y_p1 = t.w.net.side_places(y, 1)[0] as u32;
-    assert_ne!(t.add_exact_stop_after(k, 1, 0, y, 1, y_p1), 0, "adding to run 1 while run 0 has < 2 stops rejected");
+    assert_ne!(t.add_exact_stop_after(k, 1, 0, y, 1, y_p1, None), 0, "adding to run 1 while run 0 has < 2 stops rejected");
     assert_eq!(t.w.net.line_runs(k)[1].len(), 2, "run 1 unchanged after refusal");
 }
 
@@ -2296,7 +2296,7 @@ fn t5348_return_platform_gets_its_dwell() {
     let side = net.arrive_side(arrival).unwrap();
     let place = net.arrive_place(d, side, net.track_of(arrival).unwrap()).unwrap();
     // A platform click can extend the line to D, where turnaround replaces dwell.
-    assert_eq!(t.add_exact_stop_after(l, 1, 0, d, side.into(), place.into()), 0, "{}", t.issues());
+    assert_eq!(t.add_exact_stop_after(l, 1, 0, d, side.into(), place.into(), None), 0, "{}", t.issues());
     t.settle_owed();
     assert_eq!(t.w.net.back_run(l).unwrap().0, [c, d, a]);
     let run = &t.w.svc.lines[l as usize].runs[1];

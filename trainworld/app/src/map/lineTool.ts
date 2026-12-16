@@ -5,7 +5,7 @@ import { mobileDevice } from "../workers/deviceMemory";
 import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
 import { stopClick } from "../game/routeFaults";
-import { stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
+import { type RailAddPosition, stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -36,16 +36,15 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     say(tr("toolNotes.viaTap"), true);
     return;
   }
-  // T-5143: an exact-stops row's Add a waypoint after / Add a stop after button is waiting for this click
   const draftLine = lineDraft.peek().line;
   const rowAdd = stopRowAdd.peek();
-  if (rowAdd?.mode === "rail" && rowAdd.line === draftLine && tk.stops?.isExact()) {
+  if (rowAdd?.mode === "rail" && rowAdd.line === draftLine && tk.stops) {
     if (rowAdd.kind === "waypoint") {
       const via = tk.viaTrack(e.point.x, e.point.y);
       if (via) {
         stopRowAdd.value = null;
         tk.stops.clearTag();
-        tk.addVia(via, rowAdd.afterRun, rowAdd.afterHop, rowAdd.afterFrom, rowAdd.afterTo);
+        tk.addVia(via, rowAdd);
         return;
       }
       say(tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), true);
@@ -144,16 +143,33 @@ export function viaTrack(tk: Tools, px: number, py: number): { edge: number; slo
   return hit;
 }
 
+// An earlier queued edit may have moved or removed the waypoint before this click reaches the worker.
+function rowPosition(id: number, position: RailAddPosition) {
+  const w = clickWorld();
+  const line = w?.save.lines.find((l) => l.num === id);
+  if (!line) return null;
+  if (!("via" in position)) {
+    const { afterRun: run, afterHop: after, afterFrom: from, afterTo: to } = position;
+    return { run, after, from, to };
+  }
+  const { via, insert } = position;
+  const current = w?.lineStats[line.id]?.vias?.find((v) => v.index === via.index);
+  if (!current || current.edge !== via.edge || current.slot !== via.slot || current.at !== via.at || current.run !== via.run || current.gap !== via.gap) {
+    say(tr("tools.stopFailed"), true);
+    return null;
+  }
+  return { run: via.run, after: via.gap, insert };
+}
+
 /** T-4929: the waypoint put on the line being edited; it waits its turn among the stop edits, as the route it makes
  * depends on the stops before it */
-export function addVia(tk: Tools, at: { edge: number; slot: number; at: number }, afterRun?: number, afterHop?: number, afterFrom?: number, afterTo?: number) {
+export function addVia(tk: Tools, at: { edge: number; slot: number; at: number }, after?: RailAddPosition) {
   const id = lineDraft.peek().line, game = gameStamp.peek();
   if (id === null) return;
   const go = async () => {
-    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const pin = afterHop !== undefined
-      ? { run: afterRun ?? 0, after: afterHop, ...(afterFrom !== undefined && afterTo !== undefined && afterFrom >= 0 && afterTo >= 0 ? { from: afterFrom, to: afterTo } : {}) }
-      : {};
+    if (game !== gameStamp.peek() || (!after && !clickWorld()?.save.lines.some((l) => Number(l.id) === id))) return;
+    const pin = after && rowPosition(id, after);
+    if (pin === null) return;
     const op: EditOp = { op: "lineVia", line: id, ...at, ...pin };
     const a = await edit(op, false, false, "rows", game);
     if (game !== gameStamp.peek()) return;
@@ -230,17 +246,14 @@ function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
   tk.stops?.refuseAt(why);
 }
 
-/** T-5143, T-5263: insert `(station, side, place)` into exact-stops line `id` right after the chosen row
- * (`addExactStopAfter`), preserving the clicked platform and waiting its turn among stop edits. */
-function addExactStopAfter(tk: Tools, id: number, after: { afterRun: number; afterHop: number }, station: number, side: number, place: number) {
+function addExactStopAfter(tk: Tools, id: number, after: RailAddPosition, station: number, side: number, place: number) {
   stopClick();
   const game = gameStamp.peek();
   const go = async () => {
     if (game !== gameStamp.peek()) return;
-    const w = clickWorld();
-    const line = w?.save.lines.find((l) => Number(l.id) === id);
-    if (!line) return;
-    const op: EditOp = { op: "addExactStopAfter", line: id, run: after.afterRun, after: Math.max(0, after.afterHop), station, side, place };
+    const pin = rowPosition(id, after);
+    if (!pin) return;
+    const op: EditOp = { op: "addExactStopAfter", line: id, run: pin.run, after: pin.after, insert: pin.insert, station, side, place };
     const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);

@@ -11,7 +11,7 @@ import { loadNunito } from "./fonts";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
-import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
+import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection, type LineVia } from "./types";
 import { TRACK_SPECS } from "./trackKinds";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
@@ -402,8 +402,11 @@ export const loadChanges = signal<number[]>([]);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** Display order can be reversed, so keep the target in running order alongside the visible row. */
+export type RailAddPosition =
+  | { afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
+  | { via: LineVia; insert: number };
 type StopRowAdd = { line: number; index: number; n: number } & (
-  | { mode: "rail"; kind: "stop" | "waypoint"; place: number; run: number; node: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
+  | ({ mode: "rail"; kind: "stop" | "waypoint" } & RailAddPosition)
   | { mode: "ferry"; kind: "stop"; port: number }
 );
 export const stopRowAdd = signal<StopRowAdd | null>(null);

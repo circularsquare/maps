@@ -65,7 +65,7 @@ import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
-import { ExactStops, ExactToggle, RowRemoveButton } from "./ExactStops";
+import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
 import { displayedStopCount } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS } from "../../game/trackKinds";
@@ -579,6 +579,8 @@ function RailLineInspector({ id }: { id: string }) {
   // (the passed stations come with the world, so new stops never show with the old gaps, T-648;
   // the gaps picked hold for the world version they were picked in)
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
+  const plain = own?.exact && own.visits?.length ? null : l;
+  const { waypointRows } = useRailRows(plain?.num ?? -1, plain?.stops.length ?? 0, own?.vias, editingStops);
   const [pendingAt, setPendingAt] = useState<{ v: number; gaps: number[] } | null>(null);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
   // T-3962: the stop whose track chip's list is open
@@ -809,7 +811,7 @@ function RailLineInspector({ id }: { id: string }) {
     );
   };
   // T-4896: an exact line is a plain numbered list in running order, with no related lines or flat junction marks
-  const exact = st.exact && st.visits?.length ? st.visits : null;
+  const exact = plain ? null : st.visits;
   const related = relatedLines.value && nStops >= 2 && !exact;
   // T-1391: a loop shows each station once, its bar going on past both ends; while its stops are
   // edited the last row stays, holding the button that opens the loop
@@ -817,21 +819,10 @@ function RailLineInspector({ id }: { id: string }) {
   // T-646, T-4984: after stop `i`, the line's waypoints in this hop (always) and, while stops are edited, the stations
   // the line passes before the next
   const afterStop = (i: number, inArc = false) => {
-    const viasHere = (st.vias ?? []).filter((v) => (v.run === 0 && v.gap === i) || (v.run === 1 && nStops >= 2 && nStops - 2 - v.gap === i));
-    if (flip && viasHere.length > 1) viasHere.reverse();
-    const viaRows = viasHere.map((v) => (
-      <li class="via" key={`via-${v.index}`}>
-        {inArc && <i class="arc mid" aria-hidden="true" />}
-        <span class="grow">
-          <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>
-        </span>
-        {editingStops && (
-          <button class="btn icon mini danger" data-tip={tr("lineInspector.removeWaypoint")} aria-label={tr("lineInspector.removeWaypoint")} onClick={() => void stopEdit({ op: "dropVia", line: l.num, index: v.index })}>
-            <Icon.cross />
-          </button>
-        )}
-      </li>
-    ));
+    const drop = (index: number) => void stopEdit({ op: "dropVia", line: l.num, index });
+    const forward = waypointRows(0, i, flip, inArc, drop);
+    const back = i + 1 < nStops ? waypointRows(1, nStops - 2 - i, !flip, inArc, drop) : [];
+    const viaRows = flip ? back.concat(forward) : forward.concat(back);
     // T-3007: a station a side line stops at counts too, though it also has its own row in related lines
     const here = editingStops ? passed.filter((p) => p.gap === i) : [];
     const passedRows = (!here.length || i + 1 >= nStops) ? null : (() => {

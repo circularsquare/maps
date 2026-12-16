@@ -1451,6 +1451,8 @@
   "exactStops.pinnedTip": "You chose this platform",
   "exactStops.addStop": "Add a stop after {name}",
   "exactStops.addWaypoint": "Add a waypoint after {name}",
+  "exactStops.stopAfterWaypoint": "Add a stop after this waypoint",
+  "exactStops.waypointAfterWaypoint": "Add a waypoint after this waypoint",
   "exactStops.stopAdding": "Stop adding",
   "exactStops.addStopHint": "Pick a station on the map",
   "exactStops.addWaypointHint": "Pick a track on the map",

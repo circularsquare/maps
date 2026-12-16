@@ -5,6 +5,7 @@ use crate::track::service::LineSvc;
 use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{RunStop, Runs};
+use crate::track::vias::Via;
 use super::*;
 use super::groups::{chain_ops, group_chains, settle_groups};
 pub(super) use super::schedule::Limits;
@@ -60,7 +61,7 @@ fn single_lap(net: &Network, d: &mut LineData) -> bool {
 pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
     let mut d = net.line_data(id)?;
     let was_open = !closed(&d.stops);
-    let order = edited_stops(net, stops, Some(id)).unwrap_or_else(|| distinct_stops(stops));
+    let order = edited_stops(net, stops, Some(id), None).unwrap_or_else(|| distinct_stops(stops));
     let closing = was_open && closed(&order);
     if closing {
         d.loop_kind = LoopKind::Circle;
@@ -93,7 +94,7 @@ impl TrackApi {
     /// Add a line with a whole-line fleet at each demand level.
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
-        let order = edited_stops(&self.w.net, stops, None).unwrap_or_else(|| distinct_stops(stops));
+        let order = edited_stops(&self.w.net, stops, None, None).unwrap_or_else(|| distinct_stops(stops));
         let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, None);
         let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
@@ -504,7 +505,7 @@ impl TrackApi {
                     k.runs[1 - keep].remove(drop);
                     k.runs[keep][at].one = one;
                     k.sync_stops(net);
-                    if let Some(order) = edited_stops(net, &k.stops, Some(id)) {
+                    if let Some(order) = edited_stops(net, &k.stops, Some(id), None) {
                         k.runs = crate::track::runs::autofill(net, &k.runs, &order, k.one_way, None);
                     }
                     k.runs
@@ -1346,30 +1347,32 @@ pub(super) fn distinct_stops(stops: &[u32]) -> Vec<u32> {
 /// (a lollipop's loop stops taken out) make no loop (T-1273): the line ends where it turns, a
 /// terminus, rather than reversing partway there. A loop stops at every pass of a station it stops
 /// at (T-3122, `every_pass`).
-pub(super) fn edited_stops(net: &Network, stops: &[u32], line: Option<u32>) -> Option<Vec<u32>> {
-    edited_stops_in(net, stops, line, &ComplexesOnce::new())
+pub(super) fn edited_stops(net: &Network, stops: &[u32], line: Option<u32>, settled: Option<&[Via]>) -> Option<Vec<u32>> {
+    edited_stops_in(net, stops, line, settled, &ComplexesOnce::new())
 }
 
-fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, cx: &ComplexesOnce) -> Option<Vec<u32>> {
+fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, settled: Option<&[Via]>, cx: &ComplexesOnce) -> Option<Vec<u32>> {
     let stops = distinct_stops(stops);
     if !closed(&stops) {
         return Some(stops);
     }
-    let mut ok = true;
-    let vias: Vec<crate::track::vias::Via> = line
-        .and_then(|l| net.line_data(l).map(|d| (l, d)))
-        .map(|(l, mut d)| {
-            if !d.vias.is_empty() {
-                d.runs = crate::track::runs::autofill_in(net, &d.runs, &stops, d.one_way, None, cx);
-                ok = super::platforms::settle_edit(net, l, &mut d, false);
+    // A prepared edit can already have split a hop at a player-chosen waypoint slot.
+    let prepared;
+    let vias = if let Some(vias) = settled {
+        vias
+    } else if let Some((l, mut d)) = line.and_then(|l| net.line_data(l).map(|d| (l, d))) {
+        if !d.vias.is_empty() {
+            d.runs = crate::track::runs::autofill_in(net, &d.runs, &stops, d.one_way, None, cx);
+            if !super::platforms::settle_edit(net, l, &mut d, false) {
+                return None;
             }
-            d.vias
-        })
-        .unwrap_or_default();
-    if !ok {
-        return None;
-    }
-    let [lap, _] = net.plain_cycle([&stops, &[]], line, &vias)?.runs;
+        }
+        prepared = d.vias;
+        prepared.as_slice()
+    } else {
+        &[]
+    };
+    let [lap, _] = net.plain_cycle([&stops, &[]], line, vias)?.runs;
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
     if n == 0 || (0..n).any(|i| app_entry(lap[i]) != app_entry(lap[n - 1 - i]) ^ 1) {
@@ -1502,7 +1505,7 @@ fn keep_cut_run(
 
 /// A simple line `d`'s runs (as `old`) filled for its stations `order`, in the order they had.
 fn refill(net: &Network, l: u32, d: &LineData, old: &Runs, order: &[u32], cx: &ComplexesOnce) -> Runs {
-    let edited = edited_stops_in(net, order, Some(l), cx);
+    let edited = edited_stops_in(net, order, Some(l), None, cx);
     crate::track::runs::autofill_in(net, old, edited.as_deref().unwrap_or(order), d.one_way, None, cx)
 }
 

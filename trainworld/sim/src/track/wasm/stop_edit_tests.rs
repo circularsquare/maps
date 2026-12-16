@@ -278,6 +278,27 @@ fn no_limiter(a: &TrackApi, l: u32) -> bool {
     (0..cap.res.len()).all(|r| cap.wire_kind(r) != 9 || !cap.users_of(r).iter().any(|u| u.line == l))
 }
 
+#[test]
+fn waypoint_row_loop_uses_pending_hop() {
+    use crate::track::net::{path_edge, path_key};
+    use crate::track::runs::{autofill, exact_closed};
+    use crate::track::vias::Via;
+    let (mut w, [a, m, j, k]) = long_balloon();
+    let id = crate::track::tests::line(&mut w, &[a, m, k, m, a], [6.0, 4.0, 2.0]);
+    let net = &w.net;
+    let mut d = net.line_data(id).unwrap();
+    let p = d.path.iter().copied().find(|&p| {
+        let (x, y) = net.path_nodes(p);
+        (x, y) == (j, k) || (x, y) == (k, j)
+    }).unwrap();
+    d.runs = autofill(net, &d.runs, &[a, m, a], d.one_way, None);
+    let split = |data: &crate::track::net::LineData| platforms::simple_split(net, id, data).unwrap().runs;
+    // Without the pending waypoint it is cheaper to turn at M than to go around the loop.
+    assert!(!exact_closed(&split(&d)[0]));
+    d.vias.push(Via { piece: path_edge(p), key: path_key(p), s: 100.0, hop: (m, a), hop_idx: 1, run: 0 });
+    assert!(exact_closed(&split(&d)[0]));
+}
+
 /// T-1273: taking the loop's stops out of a balloon left [A, M, A], a "loop" that runs out to M and
 /// back the same way, reversing partway at M with the limiter; M is the line's end, a terminus.
 #[test]
@@ -673,7 +694,7 @@ fn t5970_add_exact_stop_after_beats_cheaper_slot() {
     assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
 
     // Add Branch after B (row 1): strictly more expensive (backtracks past the junction), yet obeyed (E23).
-    assert_eq!(s.a.add_exact_stop_after(id, 0, 1, branch, 2, 255), 0, "{}", s.a.issues());
+    assert_eq!(s.a.add_exact_stop_after(id, 0, 1, branch, 2, 255, None), 0, "{}", s.a.issues());
     assert_eq!(
         s.a.w.net.line_stops(id),
         &[s.first, b, branch, s.mid, s.k, s.mid, b, s.first],

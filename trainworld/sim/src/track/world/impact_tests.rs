@@ -568,7 +568,7 @@ fn t5417_kept_line_run0_frozen() {
     let (sw, se) = (add_st(&mut a, 500.0, 0.0, "W"), add_st(&mut a, 2500.0, 0.0, "E"));
     let l = make_line(&mut a, &[sw, se], "L");
     let len = a.w.net.edge_len[arc as usize];
-    assert_eq!(a.add_line_via_at(l, arc, 0, len / 2.0, 0, 0, -1, -1), 0, "{}", a.issue_text());
+    assert_eq!(a.add_line_via_at(l, arc, 0, len / 2.0, 0, 0, -1, -1, None), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(l).unwrap();
     d.vias.clear();
     assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issue_text());

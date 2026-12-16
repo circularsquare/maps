@@ -1437,6 +1437,8 @@
   "exactStops.pinnedTip": "Hover line on a stop's number in a line view's exact stop list, or on a lit platform circle on the map while a line's stops are edited, when the player picked that platform.",
   "exactStops.addStop": "Hover and screen-reader label of the per-row button in Exact stops edit mode or a ferry's Edit route to insert a stop after this row. name: station or port name.",
   "exactStops.addWaypoint": "Hover and screen-reader label of the per-row button in Exact stops edit mode that lets the player pick a track on the map to add a waypoint after this station. name: station name.",
+  "exactStops.stopAfterWaypoint": "Hover and screen-reader label for inserting a station immediately after this waypoint in a rail line's stop list.",
+  "exactStops.waypointAfterWaypoint": "Hover and screen-reader label for inserting another waypoint immediately after this one in a rail line's stop list.",
   "exactStops.stopAdding": "Hover on an active Add a stop after or Add a waypoint after button in Exact stops edit mode or a ferry's Edit route. Clicking it again cancels the pick.",
   "exactStops.addStopHint": "Inline hint row under a stop and bottom-left tool hint while waiting for the player to pick a station on the map to insert after that stop.",
   "exactStops.addWaypointHint": "Inline hint row under a stop and bottom-left tool hint while waiting for the player to pick a track on the map for a waypoint after that station.",

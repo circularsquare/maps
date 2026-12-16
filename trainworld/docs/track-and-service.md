@@ -1777,7 +1777,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   on existing track (bounded by the best cycle found so far) and `propose_cycle` where crossovers are needed, picking the cheapest cycle in seconds (trying run 0
   first on two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way
   tracks); Exact
-  Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
+  Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A waypoint row in either stop list also
+  fixes the insertion slot among that hop's waypoints. Both searches use only that slot. Adding a stop there splits the
+  waypoints between the two new hops at the same slot and keeps the requested stop order. Other stop edits keep each
   waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
   adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, only one whose track
   is gone is dropped, and a live waypoint its path no longer passes stays as it is. A reorder that runs a one-way

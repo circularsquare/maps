@@ -29,7 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, type RailAddPosition, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -755,7 +755,7 @@ export class Tools {
   // ---------------------------------------------------------------- lines
 
   viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null { return viaTrack(this, px, py); }
-  addVia(at: { edge: number; slot: number; at: number }, afterRun?: number, afterHop?: number, afterFrom?: number, afterTo?: number) { addVia(this, at, afterRun, afterHop, afterFrom, afterTo); }
+  addVia(at: { edge: number; slot: number; at: number }, after?: RailAddPosition) { addVia(this, at, after); }
   dropVia(index: number) { dropVia(this, index); }
   moveVia(index: number, at: { edge: number; slot: number; at: number }) { moveVia(this, index, at); }
   toggleStop(station: number, oneWay = false) { toggleStop(this, station, oneWay); }

@@ -1008,7 +1008,7 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     let [e0, e1] = [[0, 2], [1, 3]].map(|[east, west]| {
         let l = line(api.world_mut(), &[s1, s2], [2.0; 3]);
         for (run, slot) in [(0, east), (1, west)] {
-            assert_eq!(api.add_line_via_at(l, wide, slot.into(), 0.5, run, 0, -1, -1), 0, "{}", api.issue_text());
+            assert_eq!(api.add_line_via_at(l, wide, slot.into(), 0.5, run, 0, -1, -1, None), 0, "{}", api.issue_text());
         }
         api.settle_owed();
         // Even an exact hop can match a waypoint's partner track.

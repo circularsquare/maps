@@ -121,11 +121,11 @@ function Notice() {
   // T-3118, T-4984: with the Loop or Waypoint button on, what the next tap does
   const looping = loopTap.value;
   const viaing = viaTap.value;
-  const exactAdd = tl === "line" && stopRowAdd.value?.mode === "rail" && stopRowAdd.value.line === draft.line ? stopRowAdd.value : null;
+  const rowAdd = tl === "line" && stopRowAdd.value?.mode === "rail" && stopRowAdd.value.line === draft.line ? stopRowAdd.value : null;
   const hint = looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
     : viaing ? t("toolNotes.viaTap")
     : tl === "ferry" && stopRowAdd.value?.mode === "ferry" ? t("ferryDraw.addPortHint")
-    : exactAdd ? (exactAdd.kind === "waypoint" ? t("toolNotes.exactWaypointHint", { touch }) : t("exactStops.addStopHint"))
+    : rowAdd ? (rowAdd.kind === "waypoint" ? t("toolNotes.exactWaypointHint", { touch }) : t("exactStops.addStopHint"))
     : draftLine && world.value?.lineStats[draftLine.id]?.bus ? t("toolNotes.busHandHint", { touch })
     : tl === "line" && draft.stops.length === 1 ? t("toolNotes.lineNext", { touch })
     : tl === "trip" && sel?.kind === "trip" && !sel.to ? t("toolNotes.tripEnd", { touch })
@@ -156,7 +156,7 @@ function Notice() {
   const sq = mode !== "select" && <span class="mode-sq" style={{ background: clickColour(mode) }} />;
   // T-3118: on touch a Loop button stands in for the right click (a held finger works too)
   const loopButton = (on: boolean) => touch && on && (
-    <button class={"btn text" + (looping ? " on" : "")} aria-pressed={looping} onClick={() => { loopTap.value = !looping; if (!looping) viaTap.value = false; }}>{t("toolNotes.loop")}</button>
+    <button class={"btn text" + (looping ? " on" : "")} aria-pressed={looping} onClick={() => { loopTap.value = !looping; if (!looping) { viaTap.value = false; stopRowAdd.value = null; } }}>{t("toolNotes.loop")}</button>
   );
   // T-4984: on touch a Waypoint button stands in for Shift click on track (a held finger on track works too)
   const viaButton = (on: boolean) => touch && on && (

@@ -1185,8 +1185,8 @@ export class StopMarkers {
       this.place();
     }
     // T-4929, T-5143: over a waypoint's dot, its click; Shift held over track (or a circle in exact mode), or an armed
-    // exact-row waypoint button over any track, the click that adds one
-    const add = this.line && this.exact ? stopRowAdd.peek() : null;
+    // row waypoint button over any track, the click that adds one
+    const add = stopRowAdd.peek();
     const rowAdd = add?.mode === "rail" && add.line === this.line?.num ? add : null;
     if (rowAdd?.kind === "waypoint") {
       const overTrack = onTrack();

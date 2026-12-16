@@ -472,7 +472,7 @@ function applyInner(op: EditOp): Applied {
     case "dropExactStop":
       return { r: a.remove_exact_stop(op.line, op.run, op.index) === 0 ? 0 : DROP_REFUSED };
     case "addExactStopAfter":
-      return { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place) };
+      return { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place, op.insert) };
     case "retryLegacy":
       return { r: a.retry_legacy(op.line) };
     case "finalizeLineCrossovers": {
@@ -488,7 +488,7 @@ function applyInner(op: EditOp): Applied {
       return { r: a.drop_auto_crossover(op.line, op.at[0], op.at[1]) };
     case "lineVia": {
       const r = op.after !== undefined
-        ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1)
+        ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1, op.insert)
         : a.add_line_via(op.line, op.edge, op.slot, op.at);
       if (r === 0) return { r: 0 };
       const k = a.issue_kinds();

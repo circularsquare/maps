@@ -772,7 +772,7 @@ fn t5415_kadaka_and_bastioni() {
     assert_eq!(b.set_line_exact(0, true), 0, "{}", b.issues());
     let side = b.w.net.line_runs(0)[0][1].side;
     let place = b.w.net.side_places(bs, side)[0];
-    assert_eq!(b.add_exact_stop_after(0, 0, 0, bs, side as u32, place as u32), 0, "{}", b.issues());
+    assert_eq!(b.add_exact_stop_after(0, 0, 0, bs, side as u32, place as u32, None), 0, "{}", b.issues());
     assert!(!b.line_broken(0) && b.w.net.line_runs(0)[0].iter().any(|s| s.node == bs), "{}", b.issues());
     assert!(no_two_way_double(&b));
     cheapest_over_candidates(&b, 0);

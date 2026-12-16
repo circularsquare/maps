@@ -454,11 +454,10 @@ impl TrackApi {
         self.commit_runs(id, d.runs, vec![], EditKind::Removal, true).unwrap_or(0)
     }
 
-    /// T-5263 / T-5416 §2.1: insert `(station, side, place)` into exact-mode line `id` right after `(run, after_idx)`,
-    /// preserving the clicked `(side, place)` as `Pin::Pinned` and explicitly allowing duplicate stops (`allow_dup = true`).
-    pub fn add_exact_stop_after(&mut self, id: u32, run: u32, after_idx: u32, station: u32, side: u32, place: u32) -> u32 {
+    /// A waypoint slot fixes the order even on a plain line, where automatic insertion could pick a different hop.
+    pub fn add_exact_stop_after(&mut self, id: u32, run: u32, after_idx: u32, station: u32, side: u32, place: u32, insert: Option<u32>) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() {
+        if (!d.exact && insert.is_none()) || d.bus.is_some() || d.ferry.is_some() {
             return self.refuse(Issue::LinePath { line: id });
         }
         if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 {
@@ -471,20 +470,62 @@ impl TrackApi {
         let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
         let r = (run as usize).min(1);
         let pos = if d.runs[r].is_empty() { 0 } else { (after_idx as usize + 1).min(d.runs[r].len()) };
-        if (pos > 0 && d.runs[r][pos - 1].node == station) || (pos < d.runs[r].len() && d.runs[r][pos].node == station) {
+        if d.exact && ((pos > 0 && d.runs[r][pos - 1].node == station) || (pos < d.runs[r].len() && d.runs[r][pos].node == station)) {
             return self.refuse(Issue::StopTwice { line: id, node: station });
         }
-        let way_ops = if side_u8 < 2 && place_opt.is_some() {
+        let way_ops = if d.exact && side_u8 < 2 && place_opt.is_some() {
             self.flex_way_ops_for(station, side_u8, place_opt.unwrap())
         } else {
             vec![]
         };
-        d.runs[r].insert(pos, RunStop::pinned(station, side_u8, place_opt));
-        match self.commit_runs(id, d.runs, way_ops, EditKind::Add, true) {
+        if let Some(slot) = insert {
+            if !split_via_hop(&mut d, r, after_idx, slot, station) {
+                return self.refuse(Issue::LinePath { line: id });
+            }
+        }
+        if d.exact {
+            d.runs[r].insert(pos, RunStop::pinned(station, side_u8, place_opt));
+        } else {
+            if d.stops.contains(&station) {
+                return self.refuse(Issue::StopTwice { line: id, node: station });
+            }
+            let gap = after_idx as usize;
+            let at = if r == 0 { gap + 1 } else { d.stops.len() - gap - 1 };
+            d.stops.insert(at, station);
+            d.runs = autofill(&self.w.net, &d.runs, &d.stops, d.one_way, None);
+        }
+        let allow_dup = d.exact;
+        match self.commit_order(id, d, way_ops, EditKind::Add, allow_dup, false) {
             Ok(code) => code,
             Err(why) => self.refuse_reach(id, why),
         }
     }
+}
+
+/// The plain list shows forward waypoints followed by return waypoints in reverse order.
+fn split_via_hop(d: &mut LineData, run: usize, gap: u32, slot: u32, station: u32) -> bool {
+    let mirror = d.stops.len().checked_sub(gap as usize + 2);
+    if !d.exact && mirror.is_none() {
+        return false;
+    }
+    let mut held = 0;
+    for v in &mut d.vias {
+        let before = if v.run as usize == run && v.hop_idx == gap {
+            held += 1;
+            held <= slot
+        } else if !d.exact && v.run as usize != run && Some(v.hop_idx as usize) == mirror {
+            true
+        } else {
+            continue;
+        };
+        if before {
+            v.hop.1 = station;
+        } else {
+            v.hop.0 = station;
+            v.hop_idx += 1;
+        }
+    }
+    held > 0 && slot <= held
 }
 
 /// The twin of stop `runs[r][idx]` where it is a shared end: the other run's copy on an open line,
@@ -577,7 +618,7 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
 pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
     let mut ld = d.clone();
     ld.sync_stops(net);
-    let s = super::lines::edited_stops(net, &ld.stops, Some(id))?;
+    let s = super::lines::edited_stops(net, &ld.stops, Some(id), Some(&ld.vias))?;
     ld.runs = autofill(net, &ld.runs, &s, ld.one_way, None);
     Some(ld)
 }
