@@ -1,5 +1,7 @@
 # T-6495 plan: lines are pushed apart on the map, never pulled together
 
+**Call made mid-build, 12-16 07:18 (orchestrator, answering t6495's question 1):** Landing 1 only. Landing 2 gets its own task with a sheet for Anita; name its title, context and goal in your report and I'll file it. Checks: typecheck, the three TS suites the plan names (they guard what you change), and one screenshot of the Seoul Guro/Onsu spot at medium zoom, beside master's at the same view. No sweep, no benchmarks. Question: "Plan says Landing 1 T-6495 and Landing 2 new task with sheet for Anita before landing. Confirm this run is landing 1 only as I recommend, or both? Budget says typecheck and one screenshot, plan also names three TS suites, sweep and Seoul game. I recommend three TS suites and one Seoul screenshot, no sweep or benchmarks here. Confirm scope and checks please."
+
 ## Settled (12-14, wins over the text below)
 - **Look A.** Anita: "zoomed far out the current look is nice. so i think A." Far out (zoom 15 and out) must look like today: as many bands, as wide. She wasn't sure
   what the options meant, so landing 2's sheet goes to her before it lands.
