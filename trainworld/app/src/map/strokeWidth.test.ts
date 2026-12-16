@@ -12,7 +12,7 @@ import { bpRailsPx, bpTrackPx, linePx, lineRampPx, pieceOuterPx, trackPx, trackR
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
-import { LINE_VIEW_WIDTH, bandWidth, widthRamp } from "./bandConstants";
+import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, bandGapPx, bandPitch, bandWidth, pairExtra, widthRamp } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import { interp } from "./gl";
 
@@ -29,10 +29,10 @@ assert(W_MIN > 0 && TRAFFIC_WIDTH > 0, "demandLayers.ts no longer has W_MIN and 
 const from = STROKE_VS.indexOf("  bool bpLine"), floorAt = STROKE_VS.indexOf("  w = max(w, 1.0);"), to = STROKE_VS.indexOf("\n", floorAt);
 assert(from > 0 && floorAt > STROKE_VS.indexOf("  if (ghost) {") && to > from, "STROKE_VS no longer has the bpLine..pixel floor slice");
 const body = STROKE_VS.slice(from, to)
-  .replace(/^\s*(bool|float|int|vec3)\s+/gm, "let ")
+  .replace(/^\s*(bool|float|int|vec3|vec4)\s+/gm, "let ")
   .replace(/\{ gl_Position = [^;]*; return; \}/g, "return null;");
-type Drawn = { core: number; w: number; lane_off: number } | null;
-const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off };\n}`) as (env: object) => Drawn;
+type Drawn = { core: number; w: number; lane_off: number; pairEdge: number } | null;
+const drawnOf = new Function("env", `with (env) {\n${body}\nreturn { core, w, lane_off, pairEdge };\n}`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
 const LANE_SHIFT = "  if (lm > 1) off -= axis * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;";
@@ -41,11 +41,11 @@ const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-const glsl = { mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0, v_dash: 0 };
+const glsl = { abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0, v_dash: 0 };
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ z: 0 }),
+  u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,
@@ -78,7 +78,7 @@ for (const lane of [0, 1]) {
   for (const pitch of [9, 10, 10.01, 12, 15, 16]) {
     const loss = shaderRamp(1000, 1500, pitch, clamp, Math.abs);
     assert(Math.abs(loss - widthRamp(1000, 1500, pitch)) < 1e-6, "CPU and shader ramp disagree");
-    const d = drawnOf({ ...env({ kind: 1, traffic: 0, z: 0, flags: 0, lane, mode: 0 }), u_band: 1, u_band_pitch: pitch, a_start_ref: { w: 1500 }, a_end_ref: { w: 1500 }, bandEnd: () => ({ z: loss }) });
+    const d = drawnOf({ ...env({ kind: 1, traffic: 0, z: 0, flags: 0, lane, mode: 0 }), u_band: 1, u_band_pitch: pitch, a_start_ref: { w: 1500 }, a_end_ref: { w: 1500 }, bandEnd: () => ({ x: 0, w: 0, z: loss }) });
     assert(d && d.w <= prev + 1e-6 && (pitch !== 10.01 || prev - d.w < 0.05), "band width jumps at first contact");
     prev = d.w;
   }
@@ -95,6 +95,25 @@ const shapes: [string, number, number][] = [["single, or a bundle's or crossover
 type Kind = { name: string; tram?: boolean; hsr?: boolean };
 type Look = { kind: number; width: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; casing?: number; bp: Bp; tram?: boolean; hsr?: number; rail?: (z: number) => number; oneHsr?: number; layer?: (w: number) => number };
 const kinds: Kind[] = [{ name: "rail" }, { name: "tram", tram: true }, { name: "high speed", hsr: true }];
+const pairBody = /float pairExtra\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+assert(pairBody && STROKE_VS.includes("u_width.x * slot + toMid + pairEdge * 0.5"), "missing pair edge adjustment");
+const shaderPair = new Function("lonePx", "linePx", "gapPx", "n", "max", "abs", pairBody);
+for (let i = 100; i <= 150; i++) for (const k of kinds) {
+  const zoom = i / 10, width = lineRampPx(zoom, 1, 1), pitch = bandPitch(width), gap = bandGapPx(pitch);
+  const base = env({ kind: 1, traffic: 0, z: 0, flags: 0, lane: 1, mode: 0, width, G: laneState(zoom).gap,
+    tram: k.tram, hsr: k.hsr ? interp(zoom, HSR_WIDTH) : undefined });
+  const lone = drawnOf(base)!.w;
+  for (const count of [2, 3, 4]) {
+    const x = (count - 1) * BAND_SHARE / 2, z = count / COUNT_RANGE;
+    const d = drawnOf({ ...base, u_band: 1, u_band_gap: gap, a_across: { z, w: z },
+      bandEnd: () => ({ x, z: 1 - BAND_SHARE, w: 0 }) })!;
+    const span = (count - 1) * pitch + d.pairEdge + d.w, old = count * pitch - gap;
+    const expected = count === 2 ? Math.max(old, 1.1 * lone) : old;
+    assert(Math.abs(span - expected) < 1e-6, `${k.name} at ${zoom}: ${count} lines span ${span}, expected ${expected}`);
+    assert(Math.abs(d.w - d.pairEdge - pitch + gap) < 1e-6, "inside edge moved");
+    assert(Math.abs(shaderPair(lone, width, gap, count, Math.max, Math.abs) - d.pairEdge) < 1e-6, "shader and CPU pair adjustment differ");
+  }
+}
 const viewsAt = (zoom: number, k: Kind): [string, Look][] => {
   const wl = lineRampPx(zoom, 1, 1), bp = bpRailsPx(wl, 1), tw = k.tram ? TRAM_WIDTH : 1, h = k.hsr ? interp(zoom, HSR_WIDTH) : undefined;
   const floor = (w: number) => Math.max(w, 1), common = { bp, tram: k.tram, hsr: h };

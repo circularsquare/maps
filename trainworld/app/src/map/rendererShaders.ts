@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { ACROSS_GLSL, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
+import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -371,8 +371,8 @@ void main() {
   float bandOn = u_kind == 1 ? u_band : 0.0;
   bool tBand = u_band_traffic == 1 && u_cap <= 0.0;
   float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch;
-  vec3 band0 = bandEnd(a_start, a_start_ref, pitch);
-  vec3 band1 = bandEnd(a_end, a_end_ref, pitch);
+  vec4 band0 = bandEnd(a_start, a_start_ref, pitch);
+  vec4 band1 = bandEnd(a_end, a_end_ref, pitch);
   bool shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
   float bandOut = tBand ? 0.0 : bandOn * mix(band0.z, band1.z, along);
@@ -398,6 +398,8 @@ void main() {
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   float w, lane_off = 0.0;
+  float pairEdge = 0.0;
+  float slot = mix(band0.x, band1.x, along);
   // what each look draws of its rails' width (\`core\`): built track adds its casing; blueprint's casing pass is its rails,
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
   float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
@@ -414,6 +416,13 @@ void main() {
       // a line planned along blueprint fills the middle of the blueprint under it
       w = bpLine ? (u_bp.x * tw * tk + pairW) * bandW + extra + cas
         : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + pairW + extra + cas;
+    }
+    // Grow only the outside edge, leaving the gap and every slot reader in place.
+    if (shared && !trafficLine && !bpLine) {
+      float n = mix(a_across.z * ${COUNT_RANGE} + band0.w, a_across.w * ${COUNT_RANGE} + band1.w, along);
+      float lone = u_width.x * wmul * lineK + lfm * G;
+      pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
+      w += abs(pairEdge) * bandOn;
     }
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)
@@ -491,7 +500,7 @@ void main() {
   if (bandOn > 0.0) {
     float toMid = ribbonPull(mix(band0.y, band1.y, along) * u_band_m, u_width.x);
     off += axis * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
-      : (u_width.x * mix(band0.x, band1.x, along) + toMid) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
+      : (u_width.x * slot + toMid + pairEdge * 0.5) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
   }
   c.xy += off / half_vp * c.w;
   gl_Position = c;

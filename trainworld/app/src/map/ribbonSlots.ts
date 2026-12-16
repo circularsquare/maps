@@ -75,7 +75,7 @@ export interface SlotState {
 export const newSlotState = (): SlotState => ({ lines: new Map(), cov: new Map(), ribId: new Map(), ribs: [], live: 0, table: new Float32Array(2) });
 
 interface Place { mem: number[]; values: Val[] }
-interface Tangent { contact: number; scale: number; v: number; m: number }
+interface Tangent { n: number; contact: number; scale: number; v: number; m: number }
 interface Curve extends Tangent { sources: BendSource[] }
 interface Val extends Tangent { bends: Bend[]; K: number; q: number; rib: number; slot: number; s: number; walk: number }
 const closePitch = pitchUnits(18);
@@ -343,7 +343,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
         const K = b - a, slice = a * mem.length + b;
         const rib = recipes[slice] ??= ribOf(mem.slice(a, b), ss.slice(a, b));
         for (let j = a; j < b; j++) values.push({
-          K: read.pack ? mem.length : K, rib, slot: j - a, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
+          n: K, K: read.pack ? mem.length : K, rib, slot: j - a, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
           v: s * slotShift(K, j - a), m: K > 1 ? s * sum / K : 0, q: K > 1 ? 1 - BAND_SHARE : 0,
         });
       }
@@ -386,7 +386,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
   };
   const valAt = (id: number, e: number, i: number, f: number, cache: boolean, key: number): Val => {
     const p = placeAt(e, i, f, cache);
-    return p.values[p.mem.indexOf(id)] ?? { contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
+    return p.values[p.mem.indexOf(id)] ?? { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -693,6 +693,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       p[x + 3] = !r.ease && mix.length === 2 ? mix[0] : -1;
       p[x + 4] = curve.m;
       p[x + 7] = curve.contact;
+      p[x + 8] = curve.n;
       sec.push(mix.length / 2, ...mix);
     });
     prof[k] = profileWithBends(p, rows.map(({ curve }) => curve.sources));
@@ -729,6 +730,7 @@ function sampleAt(w: Sample[], m: number, into?: Curve, weight = 1): number {
   const a = w[lo], b = w[hi];
   const t = b.at > a.at ? Math.max(0, Math.min(1, (m - a.at) / (b.at - a.at))) : 0;
   if (into) {
+    into.n += weight * (a.value.n + t * (b.value.n - a.value.n));
     into.contact += weight * (a.value.contact + t * (b.value.contact - a.value.contact));
     into.scale += weight * (a.value.scale + t * (b.value.scale - a.value.scale));
     if (t < 1 && a.value.bends.length) into.sources.push({ bends: a.value.bends, weight: weight * (1 - t) });
@@ -761,7 +763,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
   for (let k = 0; k < ns; k++) {
     lo[k] = sc[k] - sL[k] / 2;
     hi[k] = sc[k] + sL[k] / 2;
-    if (packed ? middle.runs[k] !== middle.runs[k + 1] : Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9) moves[k] = 1;
+    if (packed ? middle.runs[k] !== middle.runs[k + 1] : pw[k][0].value.n !== pw[k + 1][0].value.n || Math.abs(pv[k] - pv[k + 1]) >= 1e-9 || Math.abs(pq[k] - pq[k + 1]) >= 1e-9) moves[k] = 1;
   }
   let rLo = -Infinity, rHi = Infinity;
   for (let k = 0; k < ns; k++) if (moves[k]) { if (lo[k] < rLo) lo[k] = rLo; rLo = lo[k]; }
@@ -811,7 +813,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       }
     }
   }
-  const differs = (first: Val, v: Val) => v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP ||
+  const differs = (first: Val, v: Val) => v.n !== first.n || v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP ||
     v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta);
   for (let i = 0; i < pw.length; i++) {
     const w = pw[i];
@@ -860,7 +862,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       touch(k + 1, t);
       touch(k, -t);
     }
-    curve = { contact: 0, v: 0, m: 0, scale: 0, sources: [] };
+    curve = { n: 0, contact: 0, v: 0, m: 0, scale: 0, sources: [] };
     if (packed) middle.weights.clear();
     q = 0;
     const o = kf.length;
@@ -872,7 +874,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
       if (packed) {
         const run = middle.runs[p];
         middle.weights.set(run, (middle.weights.get(run) ?? 0) + w);
-      }
+      } else curve.n += w * pw[p][0].value.n;
       curve.v += w * pv[p];
       q += w * pq[p];
       // its recipe's weight, summed over the pieces sharing it
@@ -963,6 +965,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     const a = wOf(anchor), b = wOf(nx);
     const line = (x: number) => {
       const c = curves[x], t = (km[x] - m0) / dm;
+      if (Math.abs(a.n + t * (b.n - a.n) - c.n) > 1e-6) return false;
       if (Math.abs(a.contact + t * (b.contact - a.contact) - c.contact) > 0.01) return false;
       if (Math.abs(a.m + t * (b.m - a.m) - c.m) > M_STEP) return false;
       // With matching slots and no bends, pitch cancels and the metres test is tighter.

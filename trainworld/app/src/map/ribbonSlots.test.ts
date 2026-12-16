@@ -85,10 +85,10 @@ const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id
 const knotsOf = (o: LineSlots, k: number, pitch?: number) => {
   const p = o.prof[k];
   if (!p) return [];
-  const [x, c] = bandKnots(p, 0), rows: { f: number; v: number; q: number; rec: number; m: number; t: number }[] = [];
+  const [x, c] = bandKnots(p, 0), rows: { n: number; f: number; v: number; q: number; rec: number; m: number; t: number }[] = [];
   for (let i = 0; i < c; i++) {
     const at = x + i * KNOT, band = knotBand(p, at, pitch);
-    rows.push({ f: p[at], v: band.slot, q: band.widthLoss, rec: band.recipe, m: band.metres, t: o.base[k] + i });
+    rows.push({ n: band.n, f: p[at], v: band.slot, q: band.widthLoss, rec: band.recipe, m: band.metres, t: o.base[k] + i });
   }
   return rows;
 };
@@ -617,6 +617,17 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
     if (own) assert(Math.abs(k.v) < TOL, `fit: line ${l.id} alone on its track has no slot (${k.v.toFixed(3)})`);
     else if (per === 1) assert(Math.abs(Math.abs(k.v) - BAND_SHARE / 2) < TOL, `fit: line ${l.id} at pitch ${pitch} has a slot of two (${k.v.toFixed(3)})`);
     checked++;
+  }
+}
+
+// Two lines sharing track pick up a third on the next track as the pitch grows.
+{
+  const n = net([[1, 1, 2, [[0, 0], [900, 0]]], [2, 3, 4, [[0, 18], [900, 18]]]]);
+  const r = run(n, [1, 2, 3].map(id => ({ id, ok: true, path: [fwd(id === 3 ? 2 : 1)] })));
+  for (const id of [1, 2, 3]) {
+    const count = (pitch: number) => knotsOf(r.out.get(id)!, 0, pitch)[0].n;
+    assert(count(7) === (id === 3 ? 1 : 2) && count(14) === 3, "pool size follows the merge");
+    assert(count(10) > count(7) && count(10) < 3, "pool size eases before contact");
   }
 }
 

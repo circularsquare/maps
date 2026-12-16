@@ -250,8 +250,12 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
-  set on `renderer.lineBands` in main.ts, redrawn at once). In the Line view: on an edge with two or more lines each line is a band 80% of a line's width in its
-  colour less 15% of its slot, at most 1 px (`bandGapPx`, T-2126, T-6164: the casing's colour, white in the light theme and dark in
+  set on `renderer.lineBands` in main.ts, redrawn at once). In Line view each shared slot is 80% of the base line width.
+  For exactly two lines, each outer edge reaches at least 55% of that line's lone width from the middle
+  (T-6176). Two of one kind thus span at least 110% of one. Wider pairs keep their width. The extra
+  eases in and out with the number of lines sharing at the current zoom. It leaves the slots, trains,
+  arrows and middle gap in place. Three or more lines keep the original slot widths.
+  The gap takes 15% of a slot, at most 1 px (`bandGapPx`, T-2126, T-6164: the casing's colour, white in the light theme and dark in
   the dark one, shows between bands at every zoom), its sides and round caps smoothed on a sharp
   ramp (1.6 x the distance to the edge, minus 0.5 px) so the gap keeps its width at every angle and
   a gap falling between two pixel columns still leaves them 70% casing, and the caps no fatter than

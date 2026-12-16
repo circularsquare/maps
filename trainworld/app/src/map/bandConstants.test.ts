@@ -1,6 +1,6 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
-import { BAND_END, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
@@ -22,29 +22,36 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   writeAcross(b, 1, 1, -Math.PI / 2);
   assert(b[2 * BAND_END] !== 0 && near(acrossAt(b, 0, 0, seg).x, 1), "zero angle survives");
   assert(!bandDiffers(b, 0, 1) && !sameBands(b, 0, b, 1, 1), "only redraw depends on the axes");
+  const original = b.slice();
+  b[b.length - 1] = Math.round(32767 / COUNT_RANGE);
+  assert(!sameBands(original, 0, b, 0, 2), "a count change invalidates the cached bands");
+  assert(bandDiffers(b, 0, 1), "a count change breaks simplification");
   joinBand(merged, 0, b, 0, 1);
+  assert(bandAt(merged, 0, 1).n === 1, "join keeps the last pool count");
   assert(near(acrossAt(merged, 0, 0, seg).x, 1) && acrossAt(merged, 0, 1, seg).y < -0.99999, "merged stroke keeps outer axes");
 }
 
 // Execute the shader's own loop. JS needs GLSL's integer division and texture addressing.
-const body = /vec3 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+const body = /vec4 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(body?.includes("texelFetch"), "missing stroke bend lookup");
 const shaderEnd = new Function("env", "with (env) {\n" + body!
-  .replace(/\b(int|float|vec2|vec3) (?=\w+ =)/g, "let ")
-  .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number };
+  .replace(/\b(int|float|vec2|vec4) (?=\w+ =)/g, "let ")
+  .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number; w: number };
 function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: number) {
   const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
   const start = side * BAND_END;
   return shaderEnd({
     base: block(start), ref: block(start + 4), pitch, widthRamp, u_stroke_bends: bends, float: Number,
-    vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+    abs: Math.abs, vec4: (x: number, y: number, z: number, w: number) => ({ x, y, z, w }),
     ivec2: (x: number, y: number) => x + Math.trunc(y) * BEND_ROW,
     texelFetch: (table: Float32Array, i: number) => ({ rg: { x: table[i * 2], y: table[i * 2 + 1] } }),
   });
 }
 {
+  assert(KNOT === 9 && BAND_STRIDE === 20, "pool counts fit in knots and both band ends");
   const head = new Float32Array(3 + 4 * KNOT);
   head.set([1, 0, 4]);
+  for (const [i, n] of [1, 2, 2, 4].entries()) head[3 + i * KNOT + 8] = n;
   const profile = profileWithBends(head, [
     [],
     [{ weight: 1, bends: [{ at: 12, delta: 1 }] }],
@@ -70,12 +77,14 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
         const a = knotBand(profile, 3 + k * KNOT, pitch || undefined);
         const z = t ? knotBand(profile, 3 + (k + 1) * KNOT, pitch || undefined) : a;
         assert(near(gl.x, fixed.slot + a.slot + t * (z.slot - a.slot)) && near(gl.y, fixed.metres + a.metres + t * (z.metres - a.metres)) && near(gl.z, fixed.widthLoss), "shader differs from profile at knot " + place + " pitch " + pitch);
+        gl.w += fixed.n;
+        assert(Math.abs(gl.w - a.n - t * (z.n - a.n)) < 1e-4, "pool count differs from the knots");
         return gl;
       });
       for (const t of [0, 0.375, 1]) {
         const v = bandAt(b, 0, t, bends, pitch);
-        const mix = (key: "x" | "y" | "z") => ends[0][key] * (1 - t) + ends[1][key] * t;
-        assert(near(v.slot, mix("x")) && near(v.metres, mix("y")) && near(v.widthLoss, mix("z")), "CPU and shader disagree at pitch " + pitch);
+        const mix = (key: "x" | "y" | "z" | "w") => ends[0][key] * (1 - t) + ends[1][key] * t;
+        assert(near(v.slot, mix("x")) && near(v.metres, mix("y")) && near(v.widthLoss, mix("z")) && near(v.n, mix("w")), "CPU and shader disagree at pitch " + pitch);
         if (pitch === 10) {
           const fixed = bandAt(b, 0, t);
           assert(v.slot === fixed.slot && v.metres === fixed.metres && v.widthLoss === fixed.widthLoss, "no bends active at the reference pitch");
