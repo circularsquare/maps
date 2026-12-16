@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-16 01:04 (orchestrator, answering t6668's question 1):** Leave them: they're not yours and not from your change. Name them in your report in one line (help.shiftTrack, help.autoClick, help.autoTrack missing context; trackPicture.makeAuto missing {key} in 15 languages) and carry on. Question: "T-6668: node trainworld/checks/i18n.mjs --no-scan fails only unrelated existing keys (missing context for help.shiftTrack, help.autoClick, help.autoTrack and missing {key} for trackPicture.makeAuto in 15 languages). My diff removes only toolNotes.changesOneWay. Should I leave those to their owner and report the existing fault, or change those translations here? I would leave to owner to avoid overlapping unrelated player text changes."
 
+**Call made mid-build, 12-16 01:19 (orchestrator, to t6668):** The orchestrator ran the full Rust suite for you outside the sandbox (agent_cargo.py --tree t6668 test --full): 2126 passed, 0 failed, 49 ignored, your corrected test included. Its log: C:/Users/anita/AppData/Local/Temp/claude/s/091332276451/scratchpad/cargo6668.txt is not readable to you, so take this as the result. Don't rerun the suite. Finish the rest: agent_cargo.py wasm, typecheck, node trainworld/checks/held-saves.mjs (this changes how old saves load), the Korea conversion check, gates, then report with Fate. If a core wait blocks a command again, stop and name it.
+
 Candidate 7 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "yes, this sounds
 great", which overrides her 12-12 yes on D6. Written against master fb25b7ccb. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. This is a removal: no rule is
