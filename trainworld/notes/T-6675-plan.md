@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-15 19:31 (orchestrator, answering t6675b's question 1):** t6673 hasn't landed (its bench is still running), so don't wait for it: rebase onto master now (node trainworld/checks/agent-tree.mjs rebase t6675b), rerun the gates and report. Whichever of the two lands second, I settle the one-line edit_bench overlap at its landing. Question: "T-6675 plan 2 code, NYC and gates passed. edit_bench change is one line in clickRunOf. Is t6673 landed and ready for the requested agent-tree rebase, or should I keep waiting for your signal? I would rebase when ready and rerun gates."
 
+**Call made mid-build, 12-15 20:29 (orchestrator, to t6675b):** The Asia bench pair ran (b6675c, report r-c8d26563, tree and master back to back, clickrun, asianita-day568). Later clicks 2-4: the tree shows no name patch lap behind any click; master shows name patch 142, 156, 133 ms. Tree queued 202/90/179 ms (behind settle: timing 152, previewStation 41-51, demand's snapshot 128), confirm 434/272/540; master queued 195/177/133, confirm 404/517/550. First click: tree confirm 201, master 280. One run each. Plan2's stop rule (tree's largest name patch lap smaller than master's smallest) holds: the tree has none, master's smallest is 133. Add these figures to notes/T-6675.md in place of the 'bench not run' line, change nothing else, and report with Fate: done. No game runs, no benchmarks.
+
 Read-only planner, 12-15, master fac4e8718. Nothing was built or run. Paths are under `trainworld/` unless they start
 with `app/` (= `trainworld/app/`) or `sim/` (= `trainworld/sim/src/track/`). Source of the fault:
 notes/T-4442-regression-2026-12-15.md, confirmed by the orchestrator's 12-15 pair: on her Asia save, later clicks wait
