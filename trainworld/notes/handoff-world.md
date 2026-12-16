@@ -65,8 +65,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    Hefei airport); about 10-13 h of 6-core queue. Neon plan check: PASS WITH FIXES (notes/T-6709-check.md: the Hefei retire job and the Tibet test
    solve each trigger a full-China fit_board settle and freeze, about 2 h each, not 5-45 min; drop the old China jobs
    before adding the new ones; --dry doesn't print fixed neighbours). Her 12-15 ~23:10 (a-2026-12-15-56): "for china lets fold in neweset population figures yeah. also we can probably
-   start with a guess of 8km since its not that high income of a coutnry". Next: an Opus planner revises T-6709's plan
-   (T-4044 folded in, all 717 rows; first reach run at 8 km; the check's four fixes), then a fresh check. Was: T-4044
+   start with a guess of 8km since its not that high income of a coutnry". Plan rewritten (p6709b) and checked twice:
+   every China row built once on the newest totals, 8 km first, queue 12-17 h; the solve job is added only after the
+   build jobs end clean. T-4044 prep running 23:45: Opus helpers cnpop-a/-b/-c gather totals (scratch/cnpop-*/part_*.csv,
+   15 web searches each: the session's pool is shared), Sonnet builder t4044 (tree t4044) codes on a fixture, to be
+   resumed with the merged CSV. Was: T-4044
    (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
 2. Mexico and Brazil at 5 km (above).
 3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up.
