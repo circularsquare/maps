@@ -16,7 +16,13 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   well under the 7,200 s settle limit). Add rq-t6709-solve.json (job 5) only after jobs 3-4 end clean. Nothing else
   writes packs from job 2 to 5 (the T-5960 2.3 h market pass included). Look at job 4 about 5 min and 2 h in. After job
   5: plan section 4's checks, fit numbers to her. T-4044 stays open until China ships on it.
-  Jobs 1-3 done; job 4 t6709-cn-build (711 rows, batch 20261216-025359, started 02:53, backup
+  ~19:30: job 4 ended 14:22 (exit 3: 9 pop_vs_plan parks from the 2020 census factors, relaxed with setbuilt as
+  T-1185; tia browser "no page errors", rerun only; qie). Landed T-6720 (left: qie build), T-6731 (left: 7 old rows),
+  T-6716 (left: --check after China's market files). qie's plan row set to guangxi + vietnam by hand. `again
+  t6709-cn-build` and the runner restarted ~19:35 (gates the parked rows, builds qie); then add job 5.
+  Board full (7/7, main's): T-6732 Neon brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6732.md,
+  launch command in its notes), T-6741 stage 1 and T-6742 stages 0-1 wait for slots; asked orch 10 for room.
+  Earlier: jobs 1-3 done; job 4 t6709-cn-build (711 rows, batch 20261216-025359, started 02:53, backup
   data/work/pre-T6709/20261216-025359) running: 393 rows started by 10:30 (7.6 h), so it ends about 16:30-17:00.
   Parked so far: hag (pop_vs_plan 1.52), dot (0.70): look at each after the build (a known reason: relax with it, as
   T-1185 did; else a fix), rebuild with qie before job 5. **qie (Qinbei) failed** 06:18 on its asia/sea read (30 min limit;

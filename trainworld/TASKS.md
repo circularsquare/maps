@@ -125,7 +125,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Measured 12-14: splitting each market across workers costs nothing (73-85 s either way). What v0.4.7.2 lacked in the bench was the 9 markets, so it is no fair base; late November's master is (about 70 s). Left: the same figure after T-6269's map cuts.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
-- T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load
+- T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load (taking, 2026-12-16, agent b6269r)
   - Context: Browser bench 12-16 (notes/T-6269-bench-2026-12-16.md, 2 runs, 4 cores): NYC first map 10.5 s on v0.4.7.2, 17.4 s on master after T-6738 (66% slower; v0.4.7.2 lacks the 9 markets, so partly unfair). T-6738 itself took Tokyo's first map 17.2 to 15.1 s, NYC unchanged. Next cut: NYC's corridors pass, Tokyo's run_bends (0.5 s).
   - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-6595 [P2] {L:loading} {goal:P2,P3} Workers stay at full count after a big load
@@ -199,17 +199,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6702 [P2] {L:edit-speed} {goal:P1} Track readers see a planned branch as a junction (taking, 2026-12-16, agent t6702)
-  - Context: Plan: notes/T-6564-plan.md, landing 9b (Astra, about 120 min). About 65 checks of a node's port count, and the app's snapping, would read a planned branch's node as a dead end; they move to one accessor counting the host as two, and end geometry, crossings, spreads, price and badge follow.
-  - Goal: Every reader treats a planned branch's node as the junction today's split makes, with tests unchanged
-- T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
+- T-6703 [P2] {L:edit-speed} {goal:P1} Drawing a branch off built track makes a planned cut (taking, 2026-12-16, agent t6703)
   - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
   - Goal: Branching off a running line is as fast as drawing in open ground (319 ms against 211 on her North America save today)
 - T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
-- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click (taking, 2026-12-16, agent t6750)
+- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click (taking, 2026-12-16, agent b6750)
   - Context: Plan: notes/T-6750-plan.md (Astra, about 80 min). A stage of T-4442: each line's drawn rows are built twice per read after a click. Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows.
   - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -842,7 +839,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back (taking, 2026-12-16, agent d6705b)
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
-- T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track
+- T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track (taking, 2026-12-16, agent t6718)
   - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
   - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
 - T-6729 [P2] {L:track-rework} Stations across a change in track count
@@ -1173,20 +1170,20 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
-  - Context: Follows T-5960's per-country pull fit (landed 12-16, a2cf6b675). Her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
+  - Context: Fit landed read-only; her calls (per-country pairs, S-curve, no pull) go to T-6732; left: rerun longtrip_fit.py --check and China's floor row once China's market files are rebuilt (T-6709 job 5)
   - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
   - Other: Plan: notes/T-5960-level-plan.md; research/long-trips-by-income.md
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
-  - Context: Qinbei (qie) failed China's build on 12-16 and on 10-25: its plan names asia/sea (3.7 GB) for its corner by Vietnam, and that read runs past the 30-minute step limit. parts_run.py already swaps asia/sea for asia/vietnam; the plan's extract chooser should do the same so every step reads the small one.
+  - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
 - T-6730 [P3] {L:world-rebuild} {after:T-6716} One long-trip factor per border, fitted to real figures
   - Context: Her 12-16: one long-trip factor per border in place of the income rule, fitted after T-6716's levels land. Base GTMD 2.0 (licence fine, her 12-16), air pairs as a floor, Eurostat; overnight trips only where a source splits them, since same-day border counts are mostly short hops and commutes (her worry). Plan: notes/T-6730.md
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
-  - Context: Her 12-16: the board's 'before' for Mexico read 10 km though it was measured on the with-cut game. The board prints the country's configured reach (borders.json) instead of the measured packs' own: with-cut packs have none (packs_reach null), so they show the default 10 km.
+  - Context: Labels landed; left: CY, MT, IS, BN, MY, SG, TL measured before packs_reach was stored show 'reach not recorded' until measured again
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
 - T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance
-  - Context: Her 12-16: 'we should probably have it be a smooth curve, right?'. Today two power laws crossfade over 300-700 km, leaving a sag and a corner at 700 km that the new levels turn into a step. Proposal: add the two everywhere past 25-50 km, refit with the new levels and no pull, check France's EMP figure and Europe's pairs.
+  - Context: Her 12-16 calls: an S-curve handover over 300-700 km, short and long multipliers per country (US, Japan, Europe, Brazil, a blend for the rest), the big-city pull and Poland's pull dropped, the beach and resort boost kept as its own factor. Domestic trips only.
   - Goal: Long-trip rate falls smoothly with distance and fits the US, Japan and France surveys
   - Other: Plan: notes/T-6732-plan.md
 - T-6740 [P3] {L:world-rebuild} Should long-trip counts depend on what is nearby
