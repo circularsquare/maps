@@ -11,7 +11,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, Through};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal};
 
 // The host ends at the existing switch. The shunt starts on its outgoing pair.
 pub(super) fn host_room(net: &Network, e: u32, w: u32, slots: [usize; 2], turn: Option<FarTurn<'_>>) -> bool {
@@ -284,7 +284,7 @@ impl TrackApi {
                 let first = &cy.cycle.runs[0];
                 mirror = if i >= first.len() && crate::track::runs::stops_closed(runs.runs[0]) { net.mirror_of(first) } else { vec![] };
                 let turn = FarTurn { shunt_m: cy.shunt_m, tram: runs.tram, mirror: &mirror };
-                (self.far_start(&need), false, None, Some(turn), &walks[..1])
+                (self.far_start(&need), false, None, Some(turn), &walks[..2])
             } else {
                 // Another crossover in the same part shares its room.
                 let shared = cy.laid.iter().any(|o| *o != c && o.piece == c.piece && o.part == c.part);
@@ -320,16 +320,8 @@ impl TrackApi {
 
     /// Where a far-flavour turn for `need` starts past the platform: `(edge, start_s, fwd, slots)` as `arrival_start`.
     fn far_start(&self, need: &TurnNeed) -> Option<(u32, f64, bool, [usize; 2])> {
-        let net = &self.w.net;
-        let (e, dir, reach) = (need.edge, need.dir_in, net.platform_reach(need.station));
-        if let Some((ae, mid)) = net.anchor_of(need.station).filter(|a| a.0 == e) {
-            return Some((ae, if dir == 0 { mid + reach } else { mid - reach }, dir == 0, [need.slot_in, need.slot_out]));
-        }
-        let end = 1 - dir as usize;
-        let (o, which, a) = net.track_step(e, end, need.slot_in, Through::Plain)?;
-        let (_, _, b) = net.track_step(e, end, need.slot_out, Through::Plain)?;
-        let len = net.edge_len[o as usize];
-        Some((o, if which == 0 { reach.min(len) } else { (len - reach).max(0.0) }, which == 0, [a, b]))
+        let (e, toward, s, slots) = self.w.net.past_platform_start(need.station, need.edge, need.dir_in, [need.slot_in, need.slot_out])?;
+        Some((e, s, toward == 1, slots))
     }
 
     /// Lay a turnback for `need` walking out from `start` (`arrival_start`, or `far_start` past the platform; the facing

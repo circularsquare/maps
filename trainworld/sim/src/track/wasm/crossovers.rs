@@ -9,7 +9,7 @@ use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::pair_walk::placement::{pair_on, Walk};
-use crate::track::shunt::FarTurn;
+use crate::track::shunt::{FarTurn, WalkAction, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, Laid, MidRun};
@@ -19,8 +19,6 @@ mod detour;
 #[path = "turns.rs"]
 mod turns;
 
-/// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
-const WALK_LEGS: usize = 16;
 /// Result of planning a crossover on one piece (`TrackApi::plan_crossover`).
 pub(crate) struct PlannedCrossover {
     pub ops: Vec<Op>,
@@ -401,79 +399,6 @@ fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: b
         out.push((cur, len));
     }
     out
-}
-
-/// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on the
-/// same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where
-/// `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X scissors
-/// on the same pair as the one single there. Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))`.
-fn parallel_host_slot_free(
-    net: &Network,
-    mid_e: u32,
-    slots: [usize; 2],
-    aggressive: bool,
-    from_hi: Option<bool>,
-) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
-    if !net.is_crossover_host(mid_e) {
-        return None;
-    }
-    let recs = &net.edge_recs[mid_e as usize];
-    let n = recs.n() as usize;
-    if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || !net.ramp_spans(mid_e).is_empty() {
-        return None;
-    }
-    let (n1, n2) = (net.edge_a[mid_e as usize], net.edge_b[mid_e as usize]);
-    if !net.node_ok(n1)
-        || !net.node_ok(n2)
-        || net.node_ports[n1 as usize].n as usize >= crate::track::net::MAX_PORTS
-        || net.node_ports[n2 as usize].n as usize >= crate::track::net::MAX_PORTS
-    {
-        return None;
-    }
-    let len_mid = net.edge_len[mid_e as usize];
-    let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-    let d01 = (net.track_off_at(mid_e, k1, len_mid) - net.track_off_at(mid_e, k0, 0.0)).abs();
-    let d10 = (net.track_off_at(mid_e, k1, 0.0) - net.track_off_at(mid_e, k0, len_mid)).abs();
-    let d = d01.max(d10);
-    let least = if aggressive {
-        min_radius_s_len(d, net.edge_kind[mid_e as usize].spec().min_radius)
-    } else {
-        geom::s_len(d, S_LEAST_V.min(net.v_cap(mid_e)))
-    };
-    if len_mid < least - 1e-6 {
-        return None;
-    }
-    let (oa, oaw, oas) = pair_on(net, mid_e, 0, slots)?;
-    let (ob, obw, obs) = pair_on(net, mid_e, 1, slots)?;
-    let (oaw, obw) = (oaw as usize, obw as usize);
-    let end_ok = |e: u32, w: usize, s: usize| {
-        net.edge_recs[e as usize]
-            .recs()
-            .get(s)
-            .is_some_and(|r| r.join[w].is_link() && r.end[w] != 0)
-    };
-    if !end_ok(oa, oaw, oas[0]) || !end_ok(oa, oaw, oas[1]) || !end_ok(ob, obw, obs[0]) || !end_ok(ob, obw, obs[1]) {
-        return None;
-    }
-    let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
-    let x_n1 = from_hi.map(|hi| slots[hi as usize]);
-    let mut x_mate = false;
-    for c in net.crossovers_on(mid_e) {
-        let [ma, mb] = net.crossed_slots(c, mid_e)?;
-        let (elo, ehi) = (ma.min(mb), ma.max(mb));
-        if nhi < elo || nlo > ehi {
-            continue;
-        }
-        if x_mate || (elo, ehi) != (nlo, nhi) || x_n1.is_none_or(|x| x == ma) {
-            return None;
-        }
-        x_mate = true;
-    }
-    // (an X leg follows its mate's S, so it may lie on any host; a parallel single copies the host's one straight piece)
-    if !x_mate && (n < 4 || net.edge_pieces(mid_e).len() != 1) {
-        return None;
-    }
-    Some(((oa, oaw, oas), (ob, obw, obs)))
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
@@ -1359,56 +1284,36 @@ impl TrackApi {
     fn spot_on_side_ex(
         &self,
         station: u32,
-        mut edge: u32,
-        mut start_s: f64,
-        mut fwd: bool,
-        mut slots: [usize; 2],
+        edge: u32,
+        start_s: f64,
+        fwd: bool,
+        slots: [usize; 2],
         want_cap: Option<f64>,
         turn: Option<FarTurn<'_>>,
         aggressive: bool,
         walk: Walk<'_>,
     ) -> Option<TurnbackSpot> {
         let net = &self.w.net;
-        let mut dist = 0.0;
-        let reach = THROAT_MAX_M;
-        let mut seen = vec![edge];
         let mut parallel_cand: Option<TurnbackSpot> = None;
-        for _ in 0..WALK_LEGS {
-            let len = net.edge_len[edge as usize];
-            let obs = anchor_obstacle_ex(net, edge, start_s, fwd, station, Some(slots), aggressive);
-            let host = net.is_crossover_host(edge);
-            if !host {
-                let window = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
-                let remain = (reach - dist).max(0.0);
-                let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
-                if let Some(span) = self.spot_on_piece_ex(edge, window, slots, !fwd, near_limit, want_cap, turn, aggressive) {
-                    return Some(TurnbackSpot { edge, span, slots, toward_hi: !fwd, parallel_host: false, aggressive });
+        let found = net.walk_turnback_side(edge, start_s, fwd, slots, walk, |st| {
+            let len = net.edge_len[st.edge as usize];
+            let obs = anchor_obstacle_ex(net, st.edge, st.start_s, st.fwd, station, Some(st.slots), aggressive);
+            if !st.host {
+                let window = if st.fwd { (st.start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), st.start_s) };
+                let remain = (THROAT_MAX_M - st.dist).max(0.0);
+                let near_limit = Some(if st.fwd { st.start_s + remain } else { st.start_s - remain });
+                if let Some(span) = self.spot_on_piece_ex(st.edge, window, st.slots, !st.fwd, near_limit, want_cap, turn, aggressive) {
+                    return WalkAction::Take(TurnbackSpot { edge: st.edge, span, slots: st.slots, toward_hi: !st.fwd, parallel_host: false, aggressive });
                 }
             } else if parallel_cand.is_none()
-                && dist <= reach + 1e-6
-                && parallel_host_slot_free(net, edge, slots, aggressive, None).is_some()
-                && turns::host_room(net, edge, fwd as u32, slots, turn)
+                && net.parallel_host_slot_free(st.edge, st.slots, aggressive, None).is_some()
+                && turns::host_room(net, st.edge, st.fwd as u32, st.slots, turn)
             {
-                parallel_cand = Some(TurnbackSpot { edge, span: [0.0, len], slots, toward_hi: !fwd, parallel_host: true, aggressive });
+                parallel_cand = Some(TurnbackSpot { edge: st.edge, span: [0.0, len], slots: st.slots, toward_hi: !st.fwd, parallel_host: true, aggressive });
             }
-            if obs.is_some() {
-                return parallel_cand;
-            }
-            dist += if fwd { len - start_s } else { start_s };
-            if dist > reach + 1e-6 {
-                return parallel_cand;
-            }
-            let Some((oe, ow, nslots)) = walk.step(net, edge, fwd as u32, slots) else { return parallel_cand };
-            if seen.contains(&oe) {
-                return parallel_cand;
-            }
-            seen.push(oe);
-            edge = oe;
-            fwd = ow == 0;
-            start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
-            slots = nslots;
-        }
-        parallel_cand
+            if obs.is_some() { WalkAction::Stop } else { WalkAction::Continue }
+        });
+        found.or(parallel_cand)
     }
 
     /// Where a turnback for `need` starts on its arrival side: `(edge, start_s, fwd, slots)`.
@@ -1581,7 +1486,7 @@ impl TrackApi {
         built: bool,
         aggressive: bool,
     ) -> Option<(Vec<Op>, Vec<u32>, (u32, u32))> {
-        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots, aggressive, Some(from_hi))?;
+        let ((oa, oaw, oas), (ob, obw, obs)) = self.w.net.parallel_host_slot_free(mid_e, slots, aggressive, Some(from_hi))?;
         let mid_data = self.w.net.edge_data(mid_e)?;
         let (n1, n2) = (mid_data.a, mid_data.b);
         // (centred between its two tracks, left looking along it, as `plan_crossover` lays one)

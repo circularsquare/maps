@@ -3,8 +3,30 @@
 //! and on through X onto `b`. The train reverses `shunt_m` in from X, so `h` and its way back each run that far, not
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
+use super::geom;
 use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
-use super::params::{BARE_END_CLEAR_M, CAR_LEN};
+use super::pair_walk::placement::{pair_on, Walk};
+use super::params::{BARE_END_CLEAR_M, CAR_LEN, S_LEAST_V};
+use super::throat::{min_radius_s_len, THROAT_MAX_M};
+
+pub(in crate::track) const WALK_LEGS: usize = 16;
+
+/// One piece visited while walking out from a platform end along the line's own tracks within `THROAT_MAX_M`.
+pub(in crate::track) struct WalkStep {
+    pub edge: u32,
+    pub start_s: f64,
+    pub fwd: bool,
+    pub slots: [usize; 2],
+    pub dist: f64,
+    pub host: bool,
+}
+
+/// Control returned by a caller's per-piece visitor in `Network::walk_turnback_side`.
+pub(in crate::track) enum WalkAction<T> {
+    Continue,
+    Stop,
+    Take(T),
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct LapBan {
@@ -45,6 +67,145 @@ impl Network {
 
     pub(super) fn shunt_track(&self, from: u32, e: u32) -> bool {
         self.edge_built[e as usize] && !self.edge_busway(e) && (!self.edge_tram(e) || self.edge_tram(from))
+    }
+
+    /// Where a past-the-platform turnback walk starts from stop `n` arrived on `(e, dir)` with `slots`:
+    /// `(piece, toward, s, slots)` where `toward` is the end it runs toward (`1` = forward) and `s` is the chainage
+    /// at the platform's far end.
+    pub(super) fn past_platform_start(
+        &self, n: u32, e: u32, dir: u32, slots: [usize; 2],
+    ) -> Option<(u32, usize, f64, [usize; 2])> {
+        let reach = self.platform_reach(n);
+        if let Some((ae, mid)) = self.anchor_of(n).filter(|a| a.0 == e) {
+            let s = if dir == 0 { mid + reach } else { mid - reach };
+            return Some((ae, 1 - dir as usize, s, slots));
+        }
+        // Station node `n` has `platform_len(n) > 0`, which stops `Walk::Throat` (`track_on_past_crossover`);
+        // `track_partner_past_crossover` uses the same pairing without stopping at `n` itself.
+        let end = 1 - dir as usize;
+        let (o0, w0, s0) = self.track_partner_past_crossover(e, end, slots[0])?;
+        let (o1, w1, s1) = self.track_partner_past_crossover(e, end, slots[1])?;
+        if o0 != o1 || w0 != w1 {
+            return None;
+        }
+        let len = self.edge_len[o0 as usize];
+        let s = if w0 == 0 { reach.min(len) } else { (len - reach).max(0.0) };
+        Some((o0, 1 - w0, s, [s0, s1]))
+    }
+
+    /// Walk out from `(edge, start_s, fwd, slots)` up to `THROAT_MAX_M` along `walk`, invoking `visit` on each
+    /// visited piece (plain or crossover host) until `visit` returns `Take` or `Stop`, `THROAT_MAX_M` is passed,
+    /// a cycle is hit, or `walk.step` ends. Both proposer (`far_cand`) and placer (`spot_on_side_ex`) use this walk.
+    pub(in crate::track) fn walk_turnback_side<T>(
+        &self,
+        mut edge: u32,
+        mut start_s: f64,
+        mut fwd: bool,
+        mut slots: [usize; 2],
+        walk: Walk<'_>,
+        mut visit: impl FnMut(WalkStep) -> WalkAction<T>,
+    ) -> Option<T> {
+        let mut dist = 0.0;
+        let mut seen = vec![edge];
+        for _ in 0..WALK_LEGS {
+            let len = self.edge_len[edge as usize];
+            if self.edge_tracks[edge as usize] < 2 || !(0.0..=len).contains(&start_s) {
+                return None;
+            }
+            let host = self.is_crossover_host(edge);
+            match visit(WalkStep { edge, start_s, fwd, slots, dist, host }) {
+                WalkAction::Take(v) => return Some(v),
+                WalkAction::Stop => return None,
+                WalkAction::Continue => {}
+            }
+            dist += if fwd { len - start_s } else { start_s };
+            if dist > THROAT_MAX_M + 1e-6 {
+                return None;
+            }
+            let Some((oe, ow, nslots)) = walk.step(self, edge, fwd as u32, slots) else { return None };
+            if seen.contains(&oe) {
+                return None;
+            }
+            seen.push(oe);
+            edge = oe;
+            fwd = ow == 0;
+            start_s = if fwd { 0.0 } else { self.edge_len[oe as usize] };
+            slots = nslots;
+        }
+        None
+    }
+
+    /// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on
+    /// the same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there,
+    /// or, where `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of
+    /// an X scissors on the same pair as the one single there.
+    pub(in crate::track) fn parallel_host_slot_free(
+        &self,
+        mid_e: u32,
+        slots: [usize; 2],
+        aggressive: bool,
+        from_hi: Option<bool>,
+    ) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
+        if !self.is_crossover_host(mid_e) {
+            return None;
+        }
+        let recs = &self.edge_recs[mid_e as usize];
+        let n = recs.n() as usize;
+        if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || !self.ramp_spans(mid_e).is_empty() {
+            return None;
+        }
+        let (n1, n2) = (self.edge_a[mid_e as usize], self.edge_b[mid_e as usize]);
+        if !self.node_ok(n1)
+            || !self.node_ok(n2)
+            || self.node_ports[n1 as usize].n as usize >= crate::track::net::MAX_PORTS
+            || self.node_ports[n2 as usize].n as usize >= crate::track::net::MAX_PORTS
+        {
+            return None;
+        }
+        let len_mid = self.edge_len[mid_e as usize];
+        let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
+        let d01 = (self.track_off_at(mid_e, k1, len_mid) - self.track_off_at(mid_e, k0, 0.0)).abs();
+        let d10 = (self.track_off_at(mid_e, k1, 0.0) - self.track_off_at(mid_e, k0, len_mid)).abs();
+        let d = d01.max(d10);
+        let least = if aggressive {
+            min_radius_s_len(d, self.edge_kind[mid_e as usize].spec().min_radius)
+        } else {
+            geom::s_len(d, S_LEAST_V.min(self.v_cap(mid_e)))
+        };
+        if len_mid < least - 1e-6 {
+            return None;
+        }
+        let (oa, oaw, oas) = pair_on(self, mid_e, 0, slots)?;
+        let (ob, obw, obs) = pair_on(self, mid_e, 1, slots)?;
+        let (oaw, obw) = (oaw as usize, obw as usize);
+        let end_ok = |e: u32, w: usize, s: usize| {
+            self.edge_recs[e as usize]
+                .recs()
+                .get(s)
+                .is_some_and(|r| r.join[w].is_link() && r.end[w] != 0)
+        };
+        if !end_ok(oa, oaw, oas[0]) || !end_ok(oa, oaw, oas[1]) || !end_ok(ob, obw, obs[0]) || !end_ok(ob, obw, obs[1]) {
+            return None;
+        }
+        let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
+        let x_n1 = from_hi.map(|hi| slots[hi as usize]);
+        let mut x_mate = false;
+        for c in self.crossovers_on(mid_e) {
+            let [ma, mb] = self.crossed_slots(c, mid_e)?;
+            let (elo, ehi) = (ma.min(mb), ma.max(mb));
+            if nhi < elo || nlo > ehi {
+                continue;
+            }
+            if x_mate || (elo, ehi) != (nlo, nhi) || x_n1.is_none_or(|x| x == ma) {
+                return None;
+            }
+            x_mate = true;
+        }
+        // (an X leg follows its mate's S, so it may lie on any host; a parallel single copies the host's one straight piece)
+        if !x_mate && (n < 4 || self.edge_pieces(mid_e).len() != 1) {
+            return None;
+        }
+        Some(((oa, oaw, oas), (ob, obw, obs)))
     }
 
     /// Before the crossover splits the piece there is no shunt entry to walk.

@@ -458,8 +458,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
   makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).
-  If no turnback crossover fits nearer the platform, the proposer can place one past a junction or a change in track count where both tracks continue separately on the leg the line uses (R80).
-  Where none fits before the station, a train can cross onto the leaving track past the platform and reverse a train length plus 40 m beyond the crossover on through track (R83).
+  A line's turnback crossover may go up to 450 m along its own tracks on either side of its platform — past existing crossovers, changes in track count, or (on the arrival side) junctions where both tracks continue separately on the leg the line uses, other than a single track branching off — and the router picks whichever side gives the quicker round trip (R80). Because turning past the platform adds the run out to reverse a train length plus 40 m beyond the crossover (R27) and back, before the platform wins almost everywhere a spot fits there.
 - **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced at 1.8 times the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
   with it set lays high-speed track too. It costs `HSR_COST` (1.5x) double track's price at the

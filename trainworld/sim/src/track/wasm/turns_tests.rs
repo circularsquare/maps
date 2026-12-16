@@ -137,6 +137,77 @@ fn t6390_a_line_turns_back_past_the_platform() {
 }
 
 #[test]
+fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (2860.0, "C"), (3000.0, "B")]);
+    let fork = on(edge_at(&a, 3500.0), 3500.0, 0.0);
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    // One-way crossover ~30 m past B's platform end (3060), running westbound (3170 -> 3090): cannot turn the
+    // eastbound arrival on the south track and occupies that diagonal on its host, so the walk must step past it.
+    let manual = draw_xo(&mut a, 3090.0, -2.0, 3170.0, 2.0);
+    assert_eq!(a.set_edge_oneway(manual, 2), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let manual_host = a.w.net.crossover(manual).and_then(|r| r.only_host()).expect("manual crossover host");
+    let plain_beyond = edge_at(&a, 3300.0);
+    let plain_xs = {
+        let n = &a.w.net;
+        let (xa, xb) = (n.node_x[n.edge_a[plain_beyond as usize] as usize], n.node_x[n.edge_b[plain_beyond as usize] as usize]);
+        (xa.min(xb), xa.max(xb))
+    };
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stations[0], stations[2]);
+    assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back at B past the manual crossover");
+    let net = &a.w.net;
+    let run = net.shunt_m(net.line_stops(0));
+    let xs: Vec<u32> = singles_in(&a, 3000.0, 3500.0).into_iter().filter(|&s| s != manual).collect();
+    assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
+    let x = xs[0];
+    assert_ne!(net.crossover(x).and_then(|r| r.only_host()), Some(manual_host), "new S must not sit on the manual crossover's host");
+    let (xa, xb) = (net.node_x[net.edge_a[x as usize] as usize], net.node_x[net.edge_b[x as usize] as usize]);
+    let (lo, hi) = (xa.min(xb), xa.max(xb));
+    assert!(lo >= plain_xs.0 - 1e-6 && hi <= plain_xs.1 + 1e-6, "laid S {lo}..{hi} outside plain piece {plain_xs:?}");
+    assert!(lo <= 3060.0 + crate::track::throat::THROAT_MAX_M + 1e-6, "near end {lo} past 450 m from platform end");
+    assert!(hi <= 3500.0 - run + 1e-6, "far end {hi} leaves too little room before fork for shunt {run}");
+    let back = net.back_path(0).unwrap();
+    let reversals = net.shunts(run, &[stations[2], stations[0]], &back);
+    assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == x)), "{back:?}");
+    assert!(net.line_legacy_ends(0).is_empty());
+}
+
+#[test]
+fn t6671_node_station_turns_back_past_the_platform() {
+    use crate::track::tests::{edge_with, node};
+    use crate::track::tracks::Tracks;
+
+    let mut a = api();
+    let [west, b_node, east] = [0.0, 3000.0, 6000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    let e_west = edge_with(&mut a.w, west, b_node, &[], 0, Tracks::new(2), false).unwrap();
+    edge_with(&mut a.w, b_node, east, &[], 0, Tracks::new(2), false).unwrap();
+    assert_eq!(a.add_station(3, e_west, 1500.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e_west, 2860.0, 0.0, 120, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, b_node, 3000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert!(a.w.net.anchor_of(b_node).is_none(), "B must be a node station, not an anchor");
+    let fork = on(edge_at(&a, 3500.0), 3500.0, 0.0);
+    assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let start = node_near(&a, 1500.0);
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, start, b_node);
+    assert!(!a.line_broken(0) && a.runs_join(0), "the line turns back past node station B");
+    let net = &a.w.net;
+    let run = net.shunt_m(net.line_stops(0));
+    let xs = singles_in(&a, 3000.0, 3500.0);
+    assert_eq!(xs.len(), 1, "crossover centres {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
+    let x = xs[0] as usize;
+    for n in [net.edge_a[x], net.edge_b[x]] {
+        assert!((3060.0..=3500.0 - run).contains(&net.node_x[n as usize]));
+    }
+    let back = net.back_path(0).unwrap();
+    let reversals = net.shunts(run, &[b_node, start], &back);
+    assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])), "{back:?}");
+    assert!(net.line_legacy_ends(0).is_empty());
+}
+
+#[test]
 fn t6390_planned_double_turns_at_the_distant_bare_end() {
     use crate::track::tests::{edge_with, node};
     use crate::track::tracks::Tracks;

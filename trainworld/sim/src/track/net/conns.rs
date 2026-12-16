@@ -1462,6 +1462,12 @@ impl Network {
         self.track_partner_inner(e, end, slot, false)
     }
 
+    /// Like `track_partner`, ignoring crossover singles (`is_crossover_single`) at the node, so a turnback walk
+    /// starting at a station node uses the same pairing as `track_on_past_crossover`.
+    pub(in crate::track) fn track_partner_past_crossover(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        self.track_partner_inner(e, end, slot, true)
+    }
+
     /// T-6080 / T-6188 (R68): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from,
     /// whether that track ends there, carries on, or branches.
     fn carried_partner(&self, e: u32, end: usize, slot: usize, run: &[u32]) -> Option<(u32, usize, usize)> {
