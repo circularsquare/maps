@@ -1,5 +1,7 @@
 # T-6722 plan: train counts settle the same however many passes ran
 
+**Call made mid-build, 12-16 09:48 (orchestrator, to t6603):** Review: artifacts/trainworld/gemini/t6722-review.md. Mid-build call on its PLAN CHANGE: accepted. Remove t6722_load_counts_ignore_repair_passes (it passes on master) with its stray eprintln!, and revert the vias_tests/detour_line visibility widenings. Instead add a regression test that loads the real World Sandbox day-73 save via load_real, the way load_timing_tests.rs does (marked #[ignore] like those), and asserts line 22's counts equal the one-pass load, not master's 2/2/2; show it fails on master. Then the plan's native comparison (master and tree in the same run: load rounds and the station removal's rounds and time), the full Rust suite, held-saves.mjs (this changes the load path) and check. Report the numbers. Ask with question.py before changing any existing test's expected result.
+
 Design round, 12-16. Written against master c2cc29130 and T-6603's tree patch (artifacts/trainworld/scratch/p6722/fetched/).
 Paths are under `trainworld/sim/src/track/` unless they start otherwise. Nothing here was run.
 
