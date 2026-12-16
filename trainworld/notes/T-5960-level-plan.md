@@ -122,4 +122,20 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
 - Done: `venv/Scripts/python.exe -I trainworld/pipeline/longtrip_fit.py --check`, then `--fit --levels --out
   artifacts/trainworld/t5960/levels`; the two test files as unittest (no pytest in the venv). No game runs, no Rust.
 
+## Her answers and the plan check's fixes (12-16, world data orch 0; these override the sections above)
+- **Trips abroad stay as they are** (her ~01:20: "probably wouldn't want to raise trips abroad. not sure why this would
+  require a new setting? i think we should probably do the 2.3 hour pass rather than doing hacky weird multipliers").
+  No new field: the existing border factor `max(floor, 0.26 x origin income^1.5)` shares an origin's far departures
+  between home and abroad, so after kT is fitted, lower its 0.26 (and check the open area's floor) until each group's
+  trips abroad come back to live's within about 5%. The border factor is a shape dial, so the world values are applied
+  and checked with one real market-only pass (about 2.3 h on 4 cores, queued as a world job), not by the multiplied
+  figures alone. The multiplied figures stay only as the fast search for kR and kT; the table to her comes from the
+  real pass.
+- **Brazil moves partway** (her: "brazil can lower a little bit but maybe not fully to study"): about half the gap as a
+  ratio, sqrt(world value x study value). That is a per-country level (Model 1's field); her words are the OK for it.
+- **Plan check (notes/T-5960-level-check.md) fixes, in La and Lb:** (1) `us-nextgen-300-up` gives the US two floors
+  at 300 km and `survey_targets.tiling` raises Mismatch from `fit_board.py`: filter tiling to the 0-start survey's
+  source and add "US" to `test_distance_classes`. (2) `Scenario.rates()` hard-codes "100-300" and "300+": iterate over
+  `BANDS` once 25-100 joins it. (3) `world_level` and `trend_level` report with and without Brazil.
+
 VERDICT: simplest

@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 713b70e8-edde-47ac-a0d7-2865c8bdc410, name world data orch 0, account 1, since 2026-12-16 00:52
-Updated: 2026-12-16 00:52
+Updated: 2026-12-16 01:10
 
 Rules live in docs/orchestrator-world.md (and docs/orchestrator.md with its per-moment files); this file is only what
 is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`, `tools/rebuildq.py status`.
@@ -28,10 +28,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   `agent-tree.mjs finish t5960p "<sentence>" --left T-5960 "her pick after the level fit" --change tooling`; the
   survey_pairs JSONs are generated (I ran pair_counts.py jp/us; last us run 00:45 lists 3 left-out zones). Then
   pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.
-  Running, mine (report to orch 22, which passes them on): planner p5960c (notes/T-5960-level-plan.md: R, Rt, eps by
-  group, what applying each dial costs; her question: far trips need only the world market pass, do ground trips need
-  region rebuilds?), helper nhts-vs-nextgen (research/us-long-trips-nhts-vs-nextgen.md: why NextGen counts 4x NHTS
-  2017). Then Neon plan check, a world worker, a table to her. Australia HSR PDFs in
+  Level plan committed (98aa5b3b9, notes/T-5960-level-plan.md, VERDICT simplest): kR (ground) and kT (far) per group
+  on live shapes; plan check passed with 3 fixes (notes/T-5960-level-check.md). Her answers 12-16 (in the plan's last
+  section): trips abroad stay as now, held by lowering the border factor's 0.26, applied and checked by one real
+  market-only pass (~2.3 h, 4 cores, her pick over figures-times-factors); Brazil partway. After t5960p lands: Opus
+  world worker (La rows ~45 min, Lb level fit ~80 min), then the 2.3 h pass, then one table to her. US shape: T-6712. Australia HSR PDFs in
   scratch/pairs-research/fetched/australia: delete both once stored (her: no extra copies).
 - **Commute reach backlog (T-6293):** Mexico 5 (running), Brazil 5 (after China; its subset settled slowly, watch it),
   Philippines 5 (only ceilings; she declined the microdata), Korea 5 (census 1.48 per 100 against live 3.24; 5 km gives
@@ -94,8 +95,6 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - WebSearch is capped per session (200, subagents share it): give research helpers a search budget.
 - Persistent, don't kill: the queue runner and serve.py on 8800 (restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
-- Standbys: orch 22 handed to standby B at 00:52 (now world data orch 0). One standby left, 'standby: world data A'
-  [2f05f9]; the second is a proposal card (task_6368fbc2), since a start from a message-begun turn is refused. Start
-  it on her next turn (`tools/ops/next_orchestrator.py trainworld --role world --standby` prints the call).
+- Standbys: two, 'standby: world data A' and the one started 12-16 ~01:25 (local_4749b0b7). docs/orchestrator/handover.md.
 - Edits under .claude: the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
 - t4876-ahw-ir (failed, Isfahan airport staff) names 84 zones after the conversion: check before any `again`.
