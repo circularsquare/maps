@@ -191,8 +191,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 7 of 12 (Neon, about 120 min). Hovering with a track tool takes 21 ms on her North America save and applying a click about half of 360 ms. Both look at far more of the save than the edit touches. This also helps the slow ghost in T-6479.
   - Goal: The track ghost keeps up with the pointer on big saves, and an apply costs what the edit touches
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6562} Built track stores a planned branch without splitting
-  - Context: Plan: notes/T-6564-plan.md, landing 9a (Astra, about 150 min): planned cuts stored on the host, routed and constructed; nothing visible yet (9b T-6702, 9c T-6703 follow). Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Her 12-15: R9 ok; call it a blueprint node (a-2026-12-15-44).
+- T-6564 [P2] {L:edit-speed} {goal:P1} Built track stores a blueprint node without splitting
+  - Context: Plan: notes/T-6564-plan.md, landing 9a1 (Astra, about 80 min): blueprint nodes stored on the host and saved (level LPN1), nothing routed through them yet, nothing visible; no overlap with T-6562. 9a2 T-6710, then 9b T-6702, 9c T-6703 follow. Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Her 12-15: R9 ok; call it a blueprint node (a-2026-12-15-44).
   - Goal: A planned cut on built track routes trains the same as today's split, with no running line's path changed
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
 - T-6565 [P2] {L:edit-speed} {goal:P1} {after:T-6564} Crossovers, flyovers and merges leave built track whole
@@ -220,6 +220,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
   - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
   - Goal: Branching off a running line is as fast as drawing in open ground (319 ms against 211 on her North America save today)
+- T-6710 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Trains and Construct route through stored blueprint nodes
+  - Context: Plan: notes/T-6564-plan.md, landing 9a2 (Astra, about 110 min), after T-6562 and T-6564. Path entries name windows ending at a blueprint node, derived as their own parts. The node's table lists the host as two virtual ports. Construct splits the host at the node. Shares derive_with and track_part with T-6562.
+  - Goal: A planned line can route onto a blueprint branch off running track, and Construct makes the real split, while running lines' routes and figures stay unchanged.
 - T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
