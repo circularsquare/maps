@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line}は{station}の別のホームに停車します",
   "oneWay.spread": "分岐までの{length}の線路を{how, select, reverse {反転} both {双方向に設定} auto {自動方向に設定} other {一方通行に設定}}しました。",
   "oneWay.noChange": "この線路の向きは変更できません。",
-  "issues.crossoverInUse": "{line}が折り返すためにこの渡り線が必要です。",
   "issues.needCrossovers": "{line}は渡り線なしではその線路に進入できません。",
   "issues.noLapBack": "この環状線の線路は一方向にしか回れません。",
   "issues.noRoomForTurnback": "{station}には折り返し用渡り線のスペースがありません。",

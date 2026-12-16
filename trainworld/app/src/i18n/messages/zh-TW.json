@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line}將停靠{station}的另一座月台",
   "oneWay.spread": "已將至分岔處{length}的軌道{how, select, reverse {反轉方向} both {設為雙向} auto {設為自動方向} other {設為單向}}。",
   "oneWay.noChange": "無法變更這條軌道的方向。",
-  "issues.crossoverInUse": "{line}需要這條渡線折返。",
   "issues.needCrossovers": "沒有渡線，{line}無法到達那條軌道。",
   "issues.noLapBack": "這條環狀線的軌道只能單向繞行。",
   "issues.noRoomForTurnback": "{station}沒有空間設置折返渡線。",

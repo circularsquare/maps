@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} будет останавливаться на другой платформе станции {station}",
   "oneWay.spread": "{how, select, reverse {Развёрнуто {length} пути} both {Задано двустороннее движение на {length}} auto {Задано автонаправление на {length}} other {Задано одностороннее движение на {length}}}, до ближайшей развилки.",
   "oneWay.noChange": "Нельзя изменить направление этого пути.",
-  "issues.crossoverInUse": "Этот съезд нужен линии {line} для разворота.",
   "issues.needCrossovers": "{line} не может попасть на этот путь без съезда.",
   "issues.noLapBack": "Путь этого кольца идёт только в одном направлении.",
   "issues.noRoomForTurnback": "Нет места для оборотного съезда на станции {station}.",

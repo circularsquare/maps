@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} akan berhenti di peron lain di {station}",
   "oneWay.spread": "{how, select, reverse {Membalikkan {length} rel} both {Mengatur dua arah sepanjang {length}} auto {Mengatur arah otomatis sepanjang {length}} other {Mengatur satu arah sepanjang {length}}}, hingga persimpangan.",
   "oneWay.noChange": "Arah rel ini tidak bisa diubah.",
-  "issues.crossoverInUse": "{line} memerlukan crossover ini untuk berbalik arah.",
   "issues.needCrossovers": "{line} tidak dapat mencapai rel itu tanpa crossover.",
   "issues.noLapBack": "Rel lingkar ini hanya memutar satu arah.",
   "issues.noRoomForTurnback": "Tidak ada ruang untuk crossover balik arah di {station}.",

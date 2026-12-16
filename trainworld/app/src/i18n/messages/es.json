@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} parará en otro andén de {station}",
   "oneWay.spread": "{how, select, reverse {Se invirtieron {length} de vía} both {Se pusieron ambos sentidos en {length}} auto {Se puso el sentido automático en {length}} other {Se puso sentido único en {length}}}, hasta las bifurcaciones.",
   "oneWay.noChange": "No se puede cambiar el sentido de esta vía.",
-  "issues.crossoverInUse": "{line} necesita este cruce de vías para dar la vuelta.",
   "issues.needCrossovers": "{line} no puede llegar a esa vía sin un cruce de vías.",
   "issues.noLapBack": "La vía de esta línea circular solo recorre un sentido.",
   "issues.noRoomForTurnback": "No hay espacio para un cruce de vías de retorno en {station}.",

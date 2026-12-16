@@ -3991,7 +3991,6 @@
   "trainMove.autoSpaceNoTrains": "Na tej linii nie kursują żadne pociągi.",
   "trainMove.autoSpacePacked": "Pociągi na tej linii jadą zbyt blisko siebie, aby je przesunąć.",
   "oneWay.noChange": "Nie można zmienić kierunku tego toru.",
-  "issues.crossoverInUse": "{line} potrzebuje tego przejścia rozjazdowego, aby zawracać.",
   "issues.needCrossovers": "{line} nie może dotrzeć na ten tor bez przejścia rozjazdowego.",
   "issues.noLapBack": "Tor tej pętli prowadzi tylko w jednym kierunku.",
   "issues.noRoomForTurnback": "Brak miejsca na przejście rozjazdowe do zawracania na stacji {station}.",

@@ -969,7 +969,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   run past on the other track (a **pass**: `Run::pass`, kept in every per-stop array, timed as the train
   goes by, no dwell; capacity gives the other track no platform). A line through it both ways stops the
   way it can; a line ending there, turning back there or a one-way loop must arrive on the platform's
-  track, and a line every run of which passes it is refused (`OneTrackStop`). Removing or moving a station platform with stopping lines succeeds atomically instead of refusing (`ExactStopInUse`/`OneTrackStop`): routable non-`ones` stops are reassigned, and unroutable stops are dropped or leave the line broken, undoably (T-5249). The half dots and chevrons
+  track, and a line every run of which passes it is refused (`OneTrackStop`). Removing or moving a station platform with stopping lines succeeds atomically: routable non-`ones` stops are reassigned, and unroutable stops are dropped or leave the line broken, undoably (T-5249). The half dots and chevrons
   show the way (`line_stop_ways`). Stored as the way along a fixed axis (`one_for_travel`: 1 eastward,
   north where the track runs due north-south, 2 the other way; save node flag bits 9-10, save level 18),
   not the physical side, so the running side picks the track and a running-side switch turns the way

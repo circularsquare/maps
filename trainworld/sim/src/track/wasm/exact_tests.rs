@@ -817,11 +817,8 @@ fn t4897_asymmetric_exact_line_packs_as_two_one_way_lines_for_demand() {
     assert_eq!((back_rev_board, back_rev_alight), (0.0, 0.0), "return one-way line's reverse dir carries zero riders");
 }
 
-/// T-4897: track and station edits refuse (`ExactStopInUse`) to drop or move an exact line's stored stop points
-/// (platform picks on 4-track, stand-in picks on split legs, and 2-track stations switched to 1-track), while simple
-/// lines re-pick as before and unrelated track edits still succeed.
 #[test]
-fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
+fn t4897_track_edits_with_exact_and_simple_stop_points() {
     use super::draw::TEMPLATE_SIDE;
     use crate::track::compile::{WAY_AB, WAY_BA};
 
@@ -905,8 +902,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(sm.set_tracks_way(&[e_mid_s], &[slot_s], &[2]), 0, "simple line reroutes to other eastbound track: {}", sm.issues());
     assert!(!sm.line_broken(ls));
 
-    // 4. Split one-way legs with stored stand-in pick (N -> S): exact line refuses flipping S's leg or removing S,
-    // while a simple line lets remove_station(S) drop the pick via pick_ops.
+    // 4. Split one-way legs with stored stand-in pick (N -> S).
     let (mut pe, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
     let me = super::oneleg_tests::new_line(&mut pe, &[e0, n, e1]);
     assert_eq!(stand_in_of(&pe.w.net,me), &[(n, s)], "stand-in pick stored");
@@ -1578,7 +1574,7 @@ fn t5244_stage2_no_duplicate_platform_funnel() {
 }
 
 /// T-5244 Stage 2 + T-5249: removing a platform at a station an exact line stops at drops the matching `ExactStop`
-/// entry instead of refusing `ExactStopInUse`, and Ctrl+Z restores it cleanly.
+/// entry, and Ctrl+Z restores it cleanly.
 #[test]
 fn t5244_stage2_platform_delete_drops_exact_stop() {
     use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
@@ -1603,7 +1599,7 @@ fn t5244_stage2_platform_delete_drops_exact_stop() {
     assert_eq!(before[0].len(), 3);
     assert_eq!(before[1].len(), 3);
 
-    // Switch interior station B to one-track (dropping one platform): must succeed (never ExactStopInUse)
+    // Switch interior station B to one-track (dropping one platform): must succeed
     // and drop only the removed platform's ExactStop entry.
     assert_eq!(a.set_station_tracks(nb, true), 0, "removing one platform at B must succeed: {}", a.issues());
     let after = a.w.net.line_runs(l).clone();
@@ -2219,15 +2215,14 @@ fn t5348_return_platform_gets_its_dwell() {
     assert!((run.free.dep[1] - run.free.arr[1] - 30.0).abs() < 1e-6, "dwell at D");
 }
 
-/// T-5409 (M3): `ExactStopInUse` ("{line} stops at this platform.") only fires when an edit alters, drops, or moves
-/// an exact line off a station platform. Deleting one mid-line track between stations (where platform stubs remain
+/// Deleting one mid-line track between stations (where platform stubs remain
 /// intact) with no alternate route reports `Broken`, across 2-track and 4-track corridors.
 #[test]
-fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
+fn t5409_exact_midline_track_delete_reports_broken() {
     use super::draw::TEMPLATE_SIDE;
 
     // 1. 2-track corridor with anchor stations A and B, exact line with auto-crossovers:
-    //    hovering/deleting one mid-line track between A and B must report `Broken`, never `ExactStopInUse`.
+    //    hovering/deleting one mid-line track between A and B must report `Broken`.
     let mut a = api();
     a.set_auto_crossovers(true);
     a.set_cash(1e9);
@@ -2264,7 +2259,6 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
 
     // 2. 4-track corridor with anchor stations A, B, C:
     //    - deleting used mid-line track between A and B reports Broken (platforms kept as stubs);
-    //    - flipping track AT station B still refuses with ExactStopInUse;
     //    - deleting an unused parallel track succeeds.
     let mut b = api();
     b.set_cash(1e9);

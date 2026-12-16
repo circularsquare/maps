@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line}이(가) {station}의 다른 승강장에 정차해요",
   "oneWay.spread": "분기점까지 선로 {length}를 {how, select, reverse {반전} both {양방향으로 설정} auto {자동 방향으로 설정} other {일방통행으로 설정}}했어요.",
   "oneWay.noChange": "이 선로의 방향은 바꿀 수 없어요.",
-  "issues.crossoverInUse": "{line}이(가) 회차하려면 이 건넘선이 필요해요.",
   "issues.needCrossovers": "{line}은(는) 건넘선 없이 저 선로로 갈 수 없어요.",
   "issues.noLapBack": "이 순환선의 선로는 한 방향으로만 돌 수 있습니다.",
   "issues.noRoomForTurnback": "{station}에 회차용 건넘선을 놓을 공간이 없어요.",

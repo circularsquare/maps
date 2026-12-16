@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} pararà a una altra andana a {station}",
   "oneWay.spread": "{how, select, reverse {Invertits {length} de via} both {Posat doble sentit en {length}} auto {Posat sentit automàtic en {length}} other {Posat sentit únic en {length}}}, fins a les bifurcacions.",
   "oneWay.noChange": "No es pot canviar el sentit d’aquesta via.",
-  "issues.crossoverInUse": "{line} necessita aquest escapament per girar cua.",
   "issues.needCrossovers": "{line} no pot arribar a aquella via sense un escapament.",
   "issues.noLapBack": "La via d’aquest bucle només circula en un sentit.",
   "issues.noRoomForTurnback": "No hi ha espai per a un escapament de retorn a {station}.",

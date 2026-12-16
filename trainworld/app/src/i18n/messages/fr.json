@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} s’arrêtera sur un autre quai à {station}",
   "oneWay.spread": "{how, select, reverse {{length} de voie inversés} both {Double sens défini sur {length}} auto {Sens automatique défini sur {length}} other {Sens unique défini sur {length}}}, jusqu’aux bifurcations.",
   "oneWay.noChange": "Impossible de changer le sens de cette voie.",
-  "issues.crossoverInUse": "{line} a besoin de cette communication pour faire demi-tour.",
   "issues.needCrossovers": "{line} ne peut pas atteindre cette voie sans communication.",
   "issues.noLapBack": "La voie de cette boucle ne circule que dans un seul sens.",
   "issues.noRoomForTurnback": "Pas assez de place pour une communication de retournement à {station}.",

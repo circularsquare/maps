@@ -3990,7 +3990,6 @@
   "oneWay.platform": "{line} hält an einem anderen Bahnsteig in {station}",
   "oneWay.spread": "{how, select, reverse {{length} Gleis umgekehrt} both {{length} auf beide Richtungen gestellt} auto {{length} auf automatische Richtung gestellt} other {{length} auf Einbahn gestellt}}, bis zu den Abzweigen.",
   "oneWay.noChange": "Richtung dieses Gleises kann nicht geändert werden.",
-  "issues.crossoverInUse": "{line} braucht diese Gleisverbindung zum Wenden.",
   "issues.needCrossovers": "{line} kann dieses Gleis ohne Gleisverbindung nicht erreichen.",
   "issues.noLapBack": "Das Gleis dieser Ringlinie führt nur in eine Richtung herum.",
   "issues.noRoomForTurnback": "Kein Platz für eine Wende-Gleisverbindung an {station}.",

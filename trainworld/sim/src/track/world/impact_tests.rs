@@ -290,7 +290,7 @@ fn t5417_manual_xo_retry_bridges() {
     assert!(a.edit_impact().chunks(3).any(|c| c[0] as u32 == l4 && c[1] as u8 == Impact::Bridged as u8), "{:?}", a.edit_impact());
 }
 
-/// 7. Deleting a track under B, setting one-way against B, and deleting a Pinned platform each succeed and report Broken/LostStop (no ExactStopInUse).
+/// 7. Deleting a track under B, setting one-way against B, and deleting a Pinned platform each succeed and report Broken/LostStop.
 #[test]
 fn t5417_broken_reported() {
     let mut a = api();

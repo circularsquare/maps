@@ -1374,7 +1374,6 @@
   "issues.buswayTrack": "Trains and trams can't run on busways.",
   "issues.crossing": "One track is still on its ramp where they cross, so they are less than a level apart. Cross past the end of the ramp. Each level needs at least {ramp} of ramp.",
   "issues.crossingOverlap": "The new track would run on top of existing track.",
-  "issues.crossoverInUse": "{line} needs this crossover to turn back.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
   "issues.dropStop": "The line has to keep this stop.",
   "issues.edgeLoop": "Track cannot start and end at the same place.",

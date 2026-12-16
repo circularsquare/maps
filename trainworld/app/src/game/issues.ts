@@ -184,7 +184,6 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
     return t("issues.moneyOther", { cost });
   }
   // T-5049: deleting a crossover still needed by a line, or no room for auto-crossovers
-  if (kind.startsWith("CrossoverInUse:")) return t("issues.crossoverInUse", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   if (kind.startsWith("NeedCrossovers:")) return t("issues.needCrossovers", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   if (kind.startsWith("NoRoomForCrossovers:")) {
     const [, , fromId, toId] = kind.split(":").map(Number);
