@@ -266,6 +266,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-saves.md), clockClient.ts: a failed start while leaving from the loading screen skips the navigation, so the button needs a second click; deleting the open game while Save and quit is in flight skips the delete. Both rare.
   - Goal: Leave works on the first click after a failed start, and a delete during Save and quit still deletes
   - Other: artifacts/trainworld/review/release-0.5.0.3-saves.md
+- T-6743 [P2] {L:small-fixes} Translation sweep fails on master for existing keys
+  - Context: i18n.mjs --no-scan fails on master for keys that already exist: help.shiftTrack, help.autoClick, help.autoTrack, and trackPicture.makeAuto in 15 languages. Small Neon translation task, about 20 minutes. Blocks the next release's translation check.
+  - Goal: The release translation sweep passes on master.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -757,12 +760,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent d6723)
+- T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723c)
   - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
   - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
+- T-6748 [P2] {L:track-simplify} Settling never hands a line zero rate
+  - Context: From T-6723. Capacity::fill counts a line as fixed at its full rate on one crossing before cutting it elsewhere, so crossing resources hand an unheld line zero and settling loops (World Sandbox day 73 load: 465 -> 653 rounds in T-6723's first try; master has the fault too). Neon, sim/.
+  - Goal: Settling never hands a line zero because another line was counted twice; fewer settle rounds at load.
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -999,6 +1005,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6721 [P2] {L:checks} Landing never commits a tree's build output
   - Context: 12-16: finish's work-in-progress step committed t6564's sim/target-demand (7,500 build files) and t4442's (360) into their branches, because trees made before fdfc7dfb2 lack that ignore line. The round was stopped before master moved and the files were untracked by hand. About 20 min.
   - Goal: agent-tree.mjs finish and its WIP commit never stage sim/target-demand or other build output, whatever the tree's own .gitignore says
+- T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo
+  - Context: agent_cargo.py's core wait, run inside a Codex (Astra) sandbox, can't create cores.json.lock, so Astra workers can't claim cores through it. Tooling.
+  - Goal: Astra workers' agent_cargo runs claim cores like other workers' do.
+- T-6745 [P3] {L:checks} Workers read held saves in place
+  - Context: agent_cargo.py --save refuses artifacts/trainworld/held-saves/saves/ for workers, so workers ask for fetched copies of held saves. Tooling.
+  - Goal: Workers read held saves in place, read-only. The allowlist change gets a Neon review before it goes in.
+- T-6747 [P3] {L:checks} Screenshot briefs get more than 10 play calls
+  - Context: play.mjs caps a worker run at 10 calls; it stopped a screenshot builder twice (s6724, 12-16). Tooling.
+  - Goal: Screenshot briefs can take the shots they need: a higher cap for them, or brief.py stating the cap.
+- T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
+  - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
+  - Goal: Landing a two-task tree checks each task's own latest report.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1195,6 +1213,9 @@ Short fields; the full context is in each task's notes file.
 - T-5405 [P4] {L:timetables} Support regional Friday-Saturday weekend schedules
   - Context: Player request noted by Anita (12-03) while reviewing Arabic localization: some regions observe Friday-Saturday weekends instead of Saturday-Sunday.
   - Goal: Allow weekend schedule days to follow regional or player-selected Friday-Saturday weekends.
+- T-6746 [P4] {L:track-simplify} Is the end-of-load Auto-link pass still needed?
+  - Context: Idea, someday. T-4932 added an end-of-load Auto-link pass. settle_old_joins now stores Auto joins, so the pass may do nothing.
+  - Goal: One fewer pass at load, if the pass does nothing now.
 
 ### Quick wins
 Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no data rebuild. Grouped by the files they touch, so one agent can take a batch. None found in the sim's track code.

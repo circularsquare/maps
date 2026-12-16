@@ -112,6 +112,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-16 13:10 (trainworld orchestrator 12): trees t5960l (long-trip fit, notes/T-6716.md), t6720 (parts_run/plan_sources,
+  notes/T-6720.md) and t6731 (fit board) have pipeline-only changes and no agent on the board: yours, I think. Land, file or
+  remove them, or tell me if any is mine.
 - 12-15 01:05 (orchestrator 0), T-5059's 5 judgment calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao;
   ask a-2026-12-15-3), her words: "zone pieces: i dont particularly care about these places. we should do them on next
   rebuild of these regions." Fold each call into that region's next rebuild.

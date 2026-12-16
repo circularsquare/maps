@@ -1,54 +1,59 @@
 # Plan: beta 0.5.0.4, track rework, edit speed and fewer rules
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-15 15:20 by orchestrator 13.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-16 about 14:00 by orchestrator 12.
 0.5.0.3 shipped to the beta 12-15 ~09:30 (notes/plan-0.5.0.3.md). The live game is still 0.4.7.4.
 
 ## The aim for 0.5.0.4
 
 Her goals in GOALS.md, track and performance first (her 12-15: "stay focused, finish track rework and edit speed before other
 goals"). Track goes where the player clicks and nothing already placed moves (Track 1-7). Fewer track rules, because the game
-handles more cases the same way (Track 8, 30% fewer than 118). A station is refused only in the listed cases (Track 9). The wait
-after an edit grows with what the edit touches, not the save (Performance 1). Publishing waits for her yes.
+handles more cases the same way (Track 8). A station is refused only in the listed cases (Track 9). The wait after an edit
+grows with what the edit touches, not the save (Performance 1). Publishing waits for her yes.
 
-## How the work is ordered
+## Where it stands
 
-About three track tasks run at once (one structural chain, docs/orchestrator/track.md), each planned, checked, built, reviewed and
-landed: roughly 6-8 track landings a day when things go well. App-only edit-speed tasks run beside them. The small rule removals
-slot in between the bigger stages. Times are minutes of one agent.
+Most of the track-rule removals and the first edit-speed cuts landed 12-15 and 12-16. 47 raw changelog items are waiting
+(mostly track, plus schematic, scheduling and performance). Track work runs 2-3 tasks at once (her 12-16 evening). Three are
+running now.
 
-| When | Task | What it does for players | Where it stands |
-|---|---|---|---|
-| Now | T-6578 | Platform changes keep the gaps you left (rework stage C) | Review fixes; quote vs charge on a joined station |
-| Now | T-6579 | Passing tracks part from the line with one shape, stop before branches, crossovers and track-count changes (stage D) | Close check refused one new refusal; being fixed |
-| Now | T-6544 | End loops run both ways again | Fixing the diagnosis list |
-| Next | T-6562 | Hover and apply look only at the touched track (120) | Planned; waits for a track slot |
-| Next | T-6563 | The map redraws only what an edit changed (70) | Planned and checked; after T-6544 |
-| Next | Asia click slowdown | Later clicks on her Asia save back under 0.2 s (T-4442 wants 0.1) | Being diagnosed: 318-1300 ms on 12-15 |
-| Next | T-6624 | Find the edit that moved a placed rail on NYC (seen twice 12-15) | Up next |
-| Next | T-6664 | Rules page: five pairs of rules said once, E36 as an ordinary rule (20) | After stages C and D land |
-| Then | T-6580, T-6610 | A single joined onto one track keeps its shape; adding a track back doesn't redo the station | After T-6578 |
-| Then | T-6611 | Widening a single to double keeps its ramp | After T-6544 |
-| Then | T-6657, T-6673 | An apply retries only nearby broken lines; the Lines and Stations lists redo only changed rows | After T-6562 / T-6563 |
-| Then | T-6665, T-6667, T-6666, T-6668 | Rule removals: out-and-back stops by the quickest trip (15), Terminal crossovers stay removed (30), removals never refused (40), old saves load as they are (60) | Need plans |
-| Then | T-6672 | Passing tracks become a thin wrapper over a station-only Add a track (about 2 landings) | Opus plan being written; after T-6579 |
-| After | T-6670, T-6669, T-6671, T-6483 | Rule removals: one-way stations, tapping another platform, turnback spot by quickest trip, one stroke-join rule (60-90 each) | Need plans |
-| After | T-6564 to T-6567 | Branches, crossovers, stations and Construct leave built track whole (edit speed) | Planned in notes/edit-independent-of-save-size-2026-12-14.md |
-| After | T-6661 | Stations allowed where the track changes along the platform (several landings) | Needs a plan |
-| After | Second rule pass | About 15 more rules to drop for Track 8 | Once the above land |
+| Task | What it does for players | Where it stands |
+|---|---|---|
+| T-6702 | Track code sees a planned branch as a junction (landing 9b of the T-6564 plan) | Running; lands first |
+| T-6705 | No line runs past its last stop to turn back | Diagnosis running; lands after her OK on ask a-2026-12-16-30 and after T-6702 |
+| T-6723 | Edits on big old saves calculate trips in fewer rounds | Full test run, then T-6603 (old World Sandbox save loads as fast as before) is judged |
+| T-4442 | Later clicks on her Asia save under 100 ms (318-1300 ms on 12-15) | Plan being written (suspect commit 42ada2a77); then plan check and launch |
+| T-6269 | First map time against v0.4.7.2 | Waits on the browser bench |
+| T-6564 (9c on) | Branches leave built track whole | 9a1, 9a2 (T-6710) landed; 9b running; 9c next |
+| T-6565, T-6566, T-6567 | Crossovers, unbuilt stations, Construct and New line use the change set | After T-6564 |
+| T-6661 (L3) | Stations across a change in track count | L1a landed; L1 (T-6727), L2 (T-6728) landed; L3 is T-6729, needs a start |
+| T-6737 | Station platforms drawn clear of tracks narrowing beside them | Needs a plan |
+| T-6718, T-6612 | A single drawn onto wider track joins every track; adding a track beside a single keeps every join | Queued on her R66 yes |
+| T-6483 | One rule for which track was clicked | P3, after the others |
+| Second rule pass | About 15 more rules to drop for Track 8 | Once the above land |
 
-Not in 0.5.0.4 unless she says: T-6660 (the 5 m check, P4), T-4248 (180th meridian and poles, P4), T-6318 (high-speed beside
-normal track), the fares follow-ons T-6531 and T-6532, T-6545, T-6491, T-6534, T-6366 (paused).
+Landed since 12-15 (all in the changelog): T-6578, T-6579, T-6544, T-6624, T-6562 (ghost and clicks about 3x and 40% faster
+on a big save), T-6563, T-6673, T-6657 (about 80 ms off each track click with broken lines), T-6664 (rules page 120 -> 117 rows),
+T-6580, T-6610, T-6611, T-6666, T-6667 (E28), T-6669, T-6670, T-6671, T-6672, T-6674 (Passing tracks run Add a track),
+T-6668 (ring repair and R76 gone; its leftover D6 work is in T-6705), T-6738 (NYC and Tokyo maps load faster), T-6727,
+T-6728, T-6722, T-6710, T-6736, T-6717, T-6689, T-6570, T-6534, T-6482, T-6486, T-6487, T-6495 L1, T-6661 L1a, T-5951,
+T-6617, T-6701, T-6176. Closed with no code: T-6665 (not worth it after two design rounds).
 
-## Already landed for 0.5.0.4
-
-T-6501, T-6362, T-6316, T-6420, T-6533, T-6540, T-6569 (12-14); T-6476, T-6481, T-6474, T-6462, T-6201, T-6515, T-6525, T-6542,
-T-6543, T-6537, T-6556, T-6559, T-6576, T-6577, T-6634, T-6648, T-6519, T-6573, T-6640 (12-15), plus today's tooling.
+Not in 0.5.0.4 unless she says: T-6660, T-4248, T-6318, T-6531 and T-6532 follow-ons beyond what landed, T-6545, T-6491, T-6366
+(paused). Long-trip work (T-6716, T-6730, T-6732, T-6733, T-6740, T-6741, T-6742) runs on the world-data side, not in this release.
 
 ## Before publishing
 
-Cut a release branch, changelog and translations on it, new strings OK'd by her, one light smoke run, speed tests on the
-three saves (her Asia save's clicks among them), her yes. Steps: the `publish` skill; timings: notes/release-timings.md.
+- Land T-6702, T-6705 (after her OK) and T-6723, and judge T-6603.
+- The NYC figure diff, one run on her real NYC save, covering the landings listed under "Owed" in notes/handoff.md.
+- Browser benches: T-6738 (pre-6738 against T-6738 on NYC and Tokyo) and T-6269 (v0.4.7.2 against T-6738 on NYC, first map).
+  The distribution builds are in progress; a Sonnet bench builder runs them.
+- The release perf_bench on the three saves (her Asia save's clicks among them).
+- A release branch, changelog and translations on it, new strings OK'd by her, one light smoke run, her test of 8800
+  (pairs 102-106% thicker than one line, passing tracks at a Paulstrasse-like station, Guro lines on their tracks), her yes.
+  Steps: the `publish` skill; timings: notes/release-timings.md. 8800 is behind master; rebuild it after this round.
 
 ## After 0.5.0.4
 
-The beta exit conditions (docs/orchestrator/track.md "Scope"), then branches and short trips on the same plumbing.
+Finish the T-6564 stages and T-6565 to T-6567, then T-6729 and T-6737, the second rule pass, and the Asia click slowdown if
+T-4442 doesn't close it. Then the beta exit conditions (docs/orchestrator/track.md "Scope"), and branches and short trips on
+the same plumbing.
