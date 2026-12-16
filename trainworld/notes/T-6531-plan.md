@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-16 03:43 (orchestrator, to t6531):** Review findings: artifacts/trainworld/gemini/t6531-review.md (Neon, VERDICT: FIX). Fix all three: (1) add the plan's tests: the Windsor-transfer scene (base income equals trips x base x the mean of their end multiples), the one-multiple network (figures equal to the bit), and lines with no tripStarts (today's figures); (2) don't overwrite pool when no line has tripStarts, and count skipped or paused lines' starts in the railTripsPerDay denominator so they don't inflate the pool; (3) guard tripStarts array lengths and clamp transfers at zero or more in basePart and localStep. Put your proposed DECISIONS.md line in DECISIONS.md (Fares). Then typecheck, the app tests you touched, gates (R97 is fixed on master shortly), and report. A failing test: fix your own code; ask before you change any expected result.
 
+**Call made mid-build, 12-16 03:47 (orchestrator, to t6531):** DECISIONS.md is the orchestrators' file: I added your line on master (a77845c62), so drop that edit. Finish the rest: typecheck, the app tests you touched, gates, and report with Fate: done if they pass.
+
