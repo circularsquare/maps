@@ -216,6 +216,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-4442.md
 - T-6702 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Track readers see a planned branch as a junction
   - Context: Plan: notes/T-6564-plan.md, landing 9b (Astra, about 120 min). About 65 checks of a node's port count, and the app's snapping, would read a planned branch's node as a dead end; they move to one accessor counting the host as two, and end geometry, crossings, spreads, price and badge follow.
+- T-6710 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Trains and Construct route through stored blueprint nodes
+  - Context: Plan: notes/T-6564-plan.md, landing 9a2 (Astra, about 110 min), after T-6562 and T-6564. Path entries name windows ending at a blueprint node, derived as their own parts. The node's table lists the host as two virtual ports. Construct splits the host at the node. Shares derive_with and track_part with T-6562.
+  - Goal: A planned line can route onto a blueprint branch off running track, and Construct makes the real split, while running lines' routes and figures stay unchanged.
+- T-6713 [P2] {L:edit-speed} {goal:P1} Station hover check goes behind the click sent after it
+  - Context: Plan notes/T-4442-plan-next2.md. Asia clickrun after T-6701 (r-7d26c57f): every later click waits 39-53 ms behind the station tool's hover check, which is a dry run of that same click. The worker moves such a check behind the waiting edit, sharing loopTiers' yield-then-look. About 20 min plus a 35 min bench pair.
+  - Goal: Later station clicks on her Asia save no longer wait behind a hover check (2 of 3 later clicks near 90 ms).
   - Goal: Every reader treats a planned branch's node as the junction today's split makes, with tests unchanged
 - T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
   - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
