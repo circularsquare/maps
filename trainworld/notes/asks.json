@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-16-29",
+    "title": "ack: long-trip multipliers per country",
+    "text": "A demand setting added (her 12-16 call): the short and long trip multipliers are set per country. The US 0.91 and 2.00 and Japan 0.80 and 1.83 (each fitted to its own survey); Europe's 32 open-border countries one pair, 1.15 and 3.90 (France's survey and Europe's city pairs); Brazil 0.69 and 1.03; every other country the US-Japan blend, 0.86 and 1.92. Domestic trips only.",
+    "since": "2026-12-16",
+    "by": "world data orch 0",
+    "role": "world"
+  }
+]

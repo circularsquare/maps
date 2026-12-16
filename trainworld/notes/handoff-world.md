@@ -47,7 +47,10 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   scaling, t4632.rs reads .b, corridor_file TripPrep domestic factors, domestic default [1,1] + t1148 override
   compare, wiki pull_w). Her ~12:00 calls: drop Poland's pull; per-country levels OK, Europe higher; world kT ~2.2;
   rethink the 300-700 window (shorter/lower?). ~12:20: the US and Japan keep their own pairs, Europe its own, the
-  rest the US-Japan blend. She left ~12:20 for the day; her Poland and France asks are answered by these calls
+  rest the US-Japan blend. Refit done ~12:50 (plan committed; PNG artifacts/trainworld/scratch/t6732q/out/
+  plan-300-700.png): US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR 0.687/1.028, Europe (open_area, one pair)
+  1.149/3.899; window kept 300-700 (shorter ones tested, worse). Ack a-2026-12-16-29 filed. Neon recheck running.
+  She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
   light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
   (sim-heavy; Opus review), brief = the plan + notes/T-6732-check.md's fixes; then the one 2.3 h pass. Asked her: Poland's near pull (Warsaw -
