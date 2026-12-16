@@ -1,5 +1,7 @@
 # T-6625 plan: an old save's load moves no rail (T-6628 folded in)
 
+**Call made mid-build, 12-16 17:12 (orchestrator, to t6625):** Orchestrator: t6553 also edits app/src/i18n/context.json and messages/en.json (it adds two waypoint-row strings; you delete the StationCurve ones). t6553 lands first. Keep your deletions as they are; if you report after it lands, run node trainworld/checks/agent-tree.mjs rebase t6625 and on a conflict keep both sides (its added entries and your removals), then agent-tree.mjs continue t6625. Never git add.
+
 Read-only plan, 12-16, on master cbb32e760 (after T-6518, T-6576, T-6580, T-6611, T-6668; before T-6603 and T-6617).
 Paths under `trainworld/sim/src/track/` unless they start with `trainworld/` or `app/`. Nothing here was run.
 **One landing, Astra, about 50 min. T-6628 is folded in: same invariant, same test, closes with this landing.**
