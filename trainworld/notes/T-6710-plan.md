@@ -1,0 +1,4 @@
+# T-6710 plan
+
+**Call made mid-build, 12-16 09:05 (orchestrator, answering t6710's question 1):** Agreed on all three. Keep set_edge as the single writer of bp_hosts; in derive_with only check against the records (a debug assertion or a test), never repair or write a second copy. Deleting a host touches its removed blueprint nodes from set_edge so the virtual ports go with it; add a test that deletes a host and finds no virtual port left. Expand the cycle's hop_time through windows so its lower bound stays reachable. Say in your report that you departed from the plan's derive_parts and why. Question: "9a1 already maintains bp_hosts in set_edge for uncompiled batches, unlike derive_parts in the plan. Keep that single writer and verify against records in derive_with? Also propose touching removed blueprint nodes from set_edge so deleting host clears virtual ports, and expanding cycle hop_time through windows so its lower bound stays reachable. Agree?"
+
