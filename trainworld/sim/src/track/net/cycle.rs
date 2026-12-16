@@ -947,7 +947,7 @@ impl<'a> Pass<'a> {
         while let Some(j) = at {
             path.push(labels[j].st);
             if labels[j].shunt {
-                // (reconstruct the shunt's in-legs and out-legs through any plain joints; reversed below into
+                // (reconstruct the shunt's in-legs and out-legs through any intervening joints and switches; reversed below into
                 // [h_0, .., h_{m-1}, back_{m-1}, .., back_0])
                 let h0 = net.shunt_back(labels[j].st.p)?;
                 let run = self.run(labels[j].st.k as usize);

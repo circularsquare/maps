@@ -1532,12 +1532,16 @@ fn t6111_her_day105_crossover_nodes() {
     let saved = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&saved), "reloaded save loads");
-    let before_re = a.w.net.node_count();
-    assert_eq!(b.w.net.node_count(), before_re);
-    for n in 0..before_re as u32 {
-        if a.w.net.node_ok(n) && b.w.net.node_ok(n) {
-            assert_eq!(b.w.net.conns_at(n), a.w.net.conns_at(n), "T6111 reload changed conns at node {n}");
-        }
+    // Trial crossovers can release trailing ids that the dense save omits.
+    let live = |api: &TrackApi| (0..api.w.net.node_count() as u32).filter(|&n| api.w.net.node_ok(n)).collect::<Vec<_>>();
+    let before_re = live(&a);
+    assert_eq!(live(&b), before_re);
+    for n in before_re {
+        assert_eq!(b.w.net.conns_at(n), a.w.net.conns_at(n), "T6111 reload changed conns at node {n}");
+    }
+    for _ in 0..2 {
+        let id = a.w.net.alloc_node();
+        assert_eq!(id, b.w.net.alloc_node(), "a trial must release its node ids");
     }
 }
 

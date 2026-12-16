@@ -197,39 +197,30 @@ impl Network {
         let (out, inn) = (with_part(entry(s, key, w), part), with_part(entry(s, key, 1 - w), part));
         // T-5348: first-leg wrong-way move for a shunt past this switch, even when `stub_walk` stops at a branch or
         // another crossover. Facing (`shunt_in`) and trailing (`shunt_out`) stay apart so a shunt's way back never
-        // exits onto a facing wrong-way leg (e.g. at a Y junction). Plain-joint continuations also register their
-        // wrong-way legs in `legs` so a shunt crossing a plain joint resolves `entry_track` on every piece.
-        let mut push_plain_legs = |start: PathEntry, flip_leg: bool| {
+        // exits onto a facing wrong-way leg (e.g. at a Y junction).
+        // Every wrong-way leg must resolve through entry_track even where stub_walk stops at a junction.
+        let mut push_shunt_legs = |start: PathEntry, flip_leg: bool| {
+            let wrong = |p| if flip_leg { flip(p) } else { p };
             let mut cur = start;
             let mut seen = vec![];
-            loop {
-                let ce = path_edge(cur);
-                if !self.edge_ok(ce) || self.edge_tracks[ce as usize] < 2 || seen.contains(&ce) {
-                    break;
-                }
+            for _ in 0..super::shunt::WALK_LEGS {
                 let Some(t) = self.key_track(cur) else { break };
-                let leg = if flip_leg { flip(cur) } else { cur };
-                if runs(leg) {
-                    break;
-                }
-                st.legs.push((leg, t));
-                seen.push(ce);
-                if self.at_cut(cur) {
-                    break;
-                }
-                let n = self.path_nodes(cur).1;
-                let Some((o, which)) = self.plain_joint_other(n, ce) else { break };
-                let Some(slot_c) = self.edge_recs[ce as usize].slot_of(path_key(cur)) else { break };
-                let Some(s2) = self.joint_slot(ce, 1 - path_dir(cur) as usize, o, which as usize, slot_c as usize) else { break };
-                cur = with_part(entry(o, self.edge_recs[o as usize].recs()[s2].key, which), self.enter_part(o, which));
+                st.legs.push((wrong(cur), t));
+                seen.push(path_edge(cur));
+                let Some(next) = self.shunt_next(cur).find(|&p| {
+                    let o = path_edge(p);
+                    self.edge_tracks[o as usize] >= 2 && !seen.contains(&o) && self.shunt_track(path_edge(cur), o)
+                        && !runs(wrong(p)) && runs(flip(wrong(p)))
+                }) else { break };
+                cur = next;
             }
         };
         if runs(p0) && !runs(flip(p0)) && runs(out) {
             st.shunt_out.push((flip(p0), out));
-            push_plain_legs(p0, true);
+            push_shunt_legs(p0, true);
         } else if runs(flip(p0)) && !runs(p0) && runs(inn) {
             st.shunt_in.push((inn, p0));
-            push_plain_legs(p0, false);
+            push_shunt_legs(p0, false);
         }
         for walk in self.stub_walk(e, end, rec_key) {
             self.stub_for_walk(&walk, inn, out, st);

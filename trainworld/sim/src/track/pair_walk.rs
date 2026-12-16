@@ -27,16 +27,18 @@ pub(super) mod placement {
     }
 
     #[derive(Clone, Copy)]
-    pub(in crate::track) enum Walk<'a> { Throat, PastMerge, PastJunction(&'a [PathEntry]) }
+    pub(in crate::track) enum Walk<'a> { Throat, PastMerge, PastJunction(Option<&'a [PathEntry]>) }
 
     fn connected_pair(
-        net: &Network, e: u32, w: u32, slots: [usize; 2], keep: impl Fn(u32, usize) -> bool,
+        net: &Network, e: u32, w: u32, slots: [usize; 2], keep: impl Fn(u32, usize, &[(u32, usize, usize)]) -> bool,
     ) -> Option<(u32, u32, [usize; 2])> {
-        let [a, b] = slots.map(|s| {
+        let [mut a, mut b] = slots.map(|s| {
             let mut targets = net.tracks_into(e, w as usize, s);
-            targets.retain(|&target| keep(target.0, target.2) && turn_step_clear(net, e, w, s, target));
+            targets.retain(|&target| turn_step_clear(net, e, w, s, target));
             targets
         });
+        a.retain(|&(o, _, s)| keep(o, s, &b));
+        b.retain(|&(o, _, s)| keep(o, s, &a));
         let (&[(ea, wa, sa)], &[(eb, wb, sb)]) = (a.as_slice(), b.as_slice()) else { return None };
         (ea == eb && wa == wb && sa != sb).then_some((ea, wa as u32, [sa, sb]))
     }
@@ -49,10 +51,10 @@ pub(super) mod placement {
         if net.edge_tracks[o as usize] >= net.edge_tracks[e as usize] {
             return None;
         }
-        connected_pair(net, e, w, slots, |_, _| true)
+        connected_pair(net, e, w, slots, |_, _, _| true)
     }
 
-    fn pair_past_junction(net: &Network, e: u32, w: u32, slots: [usize; 2], line: &[PathEntry]) -> Option<(u32, u32, [usize; 2])> {
+    fn pair_past_junction(net: &Network, e: u32, w: u32, slots: [usize; 2], line: Option<&[PathEntry]>) -> Option<(u32, u32, [usize; 2])> {
         pair_past_merge(net, e, w, slots).or_else(|| {
             let n = net.end_node(e, w);
             let junction = net.node_ports[n as usize].n >= 3;
@@ -61,7 +63,8 @@ pub(super) mod placement {
                 return None;
             }
             // A fan can offer two tracks on the same piece for each platform track.
-            connected_pair(net, e, w, slots, |o, slot| {
+            connected_pair(net, e, w, slots, |o, slot, other| {
+                let Some(line) = line else { return other.iter().any(|t| t.0 == o && t.2 != slot) };
                 let key = net.edge_recs[o as usize].recs()[slot].key;
                 line.iter().any(|&p| (path_edge(p), path_key(p)) == (o, key))
             })

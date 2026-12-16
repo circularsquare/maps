@@ -278,22 +278,22 @@ impl TrackApi {
         let (sp, sq) = (sp as usize, sq as usize);
         if path_dir(p) != path_dir(q) {
             let need = TurnNeed::at(net, station, path_edge(p), path_dir(p), sp, sq);
-            let walks = [Walk::Throat, Walk::PastMerge, Walk::PastJunction(&all)];
+            let walks = [Walk::Throat, Walk::PastMerge, Walk::PastJunction(c.far.is_none().then_some(&all))];
             let mirror;
-            let (start, facing, cap, turn, walks) = if c.far.is_some() {
+            let (start, facing, cap, turn) = if c.far.is_some() {
                 let first = &cy.cycle.runs[0];
                 mirror = if i >= first.len() && crate::track::runs::stops_closed(runs.runs[0]) { net.mirror_of(first) } else { vec![] };
                 let turn = FarTurn { shunt_m: cy.shunt_m, tram: runs.tram, mirror: &mirror };
-                (self.far_start(&need), false, None, Some(turn), &walks[..2])
+                (self.far_start(&need), false, None, Some(turn))
             } else {
                 // Another crossover in the same part shares its room.
                 let shared = cy.laid.iter().any(|o| *o != c && o.piece == c.piece && o.part == c.part);
                 let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
                 let k = keys(p, q);
                 let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-                (self.arrival_start(&need), facing, half, None, &walks[..])
+                (self.arrival_start(&need), facing, half, None)
             };
-            return self.lay_turn(&need, start, facing, built, cap, turn, walks, out)
+            return self.lay_turn(&need, start, facing, built, cap, turn, &walks, out)
                 .then_some(()).ok_or((station, station));
         }
         let stops: Vec<u32> = all.iter().map(|&x| net.path_nodes(x).1).filter(|&n| net.platform_len(n) > 0).collect();

@@ -112,6 +112,120 @@ fn mid_x(a: &TrackApi, s: u32) -> f64 {
     (n.node_x[n.edge_a[s as usize] as usize] + n.node_x[n.edge_b[s as usize] as usize]) * 0.5
 }
 
+fn junction_turnback(far_gap: f64, forks: bool) -> (TrackApi, u32, u32) {
+    use crate::track::wasm::test_util::at_node;
+    use super::draw::TEMPLATE_ISLAND;
+
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let x = 3100.0 + far_gap;
+    assert_eq!(a.add_route(&[free(2880.0, 0.0), free(x, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let quad = a.route_pieces[0];
+    let near = a.w.net.edge_a[quad as usize];
+    let far = a.route_end();
+    assert_eq!(a.add_station_as(3, quad, 3000.0, 0.0, 200, "B".into(), TEMPLATE_ISLAND, 2, 3000.0, 0.0), 0, "{}", a.issues());
+    let extend = |a: &mut TrackApi, n, p, y, tracks| {
+        assert_eq!(a.add_route(&[at_node(a, n), free(p, y)].concat(), &[], tracks, false), 0, "{n} to ({p},{y}): {}", a.issues());
+        a.route_end()
+    };
+    let len = a.w.net.edge_len[quad as usize];
+    a.set_route_pick(&[quad as f64, 1.0, 0.0, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
+    extend(&mut a, near, 0.0, 0.0, 2);
+    let approach = a.route_pieces[0];
+    a.set_route_pick(&[quad as f64, 1.0, len, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
+    // The short double leaves only the site before the narrowing.
+    let joint = extend(&mut a, far, x + if forks { 129.0 } else { 20.0 }, 0.0, 2);
+    extend(&mut a, joint, 6000.0, 0.0, 2);
+    let onward = a.route_pieces[0];
+    for y in [-700.0, 700.0] {
+        extend(&mut a, near, 900.0, y, 1);
+        if forks {
+            extend(&mut a, far, 5100.0, y, 1);
+        }
+    }
+    if forks {
+        // Shihoro's old Auto connections let both singles meet all four tracks.
+        let net = &a.w.net;
+        let mut conns = net.conns_at(far).to_vec();
+        let mut ops = vec![];
+        for &c in net.node_ports[far as usize].ends() {
+            let e = c >> 1;
+            if net.edge_tracks[e as usize] != 1 { continue; }
+            let mut data = net.edge_data(e).unwrap();
+            let w = (c & 1) as usize;
+            data.tracks.set_join(w, crate::track::tracks::Join::Auto);
+            let id = data.tracks.recs()[0].end[w];
+            for r in net.edge_recs[quad as usize].recs() {
+                conns.push((id.min(r.end[1]), id.max(r.end[1])));
+            }
+            ops.push(lay_piece(net, e, data));
+        }
+        conns.sort_unstable();
+        conns.dedup();
+        ops.push(Op::Conns { node: far, conns });
+        assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
+    } else {
+        extend(&mut a, joint, 5500.0, 400.0, 2);
+    }
+    assert_eq!(a.add_station(3, onward, 4800.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
+    for (p, name) in [(1500.0, "A"), (2770.0, "C")] {
+        assert_eq!(a.add_station(3, approach, p, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (start, end) = (node_near(&a, 1500.0), node_near(&a, 3000.0));
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, start, end);
+    assert!(!a.line_broken(0) && a.runs_join(0));
+    assert!(no_two_way_double(&a));
+    let xs = singles_in(&a, 3100.0, 3550.0);
+    assert_eq!(xs.len(), 1, "{xs:?}");
+    (a, far, xs[0])
+}
+
+#[test]
+fn t5951_a_shunt_continues_across_two_single_track_pieces() {
+    use crate::track::tests::{edge, node, single, world};
+
+    let mut w = world();
+    let [west, switch, joint, next, east] = [-240.0, 0.0, 121.0, 462.0, 1000.0].map(|x| node(&mut w, x, 0.0, 0));
+    let approach = edge(&mut w, west, switch, &[], 0).unwrap();
+    let first = single(&mut w, switch, joint, &[], 0).unwrap();
+    let second = single(&mut w, joint, next, &[], 0).unwrap();
+    single(&mut w, next, east, &[], 0).unwrap();
+    let net = &w.net;
+    let arrival = net.piece_tracks(approach).map(|t| net.track_entry(t, 0)).find(|&p| net.track_of(p).is_some()).unwrap();
+    let h = net.shunts_from(arrival).find(|&p| path_edge(p) == first).unwrap();
+    let (legs, rem) = net.shunt_walk(h, 240.0, &[], |_| false).unwrap();
+    assert_eq!(legs.iter().copied().map(path_edge).collect::<Vec<_>>(), [first, second]);
+    assert!((rem - 119.0).abs() < 1e-6);
+    let path = [arrival, h, legs[1], net.shunt_back(legs[1]).unwrap(), net.shunt_back(h).unwrap()];
+    assert_eq!(net.shunt_span(&path, 3), Some(2));
+    assert_eq!(net.shunt_len_at(240.0, &path, 3), Some(rem));
+}
+
+#[test]
+fn t5951_a_turnback_runs_past_a_junction_beyond_the_crossover() {
+    let (a, far, xo) = junction_turnback(42.0, false);
+    let net = &a.w.net;
+    assert!(mid_x(&a, xo) < net.node_x[far as usize]);
+    let back = net.back_path(0).unwrap();
+    let stops = net.line_stops(0);
+    assert!(net.shunts(net.shunt_m(stops), stops, &back).into_iter().any(|k| {
+        let first = k - net.shunt_span(&back, k).unwrap();
+        path_edge(back[first - 1]) == xo && back[first..k].iter().any(|&p| net.path_nodes(p).0 == far)
+    }), "{back:?}");
+}
+
+#[test]
+fn t5951_a_turnback_past_the_platform_steps_past_a_junction() {
+    let (a, far, xo) = junction_turnback(20.0, true);
+    let net = &a.w.net;
+    let x = net.node_x[far as usize];
+    assert!((x..x + 129.0).contains(&mid_x(&a, xo)));
+    assert!(net.back_path(0).unwrap().iter().any(|&p| path_edge(p) == xo));
+}
+
 #[test]
 fn t6390_a_line_turns_back_past_the_platform() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (2860.0, "C"), (3000.0, "B")]);

@@ -168,7 +168,7 @@ impl<'a> Pass<'a> {
         let slots = [recs.slot_of(net.track(t1).key)? as usize, recs.slot_of(net.track(t2).key)? as usize];
         let (edge, toward, start_s, slots) = net.past_platform_start(n, e, dir, slots)?;
         let mut host_cand: Option<(Candidate, f64)> = None;
-        let found = net.walk_turnback_side(edge, start_s, toward == 1, slots, Walk::PastMerge, |st| {
+        let found = net.walk_turnback_side(edge, start_s, toward == 1, slots, Walk::PastJunction(None), |st| {
             let len = net.edge_len[st.edge as usize];
             let toward = st.fwd as usize;
             let room = if st.fwd { len - st.start_s } else { st.start_s };

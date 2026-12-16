@@ -459,7 +459,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
   makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).
-  A line's turnback crossover may go up to 450 m along its own tracks on either side of its platform — past existing crossovers, changes in track count, or (on the arrival side) junctions where both tracks continue separately on the leg the line uses, other than a single track branching off — and the router picks whichever side gives the quicker round trip (R80). Because turning past the platform adds the run out to reverse a train length plus 40 m beyond the crossover (R27) and back, before the platform wins almost everywhere a spot fits there.
+  A line's turnback crossover may go up to 450 m along its own tracks on either side of its platform — past existing crossovers, changes in track count, or junctions where both tracks continue onto one piece (on the arrival side, the piece the line uses) — and the router picks whichever side gives the quicker round trip (R80). Because turning past the platform adds the run out to reverse a train length plus 40 m beyond the crossover (R27) and back, before the platform wins almost everywhere a spot fits there.
 - **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced at 1.8 times the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
   with it set lays high-speed track too. It costs `HSR_COST` (1.5x) double track's price at the
@@ -1834,15 +1834,17 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
   T-3541), by a stub move (at a stop or track end), at a lent turn point, or in a shunt right past a
-  non-station switch (`shunt.rs`): the path runs on through the switch onto built two-way or one-way
-  2+ track `h` (never a busway, nor tram track from rail; one-way first-leg entries/exits live in
-  `StubTurns::shunt_in` and `shunt_out`) and back, walking straight through plain joints (`shunt_walk`,
-  `shunt_span`, `shunt_len_at`) until accumulated length reaches E = the longest train its stops'
-  platforms take + 40 m; intermediate plain-joint pieces run whole and the reversal pair runs the
+  non-station switch (`shunt.rs`). A shunt can follow built two-way track across several single-track pieces.
+  A proposed turnback past a platform and a shunt against a track's way both require at least two tracks
+  on each piece. One-way entries and exits use `StubTurns::shunt_in` and `shunt_out`.
+  The train takes the first usable continuation at each joint or switch, avoiding busways and staying
+  off tram track when coming from rail. It retraces the same track (`shunt_walk`, `shunt_span`,
+  `shunt_len_at`) after running E = the longest train its stops'
+  platforms take + 40 m; intermediate pieces run whole and the reversal pair runs the
   remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
   is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
   way only between that reversal and the crossover next to it (`wrong_cost` skips the crossover move of
-  a shunt). None where the stretch before a switch, station, or track end is shorter than E, ends at a
+  a shunt). None where the stretch before a station or track end is shorter than E, ends at a
   track end, or ends at a stop of the run; nowhere else. A station at a track end that is no stop of the
   line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
   at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a
