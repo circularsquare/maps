@@ -870,13 +870,13 @@ fn t6518_held_saves_keep_station_pushes() {
     use crate::track::save::{decode_at, ENDS_LEVEL, PUSHFREE_LEVEL};
     use crate::track::wasm::{test_util::dist_to, tests::offset_tests::snapshot_rails};
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/held-saves/saves");
+    let mut helsinki = false;
     let mut checked = 0;
     for file in std::fs::read_dir(root).unwrap() {
         let path = file.unwrap().path();
         let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
         let name = &format!("{} level {level}", path.file_name().unwrap().to_str().unwrap());
-        if level < ENDS_LEVEL {
-            eprintln!("Skipping {name} without stored ends");
+        if level < ENDS_LEVEL && !path.ends_with("trainsworld-helsinki-day-75.save") {
             continue;
         }
         if level >= PUSHFREE_LEVEL {
@@ -888,8 +888,21 @@ fn t6518_held_saves_keep_station_pushes() {
         saved.touch_all();
         let t = saved.take_touch();
         saved.derive(&t);
-        saved.store_linked_ends();
         let world = load_fill(bytes, level);
+        if level < ENDS_LEVEL {
+            // The extension must take the ramp even when the station piece comes first.
+            for key in [0, 1] {
+                let station = saved.rail(441, key);
+                let want = station.stored_at(station.len());
+                for (e, s) in [(441, world.net.edge_len[441]), (442, 0.0)] {
+                    let got = world.net.track_off_at(e, key, s);
+                    assert!((got - want).abs() < 1e-3, "{name} piece {e} key {key}: {got} m instead of {want} m");
+                }
+            }
+            helsinki = true;
+            continue;
+        }
+        saved.store_linked_ends();
         let api = load_real_bytes(name, level, bytes);
         let net = &api.w.net;
         for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
@@ -920,6 +933,7 @@ fn t6518_held_saves_keep_station_pushes() {
         eprintln!("Checked {name}");
         checked += 1;
     }
+    assert!(helsinki, "missing Helsinki day 75 before stored ends");
     assert!(checked > 0, "no held saves with old stored ramps");
 }
 
