@@ -438,10 +438,28 @@ fn t3137_terminus_branch_stays_two_way_with_its_badge() {
     }
 }
 
-/// Setting a stub's way moves its track-to-track link at the junction to the track that carries it; pinning both ways
-/// and going back to automatic leave the link, and the way then follows it.
+#[derive(Debug, PartialEq)]
+struct Joins {
+    tracks: Vec<(u32, [Join; 2], [u32; 2])>,
+    pairs: Vec<Vec<(u32, u32)>>,
+}
+
+fn joins(a: &TrackApi) -> Joins {
+    let net = &a.w.net;
+    let tracks = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e))
+        .flat_map(|e| net.edge_recs[e as usize].recs().iter().map(move |r| (e, r.join, r.end)))
+        .collect();
+    let pairs = (0..net.node_count() as u32).map(|n| net.conns_at(n).to_vec()).collect();
+    Joins { tracks, pairs }
+}
+
+fn joins_kept(before: &Joins, after: &TrackApi) {
+    assert_eq!(before, &joins(after));
+}
+
 #[test]
-fn t3137_setting_a_way_moves_the_join() {
+fn t6487_setting_a_way_keeps_the_link() {
     for right_hand in [true, false] {
         let mut a = api(right_hand);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
@@ -450,24 +468,45 @@ fn t3137_setting_a_way_moves_the_join() {
         let end = (0..2u32).find(|&k| a.w.net.join_applies(s << 1 | k)).expect("one end at the junction");
         let was = a.edge_way(s);
         assert!(was != 0);
-        let slot_of = |a: &TrackApi| a.w.net.linked_ends(s << 1 | end, 0)[0].1;
-        let slot_was = slot_of(&a);
-        // the other way
+        let j = junctions(&a)[0];
+        let link = |a: &TrackApi| a.w.net.linked_ends(s << 1 | end, 0)[0];
+        let (other, slot_was) = link(&a);
+        let before = joins(&a);
+        let saved = a.save();
+        for (dir, effective) in [(3 - was, 3 - was), (3, 0), (0, was), (was, was)] {
+            assert_eq!(a.set_edge_oneway(s, dir), 0, "{}", a.issues());
+            assert_eq!((a.edge_oneway(s), a.edge_way(s)), (dir, effective));
+            assert_eq!(link(&a), (other, slot_was));
+            joins_kept(&before, &a);
+            if dir == 3 - was {
+                assert_ne!(a.w.net.node_unusable(j), 0);
+            }
+        }
+        for _ in 0..4 {
+            assert_eq!(a.undo(), 0);
+        }
+        assert_eq!(a.save(), saved);
+
+        // A return trip needs the linked track to carry trains both ways.
+        let d = other >> 1;
+        let slot = slot_was as u8;
+        assert_eq!(a.set_tracks_way(&[d], &[slot], &[3]), 0, "{}", a.issues());
+        joins_kept(&before, &a);
+        stations_at_ends(&mut a);
+        let w = node_near(&a, 0.0, 0.0);
+        let b = node_near(&a, 3500.0, 1500.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == s));
+        let before = joins(&a);
+        let fx = a.oneway_effects(s, 3 - was);
+        assert!(fx.chunks_exact(3).any(|r| r[0] == l as f64 && r[1] == 0.0), "{fx:?}");
+        let rows = a.dry(true, |a| a.set_edge_oneway(s, 3 - was)).rows;
         assert_eq!(a.set_edge_oneway(s, 3 - was), 0, "{}", a.issues());
-        assert_eq!(a.edge_way(s), 3 - was);
-        assert_ne!(slot_of(&a), slot_was, "the link moved to the other track");
-        // pinned both ways: link stays, way 0, stored 3
-        assert_eq!(a.set_edge_oneway(s, 3), 0, "{}", a.issues());
-        assert_eq!((a.edge_oneway(s), a.edge_way(s)), (3, 0));
-        assert_ne!(slot_of(&a), slot_was);
-        // automatic: nothing stored, the way follows the moved link
-        assert_eq!(a.set_edge_oneway(s, 0), 0, "{}", a.issues());
-        assert_eq!((a.edge_oneway(s), a.edge_way(s)), (0, 3 - was));
-        // and back
-        assert_eq!(a.set_edge_oneway(s, was), 0, "{}", a.issues());
-        assert_eq!(slot_of(&a), slot_was);
-        assert_eq!(a.undo(), 0);
-        assert_ne!(slot_of(&a), slot_was);
+        assert_eq!(a.edit_impact(), crate::track::world::impact_triples(&rows));
+        joins_kept(&before, &a);
+        assert_eq!(a.set_tracks_way(&[d], &[slot], &[0]), 0, "{}", a.issues());
+        joins_kept(&before, &a);
     }
 }
 

@@ -316,9 +316,7 @@ fn t4913_a_double_off_4_tracks_joins_the_two_nearest() {
     }
 }
 
-/// T-4913: a single drawn from a double's end carries on the track the pointer picked. Its pairs name both of the double's
-/// tracks (the other one its lead, should it run both ways), so its moves follow its way: one way, onto the picked track
-/// only, and One way the other way moves it to the other track, as `Auto` did.
+/// A single drawn from a double's end joins only the picked track, even when their directions conflict.
 #[test]
 fn t4913_a_single_from_a_doubles_end_joins_the_picked_track() {
     let mut a = api();
@@ -336,7 +334,8 @@ fn t4913_a_single_from_a_doubles_end_joins_the_picked_track() {
     assert_eq!(mate(&a), vec![id_of(&a, d, 0, n)], "paired with picked track only (no auto-crossover)");
     assert_eq!(moves(&a, n), vec![((s, 0), (d, 0))], "onto the north track only");
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
-    assert_eq!(moves(&a, n), vec![((d, 1), (s, 0))], "and the south one after One way");
+    assert_eq!(mate(&a), vec![id_of(&a, d, 0, n)], "still paired with the north track");
+    assert!(moves(&a, n).is_empty());
 }
 
 /// T-4913: at a junction as a save from before the pairs holds it (no ids, `Auto`: a single joined to one track of a
@@ -1012,11 +1011,8 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     assert_eq!(moves(&a, j), want, "redone");
 }
 
-/// T-4914: One way moving a single's join to the other track of a double (or partner track of 4 tracks) moves that
-/// end's pair too; a `Join::Link` end stays linked to its picked track.
 #[test]
-fn t4914_oneway_moves_single_pair_at_converted_junction() {
-    // 1. Single paired with only one track (slot 0, westbound) of a double: One way eastbound moves its pair to slot 1.
+fn t4914_oneway_keeps_single_pair_at_converted_junction() {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let n = node_near(&a, 2000.0, 0.0);
@@ -1024,13 +1020,13 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     a.set_route_join(&[2000.0, 3.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, n), free(3000.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
     let s = piece_to(&a, n, 3000.0, 300.0);
-    let (sid, d0, d1) = (id_of(&a, s, 0, n), id_of(&a, d, 0, n), id_of(&a, d, 1, n));
+    let (sid, d0) = (id_of(&a, s, 0, n), id_of(&a, d, 0, n));
     assert_eq!(a.run(Op::Conns { node: n, conns: vec![(sid.min(d0), sid.max(d0))] }), 0, "{}", a.issues());
     assert_eq!(moves(&a, n), vec![((s, 0), (d, 0))]);
     let before = a.save();
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
-    assert_eq!(mates(&a, s, 0, n), vec![d1], "pair moved from d0 to d1");
-    assert_eq!(moves(&a, n), vec![((d, 1), (s, 0))], "eastbound move onto s");
+    assert_eq!(mates(&a, s, 0, n), vec![d0]);
+    assert!(moves(&a, n).is_empty());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before, "undo restores old pair");
 
@@ -1052,8 +1048,6 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(mates(&a, s, 0, j), vec![w0], "unlinked single beside continuing 4-track piece stays on w0");
     assert_eq!(a.w.net.end_join(s << 1 | sw as u32), Join::Auto, "join stays Auto");
 
-    // 3. T-5219 (G3): A `Join::Link` single connected to an unlinked 4-track piece re-pairs to its partner when
-    // One way reverses it (matching 2-track pieces); when the 4-track end itself is explicitly linked, it stays pinned.
     let (mut a, q) = four();
     assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let end = node_near(&a, 3000.0, 0.0);
@@ -1061,10 +1055,10 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -500.0)), &[], 1, false), 0, "{}", a.issues());
     let s = piece_to(&a, end, 5000.0, -500.0);
     assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].join[0], Join::Link);
-    let (q2, q3) = (id_of(&a, q, 2, end), id_of(&a, q, 3, end));
+    let q3 = id_of(&a, q, 3, end);
     assert_eq!(mates(&a, s, 0, end), vec![q3]);
     assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
-    assert_eq!(mates(&a, s, 0, end), vec![q2], "linked single on unlinked 4-track end re-pairs to partner slot 2");
+    assert_eq!(mates(&a, s, 0, end), vec![q3]);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     // Pin q's slot 3 end as Join::Link -> reversing keeps its pair
     let mut qd = a.w.net.edge_data(q).unwrap();
@@ -1916,7 +1910,7 @@ fn t6551_old_save_0502_passing_tracks_stay_joined() {
 }
 
 /// T-6551 (review finding 2): after shifting a joint (deleting on opposite sides so counts are equal again, shifted by
-/// one slot), `track_trace`, `way_conns`, `joint_slot`, `home_mate`, and `corridor_step` all follow the stored joins.
+/// one slot), `track_trace`, `joint_slot`, `home_mate`, and `corridor_step` all follow the stored joins.
 #[test]
 fn t6551_shifted_joint_reverse_and_station_follow_stored_joins() {
     let mut a = api_rich_side(true);
@@ -1936,14 +1930,14 @@ fn t6551_shifted_joint_reverse_and_station_follow_stored_joins() {
     assert_eq!(a.w.net.track_trace(e0, 0), vec![(e0, 0, true), (e1, 1, true)], "track_trace follows shifted pair");
     assert_eq!(a.w.net.track_trace(e0, 2), vec![(e0, 2, true)], "track_trace stops at loose shifted track");
 
-    // Reverse track slot 0 on e0: flips e0(0) and e1(1) (NOT e1(0)), and `way_conns` adds no diagonal pair.
+    // Reverse track slot 0 on e0: flips e0(0) and e1(1) (NOT e1(0)), and adds no diagonal pair.
     let before_e1_0 = a.w.net.slot_ways(e1)[0];
     let before_e1_1 = a.w.net.slot_ways(e1)[1];
     let flip = a.w.net.slot_ways(e0)[0] ^ (WAY_AB | WAY_BA);
     assert_eq!(a.set_tracks_way(&[e0], &[0], &[flip]), 0, "{}", a.issues());
     assert_eq!(a.w.net.slot_ways(e1)[0], before_e1_0, "unpaired e1(0) keeps its direction");
     assert_eq!(a.w.net.slot_ways(e1)[1], before_e1_1 ^ (WAY_AB | WAY_BA), "paired e1(1) flips with e0(0)");
-    assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "way_conns adds no diagonal lead on reverse");
+    assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "no diagonal lead on reverse");
     assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "no non-meeting multi-joins after reverse");
 
     // Repeat with a station on the joint: `home_mate` maps e1(1) to e0(0) and e1(2) to e0(1).

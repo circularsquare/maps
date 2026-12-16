@@ -140,8 +140,7 @@ impl TrackApi {
         if done == 0 {
             return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
         }
-        let op = self.way_op(ops);
-        Ok(AddPlan { ops: vec![op], done, total, why })
+        Ok(AddPlan { ops, done, total, why })
     }
 
     /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).

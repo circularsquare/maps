@@ -199,10 +199,7 @@ impl TrackApi {
     /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
     /// edit, so it prices every op Construct adds here.
     pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<Op, Issue> {
-        // T-4520: a track held running both ways takes its own way as its partner is built: the lines on it move as a
-        // way change moves them, or Construct is refused naming one left with no way
         let net = &self.w.net;
-        let held: Vec<u32> = ops.iter().filter_map(|o| match o { Op::Edge { id, .. } if net.edge_recs[*id as usize].any_held() => Some(*id), _ => None }).collect();
         // T-3972: stations whose planned passing tracks are being built now move unpicked stopping lines onto their
         // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
         // stations without through lines untouched)
@@ -217,10 +214,6 @@ impl TrackApi {
         }
         pass_st.sort_unstable();
         pass_st.dedup();
-        if !held.is_empty() {
-            let conns = self.way_conns(&ops);
-            ops.extend(conns);
-        }
         if !pass_st.is_empty() {
             ops.push(Op::Outer { stations: pass_st, through: true });
         }
@@ -1296,7 +1289,6 @@ impl TrackApi {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut edge_edits: Vec<(u32, EdgeData)> = vec![];
-        let mut reduced_edges: Vec<u32> = vec![];
         for (edge, drop) in &reduced {
             let mut d = net.edge_data(*edge).ok_or(Issue::NoSuchEdge { edge: *edge })?;
             let n = d.tracks.n() as usize;
@@ -1314,7 +1306,6 @@ impl TrackApi {
                 d.tracks = d.tracks.without(drop, rh);
             }
             edge_edits.push((*edge, d));
-            reduced_edges.push(*edge);
         }
 
         // At every split node where track count changes across the cut, pair only surviving tracks by key so the
@@ -1414,12 +1405,6 @@ impl TrackApi {
         ops.extend(uncut);
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));
         ops.extend(tail);
-
-        // T-5417: partial-track reductions keep their connection updates; lines are left to the single pass.
-        if !reduced_edges.is_empty() {
-            let conns = self.way_conns(&ops);
-            ops.extend(conns);
-        }
 
         if !plain && !st.is_empty() {
             let joins = self.station_joins(&ops, st);

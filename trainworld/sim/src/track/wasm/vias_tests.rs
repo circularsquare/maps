@@ -233,29 +233,21 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
     let b = node(&mut w, 12000.0, 0.0, 0);
     let x1 = node(&mut w, 4000.0, 15000.0, 0);
     let x2 = node(&mut w, 8000.0, 15000.0, 0);
-    edge(&mut w, a, ja, &[], 0).unwrap();
+    single_edge(&mut w, a, ja, &[]);
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    edge(&mut w, jb, b, &[], 0).unwrap();
+    single_edge(&mut w, jb, b, &[]);
     let d1 = single_edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)]);
     let far = single_edge(&mut w, x1, x2, &[]);
     let d3 = single_edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)]);
-    for n in [a, b, x1, x2] {
+    for n in [a, b] {
+        crate::track::tests::single_platform_terminus(&mut w, n, 200);
+    }
+    for n in [x1, x2] {
         station(&mut w, n, 200);
     }
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
-    // T-6146 / T-6551: bypass ends linked as drawn (`store_joins_ops` already stores joins on lay).
-    let _ = super::conns_tests::convert(&mut t, ja);
-    let _ = super::conns_tests::convert(&mut t, jb);
-    let mut ops = vec![];
-    for (e, n) in [(d1, ja), (d3, jb)] {
-        let mut d = t.w.net.edge_data(e).unwrap();
-        let w_end = (d.b == n) as usize;
-        d.tracks.set_join(w_end, crate::track::tracks::Join::Link);
-        ops.push(lay_piece(&t.w.net, e, d));
-    }
-    assert_eq!(t.run(Op::Batch(ops)), 0, "{}", t.issues());
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
     (t, l, [a, x1, x2, b], far, vec![d1, far, d3])

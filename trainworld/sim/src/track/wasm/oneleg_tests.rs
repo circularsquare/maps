@@ -38,9 +38,7 @@ fn pair_track(right_hand: bool, gap: f64) -> TrackApi {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
-    for y in [gap, -gap] {
-        assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    }
+    crate::track::wasm::test_util::scenes::one_way_legs(&mut a, j0, j1, 3000.0, gap);
     let net = &a.w.net;
     let legs: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect();
     assert_eq!(legs.len(), 2);
@@ -515,6 +513,13 @@ fn t4748_leg_end_served_once_by_the_arriving_run() {
 fn t4772_way_change_lists_a_line_moved_to_another_platform() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
+        // Both runs must still reach the platforms after the legs reverse on their original joins.
+        let doubles: Vec<_> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+            .collect();
+        for e in doubles {
+            assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        }
         let l = new_line(&mut a, &[p, q]);
         assert_eq!(a.add_stop(l, s), 0, "{}", a.issues());
         assert!(stand_in_of(&a.w.net,l).contains(&(s, n)), "right hand {right_hand}: the other way at the other leg, {:?}", stand_in_of(&a.w.net,l));

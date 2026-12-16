@@ -1192,15 +1192,6 @@ impl TrackApi {
             one_track_ops(&self.w.net, &cand, wb, &mut extra);
             all.extend(extra.iter().cloned());
             keep_rebuild_conns(&self.w.net, &mut all);
-            let reduced: Vec<u32> = cand
-                .iter()
-                .copied()
-                .filter(|&e| wb.tracks.is_some_and(|t| self.w.net.edge_tracks[e as usize] > t && self.w.net.edge_tracks[e as usize] > 2) && wb.stay.binary_search(&e).is_err())
-                .collect();
-            if !reduced.is_empty() {
-                let conns = self.way_conns(&all);
-                all.extend(conns);
-            }
             let issues = match try_ops(&mut self.w, all.clone()) {
                 Ok(()) => {
                     take = all;

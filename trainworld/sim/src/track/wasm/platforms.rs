@@ -1387,13 +1387,7 @@ impl TrackApi {
             };
             pieces[k].1.tracks.recs_mut()[s as usize].opened |= want_p;
         }
-        if pieces.is_empty() {
-            return vec![];
-        }
-        let mut ops: Vec<Op> = pieces.into_iter().map(|(pid, d)| Op::Edge { id: pid, data: Some(d) }).collect();
-        let conns = self.way_conns(&ops);
-        ops.extend(conns);
-        ops
+        pieces.into_iter().map(|(pid, d)| Op::Edge { id: pid, data: Some(d) }).collect()
     }
 }
 

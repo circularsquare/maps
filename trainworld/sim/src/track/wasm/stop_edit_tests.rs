@@ -344,14 +344,12 @@ fn apply_runs_drops_non_joining_return() {
 /// T-5661: a platform click on a leg station of a simple open line still puts it in the run along its leg.
 #[test]
 fn platform_click_on_leg_station_of_simple_line_puts_it_in_its_leg_run() {
-    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    use crate::track::wasm::test_util::{ends, free, node_near};
     let mut s = crate::track::wasm::test_util::scenes::double_line();
     let j0 = s.east_end;
     assert_eq!(s.a.add_route(&ends(free(5000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", s.a.issues());
     let j1 = node_near(&s.a, 5000.0, 0.0);
-    for y in [40.0, -40.0] {
-        assert_eq!(s.a.add_route(&ends(at_node(&s.a, j0), at_node(&s.a, j1)), &[4000.0, y, 0.0, 0.0], 1, false), 0, "{}", s.a.issues());
-    }
+    crate::track::wasm::test_util::scenes::one_way_legs(&mut s.a, j0, j1, 4000.0, 40.0);
     let legs: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
         .filter(|&e| s.a.w.net.edge_ok(e) && s.a.w.net.edge_tracks[e as usize] == 1 && (s.a.w.net.edge_a[e as usize] == j0 || s.a.w.net.edge_b[e as usize] == j0))
         .collect();

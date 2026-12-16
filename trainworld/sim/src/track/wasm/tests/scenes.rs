@@ -390,6 +390,15 @@ impl Default for TeardropShape {
     }
 }
 
+pub(crate) fn one_way_legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64) {
+    // A later reversal cannot move a leg to the matching track of either double.
+    for (y, way) in [(gap, 1), (-gap, 2)] {
+        a.set_route_ways(&[way]);
+        assert_eq!(a.add_route(&ends(at_node(a, west), at_node(a, east)), &[x, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    }
+    a.set_route_ways(&[]);
+}
+
 pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
     let TeardropShape { stem_len, loop_tracks, loop_scale: s } = shape;
     let jx = 400.0 + stem_len;
@@ -399,8 +408,13 @@ pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
     b.route(at_node(&b.a, tail_joint), free(jx, 0.0), &[], 2);
     let junction = node_near(&b.a, jx, 0.0);
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
-    b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, 400.0 * s), &[], loop_tracks);
-    b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, -400.0 * s), &[], loop_tracks);
+    for (y, way) in [(400.0, 1), (-400.0, 2)] {
+        if loop_tracks == 1 {
+            b.a.set_route_ways(&[way]);
+        }
+        b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, y * s), &[], loop_tracks);
+    }
+    b.a.set_route_ways(&[]);
     let (north, south) = (node_near(&b.a, jx + 1000.0 * s, 400.0 * s), node_near(&b.a, jx + 1000.0 * s, -400.0 * s));
     let (px, py, r) = (jx + 2000.0 * s, 800.0 * s, 400.0 * s);
     b.route(at_node(&b.a, north), at_node(&b.a, south), &[px, py, r, 0.0, px, -py, r, 0.0], loop_tracks);

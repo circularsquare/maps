@@ -176,9 +176,7 @@ fn ring(a: &mut TrackApi) -> (u32, [u32; 2]) {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let (j0, j1) = (near(a, 2000.0, 0.0), near(a, 4000.0, 0.0));
-    for y in [75.0, -75.0] {
-        assert_eq!(a.add_route(&ends(at(a, j0), at(a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    }
+    crate::track::wasm::test_util::scenes::one_way_legs(a, j0, j1, 3000.0, 75.0);
     let (w0, e0) = (near(a, 0.0, 0.0), near(a, 6000.0, 0.0));
     let round = [7500.0, 0.0, 0.0, 0.0, 7500.0, 3000.0, 0.0, 0.0, -1500.0, 3000.0, 0.0, 0.0, -1500.0, 0.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends(at(a, e0), at(a, w0)), &round, 2, false), 0, "{}", a.issues());

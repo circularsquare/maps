@@ -346,10 +346,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   on any of it. A line of a loaded save whose path runs against a way its track now takes is moved through its
   same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 where the run gives a way (pinned both ways) and 0 where it does not; "Use automatic way", shown only where the stored way differs from the run's, stores 0 again; "Reverse direction" turns it
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
-  `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count);
-  it also moves the piece's joins that count to the double track that carries a set way 1 or 2
-  (`join_applies`, `join_for`), except a single not linked by hand beside a piece that carries on past the junction,
-  which stays on the track it is drawn onto (T-6146), so the map agrees with the way. **A set way spreads** (T-3957, the T-3662 fix,
+  `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).
+  A track's joins and pairs stay as laid. Where the joined track can't feed the set way, the junction shows the
+  no-train badge and lines reroute or show broken. **A set way spreads** (T-3957, the T-3662 fix,
   `spread_ways` in wasm/oneway.rs): every piece of the run, out to the nearest branch points (`Network::track_trace`:
   through nodes where just two pieces with as many tracks meet, stations included, never into a crossover; a ring
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
@@ -364,7 +363,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
   (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
-  `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
+  `link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
   **Stored ways and lay-time copying on 2+ tracks** (R55, D5, T-6080, T-6082, T-6108, T-6119, `net/conns.rs` `carried_ways`,
   `world/reroute.rs` `end_ops`, `close_ops`): every track on a piece of 2 or more stores its laid way once in
@@ -1165,7 +1164,7 @@ A crossover's single, which lies on the track it is linked onto, is no target. *
 a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest
 their middle (ties toward the side the route leaves to, else the running side), and pairs each remaining drawn track
 with the nearest same-way track across (both ways for a two-way track), written as explicit pairs (`Join::Auto`). So 4
-tracks from a double's end come out A A B B (B B A A in right-hand running) with no flat crossing. A drawn piece of 2+ tracks meeting a piece of the same count across pairs 1-to-1 in lateral `pos` order (`nearest_pairs`, T-6111). A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the junctions its ends reach with the ends across that `Auto` connects there, ways aside (`way_conns`: `pair_window`, deferring where stored pairs already join two different-count 2+ pieces); the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
+tracks from a double's end come out A A B B (B B A A in right-hand running) with no flat crossing. A drawn piece of 2+ tracks meeting a piece of the same count across pairs 1-to-1 in lateral `pos` order (`nearest_pairs`, T-6111). Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
 (T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the

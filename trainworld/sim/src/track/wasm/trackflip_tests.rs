@@ -314,7 +314,7 @@ fn t6111_a_track_reversed_past_a_junction_pairs_rank_to_rank() {
 }
 
 /// T-6146 (R13): reversing or making two-way the far track of W - X past an unlinked bypass branch at X (both `Auto`
-/// and `Join::Left`) reaches `branch_track` through `way_conns` -> `connector(.., false)` and leaves the bypass paired
+/// and `Join::Left`) leaves the bypass paired
 /// with only the one track of W - X it was drawn on; no compiled move or lead connects the far track to the bypass,
 /// I6 stays clean, and undo gives back every byte.
 #[test]
@@ -1011,8 +1011,7 @@ fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
 /// T-4039: a legacy `Join::Left`/`Join::Right` single joined to a double reads the joined track's real way
 /// (`join_away`), not the running side alone: flipping the joined track reverses the single's inferred way, making it
 /// two-way makes the single infer two-way while keeping `side_join_applies` true (still drawn joined and listed in
-/// `join_edges`), and `set_edge_oneway` on a single meeting a mirrored double moves its join to the track that
-/// actually carries the set way (`join_for_end`).
+/// `join_edges`), and `set_edge_oneway` on a single meeting a mirrored double keeps its join.
 #[test]
 fn t4039_legacy_joined_single_follows_doubles_own_ways() {
     use crate::track::net::Join;
@@ -1049,14 +1048,12 @@ fn t4039_legacy_joined_single_follows_doubles_own_ways() {
         assert!(a.join_edges().chunks(2).any(|c| c[0] == s && c[1] == 1), "rh {rh}: join_edges still lists Left");
         assert_eq!(a.undo(), 0, "{}", a.issues());
 
-        // 3. Mirror WX (swap both tracks' ways): `set_edge_oneway` moves `s`'s join to the track carrying the set way.
         let opp_slot1 = if rh { WAY_BA } else { WAY_AB };
         assert_eq!(a.set_tracks_way(&[wx], &[0], &[opp_slot0]), 0, "{}", a.issues());
         assert_eq!(a.set_tracks_way(&[wx], &[1], &[opp_slot1]), 0, "{}", a.issues());
         // Now slot 0 (Left) carries east (away = true) when rh=true, and slot 1 (Right) carries east when rh=false.
         assert_eq!(a.set_edge_oneway(s, 1), 0, "rh {rh}: {}", a.issues());
-        let want_join = if rh { Join::Left } else { Join::Right };
-        assert_eq!(a.w.net.end_join(s << 1), want_join, "rh {rh}: join_for_end picks the mirrored track carrying east");
+        assert_eq!(a.w.net.end_join(s << 1), Join::Left, "rh {rh}");
     }
 }
 

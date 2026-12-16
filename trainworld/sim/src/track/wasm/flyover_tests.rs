@@ -59,15 +59,18 @@ fn t3103_badge_only_where_moves_cross() {
     let j = y_junction(&mut a, 6000.0, 1, 1);
     assert!(!junction_crosses(&a.w.net, j));
     assert_eq!(flags(&a, j), 0);
-    // one-way single branch off double track: one way merges, the other crosses
+    // The near-track branch cannot cross unless its link changes.
     let j = y_junction(&mut a, 9000.0, 2, 1);
     let leg = a.w.net.node_ports[j as usize].ends().iter().map(|&c| c >> 1).find(|&e| a.w.net.edge_tracks[e as usize] == 1).unwrap();
+    let pairs = a.w.net.conns_at(j).to_vec();
+    assert!(!pairs.is_empty());
     let mut crossing = vec![];
     for dir in [1, 2] {
         assert_eq!(a.set_edge_oneway(leg, dir), 0, "{}", a.issues());
+        assert_eq!(a.w.net.conns_at(j), pairs);
         crossing.push(junction_crosses(&a.w.net, j));
     }
-    assert_eq!(crossing.iter().filter(|&&c| c).count(), 1, "{crossing:?}");
+    assert_eq!(crossing, [false, false]);
     // a flying junction has no badge
     let j = y_junction(&mut a, 12000.0, 2, 2);
     assert_eq!(a.set_flying(j, true), 0, "{}", a.issues());

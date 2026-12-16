@@ -979,9 +979,7 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broke
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let (j0, j1) = (near(&a, 2000.0, 0.0), near(&a, 4000.0, 0.0));
-    for y in [75.0, -75.0] {
-        assert_eq!(a.add_route(&ends(at(&a, j0), at(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
-    }
+    crate::track::wasm::test_util::scenes::one_way_legs(&mut a, j0, j1, 3000.0, 75.0);
     let (w0, e0) = (near(&a, 0.0, 0.0), near(&a, 6000.0, 0.0));
     let round = [7500.0, 0.0, 0.0, 0.0, 7500.0, 3000.0, 0.0, 0.0, -1500.0, 3000.0, 0.0, 0.0, -1500.0, 0.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends(at(&a, e0), at(&a, w0)), &round, 2, false), 0, "{}", a.issue_text());
@@ -1054,13 +1052,10 @@ fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return()
         let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
         (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
     };
-    let at = |a: &TrackApi, n: u32| [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0];
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let (j0, j1) = (near(&a, 2000.0, 0.0), near(&a, 4000.0, 0.0));
-    for y in [75.0, -75.0] {
-        assert_eq!(a.add_route(&ends(at(&a, j0), at(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
-    }
+    crate::track::wasm::test_util::scenes::one_way_legs(&mut a, j0, j1, 3000.0, 75.0);
     let legs: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
     assert_eq!(legs.len(), 2);
     let way = |net: &Network, e: u32, east: bool| if (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == east { 1u8 } else { 2 };
