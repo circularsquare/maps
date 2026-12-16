@@ -126,7 +126,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Measured 12-14: splitting each market across workers costs nothing (73-85 s either way). What v0.4.7.2 lacked in the bench was the 9 markets, so it is no fair base; late November's master is (about 70 s). Left: the same figure after T-6269's map cuts.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load
-  - Context: Next cut filed as T-6738. Landing 3 took NYC's slot step from 2.8 to 1.8 s and Tokyo's from 1.35 to 1.24 s. Left: the first-map time in the browser against v0.4.7.2 (about 25 min, 4 cores), then the next cut: Tokyo's largest call is run_bends at 0.5 s, NYC's is the corridors pass.
+  - Context: Browser bench 12-16 (notes/T-6269-bench-2026-12-16.md, 2 runs, 4 cores): NYC first map 10.5 s on v0.4.7.2, 17.4 s on master after T-6738 (66% slower; v0.4.7.2 lacks the 9 markets, so partly unfair). T-6738 itself took Tokyo's first map 17.2 to 15.1 s, NYC unchanged. Next cut: NYC's corridors pass, Tokyo's run_bends (0.5 s).
   - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-6595 [P2] {L:loading} {goal:P2,P3} Workers stay at full count after a big load
   - Context: Her 12-14 diagnosis: the worker pool is cut from 3 to 1 right after the load, so a solve takes 131 s. T-4263 closed this fault, and it is back. Not covered by any open task.
@@ -209,7 +209,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
-- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click
+- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click (taking, 2026-12-16, agent t6750)
   - Context: Plan: notes/T-6750-plan.md (Astra, about 80 min). A stage of T-4442: each line's drawn rows are built twice per read after a click. Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows.
   - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -738,7 +738,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
-  - Context: After T-6722 the old World Sandbox day-73 save loads in 418 settle rounds, 8.72 s native (master before it: 465 rounds, 8.15 s). Left: judge whether the load is now as fast as before the stored-joins change once T-6723 lands; close if it is.
+  - Context: T-6723 landed 12-16 (8744572a0): World Sandbox day-73 load settle now 11 rounds, 3.34 s in its paired native run, a different measure from T-6603's 8.11 s full load before T-6551. Left: one native load of that save on master against a pre-T-6551 build, same method; close if no slower.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
 - T-6612 [P2] {L:track-simplify} {goal:T2} Adding a track beside a single keeps every other join
   - Context: Add a track beside a single that ends at a double takes away the old track's join to the double's other track, so lines there can stop or reroute. Her rule: adding a track changes no other track's joins. Same on master.
@@ -763,9 +763,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723c)
-  - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
-  - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved

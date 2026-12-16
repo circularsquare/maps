@@ -11,9 +11,13 @@ Updated: 2026-12-16 13:00
 **Now (13:45, orch 12; supersedes everything below it in this block):**
 - T-6723: run 2 stopped on its plan's strict load stop (+0.5%, 17 ms: noise, my call, top of its plan). Fresh Astra t6723c (13:02) runs the full Rust suite only. Then judge T-6603 and land.
 - T-6702 (t6702) keeps service/build.rs build_run (watch clash with t6705b, 13:40): T-6702 lands first, T-6705's next run rebases onto it. (`agent-tree.mjs hold` opens a merge window for the named tree, the opposite of holding it back: don't use it for this.)
-- T-6705: d6705b (Neon diagnosis) running; read it before any rerun; judge "third stage of repair" -> simpler model to her. Lands after her OK on a-2026-12-16-30.
-- T-4442 queued in Up next; Opus planner plan4442 writing notes/T-4442-plan-regression.md (Asia later clicks 318-1300 ms, suspect 42ada2a77); then Neon plan check, then launch (Astra for app/).
-- Benches: dists building (log artifacts/trainworld/scratch/orchestrator/build-dists-1330.log: pre-6738=1d90baf84, T-6738=375bc6669, v0.4.7.2). Then a Sonnet bench builder: compare pre-6738 vs T-6738 on nyc,tokyo; v0.4.7.2 vs T-6738 on nyc (T-6269's first-map figure).
+- T-6705 STOPPED 13:55 (spinning: 27 -> ~49 failures over 3 full runs, each fix a narrower case). Opus design round 3 (helper design6705) writing notes/T-6705-design3.md: simplest model for R27 (e.g. line-end turn point stored once). Fable check, then to her before any build. Tree t6705b kept.
+- (older) T-6705: diagnosis 2 read (not a third repair stage: one rule missed in shunt.rs). t6705b resumed 13:10 with calls (top of its plan): bound applies in shunt.rs and to arrivals; 9 run-past fixtures to R27 outcome; then full suite. Rebase onto T-6702 when it lands. Lands after her OK on a-2026-12-16-30.
+- T-6750 (t6750, Astra, 13:17): T-4442's next landing, each line's drawn rows built once per read (plan checked). Bench after: Asia pair tree vs master (a Sonnet bench builder).
+- T-6723 landed 8744572a0 (c719). T-6603 kept open: its left step is now one same-method native load of World Sandbox day 73, master vs a pre-T-6551 build (a builder job).
+- T-6702 code written (r-98700039): Neon review running (artifacts/trainworld/gemini/t6702-review.md, brief scratch/orchestrator/review-t6702-brief.md). Then findings to t6702 + full suite, then land; then tell t6705b to rebase.
+- Benches done 14:00 (notes/T-6269-bench-2026-12-16.md): T-6738 Tokyo first map 17.2 -> 15.1 s, NYC same; NYC first map v0.4.7.2 10.5 s vs master 17.4 s (+66%, unfair base: 9 markets). T-6269 left updated; its next cut (NYC corridors pass) needs a plan. perf_bench labels must be lowercase.
+- T-6705 calls 13:35-13:40 (top of its plan): end_line_at stays a removal (kept broken, not refused); priced/added edits refused. Asked her whether ending a line where trains can't turn back should be refused instead.
 - Filed 13:30 from orch 10's to-file list: T-6743 (i18n keys, P2), T-6744, T-6745, T-6746 (P4), T-6747, T-6748 (Capacity::fill, P2, track-simplify), T-6749. Helper plan0504 rewriting notes/plan-0.5.0.4.md.
 - Trees t5960l, t6720, t6731 are pipeline-only: passed to world data (handoff-world "From trainworld").
 **Earlier (12:55, orch 10):**
