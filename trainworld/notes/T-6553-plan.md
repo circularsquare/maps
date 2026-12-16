@@ -1,5 +1,7 @@
 # T-6553 plan: add a waypoint or station right after a waypoint
 
+**Call made mid-build, 12-16 17:07 (orchestrator, to t6553):** Orchestrator: don't git add. With both conflicts resolved in the working files, run node trainworld/checks/agent-tree.mjs continue t6553 (it stages resolved files and continues the rebase; CLAUDE.md 'Git worktrees'). Use the approved wording 'Add a station after this waypoint' (not 'Add a stop'). Then update track-rules R53 and R77/D4 as your brief says (quote old -> new), run the Rust tests (agent_cargo.py test), typecheck, one game run, the source gates, and report. A failing test: CLAUDE.md 'A failing test' (ask before changing an expected result, loosening or skipping a check, or changing a rule; fix everything else).
+
 **Build it with the fixes in notes/T-6553-check.md (Neon, PASS WITH FIXES, 12-14); where they differ from this plan, the check wins: a 0-based insert slot, and one commit_order path for both lists. A crossed-out limit: the route searches may change.**
 
 Written 2026-12-14 from Astra's code reading (it stopped at the brief's route-finding limit; the limit is lifted here). Astra, about 90 minutes, one landing.
