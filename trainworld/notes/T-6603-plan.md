@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 05:01 (orchestrator, to t6603):** The World Sandbox day-73 save is now copied to C:\Users\anita\projects\maps\artifacts\trainworld\scratch\t6603\fetched\trainsworld-world-sandbox-day-73.save, a folder the runner accepts. Rerun your baseline with that path, then build the plan. If another held save is refused the same way, say which in your report and go on without it. A failing test: fix your own code and keep going; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule.
 
+**Call made mid-build, 12-16 05:26 (orchestrator, to t6603):** Neon code review: PASS (trainworld/notes/T-6603-review.md on master). Run the full Rust suite (agent_cargo.py test --full, since the change moves routes), held saves (node trainworld/checks/held-saves.mjs), and the app typecheck, then report. The perf_bench compare on four saves is the orchestrator's after your report. A failing test: fix your own code and keep going; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule.
+
 Written 12-16 against master 17ea52724 (after T-6604 moved the join settle after the relay, T-6518 and T-6668). Paths are
 under `trainworld/sim/src/track/`. Nothing here was run; the figures are T-6551's (notes/T-6551.md, last section).
 
