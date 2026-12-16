@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 00:58 (orchestrator, to t6580):** Heads-up: T-6564 (tree t6564) also changes sim/src/track/save.rs (a new LPN1 block for blueprint nodes). Keep your save.rs change to your own level constant and .level file; don't renumber or reorder existing levels or blocks. Whichever of you lands second rebases and takes the next free level/tag.
 
+**Call made mid-build, 12-16 01:23 (orchestrator, to t6580):** Review findings: artifacts/trainworld/gemini/t6580-review.md (Neon, FAIL). The orchestrator's call on the failing test: the plan's intent (the end becomes loose once its host track is gone) stands; the test read the wrong field. Change connect_tests.rs:35 to assert what the review says (linked_ends empty and loose_track_ends contains [single, 0, 0]) instead of Join::Loose; this is not a change of expected result. Keep your save level; if T-6564 lands first, take the next free one at rebase. Fix the other findings, then run agent_cargo.py test --full, wasm, typecheck, held-saves.mjs and gates, and report. If a core wait blocks a test command, stop and name it; the orchestrator runs it for you.
+
 Read-only plan, 12-15, on master 3584e6e65 (T-6576 landing 1 in) plus T-6577 and T-6634 as notes/T-6577-plan.md
 writes them, and T-6578 (notes/T-6578-plan.md). Paths under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Rework: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md sections 1 (correction
