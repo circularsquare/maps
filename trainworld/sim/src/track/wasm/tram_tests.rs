@@ -307,6 +307,87 @@ fn tram_over_train(tram_line: bool) -> (TrackApi, u32, u32) {
     (a, ids[0], ids[1])
 }
 
+fn fill_tram_crossing(a: &mut TrackApi, want: [(u32, f64); 2]) -> Vec<f64> {
+    let cap = &mut a.w.svc.cap;
+    let net = &mut a.w.net;
+    for (l, tph) in want { net.line_tph[l as usize][0] = tph as f32; }
+    let got = cap.fill(net, &want, 0);
+    for ((l, _), &tph) in want.into_iter().zip(&got) {
+        net.line_tph[l as usize][0] = tph as f32;
+        assert_eq!(net.line_tph[l as usize][0] as f64, tph);
+    }
+    crate::track::capacity::solve(cap, net);
+    for r in (0..cap.res.len()).filter(|&r| cap.limits(r)) {
+        assert!(cap.rho[r][0] <= 1.0, "{:?} load {} at {got:?}", cap.res[r], cap.rho[r][0]);
+    }
+    got
+}
+
+fn held_crossing_train(seconds_per_place: f64) -> (TrackApi, u32, u32) {
+    use crate::track::capacity::turn_places;
+    use crate::track::params::TERMINUS_MARGIN_S;
+    let (mut a, tram, train) = tram_over_train(true);
+    let stops = a.line_stops(train);
+    let turn = seconds_per_place * turn_places(&a.w.net, stops[0], false) as f64 - TERMINUS_MARGIN_S;
+    assert_eq!(a.set_line_with_trains(train, &stops, 6, 3, 1, 20.0, turn as f32, 4, 0x00ff00, "Train".into()), 0, "{}", a.issues());
+    (a, tram, train)
+}
+
+#[test]
+fn t_new_tram_room_is_what_trains_run() {
+    use crate::track::capacity::ResKind;
+    let (mut a, tram, train) = held_crossing_train(256.0);
+    let want = [(train, 60.0), (tram, 40.0)];
+    let got = fill_tram_crossing(&mut a, want);
+    let cap = &a.w.svc.cap;
+    let limit = cap.line_limits(&a.w.net)[train as usize][0].0;
+    assert!(limit > 0.0 && limit < 15.0, "{limit}");
+    assert_eq!(got[0], limit);
+    assert!(got[1] > 0.0 && got[1] < want[1].1, "{got:?}");
+    let mut checked = false;
+    for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Crossing) {
+        let load: f64 = cap.users_of(r).iter().map(|u| got[usize::from(u.line == tram)] * u.occ / 3600.0).sum();
+        assert!(load <= 1.0 && (load - 1.0).abs() < 1e-9, "{load} at {got:?}");
+        checked = true;
+    }
+    assert!(checked);
+}
+
+#[test]
+fn t6736_tram_gets_room_after_train_rate_rounds_down() {
+    let (mut a, tram, train) = held_crossing_train(257.0);
+    let got = fill_tram_crossing(&mut a, [(train, 60.0), (tram, 40.0)]);
+    let next = |tph: f64| f32::from_bits((tph as f32).to_bits() + 1) as f64;
+    let limit = 3600.0 / 257.0;
+    assert!(got[0] < limit && next(got[0]) > limit, "{got:?}");
+    let room = (3600.0 - 2.0 * got[0] * 120.0) / 45.0;
+    assert!(got[1] <= room && next(got[1]) > room, "{got:?} for {room}");
+}
+
+#[test]
+fn t6736_train_cut_to_zero_leaves_crossing_inactive() {
+    use crate::track::capacity::{ResKind, User};
+    let (mut a, tram, train) = tram_over_train(true);
+    // A fixed service fills one train terminus without using the crossing.
+    let fixed = a.w.net.alloc_line();
+    a.w.net.line_tph[fixed as usize][0] = 15.0;
+    let cap = &mut a.w.svc.cap;
+    let r = (0..cap.res.len()).find(|&r| cap.res[r].kind == ResKind::Terminus && cap.users_of(r)[0].line == train).unwrap();
+    let user = cap.users_of(r)[0];
+    cap.res[r].first = cap.users.len() as u32;
+    cap.res[r].count = 2;
+    cap.users.extend([user, User { line: fixed, occ: 240.0, ..user }]);
+    // An active crossing would cap even an unopposed tram at six per hour.
+    let crossing = cap.res.iter().position(|x| x.kind == ResKind::Crossing).unwrap();
+    let x = &cap.res[crossing];
+    for u in &mut cap.users[x.first as usize..(x.first + x.count) as usize] {
+        if u.owner { u.occ = 600.0; }
+    }
+    let got = fill_tram_crossing(&mut a, [(train, 60.0), (tram, 10.0)]);
+    assert_eq!(got, [0.0, 10.0]);
+    assert_eq!(a.w.svc.cap.rho[crossing][0], 0.0);
+}
+
 /// T-3032: at a flat crossing a tram yields. The train's capacity through it is what it would be
 /// with no crossing, whatever the tram frequency; the tram's resource holds each tram pass at the
 /// tram's 45 s and each train pass at the train's 120 s.

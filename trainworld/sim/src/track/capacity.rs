@@ -252,7 +252,7 @@ impl Capacity {
         let single = self.res[r].kind == ResKind::SingleTrack;
         for lev in net.slots() {
             own.clear();
-            let on = sides(self.users_of(r), self.res[r].kind, |l| tph[l as usize][lev] as f64);
+            let on = sides(self.users_of(r), self.res[r].kind, |u| tph[u.line as usize][lev] as f64);
             for u in self.users_of(r) {
                 let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
                 // held back only by a train on the other side (T-3894)
@@ -321,68 +321,6 @@ impl Capacity {
         }
         out.sort_by_key(|o| (o.0, o.1));
         out
-    }
-
-    /// T-517: the rates `want` (line, trains an hour) at one level, cut so that no limiting
-    /// resource exceeds its capacity. Progressive filling: every line's rate grows in proportion
-    /// to its wanted rate until a resource it uses fills; its lines then stop there. Lines not in
-    /// `want` keep their rates and only take room. A rate that fits comes back unchanged.
-    pub fn fill(&self, net: &Network, want: &[(u32, f64)], lev: usize) -> Vec<f64> {
-        let mut slot = vec![u32::MAX; net.line_count()];
-        for (i, w) in want.iter().enumerate() {
-            slot[w.0 as usize] = i as u32;
-        }
-        // per limiting resource: utilisation from fixed lines, and per wanted line its share per train an hour
-        let mut res: Vec<(f64, Vec<(u32, f64)>)> = vec![];
-        for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
-            let (mut fixed, mut coef) = (0.0, vec![]);
-            let single = self.res[r].kind == ResKind::SingleTrack;
-            let rate = |l: u32| match slot[l as usize] {
-                u32::MAX => net.line_tph[l as usize][lev] as f64,
-                s => want[s as usize].1,
-            };
-            if !sides(self.users_of(r), self.res[r].kind, rate).iter().all(|&s| s) {
-                continue;
-            }
-            for u in self.users_of(r) {
-                let occ = occ_at(net, self.users_of(r), single, u, lev);
-                match if self.caps(r, u) { slot[u.line as usize] } else { u32::MAX } {
-                    u32::MAX => fixed += net.line_tph[u.line as usize][lev] as f64 * occ / 3600.0,
-                    s => match coef.iter_mut().find(|c: &&mut (u32, f64)| c.0 == s) {
-                        Some(c) => c.1 += occ / 3600.0,
-                        None => coef.push((s, occ / 3600.0)),
-                    },
-                }
-            }
-            if !coef.is_empty() { res.push((fixed, coef)); }
-        }
-        let mut scale: Vec<Option<f64>> = vec![None; want.len()];
-        loop {
-            // the common scale at which each resource fills
-            let at: Vec<f64> = res.iter().map(|(fixed, coef)| {
-                let (mut used, mut grow) = (*fixed, 0.0);
-                for &(s, a) in coef {
-                    match scale[s as usize] {
-                        Some(x) => used += want[s as usize].1 * a * x,
-                        None => grow += want[s as usize].1 * a,
-                    }
-                }
-                if grow > 0.0 { ((1.0 - used) / grow).max(0.0) } else { f64::INFINITY }
-            }).collect();
-            let first = at.iter().copied().fold(f64::INFINITY, f64::min);
-            if first >= 1.0 { break; }
-            for (k, (_, coef)) in res.iter().enumerate() {
-                if at[k] <= first { for &(s, _) in coef { scale[s as usize].get_or_insert(first); } }
-            }
-        }
-        // Floor cut rates to the largest f32 <= w.1 * s so callers storing `got as f32` never round rho above 1.0.
-        want.iter().zip(&scale).map(|(w, x)| match *x {
-            None => w.1,
-            Some(s) => {
-                let (raw, f) = (w.1 * s, (w.1 * s) as f32);
-                (if f > 0.0 && (f as f64) > raw * (1.0 + 1e-12) { f32::from_bits(f.to_bits() - 1) } else { f }) as f64
-            }
-        }).collect()
     }
 }
 
@@ -1714,16 +1652,16 @@ pub fn build(net: &Network, lines: &[LineSvc]) -> Capacity {
     cap
 }
 
-/// T-3894: whether, with each line running `rate(line)` trains an hour, a train runs on each side of a flat crossing or
+/// T-3894: whether, with each user running `rate(user)` trains an hour, a train runs on each side of a flat crossing or
 /// junction (the owners' move, and the moves crossing it). With no train on one side the other has nothing to cross: the
 /// resource holds no load, delay or limit, as one with no line on its other side is never made. A line with no trains
 /// in the period is no one's other side. Resources of other kinds have no sides: [true, true].
-fn sides(us: &[User], kind: ResKind, rate: impl Fn(u32) -> f64) -> [bool; 2] {
+fn sides(us: &[User], kind: ResKind, rate: impl Fn(&User) -> f64) -> [bool; 2] {
     if !matches!(kind, ResKind::Crossing | ResKind::Junction) {
         return [true; 2];
     }
     let mut on = [false; 2];
-    for u in us.iter().filter(|u| rate(u.line) > 0.0) {
+    for u in us.iter().filter(|u| rate(u) > 0.0) {
         on[!u.owner as usize] = true;
     }
     on
@@ -1776,7 +1714,7 @@ fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, ta
                 None => streams.push((key, tph)),
             }
         }
-        if trains <= 0.0 || !sides(us, kind, |l| net.line_tph[l as usize][lev] as f64).iter().all(|&s| s) {
+        if trains <= 0.0 || !sides(us, kind, |u| net.line_tph[u.line as usize][lev] as f64).iter().all(|&s| s) {
             continue;
         }
         let rho = load / 3600.0;
@@ -2179,6 +2117,7 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], wan
     out
 }
 
+mod fill;
 mod limits;
 mod places;
 #[cfg(test)]
