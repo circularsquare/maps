@@ -42070,6 +42070,10 @@
       {
         "name": "Warnes",
         "regionName": "Warnes region"
+      },
+      {
+        "name": "Santa Cruz de la Sierra",
+        "regionName": "Santa Cruz de la Sierra region"
       }
     ],
     "rule": {
@@ -126770,31 +126774,6 @@
       "realm": "hispaniola"
     },
     {
-      "id": "sac",
-      "name": "Santa Cruz de la Sierra",
-      "origin": {
-        "lon": -63.1829,
-        "lat": -17.7936
-      },
-      "center": [
-        -63.1829,
-        -17.7936
-      ],
-      "zoom": 11.2,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -64.238,
-        -20.482,
-        -58.851,
-        -17.133
-      ],
-      "place": 7641,
-      "country": "BO",
-      "localTrips": 6947853.0,
-      "realm": "bolivia"
-    },
-    {
       "id": "lap",
       "name": "La Paz",
       "origin": {
@@ -126816,7 +126795,7 @@
       ],
       "place": 7642,
       "country": "BO",
-      "localTrips": 6678826.0,
+      "localTrips": 6679544.0,
       "realm": "bolivia"
     },
     {
@@ -126842,7 +126821,7 @@
       ],
       "place": 7644,
       "country": "BO",
-      "localTrips": 2221183.0,
+      "localTrips": 2221098.0,
       "realm": "bolivia"
     },
     {
@@ -126868,7 +126847,7 @@
       ],
       "place": 7645,
       "country": "BO",
-      "localTrips": 2342821.0,
+      "localTrips": 2342938.0,
       "realm": "bolivia"
     },
     {
@@ -126894,7 +126873,7 @@
       ],
       "place": 7646,
       "country": "BO",
-      "localTrips": 1993876.0,
+      "localTrips": 1993895.0,
       "realm": "bolivia"
     },
     {
@@ -126920,7 +126899,7 @@
       ],
       "place": 7647,
       "country": "BO",
-      "localTrips": 705762.0,
+      "localTrips": 705752.0,
       "realm": "bolivia"
     },
     {
@@ -126946,7 +126925,7 @@
       ],
       "place": 7648,
       "country": "BO",
-      "localTrips": 550205.0,
+      "localTrips": 550339.0,
       "realm": "bolivia"
     },
     {
@@ -126972,7 +126951,7 @@
       ],
       "place": 7649,
       "country": "BO",
-      "localTrips": 507977.0,
+      "localTrips": 507969.0,
       "realm": "bolivia"
     },
     {
@@ -127231,7 +127210,7 @@
       ],
       "place": 7661,
       "country": "BO",
-      "localTrips": 1603468.0,
+      "localTrips": 1604112.0,
       "realm": "bolivia"
     },
     {
@@ -127257,7 +127236,7 @@
       ],
       "place": 7662,
       "country": "BO",
-      "localTrips": 1167372.0,
+      "localTrips": 1167347.0,
       "realm": "bolivia"
     },
     {
@@ -127283,7 +127262,7 @@
       ],
       "place": 7663,
       "country": "BO",
-      "localTrips": 851550.0,
+      "localTrips": 844911.0,
       "realm": "bolivia"
     },
     {
@@ -127309,7 +127288,7 @@
       ],
       "place": 7664,
       "country": "BO",
-      "localTrips": 553781.0,
+      "localTrips": 553911.0,
       "realm": "bolivia"
     },
     {
@@ -127335,7 +127314,7 @@
       ],
       "place": 7665,
       "country": "BO",
-      "localTrips": 437280.0,
+      "localTrips": 437282.0,
       "realm": "bolivia"
     },
     {
@@ -127361,7 +127340,7 @@
       ],
       "place": 7669,
       "country": "BO",
-      "localTrips": 232024.0,
+      "localTrips": 232019.0,
       "realm": "bolivia"
     },
     {
@@ -128164,7 +128143,7 @@
       ],
       "place": 7708,
       "country": "BO",
-      "localTrips": 4645551.0,
+      "localTrips": 4645302.0,
       "realm": "bolivia"
     },
     {
@@ -128190,7 +128169,7 @@
       ],
       "place": 7710,
       "country": "BO",
-      "localTrips": 252196.0,
+      "localTrips": 252169.0,
       "realm": "bolivia"
     },
     {
@@ -128216,7 +128195,7 @@
       ],
       "place": 7711,
       "country": "BO",
-      "localTrips": 232466.0,
+      "localTrips": 232517.0,
       "realm": "bolivia"
     },
     {
@@ -128476,7 +128455,7 @@
       ],
       "place": 7721,
       "country": "BO",
-      "localTrips": 300948.0,
+      "localTrips": 300906.0,
       "realm": "bolivia"
     },
     {
@@ -169359,7 +169338,32 @@
       ],
       "place": 10512,
       "country": "BO",
-      "localTrips": 87051.0,
+      "localTrips": 85713.0,
+      "realm": "bolivia"
+    },
+    {
+      "id": "sac",
+      "name": "Santa Cruz de la Sierra",
+      "origin": {
+        "lon": -63.1829,
+        "lat": -17.7936
+      },
+      "center": [
+        -63.1829,
+        -17.7936
+      ],
+      "zoom": 11.2,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -64.238,
+        -20.482,
+        -58.851,
+        -17.017
+      ],
+      "place": 10513,
+      "country": "BO",
+      "localTrips": 7354684.0,
       "realm": "bolivia"
     }
   ]

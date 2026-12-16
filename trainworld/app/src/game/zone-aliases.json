@@ -2774,7 +2774,6 @@
 "jei": ["Dame-Marie"],
 "oun": ["Trou-du-Nord", "Otwou", "Trou des marrons", "Fort-Liberté", "Fuerte Libertad", "Mombin-Crochu", "Terrier-Rouge"],
 "mbq": ["Anse-à-Veau", "Fonds-des-Nègres"],
-"sac": ["Las Llanuras del Grigotá", "La Guardia", "Cotoca", "El Torno"],
 "lap": ["El Alto", "Nuestra Señora de La Paz", "Viacha", "Achocalla"],
 "orr": ["Huanuni", "Villa de Huanuni"],
 "tjx": ["Yacuiba", "Villazón", "La Quiaca Boliviana", "Villa Montes", "Villamontes", "Bermejo", "Pozo del Bermejo", "Tupiza", "Ciudad Chicheña de Tupiza"],
@@ -4060,5 +4059,6 @@
 "hlm": ["Ternate", "Kota Ternate"],
 "kto": ["Ambon"],
 "hla": ["Tobelo"],
-"mle": ["Tual", "Kota Tual"]
+"mle": ["Tual", "Kota Tual"],
+"sac": ["Las Llanuras del Grigotá", "La Guardia", "Warnes", "Cotoca", "El Torno"]
 }
