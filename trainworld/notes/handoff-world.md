@@ -10,10 +10,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 
 - **China (T-6709, plan notes/T-6709-plan.md):** job 4 ended clean 15:02 (all 11 rerun rows gated, qie built).
   Units re-checked 15:15 (28 units all *-cn-*, foreign packs only fixed). Job 5 `t6709-cn-solve` queued 15:19 (file
-  artifacts/trainworld/scratch/orchestrator/rq-t6709-solve.json, locks own), runner up (pid 42308), but it **waits on
-  disk**: 42 GB free, needs 43. Ask a-2026-12-16-35 to her: delete finished scratch copies (t6360/root_de12 6.3 GB,
-  t6329 31.5 GB); deleting them myself was refused. Nothing else writes packs until job 5 ends. Look at it 5 min and
-  2 h in. After job 5: plan section 4's checks, fit numbers to her (now against the with-cut game before). T-4044
+  artifacts/trainworld/scratch/orchestrator/rq-t6709-solve.json, locks own), runner up (pid 42308); started 15:45 once
+  disk freed (log artifacts/trainworld/rebuildq/t6709-cn-solve-20261216-154541.log). 16:20: Anhui (431 s) and
+  Jingjinji (685 s) solved and gated. Nothing else writes packs until job 5 ends; pipeline landings are refused
+  while it runs (T-6753 waits). Look at it about 17:45 (2 h in). Disk asks closed: t6360/t6329 scratch copies
+  (6.3 + 31.5 GB) are still there if space runs short; deleting them needs her yes. After job 5: plan section 4's checks, fit numbers to her (now against the with-cut game before). T-4044
   stays open until China ships on it.
 - **Long trips:**
   - T-6732 (smooth S-curve handover, per-country multipliers US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR
@@ -32,8 +33,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
     tree's code, then the plan's after-check. Ack a-2026-12-16-29 open with her.
   - T-6742 (long trips by purpose: social, business, tourism, outings): stage 0 landed 15:16 (8041342db, survey rows
     by_purpose and purpose_shares; Neon review fixes in). Left: stage 2, the build. Stage 1 split: T-6753 (read-only
-    fit, own module purpose_fit.py) running as Opus builder `t6753` since 15:23; T-6754 (the go or no-go report) after
-    it. Her calls: notes/T-6742.md.
+    fit, purpose_fit.py) done 16:20 with Neon's 7 fixes, tree t6753 parked: land with `finish t6753 --task T-6753`
+    once China's solve ends (pipeline landings refused while it runs). Results in notes/T-6753.md in the tree. T-6754
+    (the go or no-go report) waits on her ask a-2026-12-16-36 (a fourth curve shape that flattens far out). Her calls: notes/T-6742.md.
   - T-6741 (demand explorer): brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6741.md, stage 1, Astra,
     check fixes in it); launch refused because t6732 holds pipeline/longtrip_fit.py: launch once T-6732 lands, with
     the tasks.py launch line in the brief's notes (files: longtrip_fit.py, test_longtrip_fit.py, demandview
