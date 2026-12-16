@@ -1,5 +1,7 @@
 # T-4442 plan: the regression, and the next landing (each listed line's drawn rows built once per read)
 
+**Call made mid-build, 12-16 13:39 (orchestrator, to t6750):** The failing assertion is in your own new test, so it's yours to fix: find why the changed list isn't empty after the rename (the existing rename test undoes the added station first; yours keeps it). If the added station legitimately leaves the line changed, set your fixture up the way the existing test does; if the handoff leaves a line marked changed that shouldn't be, fix the code. Say which in your report. Then typecheck, the NYC game run with ?patch=check and one NYC clickrun edit_bench printing the new timings, per the plan. General rule: fix your own code and carry on; stop and ask with question.py only before you change an existing test's expected result, loosen or skip a check, or change a rule.
+
 Read-only planner, 12-16, master bca54053a. Nothing built or run. Paths under `trainworld/` unless they say otherwise;
 `sim/` paths under `sim/src/track/`. Checks notes/T-4442-regression-2026-12-15.md against master as it is now.
 
