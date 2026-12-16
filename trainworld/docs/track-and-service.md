@@ -1221,7 +1221,9 @@ way follows its track), and platforms are laid with `anchor_at` (each on a track
 where that does, else the nearest that does; T-4691) when two stand on one built track of more (a passing loop
 spreading onto two tracks), a multi-platform station is reduced to one usable track (staying a passing place with both
 platforms on the remaining track, matching node stations), or no platform's track survives; Add a track, Construct and
-a way change plan their lines with the platforms moved so (the edit's own line pass, T-5417). Removing one makes the
+a way change plan their lines with the platforms moved so (the edit's own line pass, T-5417). Such a relay keeps the
+push of every track the station already had. A track the edit adds is set beside its kept neighbour with
+the room its platforms will need, in the blueprint too (R3). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged
 alone, an anchor slides along its piece to the nearest point, never past another station on it nor nearer the
 piece's ends than a platform may come; a constructed one stays. An edit that would leave a platform off its piece's

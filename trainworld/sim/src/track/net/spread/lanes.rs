@@ -77,21 +77,37 @@ impl Network {
         Some(shift)
     }
 
-    pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before) -> bool {
-        if before.pushes.is_empty() || before.plats.iter().any(|p| !self.edge_ok(p.0)) {
+    pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before, added: Option<&[(u32, u8)]>) -> bool {
+        if (added.is_none() && before.pushes.is_empty()) || before.plats.iter().any(|p| !self.edge_ok(p.0))
+            || (added.is_some() && before.pushes.iter().any(|p| !self.edge_ok(p.piece))) {
             return false;
         }
-        let (faces, _) = Self::lane_faces(&ls.lanes, &ls.corrs, &before.plats);
-        let old = Self::solve_shifts(&ls.lanes, &faces, ls.k);
+        let old = if added.is_none() {
+            let (faces, _) = Self::lane_faces(&ls.lanes, &ls.corrs, &before.plats);
+            Self::solve_shifts(&ls.lanes, &faces, ls.k)
+        } else {
+            None
+        };
         let mut pinned = Vec::with_capacity(ls.lanes.len());
-        for (i, (l, corr)) in ls.lanes.iter().zip(&ls.corrs).enumerate() {
+        let kept = |l: &Lane| !added.is_some_and(|a| a.contains(&(l.piece, l.key)));
+        for (i, lane) in ls.lanes.iter().enumerate() {
+            // The copied push on a new track predates the relay. Only kept tracks give a reliable origin.
+            let j = if kept(lane) {
+                i
+            } else {
+                let Some((j, _)) = ls.lanes.iter().enumerate().filter(|(_, l)| kept(l))
+                    .min_by_key(|(j, _)| i.abs_diff(*j)) else { return false };
+                j
+            };
+            let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
             let stored = corr.iter().find_map(|&(piece, key, rev, chain)| {
                 let turned = l.turned ^ rev;
                 let [lo, hi] = if turned { [chain - ls.rel[1], chain - ls.rel[0]] } else { [chain + ls.rel[0], chain + ls.rel[1]] };
                 before.pushes.iter().find(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
                     .map(|p| if turned { -p.d } else { p.d })
             }).unwrap_or(0.0);
-            pinned.push(stored + (ls.shift[i] - old.as_ref().map_or(0.0, |d| d[i])));
+            let base = if added.is_some() { ls.shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
+            pinned.push(stored + (ls.shift[i] - base));
         }
         if pinned.windows(2).enumerate().any(|(g, d)| Self::deficit(&ls.lanes, &ls.faces, ls.k, g) > d[0] - d[1] + 1e-6) {
             return false;

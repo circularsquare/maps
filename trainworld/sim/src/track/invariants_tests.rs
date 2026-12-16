@@ -58,18 +58,6 @@ impl TrackApi {
         (result, COLLECTED.take().unwrap())
     }
 
-    pub(crate) fn moves_placed_rails<R>(&mut self, task: &str, f: impl FnOnce(&mut Self) -> R) -> R {
-        self.w.test_noted_clean();
-        let (result, breaks) = Self::collect_breaks(|| f(self));
-        // The same move must be visible in both the preview and the committed edit.
-        assert!(matches!(breaks.as_slice(), [preview, commit]
-            if preview.inv == "I3" && commit.inv == "I3"
-                && preview.line == commit.line && preview.node == commit.node
-                && preview.detail.strip_suffix(" (preview)") == Some(commit.detail.as_str())),
-            "{task} no longer moves placed rails exactly once: {breaks:?}");
-        result
-    }
-
     pub(crate) fn allow_invariant_breaks(&mut self) {
         self.w.allow_invariant_breaks();
     }

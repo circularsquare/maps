@@ -1226,8 +1226,17 @@ impl Network {
     }
 
     pub(crate) fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {
-        let mut keys: Vec<u8> = self.node_platforms(n).filter_map(|x| match x.1.at() {
-            Some(PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
+        self.anchor_keys_with(n, e, None)
+    }
+
+    pub(super) fn platform_places<'a>(&'a self, n: u32, relaid: Option<&'a PlatformsAt>) -> impl Iterator<Item = PlatformAt> + 'a {
+        relaid.into_iter().flat_map(|at| at.all().copied())
+            .chain(relaid.is_none().then(|| self.node_platforms(n)).into_iter().flatten().filter_map(|(_, p)| p.at()))
+    }
+
+    fn anchor_keys_with(&self, n: u32, e: u32, relaid: Option<&PlatformsAt>) -> Vec<u8> {
+        let mut keys: Vec<u8> = self.platform_places(n, relaid).filter_map(|at| match at {
+            PlatformAt::On { piece, key, .. } if piece == e => Some(key),
             _ => None,
         }).collect();
         keys.sort_unstable();
@@ -1437,8 +1446,12 @@ impl Network {
     /// Every piece anchor `n`'s platform stands on: its stretch `[from, to]` from end a (m) and its track keys there.
     /// Empty where `n` is not an anchor.
     pub(crate) fn platform_cover(&self, n: u32) -> Vec<PlatformCover> {
+        self.platform_cover_with(n, None)
+    }
+
+    pub(super) fn platform_cover_with(&self, n: u32, relaid: Option<&PlatformsAt>) -> Vec<PlatformCover> {
         let Some((e, mid)) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e)) else { return vec![] };
-        let keys = self.anchor_keys(n, e);
+        let keys = self.anchor_keys_with(n, e, relaid);
         let half = self.platform_len(n) as f64 / 2.0;
         let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n))) else { return vec![] };
         self.cover_from(e, mid, half, keys, &sides)

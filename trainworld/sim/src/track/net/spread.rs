@@ -89,6 +89,8 @@ impl Before {
 
 #[derive(Clone, Copy)]
 pub(crate) struct SpreadAsk<'a> {
+    pub(crate) added: Option<&'a [(u32, u8)]>,
+    pub(crate) relaid: Option<(u32, &'a PlatformsAt)>,
     pub(crate) before: Option<&'a Before>,
     pub(crate) node: u32,
     pub(crate) planned: bool,
@@ -99,7 +101,7 @@ pub(crate) struct SpreadAsk<'a> {
 
 impl Default for SpreadAsk<'_> {
     fn default() -> Self {
-        Self { before: None, node: u32::MAX, planned: false, built_only: false, allowed: None, room: Room::Others(&[]) }
+        Self { before: None, added: None, relaid: None, node: u32::MAX, planned: false, built_only: false, allowed: None, room: Room::Others(&[]) }
     }
 }
 
@@ -734,11 +736,11 @@ impl Network {
         -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
     {
         let before = self.spread_before(n, self.stored_spread_group(n).0);
-        let ask = SpreadAsk { node: n, planned: true, before: Some(&before), built_only: !off.is_empty(), room: Room::Others(off), allowed: None };
+        let ask = SpreadAsk { node: n, planned: true, before: Some(&before), built_only: !off.is_empty(), room: Room::Others(off), ..Default::default() };
         match active {
             None => self.compute_station_spread(n, ask),
             Some(members) => {
-                let (nodes, plats) = gather_members(members, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten()));
+                let (nodes, plats) = gather_members(members, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
                 self.solve_cluster(&nodes, &plats, members.to_vec(), ask)
             }
         }
@@ -751,7 +753,7 @@ impl Network {
     }
 
     pub(crate) fn compute_station_spread(&self, n: u32, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        let (nodes, plats) = self.station_plats(n, ask.planned);
+        let (nodes, plats) = self.station_plats_with(n, ask.planned, None, ask.relaid);
         let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
         self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, ..ask })
     }
@@ -891,10 +893,10 @@ impl Network {
     /// Every platform of station `n` on a live piece (and every piece its platform walk covers): stop nodes and
     /// `(piece, key, mid, half_len, faces as that piece's left/right)`.
     fn station_plats(&self, n: u32, planned: bool) -> (Vec<u32>, Vec<SpreadPlatform>) {
-        self.station_plats_with(n, planned, None)
+        self.station_plats_with(n, planned, None, None)
     }
 
-    fn station_plats_with(&self, n: u32, planned: bool, widen: Option<(u32, u8)>) -> (Vec<u32>, Vec<SpreadPlatform>) {
+    fn station_plats_with(&self, n: u32, planned: bool, widen: Option<(u32, u8)>, relaid: Option<(u32, &PlatformsAt)>) -> (Vec<u32>, Vec<SpreadPlatform>) {
         let nodes: Vec<u32> = match self.station_of(n) {
             Some(s) => self.station_nodes(s).to_vec(),
             None => vec![n],
@@ -902,11 +904,12 @@ impl Network {
         let mut plats: Vec<SpreadPlatform> = vec![];
         for &m in &nodes {
             let half = self.platform_len(m) as f64 / 2.0;
-            let covers = self.platform_cover(m);
+            let at = relaid.filter(|&(node, _)| node == m).map(|(_, at)| at);
+            let covers = self.platform_cover_with(m, at);
             let anchor_piece = covers.first().map(|c| c.piece);
             let own = covers.first().map_or(&[][..], |c| c.keys.as_slice());
-            for (_, p) in self.node_platforms(m) {
-                if let Some(PlatformAt::On { piece, key, along: Where::Mid(m_s), face }) = p.at() {
+            for p in self.platform_places(m, at) {
+                if let PlatformAt::On { piece, key, along: Where::Mid(m_s), face } = p {
                     if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
                         let mut sides = (f & FACE_SIDES) as u8;
@@ -1043,7 +1046,7 @@ impl Network {
             if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
                 // A full walk here could ask the same question back across the seam.
                 if self.spreads_known {
-                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0));
+                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None);
                 }
                 return if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
             }
@@ -1156,7 +1159,7 @@ impl Network {
         let mut seamed: Vec<u32> = vec![];
         self.for_each_group(plats, ask.allowed, |e, mid, mut ls| {
             if let Some(before) = ask.before {
-                self.spread_delta(&mut ls, before);
+                self.spread_delta(&mut ls, before, ask.added);
             }
             out.extend(self.spread_group(e, mid, ls, nodes, ask, &mut seamed)?);
             Ok(())
@@ -1814,7 +1817,7 @@ impl Network {
         let mut all_m = self.stored_spread_group(n).1;
         loop {
             let prev = all_m.len();
-            let (nodes, plats) = gather_members(&all_m, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten()));
+            let (nodes, plats) = gather_members(&all_m, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
             let (_, _, expanded) = self.expand_cluster(&nodes, plats, true, None);
             for m in expanded {
                 if !all_m.contains(&m) {

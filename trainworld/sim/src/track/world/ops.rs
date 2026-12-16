@@ -200,18 +200,30 @@ impl TrackWorld {
         let planned_neighbors: Vec<_> = plan.planned_neighbors.into_iter().filter_map(|(leader, near)| {
             near.iter().any(|n| plan.laid_validate.contains(n) || planned_validate.contains(n)).then_some(leader)
         }).collect();
-        let mut soft: Vec<u32> = followed_stations.to_vec();
-        soft.extend_from_slice(&plan.surviving_nodes);
+        let net = &self.net;
+        let mut held_relays = std::collections::BTreeMap::new();
+        if !plan.added.is_empty() {
+            // Lay the blueprint rail where Construct will need it, leaving the working platforms in service.
+            for op in self.anchor_follow_ops(der, true) {
+                let Op::Station { node, data: Some(d) } = op else { continue };
+                if !followed_stations.contains(&node)
+                    && d.at.all().any(|super::net::PlatformAt::On { piece, .. }| plan.added.iter().any(|(e, _)| e == piece))
+                {
+                    held_relays.insert(net.spread_node(node), (node, d.at));
+                }
+            }
+        }
         if plan.laid_validate.is_empty()
             && plan.meetings.pieces.is_empty()
-            && soft.is_empty()
+            && followed_stations.is_empty()
+            && held_relays.is_empty()
+            && plan.surviving_nodes.is_empty()
             && was.is_empty()
             && planned_validate.is_empty()
             && planned_neighbors.is_empty()
         {
             return spread_issues;
         }
-        let net = &self.net;
         let roots = |nodes: &[u32]| nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n))
             .collect::<std::collections::BTreeSet<_>>();
         let laid = roots(&plan.laid_validate);
@@ -242,7 +254,9 @@ impl TrackWorld {
                 }
             }
         };
-        for sn in laid.iter().copied().chain(roots(&soft)) {
+        let mut followed = roots(followed_stations);
+        followed.extend(held_relays.keys().copied());
+        for sn in laid.iter().copied().chain(followed.iter().copied()).chain(roots(&plan.surviving_nodes)) {
             if done.contains(&sn) || !net.node_ok(sn) {
                 continue;
             }
@@ -253,11 +267,20 @@ impl TrackWorld {
                 done.insert(sn);
                 continue;
             }
-            let before = super::net::Before::combined(was.iter()
-                .filter(|w| w.nodes.iter().any(|&n| net.node_ok(n) && net.spread_node(n) == sn))
-                .map(|w| &w.spread));
+            // Construct can relay a platform while laying a player edit that needs the original spread.
+            let (before, added, relaid) = if !laid.contains(&sn) && followed.contains(&sn) {
+                let before = net.spread_before(sn, net.stored_spread_group(sn).0);
+                let relaid = held_relays.get(&sn).map(|(node, at)| (*node, at));
+                (Some(std::borrow::Cow::Owned(before)), Some(plan.added.as_slice()), relaid)
+            } else {
+                let before = super::net::Before::combined(was.iter()
+                    .filter(|w| w.nodes.iter().any(|&n| net.node_ok(n) && net.spread_node(n) == sn))
+                    .map(|w| &w.spread));
+                (before, None, None)
+            };
             let room = super::net::Room::Others(if laid.contains(&sn) { &skip } else { &[] });
-            let (cluster, res, seamed) = net.compute_station_spread(sn, super::net::SpreadAsk { before: before.as_deref(), room, ..Default::default() });
+            let ask = super::net::SpreadAsk { before: before.as_deref(), added, relaid, room, ..Default::default() };
+            let (cluster, res, seamed) = net.compute_station_spread(sn, ask);
             met.extend(seamed);
             record_result(net, sn, &cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
         }
@@ -908,6 +931,7 @@ struct SpreadBefore {
 
 #[derive(Clone, Default)]
 pub(super) struct SpreadPlan {
+    added: Vec<(u32, u8)>,
     stations: Vec<(u32, StationEdit, Option<SpreadBefore>)>,
     join_targets: Vec<SpreadBefore>,
     splits: Vec<(u32, Vec<u32>)>,
@@ -927,17 +951,28 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     let mut next_mp: Option<&MovePlan> = None;
     fn walk<'a>(
         op: &'a Op,
+        net: &Network,
+        added: &mut Vec<(u32, u8)>,
         final_stations: &mut std::collections::BTreeMap<u32, Option<StationData>>,
         new_node_pos: &mut std::collections::HashMap<u32, (f64, f64)>,
         has_geom: &mut bool,
         next_mp: &mut Option<&'a MovePlan>,
     ) {
         match op {
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, final_stations, new_node_pos, has_geom, next_mp)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, net, added, final_stations, new_node_pos, has_geom, next_mp)),
             Op::Node { id, data } => {
                 *has_geom = true;
                 if let Some(d) = data {
                     new_node_pos.insert(*id, (d.x, d.y));
+                }
+            }
+            Op::Edge { id, data: Some(d) } if net.edge_ok(*id) => {
+                *has_geom = true;
+                let old = &net.edge_recs[*id as usize];
+                for r in d.tracks.recs() {
+                    if old.slot_of(r.key).is_none() {
+                        added.push((*id, r.key));
+                    }
                 }
             }
             Op::Edge { .. } | Op::DeleteEdge { .. } => *has_geom = true,
@@ -949,10 +984,9 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
             _ => {}
         }
     }
-    walk(op, &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
-    let has_move_plan_apply = has_geom && next_mp.is_some() && !net.move_plan.is_empty();
-
     let mut plan = SpreadPlan::default();
+    walk(op, net, &mut plan.added, &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
+    let has_move_plan_apply = has_geom && next_mp.is_some() && !net.move_plan.is_empty();
 
     if has_move_plan_apply {
         if let Some(next) = next_mp {

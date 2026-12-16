@@ -2421,6 +2421,7 @@ fn t5880_uneven_curve_facing_islands_seam() {
 /// spread stations keep their spread instead of silently dropping faces to 0.
 #[test]
 fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
     let faces_of = |a: &TrackApi, m: u32| -> Vec<(u8, u16)> {
         let mut v: Vec<(u8, u16)> = a.w.net.node_platforms(m).filter_map(|(_, p)| match p.at() {
@@ -2477,18 +2478,26 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     assert!(near(pb[0].d, 6.0), "{pb:?}");
 
     // 3. Reduce 2-track island piece 2 -> 1, then Add a track back on the right (1 -> 2, triggers doubled -> anchor_laid)
+    let mut kept = snapshot_rails(&b.w.net, 10.0);
+    kept.retain(|&(e, key, _)| e != eb || key == keys_b[0]);
     {
         let mut d = b.w.net.edge_data(eb).unwrap();
         d.tracks = d.tracks.keep_one(keys_b[0], 1).unwrap();
         assert_eq!(b.run(lay_piece(&b.w.net, eb, d)), 0, "{}", b.issues());
     }
+    assert_rails_kept("t4941 2->1", &b.w.net, &kept, 1.0);
     let f1 = faces_of(&b, mb);
     assert!(f1.iter().all(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "surviving single track keeps face: {f1:?}");
-    assert_eq!(b.moves_placed_rails("T-6610", |b| b.add_track(&[eb], -1)), 0, "{}", b.issue_kinds());
+    let single = snapshot_rails(&b.w.net, 10.0);
+    assert_eq!(b.add_track(&[eb], -1), 0, "{}", b.issue_kinds());
+    assert_rails_kept("t4941 1->2", &b.w.net, &single, 1.0);
     let f2 = faces_of(&b, mb);
     assert!(f2.iter().any(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "original track keeps face after 1 -> 2 add_track: {f2:?}");
     let p2 = b.w.net.station_spread(mb).unwrap();
-    assert_eq!(p2.len(), 2, "spread returns when 2nd track added back: {p2:?}");
+    assert_eq!(p2.len(), 1, "only the kept track has a push: {p2:?}");
+    assert_eq!(p2[0].key, keys_b[0]);
+    assert!(near(p2[0].d, 6.0), "{p2:?}");
+    assert_island_room(&b, eb);
 
     // 4. Switching a 2-track island station to one-track keeps its surviving track's face (and spread)
     let mut c = api();
@@ -2502,6 +2511,60 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     let pc = c.w.net.station_spread(mc).unwrap();
     assert_eq!(pc.len(), 1, "inward face on one track pushes the other track 6 m: {pc:?}");
     assert!(near(pc[0].d.abs(), 6.0), "{pc:?}");
+}
+
+fn assert_island_room(a: &TrackApi, e: u32) {
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+    let net = &a.w.net;
+    let tracks = net.edge_recs[e as usize].recs();
+    let gap = net.track_off_at(e, tracks[0].key, 2000.0) - net.track_off_at(e, tracks[1].key, 2000.0);
+    assert!(near(gap, TRACK_PITCH_M + PLATFORM_STRIP_M), "the island has its room: {gap} m");
+}
+
+fn built_single_with_blueprint_track() -> (TrackApi, u32, u8) {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 3, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let key = d.tracks.recs()[0].key;
+    d.tracks = d.tracks.without(&[2], a.w.net.right_hand);
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
+    let mut d = a.w.net.edge_data(e).unwrap();
+    d.tracks = d.tracks.keep_one(key, 1).unwrap();
+    assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
+    assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issue_kinds());
+    (a, e, key)
+}
+
+#[test]
+fn t6610_construct_keeps_the_built_single() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    let (mut a, e, key) = built_single_with_blueprint_track();
+    let pushes = a.w.net.station_spread(station(&a)).unwrap();
+    assert_eq!(pushes.len(), 1, "only the built track has a push: {pushes:?}");
+    assert_eq!(pushes[0].key, key);
+    assert!(near(pushes[0].d, 6.0), "{pushes:?}");
+    assert_island_room(&a, e);
+    let kept = snapshot_rails(&a.w.net, 10.0);
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    assert_rails_kept("t6610 Construct", &a.w.net, &kept, 1.0);
+    assert_island_room(&a, e);
+}
+
+#[test]
+fn t6610_construct_lays_an_explicit_platform_edit_despite_the_relay() {
+    let (mut a, e, _) = built_single_with_blueprint_track();
+    let n = station(&a);
+    let platform = a.w.net.node_platforms(n).next().unwrap().0;
+    assert_eq!(a.set_platform_edges(n, platform.0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(n));
+    assert_island_room(&a, e);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let offsets = a.w.net.slot_offs_at(e, 2000.0);
+    assert!(near(offsets[0] - offsets[1], crate::track::params::TRACK_PITCH_M), "{offsets:?}");
 }
 
 fn place_on(a: &mut TrackApi, e: u32, x: f64, tpl: u8) -> u32 {
