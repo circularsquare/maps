@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "plataformas cobertas pela estação",
   "toolBar.moreTracks": "{count} vias",
   "toolBar.outerPlatforms": "Plataformas nas vias externas",
-  "toolBar.outerTracksLabel": "vias cobertas pela estação",
-  "toolBar.outerTracksTip": "Vias cobertas pela estação",
   "toolKeys.deleteShift": "Ctrl+clique para remover uma via",
   "toolKeys.deleteCtrlAll": "Ctrl+clique para remover todas as vias",
   "toolNotes.waypoint": "Ponto de passagem",

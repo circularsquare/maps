@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "andanes que cobreix l’estació",
   "toolBar.moreTracks": "{count} vies",
   "toolBar.outerPlatforms": "Andanes a les vies exteriors",
-  "toolBar.outerTracksLabel": "vies que cobreix l’estació",
-  "toolBar.outerTracksTip": "Vies que cobreix l’estació",
   "toolKeys.deleteShift": "Ctrl+clic per treure una via",
   "toolKeys.deleteCtrlAll": "Ctrl+clic per treure totes les vies",
   "toolNotes.waypoint": "Punt de pas",

@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "역이 포함하는 승강장 수",
   "toolBar.moreTracks": "선로 {count}개",
   "toolBar.outerPlatforms": "바깥쪽 선로 상대식 승강장",
-  "toolBar.outerTracksLabel": "역이 포함하는 선로 수",
-  "toolBar.outerTracksTip": "역이 포함하는 선로 수",
   "toolKeys.deleteShift": "Ctrl+클릭으로 선로 하나 철거",
   "toolKeys.deleteCtrlAll": "Ctrl+클릭으로 모든 선로 철거",
   "toolNotes.waypoint": "경유지",

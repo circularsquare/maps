@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "peron yang dicakup stasiun",
   "toolBar.moreTracks": "{count} rel",
   "toolBar.outerPlatforms": "Peron samping di rel luar",
-  "toolBar.outerTracksLabel": "rel yang dicakup stasiun",
-  "toolBar.outerTracksTip": "Rel yang dicakup stasiun",
   "toolKeys.deleteShift": "Ctrl+klik untuk menghapus satu rel",
   "toolKeys.deleteCtrlAll": "Ctrl+klik untuk menghapus semua rel",
   "toolNotes.waypoint": "Titik lewat",

@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "駅がカバーするホーム数",
   "toolBar.moreTracks": "線路{count}本",
   "toolBar.outerPlatforms": "外側線路の相対式ホーム",
-  "toolBar.outerTracksLabel": "駅がカバーする線路数",
-  "toolBar.outerTracksTip": "駅がカバーする線路数",
   "toolKeys.deleteShift": "Ctrl+クリックで線路を1本撤去",
   "toolKeys.deleteCtrlAll": "Ctrl+クリックですべての線路を撤去",
   "toolNotes.waypoint": "経由点",

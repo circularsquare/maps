@@ -2649,8 +2649,6 @@
   "toolBar.level": "Poziom",
   "toolBar.moreTracks": "{count} torów",
   "toolBar.outerPlatforms": "Perony przy skrajnych torach",
-  "toolBar.outerTracksLabel": "tory obejmowane przez stację",
-  "toolBar.outerTracksTip": "Tory obejmowane przez stację",
   "toolBar.platformLength": "Długość stacji",
   "toolBar.platformLengthLabel": "długość stacji",
   "toolBar.platformTracks": "Perony",

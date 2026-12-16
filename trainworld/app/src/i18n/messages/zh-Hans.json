@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "车站覆盖的站台数",
   "toolBar.moreTracks": "{count}条轨道",
   "toolBar.outerPlatforms": "外侧轨道侧式站台",
-  "toolBar.outerTracksLabel": "车站覆盖的轨道数",
-  "toolBar.outerTracksTip": "车站覆盖的轨道数",
   "toolKeys.deleteShift": "Ctrl+点击移除一条轨道",
   "toolKeys.deleteCtrlAll": "Ctrl+点击移除所有轨道",
   "toolNotes.waypoint": "途经点",

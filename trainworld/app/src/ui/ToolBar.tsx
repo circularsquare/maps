@@ -319,7 +319,8 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
     ["single", t("toolBar.singlePlatform"), Icon.singlePlatform],
     ["outer", t("toolBar.outerPlatforms"), Icon.outerPlatforms],
   ];
-  const min = on === "outer" ? 3 : 2;
+  const outer = on === "outer";
+  const min = outer ? 3 : 2;
   const n = Math.max(min, stationTracks.value);
   return (
     <>
@@ -331,13 +332,15 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           }}><I /></button>
         ))}
       </div>
-      {wideTrack.value && <Stepper value={t(on === "outer" ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide count label={t(on === "outer" ? "toolBar.outerTracksLabel" : "toolBar.stationTracksLabel")} disabled={disabled || on === "single"} tipValue={t(on === "outer" ? "toolBar.outerTracksTip" : "toolBar.stationTracksTip")} onStep={(s) => {
-        const to = Math.max(min, Math.min(MAX_TRACKS, n + s));
-        if (to === n) return false;
-        stationTracksManual = true;
-        stationTracks.value = to;
-        return undefined;
-      }} />}
+      {wideTrack.value && <Stepper value={t(outer ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide count
+        label={t(outer ? "toolBar.trackCountLabel" : "toolBar.stationTracksLabel")} disabled={disabled || on === "single"}
+        tipValue={outer ? undefined : t("toolBar.stationTracksTip")} onStep={(s) => {
+          const to = Math.max(min, Math.min(MAX_TRACKS, n + s));
+          if (to === n) return false;
+          stationTracksManual = true;
+          stationTracks.value = to;
+          return undefined;
+        }} />}
     </>
   );
 }

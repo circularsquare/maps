@@ -2647,8 +2647,6 @@
   "toolBar.level": "Livello",
   "toolBar.moreTracks": "{count} binari",
   "toolBar.outerPlatforms": "Banchine sui binari esterni",
-  "toolBar.outerTracksLabel": "binari coperti dalla stazione",
-  "toolBar.outerTracksTip": "Binari coperti dalla stazione",
   "toolBar.platformLength": "Lunghezza stazione",
   "toolBar.platformLengthLabel": "lunghezza stazione",
   "toolBar.platformTracks": "Banchine",

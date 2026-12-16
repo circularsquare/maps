@@ -2649,8 +2649,6 @@
   "toolBar.level": "Level",
   "toolBar.moreTracks": "{count} tracks",
   "toolBar.outerPlatforms": "Side platforms on outer tracks",
-  "toolBar.outerTracksLabel": "tracks the station covers",
-  "toolBar.outerTracksTip": "Tracks the station covers",
   "toolBar.platformLength": "Station length",
   "toolBar.platformLengthLabel": "station length",
   "toolBar.platformTracks": "Platforms",

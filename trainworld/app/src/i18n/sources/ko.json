@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "platforms the station covers",
   "toolBar.moreTracks": "{count} tracks",
   "toolBar.outerPlatforms": "Side platforms on outer tracks",
-  "toolBar.outerTracksLabel": "tracks the station covers",
-  "toolBar.outerTracksTip": "Tracks the station covers",
   "toolKeys.deleteShift": "Ctrl+click to remove one track",
   "toolKeys.deleteCtrlAll": "Ctrl+click to remove all tracks",
   "toolNotes.waypoint": "Waypoint",

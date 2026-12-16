@@ -2653,8 +2653,6 @@
   "toolBar.stationTracks": "{count} platforms",
   "toolBar.stationTracksTip": "Platforms the station covers",
   "toolBar.stationTracksLabel": "platforms the station covers",
-  "toolBar.outerTracksTip": "Tracks the station covers",
-  "toolBar.outerTracksLabel": "tracks the station covers",
   "toolBar.doubleTrack": "Double track",
   "toolBar.tram": "Tram",
   "toolBar.busway": "Busway",

@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "платформы, которые охватывает станция",
   "toolBar.moreTracks": "{count} путей",
   "toolBar.outerPlatforms": "Платформы у крайних путей",
-  "toolBar.outerTracksLabel": "пути, которые охватывает станция",
-  "toolBar.outerTracksTip": "Пути, которые охватывает станция",
   "toolKeys.deleteShift": "Ctrl+клик удаляет один путь",
   "toolKeys.deleteCtrlAll": "Ctrl+клик удаляет все пути",
   "toolNotes.waypoint": "Промежуточная точка",

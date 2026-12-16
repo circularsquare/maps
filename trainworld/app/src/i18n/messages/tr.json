@@ -3944,8 +3944,6 @@
   "toolBar.stationTracksLabel": "istasyonun kapsadığı peronlar",
   "toolBar.moreTracks": "{count} ray",
   "toolBar.outerPlatforms": "Dış raylarda yan peronlar",
-  "toolBar.outerTracksLabel": "istasyonun kapsadığı raylar",
-  "toolBar.outerTracksTip": "İstasyonun kapsadığı raylar",
   "toolKeys.deleteShift": "Tek rayı kaldırmak için Ctrl+tıkla",
   "toolKeys.deleteCtrlAll": "Tüm rayları kaldırmak için Ctrl+tıkla",
   "toolNotes.waypoint": "Ara nokta",

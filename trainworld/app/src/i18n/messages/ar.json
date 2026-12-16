@@ -2773,8 +2773,6 @@
   "toolBar.level": "المستوى",
   "toolBar.moreTracks": "{count} سكك",
   "toolBar.outerPlatforms": "أرصفة جانبية للسكك الخارجية",
-  "toolBar.outerTracksLabel": "السكك التي تغطيها المحطة",
-  "toolBar.outerTracksTip": "السكك التي تغطيها المحطة",
   "toolBar.platformLength": "طول المحطة",
   "toolBar.platformLengthLabel": "طول المحطة",
   "toolBar.platformTracks": "الأرصفة",
