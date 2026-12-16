@@ -127,6 +127,32 @@ class CloseCheck(unittest.TestCase):
                      str(self.tree / "trainworld" / "notes" / "T-7.md"), "\ndone\nnot done: <"):
             self.assertIn(want, text)
 
+    def test_brief_keeps_worker_and_later_agent_reports_in_order(self):
+        box = reports.Box(str(self.tw))
+
+        def add(n, name, kind, text, task="T-7"):
+            rec = {"id": f"r-{n}", "at": f"2026-12-08T10:00:0{n}Z", "task": task,
+                   "name": name, "kind": kind, "text": text}
+            box.write(rec)
+            return rec
+
+        add(1, "old", "gemini", "First attempt")
+        add(2, "oldbench", "handback", "Old figures")
+        add(3, "t7", "codex", "Fate: left: tests")
+        box.mark_read(add(4, "b7", "handback", "Bench results"), "orch")
+        add(5, "b7b", "final-text", "Follow-up figures")
+        add(6, "b7b", "message", "Still running")
+        add(7, "t7", "codex", "**Code written**")
+        add(8, "b8", "handback", "Other task", "T-8")
+        self.check([("Neon", answering("done", self.log))])
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        self.assertEqual([line for line in brief.splitlines() if "agent-reports" in line], [
+            f"Newest worker report (t7): {Path(box.dir) / 'r-3.json'}",
+            f"Agent report (b7): {Path(box.readdir) / 'r-4.json'}",
+            f"Agent report (b7b): {Path(box.dir) / 'r-5.json'}",
+        ])
+        self.assertIn("fate: left: tests", tasks.open_work(self.r, "T-7")[0])
+
     def test_not_done_refuses_even_with_rest(self):
         nd = answering("not done: the y half", self.log)
         code, msg = self.check([("Neon", nd)])

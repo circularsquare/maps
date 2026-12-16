@@ -67,7 +67,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **Not done stops it**: `--task` is refused before anything changes while the worker's report ends `Fate: left: ...` (older reports: a line
   starting "Not done") or the task's notes have a "not done" heading. Land with `--left T-x "<what is left>"`, or file the rest and add
   `--rest T-y` (the archive line names it).
-- **The close check**: each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading goal, newest report, notes and diff;
+- **The close check**: each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading the goal, newest worker report, later agent reports, notes and diff;
   when the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
   added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` always refuses (`--rest T-y`
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless

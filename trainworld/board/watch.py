@@ -268,7 +268,7 @@ def land_lines(told):
         rec = unread.get(s.get("report"))
         if not t or t.lower() in busy or s.get("status") != "done" or not rec or not (trees / t).is_dir():
             continue
-        if reports.first_line(rec).lstrip("#* ").startswith("Code written"):
+        if tasks.is_code_written(rec):
             continue
         ids = _task_ids(s.get("task"))
         if not ids or any(tid not in ends["heads"] or tasks.blocker(tid, ends["heads"][tid], ends)

@@ -1130,21 +1130,40 @@ def bare(line):
     return re.sub(r"[*`]", "", line).lstrip("#->  \t").strip().lower()
 
 
-def newest_report(r, tid):
-    """(record, its path under r.root) of the newest worker report for task tid, or (None, None); a "Code written"
-    progress report doesn't count."""
-    sys.path.insert(0, HERE)
+WORKER_KINDS = {kind for kind, _ in run_history.RUNNER_DIRS}
+
+
+def is_code_written(rec):
     import reports
-    import run_history
+    return bare(reports.first_line(rec)).startswith("code written")
+
+
+def closing_reports(r, tid):
+    """Newest worker report and subsequent agent reports in time order, each paired with its relative path."""
+    import reports
     box = reports.Box(r.root)
-    kinds = {k for k, _ in run_history.RUNNER_DIRS}
-    recs = [x for x in box.all() if x.get("task") == tid and x.get("kind") in kinds
-            and not str(x.get("text", "")).lstrip().startswith("Code written")]
-    if not recs:
-        return None, None
-    rec = recs[-1]
-    return rec, os.path.join("notes", "agent-reports", "" if os.path.exists(os.path.join(box.dir, rec["id"] + ".json")) else "read",
-                             rec["id"] + ".json")
+
+    def located(rec):
+        name = rec["id"] + ".json"
+        path = os.path.join(box.dir, name)
+        if not os.path.exists(path):
+            path = os.path.join(box.readdir, name)
+        return rec, os.path.relpath(path, r.root)
+
+    later = []
+    for rec in reversed(box.all()):
+        if rec.get("task") != tid or rec.get("kind") == "message" or is_code_written(rec):
+            continue
+        if rec.get("kind") in WORKER_KINDS:
+            return located(rec), later[::-1]
+        later.append(located(rec))
+    return (None, None), later[::-1]
+
+
+def newest_report(r, tid):
+    """Only the worker decides Fate, even when a builder reports later."""
+    worker, _ = closing_reports(r, tid)
+    return worker
 
 
 def open_work(r, tid, notes=None, tree=None):

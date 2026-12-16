@@ -1,5 +1,5 @@
 """The close check before a task is archived as done (T-5851): an outside read-only reviewer reads the task's goal, its
-newest worker report, its notes and the tree's diff, and answers "done" or "not done: <missing item>".
+newest worker report, later agent reports, its notes and the tree's diff, and answers "done" or "not done: <missing item>".
 
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> [--notes notes/T-1.md] [--rest T-9]
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> --skip "<why>"
@@ -27,7 +27,6 @@ if HERE not in sys.path:
 sys.path.append(os.path.join(HERE, "..", "board"))
 import reports  # noqa: E402
 import goals  # noqa: E402
-import run_history  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -49,11 +48,6 @@ def write_patch(tree, path, rev):
     return bool(diff.strip())
 
 
-def _is_code_written(rec):
-    lines = [ln for ln in str(rec.get("text", "")).splitlines() if ln.strip()]
-    return bool(lines and tasks.bare(lines[0]).startswith("code written"))
-
-
 def _newest_file(paths, after_ts=None):
     hits = [(os.path.getmtime(p), p) for p in paths if os.path.isfile(p)]
     if not hits:
@@ -70,10 +64,9 @@ def code_written_info(r, tid, tree, maps):
     Uses existing records only (no new store): the worker's Code written report (or *code-written*.md review file)
     against the tree's git log, or the review's saved patch file when the worker did not commit."""
     name = os.path.basename(os.path.normpath(tree))
-    kinds = {k for k, _ in run_history.RUNNER_DIRS}
-    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in kinds]
-    cw = [x for x in recs if _is_code_written(x)]
-    final = [x for x in recs if not _is_code_written(x)]
+    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in tasks.WORKER_KINDS]
+    cw = [x for x in recs if tasks.is_code_written(x)]
+    final = [x for x in recs if not tasks.is_code_written(x)]
     art = os.path.join(maps, "artifacts", "trainworld")
     cw_file = None
     if not cw:
@@ -115,7 +108,7 @@ def task_lines(r, tid):
 
 
 def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
-    _, report = tasks.newest_report(r, tid)
+    (worker, report), later = tasks.closing_reports(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
     plan_names = {n for n in names if n.endswith("-plan.md")}
     names -= plan_names
@@ -172,14 +165,15 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
         f"Close check for {tid}: is this task done as its goal says, on the evidence below? Read-only; change nothing.",
         "", "The task in TASKS.md:", *(f"    {ln}" for ln in task), "",
         *rest_block,
-        f"Newest worker report: {os.path.join(r.root, report) if report else 'none'}",
+        f"Newest worker report ({worker['name']}): {os.path.join(r.root, report)}" if worker else "Newest worker report: none",
+        *(f"Agent report ({rec['name']}): {os.path.join(r.root, where)}" for rec, where in later),
         f"Notes: {', '.join(note_files) or 'none'}",
         *([f"Plan (on master; calls made mid-build sit at its top and count): {', '.join(plan_files)}"]
           if plan_files else []),
         f"The landing's diff (the worktree {tree} against its merge base with master): {patch}",
         *extra,
         *([f"New files not in the diff (read them in the tree): {', '.join(untracked)}"] if untracked else []), "",
-        "Check the goal item by item against the diff and the files it touches; the report's claims count only where "
+        "Check the goal item by item against the diff and the files it touches; claims in reports count only where "
         "the diff or the files bear them out. Keep the answer short: a few lines of evidence, then the closing line.",
         *(["Also check what was added after the \"Code written\" review: is any of it a new special case, a changed "
            "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
