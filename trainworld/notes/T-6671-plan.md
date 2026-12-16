@@ -1,5 +1,7 @@
 # T-6671 plan: the quickest round trip picks where a turnback goes (candidate 11; R80 + R83 become one row)
 
+**Call made mid-build, 12-15 21:08 (orchestrator, to t6671):** Opus review: artifacts/trainworld/review/T-6671-opus-review.md (PASS WITH FINDINGS). Mid-build call (orch 20): (a) far_cand's loop is a hand copy of spot_on_side_ex's walk and has drifted from it four times; make it one walk function on Network that both callers use, each with its own spot test, so the proposer prices every spot the placer takes, crossover host pieces included (finding 2); (b) add a node-station copy of the t6390 scene as a test of past_platform_start (finding 1); (c) the start step steps with the same pairing every later step uses (nit 3). Then check the review's question 3: why L36 at Shihoro now turns past the platform instead of before it (print its first-round candidates at node 619), and give L91's -54 km its own reason. The 4 mend-order cascades are not this task's to fix (a rule change for Anita); report them as they come out after (a). Then agent_cargo.py test --full, held-saves.mjs, gates, and report with the pin list split as before. A failing test: fix your own code; ask before you change any expected result.
+
 Written 12-15 against master as of 2f0b4ffee (read, not run). Paths are under `trainworld/sim/src/track/` unless they
 start with `docs/`. A removal: no new control; one small widening of where a past-the-platform turnback may go,
 within what the proposal's rule says ("up to 450 m along the line's own tracks, on either side").
