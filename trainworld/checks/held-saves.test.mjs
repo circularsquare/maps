@@ -6,7 +6,16 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedRoutes, approveFailures, checkPinSource, loadSaveLayout, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+import { acceptedRoutes, approveFailures, checkPinSource, compare, loadSaveLayout, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+
+test('Polska day 15922 lost passing track without changing running routes', () => {
+  const lines = { 12: { stops: 3, length: 700, runs: [[], []] } };
+  const old = { lines, railMetres: 6550615.3 };
+  assert.deepEqual(compare(old, lines, 6549372.6), [{ reasons: ['lost 1242.7 m of rail'] }]);
+  assert.deepEqual(compare(old, lines, old.railMetres - 1), []);
+  assert.deepEqual(compare(old, lines, old.railMetres + 2), []);
+  assert.deepEqual(compare({ lines }, lines, 6549372.6), []);
+});
 
 test('standalone pins reject tree WASM and allow main and archived builds', t => {
   const root = mkdtempSync(join(tmpdir(), 'held-'));

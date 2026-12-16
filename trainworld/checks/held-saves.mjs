@@ -1,6 +1,6 @@
-// Save conversions and repairs must keep every held save's running lines on their old routes.
+// Save conversions and repairs must preserve rail length and running routes on every held save.
 // node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
-// pin --wasm <dir> --why "<answer>" (--all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
+// pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 import { execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -41,10 +41,19 @@ export function saveLoadReason(dir, base, head) {
 
 const sha = bytes => createHash('sha1').update(bytes).digest('hex');
 const tenth = x => Math.round(x * 10) / 10;
+const toleranceMetres = 1;
+
+function railLength(edges, { EDGE_INFO_STRIDE, EDGE_COL }) {
+  let metres = 0;
+  for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
+    metres += edges[i + EDGE_COL.length] * edges[i + EDGE_COL.tracks];
+  }
+  if (!Number.isFinite(metres)) throw new Error('Invalid rail length');
+  return metres;
+}
 
 // Use the longest piece's first rail to estimate ground metres per map unit, as in the T-6604 diagnosis.
-function scaleOf(api, { EDGE_INFO_STRIDE, EDGE_COL, RAIL_TRACK }, [stride, , , point]) {
-  const edges = api.edges_info();
+function scaleOf(api, edges, { EDGE_INFO_STRIDE, EDGE_COL, RAIL_TRACK }, [stride, , , point]) {
   let longest = 0, piece;
   for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
     const length = tenth(edges[i + EDGE_COL.length]);
@@ -103,14 +112,16 @@ function off(a, b, scale) {
   return { metres: Math.round(length), at };
 }
 
-function compare(old, lines) {
+export function compare(old, lines, railMetres) {
   const failures = [];
+  const lost = (old.railMetres ?? railMetres) - railMetres;
+  if (lost > toleranceMetres) failures.push({ reasons: ['lost ' + tenth(lost) + ' m of rail'] });
   for (const [id, before] of Object.entries(old.lines)) {
     const after = lines[id], reasons = [];
     if (!after) reasons.push('stopped');
     else {
       if (before.stops !== after.stops) reasons.push('stops ' + before.stops + ' -> ' + after.stops);
-      if (Math.abs(before.length - after.length) > 1) reasons.push('length ' + before.length + ' -> ' + after.length + ' m');
+      if (Math.abs(before.length - after.length) > toleranceMetres) reasons.push('length ' + before.length + ' -> ' + after.length + ' m');
       for (const [run, a] of before.runs.entries()) {
         const b = after.runs[run];
         if (a.length === b.length && a.every(([x, y], i) => x === b[i][0] && y === b[i][1])) continue;
@@ -124,7 +135,7 @@ function compare(old, lines) {
   return failures;
 }
 
-async function extract({ wasm, track, level, convert, layout, old }) {
+async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
   const { initSync, TrackApi } = await import(pathToFileURL(join(wasm, 'sim.js')));
   initSync({ module: readFileSync(join(wasm, 'sim_bg.wasm')) });
   const api = new TrackApi(0, 0, true);
@@ -138,8 +149,10 @@ async function extract({ wasm, track, level, convert, layout, old }) {
     const start = performance.now();
     if (!api.load(track)) throw new Error('load returned false');
     const seconds = (performance.now() - start) / 1000;
+    const edges = api.edges_info(), railMetres = railLength(edges, layout);
+    if (railOnly) return { railMetres };
     const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
-    return old ? compare(old, lines) : { seconds, scale: scaleOf(api, layout, strides), lines };
+    return old ? compare(old, lines, railMetres) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
   } catch (error) {
     return { error: String(error) };
   } finally { api.free(); }
@@ -179,7 +192,7 @@ export function acceptedRoutes(before, after, ids) {
   return lines;
 }
 
-async function run(names, saves, folder, wasm, pin, ids) {
+async function run(names, saves, folder, wasm, pin) {
   const n = corePlan()?.n ?? 3;
   const { trackFrameKind, frameKindNumber, NEW_GAME_FRAME, ...layout } = await loadSaveLayout();
   const queue = [...names].sort((a, b) => (saves[b].seconds ?? 0) - (saves[a].seconds ?? 0));
@@ -195,9 +208,9 @@ async function run(names, saves, folder, wasm, pin, ids) {
       const end = 8 + raw.readUInt32LE(4), track = raw.subarray(end);
       const level = JSON.parse(raw.subarray(8, end)).level ?? 0;
       const convert = trackFrameKind(track) === NEW_GAME_FRAME.kind ? null : frameKindNumber(NEW_GAME_FRAME.kind);
-      const result = await child({ wasm, track, level, convert, layout, old: pin ? null : old });
+      const result = await child({ wasm, track, level, convert, layout, old: pin ? null : old, railOnly: pin?.rail });
       if (result.error) failures.push({ save, reasons: ['save no longer loads: ' + result.error] });
-      else if (ids) old.lines = acceptedRoutes(old.lines, result.lines, ids);
+      else if (pin?.lines) old.lines = acceptedRoutes(old.lines, result.lines, pin.lines);
       else if (pin) Object.assign(old, result);
       else for (const failure of result) failures.push({ save, ...failure });
       active.delete(save);
@@ -317,13 +330,13 @@ export function preparePins(dir, pins, finish, output, requireLanding) {
 async function main() {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals } = parseArgs({ allowPositionals: true, options: {
-    root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
+    root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, rail: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
-  const modes = [args.all, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
+  const modes = [args.all, args.rail, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
   if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
-    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --all, --lines, --stopped or additions');
+    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --rail, --all, --lines, --stopped or additions');
   }
   const root = resolve(args.root ?? heldRoot());
   const folder = join(root, 'saves'), reference = join(root, 'reference.json');
@@ -335,18 +348,24 @@ async function main() {
   const { saves } = ref;
   if (args['add-list'].length !== args.from.length) throw new Error('Each --add-list needs a --from folder');
   const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
-  let names = Object.keys(saves), approval;
-  if (args.lines != null || args.stopped != null) {
+  let names = Object.keys(saves), approval = {};
+  const missing = names.filter(name => saves[name].railMetres == null);
+  if (args.rail) {
+    if (!missing.length) return console.log('No missing rail totals');
+    names = missing;
+    approval = { rail: true };
+  } else if (args.lines != null || args.stopped != null) {
     approval = parseLines(args.lines ?? args.stopped, args.stopped != null ? '--stopped' : '--pin');
     names = approval.saves;
     if (!Object.hasOwn(saves, names[0])) throw new Error('Unknown held save: ' + names[0]);
   } else if (pin && !args.all) names = add(files, folder, saves);
   if (!names.length) throw new Error('No saves to check or add');
+  if (!pin) for (const name of missing) console.warn(name + ': no pinned rail total');
   const memo = pin ? null : verdict(root, hash, bytes, script);
   const cached = memo && existsSync(memo);
   const failures = cached ? JSON.parse(readFileSync(memo))
-    : await run(names, saves, folder, wasm, pin && !approval?.stopped, approval?.lines);
-  if (approval?.stopped) {
+    : await run(names, saves, folder, wasm, pin && !approval.stopped && approval);
+  if (approval.stopped) {
     approveFailures(saves, failures, [approval]);
     failures.length = 0;
   }
@@ -356,7 +375,9 @@ async function main() {
   if (memo && !cached) write(memo, failures);
   const lines = names.reduce((sum, name) => sum + Object.keys(saves[name].lines ?? {}).length, 0);
   console.log(names.length + ' saves, ' + lines + ' running lines, ' + failures.length + ' failures' + (cached ? ' (cached)' : ''));
-  for (const { save, id, name, reasons } of failures.slice(0, 30)) {
+  let shownLines = 0;
+  for (const { save, id, name, reasons } of failures) {
+    if (id != null && ++shownLines > 30) continue;
     console.log(save + (id ? ' L' + id + ' ' + JSON.stringify(name) : '') + ': ' + reasons.join(', '));
   }
   console.log(pin ? (failures.length ? 'Reference unchanged' : reference) : memo);

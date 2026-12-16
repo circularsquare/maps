@@ -58,7 +58,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `stopped`, use `--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"` to remove them from the
   reference. Other failures still block landing. The landing writes approvals after master fast-forwards, while
   it still holds the lock. Standalone `held-saves.mjs pin` accepts main or archived WASM with `--lines` for routes
-  or `--stopped` for removals. Use `--all` only when Anita approves replacing the entire reference.
+  or `--stopped` for removals. Use `--rail` with master's WASM to fill only missing rail totals. A missing total
+  warns and a loss over 1 m blocks landing even when every route matches. Use `--all` only when Anita approves
+  replacing the entire reference.
 - If `docs/track-rules.md` gains rule rows or words, tell Anita directly in the message reporting that landing.
   Include the before and after counts for both rule rows and words for that tree, even in a round.
   Growth alone never blocks a landing.

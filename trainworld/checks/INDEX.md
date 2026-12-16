@@ -29,7 +29,7 @@ fixtures/t3302-tokyo-day77.save | fixture | - | 0 | 2026-11-12 | data file read 
 gates.mjs | tool | - | 548 | 2026-12-11 | the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set...
 gates.test.mjs | tool | - | 8 | 2026-12-11 | node --test trainworld/checks/gates.test.mjs
 ghsl_blobs.py | tool | - | 2 | 2026-11-07 | GHS-POP's village blobs at zone origins
-held-saves.mjs | tool | - | 1 |  | Save conversions and repairs must keep every held save's running lines on their old routes
+held-saves.mjs | tool | - | 1 |  | Save conversions and repairs must preserve rail length and running routes on every held save
 held-saves.test.mjs | tool | - | 0 |  | Save loading changes trigger the held-save check, including edits inside shared Rust helpers
 i18n.mjs | tool | smoke | 564 | 2026-12-05 | the message files and the text still written inline (docs/localization.md)
 incremental-complexes.mjs | tool | smoke | 0 | 2026-12-06 | the complexes kept up to date from changed stations (game/complexBuilder.ts) against a full...
