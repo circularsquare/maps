@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-15 21:11 (orchestrator, answering t6673's question 2):** OK: keep the rule that the pending label follows demand, don't hold rider numbers back for crowding. With your last call, show the final cleared and settled row matching a fresh open, then report. Question: "NYC s7 station counters pass. Lines mutation observer shows the stop removed, calculating trips cleared once before a new whole-day account existed, then pending returned and the still-open row updated through Peak load 139%, 144%, 88%, 104%, 130% and matched a fresh open (HTML and colour identical). Worker computes whole days later than demand, so a brief gap until that answer exists is real. Plan says pending riders follows demand. I propose preserving that rule and verifying the final cleared and settled row with the last call, not holding back rider numbers until crowding exists. OK?"
 
+**Call made mid-build, 12-15 21:18 (orchestrator, to t6673):** One check left, nothing else: on a settled NYC game with the Lines list open, remove a stop on line A, wait until 'calculating trips' has cleared for good and the crowding answer has arrived, then compare the row with a fresh open of the tab (HTML and trains colour). Use as few play.mjs calls as you can (one script). Then report with Fate: done. No code changes unless it differs.
+
 Read only, 12-15, against master e7c0c075f. App paths are under `trainworld/app/src/`. Split from notes/T-6563-plan.md
 (the map half); design notes/edit-independent-of-save-size-2026-12-14.md section 4 row 8 and section 5 ("open lists
 compare their rows, microseconds each"). Nothing was run.
