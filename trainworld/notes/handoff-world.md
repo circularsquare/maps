@@ -94,5 +94,8 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - WebSearch is capped per session (200, subagents share it): give research helpers a search budget.
 - Persistent, don't kill: the queue runner and serve.py on 8800 (restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
+- Standbys: orch 22 handed to standby B (local_6a39b919) at 01:00 and started one new standby (local_8475eacb); a second
+  start was refused (auto mode). The successor starts the missing one on her next turn (next_orchestrator.py --role
+  world --standby prints the call).
 - Edits under .claude: the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
 - t4876-ahw-ir (failed, Isfahan airport staff) names 84 zones after the conversion: check before any `again`.
