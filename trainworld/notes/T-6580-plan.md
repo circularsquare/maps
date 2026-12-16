@@ -1,5 +1,7 @@
 # T-6580 plan: a single joined onto one track keeps its shape (rework task E)
 
+**Call made mid-build, 12-16 00:58 (orchestrator, to t6580):** Heads-up: T-6564 (tree t6564) also changes sim/src/track/save.rs (a new LPN1 block for blueprint nodes). Keep your save.rs change to your own level constant and .level file; don't renumber or reorder existing levels or blocks. Whichever of you lands second rebases and takes the next free level/tag.
+
 Read-only plan, 12-15, on master 3584e6e65 (T-6576 landing 1 in) plus T-6577 and T-6634 as notes/T-6577-plan.md
 writes them, and T-6578 (notes/T-6578-plan.md). Paths under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Rework: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md sections 1 (correction
