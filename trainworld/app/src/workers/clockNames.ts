@@ -41,10 +41,10 @@ export function placedNameless(api: TrackApi, op: EditOp, game: number) {
 /** Whether a name for `ticket` has stations to name in game `game`. */
 export const nameOwed = (ticket: number, game: number) => owed.get(ticket)?.game === game;
 
-/** Name the stations placed for `ticket` before its name came; how many took it. */
-export function nameOwedStations(api: TrackApi, ticket: number, name: string, game: number): number {
+/** Name the stations placed for `ticket` before its name came; return the ticket's nodes if any took it. */
+export function nameOwedStations(api: TrackApi, ticket: number, name: string, game: number): number[] {
   const o = owed.get(ticket);
   owed.delete(ticket);
   known.delete(ticket);
-  return o && o.game === game && o.nodes.length ? api.name_new_stations(Uint32Array.from(o.nodes), name) : 0;
+  return o && o.game === game && o.nodes.length && api.name_new_stations(Uint32Array.from(o.nodes), name) ? o.nodes : [];
 }

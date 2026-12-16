@@ -21,35 +21,48 @@ import { movedPaths, NEED_SETTLE } from "./clockPatchLines";
 /** past this many records an edit's patch is not sent: the page waits for the network as before (a big Rebuild) */
 export const PATCH_MAX = 2000;
 const ALL = 0xffffffff;
-/** T-4442: patches built so far, so a patch put off a task (clock.worker.ts `namePatchSoon`) knows one went since */
-let built = 0;
-export const patchesBuilt = () => built;
-/** whether anything was touched since the last state read (a patch would carry it) */
-export function touchedSinceRead(api: TrackApi): boolean {
-  const t = api.peek_touched();
-  return t[0] === ALL || t.length > 1;
-}
 
-/** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
- * since the last state read touched (`patchOutside`'s, which the page may hold patched from before that read). */
-export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void): MapPatch | undefined {
+function patchIds(api: TrackApi, extra: readonly number[] = []) {
   patchMiss = "";
   if (!rowsCanGo()) return void (patchMiss = "no network posted, or the anchor moving");
   const t = api.peek_touched();
   if (t[0] === ALL) return void (patchMiss = "everything touched");
   const ne = t[0];
   if (t.length - 1 + extra.length > PATCH_MAX) return void (patchMiss = `${t.length - 1 + extra.length} records`);
+  const touchedE = t.subarray(1, 1 + ne), nodeIds = t.subarray(1 + ne);
+  const edgeIds = extra.length ? Uint32Array.from(new Set([...touchedE, ...extra])).sort() : touchedE;
+  return { edgeIds, nodeIds };
+}
+
+function gone(ids: Uint32Array, live: Set<number>) {
+  return Array.from(ids).filter((id) => !live.has(id));
+}
+
+// Folding a complex needs every node changed since the read, including stations placed before this one.
+export function namePatch(api: TrackApi): MapPatch | undefined {
+  const ids = patchIds(api);
+  if (!ids) return;
+  const { edgeIds, nodeIds } = ids;
+  const nodes = stateRows.touchedNodes(api, rowEnv, nodeIds, stateRows.touchedEnds(api, edgeIds));
+  const goneNodes = gone(nodeIds, new Set(nodes.map((n) => n.id)));
+  return { edges: [], nodes, goneEdges: [], goneNodes, pts: [], anchor: anchor().version };
+}
+
+/** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
+ * since the last state read touched (`patchOutside`'s, which the page may hold patched from before that read). */
+export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void): MapPatch | undefined {
+  const ids = patchIds(api, extra);
+  if (!ids) return;
+  const { edgeIds, nodeIds } = ids;
   const held = laid();
   // (a line's other figures, a timetable a settle moved, stay the last state's in the page until its state, as before)
   const newRow = (li: Float64Array, i: number) => stateRows.newLineRow(api, rowEnv, li, i);
   let moved = movedPaths(api, posted.lines, patchedLines, newRow);
   if (moved === NEED_SETTLE && settle) { settle(); moved = movedPaths(api, posted.lines, patchedLines, newRow); }
   if (typeof moved === "string") return void (patchMiss = moved);
-  const touchedE = t.subarray(1, 1 + ne), nodeIds = t.subarray(1 + ne);
-  const edgeIds = extra.length ? Uint32Array.from(new Set([...touchedE, ...extra])).sort() : touchedE;
   const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds);
   const liveE = new Set(edges.map((e) => e.id)), liveN = new Set(nodes.map((n) => n.id));
-  const goneEdges = Array.from(edgeIds).filter((id) => !liveE.has(id));
+  const goneEdges = gone(edgeIds, liveE);
   for (const e of edges) held.set(e.id, e.cost);
   for (const id of goneEdges) held.delete(id);
   for (const l of moved.lines) patchedLines.add(l.id);
@@ -68,11 +81,10 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     }
     return drawnEdge(isApart(e), pts[i], r.tracks.map(planeToLocal), r.order);
   });
-  built++;
   return {
     edges, nodes,
     goneEdges,
-    goneNodes: Array.from(nodeIds).filter((id) => !liveN.has(id)),
+    goneNodes: gone(nodeIds, liveN),
     pts,
     draw,
     anchor: anchor().version,
@@ -82,7 +94,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   };
 }
 
-/** why the last `mapPatch` gave none ("" when it gave one), for the edit's answer */
+/** why the last patch gave none ("" when it gave one), for the edit's answer */
 export let patchMiss = "";
 
 /** T-4363: each edge's price as the patches sent since the last state posted gave it, the newest last: the page holds

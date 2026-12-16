@@ -425,7 +425,7 @@ function clickRunOf(ev, presses, long = []) {
     const pageLong = long.filter((l) => l.t + l.ms >= t0 && l.t <= t9).map((l) => at(l.t) + '+' + Math.round(l.ms));
     const page = ev.filter((e) => e.t >= t0 && e.t <= t9 && ((e.k === 'post' && e.kind !== 'edit') || e.k === 'arrive' || ((e.k === 'take' || e.k.startsWith('r.')) && e.ms >= 5)))
       .map((e) => e.k === 'post' ? at(e.t) + ' sent ' + e.kind : e.k === 'arrive' ? at(e.t) + ' ' + e.kind : at(e.t - e.ms) + '+' + Math.round(e.ms) + ' ' + e.k);
-    return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked, pageLong, page };
+    return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, patch: ans?.ms?.patch ?? null, forced, asked, pageLong, page };
   });
 }
 

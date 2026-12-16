@@ -159,7 +159,7 @@ export class StateRows {
   private ord: [boolean, boolean, boolean] = [false, false, false];
   private readAll = true;
   private reading = false;
-  /** T-4506: rows a patch read (`touchedRows`) since the last read began: the page may hold them patched, and a change
+  /** T-4506: rows a patch read (`touchedNodes`) since the last read began: the page may hold them patched, and a change
    * outside an edit to the records they name is patched again (clockPatch.ts `patchOutside`) */
   patchedSince = false;
   /** T-4291: the lists as the last read left them, patched by id: the edges and the model's nodes (unfolded) in id order,
@@ -771,19 +771,31 @@ export class StateRows {
    * the names the next read folds for them, and the stations not among `nodeIds` whose shown names that read moves come
    * after the nodes (`patchNames`). */
   touchedRows(a: TrackApi, env: RowEnv, edgeIds: Uint32Array, nodeIds: Uint32Array): { edges: ClockEdge[]; nodes: ClockNode[] } {
-    this.patchedSince = true;
-    const edges: ClockEdge[] = [], live: ClockNode[] = [];
-    /** the touched edges' ends now, null when gone (a platform line is laid along the edges at its node) */
+    const edges: ClockEdge[] = [];
+    const changed = this.touchedEnds(a, edgeIds, edges);
+    return { edges, nodes: this.touchedNodes(a, env, nodeIds, changed) };
+  }
+
+  // Platform lines need current edge ends even when a name moves no edge.
+  touchedEnds(a: TrackApi, edgeIds: Uint32Array, edges?: ClockEdge[]) {
     const changed = new Map<number, readonly [number, number] | null>(Array.from(edgeIds, (id) => [id, null]));
-    if (edgeIds.length) {
-      const ei = a.edges_info_of(edgeIds), sets = edgeSetsOf(a, edgeIds), tk = trackSets(a, edgeIds);
-      for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
-        const id = ei[i];
+    if (!edgeIds.length) return changed;
+    const ei = a.edges_info_of(edgeIds);
+    const sets = edges && edgeSetsOf(a, edgeIds), tk = edges && trackSets(a, edgeIds);
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
+      const id = ei[i];
+      changed.set(id, [ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]]);
+      if (edges && sets && tk) {
         const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
         edges.push(edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
-        changed.set(id, [ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]]);
       }
     }
+    return changed;
+  }
+
+  touchedNodes(a: TrackApi, env: RowEnv, nodeIds: Uint32Array, changed: ReadonlyMap<number, readonly [number, number] | null>): ClockNode[] {
+    this.patchedSince = true;
+    const live: ClockNode[] = [];
     if (nodeIds.length) {
       const ni = a.nodes_info_of(nodeIds), s = nodeSetsOf(a, nodeIds);
       for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
@@ -794,7 +806,7 @@ export class StateRows {
         live.push(nodeRow(a, env, id, ni, i, f, nodeOwnOf(a, env, id, ni, i, one, changed)));
       }
     }
-    return { edges, nodes: this.patchNames(a, env, nodeIds, live) };
+    return this.patchNames(a, env, nodeIds, live);
   }
 
   /** T-4271: `live` (the touched nodes' rows) with each station showing the name the next read folds for it (`foldNames`),

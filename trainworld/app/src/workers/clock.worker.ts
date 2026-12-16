@@ -41,7 +41,7 @@ import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewM
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
-import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
+import { mapPatch, namePatch, patchMiss } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
@@ -114,17 +114,6 @@ let rowsGen = 0;
 function rowsSoon() {
   const gen = ++rowsGen;
   setTimeout(() => { cs.messages = cs.messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => queueError(err, "edit follow-up")); }, 0); // i18n-ignore
-}
-/** T-4442: a station name's patch for the tools' map, a task later through the queue: an edit sent meanwhile (the next
- * click, often right behind the name) goes first instead of waiting for the patch, which reads the model's sets whole; its
- * own patch carries the name (an edit's holds everything touched since the last state read), so this one is then not
- * sent, nor when a state read since holds it */
-function namePatchSoon() {
-  const g = game, at = patchesBuilt();
-  setTimeout(() => { cs.messages = cs.messages.then(() => {
-    if (g !== game || !cs.api || patchesBuilt() !== at || !touchedSinceRead(cs.api)) return;
-    lapped("name patch", () => { const patch = mapPatch(cs.api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
-  }).catch((err) => queueError(err, "edit follow-up")); }, 0); // i18n-ignore
 }
 // T-4272: demand's results kept while a follow-up waited go into the queue, in order, once none waits; one from a game no
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
@@ -971,12 +960,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     send({ kind: "copied", seq: msg.seq, ok, left, why });
   },
   stationName: (msg) => {
-    // T-4214: stations placed before their name came take it now, in the state their edit's follow-up sends (it goes ahead
-    // of that state, `goesAhead`), or in a rows state of its own once that state went; the tools' map a task later
-    // (`namePatchSoon`)
-    if (msg.game !== game || !nameOwedStations(cs.api!, msg.ticket, msg.name, game)) return;
+    const api = cs.api!;
+    if (msg.game !== game || !nameOwedStations(api, msg.ticket, msg.name, game).length) return;
     markEdited();
-    namePatchSoon();
+    lapped("name patch", () => { // i18n-ignore: diagnostics, not shown to players
+      const patch = namePatch(api);
+      send({ kind: "outside", ...(patch ? { patch } : {}) });
+    });
     later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   demandFeed: takeFeed,
