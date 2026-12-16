@@ -6948,3 +6948,67 @@ fn t6570_ring_close_stations_and_refresh_after_joint_clamp() {
         assert!(a.w.net.spreads_known);
     }
 }
+
+#[test]
+fn t6534_ramp_starts_while_station_tracks_are_spread() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+
+    let end_island = || {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        let len = a.w.net.edge_len[e as usize];
+        let nb = a.w.net.edge_b[e as usize];
+        assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let (x, y) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        (a, nb, st, x, y)
+    };
+
+    for dist in [130.0, 300.0] {
+        let (mut a, nb, st, x, y) = end_island();
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let ext = [1.0, nb as f64, x, y, 0.0, 0.0, 0.0, x + dist, y, 1.0];
+        let pv = a.preview_route(&ext, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "{dist} m ghost: {}", a.issues());
+        assert!(a.issues().is_empty(), "{dist} m ghost issues: {}", a.issues());
+        assert_eq!(a.add_route(&ext, &[], 2, false), 0, "{dist} m placed: {}", a.issues());
+        assert_rails_kept(&format!("{dist} m ramp"), &a.w.net, &snap, 1.0);
+        let ramp = a.route_pieces[0];
+        assert!(geom::ramp_spans(a.w.net.edge_vert(ramp)).next().is_some(), "{dist} m should ramp");
+        assert_branch_joined(&a, ramp);
+
+        // The extra 20 m reaches 17 m past the joint, level only on the longer approach.
+        let lengthen = a.set_station_props(st, 240, "East".into());
+        if dist == 130.0 {
+            assert_ne!(lengthen, 0, "a platform cannot extend onto the ramp");
+            assert!(a.issue_kinds().lines().any(|kind| kind == "PlatformNotLevel"), "{}", a.issues());
+            assert_eq!(a.set_station_props(st, 160, "East".into()), 0, "{dist} m shorten: {}", a.issues());
+        } else {
+            assert_eq!(lengthen, 0, "{dist} m lengthen: {}", a.issues());
+        }
+        assert_branch_joined(&a, ramp);
+        assert_eq!(a.remove_station(st), 0, "{dist} m remove: {}", a.issues());
+        assert_branch_joined(&a, ramp);
+        assert_eq!(a.undo(), 0, "{dist} m undo: {}", a.issues());
+        assert_branch_joined(&a, ramp);
+    }
+
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1200.0, 0.0, 1.0], &[600.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let foot = geom::ramp_spans(a.w.net.edge_vert(e)).next().expect("a ramp").0;
+        let mid_x = foot - 10.0 - 100.0;
+        assert_eq!(place(&mut a, e, mid_x, TEMPLATE_ISLAND, 2, 0.0), 0, "beside ramp: {}", a.issues());
+        assert!(a.issues().is_empty(), "beside ramp issues: {}", a.issues());
+    }
+
+    {
+        let (mut a, nb, _st, x, y) = end_island();
+        let ext = [1.0, nb as f64, x, y, 0.0, 0.0, 0.0, x + 110.0, y, 1.0];
+        assert_ne!(a.add_route(&ext, &[], 2, false), 0, "110 m rise should be refused");
+        let kinds = a.issue_kinds();
+        let lines: Vec<_> = kinds.lines().filter(|l| !l.trim().is_empty()).collect();
+        assert_eq!(lines, vec!["Geom:RampTooShort:120"], "expected RampTooShort alone: {kinds}");
+    }
+}

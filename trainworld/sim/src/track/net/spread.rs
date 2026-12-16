@@ -212,7 +212,7 @@ pub fn push_at(p: &Push, s: f64, len: f64) -> f64 {
 /// T-5089: what limits a moved track's way out from its platforms (`Network::room_out`).
 #[derive(Clone, Copy, Debug)]
 enum Stop {
-    /// Hard obstacle (junction, ramp, end-node station, branching piece beside) at `dist` m.
+    /// Hard obstacle (junction, end-node station, branching piece beside) at `dist` m.
     Hard(f64),
     /// Loose (dead) end at `dist` m, with no closer hard obstacle.
     Loose(f64),
@@ -1589,7 +1589,7 @@ impl Network {
 
     /// T-4940, T-5089: what first limits a moved track's way out from its platforms along `way`: where the way stops
     /// (`ended`: a loose end or a junction/non-plain joint), a platform of a station not of `own` (at a node, or an anchor
-    /// on this track inside a piece), a ramp, or (`beside`: the station's track and the pieces it runs on into, and the
+    /// on this track inside a piece), or (`beside`: the station's track and the pieces it runs on into, and the
     /// track's distance from it at the platforms) where the piece beside parts from the station's track by more than
     /// `LANE_PARALLEL_M` (a branch). `Stop::Hard(INFINITY)` where nothing is in the way.
     #[allow(clippy::too_many_arguments)]
@@ -1618,11 +1618,6 @@ impl Network {
                 let (a, b) = if g.fwd { (len - r, len) } else { (0.0, r) };
                 if b > lo && a < hi {
                     hard = hard.min(first(a, b));
-                }
-            }
-            for w in self.edge_vert(g.piece).windows(2) {
-                if w[0][1] != w[1][1] && w[1][0] > lo + 1e-6 && w[0][0] < hi - 1e-6 {
-                    hard = hard.min(first(w[0][0], w[1][0]));
                 }
             }
             // another station's platform or active push on this track (one beside the platforms, as a pair's on an old

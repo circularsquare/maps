@@ -921,8 +921,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   a drawn route is a piece per segment, so a curve is several pieces). New track off a station's curve starts on
   the drawn rail and stores its own shape. Where the new track already holds the shift, the station's curve stops
   at the joint. Later edits to that station ease only the new track's end onto the moved rail (R59).
+  You can draw track up or down straight from a station's end, or put a station right beside a ramp.
+  The station's tracks come back together on the ramp or after it. Only the platforms have to be level.
   The S keeps 20 m from
-  a station or a loose end on the main track, another station's platform on any connected track, a ramp,
+  a station or a loose end on the main track, another station's platform on any connected track,
   or where a piece beside parts from the track it ran beside. Where tracks part or continue as a narrower bundle
   before the full S and its margin fit, a bundle pushed evenly stays pushed to the joint and eases back over
   the room ahead, up to four times the full S length (R85). Other bundles follow the normal S through the joint.
