@@ -1180,6 +1180,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6740 [P3] {L:world-rebuild} Should long-trip counts depend on what is nearby
   - Context: Her 12-16: 'someone who has no cities in 100-300km nearby will just not travel right? like someone in yakutsk will probably just not go to other cities very often.' Today a resident's 25-300 km trip count is set by income alone; nearby places only decide where trips go. Her call: 'leave as is for now but its a real question.'
   - Goal: Isolated places make a believable number of long trips
+- T-6741 [P2] {L:world-rebuild} A demand explorer with map, dials and real data
+  - Context: Her 12-16: one page with every in-game city on a map, model dials with near-live results, a city's pairs and trips by distance, all our real data marked by kind and as floor or estimate, and disagreements highlighted by severity. Details in notes/T-6741.md.
+  - Goal: She can see the model and the real data side by side and spot where they disagree
+  - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
