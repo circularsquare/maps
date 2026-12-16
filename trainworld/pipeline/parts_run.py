@@ -4,7 +4,7 @@
                                  [--dry] [--redo] [--backup <folder in data/work>]
     python pipeline/parts_run.py --status [<id> ... | --all]
 
-A pack's extracts are its `routes.extracts` (SUBSTITUTE swaps one too big for its pack). Download
+A pack's extracts are its `routes.extracts` (plan_sources.SUBSTITUTE swaps one too big for its pack). Download
 threads fetch the extracts ahead of the readers (a copy kept in data/raw/osm, .ways2.npz or
 .osm.pbf, is used instead; downloads go to data/raw/osm_parts/, are deleted once read, and wait
 while the disk has under MIN_FREE). Per extract, in a reader process: its ways, and for every pack
@@ -41,8 +41,6 @@ TILE = 0.5  # degrees: segments are found by the tile of their first end
 BIG_PBF = 700e6  # bytes; at most two extracts this big are read at once (memory)
 MIN_FREE = 15e9  # bytes free on the disk before a download starts
 BACKUP = os.environ.get("TW_PARTS_BACKUP") or os.path.join(ROOT, "data", "work", "pre-T2213")  # --backup sets it
-# an extract named for a pack whose land in it is all in a smaller one (qie's corner of Vietnam)
-SUBSTITUTE = {"asia/sea": "asia/vietnam"}
 
 
 def slug(e):
@@ -61,6 +59,7 @@ def plan(ids):
     """{id: extracts} for the named packs (or every pack with routes), skipping merged-pack ids
     with no res-9 copy."""
     import glob
+    from plan_sources import SUBSTITUTE  # packs built before the plan swapped them still name the big one
     if ids is None:
         ids = sorted(os.path.basename(p)[:-5] for p in glob.glob(os.path.join(PACKS, "*.json"))
                      if "." not in os.path.basename(p)[:-5] and "intercity" not in p)

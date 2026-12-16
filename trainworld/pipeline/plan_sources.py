@@ -1230,6 +1230,10 @@ def geofabrik():
 
 _GROUPS = {}  # Geofabrik id: whether it holds another extract of its parent (extracts)
 
+# An extract named for a pack whose land in it is all in a smaller one (qie's corner of Vietnam: asia/sea is 3.7 GB
+# and its read passes the 30-minute step limit). The coverage rule ties the two on the same share and picks the group.
+SUBSTITUTE = {"asia/sea": "asia/vietnam"}
+
 
 def extracts(outline, ex, kids, tol=0.005):
     """The smallest Geofabrik extracts covering the outline (lon/lat): descend from the continents
@@ -1287,7 +1291,7 @@ def extracts(outline, ex, kids, tol=0.005):
            and e["geom"].bounds[3] >= b[3] and covers([c], outline)]
     if one:
         keep = [min(one, key=lambda c: ex[c]["geom"].area)]
-    return [ex[a]["path"] for a in keep]
+    return list(dict.fromkeys(SUBSTITUTE.get(ex[a]["path"], ex[a]["path"]) for a in keep))
 
 
 def held_row(r):
