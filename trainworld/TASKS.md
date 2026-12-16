@@ -642,11 +642,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's
   - Context: Report 1796952806 and her 12-12: a bus line's own multiplier should work the same as a train line's own multiplier; the bus mode multiplier stays as is (distance part only). Check first whether they already match; close if so. Reach: few.
   - Goal: A line's own fare multiplier scales the fare the same way for buses and trains
-- T-6531 [P2] {L:fares} Base fares count once, where each trip starts
-  - Context: Landing 2 of notes/T-6525-plan.md, about 35 min, Neon. Income counts the base at every boarding's fare, so changing trains in a dearer city charges more base than the trip's one start.
-  - Goal: Base fare income equals the sum of each trip's base where it starts
-  - Other: notes/T-6525-plan.md, notes/T-6525-check.md
-- T-6532 [P2] {L:fares} {after:T-6531} No rider pays more than a set limit
+- T-6532 [P2] {L:fares} No rider pays more than a set limit
   - Context: Landing 3 of notes/T-6525-plan.md, about 65 min, Neon. Her 12-14: 'not letting passengers ever pay more than x dollars per point.' Her limit: 500 dollars plus 5 per km, 'just a sanity check'.
   - Goal: Every trip's fare is at most the limit, in choice and income; ordinary games don't change
   - Other: notes/T-6525-plan.md, notes/T-6525-check.md
@@ -887,7 +883,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6667 [P2] {L:track-rework} {goal:T8} Removed Terminal crossovers stay removed like any other
+- T-6667 [P2] {L:track-rework} {goal:T8} Removed Terminal crossovers stay removed like any other (taking, 2026-12-16, agent t6667)
   - Context: Candidate 6 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: '6: yes'. Removes E28: Terminal scissors follow the ordinary removed-crossover-stays-removed rule, so removing one leg stops only that leg coming back. About 30 min. Needs a plan.
   - Goal: Removing one leg of a Terminal scissors blocks only that leg; E28 is gone.
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (taking, 2026-12-16, agent t6668)
@@ -896,9 +892,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6669 [P2] {L:track-rework} {goal:T8} Tapping another platform of the station moves the stop
   - Context: Candidate 8 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'i think this is good'. Removes R45, E17, E18: an ordinary platform click that keeps other picks. Her condition: a line must still run through one station several times in the same direction on purpose; a click applies to the visit it was made from. About 90 min. Needs a plan.
   - Goal: Tapping another platform of the station moves the stop and keeps your other picks; repeat visits still work.
-- T-6674 [P2] {L:track-rework} {goal:T8} The Passing tracks button runs the station's Add a track (taking, 2026-12-16, agent t6674)
-  - Context: Plan: notes/T-6672-plan.md, landing 2 (her 12-15: a thin wrapper over adding tracks). After T-6672's one laying function, the station walk moves into Add a track and the button only picks sides, adds platforms and moves lines out. Nothing changes for players. About 90 min, Astra.
-  - Goal: The Passing tracks button has no placement code of its own
 - T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
@@ -1041,7 +1034,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff
   - Context: Landing 2 of notes/T-6679-plan.md (checked): landing rows record when a tree changed sim/, agent_cargo.py figures records each diff it runs, and the watch's idle line names track landings with no figure diff since. Today nothing records that a diff is owed, so it waits in the handoff. About 30 min, Astra.
   - Goal: Owed NYC figure diffs show up in the watch's idle line until one is run.
-- T-6685 [P2] {L:checks} Shared test scenes lay track the game's way
+- T-6685 [P2] {L:checks} Shared test scenes lay track the game's way (taking, 2026-12-16, agent t6685)
   - Context: Test survey (notes/test-survey-2026-12-15.md): 66% of existing-test failures that stopped workers were churn, about 300 of 368 from scenes that write network records by hand, read services before they settle, or tie numbers to a default. Rewrite the shared scene helpers to use add_route, set_tracks_way, add_track; expected results unchanged. Opus plan; two or three landings.
   - Goal: Fewer runs stop on tests that broke only because a scene was built differently from the game.
 - T-6686 [P3] {L:checks} Three duplicate tests deleted, each proven covered
@@ -1059,7 +1052,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6691 [P3] {L:checks} Expected numbers worked out from their constant
   - Context: Landing 5 of notes/T-6685-plan.md, after T-6690; a short plan pass names the constants first. Loop sizes from the reversal cost, merge_waits from the lines' tph, fleet counts through the cap helper, ramp scenes placed from RAMP_FLOOR. About 46 survey failures. About 90 min, Neon.
   - Goal: Changing a default like the reversal cost or the fleet cap doesn't break tests that only rely on it.
-- T-6692 [P2] {L:checks} Landing ignores master moves that touch only notes and docs
+- T-6692 [P2] {L:checks} Landing ignores master moves that touch only notes and docs (taking, 2026-12-16, agent t6692)
   - Context: Her 12-15 yes. Under landing.lock, agent-tree.mjs landTree reruns held saves and loops (4 attempts, then gives up) whenever master moved, even when the new commits touch only notes, docs or TASKS, which no check reads. Skip the reruns then; drop landing.md's 'no commits while a landing runs'. Worker answers, plan commits and world data commit automatically mid-landing anyway.
   - Goal: A landing is never delayed or given up by a notes or docs commit.
 - T-6693 [P2] {L:checks} Code and game data reach master only under landing.lock
@@ -1213,6 +1206,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
   - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
+- T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
+  - Context: Follows T-5960's per-country pull fit (landed 12-16, a2cf6b675). Her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
+  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
+  - Other: Plan: notes/T-5960-level-plan.md; research/long-trips-by-income.md
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
 - T-5865 [P2] {L:world-rebuild} far_km edge cases and tests from the L1 review
@@ -1222,12 +1219,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
-  - Context: The per-country pull fit landed 12-16 (a2cf6b675); her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
-  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
-  - Other: Plan: notes/T-5960-level-plan.md; artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
-- T-6712 [P3] {L:world-rebuild} {after:T-5960} US long trips go to the right places
-  - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning T-5960's level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-5960 sets only how many long trips there are; this sets where they go.
+- T-6712 [P3] {L:world-rebuild} {after:T-6716} US long trips go to the right places
+  - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
