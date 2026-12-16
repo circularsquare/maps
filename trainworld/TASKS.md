@@ -198,9 +198,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 8 of 12 (Astra, about 120 min). The map and the page still redraw from whole lists after an edit, which shows as a hitch with a list open. They should redraw only what the edit changed. It can split in two if the page needs its own plan.
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
-- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6562 and T-6544} An unbuilt branch no longer splits built track
-  - Context: Landing 9 of 12 (Neon, about 120 min, after a 60 min read-only Opus plan). Branching off a running line cuts the built piece in two, so every line on it is worked out again: 427-449 ms on her North America save. The branch should be stored on the piece and the piece left whole.
-  - Goal: Branching off a running line is as fast as drawing in open ground
+- T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6562} Built track stores a planned branch without splitting
+  - Context: Plan: notes/T-6564-plan.md, landing 9a (Astra, about 150 min): planned cuts stored on the host, routed and constructed; nothing visible yet (9b T-6702, 9c T-6703 follow). Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Starts once she approves R9's new wording.
+  - Goal: A planned cut on built track routes trains the same as today's split, with no running line's path changed
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
 - T-6565 [P2] {L:edit-speed} {goal:P1} {after:T-6564} Crossovers, flyovers and merges leave built track whole
   - Context: Landing 10 of 12 (Neon, about 110 min). The crossover, flyover, tail-merge and unjoin tools still split a built piece the way a branch did before landing 9, so each is slow on a busy trunk.
@@ -224,6 +224,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Plan: notes/T-4442-plan-next.md (checked, Neon fixes folded in). Split from T-4442. On her Asia save each later click's own map patch takes 130-182 ms, because it hashes every noted line; it should walk the noted list and compare only the fields it sends. Astra about 30 min plus a bench pair.
   - Goal: The click's own map patch on later Asia clicks is smaller than master's in a same-session bench pair
   - Other: notes/T-4442.md
+- T-6702 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Track readers see a planned branch as a junction
+  - Context: Plan: notes/T-6564-plan.md, landing 9b (Astra, about 120 min). About 65 checks of a node's port count, and the app's snapping, would read a planned branch's node as a dead end; they move to one accessor counting the host as two, and end geometry, crossings, spreads, price and badge follow.
+  - Goal: Every reader treats a planned branch's node as the junction today's split makes, with tests unchanged
+- T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
+  - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
+  - Goal: Branching off a running line is as fast as drawing in open ground (319 ms against 211 on her North America save today)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
