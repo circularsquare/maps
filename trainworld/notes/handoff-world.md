@@ -20,8 +20,13 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   (Opus builder done, Neon review fixes in, Fate: left): Europe 0.68, Japan 0.40 (she: Japan none), US a level gap
   (game about a quarter of NextGen 2022's long trips). Her 12-16: the pull has no real evidence; **fit trip rates and the
   income power instead**. t5960p landed 02:08 (a2cf6b675; T-5960 left open on the level fit). T-5960 closed (retry limit; the
-  rest split): **T-6716, the level fit, running** since 02:20: Opus builder t5960l (run t5960l-20261216-022032, tree
-  t5960l, brief artifacts/trainworld/scratch/orchestrator/brief-t5960l.md), reports to me. Still to do:
+  rest split): **T-6716, the level fit: built** (Opus t5960l, report
+  03:20, notes/T-6716.md; released from the board). National totals give kR 0.86, kT 1.86; pairs say kT ~1.0 (shape);
+  eps stays 0.7; one border value can't hold trips abroad (US -29%, GB +34%). Her asks a-2026-12-16-9 (totals or pairs)
+  and -10 (accept spread or a home-only level). Neon review running (out notes/T-6716-review.md, diff
+  scratch/orchestrator/t5960l-diff.txt). Land after China's queue (pipeline landing refused while a job runs) with
+  `--left T-6716` for her calls and the 2.3 h pass; then rerun `longtrip_fit.py --check` once China's market files are
+  back. Australian PDFs deleted. Still to do:
   pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.
   Level plan committed (98aa5b3b9, notes/T-5960-level-plan.md, VERDICT simplest): kR (ground) and kT (far) per group
   on live shapes; plan check passed with 3 fixes (notes/T-5960-level-check.md). Her answers 12-16 (in the plan's last
