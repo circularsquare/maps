@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 03:58 (orchestrator, to t6685):** Neon review PASS (artifacts/trainworld/gemini/t6685-review.md): F2's runrows prediction in the plan was wrong, and nothing was weakened. Now finish landing 1: the rest of its L1 tests, the full default suite once (agent_cargo.py test), agent_cargo.py check, gates, and report. A failing test: fix your own scene code; ask before you change any expected result.
 
+**Call made mid-build, 12-16 04:13 (orchestrator, to t6685):** Diagnosis dg6685 (Neon, r-c22fcc64; notes/T-6685-diagnosis.md in your tree): all three failures are in the new scenes, not master. (1) t4035 x2: chain_with_tracks places stations w and e before triple() narrows the approaches, so set_parts_tracks splits outside them and leaves 2-track stubs under w and e. Lay the approaches at 1 track before placing the end stations (a per-piece track count in chain_with_tracks, for example [1, 3, 3, 1]) and drop that set_parts_tracks call. (2) t4034: four_tracks() runs with auto crossovers on, and laying lines with the via inserts three crossovers that split xm and my. The old scene had none, so lay this scene with auto crossovers off. Keep every expected result. Then run the three tests by name, the L1 filter, the full default suite once, agent_cargo.py check, gates, and report.
+
 Written 12-15 against master d7f65f4ae, read-only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Source: notes/test-survey-2026-12-15.md (rows cited as S1, S2 ...). Nothing here was run.
 
