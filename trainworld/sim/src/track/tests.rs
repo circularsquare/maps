@@ -89,10 +89,13 @@ pub fn single(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8)
 /// which no tool does (I3).
 pub fn edge_with(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> Result<u32, Vec<Issue>> {
     let id = w.net.alloc_edge();
-    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
-    // T-6583: The legacy merge fixture requires exactly its supplied eases.
-    w.apply(Op::Edge { id, data: Some(EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })?;
+    w.apply(lay_piece(&w.net, id, piece_data(a, b, pis, level, tracks, built)))?;
     Ok(id)
+}
+
+pub(super) fn piece_data(a: u32, b: u32, pis: &[(f64, f64)], level: i8, tracks: Tracks, built: bool) -> EdgeData {
+    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
+    EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }
 }
 
 fn station_data(n: u32, platform: u16) -> StationData {
@@ -100,10 +103,12 @@ fn station_data(n: u32, platform: u16) -> StationData {
 }
 
 pub fn single_platform_terminus(w: &mut TrackWorld, n: u32, platform: u16) {
-    let ends = w.net.node_ends(n);
-    let [end] = ends.as_slice() else { panic!("expected a single track end at {n}") };
-    let at = w.net.anchor_laid(end.edge, super::net::Where::End(end.w as u8), 1, false);
-    w.apply(Op::Station { node: n, data: Some(StationData { at, ..station_data(n, platform) }) }).unwrap();
+    use super::wasm::test_util::scenes::TEMPLATE_SINGLE;
+    let mut a = super::wasm::TrackApi::of_world(std::mem::replace(w, world()));
+    let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+    assert_eq!(a.add_station_as(1, n, x, y, platform, format!("S{n}"), TEMPLATE_SINGLE, 0, x, y), 0, "{}", a.issue_text());
+    assert_eq!(a.construct(&[], &[n]), 0, "{}", a.issue_text());
+    *w = a.into_world();
 }
 
 pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {

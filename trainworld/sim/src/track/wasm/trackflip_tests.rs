@@ -172,25 +172,14 @@ struct Scene {
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W and E, and single track X - Y bowed 400 m
-/// north, pinned both ways (so no join decides its way): X and Y are junctions, M a plain joint.
+/// to one side, pinned both ways (so no join decides its way): X and Y are junctions, M a plain joint.
 fn scene(right_hand: bool) -> Scene {
     let mut a = api(right_hand);
     a.set_auto_crossovers(false);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for k in 1..4 {
-        let from = node_near(&a, 2000.0 * k as f64, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    }
-    let [w, x, m, y, e] = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
     let bow_y = if right_hand { 400.0 } else { -400.0 };
-    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[4000.0, bow_y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    for n in [w, e] {
-        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let scenes::Chain { mut a, nodes: [w, x, _, y, e], xm, my } = scenes::chain(a, Some(bow_y));
     let bypass = piece(&a, x, y, 1);
     assert_eq!(a.set_edge_oneway(bypass, 3), 0, "{}", a.issues());
-    let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
     Scene { a, w, e, xm, my, bypass }
 }
 

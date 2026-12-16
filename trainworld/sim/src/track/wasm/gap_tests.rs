@@ -1,8 +1,7 @@
 //! T-6515: `route_faults` marks missing track for broken lines and refused stops.
 use super::conns_tests::convert;
-use super::trackpaths_tests::{at_node, chain, ends, free, lay, node_near, piece};
+use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near, scenes::piece_between as piece};
 use super::*;
-use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::params::TrackKind;
 use crate::track::runs::{Pin, RunStop, EXACT_ONLY};
 use crate::track::wasm::test_util::{api_bare as api, scenes};
@@ -169,10 +168,7 @@ fn two_holes_marks_first_then_second() {
 /// marked at the joint, though the two pieces meet there.
 #[test]
 fn by_track_converted_joint_marks_the_joint() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
+    let scenes::Chain { mut a, nodes: [_, _, m, _, _], xm, my } = scenes::chain(api_rich(), None);
     assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let s1 = {
         assert_eq!(a.add_station_as(3, xm, 3000.0, 0.0, 200, "A".into(), scenes::TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", a.issues());

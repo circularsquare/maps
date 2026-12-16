@@ -440,35 +440,14 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
     }
 }
 
-pub(super) struct Scene {
-    pub(super) a: TrackApi,
-    pub(super) nodes: [u32; 5],
-    pub(super) xm: u32,
-    pub(super) my: u32,
-}
+pub(super) use super::addtrack_tests::Scene;
 
-/// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, single track X - Y bowed 400 m
-/// north, and X - M - Y given two tracks on its left (north): from the north the new pair then the old, W E W E.
 pub(super) fn scene(right_hand: bool) -> Scene {
-    let mut a = api(right_hand);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for k in 1..4 {
-        let from = node_near(&a, 2000.0 * k as f64, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    }
-    let nodes = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
-    let [w, x, m, y, e] = nodes;
-    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[4000.0, 400.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    for n in [w, m, e] {
-        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
-    }
-    let xm = piece(&a, x, m);
+    let mut s = super::addtrack_tests::scene(right_hand);
     for _ in 0..2 {
-        assert_eq!(a.add_track(&[xm], 1), 0, "{}", a.issue_kinds());
+        assert_eq!(s.a.add_track(&[s.xm], 1), 0, "{}", s.a.issue_kinds());
     }
-    let my = piece(&a, m, y);
-    Scene { a, nodes, xm, my }
+    s
 }
 
 /// The key of the new track (key 2 or 3) of piece `p` running `way`.

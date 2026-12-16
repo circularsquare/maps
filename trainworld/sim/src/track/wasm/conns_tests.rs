@@ -3,7 +3,8 @@
 //! becomes ids and a pair on load.
 
 use crate::track::wasm::test_util::lay_piece;
-use super::trackpaths_tests::{api, at_node, chain, ends, free, lay, node_near, piece};
+use super::trackpaths_tests::{add_outer_tracks, api, at_node, ends, free, lay, lay_auto, node_near};
+use crate::track::wasm::test_util::scenes::{chain, chain_with_tracks, piece_between as piece, Chain};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::test_util::{api_rich, api_rich_side};
@@ -44,16 +45,18 @@ fn id_of(a: &TrackApi, p: u32, slot: usize, n: u32) -> u32 {
 fn t4826_converting_a_node_keeps_its_moves() {
     let (ab, ba) = (WAY_AB, WAY_BA);
     for (case, xm_ways, my_ways, loose) in [
-        ("double meets 4, outer loose", vec![ba, ab], vec![ba, ab, ab, ba], vec![0usize, 3]),
-        ("swapped doubles", vec![ba, ab], vec![ab, ba], vec![]),
-        ("4 meets 4", vec![ba, ab, ab, ba], vec![ba, ab, ab, ba], vec![]),
-        ("one way single meets double", vec![ab], vec![ba, ab], vec![]),
-        ("single meets 4", vec![ba, ab], vec![ab], vec![]),
+        ("double meets 4, outer loose", vec![ba, ab], vec![ba, ab, ab, ba], true),
+        ("swapped doubles", vec![ba, ab], vec![ab, ba], false),
+        ("4 meets 4", vec![ba, ab, ab, ba], vec![ba, ab, ab, ba], false),
+        ("one way single meets double", vec![ab], vec![ba, ab], false),
+        ("single meets 4", vec![ba, ab], vec![ab], false),
     ] {
-        let (mut a, [_, x, m, y, _]) = chain();
-        let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-        lay(&mut a, xm, &xm_ways, &[]);
-        lay(&mut a, my, &my_ways, &loose);
+        let widths = [2, xm_ways.len() as u8, if loose { 2 } else { my_ways.len() as u8 }, 2];
+        let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain_with_tracks(api(), widths, None);
+        if loose {
+            add_outer_tracks(&mut a, my);
+        }
+        lay(&mut a, &[(xm, &xm_ways), (my, &my_ways)]);
         // Simulate an unconverted old joint to test `convert_node` itself.
         for r in a.w.net.edge_recs[xm as usize].recs_mut() { r.end[1] = 0; }
         for r in a.w.net.edge_recs[my as usize].recs_mut() { r.end[0] = 0; }
@@ -82,10 +85,7 @@ fn t4826_converting_a_node_keeps_its_moves() {
 /// a save.
 #[test]
 fn t4826_a_pair_decides_the_move() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
     assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let all = moves(&a, m);
     assert_eq!(all, vec![((xm, 1), (my, 1)), ((my, 0), (xm, 0))], "slot to slot, each way");
@@ -108,10 +108,8 @@ fn t4826_a_pair_decides_the_move() {
 /// connections as `Auto` made them.
 #[test]
 fn t4826_a_level_7_link_folds_into_a_pair() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_AB, WAY_AB], &[]);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
+    lay(&mut a, &[(xm, &[WAY_BA, WAY_AB]), (my, &[WAY_AB, WAY_AB])]);
     let net = &mut a.w.net;
     for r in net.edge_recs[xm as usize].recs_mut() { r.end[1] = 0; }
     for r in net.edge_recs[my as usize].recs_mut() { r.end[0] = 0; }
@@ -131,10 +129,7 @@ fn t4826_a_level_7_link_folds_into_a_pair() {
 /// do), so the node's moves are the same before and after.
 #[test]
 fn t4826_construct_keeps_the_ends() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
     assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let (before, pairs) = (moves(&a, m), a.w.net.conns_at(m).to_vec());
     assert!(!pairs.is_empty() && !a.w.net.edge_data(xm).unwrap().built);
@@ -149,10 +144,8 @@ fn t4826_construct_keeps_the_ends() {
 /// a decode leaves to the world, so the fold waits for one.
 #[test]
 fn t4826_a_level_7_save_with_links_loads_as_pairs() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_AB, WAY_AB], &[]);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
+    lay(&mut a, &[(xm, &[WAY_BA, WAY_AB]), (my, &[WAY_AB, WAY_AB])]);
     a.w.net.edge_recs[xm as usize].recs_mut()[1].join[1] = Join::Link;
     a.w.net.edge_recs[my as usize].recs_mut()[0].join[0] = Join::Link;
     a.w.reload();
@@ -173,10 +166,7 @@ fn t4826_a_level_7_save_with_links_loads_as_pairs() {
 /// A network not derived (what a decode and a frame conversion hold) writes its pairs as it was given them.
 #[test]
 fn t4826_pairs_survive_a_frame_conversion() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
-    lay(&mut a, xm, &[WAY_BA, WAY_AB], &[]);
-    lay(&mut a, my, &[WAY_BA, WAY_AB], &[]);
+    let Chain { mut a, nodes: [_, _, m, _, _], .. } = chain(api(), None);
     assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let bytes = a.save();
     let pairs = a.w.net.conns_at(m).to_vec();
@@ -192,8 +182,7 @@ fn t4826_pairs_survive_a_frame_conversion() {
 /// pairing two east ends does not make one the other's linked end.
 #[test]
 fn t4826_linked_ends_are_across_the_node() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
     assert_eq!(a.add_route(&ends(at_node(&a, m), free(6000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
     let br = a.route_pieces[0];
     assert!(!convert(&mut a, m), "drawing the branch converted M (T-4913)");
@@ -1295,7 +1284,7 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
         let y = node_near(&a, 4000.0, 0.0);
         assert_eq!(a.add_route(&ends(at_node(&a, y), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let (wx, xy, ye) = (piece(&a, node_near(&a, 0.0, 0.0), x), piece(&a, x, y), piece(&a, y, node_near(&a, 6000.0, 0.0)));
-        lay(&mut a, xy, &[3, 3, 3], &[]);
+        lay_auto(&mut a, xy, &[3, 3, 3], &[]);
         for s in 0..3 {
             let at_x = a.w.net.joined_ends(xy, 0, s);
             let at_y = a.w.net.joined_ends(xy, 1, s);

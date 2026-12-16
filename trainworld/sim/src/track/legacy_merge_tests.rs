@@ -1,7 +1,7 @@
 //! T-3961 (track rework stage 4b): old station nodes joined into anchors on load. A station at a node joining two
 //! pieces, merged, gives the stops, paths in parts, run figures and capacity of the same station made as an anchor.
 
-use crate::track::wasm::test_util::lay_piece;
+use crate::track::wasm::test_util::{from_old_save, lay_piece};
 use super::super::super::legacy::{line_pins, station_merge_within, Unmerged, MERGE_TOL_M};
 use crate::track::lv::Lv;
 use super::super::super::net::{path_edge, PlatformAt, RoutedBack, Where};
@@ -305,7 +305,10 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
                     })
                 }).collect();
                 tracks.set_eases(eases.clone());
-                let q = crate::track::tests::edge_with(w, from, to, &[], 0, tracks, true).unwrap();
+                // Laying fresh ends would replace the saved profiles this merge must preserve.
+                let q = w.net.alloc_edge();
+                let data = crate::track::tests::piece_data(from, to, &[], 0, tracks, true);
+                w.apply(from_old_save(q, data)).unwrap();
                 assert_eq!(w.net.edge_recs[q as usize].eases(), &eases[..], "{what}: stored as given");
                 q
             };

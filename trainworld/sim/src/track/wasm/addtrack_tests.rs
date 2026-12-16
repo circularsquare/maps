@@ -60,32 +60,14 @@ fn chain(a: &TrackApi, m: u32, n: u32, tracks: u8) -> Vec<crate::track::net::Pat
     out
 }
 
-struct Scene {
-    a: TrackApi,
-    nodes: [u32; 5],
-    /// the double X - M - Y, two pieces with a station at M, between the junctions X and Y
-    xm: u32,
-    my: u32,
-}
+pub(super) use crate::track::wasm::test_util::scenes::Chain as Scene;
 
-/// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, and single track X - Y bowed 400 m
-/// north, so X and Y are junctions and X - M - Y is one segment.
-fn scene(right_hand: bool) -> Scene {
-    let mut a = api(right_hand);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for k in 1..4 {
-        let from = node_near(&a, 2000.0 * k as f64, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    }
-    let nodes = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
-    let [w, x, m, y, e] = nodes;
-    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[4000.0, 400.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    for n in [w, m, e] {
-        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
-    }
-    let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
-    Scene { a, nodes, xm, my }
+pub(super) fn scene(right_hand: bool) -> Scene {
+    let mut s = crate::track::wasm::test_util::scenes::chain(api(right_hand), Some(400.0));
+    let m = s.nodes[2];
+    let (x, y) = (s.a.w.net.node_x[m as usize], s.a.w.net.node_y[m as usize]);
+    assert_eq!(s.a.add_station(1, m, x, y, 200, "S".into()), 0, "{}", s.a.issues());
+    s
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {

@@ -10,10 +10,8 @@ use crate::track::net::PlatformAt;
 use crate::track::tracks::Tracks;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
 
-fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
-    let net = &a.w.net;
-    (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
-}
+use crate::track::wasm::test_util::scenes::{chain, piece_between as piece, Chain};
+use super::trackpaths_tests::{add_outer_tracks, lay};
 
 /// Every live piece's ways as trains run them.
 fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
@@ -36,32 +34,12 @@ fn same_after_load(a: &TrackApi, rh: bool, what: &str) {
 /// again as one piece of 4 tracks the player gave no way, its outer two loose at both ends: the doubles carry on into
 /// its middle two.
 fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
-    let mut a = api(rh);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for k in 1..4 {
-        let from = node_near(&a, 2000.0 * k as f64, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    }
-    let ns = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
-    for n in [ns[0], ns[4]] {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let Chain { mut a, nodes: ns, xm: q, my } = chain(api(rh), None);
+    add_outer_tracks(&mut a, q);
     // Reverse the feeding doubles so their ways differ from the 4-track default (A A B B -> voted A B A B).
     let (w0, w1) = if rh { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-    for (u, v) in [(ns[0], ns[1]), (ns[2], ns[3]), (ns[3], ns[4])] {
-        let d_e = piece(&a, u, v);
-        assert_eq!(a.set_tracks_way(&[d_e, d_e], &[0, 1], &[w0, w1]), 0, "{}", a.issues());
-    }
-    let q = piece(&a, ns[1], ns[2]);
-    let mut d = a.w.net.edge_data(q).unwrap();
-    let mut t = Tracks::new(4);
-    for s in [0, 3] {
-        t.recs_mut()[s].join = [Join::Loose; 2];
-    }
-    d.tracks = t;
-    // T-6583: The quad fixture replaces retained records.
-    assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
+    let wx = piece(&a, ns[0], ns[1]);
+    lay(&mut a, &[(wx, &[w0, w1]), (my, &[w0, w1]), (q, &[0; 4])]);
     (a, ns, q)
 }
 

@@ -41,6 +41,11 @@ its own setup.
 
 A crossover on a straight double is drawn as the player draws it, `draw_xo` (`tests/util.rs`).
 
+For a four-track piece with the two outer tracks loose, see `bundle_ways_tests::quad`. A temporary change of
+track type limits Add a track to one piece of the chain. Add one track on each side, then restore the type.
+When setting different directions across a plain joint, pick both pieces in one `set_tracks_way` edit so
+neither pick spreads over the other.
+
 Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
 handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
 
@@ -87,6 +92,5 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 ## Not here yet
 
-A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes), and
-per-track directions and loose ends laid by the player's path. Most existing tests still build their own setups; what
-has moved and what is left, by file: notes/T-5599.md.
+A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes).
+Most existing tests still build their own setups. See notes/T-5599.md for the list by file.

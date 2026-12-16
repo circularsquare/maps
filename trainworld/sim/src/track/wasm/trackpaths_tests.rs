@@ -6,33 +6,34 @@ use super::*;
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::tracks::TrackRec;
 pub(super) use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::scenes::{chain, Chain};
 
-/// The piece of `tracks` tracks from node `m` east to node `n` (drawn west to east, so its end a is at `m`).
-pub(super) fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
-    let net = &a.w.net;
-    (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
+// A change of kind bounds Add a track at the two plain joints without changing the approaches.
+pub(super) fn add_outer_tracks(a: &mut TrackApi, e: u32) {
+    assert_eq!(a.set_edges_kind(&[e], 2), 0, "{}", a.issues());
+    for side in [1, -1] {
+        assert_eq!(a.add_track(&[e], side), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_edges_kind(&[e], 1), 0, "{}", a.issues());
 }
 
-/// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each and drawn one by one, so every node between is a plain
-/// joint, with end stations at W and E. Returns the api and the five nodes.
-pub(super) fn chain() -> (TrackApi, [u32; 5]) {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for k in 1..4 {
-        let from = node_near(&a, 2000.0 * k as f64, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
+// Give both pieces their own picks in one edit so neither direction spreads over the other.
+pub(super) fn lay(a: &mut TrackApi, pieces: &[(u32, &[u8])]) {
+    let mut edges = vec![];
+    let mut slots = vec![];
+    let mut ways = vec![];
+    for &(e, dirs) in pieces {
+        for (slot, &way) in dirs.iter().enumerate() {
+            edges.push(e);
+            slots.push(slot as u8);
+            ways.push(way);
+        }
     }
-    let ns = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
-    for n in [ns[0], ns[4]] {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
-    (a, ns)
+    assert_eq!(a.set_tracks_way(&edges, &slots, &ways), 0, "{}", a.issues());
 }
 
-/// Piece `e` laid again with tracks running `ways` (`WAY_*`, slots from the left looking a to b), the slots in
-/// `loose` connecting to nothing at either end.
-pub(super) fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
+// The ABBA interior loose track and the unconverted 2-3-2 fan need Auto joins before stored pairs.
+pub(super) fn lay_auto(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
     let mut d = a.w.net.edge_data(e).unwrap();
     let recs = ways
         .iter()
@@ -54,12 +55,11 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 /// slot on as the same slot (no crossover appears there). Saved and loaded, the same.
 #[test]
 fn t4033_a_line_on_slot_2_of_abba_out_and_its_partner_back() {
-    let (mut a, [w, x, m, y, e]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
+    let Chain { mut a, nodes: [w, _, m, _, e], xm, my } = chain(api(), None);
     let (ab, ba) = (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA);
+    // Add a track cannot leave only interior key 1 loose at both ends of each piece.
     for p in [xm, my] {
-        // slot 1, the other westbound track, connects to nothing, so the line runs on slot 2
-        lay(&mut a, p, &[ab, ba, ba, ab], &[1]);
+        lay_auto(&mut a, p, &[ab, ba, ba, ab], &[1]);
     }
     let recs = a.w.net.edge_recs[xm as usize].recs().to_vec();
     assert_eq!(recs.iter().map(|r| r.partner).collect::<Vec<_>>(), [Some(1), Some(0), Some(3), Some(2)], "A B B A pairs 0-1 and 2-3");
@@ -105,7 +105,7 @@ fn t4033_one_track_of_a_double_flipped_carries_a_line() {
     }
     let xy = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_tracks[p as usize] == 2 && a.w.net.edge_a[p as usize] == x && a.w.net.edge_b[p as usize] == y).unwrap();
     let ab = crate::track::compile::WAY_AB;
-    lay(&mut a, xy, &[ab, ab], &[]);
+    lay(&mut a, &[(xy, &[ab, ab])]);
     assert!(a.w.net.edge_recs[xy as usize].recs().iter().all(|r| r.partner.is_none()), "A A: no pairs");
     assert!(a.w.net.piece_tracks(xy).all(|t| a.w.net.track(t).way == ab), "both tracks run east");
     let l = line(&mut a, &[w, e]);
@@ -124,13 +124,9 @@ fn t4033_one_track_of_a_double_flipped_carries_a_line() {
 /// A double laid again as single track keeps its line (the entries take the track that runs their way, `rekey_ops`).
 #[test]
 fn t4033_relaid_tracks_keep_their_lines() {
-    let (mut a, [w, x, m, _, e]) = chain();
-    let xm = piece(&a, x, m);
+    let Chain { mut a, nodes: [w, _, _, _, e], xm, .. } = chain(api(), None);
     let l = line(&mut a, &[w, e]);
-    let mut d = a.w.net.edge_data(xm).unwrap();
-    d.tracks = Tracks::new(1);
-    // T-6583: The relay fixture replaces the tracks with a single.
-    a.unchecked(|a| assert_eq!(a.run(Op::Edge { id: xm, data: Some(d) }), 0, "{}", a.issues()));
+    assert_eq!(a.set_parts_tracks(&[xm], &[], 1), 0, "{}", a.issues());
     assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
     assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.entry_track(p).is_some()), "every entry names a valid track");
     assert!(a.w.net.line_path(l).iter().filter(|&&p| path_edge(p) == xm).all(|&p| a.w.net.track_of(p).is_some()), "relaid xm runs its way");
@@ -144,8 +140,7 @@ fn t4033_relaid_tracks_keep_their_lines() {
 /// meeting 4 tracks whose outer two are loose carries each track on onto the one in line with it only.
 #[test]
 fn t4757_a_plain_joint_carries_each_track_on_onto_its_own() {
-    let (mut a, [_, x, m, y, _]) = chain();
-    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
     let (ab, ba) = (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA);
     let slot_of = |a: &TrackApi, t: crate::track::compile::TrackId| {
         let tr = a.w.net.track(t);
@@ -157,9 +152,9 @@ fn t4757_a_plain_joint_carries_each_track_on_onto_its_own() {
         v.sort();
         v
     };
-    lay(&mut a, xm, &[ba, ab], &[]);
-    lay(&mut a, my, &[ab, ba], &[]);
+    lay(&mut a, &[(xm, &[ba, ab]), (my, &[ab, ba])]);
     assert_eq!(moves(&a), vec![], "swapped ways: no track change across M");
-    lay(&mut a, my, &[ba, ab, ab, ba], &[0, 3]);
+    add_outer_tracks(&mut a, my);
+    lay(&mut a, &[(my, &[ba, ab, ab, ba])]);
     assert_eq!(moves(&a), vec![((xm, 1), (my, 2))], "eastbound slot 1 onto slot 2 beside it, not across to slot 1");
 }
