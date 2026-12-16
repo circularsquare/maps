@@ -123,9 +123,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
 - T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
-  - Context: Measured 12-14: splitting each market across workers costs nothing (73-85 s either way). What v0.4.7.2 lacked in the bench was the 9 markets, so it is no fair base; late November's master is (about 70 s). Left: the same figure after T-6269's map cuts.
+  - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
-- T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load (taking, 2026-12-16, agent b6269r)
+- T-6269 [P2] {L:loading} {goal:P2} Find where NYC's line slots spend 2.3 s at load
   - Context: Browser bench 12-16 (notes/T-6269-bench-2026-12-16.md, 2 runs, 4 cores): NYC first map 10.5 s on v0.4.7.2, 17.4 s on master after T-6738 (66% slower; v0.4.7.2 lacks the 9 markets, so partly unfair). T-6738 itself took Tokyo's first map 17.2 to 15.1 s, NYC unchanged. Next cut: NYC's corridors pass, Tokyo's run_bends (0.5 s).
   - Goal: NYC's map loads as fast as on v0.4.7.2
 - T-6595 [P2] {L:loading} {goal:P2,P3} Workers stay at full count after a big load
@@ -139,6 +139,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
   - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
   - Other: notes/city-load-scale-2026-12-14.md
+- T-6751 [P2] {L:loading} {goal:P2} Corridors pass works each fact out once at load (taking, 2026-12-16, agent t6751)
+  - Context: L5 of T-6269's load work, filed as its own landing (T-6269 has landed in four pieces). The corridors pass works out each pair's carry-on, settle marks and sums once instead of per sample. About 0.2-0.35 s off NYC's first map; Astra, 50-70 min. Plan: notes/T-6269-plan.md Plan: notes/T-6269-check.md
+  - Goal: NYC's first map loads about 0.2-0.35 s sooner, with nothing drawn differently
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -206,8 +209,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
-- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click (taking, 2026-12-16, agent b6750)
-  - Context: Plan: notes/T-6750-plan.md (Astra, about 80 min). A stage of T-4442: each line's drawn rows are built twice per read after a click. Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows.
+- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click
+  - Context: Left: a quiet-machine Asia clickrun pair, master after this landing vs master before (edit_bench has sLineRails only from this landing), to confirm later clicks wait less; 12-16's pair ran on a busy machine (tree 403-628 ms, master 5.8 s behind page long tasks).
   - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -763,9 +766,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
-- T-6748 [P2] {L:track-simplify} Settling never hands a line zero rate
-  - Context: From T-6723. Capacity::fill counts a line as fixed at its full rate on one crossing before cutting it elsewhere, so crossing resources hand an unheld line zero and settling loops (World Sandbox day 73 load: 465 -> 653 rounds in T-6723's first try; master has the fault too). Neon, sim/.
-  - Goal: Settling never hands a line zero because another line was counted twice; fewer settle rounds at load.
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -836,13 +836,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back (taking, 2026-12-16, agent d6705b)
+- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
 - T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track (taking, 2026-12-16, agent t6718)
   - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
   - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
-- T-6729 [P2] {L:track-rework} Stations across a change in track count
+- T-6729 [P2] {L:track-rework} Stations across a change in track count (taking, 2026-12-16, agent t6729)
   - Context: Plan: notes/T-6661-plan.md, landing L3, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
   - Goal: A station whose platform crosses a change in the number of tracks is built, each track followed on its own
 - T-6737 [P2] {L:track-rework} Station platforms drawn clear of tracks narrowing beside them
@@ -1193,7 +1193,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-16: one page with every in-game city on a map, model dials with near-live results, a city's pairs and trips by distance, all our real data marked by kind and as floor or estimate, and disagreements highlighted by severity. Details in notes/T-6741.md.
   - Goal: She can see the model and the real data side by side and spot where they disagree
   - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
-- T-6742 [P3] {L:world-rebuild} Long trips split by purpose
+- T-6742 [P3] {L:world-rebuild} Long trips split by purpose (taking, 2026-12-16, agent t6742)
   - Context: Her 12-16: replace ground and far trips with purposes, like short trips: business, tourism, shopping, visiting home. Visiting home could keep the same trips per person and reach farther as a country's people spread out; shopping should depend on what is nearby. Would also answer T-6740 (Yakutsk). Her words in notes/T-6742.md.
   - Goal: Long trips follow why people travel, each purpose fitted to surveys
   - Other: notes/T-6742.md
