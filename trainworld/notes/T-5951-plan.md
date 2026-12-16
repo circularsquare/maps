@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-16 02:38 (orchestrator, to t5951):** Diagnosis dg5951b (Neon, r-84407e7c; notes/T-5951-diagnosis.md in your tree) sorted the 87 held-save differences. One is a fault: shunt.rs shunt_onward filters edge_tracks >= 2, which shunt_walk now uses through shunt_next, so a shunt can't continue along multi-piece single track (polska-day-15922 L54, +3.9 km at n2342). Remove that filter from shunt_onward; keep edge_tracks >= 2 only in far_turn_run and in stubturn.rs's push_shunt_legs. Add one regression test copying that shape: a shunt continuing along two single-track pieces. The other 86 are kept (K2 load-order cascades, K3 far crossover reuse within XO_TIE_S, K4-K6 shorter or equal turns): the orchestrator pins them at landing. Then the full suite once (agent_cargo.py test --full), agent_cargo.py check, wasm, held-saves.mjs --new <your tree WASM>, gates, and report the held-save counts by save, confirming L54 clears. A failing test: fix your own code; ask before you change any expected result.
 
+**Call made mid-build, 12-16 03:27 (orchestrator, to t5951):** Nothing to build. Your last report's Fate: left named only the held-save pins, and those are the orchestrator's landing step, not work left on the task. Make no changes and run nothing: end with a two-line report whose last line before END OF REPORT is 'Fate: done'.
+
 Written 12-15 against T-6671 as it will land (tree t6671, read with `git -C .tw-trees/t6671 diff master`, its debug
 prints ignored), not master. Read, not run. Paths are under `trainworld/sim/src/track/` unless they start with `docs/`.
 Launch only after T-6671 lands ({after:T-6671}). Her words (12-09): "a junction past the crossover shouldn't stop a
