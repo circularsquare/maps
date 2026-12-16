@@ -858,7 +858,7 @@ function sameLayout(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 }
 
 /** T-4153 stage 10: the train samples' tables of the last finished build (`NetworkBuffers.sampleStroke` and the rest, posted
- * by reference: workers/clockPost.ts `BY_REFERENCE`), a copy of the line table they are laid out by, and per slot what its
+ * by reference: workers/clockPost.ts `BY_REFERENCE`), the immutable line table they are laid out by, and per slot what its
  * range was written from (its samples, its line's first stroke and stretches) */
 export interface SampleTables { table: Float32Array; stroke: Int32Array; lane: Float32Array; band: Float32Array; curve: Float32Array; stretch: Float32Array; base: Int32Array; slots: Map<number, { first: number; count: number; base: number; sm: LineSamples; stretchOf: ArrayLike<number>; stale?: boolean }> }
 
@@ -867,6 +867,7 @@ export interface LinesCacheView {
   samples: Map<number, LineSamples>;
   lineRows: Map<number, ClockState["lines"][number]>;
   bandIn: Map<number, BandLine>;
+  plans: Map<number, SlotStroke[]>;
   counts: LineCounts | null;
   tables: SampleTables | null;
   edgeLines: Map<number, Set<number>>;
@@ -894,6 +895,8 @@ export interface LinesBuildResult {
   touched: Set<number>;
   lineRows: Map<number, ClockState["lines"][number]>;
   bandInSeen: Map<number, BandLine>;
+  plansSeen: Map<number, SlotStroke[]>;
+  sampleSide?: Float32Array;
   countsWas: Map<number, number> | undefined;
   counted: LineCounts & { edges: Set<number> | null; stops: Set<number> | null };
   laid: boolean;
@@ -1001,10 +1004,11 @@ export function buildLines(
   };
   // T-5854: each rail line's drawn rows, by the entries of its spines and where its return run lies on the return spine
   const railsOf = (l: LineRow) => drawnRailsOf(r, l);
+  const lineKept = (l: LineRow) => diff && cache.lineRows.get(l.id) === l && !touched.has(l.id) && cache.lines.get(l.id)?.rails === railsOf(l)?.key;
   const backAt = new Map<number, number>();
   for (const l of allLines) {
     const lr = l.ok ? railsOf(l) : undefined;
-    if (lr) backAt.set(l.id, backOffset(lr, backPathOf(l.runRows)));
+    if (lr) backAt.set(l.id, lineKept(l) ? cache.lines.get(l.id)!.backAt : backOffset(lr, backPathOf(l.runRows)));
   }
   /** the key of the track the first row of entry `a` of spine `v` is on, -1 none */
   const keyAt = (lr: LineRails, v: number[][], a: number) => lr.rows[v[a]?.[0] ?? -1]?.key ?? -1;
@@ -1017,7 +1021,7 @@ export function buildLines(
   const bandInSeen = new Map<number, BandLine>();
   const bandIn = allLines.map((l) => {
     if (!l.ok || l.bus) return l;
-    const kept = diff && cache.lineRows.get(l.id) === l && !touched.has(l.id) ? cache.bandIn.get(l.id) : undefined;
+    const kept = lineKept(l) ? cache.bandIn.get(l.id) : undefined;
     if (kept) { bandInSeen.set(l.id, kept); return kept; }
     const lr = railsOf(l), back = backPathOf(l.runRows), sp = lr && spineEntries(lr), o = backAt.get(l.id) ?? -1;
     const twoWay = !l.oneWay;
@@ -1091,8 +1095,7 @@ export function buildLines(
   /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
    * rows; `pieceStrokes`: its plan's entries), each its piece, window, way, stretch and key, NO_STROKE where it draws none. A
    * row's stretch is counted from the first stop its trains serve (-1 where none runs it): spine and terminal rows count
-   * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's.
-   * Read every build, a few numbers a row (`ribbonSlots` compares them with its kept ones by value). */
+   * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's. */
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
     const lastStretch = Math.max(0, l.stops.length - 2);
     // (`SlotStroke.key`: stretch s by its first stop's node and how many times that node came earlier in the stops, so a
@@ -1119,7 +1122,8 @@ export function buildLines(
   };
   // T-6077: every line's strokes in the ribbons they are drawn in
   const plans = new Map<number, SlotStroke[]>();
-  for (const l of allLines) if (l.ok) plans.set(l.id, planOf(l, railsOf(l)));
+  for (const l of allLines) if (l.ok) plans.set(l.id, (lineKept(l) ? cache.plans.get(l.id) : undefined) ?? planOf(l, railsOf(l)));
+  lap("lines.plans");
   const slotsOut = ribbonSlots(plans, bands.ribbon,edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
   lap("lines.slots");
   /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
@@ -1208,6 +1212,7 @@ export function buildLines(
     const none = l.path.map(() => null);
     return { strokes: lines.keepLine(), rowSegs: new Int32Array(), firstStroke, keys: l.path.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
   };
+  let sampleSide = r.sampleSide;
   for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;
     const drawId = l.id;
@@ -1219,7 +1224,7 @@ export function buildLines(
     const lr = railsOf(l), o = backAt.get(l.id) ?? -1;
     const sameRow = cache.lineRows.get(l.id) === l;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, in the same slots, is as it was)
-    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || !sameNumbers(c.path, l.path) || !sameNumbers(c.stops, l.stops))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
+    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || !sameNumbers(c.path, l.path) || !sameNumbers(c.stops, l.stops))) || (!loopSame && !lineKept(l) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
       netWork.lines++;
       const plan = plans.get(l.id)!, made = lr ? rowStrokes(l, lr, o, plan, slots) : pieceStrokes(l, plan, slots);
       c = { ...made, path: l.path.slice(), rails: lr?.key, stops: l.stops.slice(), backAt: o, running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
@@ -1281,10 +1286,11 @@ export function buildLines(
         putRange(sampleBand, first * 2, count * 2, sm!.band.length ? sm!.band : null, 0, laid);
       }
       // Only the map splits single track at a station. Its simulation side is zero.
-      if (splitEdge.size && r.sampleSide) for (let j = 0; j < path.length; j++) {
+      if (splitEdge.size && sampleSide) for (let j = 0; j < path.length; j++) {
         if (!splitEdge.has(path[j] >> 1)) continue;
+        if (sampleSide === r.sampleSide) sampleSide = sampleSide.slice();
         const left = s.rightHand === false ? LANE_HALF_M : -LANE_HALF_M;
-        for (let k = sm!.ks[j]; k < sm!.ks[j + 1]; k++) r.sampleSide[first + k] = left * sm!.lane[k];
+        for (let k = sm!.ks[j]; k < sm!.ks[j + 1]; k++) sampleSide[first + k] = left * sm!.lane[k];
       }
       if (!(at && w!.sm === sm && w!.stretchOf === stretchOf)) {
         touch();
@@ -1315,7 +1321,7 @@ export function buildLines(
     allLines, maxLine, lineColours, lineCars, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows, bandInSeen,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleCurve, sampleStretch, sampleStrokeBase,
-    slotsSeen, changed, corridor: slotsOut.table,
+    slotsSeen, changed, plansSeen: plans, sampleSide, corridor: slotsOut.table,
   };
 }
 

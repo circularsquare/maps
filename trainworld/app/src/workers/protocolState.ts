@@ -507,7 +507,7 @@ export interface ClockRender {
   lineRails?: ReadonlyMap<number, LineRails>;
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, local units), per line id (first sample, count,
-   * length m, step m) */
+   * length m, step m). Posted states leave samples and lineTable empty because the network carries them. */
   phases: Float32Array;
   meta: Float32Array;
   samples: Float32Array;

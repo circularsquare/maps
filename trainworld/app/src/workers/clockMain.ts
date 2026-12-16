@@ -156,6 +156,7 @@ export function forget(all = false) {
     lineDrawn.clear();
     edgeMerc.clear();
     lineMerc.clear();
+    runTables = undefined;
     lineBends.clear();
     backDrawn.clear();
     pathsMoved.clear();
@@ -182,6 +183,7 @@ export function forget(all = false) {
     for (const l of lineMerc.keys()) keepRun0(l);
     for (const l of backDrawn.keys()) keepBack(l);
     lineDrawn.clear(); lineMerc.clear(); lineBends.clear(); backDrawn.clear(); drift.clear();
+    runTables = undefined;
   } else {
     // T-4281: a run that moved only in a stretch (`take_moved_spans`) is sampled again there alone; T-4149: a way back
     // too (`note_moved` looks at both runs: their entries and the touched edges under each)
@@ -559,6 +561,58 @@ function viewRect(): [number, number, number, number] | undefined {
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
 
+type Run = [Float32Array, Float64Array];
+type RunBends = [number, Float32Array];
+function layRuns(runs: Run[], runBends: RunBends[], lineTable: Float32Array, nSamples: number) {
+  const samples = new Float32Array(nSamples * 2), sampleSide = new Float32Array(nSamples);
+  let sampleIndex = 0;
+  for (const [d, m] of runs) {
+    samples.set(d, sampleIndex * 2);
+    for (let k = 2; k < m.length; k += 3) sampleSide[sampleIndex++] = m[k];
+  }
+  return { samples, sampleSide, lineTable, ...bendTables(nSamples, runBends) };
+}
+let runTables: { runs: Run[]; runBends: RunBends[]; tables: ReturnType<typeof layRuns> } | undefined;
+
+function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: Float32Array) {
+  const nLines = meta.length / META_PER_LINE;
+  const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
+  const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
+  const runs: Run[] = [], runBends: RunBends[] = [];
+  let nSamples = 0;
+  for (const l of lines) {
+    if (!l.ok) continue;
+    const d = drawnLine(a, l.id);
+    runs.push([d, lineMerc.get(l.id)!]);
+    runBends.push([nSamples, lineBends.get(l.id) ?? NO_PHASES]);
+    lineTable.set([nSamples, d.length / 2, l.lengthM, SAMPLE_STEP], l.id * 4);
+    nSamples += d.length / 2;
+  }
+  for (const l of backs) {
+    const d = drawnBack(a, l.id, l.runRows!.back);
+    if (d.length < 4) continue;
+    runs.push([d, backDrawn.get(l.id)!.merc]);
+    runBends.push([nSamples, backDrawn.get(l.id)!.bends]);
+    lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
+    nSamples += d.length / 2;
+  }
+  if (postCfg.patchMode === "check") checkSamples(a, lines);
+  const was = runTables;
+  if (was && runs.length === was.runs.length && sameBytes(was.tables.lineTable, lineTable) &&
+      runs.every(([d, m], i) => d === was.runs[i][0] && m === was.runs[i][1] && runBends[i][1] === was.runBends[i][1])) {
+    if (postCfg.patchMode === "check") {
+      const full = layRuns(runs, runBends, lineTable, nSamples);
+      for (const k of Object.keys(full) as (keyof typeof full)[]) {
+        if (!sameBytes(full[k], was.tables[k])) console.error(`T-6563 check: ${k}`);
+      }
+    }
+    return was.tables;
+  }
+  const tables = layRuns(runs, runBends, lineTable, nSamples);
+  runTables = { runs, runBends, tables };
+  return tables;
+}
+
 /** `rowsOnly`: for a rows state (`sendRows`), which carries no drawn pieces: none are made, and the rows read the
  * regions in view and the edit's own first when many are dirty (T-4113) */
 function buildState(rowsOnly = false): ClockState {
@@ -627,37 +681,7 @@ function buildState(rowsOnly = false): ClockState {
   // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
   // network.ts `backSlot`)
   const meta = a.profile_meta();
-  const nLines = meta.length / META_PER_LINE;
-  const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
-  const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
-  const runs: [Float32Array, Float64Array][] = [];
-  // (T-4075: each run's first sample and its bends)
-  const runBends: [number, Float32Array][] = [];
-  let nSamples = 0;
-  if (!rowsOnly) for (const l of lines) {
-    if (!l.ok) continue;
-    const d = drawnLine(a, l.id);
-    runs.push([d, lineMerc.get(l.id)!]);
-    runBends.push([nSamples, lineBends.get(l.id) ?? NO_PHASES]);
-    lineTable.set([nSamples, d.length / 2, l.lengthM, SAMPLE_STEP], l.id * 4);
-    nSamples += d.length / 2;
-  }
-  if (!rowsOnly) for (const l of backs) {
-    const d = drawnBack(a, l.id, l.runRows!.back);
-    if (d.length < 4) continue;
-    runs.push([d, backDrawn.get(l.id)!.merc]);
-    runBends.push([nSamples, backDrawn.get(l.id)!.bends]);
-    lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
-    nSamples += d.length / 2;
-  }
-  if (postCfg.patchMode === "check" && !rowsOnly) checkSamples(a, lines);
-  const samples = new Float32Array(nSamples * 2), sampleSide = new Float32Array(nSamples);
-  let sampleIndex = 0;
-  for (const [d, m] of runs) {
-    samples.set(d, sampleIndex * 2);
-    for (let k = 2; k < m.length; k += 3) sampleSide[sampleIndex++] = m[k];
-  }
-  const { sampleBend, bends } = bendTables(nSamples, runBends);
+  const tables = rowsOnly ? { samples: NO_PHASES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tq3c;
   // T-3542: per period, read once per slot serving periods
   const slots = a.period_slots();
@@ -733,10 +757,7 @@ function buildState(rowsOnly = false): ClockState {
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
-      samples, sampleSide,
-      lineTable,
-      sampleBend,
-      bends,
+      ...tables,
     },
     money: moneyState(),
     ...(movePlanRows?.length ? { movePlanRows } : {}),
@@ -880,7 +901,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const r = s.render;
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
-  s.render = { phases: NO_PHASES, meta: r.meta, samples: r.samples, lineTable: r.lineTable };
+  s.render = { phases: NO_PHASES, meta: r.meta, samples: NO_PHASES, lineTable: NO_PHASES };
   if (service && running === runningLines && posted.net) {
     s.service = true;
     s.ms = [t1 - t0, 0];
@@ -890,7 +911,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
     keepPosted("meta", r.meta);
     const later = trips && loadsLater(boardAt);
     if (later) s.loadsFollow = true;
-    postState(s, [s.render.phases.buffer, r.meta.buffer, r.samples.buffer, r.lineTable.buffer]);
+    postState(s, [s.render.phases.buffer, r.meta.buffer]);
     cs.timing.post = performance.now() - t1;
     if (trips) sendTrips(split, undefined, !later);
     return;
@@ -940,7 +961,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];
   for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) cs.timing["bw." + k] = v;
-  const bufs = new Set<ArrayBufferLike>([r.meta.buffer, r.samples.buffer, r.lineTable.buffer]);
+  const bufs = new Set<ArrayBufferLike>([r.meta.buffer]);
   for (const st of [out.track, out.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
   for (const v of out.edgePts.values()) bufs.add(v.buffer);

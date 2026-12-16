@@ -219,10 +219,10 @@ export function keepPosted(k: string, v: ArrayBufferView) {
 }
 /** arrays kept by reference and posted as a copy, their makers handing out the same array while unchanged: the rows' phase
  * tables (`StateRows.phases`), the lines' slots' Traffic table (T-4187, T-6077, `SlotState.table`, the same while no line's
- * slots change), and the
- * one-way track chevrons (`OneWayCache.out`), never changed in place, and the train samples' tables (T-4153, `NetCache.tables`),
+ * slots change), run tables (`tablesForRuns`) and one-way track chevrons (`OneWayCache.out`), never changed in place,
+ * and the train samples' tables (T-4153, `NetCache.tables`),
  * which the next build writes in place where they differ, counting it (`writesOf`) */
-const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleCurve", "sampleStretch", "oneWayTrack"]);
+const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "samples", "lineTable", "sampleBend", "bends", "sampleSide", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleCurve", "sampleStretch", "oneWayTrack"]);
 /** the train samples' tables, which `?patch=check` follows as the page holds them (`checkPosted`) */
 const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleCurve", "sampleStretch"] as const;
 function keepPostedField(out: NetworkBuffers, k: SameField, v: ArrayBufferView) {
