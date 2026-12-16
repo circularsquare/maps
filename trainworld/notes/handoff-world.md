@@ -64,7 +64,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   stay-home term; stage 0 purpose rows, stage 1 read-only fit as the go/no-go gate, stage 2 build). Carbon: simplest,
   PASS WITH FIXES (notes/T-6742-check.md: gate must add trips abroad, Hakone/Atami, Brazil pairs, floors at 1.0x;
   stayed-home trips must not leak into "elsewhere"; keep a mode-choice eps; survey_targets needs a purpose filter;
-  full reader list). Sent to her with her decisions ~15:00.
+  full reader list). Her yes ~15:10 (notes/T-6742.md: social/business/tourism/outings, business on jobs,
+  tourism by attractions with per-zone overrides, income powers by hand, NO stop rule: the fit is a report).
+  Launch stages 0+1 (Opus) once t5960l lands; Carbon's fixes in the brief.
   She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
   light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
