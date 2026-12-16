@@ -12,6 +12,10 @@ const edge = 'Op::Edge { id, data: Some(d) }';
 
 test('sim tests lay pieces through the helper or mark an old save', () => {
   assert.equal(rawTrackWrites(edge), 1);
+  assert.equal(rawTrackWrites('recs.push(crate::track::tracks::TrackRec {\n key, ..old });'), 1);
+  assert.equal(rawTrackWrites('Tracks::from_recs(recs)'), 1);
+  assert.equal(rawTrackWrites('Tracks :: from_recs(vec![TrackRec { ..old }])'), 2);
+  assert.equal(rawTrackWrites('// TrackRec {\n"Tracks::from_recs("'), 0);
   assert.equal(rawTrackWrites('f(matches!(x, A), ' + edge + ')'), 1);
   assert.equal(rawTrackWrites('vec![Op::Edge {\n id: e, data: Some(EdgeData { a, ..d }),\n}, ' + edge + ']'), 2);
   assert.equal(rawTrackWrites('a.w.net.set_edge(e, Some(d)); a.w.net.edge_recs[e] = r;'), 2);

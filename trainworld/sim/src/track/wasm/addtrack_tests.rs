@@ -198,18 +198,11 @@ fn t4024_side_and_refusals() {
     assert_eq!(a.add_track(&[xm], -1), 0, "{}", a.issue_kinds());
     assert_eq!(new_keys(&a, xm, &[0, 1]), vec![(2, 2)], "on the right: the last slot");
     assert_eq!(new_keys(&a, my, &[0, 1]), vec![(2, 2)]);
-    let ops = [xm, my].map(|p| {
-        let mut d = a.w.net.edge_data(p).unwrap();
-        d.tracks = Tracks::new(16);
-        for (s, r) in d.tracks.recs_mut().iter_mut().enumerate() {
-            if s < 7 || s > 8 {
-                r.join = [Join::Loose; 2];
-            }
-        }
-        // T-6583: The refusal fixture replaces the bundle with sixteen tracks.
-        Op::Edge { id: p, data: Some(d) }
-    });
-    a.unchecked(|a| assert_eq!(a.run(Op::Batch(ops.to_vec())), 0, "{}", a.issues()));
+    for n in 3..crate::track::tracks::MAX_TRACKS {
+        // Alternate sides to keep the original pair in the middle.
+        let side = if n % 2 == 1 { 1 } else { -1 };
+        assert_eq!(a.add_track(&[xm], side), 0, "adding to {n}: {}", a.issues());
+    }
     assert_ne!(a.add_track(&[xm], 0), 0);
     assert_eq!(a.issue_kinds(), "AddTrack:NoFit");
     let p = a.preview_add_track(&[xm], 0);

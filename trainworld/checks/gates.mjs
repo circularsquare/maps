@@ -110,7 +110,7 @@ const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\
 
 export function rawTrackWrites(text) {
   const code = text.replace(RUST_QUOTED, ' ');
-  let count = 0;
+  let count = code.match(/\bTrackRec\s*\{|\bTracks\s*::\s*from_recs\s*\(/g)?.length ?? 0;
   for (const m of code.matchAll(/\bOp\s*::\s*Edge\s*\{|\.\s*net\s*\.\s*(?:set_edge\s*\(|edge_recs\s*\[)/g)) {
     const start = m.index + m[0].length;
     const open = m[0].at(-1);

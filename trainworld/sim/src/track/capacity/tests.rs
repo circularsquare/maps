@@ -983,58 +983,42 @@ fn high_speed_behind_ordinary_trains() {
 #[test]
 fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     use super::super::compile::{WAY_AB, WAY_BA};
-    use super::super::net::{entry, path_dir, path_edge, Join};
-    use super::super::tests::{edge, edge_with, node, station, world};
-    use super::super::tracks::TrackRec;
-    let mut w = world();
-    let (s1, a, b, s2) = (node(&mut w, -1000.0, 0.0, 0), node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 5000.0, 0.0, 0));
-    let (c, d) = (node(&mut w, 2000.0, -2000.0, 0), node(&mut w, 2000.0, 2000.0, 0));
-    // T-6150: align double approaches with `wide`'s left-hand [AB, AB, BA, BA] so Auto's 4x2 fan connects each way.
-    // Number the placed approaches so the new middle piece meets a fan at each end.
-    let mut next = w.net.next_end;
-    let mut approach = |end: usize| {
-        let mut tracks = Tracks::new(2);
-        for (r, way) in tracks.recs_mut().iter_mut().zip([WAY_AB, WAY_BA]) {
-            r.way = way;
-            r.set = true;
-            r.end[end] = next;
-            next += 1;
-        }
-        tracks
-    };
-    let west = edge_with(&mut w, s1, a, &[], 0, approach(1), true).unwrap();
-    edge_with(&mut w, b, s2, &[], 0, approach(0), true).unwrap();
-    let four = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
-    let wide = w.net.alloc_edge();
-    let data = super::super::net::EdgeData { a, b, tracks: four, ..w.net.edge_data(west).unwrap() };
-    w.apply(Op::Batch(Op::lay(wide, data).into())).unwrap();
-    let cross = edge(&mut w, c, d, &[], 0).unwrap();
-    for n in [s1, s2, c, d] {
-        station(&mut w, n, 200);
+    use super::super::net::{path_edge, path_key, PathEntry};
+    use super::super::tests::{line, station};
+    use super::super::wasm::test_util::{api_rich, at_node, ends, free, node_near, scenes::piece_between};
+    let mut api = api_rich();
+    // Bridge the two doubles so each end of the quad fans onto a placed approach.
+    let [[s1, a], [b, s2]] = [[-1000.0, 0.0], [4000.0, 5000.0]].map(|[from, to]| {
+        assert_eq!(api.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 2, false), 0, "{}", api.issue_text());
+        [from, to].map(|x| node_near(&api, x, 0.0))
+    });
+    assert_eq!(api.add_route(&ends(at_node(&api, a), at_node(&api, b)), &[], 4, false), 0, "{}", api.issue_text());
+    let wide = piece_between(&api, a, b);
+    for p in [piece_between(&api, s1, a), piece_between(&api, b, s2)] {
+        assert_eq!(api.set_tracks_way(&[p; 2], &[0, 1], &[WAY_AB, WAY_BA]), 0, "{}", api.issue_text());
     }
-    // e0 lays the turnbacks at s1 and s2 and runs on wide's first east/west pair (keys 0/2); e1 copies its cycle
-    // onto wide's second east/west pair (keys 1/3).
-    let e0 = super::super::tests::line(&mut w, &[s1, s2], [2.0, 2.0, 2.0]);
-    let mut ld0 = w.net.line_data(e0).unwrap();
-    let mut bk0 = w.net.back_path(e0).unwrap();
-    let wide_keys = |p: &mut [super::super::net::PathEntry], east_k: u8, west_k: u8| {
-        for e in p.iter_mut().filter(|e| path_edge(**e) == wide) {
-            let d = path_dir(*e);
-            *e = entry(wide, if d == 0 { east_k } else { west_k }, d);
+    assert_eq!(api.set_tracks_way(&[wide; 4], &[0, 1, 2, 3], &[WAY_AB, WAY_AB, WAY_BA, WAY_BA]), 0, "{}", api.issue_text());
+    assert_eq!(api.add_route(&ends(free(2000.0, -2000.0), free(2000.0, 2000.0)), &[], 2, false), 0, "{}", api.issue_text());
+    let [c, d] = [-2000.0, 2000.0].map(|y| node_near(&api, 2000.0, y));
+    let cross = piece_between(&api, c, d);
+    assert_eq!(api.construct_all(), 0, "{}", api.issue_text());
+    for n in [s1, s2, c, d] {
+        station(api.world_mut(), n, 200);
+    }
+    let [e0, e1] = [[0, 2], [1, 3]].map(|[east, west]| {
+        let l = line(api.world_mut(), &[s1, s2], [2.0; 3]);
+        for (run, slot) in [(0, east), (1, west)] {
+            assert_eq!(api.add_line_via_at(l, wide, slot.into(), 0.5, run, 0, -1, -1), 0, "{}", api.issue_text());
         }
-    };
-    wide_keys(&mut ld0.path, 0, 2);
-    wide_keys(&mut bk0, 0, 2);
-    ld0.back = Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk0.clone() });
-    w.apply(Op::Line { id: e0, data: Some(ld0.clone()) }).unwrap();
-    let e1 = w.net.alloc_line();
-    let mut ld1 = ld0;
-    let mut bk1 = bk0;
-    wide_keys(&mut ld1.path, 1, 3);
-    wide_keys(&mut bk1, 1, 3);
-    ld1.back = Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk1 });
-    w.apply(Op::Line { id: e1, data: Some(ld1) }).unwrap();
-    let north = super::super::tests::line(&mut w, &[c, d], [6.0, 6.0, 6.0]);
+        api.settle_owed();
+        // Even an exact hop can match a waypoint's partner track.
+        let key = |path: &[PathEntry]| path.iter().copied().find(|&p| path_edge(p) == wide).map(path_key);
+        let net = &api.w.net;
+        assert_eq!([key(net.line_path(l)), key(&net.back_path(l).unwrap())], [Some(east), Some(west)]);
+        l
+    });
+    let mut w = api.into_world();
+    let north = line(&mut w, &[c, d], [6.0; 3]);
     let cap = &w.svc.cap;
     let held = |edge: u32| -> Vec<Vec<u32>> {
         let mut v: Vec<Vec<u32>> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Crossing && cap.res[r].edge == edge)

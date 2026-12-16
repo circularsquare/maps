@@ -2,7 +2,6 @@
 //! sets one yet: they follow their platforms where an edit renames those (pieces joined giving an anchor's tracks other
 //! keys), save by slot and load on the same tracks, and undo with the line.
 
-use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
@@ -333,22 +332,22 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
 #[test]
 fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     use crate::track::compile::WAY_AB;
-    use crate::track::net::{path_edge, path_key, with_key, Join, Tracks};
-    use crate::track::tests::{edge_with, node, single, station as node_station, world};
-    use crate::track::tracks::TrackRec;
-    let mut w = world();
-    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    let aa = Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
-    let e = [
-        edge_with(&mut w, n[0], n[1], &[], 0, aa, true).unwrap(),
-        single(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
-        single(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
-    ];
-    node_station(&mut w, n[2], 200);
+    use crate::track::net::{path_edge, path_key, with_key};
     let mut a = api();
-    a.w = w;
+    // Draw the singles first so each meets both tracks of the double.
+    let east = [5000.0, 0.0, 0.0, 0.0, 5000.0, 3000.0, 0.0, 0.0];
+    let west = [-2000.0, 3000.0, 0.0, 0.0, -2000.0, 0.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends(free(3000.0, 0.0), free(1500.0, 3000.0)), &east, 1, false), 0, "{}", a.issues());
+    let c = node_near(&a, 1500.0, 3000.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, c), free(0.0, 0.0)), &west, 1, false), 0, "{}", a.issues());
+    let (x, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[], 2, false), 0, "{}", a.issues());
+    let e = [piece(&a, x, y); 2];
+    assert_eq!(a.set_tracks_way(&e, &[0, 1], &[WAY_AB; 2]), 0, "{}", a.issues());
+    crate::track::tests::station(&mut a.w, c, 200);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let s = anchor(&mut a, e[0], 1500.0);
-    let stops = [s, n[2], s];
+    let stops = [s, c, s];
     let l = line(&mut a, &stops);
     assert!(runs(&a, l), "{:?}", a.w.net.check_line(l));
     let path = a.w.net.line_path(l).to_vec();
@@ -380,12 +379,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     assert_eq!(a.set_tracks_way(&[wj, wj], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     TrackApi::lay_test_turnback(&mut a.w, wj, false);
     let q = piece(&a, j, end);
-    let mut d = a.w.net.edge_data(q).unwrap();
-    for r in d.tracks.recs_mut() {
-        r.way = 3;
-        r.set = true;
-    }
-    assert_eq!(a.run(lay_piece(&a.w.net, q, d)), 0, "{}", a.issues());
+    assert_eq!(a.set_tracks_way(&[q; 4], &[0, 1, 2, 3], &[3; 4]), 0, "{}", a.issues());
     station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();
     (a, w, anchors)

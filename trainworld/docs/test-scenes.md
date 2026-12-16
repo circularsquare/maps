@@ -92,5 +92,5 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 ## Not here yet
 
-A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes).
+For a 16-track piece, see `t4024_side_and_refusals` in `wasm/addtrack_tests.rs`. It widens a double with Add a track, alternating sides to keep the original pair in the middle.
 Most existing tests still build their own setups. See notes/T-5599.md for the list by file.
