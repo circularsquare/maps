@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 14:30 (orchestrator, to t6718):** From the orchestrator: t6703 (T-6703) also changes wasm/rebuild.rs. You keep your part of it (edge_ops_strip) and land first; keep your rebuild.rs change to what your plan needs.
 
+**Call made mid-build, 12-16 14:36 (orchestrator, to t6718):** Review findings (Neon): artifacts/trainworld/gemini/t6718-review.md. (1) The t6612 failure is the test: the scene is constructed, so set_edges_tracks (built_ok false) skips it; widen it the way the panel does on built track (rebuild_pieces) and keep a blueprint set_edges_tracks case on an unconstructed single if useful. (2) PLAN CHANGE, settled by the orchestrator from her rule 'adding a track should change no other track's joins': keep the stored joins; pair_window / off_track_in accept a stored equal-count fan at a junction (p.n >= 3) too, the same as at a plain joint, so widening S1 in the review's S1/D0/S2 scene keeps both joins with I6 clean and reload's drop_cross_pairs drops nothing. Do not bring the id reset back. Add the review's S1/D0/S2 scene as a test, with a reload. Then the full Rust suite (agent_cargo.py test --full), held saves if your change reaches load, and check. General rule: fix your own code and carry on; stop and ask with question.py before you change an existing test's expected result, loosen or skip a check, or change a rule.
+
 Written 12-16 against master cd2ebd4a0, read only; nothing built or run. Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/`. Sources: T-6685's L1 note (`.tw-trees/t6685/trainworld/notes/T-6685.md`, reruns
 5-6), artifacts/trainworld/claude-reviews/t6551-code.md finding 4, notes/T-6551-check.md item 18, notes/T-6150-plan.md
