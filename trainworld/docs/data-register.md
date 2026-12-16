@@ -389,8 +389,10 @@ NextGen NHTS OD 2022 annual (nhts.ornl.gov/od, 583 zones, phone data), zones joi
 people (1,818 pairs); U the US, CHSR ridership model V3 Table 2-11 (LA - SF Bay, SF Bay - San Diego, California
 residents); U Vietnam, JICA VITRANSS 2 Table 3.2.6 (Hanoi - Ho Chi Minh City, 2008; Table 3.2.5's national band row
 not stored); U Brazil, the Halcrow-Sinergia Rio - Sao Paulo high-speed rail study 2008 (Rio - Sao Paulo, Rio -
-Campinas). G Australia, HSR Study Phase 2 Appendix Group 1 Table 2-1 (Sydney - Melbourne, - Brisbane): 403 to scripts,
-hers to fetch. ? Egypt, JICA MiNTS 2010: a national rate over 100 km from a snippet, its OD table not found; ? Spain,
+Campinas); U Australia, HSR Study Phase 2 Appendix 1B Table 5, the 2009 base matrix from the National Visitor Survey
+(9 east coast pairs over 1,000 a day and 100 km, as hand rows; T-6716; Brisbane - Gold Coast, 51k a day, too near to
+vote). U the US national rate past 300 km from NextGen 2022 summed, air at NHTS 2017's linked level
+(`us-nextgen-300-up`, T-6716; research/us-long-trips-nhts-vs-nextgen.md). ? Egypt, JICA MiNTS 2010: a national rate over 100 km from a snippet, its OD table not found; ? Spain,
 the transport ministry's phone OD (403 above), and Germany's Verkehrsprognose 2040 NUTS3 matrix (licence
 unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 

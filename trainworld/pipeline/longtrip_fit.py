@@ -7,9 +7,12 @@ countries with the pull, then the open area's border floor on its cross-border p
     python pipeline/longtrip_fit.py --write            the fit, then its values into market_pull.json and longhaul.json
     python pipeline/longtrip_fit.py --fit --by-country [--out DIR]   each country's home gamma alone, Europe's open
                                                        area bundled (`fit_country`), and its table: read-only
+    python pipeline/longtrip_fit.py --fit --levels [--out DIR]   each group's level (kR, kT) with the pull at live,
+                                                       the world pair, the border values holding trips abroad
+                                                       (`fit_levels`), and the table: read-only
 
-Master is market-rows.json and the registry's `market.rule`. A scenario changes `pull_gamma`, `pull_phase_km` and
-`open_area_border`. Its figures are master's times the scenario's own (T-809's method): each origin place keeps its
+Master is market-rows.json and the registry's `market.rule`. A scenario changes KNOBS (the pull, `open_area_border`,
+`border`) and may multiply countries' departures (`levels`). Its figures are master's times the scenario's own (T-809's method): each origin place keeps its
 departures, so its row's g and t are times its normalisers' ratio, master's over the scenario's, worked out at the
 place centre on the world field (market_zones.Field). Far pairs (centres from `near_km`) follow the rule at the place
 centres, as intercity/market.rs `place_eachway`; a near pair is its rows' near total times the ratio of its two
@@ -56,10 +59,10 @@ GAMMA_CAP = 3.0
 SOFT_SHARE = 0.75
 # the least share of the pull at an anchor's distance (400 km on a 300-700 km window)
 MIN_FADE = 0.25
-BANDS = (("100-300", 100.0, 300.0), ("300+", 300.0, math.inf))
+BANDS = (("25-100", 25.0, 100.0), ("100-300", 100.0, 300.0), ("300+", 300.0, math.inf))
 # the values a scenario changes, as the registry's rule names them; a country's home gamma is pull_gamma times its
-# pull_country_gamma, unless pull_off holds it
-KNOBS = ("pull_gamma", "pull_phase_km", "open_area_border", "pull_off", "pull_country_gamma")
+# pull_country_gamma, unless pull_off holds it; `border` is the general border factor's 0.26
+KNOBS = ("pull_gamma", "pull_phase_km", "open_area_border", "pull_off", "pull_country_gamma", "border")
 # the per-country fit (notes/T-5960-percountry-plan.md): a pair votes with at least MIN_DAY trips a day; a group fits
 # with at least MIN_VOTES votes, else its rows are floors; an end of BIG people or more makes a big-city pair
 MIN_DAY, MIN_VOTES, BIG = 1000.0, 2, 5e6
@@ -162,7 +165,8 @@ class Market:
         return W.km(self.lon[i], self.lat[i], self.lon[js], self.lat[js])
 
     def directed(self, R, i, js, d, g, t):
-        """Trips a weekday from place i's residents to places js, `d` km away, i's row sums being `g` and `t`."""
+        """(Ground, far) trips a weekday from place i's residents to places js, `d` km away, i's row sums being `g`
+        and `t`: the two parts R and Rt set, apart, so a level fit can weigh them (callers sum them)."""
         floor, closed, off, cg, gnear = self.tables(R)
         ci, cj = self.c[i], self.c[js]
         same = cj == ci
@@ -182,17 +186,19 @@ class Market:
         tail = 0.0 if R["Rt"] == 0 else ton / np.maximum(d, R["D1_km"]) ** R["G"]
         gr = g * ground * self.a[js] if g > 0 else 0.0
         tl = t * tail * self.ta[js] * rel if t > 0 else 0.0
-        return b * pw * (gr + tl)
+        f = b * pw
+        return f * gr, f * tl
 
     # --- scenarios ---
 
-    def scenario(self, **knobs):
+    def scenario(self, levels=None, **knobs):
         """Master (no knobs) or master with some of KNOBS changed. Knobs equal to master's still take the
-        scenario path (the stop rule's check)."""
+        scenario path (the stop rule's check). `levels` {country: (kR, kT)} multiplies those places' residents'
+        ground and far departures, as R and Rt do; the normalisers don't hold them."""
         unknown = set(knobs) - set(KNOBS)
         if unknown:
             raise ValueError(f"a scenario changes only {KNOBS}, not {sorted(unknown)}")
-        return Scenario(self, {**self.rule, **knobs}, master=not knobs)
+        return Scenario(self, {**self.rule, **knobs}, master=not knobs, levels=levels)
 
     def home(self, cs, gamma):
         """Master with countries `cs` at one home gamma (None: the pull off there, as pull_off). Only the residents
@@ -219,7 +225,7 @@ class Market:
             if R is not None:
                 # one scenario's field at a time: each holds weights the size of the world field
                 if self._last is None or self._last[0] != key:
-                    self._last = (key, F.with_rule({**F.rule, "open_area_border": R["open_area_border"]},
+                    self._last = (key, F.with_rule({**F.rule, "open_area_border": R["open_area_border"], "border": R["border"]},
                                                    {**F.pull, "gamma": R["pull_gamma"], "phase_km": list(R["pull_phase_km"]),
                                                     "off": list(R["pull_off"]), "country_gamma": dict(R["pull_country_gamma"])}))
                 F = self._last[1]
@@ -237,10 +243,17 @@ class Market:
         return self._tours[k]
 
 
+def whole(parts):
+    """A (ground, far) pair of figures summed."""
+    return parts[0] + parts[1]
+
+
 class Scenario:
-    def __init__(self, m, R, master=False, only=None):
-        """`only`: the countries whose places' normalisers the scenario changes (None: every country's)."""
+    def __init__(self, m, R, master=False, only=None, levels=None):
+        """`only`: the countries whose places' normalisers the scenario changes (None: every country's). `levels`:
+        {country: (kR, kT)}, see Market.scenario."""
         self.m, self.R, self.master, self.only = m, R, master, only
+        self.levels = levels or {}
         self._ratio = {}
 
     def ratios(self, ks):
@@ -260,71 +273,80 @@ class Scenario:
         return np.array([self._ratio[k] for k in ks]).reshape(-1, 2)
 
     def gt(self, ks):
-        r = self.ratios(list(ks))
-        return self.m.g[ks] * r[:, 0], self.m.t[ks] * r[:, 1]
+        ks = list(ks)
+        r = self.ratios(ks)
+        k = np.array([self.levels.get(self.m.codes[self.m.c[i]], (1.0, 1.0)) for i in ks], float).reshape(-1, 2)
+        return self.m.g[ks] * r[:, 0] * k[:, 0], self.m.t[ks] * r[:, 1] * k[:, 1]
 
     def both_ways(self, i, j):
-        """Places i and j's trips a weekday, both ways together, and the km between their centres."""
+        """Places i and j's (ground, far) trips a weekday, both ways together, and the km between their centres."""
         m = self.m
         d = m.km(i, np.array([j]))
         g, t = self.gt([i, j])
-        now = m.directed(self.R, i, np.array([j]), d, g[0], t[0])[0] + m.directed(self.R, j, np.array([i]), d, g[1], t[1])[0]
+        now = np.add(m.directed(self.R, i, np.array([j]), d, g[0], t[0]), m.directed(self.R, j, np.array([i]), d, g[1], t[1]))[:, 0]
         if d[0] >= m.rule["near_km"]:
             return now, float(d[0])
         v = m.near[i].get(int(m.rows[m.ids[j]]["place"]))
         if v is None:
             v = m.near[j].get(int(m.rows[m.ids[i]]["place"]), 0.0)
-        was = m.directed(m.rule, i, np.array([j]), d, m.g[i], m.t[i])[0] + m.directed(m.rule, j, np.array([i]), d, m.g[j], m.t[j])[0]
-        return 2 * v * (now / was if was > 0 else 1.0), float(d[0])
+        was = whole(m.directed(m.rule, i, np.array([j]), d, m.g[i], m.t[i]))[0] + whole(m.directed(m.rule, j, np.array([i]), d, m.g[j], m.t[j]))[0]
+        return (2 * v * now / was if was > 0 else np.array([2 * v, 0.0])), float(d[0])
 
-    def pair(self, row):
-        """A pair row's figure on the average day, both ways, and its least centre distance."""
-        m, tot, kms = self.m, 0.0, []
+    def parts(self, row):
+        """A pair row's (ground, far) figures on the average day, both ways, and its least centre distance."""
+        m, tot, kms = self.m, np.zeros(2), []
         for x in row["places"][0]:
             for y in row["places"][1]:
                 i, j = m.at[x], m.at[y]
                 v, d = self.both_ways(i, j)
                 tot += v * m.day * (1 + m.tilt * (m.tour(i) + m.tour(j)))
                 kms.append(d)
-        return tot, min(kms)
+        return float(tot[0]), float(tot[1]), min(kms)
+
+    def pair(self, row):
+        """A pair row's figure on the average day, both ways, and its least centre distance."""
+        g, t, d = self.parts(row)
+        return g + t, d
 
     def rates(self, countries=None):
-        """{country: {"pop", "100-300", "300+" (domestic), "abroad"}}: residents' one-way legs to market places a
-        resident on the average day, without the touristy tilt or trips to unzoned cells; of `countries` only, if
-        given."""
+        """{country: {"pop", each of BANDS (domestic), "abroad", "parts": the same as [ground, far]}}: residents'
+        one-way legs to market places a resident on the average day, without the touristy tilt or trips to unzoned
+        cells; of `countries` only, if given."""
         m, R = self.m, self.R
         every = np.arange(len(m.ids))
         mine = every if countries is None else every[np.isin(np.array(m.codes)[m.c], list(countries))]
         g, t = np.zeros(len(every)), np.zeros(len(every))
         g[mine], t[mine] = self.gt(mine)
-        out = {c: {"pop": 0.0, "100-300": 0.0, "300+": 0.0, "abroad": 0.0} for c in m.codes if countries is None or c in countries}
+        keys = [b[0] for b in BANDS] + ["abroad"]
+        out = {c: {"pop": 0.0, "parts": {k: np.zeros(2) for k in keys}} for c in m.codes if countries is None or c in countries}
         for i in mine:
             o = out[m.codes[m.c[i]]]
             o["pop"] += m.pop[i]
             d = m.km(i, every)
             far = (d >= m.rule["near_km"]) & (every != i)
             js = every[far]
-            legs, dist = [m.directed(R, i, js, d[far], g[i], t[i])], [d[far]]
+            legs, dist = [np.array(m.directed(R, i, js, d[far], g[i], t[i]))], [d[far]]
             near = [(m.of_place[p], v) for p, v in m.near[i].items() if m.of_place.get(p, i) != i]
             if near:
                 # a near pair's residents' legs: its rows' total times this direction's share of the two at the centres
                 nj = np.array([j for j, _ in near])
                 v = np.array([v for _, v in near])
                 dn = d[nj]
-                was = m.directed(m.rule, i, nj, dn, m.g[i], m.t[i]) + np.array(
-                    [m.directed(m.rule, j, np.array([i]), dn[k:k + 1], m.g[j], m.t[j])[0] for k, j in enumerate(nj)])
-                now = m.directed(R, i, nj, dn, g[i], t[i])
+                was = whole(m.directed(m.rule, i, nj, dn, m.g[i], m.t[i])) + np.array(
+                    [whole(m.directed(m.rule, j, np.array([i]), dn[k:k + 1], m.g[j], m.t[j]))[0] for k, j in enumerate(nj)])
+                now = np.array(m.directed(R, i, nj, dn, g[i], t[i]))
                 legs.append(np.where(was > 0, 2 * v * now / np.where(was > 0, was, 1), 0.0))
                 dist.append(dn)
                 js = np.concatenate([js, nj])
-            legs, dist = np.concatenate(legs), np.concatenate(dist)
+            legs, dist = np.concatenate(legs, axis=1), np.concatenate(dist)
             dom = m.c[js] == m.c[i]
             for name, lo, hi in BANDS:
-                o[name] += legs[dom & (dist >= lo) & (dist < hi)].sum()
-            o["abroad"] += legs[~dom].sum()
+                o["parts"][name] += legs[:, dom & (dist >= lo) & (dist < hi)].sum(axis=1)
+            o["parts"]["abroad"] += legs[:, ~dom].sum(axis=1)
         for o in out.values():
-            for k in ("100-300", "300+", "abroad"):
-                o[k] = o[k] * m.day / o["pop"] if o["pop"] > 0 else 0.0
+            for k in keys:
+                o["parts"][k] = [float(x) * m.day / o["pop"] if o["pop"] > 0 else 0.0 for x in o["parts"][k]]
+                o[k] = sum(o["parts"][k])
         return out
 
 
@@ -739,6 +761,449 @@ def by_country(m, out=None, log=print):
     return 0 if not bad else 1
 
 
+# --- the level fit (T-6716, notes/T-5960-level-plan.md). A group's level is two numbers, kR and kT, multiplying its
+# residents' ground and far departures as R and Rt do, fitted from counts of its domestic trips; the pull and every
+# curve's shape stay at live. Departures are linear in both and the normalisers don't hold them, so a level's figures
+# are master's ground and far parts times the two: no field is worked out again until the border's search. ---
+
+# a pair votes on the level from this centre distance: nearer, counts carry outings the game makes elsewhere
+VOTE_KM = 100.0
+# a group whose level is a national total from its all-mode band rows: per band, the value's row first, then rows
+# that set the band (NextGen's linked trip is the game's trip past 300 km: research/us-long-trips-nhts-vs-nextgen.md)
+LEVEL_BANDS = {"US": {"100-300": ("us-nhts-100-300", "us-nextgen-100-300"), "300+": ("us-nextgen-300-up", "us-nhts-300-up")}}
+# the plan's trust in each group's counts (notes/T-5960-level-plan.md "The groups")
+TRUST = {"US": "medium-high", "JP": "high on rail and air", "Europe": "low", "AU": "low-medium", "BR": "low: 2008",
+         "VN": "low: 2008"}
+# her 12-16: "brazil can lower a little bit but maybe not fully to study": half the gap as a ratio
+PARTWAY = ("BR",)
+# GDP a head (PPP, 2021 $) in a pair count's year and in the game, from research/long-trips-by-income.md
+# "What this suggests" 2: the far-power test grows those counts to the game's year at the power it tests
+COUNT_YEAR_GDP = {"BR": (17113.0, 20025.0), "VN": (6659.0, 15457.0)}
+FAR_POWERS = (0.7, 0.9, 1.0, 1.1, 1.2, 1.4)
+SIDES = ("kR", "kT")
+
+
+def level_groups(m):
+    """{group: its domestic pair rows}, for every group with domestic pair rows or national rows past VOTE_KM."""
+    out = domestic_by_group(m)
+    for r in survey_targets.load()["targets"]:
+        if r["scope"] == "domestic" and not r.get("region") and r["band"][0] >= VOTE_KM:
+            out.setdefault(group_of(m, r["country"]), [])
+    return out
+
+
+def national_rows(cs):
+    """The countries' domestic national rows past VOTE_KM whose bands are runs of BANDS."""
+    edges = {b[1] for b in BANDS} | {math.inf}
+    top = lambda r: math.inf if r["band"][1] is None else r["band"][1]
+    return [r for r in survey_targets.load()["targets"] if r["country"] in cs and r["scope"] == "domestic"
+            and not r.get("region") and r["band"][0] >= VOTE_KM and r["band"][0] in edges and top(r) in edges]
+
+
+def band_parts(rates, lo, hi):
+    """(ground, far) a resident a day over the BANDS from lo to hi km."""
+    hi = math.inf if hi is None else hi
+    return np.sum([rates[n] for n, a, b in BANDS if a >= lo and b <= hi], axis=0)
+
+
+def group_rates(scen, cs):
+    """A group's {"pop", each of BANDS and "abroad": [ground, far] a resident a day}, people-weighted."""
+    rs = scen.rates(cs)
+    pop = sum(o["pop"] for o in rs.values())
+    out = {"pop": pop}
+    for k in [b[0] for b in BANDS] + ["abroad"]:
+        out[k] = [sum(o["parts"][k][s] * o["pop"] for o in rs.values()) / pop if pop > 0 else 0.0 for s in (0, 1)]
+    return out
+
+
+def at(k, parts):
+    """A figure at level k = (kR, kT) from its master (ground, far) parts."""
+    return k[0] * parts[0] + k[1] * parts[1]
+
+
+def spread(xs, k):
+    """A side's band: its votes' quartiles (with fewer than four votes their least and most), widened to hold the
+    side's own value k, which a few big votes can put outside them."""
+    lo, hi = np.quantile(xs, [0.25, 0.75]) if len(xs) >= 4 else (min(xs), max(xs))
+    return [float(min(lo, k)), float(max(hi, k))]
+
+
+def fit_level(m, group, rows, base, log=print):
+    """One group's level. A vote is an all-mode pair row of at least MIN_DAY a day whose centres are VOTE_KM or more
+    apart; it wants the level count / game. A LEVEL_BANDS group solves its two band rows for (kR, kT) and its votes
+    are checks. Otherwise, with MIN_VOTES votes mostly ground (live) and MIN_VOTES mostly far, the two sets solve the
+    same way: at (kR, kT) each set's game summed is its counts summed (a level is a total), each part weighed by its
+    live share; a side's band is what its votes want with the other side at the fit (`spread`). With MIN_VOTES votes
+    not split so, one number for both sides; with fewer, floors only."""
+    cs = members(m, group)
+    parts, t0 = {}, time.monotonic()
+    for n, r in enumerate(rows):
+        parts[r["id"]] = base.parts(r)
+        if n % 250 == 249:
+            log(f"  {group}: {n + 1} of {len(rows)} pair rows ({time.monotonic() - t0:.0f}s)")
+    log(f"  {group}: {len(rows)} pair rows worked out")
+    live = group_rates(base, cs)
+    votes = [r for r in rows if r["modes"] == "all" and r["value"] >= MIN_DAY and parts[r["id"]][2] >= VOTE_KM]
+    G = lambda r: parts[r["id"]][0]
+    T = lambda r: parts[r["id"]][1]
+    want = lambda r: r["value"] / (G(r) + T(r))
+    ground = [r for r in votes if G(r) >= T(r)]
+    far = [r for r in votes if G(r) < T(r)]
+    km = lambda r: parts[r["id"]][2]
+    cards = survey_targets.load()["sources"]
+    srcs = sorted({s for r in votes for s in r["source"]} | {r["source"] for r in national_rows(cs)})
+    out = {"group": group, "countries": cs, "n_rows": len(rows), "live_rates": live,
+           "classes": [sum(lo <= km(r) < hi for r in votes) for lo, hi in ((0, 300), (300, 700), (700, math.inf))],
+           "sources": [f"{s} ({cards[s]['year']})" for s in srcs],
+           "votes": [{"id": r["id"], "km": round(km(r)), "value": r["value"], "ground": G(r), "far": T(r)} for r in votes],
+           "floors": [{"id": r["id"], "modes": r["modes"], "value": r["value"], "ground": G(r), "far": T(r)}
+                      for r in rows if r["modes"] != "all"]}
+    if group in LEVEL_BANDS:
+        byid = {r["id"]: r for r in national_rows(cs)}
+        a = np.array([band_parts(live, 100, 300), band_parts(live, 300, None)])
+        sols = [np.linalg.solve(a, [byid[x]["value"], byid[y]["value"]])
+                for x in LEVEL_BANDS[group]["100-300"] for y in LEVEL_BANDS[group]["300+"]]
+        out.update(kind="bands", kR=float(sols[0][0]), kT=float(sols[0][1]),
+                   band={s: [float(min(x[n] for x in sols)), float(max(x[n] for x in sols))] for n, s in enumerate(SIDES)})
+    elif len(ground) >= MIN_VOTES and len(far) >= MIN_VOTES:
+        sums = lambda vs: [sum(G(r) for r in vs), sum(T(r) for r in vs)]
+        kR, kT = (float(x) for x in np.linalg.solve([sums(ground), sums(far)], [sum(r["value"] for r in vs) for vs in (ground, far)]))
+        out.update(kind="pairs", kR=kR, kT=kT, band={"kR": spread([(r["value"] - kT * T(r)) / G(r) for r in ground], kR),
+                                                     "kT": spread([(r["value"] - kR * G(r)) / T(r) for r in far], kT)})
+    elif len(votes) >= MIN_VOTES:
+        k = sum(r["value"] for r in votes) / sum(G(r) + T(r) for r in votes)
+        b = spread([want(r) for r in votes], k)
+        out.update(kind="one number", kR=k, kT=k, band={"kR": b, "kT": b})
+    else:
+        out.update(kind="floors")
+    if votes:
+        out["median_live"] = float(np.median([1 / want(r) for r in votes]))
+    # how much of each national row its pair rows cover, counted and in the game (a check on the two agreeing)
+    pop = live["pop"]
+    out["coverage"] = []
+    for r in national_rows(cs):
+        lo, hi = r["band"][0], math.inf if r["band"][1] is None else r["band"][1]
+        inside = [x for x in rows if x["modes"] == "all" and lo <= km(x) < hi]
+        out["coverage"].append({"id": r["id"], "band": r["band"], "value": r["value"], "n": len(inside),
+                                "game": [float(x) for x in band_parts(live, lo, r["band"][1])],
+                                "pairs_count": sum(x["value"] for x in inside) / pop, "pairs_game": sum(G(x) + T(x) for x in inside) / pop})
+    # the level the group's national rows would set as totals, beside its own fit (Japan's floors: its pair set holds
+    # only pairs of 1,000 a day or more, so its pairs are a part of its trips, not their total)
+    near_row = next((c for c in out["coverage"] if c["band"] == [100, 300]), None)
+    far_row = next((c for c in out["coverage"] if c["band"] == [300, None]), None)
+    if near_row and far_row:
+        out["from_bands"] = [float(x) for x in np.linalg.solve([near_row["game"], far_row["game"]], [near_row["value"], far_row["value"]])]
+    return out
+
+
+def setters(fits, extra=()):
+    """The groups that set the world pair: those with two numbers, and `extra` groups with one."""
+    return [f for f in fits if f["kind"] in ("bands", "pairs") or (f["group"] in extra and f["kind"] == "one number")]
+
+
+def world_level(fits, extra=()):
+    """Model 0: per side the groups' median, one group one value (`as_total`); it holds when it lies in every group's
+    band."""
+    return median_pair(fits, setters(fits, extra), extra)
+
+
+def national_level(fits):
+    """The world pair the national rows set as totals: per side the median over the groups with a 100-300 km and a
+    300 km+ national row (a LEVEL_BANDS group, or one with `from_bands`), judged against the setters' bands."""
+    return median_pair(fits, [f for f in fits if f["kind"] == "bands" or "from_bands" in f])
+
+
+def median_pair(fits, gs, extra=()):
+    """Per side the median of groups `gs`' levels as totals, with the setters whose band leaves each side out."""
+    pair = [float(np.median([as_total(f)[0][n] for f in gs])) if gs else 1.0 for n in range(2)]
+    out = {"groups": [f["group"] for f in gs]}
+    for n, side in enumerate(SIDES):
+        out[side] = {"value": pair[n], "outside": [f["group"] for f in setters(fits, extra)
+                                                   if not as_total(f)[1][n][0] <= pair[n] <= as_total(f)[1][n][1]]}
+    out["holds"] = bool(gs) and not any(out[s]["outside"] for s in SIDES)
+    return out
+
+
+def as_total(f):
+    """A group's level as a total, ((kR, kT), (kR band, kT band)): its national rows' (`from_bands`) where it has
+    them, its band widened to hold them, else its own fit. Every output reads a level through this, so no two
+    outputs show one group at two levels."""
+    if "from_bands" not in f or f["kind"] == "bands":
+        return (f["kR"], f["kT"]), (f["band"]["kR"], f["band"]["kT"])
+    k = f["from_bands"]
+    b = [f["band"][s] if "band" in f else [x, x] for s, x in zip(SIDES, k)]
+    return tuple(k), tuple([min(x, lo), max(x, hi)] for x, (lo, hi) in zip(k, b))
+
+
+def trend_level(fits, extra=()):
+    """Per side, whether a level that moves with income a head is worth a rule (the plan's test): 4 groups or more
+    spanning 2x income or more, one line of log k against log income (groups equal weight) inside every band, its
+    sign kept with any one group left out. Its slope is what that side's income power would move by. A group's
+    level is its total (`as_total`)."""
+    gs = setters(fits, extra)
+    x = np.log([f["measures"]["income"] for f in gs]) if gs else np.array([])
+    out = {"groups": [f["group"] for f in gs]}
+    for n, side in enumerate(SIDES):
+        enough = len(gs) >= 4 and math.exp(x.max() - x.min()) >= 2
+        o = {"enough": bool(enough)}
+        if len(gs) >= 2:
+            y = np.log([as_total(f)[0][n] for f in gs])
+            slope, c = np.polyfit(x, y, 1)
+            line = np.exp(c + slope * x)
+            inside = all(as_total(f)[1][n][0] <= v <= as_total(f)[1][n][1] for f, v in zip(gs, line))
+            kept = all(np.sign(np.polyfit(np.delete(x, k), np.delete(y, k), 1)[0]) == np.sign(slope) for k in range(len(gs))) if len(gs) >= 3 else False
+            o.update(slope=float(slope), inside=bool(inside), sign_kept=bool(kept))
+        o["holds"] = bool(enough and o.get("inside") and o.get("sign_kept"))
+        out[side] = o
+    return out
+
+
+def far_power(fits, eps):
+    """The far-rate income power test: at each of FAR_POWERS, what each group's far level would still need once the
+    game's far rate goes as income^power instead of income^eps (inc = min(GDP a head / the US's, 1), the game's),
+    with 2008 counts grown to the game's year (COUNT_YEAR_GDP) at that power. One far level for all wants these alike:
+    the spread (sd of log) per power, with and without Brazil. A group's far level: its national rows' kT as a total
+    (`from_bands`), else its kT, else its one number, else its votes summed (Vietnam's one pair)."""
+    gs = []
+    for f in fits:
+        if f["kind"] != "floors" or "from_bands" in f:
+            (_, k), (_, band) = as_total(f)
+        elif f["votes"]:
+            k = sum(v["value"] for v in f["votes"]) / sum(v["ground"] + v["far"] for v in f["votes"])
+            band = [k, k]
+        else:
+            continue
+        gs.append((f, k, band))
+    rows = []
+    for p in FAR_POWERS:
+        need, bands = {}, {}
+        for f, k, band in gs:
+            grow = [COUNT_YEAR_GDP[c] for c in f["countries"] if c in COUNT_YEAR_GDP]
+            x = (grow[0][1] / grow[0][0]) ** p if grow else 1.0
+            x /= f["inc"] ** (p - eps)
+            need[f["group"]], bands[f["group"]] = k * x, [b * x for b in band]
+        sd = lambda ks: float(np.std(np.log(ks))) if len(ks) > 1 else 0.0
+        med = float(np.median(list(need.values())))
+        rows.append({"power": p, "need": need, "bands": bands, "sd": sd(list(need.values())),
+                     "sd_without_BR": sd([v for g, v in need.items() if g != "BR"]), "median": med,
+                     "outside": [g for g, (lo, hi) in bands.items() if not lo <= med <= hi]})
+    return rows
+
+
+def group_inc(m, cs):
+    """The game's income term (min(GDP a head / the US's, 1)) over a group's places, people-weighted."""
+    k = np.isin(np.array(m.codes)[m.c], cs)
+    return float((m.inc[k] * m.pop[k]).sum() / m.pop[k].sum())
+
+
+def applied_levels(m, fits, world):
+    """{country: (kR, kT)}: the world pair everywhere, PARTWAY groups half their gap to their own (as a ratio)."""
+    w = (world["kR"]["value"], world["kT"]["value"])
+    lv = {c: w for c in m.codes}
+    for f in fits:
+        if f["group"] in PARTWAY and f["kind"] != "floors":
+            for c in f["countries"]:
+                lv[c] = tuple(math.sqrt(a * k) for a, k in zip(w, as_total(f)[0]))
+    return lv
+
+
+def hold_abroad(m, cs, levels, target, knob, hi, log, **fixed):
+    """(value, flag): the `knob` value (0 to `hi`) at which a group's residents' trips abroad, at `levels`, come back
+    to `target` (they rise with it). No value when they can't: flag "over" when even `hi` leaves them short, "under"
+    when even 0 leaves them above (other border terms carry them). Each try works the group's normalisers out again."""
+    def abroad(x):
+        r = group_rates(m.scenario(levels=levels, **fixed, **{knob: x}), cs)
+        return whole(r["abroad"])
+    if abroad(hi) < target:
+        return None, "over"
+    if abroad(0.0) > target:
+        return None, "under"
+    a, b = 0.0, hi
+    while b - a > hi / 512:
+        mid = (a + b) / 2
+        a, b = (mid, b) if abroad(mid) < target else (a, mid)
+        log(f"    {knob} {a:.4f}-{b:.4f}")
+    return round((a + b) / 2, 4), None
+
+
+def candidate(m, fits, rows, pair, log):
+    """One world pair as the market-only pass would apply it: Brazil partway, each group's border value holding its
+    trips abroad at live (the open area's floor for open-area groups, at the others' median border), the medians, and
+    every group's rates, votes and floors there."""
+    levels = applied_levels(m, fits, pair)
+    R = m.rule
+    open_area = set(R["open_area"])
+    inside = lambda f: bool(set(f["countries"]) & open_area)
+    target = lambda f: whole(f["live_rates"]["abroad"])
+    median = lambda got, live: float(np.median([v for v, _ in got.values() if v is not None])) if any(v is not None for v, _ in got.values()) else live
+    border = {}
+    for f in fits:
+        if not inside(f):
+            log(f"  {f['group']}")
+            border[f["group"]] = hold_abroad(m, f["countries"], levels, target(f), "border", 2 * R["border"], log)
+    world_border = median(border, R["border"])
+    oab = {}
+    for f in fits:
+        if inside(f):
+            log(f"  {f['group']} (the open area's floor, border at {world_border:.4f})")
+            oab[f["group"]] = hold_abroad(m, f["countries"], levels, target(f), "open_area_border", 2 * R["open_area_border"],
+                                          log, border=world_border)
+    world_oab = median(oab, R["open_area_border"])
+    log(f"  border {world_border:.4f} (live {R['border']}), open_area_border {world_oab:.4f} (live {R['open_area_border']}); "
+        "each group's rates, votes and floors there")
+    final = m.scenario(levels=levels, border=world_border, open_area_border=world_oab)
+    groups = {}
+    for f in fits:
+        need = {v["id"] for v in f["votes"]} | {x["id"] for x in f["floors"]}
+        groups[f["group"]] = {"levels": levels[f["countries"][0]], "rates": group_rates(final, f["countries"]),
+                              "pairs": {r["id"]: final.pair(r)[0] for r in rows[f["group"]] if r["id"] in need}}
+    return {"pair": [pair["kR"]["value"], pair["kT"]["value"]], "border": {"by_group": border, "value": world_border,
+            "open_area_by_group": oab, "open_area_border": world_oab}, "groups": groups}
+
+
+def fit_levels(m, out=None, log=print):
+    """Every group's level, the two world pairs side by side (the groups' median and the national rows' totals; which
+    lands is her call), the trend, the far-power test, and per pair Brazil partway and the border values that hold
+    trips abroad at live; the table and fit.json to `out`. Read-only: writes no pipeline value."""
+    base = m.scenario()
+    fits, skipped = [], {}
+    by_group = level_groups(m)
+    for group, rows in sorted(by_group.items(), key=lambda e: -len(e[1])):
+        try:
+            f = fit_level(m, group, rows, base, log)
+        except FileNotFoundError as e:
+            # a pack being rebuilt (world_run) has no market file for a while; the group is named, not guessed
+            skipped[group] = Path(e.filename).name
+            log(f"  {group}: skipped, {skipped[group]} missing (its packs are being rebuilt)")
+            continue
+        f["inc"] = group_inc(m, f["countries"])
+        if f["kind"] != "floors":
+            f["measures"] = measures(m, f["countries"])
+        fits.append(f)
+        log(f"  {group}: {f['kind']}" + (f", kR {f['kR']:.3f} {f['band']['kR']}, kT {f['kT']:.3f} {f['band']['kT']}" if f["kind"] != "floors" else ""))
+    doc = {"skipped": skipped, "world": world_level(fits), "world_with_BR": world_level(fits, PARTWAY), "national": national_level(fits),
+           "trend": trend_level(fits), "trend_with_BR": trend_level(fits, PARTWAY), "far_power": far_power(fits, m.rule["eps"])}
+    doc["candidates"] = {}
+    for name in ("world", "national"):
+        if doc[name]["groups"]:
+            log(f"the {name} pair: the border values that hold each group's trips abroad at live")
+            doc["candidates"][name] = candidate(m, fits, by_group, doc[name], log)
+    lines = level_table(m, fits, doc)
+    print("\n".join(lines))
+    if out:
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "table.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (out / "fit.json").write_text(json.dumps({"groups": fits, **doc}, indent=1, default=float) + "\n", encoding="utf-8")
+        plot_levels([f for f in fits if f["kind"] != "floors"], out / "trend.png")
+        print("wrote", out / "table.md", out / "fit.json", "and trend.png")
+    return 0
+
+
+def level_table(m, fits, doc):
+    """The table to her: a row per group, the two world pairs side by side and what each would do, then the trend,
+    the far power and the national rows against the pairs."""
+    pct = lambda a, b: f"{a / b - 1:+.0%}" if b > 0 else ""
+    band = lambda f, s: f"{f[s]:.2f} ({f['band'][s][0]:.2f}-{f['band'][s][1]:.2f})"
+    two = lambda k: f"{k[0]:.2f}, {k[1]:.2f}"
+    lines = ["# T-6716 long-trip levels: kR and kT per group (read-only)", "",
+             "kR multiplies a group's residents' trips on the ground (25-700 km), kT its far trips (300 km+), as the "
+             "rule's R and Rt do; 1 is live. A vote is an all-mode pair count of at least "
+             f"{MIN_DAY:,.0f} trips a day between places {VOTE_KM:.0f} km+ apart; game / count is the median over the "
+             "votes. Trips a resident a day on the average day, to market places, one-way legs. A group's level as a "
+             "total is its national rows' where it has a 100-300 km and a 300 km+ one, else its own fit; every pair and "
+             "test below reads that.", "",
+             "| Group | Votes under 300 / 300-700 / 700+ km | Sources (year) | Trust | Kind | kR (band) | kT (band) | "
+             "National rows' kR, kT | Level as a total | Game / count, live | Abroad, live |",
+             "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|"]
+    for f in fits:
+        nat = (f["kR"], f["kT"]) if f["kind"] == "bands" else f.get("from_bands")
+        tot = as_total(f)[0] if f["kind"] != "floors" or nat else None
+        med_l = f"{f['median_live']:.2f}" if f["votes"] else ""
+        fitted = f["kind"] != "floors"
+        lines.append(
+            f"| {f['group']} | {' / '.join(map(str, f['classes']))} | {', '.join(f['sources'])} | {TRUST.get(f['group'], '')} | "
+            f"{f['kind']} | {band(f, 'kR') if fitted else ''} | {band(f, 'kT') if fitted else ''} | "
+            f"{two(nat) if nat else ''} | {two(tot) if tot else ''} | {med_l} | {whole(f['live_rates']['abroad']):.5f} |")
+    if doc["skipped"]:
+        lines += ["", "Not worked out, their packs being rebuilt: " + ", ".join(f"{g} ({x} missing)" for g, x in doc["skipped"].items()) + "."]
+    lines += ["", "## The world pair (Model 0): two candidates, neither applied (her call)", ""]
+    for name, wl in (("The groups' median", doc["world"]), ("With Brazil's one number", doc["world_with_BR"]),
+                     ("The national rows as totals", doc["national"])):
+        lines.append(f"- {name} ({', '.join(wl['groups'])}): kR {wl['kR']['value']:.3f}, kT {wl['kT']['value']:.3f}; "
+                     + ("inside every group's band" if wl["holds"] else
+                        "outside the band of " + "; ".join(f"{s} {', '.join(wl[s]['outside'])}" for s in SIDES if wl[s]["outside"])))
+    names = {"world": "the groups' median", "national": "the national rows' totals"}
+    show = lambda got: ", ".join(f"{g} " + (f"{v:.3f}" if v is not None else {"over": "over twice live", "under": "above live even at 0"}[flag])
+                                  for g, (v, flag) in got.items())
+    for name, c in doc["candidates"].items():
+        b = c["border"]
+        lines += ["", f"### If {names[name]} lands (kR {c['pair'][0]:.3f}, kT {c['pair'][1]:.3f}; Brazil halfway to its own)", "",
+                  f"With the general border factor at {b['value']:.3f} (live {m.rule['border']}) and the open area's floor at "
+                  f"{b['open_area_border']:.3f} (live {m.rule['open_area_border']}), the medians of each group's value holding its "
+                  "trips abroad at live. General factor per group: " + show(b["by_group"]) + ". Open area's floor per open-area group: "
+                  + show(b["open_area_by_group"]) + ". Estimates with each group's normalisers worked out again; the market-only "
+                  "pass applies and checks them.", "",
+                  "| Group | kR, kT | Game / count | Trips 25-300 km | 300 km+ | Abroad, at the levels | with the border values | Floors unmet |",
+                  "|---|---:|---:|---:|---:|---:|---:|---|"]
+        for f in fits:
+            g = c["groups"][f["group"]]
+            L, F, P = f["live_rates"], g["rates"], g["pairs"]
+            near = lambda r: band_parts(r, 25, 300)
+            unmet = [x["id"] for x in f["floors"] if P[x["id"]] < x["value"]]
+            unmet += [x["id"] for x in f["coverage"] if whole(band_parts(F, x["band"][0], x["band"][1])) < x["value"]]
+            med = f"{np.median([P[v['id']] / v['value'] for v in f['votes']]):.2f}" if f["votes"] else ""
+            lines.append(f"| {f['group']} | {two(g['levels'])} | {med} | {pct(whole(near(F)), whole(near(L)))} | "
+                         f"{pct(whole(F['300+']), whole(L['300+']))} | {at(g['levels'], L['abroad']):.5f} | {whole(F['abroad']):.5f} | "
+                         f"{', '.join(unmet)} |")
+    lines += ["", "## A level that moves with income (the trend)", ""]
+    for name, tr in (("Two-number groups", doc["trend"]), ("With Brazil", doc["trend_with_BR"])):
+        for s in SIDES:
+            t = tr[s]
+            lines.append(f"- {name}, {s}: " + ("a trend worth a rule" if t["holds"] else "no trend") +
+                         f" ({len(tr['groups'])} groups, 4 and 2x income needed: {'yes' if t['enough'] else 'no'}"
+                         + (f"; slope {t['slope']:+.2f}, line inside every band: {'yes' if t['inside'] else 'no'}, sign kept leaving one out: {'yes' if t['sign_kept'] else 'no'}" if "slope" in t else "") + ")")
+    for f in fits:
+        if "measures" in f:
+            lines.append(f"- {f['group']}: income {f['measures']['income']:,.0f} a head (world field), the game's income term {f['inc']:.2f}")
+    lines += ["", "## A separate income power for far trips", "",
+              f"What each group's far level would still need if far trips went as income to the power (live {m.rule['eps']}); "
+              "Brazil's and Vietnam's 2008 counts grown to the game's year at that power. One world value wants them alike: "
+              "the median, and the groups whose band (Vietnam: its one pair) leaves it out.", "",
+              "| Power | " + " | ".join(doc["far_power"][0]["need"]) + " | Spread (sd of log) | without Brazil | Median | Outside |",
+              "|---:|" + "---:|" * (len(doc["far_power"][0]["need"]) + 3) + "---|"]
+    for r in doc["far_power"]:
+        lines.append(f"| {r['power']:.1f} | " + " | ".join(f"{v:.2f}" for v in r["need"].values())
+                     + f" | {r['sd']:.2f} | {r['sd_without_BR']:.2f} | {r['median']:.2f} | {', '.join(r['outside'])} |")
+    lines += ["", "## National rows against the pair rows inside their band (a resident a day)", "",
+              "| Group | Row | Count | Game, live | Pair rows inside: count | game | rows |", "|---|---|---:|---:|---:|---:|---:|"]
+    for f in fits:
+        for c in f["coverage"]:
+            lines.append(f"| {f['group']} | {c['id']} | {c['value']:.5f} | {whole(c['game']):.5f} | {c['pairs_count']:.5f} | {c['pairs_game']:.5f} | {c['n']} |")
+    return lines
+
+
+def plot_levels(fits, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+    for ax, side in zip(axes, SIDES):
+        n = SIDES.index(side)
+        for f in fits:
+            (k, (lo, hi)), x = (as_total(f)[0][n], as_total(f)[1][n]), f["measures"]["income"]
+            ax.errorbar([x], [k], yerr=[[k - lo], [hi - k]], fmt="o", color="#3b6ea8", capsize=4)
+            ax.annotate(f["group"], (x, k), textcoords="offset points", xytext=(6, 4))
+        ax.axhline(1.0, color="#999", lw=0.8)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("GDP a head at PPP (world field)")
+        ax.set_ylabel(f"{side} as a total (bar: band)")
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+
+
 def check(m, log=print):
     """The stop rule: master's own values through the scenario path (normalisers worked out again with
     `Field.with_rule`) give 1.000 on every pair row; and the registry's rule is the config files' own, so master's
@@ -754,7 +1219,7 @@ def check(m, log=print):
     for r in every:
         b, d = base.pair(r)
         s, _ = same.pair(r)
-        weekday = sum(base.both_ways(m.at[x], m.at[y])[0] for x in r["places"][0] for y in r["places"][1])
+        weekday = sum(whole(base.both_ways(m.at[x], m.at[y])[0]) for x in r["places"][0] for y in r["places"][1])
         good = b > 0 and abs(s / b - 1) < 5e-4
         ok = ok and good
         log(f"{r['id']:<36} {d:6.0f} km  weekday {weekday:9,.0f}  average day {b:9,.0f}  scenario {s:9,.0f}  "
@@ -789,15 +1254,18 @@ def main(argv=None):
     how.add_argument("--fit", action="store_true")
     how.add_argument("--write", action="store_true")
     ap.add_argument("--by-country", action="store_true", help="with --fit: the per-country fit, read-only")
+    ap.add_argument("--levels", action="store_true", help="with --fit: the level fit (kR, kT), read-only")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
-    if a.by_country and not a.fit:
-        ap.error("--by-country goes with --fit only: it writes no config")
+    if (a.by_country or a.levels) and not a.fit:
+        ap.error("--by-country and --levels go with --fit only: they write no config")
     m = Market()
     if a.check:
         return 0 if check(m) else 1
     if a.by_country:
         return by_country(m, a.out, log=lambda s: print(s, flush=True))
+    if a.levels:
+        return fit_levels(m, a.out, log=lambda s: print(s, flush=True))
     got = fit(m)
     if a.write:
         write(got["values"])

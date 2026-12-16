@@ -152,5 +152,83 @@ class PerCountry(unittest.TestCase):
         self.assertLess(f["stop"], 1e-9)
 
 
+def line_market():
+    """Four places of AA on the equator, 334 km apart (p, r, v, s); master's figures only, so no field."""
+    rule = {**{k: v for k, v in MZ.RULE.items() if k not in ("task", "date", "form", "notes")}, **MZ.pull_rule(),
+            "pull_gamma": 0.6, "pull_off": ["AA"], "near_km": 250.0, "min_trips": 0.01}
+    rows = {z: {"place": k, "country": "AA", "lon": 3.0 * k, "lat": 0.0, "g": 100.0, "t": 0.001, "a": 1e6, "ta": 5e6,
+                "inc": 0.4, "px": 0.0, "pop": 1e6, "near": []} for k, z in enumerate("prvs")}
+    m = LF.Market(rows=rows, rule=rule, field=None, borders_data={"national": {}, "national_default": 1.0})
+    m._tours = {k: 0.0 for k in range(len(rows))}
+    return m
+
+
+class Levels(unittest.TestCase):
+    """T-6716: a level multiplies a country's residents' departures, which the figures are linear in: (1, 1) gives
+    master on every pair and rate, (2, 2) exactly twice, and (kR, kT) each part by its own number."""
+
+    def test_one_one_is_master_and_two_two_is_twice(self):
+        m = two_country_market()
+        base = m.scenario()
+        one, two = m.scenario(levels={"AA": (1.0, 1.0), "BB": (1.0, 1.0)}), m.scenario(levels={"AA": (2.0, 2.0), "BB": (2.0, 2.0)})
+        rb, r1, r2 = base.rates(), one.rates(), two.rates()
+        for c in ("AA", "BB"):
+            for k in [b[0] for b in LF.BANDS] + ["abroad"]:
+                self.assertEqual(r1[c][k], rb[c][k], (c, k))
+                self.assertAlmostEqual(r2[c][k], 2 * rb[c][k], delta=1e-15 + 1e-12 * rb[c][k])
+        self.assertGreater(rb["AA"]["300+"], 0)
+        for row in ({"places": [["p"], ["q"]]}, {"places": [["b"], ["c"]]}):
+            self.assertEqual(one.pair(row), base.pair(row))
+            self.assertAlmostEqual(two.pair(row)[0] / base.pair(row)[0], 2.0, delta=1e-12)
+
+    def test_each_part_takes_its_own_number(self):
+        m = tiny_market()
+        g, t, _ = m.scenario().parts(FAR)
+        self.assertGreater(g, 0)
+        self.assertGreater(t, 0)
+        g2, t2, _ = m.scenario(levels={"AA": (3.0, 0.5)}).parts(FAR)
+        self.assertAlmostEqual(g2 / g, 3.0, delta=1e-12)
+        self.assertAlmostEqual(t2 / t, 0.5, delta=1e-12)
+
+    def fit_made_at(self, m, group, pairs, level):
+        made = m.scenario(levels={group: level})
+        rows = [{"places": [[a], [b]], "id": f"{a}{b}", "value": made.pair({"places": [[a], [b]]})[0], "modes": "all",
+                 "source": ["x"]} for a, b in pairs]
+        with patch.object(LF, "MIN_DAY", 0.0), patch.object(LF.survey_targets, "load", return_value={"sources": {"x": {"year": 1}}, "targets": []}):
+            return LF.fit_level(m, group, rows, m.scenario(), log=lambda s: None), rows
+
+    def test_the_fit_finds_the_level_its_counts_were_made_at(self):
+        # 334 km pairs are mostly ground, 667 km and more mostly far: the two sets solve for both numbers
+        m = line_market()
+        pairs = [("p", "r"), ("r", "v"), ("v", "s"), ("p", "v"), ("r", "s"), ("p", "s")]
+        base = m.scenario()
+        sides = [base.parts({"places": [[a], [b]]}) for a, b in pairs]
+        self.assertEqual(sum(g >= t for g, t, _ in sides), 3)
+        f, _ = self.fit_made_at(m, "AA", pairs, (0.8, 1.3))
+        self.assertEqual(f["kind"], "pairs")
+        self.assertAlmostEqual(f["kR"], 0.8, delta=1e-9)
+        self.assertAlmostEqual(f["kT"], 1.3, delta=1e-9)
+
+    def test_one_number_when_the_votes_dont_split(self):
+        m = two_country_market()
+        f, rows = self.fit_made_at(m, "BB", [("b", "c")] * 2, (0.8, 1.3))
+        self.assertEqual(f["kind"], "one number")
+        g, t, _ = m.scenario().parts(rows[0])
+        # a level is a total: at the fit the votes' game summed is their counts summed
+        self.assertAlmostEqual(LF.at((f["kR"], f["kT"]), (2 * g, 2 * t)) / sum(r["value"] for r in rows), 1.0, delta=1e-9)
+
+    def test_trips_abroad_above_the_target_even_at_zero_are_flagged(self):
+        """AA and BB are outside the open area, so its floor doesn't reach their trips abroad: half of live can't be
+        met at any floor, and the search says so instead of returning its last step."""
+        m = two_country_market()
+        live = LF.whole(LF.group_rates(m.scenario(), ["AA"])["abroad"])
+        self.assertGreater(live, 0)
+        got = LF.hold_abroad(m, ["AA"], {}, live / 2, "open_area_border", 1.0, lambda s: None)
+        self.assertEqual(got, (None, "under"))
+        value, flag = LF.hold_abroad(m, ["AA"], {}, live, "border", 2 * m.rule["border"], lambda s: None)
+        self.assertIsNone(flag)
+        self.assertAlmostEqual(value, m.rule["border"], delta=2 * m.rule["border"] / 512)
+
+
 if __name__ == "__main__":
     unittest.main()

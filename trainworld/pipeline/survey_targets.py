@@ -66,7 +66,12 @@ def regions(country, *, data=None):
 
 
 def tiling(rows):
-    """Select a single chain from zero to the open top, preferring complete counts to floors."""
+    """Select a single chain from zero to the open top, preferring complete counts to floors, from one survey: the
+    source of the row at zero (another survey's band row is a floor beside the chain, never a link of it)."""
+    starts = {r["source"] for r in rows if r["band"][0] == 0}
+    if len(starts) != 1:
+        raise Mismatch(f"tiling at 0 km: expected one survey, got {sorted(starts)}")
+    rows = [r for r in rows if r["source"] in starts]
     tiles = []
     edge = 0
     while edge is not None:

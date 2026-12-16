@@ -169,7 +169,8 @@ class Tiling(unittest.TestCase):
         for cc, scope, edges in [("JP", "domestic", [0, 2, 5, 10, None]),
                                  ("FR", "both", [0, 10, 100, None]),
                                  ("GB", "domestic", GAME_EDGES[:-2] + [None]),
-                                 ("IT", "both", [0, 10, None])]:
+                                 ("IT", "both", [0, 10, None]),
+                                 ("US", "domestic", GAME_EDGES)]:
             tiles = ST.tiling(ST.rows(cc, scope, edges=GAME_EDGES))
             self.assertEqual([r["band"] for r in tiles], [list(pair) for pair in zip(edges, edges[1:])])
 
