@@ -1,5 +1,7 @@
 # T-6564 plan: a blueprint branch no longer splits built track (landing 9 of 12)
 
+**Call made mid-build, 12-16 00:58 (orchestrator, to t6564):** Heads-up: T-6580 (tree t6580) also changes sim/src/track/save.rs (a new save level for linked ends). Keep your save.rs change to the BLOCKS entry and your .level file; don't renumber or reorder existing levels or blocks. Whichever of you lands second rebases and takes the next free level/tag.
+
 Written 12-15 against master 7bb32b204 by p6564 (Opus, read-only); revised 12-15 for Neon's check (notes/T-6564-check.md,
 its six gaps). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts" and section 6 item 1.
 Her 12-15: the stored cut is a **blueprint node** in docs and code (a-2026-12-15-44). Paths are under
