@@ -5,6 +5,8 @@ countries with the pull, then the open area's border floor on its cross-border p
     python pipeline/longtrip_fit.py --check            master's values through the scenario path: every pair 1.000
     python pipeline/longtrip_fit.py --fit [--out DIR]  the fit and its before/after table (printed; --out also writes it)
     python pipeline/longtrip_fit.py --write            the fit, then its values into market_pull.json and longhaul.json
+    python pipeline/longtrip_fit.py --fit --by-country [--out DIR]   each country's home gamma alone, Europe's open
+                                                       area bundled (`fit_country`), and its table: read-only
 
 Master is market-rows.json and the registry's `market.rule`. A scenario changes `pull_gamma`, `pull_phase_km` and
 `open_area_border`. Its figures are master's times the scenario's own (T-809's method): each origin place keeps its
@@ -25,12 +27,15 @@ The fit (docs/regional.md 5.1 "The long-trip pull"):
 - open_area_border: the least at which at least SOFT_SHARE of the open area's cross-border pair rows meet their
   floors (a soft minimum, Anita 2026-12-12: a few rows are outliers); never under master's.
 - one recheck: gamma again under the new floor. A gamma that moves is reported with both passes; no third pass.
+The per-country fit (her 12-16, notes/T-5960-percountry-plan.md) sets one number per group instead, its home gamma
+(pull_gamma x pull_country_gamma, or pull_off), from the median of its all-mode pairs; see `fit_country`.
 """
 import argparse
 import json
 import math
 import re
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -52,8 +57,13 @@ SOFT_SHARE = 0.75
 # the least share of the pull at an anchor's distance (400 km on a 300-700 km window)
 MIN_FADE = 0.25
 BANDS = (("100-300", 100.0, 300.0), ("300+", 300.0, math.inf))
-# the values a scenario changes, as the registry's rule names them
-KNOBS = ("pull_gamma", "pull_phase_km", "open_area_border")
+# the values a scenario changes, as the registry's rule names them; a country's home gamma is pull_gamma times its
+# pull_country_gamma, unless pull_off holds it
+KNOBS = ("pull_gamma", "pull_phase_km", "open_area_border", "pull_off", "pull_country_gamma")
+# the per-country fit (notes/T-5960-percountry-plan.md): a pair votes with at least MIN_DAY trips a day; a group fits
+# with at least MIN_VOTES votes, else its rows are floors; an end of BIG people or more makes a big-city pair
+MIN_DAY, MIN_VOTES, BIG = 1000.0, 2, 5e6
+GRID = tuple(np.round(np.arange(0.0, GAMMA_CAP + 1e-9, 0.25), 2))
 
 
 def rust_const(text, name):
@@ -137,7 +147,7 @@ class Market:
     def tables(self, R):
         """Per pair of the rows' countries: the border floor, closed or not; per country: pull off, its gamma's
         factor, its near gamma."""
-        key = json.dumps([R[k] for k in ("open_area", "open_area_border", "border_floors", "pull_off", "pull_country_gamma", "pull_near_gamma")])
+        key = json.dumps([R[k] for k in ("open_area", "open_area_border", "border_floors", "pull_off", "pull_country_gamma", "pull_near_gamma")], sort_keys=True)
         if key not in self._tables:
             cs = self.codes
             floor = np.array([[borders.long_pair_floor(R, a, b) for b in cs] for a in cs])
@@ -184,10 +194,24 @@ class Market:
             raise ValueError(f"a scenario changes only {KNOBS}, not {sorted(unknown)}")
         return Scenario(self, {**self.rule, **knobs}, master=not knobs)
 
+    def home(self, cs, gamma):
+        """Master with countries `cs` at one home gamma (None: the pull off there, as pull_off). Only the residents
+        of `cs` change: a home gamma and pull_off reach only their own country's origins (intercity.rs
+        `pull_gamma_of`; `Field.normalisers` takes the home weights only for its own country's cells), so every
+        other place keeps master's normalisers and only `cs`'s are worked out again, even at master's own values."""
+        R = self.rule
+        if gamma is not None and R["pull_gamma"] <= 0:
+            raise ValueError("a home gamma is pull_gamma times pull_country_gamma: pull_gamma is 0")
+        off = sorted(c for c in R["pull_off"] if c not in cs) + (sorted(cs) if gamma is None else [])
+        cg = dict(R["pull_country_gamma"])
+        if gamma is not None:
+            cg.update({c: gamma / R["pull_gamma"] for c in cs})
+        return Scenario(self, {**R, "pull_off": off, "pull_country_gamma": cg}, only=set(cs))
+
     def normalisers(self, ks, R=None):
         """Each place's (ground, tail) normalisers at its centre: master's field (R None), else the field under R's
         knobs (`Field.with_rule`)."""
-        key = None if R is None else json.dumps([R[k] for k in KNOBS])
+        key = None if R is None else json.dumps([R[k] for k in KNOBS], sort_keys=True)
         got = self._norm.setdefault(key, {})
         todo = [k for k in ks if k not in got]
         if todo:
@@ -196,7 +220,8 @@ class Market:
                 # one scenario's field at a time: each holds weights the size of the world field
                 if self._last is None or self._last[0] != key:
                     self._last = (key, F.with_rule({**F.rule, "open_area_border": R["open_area_border"]},
-                                                   {**F.pull, "gamma": R["pull_gamma"], "phase_km": list(R["pull_phase_km"])}))
+                                                   {**F.pull, "gamma": R["pull_gamma"], "phase_km": list(R["pull_phase_km"]),
+                                                    "off": list(R["pull_off"]), "country_gamma": dict(R["pull_country_gamma"])}))
                 F = self._last[1]
             iso = {c["iso2"]: n for n, c in enumerate(F.wf.countries)}
             for k in todo:
@@ -213,13 +238,18 @@ class Market:
 
 
 class Scenario:
-    def __init__(self, m, R, master=False):
-        self.m, self.R, self.master = m, R, master
+    def __init__(self, m, R, master=False, only=None):
+        """`only`: the countries whose places' normalisers the scenario changes (None: every country's)."""
+        self.m, self.R, self.master, self.only = m, R, master, only
         self._ratio = {}
 
     def ratios(self, ks):
-        """Each place's (g, t) times master's normalisers over this scenario's (1 for master itself)."""
+        """Each place's (g, t) times master's normalisers over this scenario's (1 for master itself, and for a place
+        outside `only`)."""
         new = [k for k in ks if k not in self._ratio]
+        if self.only is not None:
+            self._ratio.update((k, (1.0, 1.0)) for k in new if self.m.codes[self.m.c[k]] not in self.only)
+            new = [k for k in new if k not in self._ratio]
         if new:
             if self.master:
                 n = np.ones((len(new), 2))
@@ -258,14 +288,17 @@ class Scenario:
                 kms.append(d)
         return tot, min(kms)
 
-    def rates(self):
+    def rates(self, countries=None):
         """{country: {"pop", "100-300", "300+" (domestic), "abroad"}}: residents' one-way legs to market places a
-        resident on the average day, without the touristy tilt or trips to unzoned cells."""
+        resident on the average day, without the touristy tilt or trips to unzoned cells; of `countries` only, if
+        given."""
         m, R = self.m, self.R
         every = np.arange(len(m.ids))
-        g, t = self.gt(every)
-        out = {c: {"pop": 0.0, "100-300": 0.0, "300+": 0.0, "abroad": 0.0} for c in m.codes}
-        for i in every:
+        mine = every if countries is None else every[np.isin(np.array(m.codes)[m.c], list(countries))]
+        g, t = np.zeros(len(every)), np.zeros(len(every))
+        g[mine], t[mine] = self.gt(mine)
+        out = {c: {"pop": 0.0, "100-300": 0.0, "300+": 0.0, "abroad": 0.0} for c in m.codes if countries is None or c in countries}
+        for i in mine:
             o = out[m.codes[m.c[i]]]
             o["pop"] += m.pop[i]
             d = m.km(i, every)
@@ -299,10 +332,11 @@ class Scenario:
 
 def rows_of(m):
     """(anchors, unreached, the open area's cross-border floors, every pair row) as survey_targets gives them. An
-    anchor is an all-mode domestic row of a country with the pull that the pull reaches (`reached`); an all-mode row
+    anchor is an all-mode domestic row of an open-area country with the pull that the pull reaches (`reached`); an all-mode row
     it does not reach is an unmet floor the fit reports (Madrid - Valencia at 302 km, Anita 2026-12-12)."""
     every = survey_targets.pairs("domestic") + survey_targets.pairs("international")
-    pulled = lambda r: not set(r["countries"]) & set(m.rule["pull_off"])
+    # one gamma for the open area's pulled countries, as fitted on 12-12; other countries fit alone (`fit_country`)
+    pulled = lambda r: set(r["countries"]) <= set(m.rule["open_area"]) - set(m.rule["pull_off"])
     rows = survey_targets.pairs("domestic", anchor=True, ids=[r["id"] for r in every if r["scope"] == "domestic" and r["modes"] == "all" and pulled(r)])
     anchors, unreached = reached(m, rows)
     area = set(m.rule["open_area"])
@@ -438,6 +472,273 @@ def table(m, values, log=print):
     return lines, out
 
 
+# --- the per-country fit (Anita 2026-12-16: country by country, Europe bundled, then look for a trend) ---
+
+def group_of(m, c):
+    """The open area's pulled countries fit as one, Europe; every other country alone."""
+    return "Europe" if c in m.rule["open_area"] and c not in m.rule["pull_off"] else c
+
+
+def members(m, group):
+    return sorted(set(m.rule["open_area"]) - set(m.rule["pull_off"])) if group == "Europe" else [group]
+
+
+def live_gamma(m, cs):
+    """A group's home gamma on master, one number (None: the pull is off there)."""
+    R = m.rule
+    got = {None if c in R["pull_off"] else round(R["pull_gamma"] * R["pull_country_gamma"].get(c, 1.0), 6) for c in cs}
+    if len(got) != 1:
+        raise ValueError(f"the countries {cs} have different home gammas on master: {got}")
+    return got.pop()
+
+
+def domestic_by_group(m):
+    """{group: its domestic pair rows}."""
+    out = {}
+    for r in survey_targets.pairs("domestic"):
+        out.setdefault(group_of(m, r["countries"][0]), []).append(r)
+    return out
+
+
+class Sweep:
+    """One group's rows at its home gammas, each scenario's figures worked out once."""
+
+    def __init__(self, m, cs, rows, log):
+        self.m, self.cs, self.rows, self.log = m, cs, rows, log
+        self.memo, self.t0 = {}, time.monotonic()
+
+    def at(self, g):
+        key = None if g is None else round(float(g), 4)
+        if key not in self.memo:
+            s = self.m.home(self.cs, key)
+            self.memo[key] = {r["id"]: s.pair(r)[0] for r in self.rows}
+            self.log(f"  home gamma {'off' if key is None else f'{key:.4f}'}: {len(self.rows)} rows, "
+                     f"{len(self.memo)} gammas so far ({time.monotonic() - self.t0:.0f}s)")
+        return self.memo[key]
+
+    def root(self, f):
+        """(The least home gamma in [0, GAMMA_CAP] at which f(figures) >= 0, to 0.005; 'under' when f is >= 0
+        already at 0, 'over' when it is still under 0 at the cap, else None). f rises with gamma."""
+        if f(self.at(0.0)) >= 0:
+            return 0.0, "under"
+        prev = 0.0
+        for g in GRID[1:]:
+            if f(self.at(g)) >= 0:
+                a, b = prev, float(g)
+                while b - a > 0.005:
+                    mid = (a + b) / 2
+                    a, b = (a, mid) if f(self.at(mid)) >= 0 else (mid, b)
+                return b, None
+            prev = float(g)
+        return GAMMA_CAP, "over"
+
+
+def logs(fig, rows):
+    with np.errstate(divide="ignore"):
+        return np.log(np.array([fig[r["id"]] / r["value"] for r in rows]))
+
+
+def quantile(rows, p):
+    return lambda fig: float(np.quantile(logs(fig, rows), p))
+
+
+def weighted(rows):
+    return lambda fig: math.log(max(sum(fig[r["id"]] for r in rows), 1e-12) / sum(r["value"] for r in rows))
+
+
+def end_people(m, r):
+    return [sum(m.pop[m.at[z]] for z in end) for end in r["places"]]
+
+
+def fit_country(m, group, rows, log=print):
+    """One group's home gamma: where the median over its votes of log(game / count) is 0 (half over, half under).
+    A vote is an all-mode row the pull reaches (fade at least MIN_FADE on master's window) of at least MIN_DAY a day.
+    Beside it: the band (where the upper and the lower quartile cross 0), the trip-weighted value, and the median of
+    big-city pairs and of the rest apart. Fewer than MIN_VOTES votes: not fitted, every row a floor at the live value,
+    each all-mode row reached with the least home gamma meeting it. Read-only."""
+    cs = members(m, group)
+    live = live_gamma(m, cs)
+    p0, p1 = m.rule["pull_phase_km"]
+    base = m.scenario()
+    master, km = {}, {}
+    for r in rows:
+        master[r["id"]], km[r["id"]] = base.pair(r)
+    fade = {k: min(1.0, max(0.0, (d - p0) / (p1 - p0))) for k, d in km.items()}
+    votes = [r for r in rows if r["modes"] == "all" and fade[r["id"]] >= MIN_FADE and r["value"] >= MIN_DAY]
+    log(f"{group} ({', '.join(cs) if len(cs) < 6 else f'{len(cs)} countries'}): {len(rows)} rows, {len(votes)} votes, "
+        f"live home gamma {'off' if live is None else live}")
+    sw = Sweep(m, cs, rows, log)
+    out = {"group": group, "countries": cs, "live": live, "n_rows": len(rows), "n_votes": len(votes), "fitted": len(votes) >= MIN_VOTES}
+    at = live
+    if out["fitted"]:
+        g, flag = sw.root(quantile(votes, 0.5))
+        out.update(gamma=round(g, 3), flag=flag, band=[round(sw.root(quantile(votes, 0.75))[0], 3), round(sw.root(quantile(votes, 0.25))[0], 3)])
+        w, wflag = sw.root(weighted(votes))
+        out["weighted"] = {"gamma": round(w, 3), "flag": wflag}
+        big = [r for r in votes if max(end_people(m, r)) >= BIG]
+        rest = [r for r in votes if max(end_people(m, r)) < BIG]
+        if len(big) >= MIN_VOTES and len(rest) >= MIN_VOTES:
+            out["split"] = {k: {"n": len(v), "gamma": round(sw.root(quantile(v, 0.5))[0], 3), "flag": sw.root(quantile(v, 0.5))[1]}
+                            for k, v in (("big", big), ("other", rest))}
+        at = g
+    fl, fa = sw.at(live), sw.at(at)
+    out["stop"] = max((abs(fl[k] / master[k] - 1) for k in master if master[k] > 0), default=0.0)
+    out["at"] = at
+    if votes:
+        out["median_live"] = float(np.exp(np.median(logs(fl, votes))))
+        out["median_at"] = float(np.exp(np.median(logs(fa, votes))))
+    out["rows"] = []
+    vote_ids = {r["id"] for r in votes}
+    for r in sorted(rows, key=lambda r: km[r["id"]]):
+        k = r["id"]
+        e = {"id": k, "modes": r["modes"], "km": round(km[k]), "value": r["value"], "people": [round(x) for x in end_people(m, r)],
+             "live": fl[k], "at": fa[k], "vote": k in vote_ids, "set": r.get("set")}
+        if not out["fitted"] and r["modes"] == "all" and fade[k] >= MIN_FADE:
+            need, nflag = sw.root(lambda fig, k=k, v=r["value"]: math.log(max(fig[k], 1e-12) / v))
+            e["least"] = {"gamma": round(need, 3), "flag": nflag}
+        out["rows"].append(e)
+    if out["fitted"]:
+        log(f"  {group}: national rates before and after")
+        before, after = base.rates(cs), m.home(cs, at).rates(cs)
+        pop = sum(before[c]["pop"] for c in cs if c in before)
+        rate = lambda rs: sum(rs[c]["300+"] * rs[c]["pop"] for c in cs if c in rs) / pop if pop > 0 else 0.0
+        out["rate300"] = {"before": rate(before), "after": rate(after)}
+    return out
+
+
+def measures(m, cs):
+    """A group's income a head (its countries' GDP a head at PPP, people-weighted) and people per populated km²,
+    from the world field."""
+    import h3
+    wf = m.field().wf
+    idx = [n for n, c in enumerate(wf.countries) if c["iso2"] in cs]
+    sel = np.isin(wf.r5.country, idx)
+    pop, gdp = wf.r5.pop[sel], wf.r5.gdp[sel]
+    ok = np.isfinite(gdp)
+    return {"income": float((pop[ok] * gdp[ok]).sum() / pop[ok].sum()),
+            "density": float(pop.sum() / ((pop > 0).sum() * h3.average_hexagon_area(5, unit="km^2")))}
+
+
+def trend(fits):
+    """For each measure: whether the fitted gammas make a trend worth a rule (the plan's test: every two groups'
+    bands apart, and the gammas in the measure's order, rising or falling, which then holds with any one dropped);
+    with fewer than three groups, none."""
+    out = {}
+    for name in ("income", "density"):
+        xs = sorted(fits, key=lambda f: f["measures"][name])
+        apart = all(a["band"][1] < b["band"][0] or b["band"][1] < a["band"][0] for i, a in enumerate(fits) for b in fits[i + 1:])
+        gs = [f["gamma"] for f in xs]
+        ordered = gs == sorted(gs) or gs == sorted(gs, reverse=True)
+        out[name] = {"holds": len(fits) >= 3 and apart and ordered, "bands_apart": apart, "ordered": ordered, "n": len(fits)}
+    return out
+
+
+def plot(fits, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+    for ax, name, label in zip(axes, ("income", "density"), ("GDP a head at PPP (world field)", "people per populated km² (world field)")):
+        for f in fits:
+            x, g, (lo, hi) = f["measures"][name], f["gamma"], f["band"]
+            ax.errorbar([x], [g], yerr=[[g - lo], [hi - g]], fmt="o", color="#3b6ea8", capsize=4)
+            ax.annotate(f["group"], (x, g), textcoords="offset points", xytext=(6, 4))
+        ax.set_xlabel(label)
+        ax.set_ylabel("fitted home gamma (bar: quartile band)")
+        ax.set_ylim(-0.1, GAMMA_CAP + 0.1)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+
+
+def country_table(m, fits, log=print):
+    """The before/after table per group, markdown lines, and the trend."""
+    fitted = [f for f in fits if f["fitted"]]
+    for f in fitted:
+        f["measures"] = measures(m, f["countries"])
+    tr = trend(fitted)
+    g0 = m.rule["pull_gamma"]
+    show_g = lambda g: "off" if g is None else f"{g:.2f}"
+    lines = ["# T-5960 per-country long-trip fit (read-only)", "",
+             "Home gamma (the pull's strength for a country's own trips), fitted per country, Europe bundled. A vote is an "
+             f"all-mode pair at least {MIN_FADE:.0%} into the 300-700 km window (400 km+) with at least {MIN_DAY:,.0f} trips a day; "
+             "the fit is where half the votes have the game over the count and half under. Trips are one-way, both ways "
+             "together, on the average day.", "",
+             "| Group | Votes | Live gamma | Fitted gamma | Band | Trip-weighted | Big-city / other pairs | Median game / count, live | at the fit | Domestic 300+ trips change | Note |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for f in fits:
+        if not f["fitted"]:
+            continue
+        note = {"under": "over the counts even with no pull: a level gap", "over": "under the counts even at the cap: a level gap", None: ""}[f["flag"]]
+        sp = f.get("split")
+        split = f"{sp['big']['gamma']:.2f} ({sp['big']['n']}) / {sp['other']['gamma']:.2f} ({sp['other']['n']})" if sp else ""
+        r3 = f["rate300"]
+        ch = f"{r3['after'] / r3['before'] - 1:+.0%}" if r3["before"] > 0 else ""
+        unmet = [e["id"] for e in f["rows"] if e["modes"] != "all" and e["at"] < e["value"]]
+        if unmet:
+            note = (note + "; " if note else "") + f"floors unmet: {', '.join(unmet)}"
+        lines.append(f"| {f['group']} | {f['n_votes']} | {show_g(f['live'])} | {f['gamma']:.2f} | {f['band'][0]:.2f}-{f['band'][1]:.2f} | "
+                     f"{f['weighted']['gamma']:.2f} | {split} | {f['median_live']:.2f} | {f['median_at']:.2f} | {ch} | {note} |")
+    lines += ["", "## Trend", ""]
+    for name, t in tr.items():
+        lines.append(f"- {name}: {'a trend worth a rule' if t['holds'] else 'no trend'} ({t['n']} fitted groups; bands apart: "
+                     f"{'yes' if t['bands_apart'] else 'no'}; gammas in order: {'yes' if t['ordered'] else 'no'})")
+    for f in fitted:
+        lines.append(f"- {f['group']}: income {f['measures']['income']:,.0f}, density {f['measures']['density']:,.0f} a km²")
+    med = float(np.median([f["gamma"] for f in fitted])) if fitted else None
+    lines += ["", "## For countries with no counts", "", f"- keep the live {g0}",
+              f"- the fitted groups' median, {med:.2f}" if med is not None else "- no fitted groups for a median",
+              "- a trend's value: none holds" if not any(t["holds"] for t in tr.values()) else "- a trend's value: see above"]
+    lines += ["", "## Hand rows that don't vote, and unfitted groups (game / count; at the fit, else live)", "",
+              "Partial-mode rows are floors; all-mode rows the pull doesn't reach are reported only. A pair set's rows "
+              "that don't vote are in fit.json.", "",
+              "| Group | Row | Modes | km | Count | Live | At the fit | Least gamma meeting it |", "|---|---|---|---:|---:|---:|---:|---:|"]
+    for f in fits:
+        for e in f["rows"]:
+            if f["fitted"] and (e["vote"] or e["set"]):
+                continue
+            modes = e["modes"] if e["modes"] == "all" else "+".join(e["modes"])
+            least = e.get("least")
+            ls = "" if not least else {"under": "0 (over unpulled)", "over": "over the cap", None: f"{least['gamma']:.2f}"}[least["flag"]]
+            lines.append(f"| {f['group']} | {e['id']} | {modes} | {e['km']:,} | {e['value']:,} | {e['live'] / e['value']:.2f} | "
+                         f"{e['at'] / e['value']:.2f} | {ls} |")
+    lines += ["", "## Votes (game / count)", ""]
+    for f in fitted:
+        vs = sorted((e for e in f["rows"] if e["vote"]), key=lambda e: -e["value"])
+        lines += [f"### {f['group']}: {len(vs)} votes" + (", the 25 biggest (the rest in fit.json)" if len(vs) > 25 else ""), "",
+                  "| Row | km | Count | People at the ends (M) | Live | At the fit |", "|---|---:|---:|---|---:|---:|"]
+        for e in vs[:25]:
+            lines.append(f"| {e['id']} | {e['km']:,} | {e['value']:,} | {e['people'][0] / 1e6:.1f} / {e['people'][1] / 1e6:.1f} | "
+                         f"{e['live'] / e['value']:.2f} | {e['at'] / e['value']:.2f} |")
+        lines.append("")
+    return lines, {"trend": tr, "fallback_median": med}
+
+
+def by_country(m, out=None, log=print):
+    if out:
+        Path(out).mkdir(parents=True, exist_ok=True)
+    fits = []
+    for group, rows in sorted(domestic_by_group(m).items(), key=lambda e: -len(e[1])):
+        fits.append(fit_country(m, group, rows, log))
+        f = fits[-1]
+        log(f"  {group}: " + (f"gamma {f['gamma']:.3f} ({f['flag'] or 'in range'}), band {f['band']}, stop rule {f['stop']:.1e}"
+                              if f["fitted"] else f"not fitted ({f['n_votes']} votes), stop rule {f['stop']:.1e}"))
+    lines, doc = country_table(m, fits, log)
+    print("\n".join(lines))
+    if out:
+        out = Path(out)
+        (out / "table.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (out / "fit.json").write_text(json.dumps({"groups": fits, **doc}, indent=1, default=float) + "\n", encoding="utf-8")
+        fitted = [f for f in fits if f["fitted"]]
+        if fitted:
+            plot(fitted, out / "trend.png")
+        print("wrote", out / "table.md", out / "fit.json", "and trend.png")
+    bad = [f["group"] for f in fits if f["stop"] >= 5e-4]
+    if bad:
+        log(f"FAIL: the stop rule (each group's live value through the per-country path: 1.000) in {', '.join(bad)}")
+    return 0 if not bad else 1
+
+
 def check(m, log=print):
     """The stop rule: master's own values through the scenario path (normalisers worked out again with
     `Field.with_rule`) give 1.000 on every pair row; and the registry's rule is the config files' own, so master's
@@ -487,11 +788,16 @@ def main(argv=None):
     how.add_argument("--check", action="store_true")
     how.add_argument("--fit", action="store_true")
     how.add_argument("--write", action="store_true")
+    ap.add_argument("--by-country", action="store_true", help="with --fit: the per-country fit, read-only")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
+    if a.by_country and not a.fit:
+        ap.error("--by-country goes with --fit only: it writes no config")
     m = Market()
     if a.check:
         return 0 if check(m) else 1
+    if a.by_country:
+        return by_country(m, a.out, log=lambda s: print(s, flush=True))
     got = fit(m)
     if a.write:
         write(got["values"])

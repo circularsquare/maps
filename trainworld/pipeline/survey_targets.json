@@ -1,5 +1,5 @@
 {
- "about": "T-5976: every survey figure a fit or check uses, written by hand once, already in the game's trip: one-way legs per resident (all ages) on the average day of the year, straight-line km, one scope (domestic, international or both). value is that rate; steps is its arithmetic; bound floor means the game should be at or above it. T-5960: pairs are published counts between two game places (places: the market-rows ids at each end, an end of several ids is their sum): one-way trips a day, both ways together, on the average day of the year, scope domestic or international, every one a floor; only a row of all modes may anchor a fit. Read only through survey_targets.py. Card fields: artifacts/trainworld/targets/card-fields.md.",
+ "about": "T-5976: every survey figure a fit or check uses, written by hand once, already in the game's trip: one-way legs per resident (all ages) on the average day of the year, straight-line km, one scope (domestic, international or both). value is that rate; steps is its arithmetic; bound floor means the game should be at or above it. T-5960: pairs are published counts between two game places (places: the market-rows ids at each end, an end of several ids is their sum): one-way trips a day, both ways together, on the average day of the year, scope domestic or international, every one a floor; only a row of all modes may anchor a fit. pair_sets name files of such rows written once from a raw download by pipeline/pair_counts.py, every row of a set under its one card, scope and modes. Read only through survey_targets.py. Card fields: artifacts/trainworld/targets/card-fields.md.",
  "sources": {
   "nhts_2017": {
    "name": "FHWA National Household Travel Survey",
@@ -363,6 +363,66 @@
    "known_gaps": "read off a bar chart, about plus or minus 10%; modelled from 2012 data, not counted",
    "evidence": "Figure 5-1: New York/North Jersey - Boston about 18.3M a year, Washington - New York/North Jersey about 7.2M (notes/archive/t0001-0499/T-268.md, notes/T-379.md)"
   },
+  "nhts_nextgen_2022": {
+   "name": "FHWA NextGen NHTS passenger OD data, 2022 annual (583 zones: state parts of metro areas and the rest of each state)",
+   "unit": "passenger trip from origin to destination zone, one way, from phone location data; an air trip is airport to airport, a rail trip is linked from true origin to destination",
+   "who": "everyone with a sampled phone, expanded to the population; truck drivers removed",
+   "where": "domestic, zone to zone",
+   "purposes": "all (work and non-work imputed)",
+   "modes": "all: air, rail, vehicle (car and bus), active transport and ferries",
+   "time_base": "annual, 2022 (the year's trips / 365 is the average day)",
+   "distance": "route length along the matched road or rail path (air: between the airports); a row keeps only the trips over 150 miles, the game's far pairs being worked out at their centres",
+   "thresholds": "150 miles route length (the source's band edge)",
+   "per_person_base": "none: a count between two places",
+   "year": 2022,
+   "known_gaps": "a trip ends at a long enough stop, so a long drive with a stop splits in two and the pair is undercounted; modes are imputed; air is counted between the airports' zones; zones join game places by where most of their people live (pipeline/pair_counts.py)",
+   "evidence": "nhts.ornl.gov/od, 2022_Passenger_OD_Annual.zip (2022_Passenger_OD_Annual_Data.csv, annual_total_trips and mode_* columns) and NextGen_OD_Zone_ESRI_11152022.zip; definitions in the portal's Quick Start Guide (2023-03-15) pp8-9"
+  },
+  "chsr_bpm_v3": {
+   "name": "California High-Speed Rail Ridership and Revenue Model, Business Plan Model V3 documentation (Cambridge Systematics), Table 2-11: average daily long-distance trips between regions",
+   "unit": "trip in production-attraction form (a round trip is two trips from the home end); both rows of a pair added give the trips both ways",
+   "who": "California residents (2012-13 California Household Travel Survey, expanded)",
+   "where": "domestic, between California's planning regions (SCAG, MTC, SANDAG, SACOG, San Joaquin Valley, rest)",
+   "purposes": "all",
+   "modes": "all: auto, bus, rail, air",
+   "time_base": "average day, 2012-13",
+   "distance": "trips over 50 miles",
+   "thresholds": "50 miles",
+   "per_person_base": "none: a count between two places",
+   "year": "2012-13 survey (model documentation V3)",
+   "known_gaps": "California residents only (visitors from elsewhere left out); a recall survey of long trips",
+   "evidence": "hsr.ca.gov/docs/about/ridership/CHSR_Ridership_and_Revenue_Model_BP_Model_V3_Model_Doc.pdf p2-24 Table 2-11: SCAG to MTC 24,004, MTC to SCAG 22,422, MTC to SANDAG 5,648, SANDAG to MTC 4,465"
+  },
+  "vitranss2_2008": {
+   "name": "JICA VITRANSS 2 (Vietnam national transport strategy study) final report, Table 3.2.6: interprovincial passenger movements, 2008",
+   "unit": "passenger between two provinces, two-way movement",
+   "who": "all travellers",
+   "where": "domestic, province to province",
+   "purposes": "all",
+   "modes": "all: car, bus, rail, air and motorcycle (motorcycle printed apart, 0 for Hanoi - Ho Chi Minh City)",
+   "time_base": "passengers a day, 2008 (taken as the average day)",
+   "distance": "none used: whole trips between two provinces (the table's 1,508 km is by road)",
+   "thresholds": "none",
+   "per_person_base": "none: a count between two places",
+   "year": 2008,
+   "known_gaps": "before the domestic air boom of the 2010s; the day type is not stated",
+   "evidence": "openjicareport.jica.go.jp/pdf/11999943_02.pdf, Table 3.2.6 rank 18: Hanoi - Ho Chi Minh, 1,508 km, car 36, bus 1,606, rail 1,537, air 6,960, total 10,139, MC 0"
+  },
+  "halcrow_2008": {
+   "name": "Rio de Janeiro - Sao Paulo - Campinas high-speed rail study, Vol 1 demand and revenue forecast (Halcrow-Sinergia), Table 6-7",
+   "unit": "trip between two cities a year (both directions assumed)",
+   "who": "all travellers",
+   "where": "domestic, city to city",
+   "purposes": "all",
+   "modes": "all: air, bus and car (no passenger rail runs)",
+   "time_base": "annual, 2008",
+   "distance": "none: whole trips between two places",
+   "thresholds": "none",
+   "per_person_base": "none: a count between two places",
+   "year": 2008,
+   "known_gaps": "whether both directions are counted is not stated; read from a public copy of the report (slideshare)",
+   "evidence": "slideshare.net/slideshow/vol1demand-revenue-forecastfinal-report/1736699, Table 6-7: Rio - Sao Paulo 7.308M a year (air 60%, bus 23%, car 17%), Rio - Campinas 483k (research/intercity-pair-counts.md)"
+  },
   "db_2026": {
    "name": "Deutsche Bahn press release, 11 June 2026, reopening of the Hamburg - Berlin line (board member Peterson)",
    "unit": "long-distance passenger on the line a day",
@@ -713,6 +773,20 @@
   {"id": "eu-copenhagen-stockholm-air", "source": ["fr24_2026"], "places": [["cop"], ["sto"]], "countries": ["DK", "SE"], "scope": "international", "modes": ["air"], "purposes": "all", "value": 3915, "bound": "floor",
    "steps": "CPH-ARN 3,915 a day (SAS hubs at both ends, so many are connections; rail and car out)"},
   {"id": "sg-my-singapore-kuala-lumpur-air", "source": ["malaysiakini_2019"], "places": [["sin"], ["kua"]], "countries": ["SG", "MY"], "scope": "international", "modes": ["air"], "purposes": "all", "value": 10959, "bound": "floor",
-   "steps": "about 4M a year / 365 = 10,959 (coach and car out)"}
+   "steps": "about 4M a year / 365 = 10,959 (coach and car out)"},
+  {"id": "us-chsr-la-sf-bay", "source": ["chsr_bpm_v3"], "places": [["lsn", "riv", "veu"], ["snf", "scy", "smu"]], "countries": ["US", "US"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 46426, "bound": "floor",
+   "steps": "SCAG to MTC 24,004 + MTC to SCAG 22,422 = 46,426 a day; SCAG is the game's lsn, riv and veu, MTC its snf, scy and smu"},
+  {"id": "us-chsr-sf-bay-san-diego", "source": ["chsr_bpm_v3"], "places": [["snf", "scy", "smu"], ["snd"]], "countries": ["US", "US"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 10113, "bound": "floor",
+   "steps": "MTC to SANDAG 5,648 + SANDAG to MTC 4,465 = 10,113 a day; MTC is the game's snf, scy and smu"},
+  {"id": "vn-vitranss2-hanoi-ho-chi-minh-city", "source": ["vitranss2_2008"], "places": [["hao"], ["hoc"]], "countries": ["VN", "VN"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 10139, "bound": "floor",
+   "steps": "car 36 + bus 1,606 + rail 1,537 + air 6,960 = 10,139 a day both ways (motorcycle 0)"},
+  {"id": "br-halcrow-rio-sao-paulo", "source": ["halcrow_2008"], "places": [["rio"], ["sao"]], "countries": ["BR", "BR"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 20022, "bound": "floor",
+   "steps": "7,308,000 a year / 365 = 20,022"},
+  {"id": "br-halcrow-rio-campinas", "source": ["halcrow_2008"], "places": [["rio"], ["cam"]], "countries": ["BR", "BR"], "scope": "domestic", "modes": "all", "purposes": "all", "value": 1323, "bound": "floor",
+   "steps": "483,000 a year / 365 = 1,323"}
+ ],
+ "pair_sets": [
+  {"id": "jp_mlit_2015", "source": "mlit_ir_fy2015", "file": "survey_pairs/jp_mlit_2015.json", "scope": "domestic", "modes": "all", "purposes": "all but commuting, school and their return home"},
+  {"id": "us_nextgen_2022", "source": "nhts_nextgen_2022", "file": "survey_pairs/us_nextgen_2022.json", "scope": "domestic", "modes": "all", "purposes": "all"}
  ]
 }

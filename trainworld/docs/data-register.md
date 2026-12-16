@@ -376,6 +376,18 @@ Hechi - Nanning (no count, a guess and a timetable), T-3254's scaled Polish and 
 Tokyo - Osaka (Japan is not an anchor, her 12-11; JR Central's 153k rail + air a day is region to region). - an
 all-mode Paris - Lyon count, a Munich - Vienna or Zurich - Milan count (not searched: no web search in T-5960's run).
 
+All-mode pair sets for the per-country fit (T-5960, 12-16; research/intercity-pair-counts.md), each written once by
+`pipeline/pair_counts.py` into `pipeline/survey_pairs/`: U Japan, MLIT net-flow survey FY2015 prefecture to
+prefecture (e-Stat 00600465, annual by main mode), onto the 41 packs exactly (199 pairs over 1,000 a day); U the US,
+NextGen NHTS OD 2022 annual (nhts.ornl.gov/od, 583 zones, phone data), zones joined to the place holding most of their
+people (1,818 pairs); U the US, CHSR ridership model V3 Table 2-11 (LA - SF Bay, SF Bay - San Diego, California
+residents); U Vietnam, JICA VITRANSS 2 Table 3.2.6 (Hanoi - Ho Chi Minh City, 2008; Table 3.2.5's national band row
+not stored); U Brazil, the Halcrow-Sinergia Rio - Sao Paulo high-speed rail study 2008 (Rio - Sao Paulo, Rio -
+Campinas). G Australia, HSR Study Phase 2 Appendix Group 1 Table 2-1 (Sydney - Melbourne, - Brisbane): 403 to scripts,
+hers to fetch. ? Egypt, JICA MiNTS 2010: a national rate over 100 km from a snippet, its OD table not found; ? Spain,
+the transport ministry's phone OD (403 above), and Germany's Verkehrsprognose 2040 NUTS3 matrix (licence
+unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
+
 ## Destinations
 
 | Country | Schools | Universities | Medical | Airports |

@@ -5,7 +5,7 @@ the game's trip (one-way legs per resident, all ages, the average day of the yea
 
 `rows()` refuses a row that doesn't count what its caller counts, naming the row and the field, so no
 caller converts a survey figure where it uses it. `pairs()` (T-5960) does the same for counts between two places,
-and refuses a row of fewer modes as an anchor. `compare` reads `trip_bands --json` output; it exits 1
+hand rows and pair sets' rows alike (`every_pair`), and refuses a row of fewer modes as an anchor. `compare` reads `trip_bands --json` output; it exits 1
 when the game is under a floor."""
 import argparse
 import json
@@ -91,6 +91,25 @@ def pair_label(r):
     return f'{r["id"]} ({", ".join(r["source"])}, {ends})'
 
 
+def every_pair(data=None):
+    """Every pair row: the hand rows, then each pair set's rows with the set's card, scope, modes and purposes
+    (a set's file is written by pipeline/pair_counts.py). Ids are unique across both."""
+    data = data or load()
+    out = list(data.get("pairs", []))
+    for s in data.get("pair_sets", []):
+        doc = json.loads((FILE.parent / s["file"]).read_text(encoding="utf-8"))
+        if doc["set"] != s["id"]:
+            raise ValueError(f"pair set {s['id']}: its file {s['file']} holds set {doc['set']}")
+        out += [{**r, "source": [s["source"]], "scope": s["scope"], "modes": s["modes"], "purposes": s["purposes"],
+                 "bound": "floor", "set": s["id"]} for r in doc["rows"]]
+    seen = set()
+    for r in out:
+        if r["id"] in seen:
+            raise ValueError(f"pair row id {r['id']} twice")
+        seen.add(r["id"])
+    return out
+
+
 def pairs(scope, *, anchor=False, ids=None, modes="all", day="average", data=None):
     """T-5960: the pair rows in the caller's scope (trips a day between two places, both ways), every one a floor.
 
@@ -101,8 +120,7 @@ def pairs(scope, *, anchor=False, ids=None, modes="all", day="average", data=Non
         raise Mismatch(f"day: every pair row is the average day of the year, the caller counts {day}")
     if scope not in PAIR_SCOPES:
         raise ValueError(f"scope {scope!r} is not one of {PAIR_SCOPES}")
-    data = data or load()
-    every = data.get("pairs", [])
+    every = every_pair(data)
     if ids is not None:
         unknown = sorted(set(ids) - {r["id"] for r in every})
         if unknown:

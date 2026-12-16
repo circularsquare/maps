@@ -102,9 +102,10 @@ class Pairs(unittest.TestCase):
         import json
         data = ST.load()
         places = json.loads((Path(__file__).parents[1] / "app/src/game/market-rows.json").read_text(encoding="utf-8"))
-        ids = [r["id"] for r in data["pairs"]] + [r["id"] for r in data["targets"]]
+        every = ST.every_pair(data)
+        ids = [r["id"] for r in every] + [r["id"] for r in data["targets"]]
         self.assertEqual(len(ids), len(set(ids)))
-        for r in data["pairs"]:
+        for r in every:
             for s in r["source"]:
                 self.assertIn(s, data["sources"], r["id"])
                 self.assertEqual([f for f in FIELDS if f not in data["sources"][s]], [], s)
@@ -115,6 +116,52 @@ class Pairs(unittest.TestCase):
                     self.assertEqual(places[z]["country"], country, (r["id"], z))
             self.assertGreater(r["value"], 0, r["id"])
             self.assertTrue(r["steps"], r["id"])
+
+    def test_a_set_row_cites_its_sets_card_and_anchors(self):
+        data = ST.load()
+        for s in data["pair_sets"]:
+            rows = [r for r in ST.every_pair(data) if r.get("set") == s["id"]]
+            self.assertTrue(rows, s["id"])
+            self.assertEqual({tuple(r["source"]) for r in rows}, {(s["source"],)})
+        (r,) = ST.pairs("domestic", anchor=True, ids=["jp-mlit-osa-tyo"])
+        self.assertEqual(r["modes"], "all")
+
+
+class PairCounts(unittest.TestCase):
+    """T-5960: the JP converter on MLIT's raw prefecture file gives the research note's Kanto 4 - Kinki 4."""
+
+    def test_kanto_kinki(self):
+        import pair_counts as PC
+        raw = PC.SETS["jp"][2]
+        if not raw.exists():
+            self.skipTest(f"the raw MLIT file is not in {raw.parent}")
+        t = PC.jp_pair(PC.jp_flows(raw), [11, 12, 13, 14], [26, 27, 28, 29])
+        self.assertEqual(round(t[5] * 1000 / 365), 135400)
+
+    def test_a_us_zone_joins_the_place_holding_over_half_its_people(self):
+        import numpy as np
+        import pair_counts as PC
+        # zone Z1: 60 people in place a, 40 in b; zone Z2: 40 in a, 30 in b, 30 in no place; Z3 empty
+        zone_of = np.array([0, 0, 1, 1, 1])
+        place_of = np.array([0, 1, 0, 1, -1])
+        pop = np.array([60.0, 40.0, 40.0, 30.0, 30.0])
+        unit, people, left = PC.join_zones(zone_of, place_of, pop, ["Z1", "Z2", "Z3"], ["a", "b"])
+        self.assertEqual(unit, {"Z1": "a"})
+        self.assertEqual(people, {"Z1": (100.0, 60.0)})
+        self.assertEqual(left, [["Z2", 100, 0.4]])
+
+    def test_a_us_row_counts_only_trips_over_150_miles(self):
+        import pair_counts as PC
+        cols = {"annual_total_trips": "1000", "distance_150_300": "30", "distance_gt300": "20"}
+        for m, (mid, far) in zip(PC.US_MODES, ((5, 15), (10, 0), (15, 5), ("", ""))):
+            cols[f"{m}_150_300mi"], cols[f"{m}_gt300mi"] = str(mid), str(far)
+        self.assertEqual(PC.us_flow(cols), [1000.0, 50.0, 20.0, 10.0, 20.0, 0.0])
+
+    def test_every_mlit_zone_in_one_pack(self):
+        import pair_counts as PC
+        zones = PC.jp_zones()
+        self.assertEqual(zones["tyo"], [8, 11, 12, 13, 14])
+        self.assertEqual(sum(len(v) for v in zones.values()), 50)
 
 
 class Tiling(unittest.TestCase):
