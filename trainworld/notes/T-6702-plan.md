@@ -1,0 +1,4 @@
+# T-6702 plan
+
+**Call made mid-build, 12-16 12:58 (orchestrator, to t6702):** Note: your task is landing 9b of notes/T-6564-plan.md (T-6702), not 9a1 or 9a2: if your brief lists files from the plan's 'Production files (9a1)' or '(9a2)' blocks, ignore those. 9b's scope is its own section plus the port-count audit list (net/conns.rs, ends.rs, loops.rs, capacity.rs, invariants.rs, net/stations.rs, net/validate.rs, pair_walk.rs, passing.rs, perdir.rs and the rest named there). net/validate.rs and perdir.rs are also being changed by T-6705's tree: touch only the port-count lines there.
+
