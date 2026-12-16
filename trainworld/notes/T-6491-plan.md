@@ -1,5 +1,7 @@
 # T-6491 plan: an added track connects by itself
 
+**Call made mid-build, 12-16 18:47 (orchestrator, answering t6491's question 1):** Orchestrator: don't use your shorter wording (it changes her words: 'copies', 'aligned', 'direction'). Use this 30-word version of her approved text, same meaning: 'Adding a track takes its neighbour's drawn shape and spacing (10 m or more beside an outward platform); its ends join free ends they line up with, taking their way.' Keep 'lines up' = within 0.5 m in the docs. Carry on. Question: "T-6491 feature gates reject the exact approved R90 at 35 words (max 30). Keep it for an orchestrator override or approve this shorter wording? I recommend: An added track copies neighboring shape and spacing (at least 10 m beside outward platforms) and joins only aligned free ends, taking their direction. The 0.5 m is in docs."
+
 Rewritten 12-16 against master 0a2b00c37 (after T-6718, 418114e7f); revised the same day after Neon's check
 (`notes/T-6491-check.md`: the extra trial per hover, ways across several picked stretches, a missing caller). Read
 only; nothing built or run. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `trainworld/`.
