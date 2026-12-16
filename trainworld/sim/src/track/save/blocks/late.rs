@@ -708,6 +708,63 @@ pub(crate) fn read_llg1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     Ok(())
 }
 
+pub(crate) fn write_lpn1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    if c.net.dedges.bp_hosts.is_empty() { return; }
+    let hosts: Vec<_> = c.edges.iter().enumerate().filter_map(|(i, &e)| {
+        let tracks = &c.net.edge_recs[e as usize];
+        (!tracks.blueprint_nodes().is_empty()).then_some((i, tracks))
+    }).collect();
+    w.tag(tag);
+    w.u(hosts.len() as u64);
+    for (i, tracks) in hosts {
+        w.u(i as u64);
+        w.u(tracks.blueprint_nodes().len() as u64);
+        for b in tracks.blueprint_nodes() {
+            w.i(b.s);
+            w.u(c.node_id[b.node as usize] as u64);
+            w.u(b.ends.len() as u64);
+            for &(key, [a, z]) in &b.ends {
+                w.u(tracks.slot_of(key).unwrap() as u64);
+                w.u(a as u64);
+                w.u(z as u64);
+            }
+        }
+    }
+}
+
+pub(crate) fn read_lpn1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
+    use crate::track::tracks::BlueprintNode;
+    if !r.take_tag(tag) { return Ok(()); }
+    let bad = || "LPN1: bad blueprint node".to_string();
+    for _ in 0..r.ux()? {
+        let e = r.u32()?;
+        let mut data = c.net.edge_data(e).filter(|d| d.built && d.tracks.blueprint_nodes().is_empty()).ok_or_else(bad)?;
+        let count = r.ux()?;
+        if !(1..=crate::track::tracks::MAX_BLUEPRINT_NODES).contains(&count) { return Err(bad()); }
+        let mut nodes = Vec::new();
+        for _ in 0..count {
+            let (s, node) = (r.i()?, r.u32()?);
+            if s <= 0 || !c.net.node_ok(node) || c.net.dedges.bp_hosts.contains_key(&node)
+                || nodes.iter().any(|b: &BlueprintNode| b.node == node || b.s == s) {
+                return Err(bad());
+            }
+            let mut ends = vec![];
+            for _ in 0..r.ux()? {
+                let key = data.tracks.recs().get(r.ux()?).ok_or_else(bad)?.key;
+                let ids = [r.u32()?, r.u32()?];
+                if ends.iter().any(|&(k, _)| k == key) || ids.contains(&0) || ids[0] == ids[1] {
+                    return Err(bad());
+                }
+                ends.push((key, ids));
+            }
+            nodes.push(BlueprintNode { s, node, ends });
+        }
+        data.tracks.set_blueprint_nodes(nodes);
+        c.net.set_edge(e, Some(data)).map_err(|_| bad())?;
+    }
+    Ok(())
+}
+
 /// T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.
 pub(crate) fn fold_ltw(c: &mut DecodeCtx) {
     if c.ltw_counts.is_empty() && c.ltw_parent.is_empty() {

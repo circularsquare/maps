@@ -137,9 +137,26 @@ pub struct TrackRec {
 
 pub use super::lateral::{TrackEase, EASE_SCALE};
 
+// A path window has four bits per endpoint, with zero reserved for the part's own end.
+pub const MAX_BLUEPRINT_NODES: usize = 15;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlueprintNode {
+    /// Same fixed point as TrackEase so a split has one boundary.
+    pub s: i64,
+    pub node: u32,
+    pub ends: Vec<(u8, [u32; 2])>,
+}
+
+impl BlueprintNode {
+    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.ends.iter().flat_map(|&(_, ids)| ids)
+    }
+}
+
 /// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>, bool);
+pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>, bool, Vec<BlueprintNode>);
 
 impl Default for Tracks {
     fn default() -> Self {
@@ -148,6 +165,24 @@ impl Default for Tracks {
 }
 
 impl Tracks {
+    pub fn blueprint_nodes(&self) -> &[BlueprintNode] {
+        &self.3
+    }
+
+    pub fn set_blueprint_nodes(&mut self, mut nodes: Vec<BlueprintNode>) {
+        assert!(nodes.len() <= MAX_BLUEPRINT_NODES);
+        nodes.sort_by_key(|b| b.s);
+        self.3 = nodes;
+    }
+
+    fn nodes_for(&self, keep: impl Fn(u8) -> bool) -> Vec<BlueprintNode> {
+        let mut nodes = self.3.clone();
+        for b in &mut nodes {
+            b.ends.retain(|&(key, _)| keep(key));
+        }
+        nodes
+    }
+
     /// `n` tracks (1 to 16) with the defaults: keys in slot order, every way unset and every join `Auto`, partners
     /// as `default_way` lays the ways (doubles side by side, 4 tracks 0-3 and 1-2 for `left, left, right, right`, and
     /// for odd `n >= 3` the middle track its own partner).
@@ -167,7 +202,7 @@ impl Tracks {
             }
             _ => Some(k ^ 1),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }).collect(), vec![], false)
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }).collect(), vec![], false, vec![])
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -317,7 +352,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }], vec![], false)
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }], vec![], false, vec![])
     }
 
     /// A crossover stays single even when its host narrows and the two look alike.
@@ -336,7 +371,7 @@ impl Tracks {
 
     /// T-4085: the same tracks with none still in the blueprint (Construct built them), so none held either.
     pub fn all_built(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone(), self.2)
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone())
     }
 
     /// T-4520: whether the track in `slot` runs both ways until Construct (`TrackRec::held`).
@@ -351,11 +386,11 @@ impl Tracks {
 
     /// T-4520: the same tracks with each held one running its own way now, as Construct leaves them.
     pub fn released(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone(), self.2)
+        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone())
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
-        Tracks(recs, vec![], false)
+        Tracks(recs, vec![], false, vec![])
     }
 
     /// T-5401: stored end-tapers/eases on this piece.
@@ -465,7 +500,7 @@ impl Tracks {
             r.off = off;
         }
         let crossover = self.2 && recs.len() == 1;
-        Tracks(recs, self.1.clone(), crossover)
+        Tracks(recs, self.1.clone(), crossover, self.3.clone())
     }
 
     /// T-5220, T-5229: these tracks widened by `left` new ones outside slot 0 and `right` outside the last, laid
@@ -552,7 +587,7 @@ impl Tracks {
 
     /// T-4826: the largest end id any of these tracks holds.
     pub fn max_end(&self) -> u32 {
-        self.0.iter().flat_map(|t| t.end).max().unwrap_or(0)
+        self.0.iter().flat_map(|t| t.end).chain(self.3.iter().flat_map(BlueprintNode::ids)).max().unwrap_or(0)
     }
 
     /// The same tracks with every join and end id at `end` cleared: a piece split in two, whose halves meet at a new
@@ -586,6 +621,7 @@ impl Tracks {
                 .collect(),
             vec![],
             self.2,
+            vec![],
         )
     }
 
@@ -598,7 +634,7 @@ impl Tracks {
         let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
         let off = (cm != 0).then_some(cm);
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, opened: 0, off, ..*t }], eases, self.2))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, opened: 0, off, ..*t }], eases, self.2, self.nodes_for(|k| k == key)))
     }
 
     /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
@@ -620,7 +656,7 @@ impl Tracks {
         let half = (m.saturating_sub(1) as f64) / 2.0;
         let eases: Vec<TrackEase> = self.1.iter().copied().filter(|e| kept.iter().any(|(_, r, _)| r.key == e.key)).collect();
         let mut t = Tracks(
-            kept.into_iter()
+            kept.iter().copied()
                 .enumerate()
                 .map(|(new_s, (old_s, r, way))| {
                     let cm = (self.slot_off_m(old_s) * 100.0).round() as i16;
@@ -631,6 +667,7 @@ impl Tracks {
                 .collect(),
             eases,
             self.2 && m == 1,
+            self.nodes_for(|k| kept.iter().any(|(_, r, _)| r.key == k)),
         );
         t.repair(right_hand);
         t

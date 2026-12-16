@@ -2644,10 +2644,10 @@ fn t5418_stub_extend_shifts_and_extends_eases() {
         for j in 0..=200 {
             let s = j as f64 * 0.25;
             let want_first = ease_sum(&eff, k, (s - on).max(0.0));
-            assert!((ease_sum(&first, k, s) - want_first).abs() < 1e-3, "a end lengthened: key {k} at {s}");
+            assert!((ease_sum(&first.eases, k, s) - want_first).abs() < 1e-3, "a end lengthened: key {k} at {s}");
             let s2 = s * (len - cut + on) / 50.0;
             let want_second = ease_sum(&eff, k, (cut + s2).min(len));
-            assert!((ease_sum(&second, k, s2) - want_second).abs() < 1e-3, "b end lengthened: key {k} at {s2}");
+            assert!((ease_sum(&second.eases, k, s2) - want_second).abs() < 1e-3, "b end lengthened: key {k} at {s2}");
         }
     }
 }

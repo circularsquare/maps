@@ -624,11 +624,11 @@ type EndSeen = (u32, u8, u8, Vec<TrackSeen>);
 /// `p` the ports `nt` was compiled with.
 fn ends_seen(p: &Ports, nt: &NodeTracks) -> Vec<EndSeen> {
     let to = |list: &[(u8, u8)], a: usize| -> Vec<MoveSeen> {
-        list.iter().filter(|m| m.0 as usize == a).filter_map(|m| nt.ends.get(m.1 as usize)).filter(|y| (y.port as usize) < p.n as usize).map(|y| (p.end[y.port as usize], y.track.0)).collect()
+        list.iter().filter(|m| m.0 as usize == a).filter_map(|m| nt.ends.get(m.1 as usize)).filter_map(|y| Some((p.end[y.port.real(p)?], y.track.0))).collect()
     };
     (0..p.n as usize)
         .map(|j| {
-            let tracks = nt.ends.iter().enumerate().filter(|(_, x)| x.port as usize == j).map(|(a, x)| (x.track.0, x.arrive, x.leave, x.pos, to(&nt.moves, a), to(&nt.turns, a))).collect();
+            let tracks = nt.ends.iter().enumerate().filter(|(_, x)| x.port.real(p) == Some(j)).map(|(a, x)| (x.track.0, x.arrive, x.leave, x.pos, to(&nt.moves, a), to(&nt.turns, a))).collect();
             (p.end[j], p.side[j], p.rank[j], tracks)
         })
         .collect()

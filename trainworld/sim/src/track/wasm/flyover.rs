@@ -491,10 +491,10 @@ impl TrackApi {
                     let pick = |out: bool, side_sign: f64| -> Option<u32> {
                         nt.ends
                             .iter()
-                            .filter(|x| (p.end[x.port as usize] >> 1) == back && if out { x.arrive } else { x.leave })
+                            .filter(|x| x.port.real(p).is_some_and(|k| p.end[k] >> 1 == back) && if out { x.arrive } else { x.leave })
                             .max_by(|a, b| (a.pos as f64 * side_sign).total_cmp(&(b.pos as f64 * side_sign)))
                             .and_then(|x| {
-                                let w = (p.end[x.port as usize] & 1) as usize;
+                                let w = (p.end[x.port.real(p)?] & 1) as usize;
                                 let id = net.track(x.track).end[w];
                                 (id != 0).then_some(id)
                             })

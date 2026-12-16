@@ -600,10 +600,9 @@ fn t4674_the_parting_with_flyovers_on() {
 /// Whether any two moves at node `n` cross each other (same check `capacity::move_conflicts` runs).
 fn has_crossing_move(a: &TrackApi, n: u32) -> bool {
     let nt = a.w.net.node_compiled(n);
-    let side = a.w.net.node_ports[n as usize].side;
     let pos_pair = |(i, j): (u8, u8)| {
         let (x, y) = (&nt.ends[i as usize], &nt.ends[j as usize]);
-        if side[x.port as usize] == 0 { (x.pos, y.pos) } else { (y.pos, x.pos) }
+        if a.w.net.compiled_port_side(n, x.port) == 0 { (x.pos, y.pos) } else { (y.pos, x.pos) }
     };
     let ps: Vec<(f32, f32)> = nt.moves.iter().copied().map(pos_pair).collect();
     ps.iter().enumerate().any(|(i, x)| ps[i + 1..].iter().any(|y| (x.0 - y.0) * (x.1 - y.1) < 0.0))

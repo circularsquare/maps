@@ -36,7 +36,7 @@ fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
     let (nt, p) = (net.node_compiled(n), &net.node_ports[n as usize]);
     let at = |x: u8| {
         let y = &nt.ends[x as usize];
-        let e = p.end[y.port as usize] >> 1;
+        let e = p.end[y.port.real(p).unwrap()] >> 1;
         let key = net.track(y.track).key;
         (e, net.edge_recs[e as usize].recs().iter().position(|r| r.key == key).unwrap())
     };
@@ -86,7 +86,7 @@ fn drawn_crossover_joins_the_tracks_it_was_drawn_from() {
             let (nt, p) = (net.node_compiled(n), &net.node_ports[n as usize]);
             let pos = |piece: u32, s: usize| {
                 let key = net.edge_recs[piece as usize].recs()[s].key;
-                nt.ends.iter().find(|x| p.end[x.port as usize] >> 1 == piece && net.track(x.track).key == key).unwrap().pos
+                nt.ends.iter().find(|x| p.end[x.port.real(p).unwrap()] >> 1 == piece && net.track(x.track).key == key).unwrap().pos
             };
             assert!((pos(single, 0) - pos(other, slot)).abs() < 1e-4, "{from:?}: the single's end on its track");
             assert!((pos(mid, slot) - pos(other, slot)).abs() < 1e-4, "{from:?}: the middle half in line");

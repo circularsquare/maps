@@ -1197,7 +1197,7 @@ impl TrackApi {
         if let Some((e, _)) = net.anchor_of(node) {
             net.piece_tracks(e).filter(|&t| serves(t)).collect()
         } else {
-            let mut out: Vec<TrackId> = net.node_compiled(node).ends.iter().map(|x| x.track).filter(|&t| serves(t)).collect();
+            let mut out: Vec<TrackId> = net.node_compiled(node).ends.iter().filter_map(|x| x.port.real(&net.node_ports[node as usize]).map(|_| x.track)).filter(|&t| serves(t)).collect();
             out.sort_unstable();
             out.dedup();
             out
@@ -1261,9 +1261,10 @@ impl TrackApi {
             let p = &net.node_ports[u as usize];
             for x in nt.ends.iter().filter(|x| x.track == t) {
                 for y in &nt.ends {
-                    if p.side[y.port as usize] != p.side[x.port as usize]
-                        && (net.one_way_single(p.end[x.port as usize] >> 1)
-                            || net.one_way_single(p.end[y.port as usize] >> 1)
+                    let (Some(i), Some(j)) = (x.port.real(p), y.port.real(p)) else { continue };
+                    if p.side[j] != p.side[i]
+                        && (net.one_way_single(p.end[i] >> 1)
+                            || net.one_way_single(p.end[j] >> 1)
                             || net.ends_paired(u, x, y))
                         && track_ok(y.track)
                     {

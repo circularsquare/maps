@@ -70,6 +70,8 @@ struct Part {
 /// The derived edges apart from the tracks (`Network::dedges`): only cut tracks hold anything.
 #[derive(Clone, Debug, Default)]
 pub struct DerivedEdges {
+    // Deleting the last branch needs its host even inside an uncompiled batch.
+    pub(super) bp_hosts: std::collections::HashMap<u32, u32>,
     /// Per track id: its first part where it is cut, else None (the whole track).
     first: Vec<Option<Part>>,
     /// Per track id: where it is cut, its parts' ids in chainage order (a path entry's part to its derived edge).

@@ -542,7 +542,7 @@ fn t6081_a_quad_into_a_junction_pairs_one_to_one() {
     let p = &a.w.net.node_ports[far as usize];
     let q_moves: Vec<(f32, f32)> = nt.moves.iter().filter_map(|&(f, t)| {
         let (ef, et) = (&nt.ends[f as usize], &nt.ends[t as usize]);
-        let (pf, pt) = (p.end[ef.port as usize] >> 1, p.end[et.port as usize] >> 1);
+        let (pf, pt) = (p.end[ef.port.real(p).unwrap()] >> 1, p.end[et.port.real(p).unwrap()] >> 1);
         if pf == new_q { Some((ef.pos, et.pos)) } else if pt == new_q { Some((et.pos, ef.pos)) } else { None }
     }).collect();
     assert_eq!(q_moves.len(), 4, "all 4 quad tracks have a move at far");

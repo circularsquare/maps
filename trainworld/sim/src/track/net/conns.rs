@@ -1042,7 +1042,7 @@ impl Network {
         let sign = if (th - self.node_heading[n as usize]).cos() >= 0.0 { 1.0 } else { -1.0 };
         let mut list = vec![];
         for te in &self.node_compiled(n).ends {
-            let j = te.port as usize;
+            let Some(j) = te.port.real(p) else { continue };
             if !across.contains(&j) { continue; }
             let (edge, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
             let key = self.track(te.track).key;
@@ -1231,14 +1231,15 @@ impl Network {
         self.node_compiled(n)
             .ends
             .iter()
-            .map(|x| {
-                let c = p.end[x.port as usize];
+            .filter_map(|x| {
+                let j = x.port.real(p)?;
+                let c = p.end[j];
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let tr = self.track(x.track);
                 let slot = self.edge_recs[e as usize].slot_of(tr.key).map_or(0, |s| s as usize);
-                let onto = self.linked_onto(n, p, x.port as usize).is_some();
-                let at = MeetEnd { id: tr.end[w], port: x.port, side: p.side[x.port as usize], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
-                (at, e, slot, w)
+                let onto = self.linked_onto(n, p, j).is_some();
+                let at = MeetEnd { id: tr.end[w], port: j as u8, side: p.side[j], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
+                Some((at, e, slot, w))
             })
             .collect()
     }
@@ -1248,6 +1249,9 @@ impl Network {
     pub fn end_nodes(&self) -> std::collections::HashMap<u32, u32> {
         let mut at = std::collections::HashMap::new();
         for e in (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e)) {
+            for b in self.edge_recs[e as usize].blueprint_nodes() {
+                at.extend(b.ids().map(|id| (id, b.node)));
+            }
             for t in self.edge_recs[e as usize].recs() {
                 for w in 0..2 {
                     if t.end[w] != 0 {

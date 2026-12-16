@@ -297,10 +297,10 @@ fn t6111_a_track_reversed_past_a_junction_pairs_rank_to_rank() {
         // No compiled move at X joins different ranks of W-X and X-M.
         let p = &a.w.net.node_ports[x as usize];
         let nt = a.w.net.node_compiled(x);
-        let rank_of = |port: u8, pos: f32| nt.ends.iter().filter(|e| e.port == port && e.pos < pos).count();
+        let rank_of = |port: crate::track::compile::PortIx, pos: f32| nt.ends.iter().filter(|e| e.port == port && e.pos < pos).count();
         for &(ia, ib) in &nt.moves {
             let (ea, eb) = (nt.ends[ia as usize], nt.ends[ib as usize]);
-            let (pa, pb) = (p.end[ea.port as usize] >> 1, p.end[eb.port as usize] >> 1);
+            let (pa, pb) = (p.end[ea.port.real(p).unwrap()] >> 1, p.end[eb.port.real(p).unwrap()] >> 1);
             if (pa == wx && pb == xm) || (pa == xm && pb == wx) {
                 assert_eq!(rank_of(ea.port, ea.pos), rank_of(eb.port, eb.pos), "no cross-rank move between W-X and X-M (rh {rh})");
             }
@@ -366,7 +366,7 @@ fn t6146_a_track_reversed_past_a_branch_keeps_the_single_on_its_track() {
                 let nt = a.w.net.node_compiled(x);
                 for &(ia, ib) in &nt.moves {
                     let (ea, eb) = (nt.ends[ia as usize], nt.ends[ib as usize]);
-                    let (pa, pb) = (p.end[ea.port as usize] >> 1, p.end[eb.port as usize] >> 1);
+                    let (pa, pb) = (p.end[ea.port.real(p).unwrap()] >> 1, p.end[eb.port.real(p).unwrap()] >> 1);
                     let is_other = |e: u32, t: crate::track::compile::TrackId| e == wx && a.w.net.track(t).key == other_key;
                     assert!(
                         !((is_other(pa, ea.track) && pb == bypass) || (pa == bypass && is_other(pb, eb.track))),

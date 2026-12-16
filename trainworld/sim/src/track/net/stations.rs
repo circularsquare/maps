@@ -1659,14 +1659,15 @@ impl Network {
         let (next_e, next_w) = target.ok_or(Meets::Joint)?;
         if ports > 2 && !self.node_flying[other as usize] {
             let p = &self.node_ports[other as usize];
-            let my_port = p.find(cur_e, which).ok_or(Meets::Junction)? as u8;
+            let my_port = p.find(cur_e, which).ok_or(Meets::Junction)?;
             let nt = self.node_compiled(other);
             let mut mine: Vec<(f64, f64)> = Vec::with_capacity(cur_keys.len());
             let mut others: Vec<(f64, f64)> = Vec::new();
             for &(a, b) in &nt.moves {
                 let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
-                let mv = if p.side[x.port as usize] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
-                let is_mine = (x.port == my_port && cur_keys.contains(&self.track(x.track).key)) || (y.port == my_port && cur_keys.contains(&self.track(y.track).key));
+                let (Some(i), Some(j)) = (x.port.real(p), y.port.real(p)) else { continue };
+                let mv = if p.side[i] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
+                let is_mine = (i == my_port && cur_keys.contains(&self.track(x.track).key)) || (j == my_port && cur_keys.contains(&self.track(y.track).key));
                 if is_mine {
                     mine.push(mv);
                 } else {

@@ -274,18 +274,38 @@ pub fn fits(recs: &[TrackEase]) -> bool {
     recs.iter().all(|r| recs.iter().filter(|o| o.key == r.key).count() <= MAX_RECS)
 }
 
+#[derive(Default)]
+pub struct Slice {
+    pub eases: Vec<TrackEase>,
+    nodes: Vec<super::tracks::BlueprintNode>,
+}
+
+impl Slice {
+    pub fn apply(self, tracks: &mut super::tracks::Tracks) {
+        tracks.set_eases(self.eases);
+        tracks.set_blueprint_nodes(self.nodes);
+    }
+}
+
 impl Network {
     /// T-5418b: piece `e` (`orig_len` m) cut `len1` m from a into pieces `ids` (first, second), its stored profile and
     /// its stations' spread pushes sliced onto each: the records of each half and the `Op::Spread`s.
     /// `shift[0]` lengthens the first half at its a end, `shift[1]` the second at its b end (a station's stub run on past
     /// its old end, `end_station_shift`): what lay at the lengthened end stays at it, the rest stays on the ground. A
     /// record's ramp is flat past its end, so the lengthened b end needs nothing of the records.
-    pub fn slice_lateral(&self, e: u32, ids: [u32; 2], len1: f64, orig_len: f64, shift: [f64; 2]) -> ([Vec<TrackEase>; 2], Vec<Op>) {
-        let mut halves: [Vec<TrackEase>; 2] = [vec![], vec![]];
+    pub fn slice_lateral(&self, e: u32, ids: [u32; 2], len1: f64, orig_len: f64, shift: [f64; 2]) -> ([Slice; 2], Vec<Op>) {
+        let mut halves = [Slice::default(), Slice::default()];
+        let cut = q64(len1);
+        for mut b in self.edge_recs[e as usize].blueprint_nodes().iter().cloned() {
+            if b.s == cut { continue; }
+            let side = usize::from(b.s > cut);
+            b.s += if side == 0 { q64(shift[0]) } else { -cut };
+            halves[side].nodes.push(b);
+        }
         for te in self.edge_recs[e as usize].eases() {
             let (a, b) = te.split_at(len1, orig_len);
-            halves[0].extend(a.map(|r| r.shifted(q(shift[0]))));
-            halves[1].extend(b);
+            halves[0].eases.extend(a.map(|r| r.shifted(q(shift[0]))));
+            halves[1].eases.extend(b);
         }
         let mut ops = vec![];
         for st in self.stations.iter().flatten() {

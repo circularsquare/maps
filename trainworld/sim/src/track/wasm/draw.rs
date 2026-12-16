@@ -11,6 +11,41 @@ pub(super) use super::stations::{
     template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE,
 };
 
+#[cfg(test)]
+impl TrackApi {
+    pub(super) fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
+        use crate::track::{lateral::q64, tracks::BlueprintNode};
+        let net = &mut self.w.net;
+        let (nd, _, _) = net.split_plan(e, s).unwrap();
+        let mut host = net.edge_data(e).unwrap();
+        assert!(host.built);
+        let (node, far, branch) = (net.alloc_node(), net.alloc_node(), net.alloc_edge());
+        let mut ids = net.next_end..;
+        let mut tracks = Tracks::new(host.tracks.n());
+        let mut conns = vec![];
+        let mut ends = vec![];
+        for (r, t) in host.tracks.recs().iter().zip(tracks.recs_mut()) {
+            let pair = [ids.next().unwrap(), ids.next().unwrap()];
+            t.end[0] = ids.next().unwrap();
+            conns.push((pair[0], t.end[0]));
+            ends.push((r.key, pair));
+        }
+        let mut nodes = host.tracks.blueprint_nodes().to_vec();
+        nodes.push(BlueprintNode { s: q64(s), node, ends });
+        host.tracks.set_blueprint_nodes(nodes);
+        let end = NodeData { x: tip.0, y: tip.1, level: nd.level, flying: false };
+        let data = EdgeData { a: node, b: far, tracks, pis: vec![], built: false, off: false, thru: vec![], kind: host.kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+        let mut ops = vec![
+            Op::Node { id: node, data: Some(nd) },
+            Op::Node { id: far, data: Some(end) },
+            Op::Edge { id: e, data: Some(host) },
+        ];
+        ops.extend(Op::lay(branch, data));
+        ops.push(Op::Conns { node, conns });
+        (branch, ops)
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
@@ -110,8 +145,8 @@ impl TrackApi {
         // the stub, lengthened by `on` at the old end, is `e2`; the station's part keeps `e`
         let (ids, shift) = if at_b { ([e, e2], [0.0, on]) } else { ([e2, e], [on, 0.0]) };
         let ([f_eases, s_eases], spread_ops) = self.w.net.slice_lateral(e, ids, cut, len, shift);
-        first.tracks.set_eases(f_eases);
-        second.tracks.set_eases(s_eases);
+        f_eases.apply(&mut first.tracks);
+        s_eases.apply(&mut second.tracks);
         // `e` keeps the part the station's lines run on, ending at `n`; `e2` is the stub past it
         let (keep, stub) = if at_b {
             (first.b, second.a, second.b) = (n, n, m);

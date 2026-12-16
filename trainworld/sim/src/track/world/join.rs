@@ -131,7 +131,7 @@ impl TrackWorld {
         let net = &self.net;
         let taken = |p: u32| edge_set_in(prior, p);
         let d = net.edge_data(e).filter(|_| !taken(e))?;
-        if !d.thru.is_empty() {
+        if !d.thru.is_empty() || !d.tracks.blueprint_nodes().is_empty() {
             return None;
         }
         let own = vertices_of(net, &d, &[]);

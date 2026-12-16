@@ -176,7 +176,8 @@ impl Network {
     /// as (port, track).
     fn reached(&self, n: u32, x: usize, pairs: Option<&super::bundle_ways::At>) -> Vec<(usize, TrackId)> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
-        let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
+        let Some(j) = nt.ends[x].port.real(p) else { return vec![] };
+        let t = nt.ends[x].track;
         let (c, tr) = (p.end[j], self.track(t));
         let mut v: Vec<(usize, TrackId)> = if tr.linked[(c & 1) as usize] {
             let slot = self.edge_recs[tr.piece as usize].slot_of(tr.key).map_or(usize::MAX, |s| s as usize);
@@ -202,7 +203,7 @@ impl Network {
                 })
                 .collect()
         } else {
-            self.end_moves(n, x).map(|y| (nt.ends[y].port as usize, nt.ends[y].track)).collect()
+            self.end_moves(n, x).filter_map(|y| Some((nt.ends[y].port.real(p)?, nt.ends[y].track))).collect()
         };
         v.retain(|&(q, _)| p.side[q] != p.side[j]);
         v.sort_unstable_by_key(|&(q, u)| (q, u.0));
@@ -219,7 +220,7 @@ impl Network {
     /// Where track end `x` of node `n` should meet across it (in `frame`, node heading), None where it stays.
     fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed, frame: EndFrame) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
-        let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
+        let (j, t) = (nt.ends[x].port.real(p)?, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
         let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(u, (p.end[q] & 1) as usize, owed, frame);
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
@@ -318,28 +319,27 @@ impl Network {
         for n in nodes {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let pairs = self.node_at(n);
-            let single = |x: usize| self.edge_tracks[(p.end[nt.ends[x].port as usize] >> 1) as usize] == 1;
-            let mut order: Vec<usize> = (0..nt.ends.len())
-                .filter(|&x| {
-                    let c = p.end[nt.ends[x].port as usize];
-                    ends.contains(&c) || track_ends.contains(&(c, self.track(nt.ends[x].track).key))
+            let single = |c: u32| self.edge_tracks[(c >> 1) as usize] == 1;
+            let mut order: Vec<_> = nt.ends.iter().enumerate()
+                .filter_map(|(x, te)| {
+                    let j = te.port.real(p)?;
+                    let c = p.end[j];
+                    (ends.contains(&c) || track_ends.contains(&(c, self.track(te.track).key))).then_some((x, j))
                 })
                 .collect();
             if push_free {
-                order.sort_by(|&a, &b| {
-                    (!single(a)).cmp(&(!single(b))).then_with(|| {
-                        let ca = p.end[nt.ends[a].port as usize];
-                        let cb = p.end[nt.ends[b].port as usize];
+                order.sort_by(|&(_, a), &(_, b)| {
+                    let (ca, cb) = (p.end[a], p.end[b]);
+                    (!single(ca)).cmp(&(!single(cb))).then_with(|| {
                         let ra = room_of(ca >> 1).0[(ca & 1) as usize];
                         let rb = room_of(cb >> 1).0[(cb & 1) as usize];
                         rb.total_cmp(&ra)
                     })
                 });
             } else {
-                order.sort_by_key(|&x| !single(x));
+                order.sort_by_key(|&(_, j)| !single(p.end[j]));
             }
-            for x in order {
-                let j = nt.ends[x].port as usize;
+            for (x, j) in order {
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed, frame);
@@ -434,13 +434,14 @@ impl Network {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
             for (x, te) in nt.ends.iter().enumerate() {
-                let (j, t) = (te.port as usize, te.track);
+                let Some(j) = te.port.real(p) else { continue };
+                let t = te.track;
                 let c = p.end[j];
                 let reached = self.reached(n, x, None);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
                     reached.into_iter().filter(|v| count(v.0) >= 2).collect()
                 } else {
-                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port as usize == q && e.track == u).map_or(0, |y| self.reached(n, y, None).len());
+                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port.real(p) == Some(q) && e.track == u).map_or(0, |y| self.reached(n, y, None).len());
                     let mine = (reached.len(), c);
                     reached.iter().copied().filter(|&(q, u)| count(q) >= 2 && (fan(q, u), p.end[q]) > mine).collect()
                 };

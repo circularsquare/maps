@@ -380,7 +380,7 @@ impl Network {
     /// those records fit on one piece; None where they cannot be joined.
     pub fn join_across(&self, e: u32, end: usize, o: u32, which: usize) -> Option<Vec<crate::track::lateral::TrackEase>> {
         let (d, od) = (self.edge_data(e)?, self.edge_data(o)?);
-        if !self.alike_across(&d, end, &od, which) {
+        if !d.tracks.blueprint_nodes().is_empty() || !od.tracks.blueprint_nodes().is_empty() || !self.alike_across(&d, end, &od, which) {
             return None;
         }
         let (mine, theirs) = ((e, false, &d.tracks), (o, end == which, &od.tracks));

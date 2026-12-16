@@ -1586,7 +1586,7 @@ fn t6141_her_tallinn_badges() {
         let nt = net.node_compiled(n);
         let mut unused = vec![];
         for (k, x) in nt.ends.iter().enumerate() {
-            let e = p.end[x.port as usize] >> 1;
+            let e = p.end[x.port.real(p).unwrap()] >> 1;
             if net.crossover(e).is_some() {
                 crossover_nodes.push((n, e));
             }

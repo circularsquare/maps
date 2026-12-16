@@ -16,6 +16,8 @@ impl EdgeData {
             laid.mark_crossover();
         }
         laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
+        #[cfg(test)]
+        assert!(laid.blueprint_nodes().is_empty());
         Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, thru: vec![], ..self })
     }
 }
@@ -282,6 +284,11 @@ impl Network {
         // an end staying at its node keeps its side and rank; one returning takes its touch-window start (`ports_before`); a new one gets (0, 0)
         let mut was = [(u32::MAX, None); 2];
         if let Some(o) = &old {
+            for b in o.tracks.blueprint_nodes() {
+                if self.dedges.bp_hosts.get(&b.node) == Some(&id) {
+                    self.dedges.bp_hosts.remove(&b.node);
+                }
+            }
             was = [(o.a, self.node_ports[o.a as usize].remove(id << 1)), (o.b, self.node_ports[o.b as usize].remove(id << 1 | 1))];
             self.touch_node(o.a);
             self.touch_node(o.b);
@@ -315,6 +322,9 @@ impl Network {
                 self.edge_sep[i] = d.sep;
                 self.edge_recs[i] = d.tracks;
                 self.note_ends(id);
+                for b in self.edge_recs[i].blueprint_nodes() {
+                    self.dedges.bp_hosts.insert(b.node, id);
+                }
                 self.edge_limit[i] = piece_limit(d.limit, d.kind);
                 self.edge_ramp[i] = d.ramp;
                 self.set_bundle_of(id, d.bundle);

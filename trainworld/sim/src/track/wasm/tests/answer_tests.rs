@@ -809,6 +809,65 @@ fn blueprint_reconnects_a_planned_line_without_moving_trains() {
 }
 
 #[test]
+fn blueprint_node_keeps_the_running_line_and_round_trips() {
+    let (mut a, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let before = a.w.net.edge_data(e).unwrap();
+    let path = a.w.net.line_path(0).to_vec();
+    assert!(!a.save().windows(4).any(|w| w == b"LPN1"));
+    let (s, _) = a.w.net.project(e, 2000.0, 0.0);
+    let (branch, ops) = a.blueprint_node_ops(e, s, (3500.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+    assert!(!a.owes_trains());
+    assert_eq!(a.w.net.line_path(0), path);
+    assert!(crate::track::service::laid_afresh(&a.w.net, 0, &a.w.svc.lines[0]));
+    let host = a.w.net.edge_data(e).unwrap();
+    let b = &host.tracks.blueprint_nodes()[0];
+    assert_eq!(b.node, a.w.net.edge_a[branch as usize]);
+    assert!(a.w.net.next_end > b.ids().max().unwrap());
+    let pairs = a.w.net.conns_at(b.node).to_vec();
+    assert_eq!(pairs.len(), 2);
+    let bytes = a.save();
+    assert!(bytes.windows(4).any(|w| w == b"LPN1"));
+    let mut loaded = api();
+    assert!(loaded.load(&bytes));
+    let h = edge_under(&loaded, 2000.0, 0.0);
+    let saved = &loaded.w.net.edge_recs[h as usize].blueprint_nodes()[0];
+    assert_eq!((saved.s, &saved.ends), (b.s, &b.ends));
+    assert_eq!(loaded.w.net.conns_at(saved.node), pairs);
+    assert_eq!(loaded.w.net.dedges.bp_hosts.get(&saved.node), Some(&h));
+
+    assert_eq!(a.run_answered(Op::DeleteEdge { id: branch }), 0);
+    assert_eq!(a.w.net.edge_data(e).unwrap(), before);
+    assert!(a.w.net.dedges.bp_hosts.is_empty());
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.w.net.edge_data(e).unwrap(), host);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.w.net.edge_data(e).unwrap(), before);
+}
+
+#[test]
+fn blueprint_node_blocks_a_join_until_the_host_goes() {
+    let (mut a, blue) = line_and_blueprint();
+    assert_eq!(a.construct_all(), 0);
+    assert_eq!(a.add_point(blue, 4000.0, 3000.0), 0);
+    let host = edge_under(&a, 2000.0, 3000.0);
+    let other = edge_under(&a, 5000.0, 3000.0);
+    assert!(a.w.net.join_across(host, 1, other, 0).is_some());
+    let (s, _) = a.w.net.project(host, 2000.0, 3000.0);
+    let (branch, ops) = a.blueprint_node_ops(host, s, (3500.0, 4500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0);
+    assert!(a.w.net.join_across(host, 1, other, 0).is_none());
+    assert!(a.w.net.join_across(other, 0, host, 1).is_none());
+    let node = a.w.net.edge_a[branch as usize];
+    assert_eq!(a.run_answered(Op::DeleteEdge { id: host }), 0);
+    assert!(a.w.net.dedges.bp_hosts.is_empty());
+    assert_eq!(a.w.net.node_ports[node as usize].ends(), &[branch << 1]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.w.net.dedges.bp_hosts.get(&node), Some(&host));
+}
+
+#[test]
 fn branch_splitting_built_track_owes_trains() {
     let (mut a, _) = line_and_blueprint();
     let (mut b, _) = line_and_blueprint();

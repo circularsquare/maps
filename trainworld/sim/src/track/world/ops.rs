@@ -773,8 +773,8 @@ impl TrackWorld {
                 };
                 // T-5401, T-5418b: the drawn profile and the stations' pushes sliced onto both halves, no rail moving
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
-                first.tracks.set_eases(first_eases);
-                second.tracks.set_eases(second_eases);
+                first_eases.apply(&mut first.tracks);
+                second_eases.apply(&mut second.tracks);
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -811,7 +811,15 @@ impl TrackWorld {
                     })
                     .collect();
                 // T-5417: DeleteEdge deletes the piece and prunes spreads; lines are re-derived in the single pass.
+                let ends = [n.edge_a[id as usize], n.edge_b[id as usize]];
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
+                for node in ends {
+                    if n.node_ports[node as usize].n != 0 { continue; }
+                    let Some(&host) = n.dedges.bp_hosts.get(&node) else { continue };
+                    let mut data = n.edge_data(host).unwrap();
+                    data.tracks.set_blueprint_nodes(data.tracks.blueprint_nodes().iter().filter(|b| b.node != node).cloned().collect());
+                    inv.push(Op::Edge { id: host, data: n.set_edge(host, Some(data))? });
+                }
                 for (leader, _, next) in &pruned {
                     self.net.set_station_spread(*leader, next.clone());
                 }
