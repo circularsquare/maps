@@ -18,9 +18,12 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 - **Long trips:**
   - T-6732 (smooth S-curve handover, per-country multipliers US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR
     0.687/1.028, Europe 1.149/3.899; pull dropped; resort boost its own factor; domestic only): Neon `t6732` started
-    14:37 (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md). "Code written" 15:16 (r-b05c65d9); Opus
-    review running (out artifacts/trainworld/claude-reviews/t6732-code-written.md): then `gemini_agent.py resume t6732
-    --note "review findings: <path>; fix them, run your full tests and report"`. Its 2.3 h market-only pass is a queue job after China's job 5, from its
+    14:37 (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md). Opus review's 3 fixes done, full done command
+    green (r-28ad6677, 16:03; Fate left: the market pass and after-check). France's domestic 300 km+ floor kept at the
+    plan's 0.0073 (published bands); T-6742 stage 0's EMP microdata says 0.00805 without commuting, so Europe's kT may be
+    about 10% low: tell her with the after-check. **Open:** how the pass runs from t6732's code (sim/app changes land
+    through the trainworld orchestrator; master's packs lack zone_dg/zone_dt until the pass, and the new build.rs refuses
+    that with non-unit levels), so settle with the trainworld orchestrator before China's job 5 ends. Its 2.3 h market-only pass is a queue job after China's job 5, from its
     tree's code, then the plan's after-check. Ack a-2026-12-16-29 open with her.
   - T-6742 (long trips by purpose: social, business, tourism, outings): stage 0 landed 15:16 (8041342db, survey rows
     by_purpose and purpose_shares; Neon review fixes in). Left: stage 2, the build. Stage 1 split: T-6753 (read-only
