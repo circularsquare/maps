@@ -1,108 +1,145 @@
 # T-6611 plan: a crossover stays single when its host goes single and back
 
-**Settled 12-15 (orchestrator 11):** the named test's expectation changes as planned (its crossovers stay 1 track with
-records byte-identical; everything else still goes to 2): the spec already says a rebuild leaves crossovers single. A
-crossover in the picked track is kept single and the rest is still rebuilt, never the whole rebuild refused (GOALS
-Track 4). The new string "A crossover stays single track." goes to her text review at landing.
+**Design round 12-15 (after Neon's FAIL, artifacts/trainworld/review/T-6611-neon-review.md):** the crossover is now a
+mark stored once on the piece's track record, set when it is laid, saved, and read by the rebuild. The previous
+version guessed it from shape (`beside_host(e, 1)`: a single with both ends `Link` beside a piece between the same two
+nodes). Once the host goes single, its narrowed host matches that shape too (one track, both ends `Link`, same nodes,
+length and midpoint), so the widen skipped the 2 hosts as well as the 2 crossovers (4 skipped, 2 is right). No guess on
+shape, ports or offsets can tell them apart for certain; a mark laid with the piece can.
 
-Read-only plan, 12-15, on master 20d71f182; rewritten after Neon's check (notes/T-6611-check.md, item 5), which found
-the first version misdiagnosed the fixture. Paths under `trainworld/sim/src/track/` unless they start with
-`trainworld/`. Found by T-6519 (notes/T-6519.md). Nothing was run. **One landing, Astra, about 45 min. Local**: no
-field of Network, Tracks/TrackRec, LineSvc or Cycle; no save level; no shared test helper. Rules enforced: R3, R4,
-and track-and-service.md "Single track as double" ("a crossover ... stay single and are refused").
+**Settled 12-15 (orchestrator 11), still holds:** the named test's expectation changes as planned (its crossovers stay
+1 track with records equal; everything else still goes to 2): the spec already says a rebuild leaves crossovers
+single. A crossover in the picked track is kept single and the rest is still rebuilt, never the whole rebuild refused
+(GOALS Track 4). The string "A crossover stays single track." goes to her text review at landing.
 
-## What the marked test really shows
-`high_speed_and_tram_track_go_single_and_back` (wasm/double_tests.rs) runs `rebuild_pieces` on every live piece
-(`live(&a)`): first to 1 track, then back to 2. The line between the two stations has turnback crossovers. A
-crossover is a 1-track piece whose ends are both `Join::Link`, drawn as one smooth S between the host's two tracks
-(`crossover_single_data`: +2 m to -2 m over its length). The 58.13 m ramp T-6519 found is that S, and its "linked
-ends [None, None]" is the host having gone single. Going to 1 track leaves the crossover alone (it already has 1).
-Going back to 2 widens it like any single: `wider_ok` and `unfit` in rebuild.rs have no crossover check, and
-`net.crossover(e)` (`host_run`) no longer sees it as one, since its host had 1 track when the plan was made. It
-becomes a double piece lying on top of its host's stretch, and `Op::lay` re-eases its kept track's first end: that is
-the 3.7 m. The spec already says crossovers stay single in a rebuild; the code never checked.
-The first version's side rule (`widen_side`) never fires here: nothing is 2+ tracks when the widen is planned. No
-other case was found that needs it: `t6551_panel_track_count_changes` already runs 2 -> 1 -> 2 beside a double with
-the rail check on and passes. It is dropped, and its question for Anita with it.
+Read-only plan on master 3da218de4. Paths under `trainworld/sim/src/track/` unless they start with `trainworld/`.
+Nothing was run. **One landing, about 45 min.** Rules enforced: R3, R4, R13 ("joins are stored at laying"), and
+track-and-service.md "Single track as double" ("a crossover ... stay single and are refused").
 
 ## Model and invariant
-**A crossover's track count is never changed by a rebuild: it is a crossover by its own shape (a single with both
-ends `Link`, running beside a piece between the same two nodes), whatever count its host has right now.** A widen
-or narrow that picks it leaves it as it is, refused with its reason (the whole pick) or skipped and counted in
-`last_skipped` (a mixed pick), as the spec says. When its host goes back to double, it is a crossover again, untouched.
-**Why nothing simpler works.** `is_crossover_single` reads the host's count, so it forgets a crossover the moment its
-host goes single. Storing a crossover flag would be a save field for what the piece's own joins and its neighbour
-already say. `orphan_host` already reads that shape for a host that lost a linked piece; it only demands 2+ tracks.
+**A piece laid as a crossover carries the mark `Tracks::is_crossover` from laying until it is deleted; a rebuild never
+changes the track count of a marked piece, whatever its host's count is now.** One writer at laying
+(`crossover_single_data`, which all four laying paths use), one reader for the rebuild (`unfit`), saved as one bit.
+**Two facts, not two copies of one.** `is_crossover_single` (host_run's shape, 16 readers) stays as it is: it answers
+"does this piece work as a crossover right now" (both ends on 2+ track), which capacity, turns and spreads need and
+which really is false while the host is single. The mark answers "is this the player's crossover piece", which no
+current state can answer after the host narrows. Nothing has to keep them in step.
+**Existing stored fields checked; none says it.** `Join::Link` at both ends: the host's tracks get it too at laying
+(`wire_crossover_end`). Edge flag bit 9 / `Network::auto_turnbacks` / `placed_turnbacks`: auto-laid turnbacks only,
+not manual, drawn or scissors crossovers. Bit 3 / `loaded_crossovers`: T-338 diagonals from old saves, read and never
+written. `TrackRec::off` and the stored eases: geometry (the S), the guess Neon rejected.
+**Why on `Tracks`, not `TrackRec` or `EdgeData`.** `Tracks` is built in 9 places, all in tracks.rs (its fields are
+private), and `unfit` already reads `d.tracks`. A `TrackRec` field means about 33 struct literals (20 in tests) and an
+`EdgeData` field 72. The mark is held only on single track (like `set_join`/`set_way`: nothing on another count).
+**Why nothing simpler works.** No mark: the narrowed host is the crossover's exact double (above). Refusing to narrow a
+crossover's host, or deleting its crossovers with it, changes what the player can do (see "Not asked for").
 
 ## Changes
-1. **compile.rs**: `orphan_host`'s body becomes `Network::beside_host(e, min_tracks)` (same checks, the host's track
-   count at least `min_tracks`); `orphan_host(e)` is `beside_host(e, 2)`, so its three readers are unchanged. New
-   `Network::crossover_shape(e)`: `is_crossover_single(e) || beside_host(e, 1).is_some()`.
-2. **wasm/rebuild.rs `unfit`**: a piece with `crossover_shape` whose count the plan would change is unfit,
-   `Issue::AddTrack { why: "Crossover" }`. Level and type changes keep today's handling (not this task).
-3. **app/src/game/issues.ts** `"AddTrack:Crossover"`, and the string in `app/src/i18n/messages/en.json` and
-   `context.json` (other languages follow the translation pass as for any new string).
-4. **Docs.** track-and-service.md "Single track as double": "a crossover" in the refused list gains "(also one whose
-   host was made single)". The stale `single_refusal` comment ("a crossover at either end" refuses going single,
-   which no code does) loses that clause. track-rules.md: no row changes.
+1. **tracks.rs `Tracks`**: a third private field, the crossover mark; `is_crossover()` and `mark_crossover()` (single
+   track only). `new`, `single`, `from_recs` start unmarked; every method built from `self` keeps it (`all_built`,
+   `released`, `laid_beside`, `reversed`, `keep_one`, `without`; `clone` and `cleared_at` already do). A split
+   crossover's halves keep it, like their end ids.
+2. **net/edit.rs `EdgeData::built_view`**: carries the mark onto its `from_recs` copy.
+3. **wasm/crossovers.rs `crossover_single_data`**: marks the record. That covers every laying path: crossovers.rs
+   (turnbacks, manual, the third caller) and route.rs's drawn crossover.
+4. **wasm/rebuild.rs `unfit`**: keep the tree's `match`, with `d.tracks.is_crossover()` in place of
+   `net.crossover_shape(e)`. Order stays: same count first, then Crossover, Planned, fits, OneWay.
+5. **Save, TWT7 body level 16** (`save.rs` `XO_BODY_LEVEL` beside `OPEN_BODY_LEVEL`, `BODY_LEVEL` follows, its const
+   assert, a "Level 16 (T-6611)" line in the body-level list). `encode.rs` `body_at` writes bit 10 of a piece's flags
+   from `is_crossover()` at level 16 and above (and the flags comment names it). `decode.rs` `read_body` reads bit 10 at
+   16 and above and marks the single after its `valid()` fallback; only bit 11 stays unknown there. New file
+   `trainworld/sim/save-levels/T-6611.level`: "TWT7 body level 16: a piece laid as a crossover (Tracks::is_crossover),
+   bit 10 of its flags".
+6. **Old saves, once on load.** `read_body` sets a never-saved `Network` bool (beside `cycle_lenient`, net.rs; false in
+   net/store.rs) for a body below 16. `TrackApi::load` (wasm/saves.rs), next to the `auto_turnbacks` restore, takes it
+   and calls a new `Network::mark_laid_crossovers` (compile.rs, beside `orphan_host`): marks every live single where
+   `is_crossover_single(e) || orphan_host(e).is_some()`. A crossover whose host was already single when the old save
+   was made is not marked (it can't be told from its host); it widens as on master.
+7. **Docs.** track-and-service.md "Single track as double": the tree's "(also one whose host was made single)" becomes
+   "(a piece laid as one, `Tracks::is_crossover`, even while its host is single; `Issue::AddTrack` "Crossover")". The
+   same doc's body-level sentence (the `OPEN_BODY_LEVEL` one) gains "from body level 16 a piece's flags' bit 10 marks a
+   crossover, and an older save marks its crossovers once on load (`mark_laid_crossovers`)".
+   **track-rules.md: no row changes** (adds 0, removes 0). R13 already says a crossover's joins are stored at laying.
 
-## Readers (search of master 20d71f182)
+## What the builder keeps from tree t6611
+Keeps: rebuild.rs `unfit` (one line swapped, change 4) and the `single_refusal` comment; issues.ts, en.json,
+context.json; both double_tests (unchanged: the crossovers are still found with `is_crossover_single` before the first
+rebuild, and `last_skipped` still counts 2); the track-and-service.md line, reworded (change 7).
+Drops: all of compile.rs's diff (`beside_host`, `crossover_shape`; `orphan_host` back to master's).
+**Also drops** the diff's app/src/game/market-rows.json and registry.json hunks (a Bolivian zone "Warnes", `wae`):
+not this task's, restore both to master's copy.
+
+## Readers (search of master 3da218de4)
 ```
-orphan_host          compile.rs:789 (owner) 868 (linked_onto fallback)  wasm/crossovers.rs:1450  wasm/turns.rs:700
-is_crossover_single  compile.rs:816 (owner); 20 readers (capacity, cycle, spread, turns, lines, ...), unchanged
-unfit                wasm/rebuild.rs:434 (owner) 1128 (plan_edges' cand filter)
-wider_ok             wasm/rebuild.rs:410 (owner) 440 776 928 942   (unchanged)
-AddTrack why strings app/src/game/issues.ts:76-80 (Tight, NoFit, OneWay, Planned)
+unfit                  wasm/rebuild.rs:434 (owner)  1130 (plan_edges' filter)
+crossover_single_data  wasm/crossovers.rs:86 (owner)  805 1163 1600  wasm/route.rs:1047
+Tracks(..) built       tracks.rs:170 (new) 320 (single) 330 (all_built) 345 (released) 349 (from_recs)
+                       458 (laid_beside) 564 (reversed) 590 (keep_one) 611 (without)
+from_recs on a piece   net/edit.rs:11 (built_view); save.rs:662, decode.rs:525 (fresh records)
+piece flags bits       encode.rs:373 (writer: bit 9 auto_xo)  decode.rs:445 (bits 12+ unknown) 532 (10-11 unknown)
+                       571 (bit 9 -> auto_turnbacks)
+old-body load steps    decode.rs:200 (store_old_votes)  wasm/saves.rs:269-278 (auto_turnbacks -> placed_turnbacks)
+is_crossover_single    compile.rs:816 (owner); 16 readers in 11 files, unchanged
 ```
-Owner after: whether a piece is a crossover for a rebuild, `crossover_shape` (its joins and its neighbour).
+Owner after: `Tracks` holds the mark; `crossover_single_data` sets it; `mark_laid_crossovers` only for old saves.
 
 ## Deletes
-- The `single_refusal` comment clause above. About 5 lines out, 30 in.
+- Nothing on master. From the tree: `beside_host`, `crossover_shape` and the two unrelated data-file hunks.
 
 ## What the player will see
-Making a stretch with crossovers single and then double again leaves each crossover a single crossover. Before, the
-crossovers turned into double track lying on top of the line and one end moved about 4 m. Picking only a crossover
-and asking for double track is refused with a reason. Changelog (track, fix): "Making track double again no longer
-turns its crossovers into double track".
-New string for review: `AddTrack:Crossover` -> "A crossover stays single track."
+Making a stretch with crossovers single and then double again leaves each crossover a single crossover, and nothing
+else moves. Before, the crossovers turned into double track lying on top of the line and one end moved about 4 m.
+Picking only a crossover and asking for double track is refused with a reason. Saves from this build don't open in an
+older one (a new save level, as every format change). Changelog (track, fix): "Making track double again no longer turns
+its crossovers into double track". New string for review: `AddTrack:Crossover` -> "A crossover stays single track."
 
 ## Not asked for
-- Idea: going single leaves each crossover as a short single beside the line with one end loose (its other track is
-  gone), until the line is made double again. Refusing to make track with a crossover single, or deleting its
-  crossovers with it, would be tidier; worth a task only if she has met it.
+- Idea: going single leaves each crossover as a short single beside the line, until the line is made double again.
+  Refusing to make track with a crossover single, or removing its crossovers with it, would be tidier; worth a task
+  only if she has met it.
 
 ## Edit time and derived state
-`beside_host` reads the ports at the piece's two end nodes, once per picked single in `unfit`. No whole-world scan,
-no cache skipped, no whole-save work per edit or preview. Derived state: none.
+`unfit` reads one stored bool per picked piece: cheaper than master. `mark_laid_crossovers` runs once per old save's
+load, `host_run` per live single with both ends linked; no edit or preview does any of it. Derived state: none. The
+mark is stored; `is_crossover_single` stays derived and means something else (Model).
 
-## Tests (wasm/double_tests.rs; fixture: `run_stations`; crossover finder: `is_crossover_single`, tests/util.rs:92)
-- **high_speed_and_tram_track_go_single_and_back**: the `moves_placed_rails("T-6611", ..)` wrapper goes. **Planned
-  expectation change** (orchestrator's OK at launch): the crossovers, taken with `is_crossover_single` before the
-  first rebuild, stay 1 track and their stored records equal byte for byte; every other piece goes to 2 as now. The
-  widen call still returns 0 (partly done; `last_skipped` counts the crossovers).
-- **New**: a crossover alone picked for 2 tracks, its host double: refused, `AddTrack:Crossover`, nothing changed.
-- **Kept as written**: the other double_tests, `t6551_panel_track_count_changes`, the crossover and turn tests.
-- **Least sure of**: that the crossover's ends are still `Link` after its host went single, and that its host coming
-  back double meets its ends where they were drawn (E16 draws a linked end on the track it joins). If any rail check
-  still fires on the crossover after the fix, stop and report the piece, end and distance: that would be the host
-  coming back on the other side, a separate task.
-- **Stop rule**: any other expectation change, or edit table failures above master's in the same run: stop and report
-  the test, expected, got.
+## Tests (fixture: `run_stations`, wasm/double_tests.rs; crossover finder `is_crossover_single`, tests/util.rs:92)
+- **high_speed_and_tram_track_go_single_and_back** (tree's version): no `moves_placed_rails` wrapper, so the rail check
+  is on; crossovers 1 track with records equal; every other piece 2; `last_skipped` equals the crossover count (2).
+- **t6611_a_crossover_alone_stays_single** (tree's version): refused `AddTrack:Crossover`, records and cash unchanged.
+- **New, t6611_a_crossover_mark_survives_a_save** (save round trip as the wasm save tests do it, on the same fixture):
+  a laid crossover is marked and its host is not; saved and loaded, the marks are the same; saved at body level 15
+  (`encode_at`) and loaded through `TrackApi::load`, the crossovers are marked again and the hosts are not.
+- **Kept as written**: the other double_tests, `t6551_panel_track_count_changes`, crossover, turn and save tests.
+- **Stop rule**: any other expectation change (a save test comparing an old-level round trip with crossovers in it
+  included), or edit table failures above master's in the same run: stop and report the test, expected, got. If the
+  rail check fires on a host or a crossover after the fix, report the piece, end and distance (a separate task).
 
 ## Done commands
 ```
 venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full
 venv/Scripts/python.exe trainworld/tools/agent_cargo.py test edit_table_tests
 npm run check --prefix trainworld/app
+node trainworld/checks/held-saves.mjs
 node trainworld/checks/gates.mjs --change fix
 ```
-Budget: "App logic" row: typecheck for the string; no game run needed beyond the Rust tests, no benchmarks.
+Budget: "App logic" row plus the held-saves check (the load path changes). No benchmarks.
 
 ## Production files
 ```
-trainworld/sim/src/track/compile.rs#orphan_host#beside_host#crossover_shape
+trainworld/sim/src/track/tracks.rs#Tracks#new#single#all_built#released#from_recs#laid_beside#reversed#keep_one#without#is_crossover#mark_crossover
+trainworld/sim/src/track/net/edit.rs#built_view
+trainworld/sim/src/track/net.rs#Network
+trainworld/sim/src/track/net/store.rs#new
+trainworld/sim/src/track/compile.rs#mark_laid_crossovers
+trainworld/sim/src/track/wasm/crossovers.rs#crossover_single_data
 trainworld/sim/src/track/wasm/rebuild.rs#unfit#single_refusal
-trainworld/sim/src/track/wasm/double_tests.rs#high_speed_and_tram_track_go_single_and_back#t6611_a_crossover_alone_stays_single
+trainworld/sim/src/track/wasm/saves.rs#load
+trainworld/sim/src/track/save.rs#XO_BODY_LEVEL#BODY_LEVEL
+trainworld/sim/src/track/save/encode.rs#body_at
+trainworld/sim/src/track/save/decode.rs#read_body
+trainworld/sim/save-levels/T-6611.level
+trainworld/sim/src/track/wasm/double_tests.rs#high_speed_and_tram_track_go_single_and_back#t6611_a_crossover_alone_stays_single#t6611_a_crossover_mark_survives_a_save
 trainworld/app/src/game/issues.ts
 trainworld/app/src/i18n/messages/en.json
 trainworld/app/src/i18n/context.json
@@ -111,8 +148,10 @@ trainworld/docs/track-and-service.md
 
 ## Goals, order, estimate
 - T1: true for rebuilding track with crossovers on it.
-- Not the same cause as T-6610 (that one is a station's spread). No {after:}: touches no spread code and not
-  `drawn_added_track`, so it can run alongside T-6578, T-6580 and T-6610.
-- About 45 worker min (`beside_host` and `unfit` 10, string and typecheck 10, tests 10, runs 15). Builder: Astra.
+- No {after:}: no spread code, not `drawn_added_track`; runs alongside T-6578, T-6580 and T-6610. A tree that also
+  takes body level 16 first moves this one to 17 (the save.rs comment's rule).
+- About 45 worker min: the mark and its copies 10, save bit, level file and old-save step 15, tree cleanup and the new
+  test 10, runs 10 (the first Astra run took 21 min for the shape version). Builder: Astra, resumed in tree t6611 (it
+  has the tree's context); Neon if the orchestrator prefers the track default.
 
 VERDICT: simplest
