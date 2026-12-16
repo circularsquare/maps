@@ -174,7 +174,7 @@ function onRamp(lay: Layout, edge: number, from: number, to: number): boolean {
 /** The kind of a platform refused for room (`Issue::PlatformRoom`, `issue_kind` in sim/src/track/wasm.rs) as far as the
  * page can name it: what it meets (`Meets`) and the node it meets it at (-1 for none); no figures, so the worker's
  * answer alone says how long a platform fits (T-6067). */
-export function roomKind(meets: "End" | "Station" | "Junction" | "Joint", node = -1): string {
+export function roomKind(meets: "End" | "Station" | "Junction" | "Family" | "Count", node = -1): string {
   return `PlatformRoom:${meets}:${node}`;
 }
 
@@ -185,10 +185,9 @@ export function parseRoom(kind: string): { meets: string; at: number; room: numb
   return name === "PlatformRoom" ? { meets, at: Number(at), room: room === undefined ? NaN : Number(room) } : null;
 }
 
-/** What a platform reaching node `id` (`n`) runs into: the page can't tell what changes at a joint, so a joint is
- * unnamed. */
-function roomIssue(n: SnapNode | undefined, id: number): string {
-  return roomKind(n && n.platform > 0 ? "Station" : n && n.ports === 2 ? "Joint" : n && n.ports > 2 ? "Junction" : "End", id);
+function roomIssue(n: SnapNode | undefined, id: number, next: number | undefined): string {
+  if (n && n.platform > 0) return roomKind("Station", id);
+  return roomKind(next === -2 ? "Junction" : next === -3 ? "Family" : next === -4 ? "Count" : "End", id);
 }
 
 /** An edge a platform runs on past a joint: its id and the node it is entered from. */
@@ -213,7 +212,7 @@ function crossedVia(lay: Layout, via: readonly Walked[], start: number, reach: n
 interface Ahead { node: number; gap: number; reach: number; issue: string; via: Walked[] }
 
 /** From the spot `gap` metres from `node` along `e0`, towards `node` and on across joints the sim's
- * `anchor_continues_across` (`platNext`, R41/R42) lets a platform cross while the gap is under `reach`, to the first
+ * `anchor_continues_across` (`platNext`, R1/R42) lets a platform cross while the gap is under `reach`, to the first
  * station (inside a piece or at a node) or the node the walk ends at. */
 function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout): Ahead {
   let cur = e0;
@@ -222,9 +221,11 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
   // (a station inside a piece has no node the page knows: unmarked)
   let hit = anchorAhead(lay, e0, toB ? e0.lengthM - gap : gap, toB);
   if (hit) return { node, gap: hit[0], reach: hit[1], issue: roomKind("Station"), via };
-  while (gap < reach) {
-    const next = cur.platNext?.[node === cur.a ? 0 : 1];
-    const o = next !== undefined && next >= 0 ? lay.byId.get(next) : undefined;
+  let next: number | undefined;
+  for (;;) {
+    next = cur.platNext?.[node === cur.a ? 0 : 1];
+    if (gap >= reach || next === undefined || next < 0) break;
+    const o = lay.byId.get(next);
     if (!o || seen.has(o.id)) break;
     seen.add(o.id);
     via.push([o.id, node]);
@@ -235,7 +236,7 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
     cur = o;
   }
   const n = lay.nodes.get(node);
-  return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n, node), via };
+  return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n, node, next), via };
 }
 
 /** A step between two points that changes the height by more than this is on a ramp, m (`rampMarks`). */

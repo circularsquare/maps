@@ -152,8 +152,7 @@ const MEETS: Record<string, (tram: boolean) => string> = {
   Station: (tram) => t("issues.platformStation", { tram }),
   Junction: (tram) => t("issues.platformJunction", { tram }),
   Count: (tram) => t("issues.platformCount", { tram }),
-  Kind: (tram) => t("issues.platformKind", { tram }),
-  Shift: (tram) => t("issues.platformShift", { tram }),
+  Family: () => t("issues.stationFamily"),
 };
 
 /** A platform short of room (`parseRoom`): what it meets, and for a station trial (`station`) how long a platform fits

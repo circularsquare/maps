@@ -864,7 +864,7 @@ pub struct Crossing {
     pub kind: CrossKind,
 }
 
-/// T-6067: what stops a platform's walk along its tracks (`Network::platform_walk_from`, R41/R42): a loose end (or a
+/// T-6067: what stops a platform's walk along its tracks (`Network::platform_walk_from`, R1/R42): a loose end (or a
 /// loop of track shorter than the platform), another station, a junction, or a joint its tracks do not run on across,
 /// named by what changes there (`Joint` where nothing names it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -873,8 +873,7 @@ pub enum Meets {
     Station,
     Junction,
     Count,
-    Kind,
-    Shift,
+    Family,
     Joint,
 }
 

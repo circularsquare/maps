@@ -426,7 +426,7 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
     if (!v) setSlots.set(st[k], (v = []));
     v.push(st[k + 1]);
   }
-  // T-5789: peer edge across ends [a, b] a platform continues onto (`TrackApi::platform_continues`, R41/R42)
+  // Keep stop codes as well as peer ids (ClockEdge.platNext).
   const pc = ids ? a.platform_continues_of(ids) : a.platform_continues(), platNext = new Map<number, [number, number]>();
   for (let k = 0; k + 2 < pc.length; k += 3) platNext.set(pc[k], [pc[k + 1], pc[k + 2]]);
   const width = new TrackWidth();

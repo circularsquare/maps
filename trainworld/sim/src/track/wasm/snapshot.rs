@@ -377,9 +377,7 @@ impl TrackApi {
     pub fn set_way_tracks_of(&self, ids: &[u32]) -> Vec<u32> {
         self.set_way_tracks_from(ids.iter().copied())
     }
-    /// T-5789: per live edge where a platform covering all its tracks continues across at least one end
-    /// (`Network::platform_continues_across`, R41/R42), three numbers: edge id, peer edge across end a (-1 if none),
-    /// peer edge across end b (-1 if none).
+    /// Edge id and the platform walk at each end. Omit rows with two default stops.
     pub fn platform_continues(&self) -> Vec<i32> {
         self.platform_continues_from(0..self.w.net.edge_count() as u32)
     }
@@ -949,9 +947,16 @@ impl TrackApi {
             if !n.edge_ok(e) {
                 continue;
             }
-            let a = n.platform_continues_across(e, 0).map_or(-1, |p| p as i32);
-            let b = n.platform_continues_across(e, 1).map_or(-1, |p| p as i32);
-            if a >= 0 || b >= 0 {
+            use crate::track::net::Meets;
+            let next = |end| match n.platform_continues_across(e, end) {
+                Ok(peer) => peer as i32,
+                Err(Meets::End | Meets::Station | Meets::Joint) => -1,
+                Err(Meets::Junction) => -2,
+                Err(Meets::Family) => -3,
+                Err(Meets::Count) => -4,
+            };
+            let (a, b) = (next(0), next(1));
+            if a != -1 || b != -1 {
                 out.extend([e as i32, a, b]);
             }
         }

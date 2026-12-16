@@ -1593,28 +1593,15 @@ impl Network {
         std::iter::once((e, ((mid - out).max(0.0), (mid + out).min(len)))).chain(hops).collect()
     }
 
-    /// Whether a platform covering all of `cur_e`'s tracks continues across `end_node(cur_e, which)` onto a peer piece
-    /// (`anchor_continues_across`, R41/R42).
-    pub(crate) fn platform_continues_across(&self, cur_e: u32, which: u32) -> Option<u32> {
+    pub(crate) fn platform_continues_across(&self, cur_e: u32, which: u32) -> Result<u32, Meets> {
         if !self.edge_ok(cur_e) {
-            return None;
+            return Err(Meets::End);
         }
         let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
-        self.anchor_continues_across(cur_e, which, &keys).ok().map(|(next_e, _, _)| next_e)
+        self.anchor_continues_across(cur_e, which, &keys).map(|(next_e, _, _)| next_e)
     }
 
-    /// `anchor_continues_across` for a platform covering all of `cur_e`'s tracks: what stops it at
-    /// `end_node(cur_e, which)`, None where it runs on.
-    #[cfg(test)]
-    pub(crate) fn platform_stop_reason(&self, cur_e: u32, which: u32) -> Option<Meets> {
-        let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
-        self.anchor_continues_across(cur_e, which, &keys).err()
-    }
-
-    /// Whether all of a platform's tracks (`cur_keys`) on `cur_e` continue 1-to-1 in line across `end_node(cur_e, which)`
-    /// onto one peer piece of the same kind, with no turnout, crossover or flat crossing on them; if
-    /// not, what stops them. At a plain joint between pieces of different track counts that is the count, whichever
-    /// check failed first (a double's outer track running on into a single is also out of line): it is what the player sees.
+    /// At a two-piece joint the visible change in track count takes precedence over a failed connection.
     fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
         self.continues_across(cur_e, which, cur_keys).map_err(|m| {
             let p = &self.node_ports[self.end_node(cur_e, which) as usize];
@@ -1632,31 +1619,28 @@ impl Network {
         if ports < 2 {
             return Err(Meets::End);
         }
-        let turnout = if ports > 2 { Meets::Junction } else { Meets::Joint };
         let cur_recs = &self.edge_recs[cur_e as usize];
         let mut target: Option<(u32, usize)> = None;
         let mut next_keys: Vec<u8> = Vec::with_capacity(cur_keys.len());
         for &key in cur_keys {
-            let slot = cur_recs.slot_of(key).ok_or(Meets::Joint)? as usize;
-            let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne).ok_or(turnout)?;
+            let slot = cur_recs.slot_of(key).ok_or(Meets::End)? as usize;
+            let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne).ok_or_else(|| {
+                if self.has_track_partner(cur_e, which as usize, slot) { Meets::Junction } else { Meets::End }
+            })?;
             if let Some(t) = target {
                 if t != (peer_e, peer_w) {
                     return Err(Meets::Junction);
                 }
             } else {
-                if self.edge_kind[peer_e as usize] != self.edge_kind[cur_e as usize] {
-                    return Err(Meets::Kind);
+                if self.edge_kind[peer_e as usize].spec().family != self.edge_kind[cur_e as usize].spec().family {
+                    return Err(Meets::Family);
                 }
                 target = Some((peer_e, peer_w));
             }
-            let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::Joint)?;
-            let sign = f64::from(2 * i8::from(which as usize != peer_w) - 1);
-            if (self.track_own(cur_e, key) - sign * self.track_own(peer_e, peer_rec.key)).abs() >= 0.05 {
-                return Err(Meets::Shift);
-            }
+            let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::End)?;
             next_keys.push(peer_rec.key);
         }
-        let (next_e, next_w) = target.ok_or(Meets::Joint)?;
+        let (next_e, next_w) = target.ok_or(Meets::End)?;
         if ports > 2 && !self.node_flying[other as usize] {
             let p = &self.node_ports[other as usize];
             let my_port = p.find(cur_e, which).ok_or(Meets::Junction)?;
@@ -1791,6 +1775,47 @@ mod tests {
     use crate::track::save::{decode_read, encode};
     use crate::track::tests::{edge, node, station, world};
     use crate::track::world::Op;
+
+    #[test]
+    fn t6661_loose_track_ends_at_a_two_port_node() {
+        use crate::track::wasm::test_util::{api_rich, at_node, ends, free};
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0);
+        let joint = a.route_end();
+        let e = a.w.net.node_ports[joint as usize].ends()[0] >> 1;
+        a.set_route_join(&[1000.0, 3.0, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, joint), free(2000.0, 300.0)), &[], 1, false), 0);
+        let net = &a.w.net;
+        assert_eq!(net.node_ports[joint as usize].n, 2);
+        let end = u32::from(net.end_node(e, 1) == joint);
+        let loose: Vec<_> = net.edge_recs[e as usize].recs().iter().enumerate()
+            .filter(|(slot, _)| net.tracks_into(e, end as usize, *slot).is_empty())
+            .map(|(_, r)| r.key).collect();
+        assert_eq!(loose.len(), 1);
+        assert_eq!(net.continues_across(e, end, &loose), Err(super::Meets::End));
+        assert_eq!(net.platform_continues_across(e, end), Err(super::Meets::Count));
+        let mut row = [e as i32, -1, -1];
+        row[1 + end as usize] = -4;
+        assert!(a.platform_continues().chunks_exact(3).any(|r| r == row));
+        assert_eq!(a.platform_continues_of(&[e]), row);
+    }
+
+    #[test]
+    fn t6661_a_merge_is_a_junction_on_both_tracks() {
+        use crate::track::wasm::test_util::{api_rich, at_node, ends, free};
+        let mut a = api_rich();
+        // A double drawn from a single joins both tracks to it.
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0);
+        let joint = a.route_end();
+        assert_eq!(a.add_route(&ends(at_node(&a, joint), free(2000.0, 0.0)), &[], 2, false), 0);
+        let net = &a.w.net;
+        let e = net.node_ports[joint as usize].ends().iter().map(|c| c >> 1).find(|&e| net.edge_tracks[e as usize] == 2).unwrap();
+        assert_eq!(net.node_ports[joint as usize].n, 2);
+        let end = u32::from(net.end_node(e, 1) == joint);
+        for r in net.edge_recs[e as usize].recs() {
+            assert_eq!(net.continues_across(e, end, &[r.key]), Err(super::Meets::Junction));
+        }
+    }
 
     /// T-4043: station ids apart from node ids. Two stations whose ids are not their nodes'; one joins the other (as
     /// Join to station will), so one station holds two stop nodes: a field set through one is the other's, both are

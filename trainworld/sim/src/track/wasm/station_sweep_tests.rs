@@ -232,7 +232,7 @@ fn kinked(y: f64) -> (TrackApi, [u32; 2]) {
     (a, e)
 }
 
-/// T-1964 / T-5773 (R41): a platform over a joint where two pieces meet at a slight angle (within the heading
+/// T-1964 / T-5773 (R1): a platform over a joint where two pieces meet at a slight angle (within the heading
 /// tolerance) runs across the joint while keeping both pieces separate, so the track does not move.
 #[test]
 fn a_platform_over_a_slightly_bent_joint_runs_across_it() {
@@ -243,7 +243,7 @@ fn a_platform_over_a_slightly_bent_joint_runs_across_it() {
             let on = if s < a.w.net.edge_len[e[0] as usize] - 1.0 { e[0] } else { e[1] };
             let got = a.add_station(2, on, x, 0.0, 200, "P".into());
             assert_eq!(got, 0, "y {y} at {x}: {}", a.issues());
-            assert_eq!(live(&a).len(), 2, "y {y} at {x}: R41 keeps both pieces separate under the platform");
+            assert_eq!(live(&a).len(), 2, "y {y} at {x}: R1 keeps both pieces separate under the platform");
             // the track does not move at all
             for k in 0..=20 {
                 let px = 100.0 * k as f64;
@@ -255,17 +255,17 @@ fn a_platform_over_a_slightly_bent_joint_runs_across_it() {
     }
 }
 
-/// T-5787: a station clicked near a joint of unlike pieces (high-speed beside regular) stays refused, never jumping onto the joint.
 #[test]
 fn a_station_by_a_joint_of_unlike_pieces_does_not_jump_onto_it() {
     let (mut a, e) = kinked(0.0);
     assert_eq!(a.set_edges_kind(&[e[0]], 2), 0, "{}", a.issues());
     for x in [996.0, 999.0, 1001.0, 1003.0, 1030.0] {
         let on = if x < 1000.0 { e[0] } else { e[1] };
-        assert_ne!(a.preview_station(2, on, x, 0.0, 200), 0, "at {x}: should refuse");
-        assert_eq!(meets_of(&a.issue_kinds()), "Kind", "at {x}");
-        assert_ne!(a.add_station(2, on, x, 0.0, 200, "P".into()), 0, "at {x}: should refuse");
-        assert_eq!(meets_of(&a.issue_kinds()), "Kind", "at {x}");
+        assert_eq!(a.preview_station(2, on, x, 0.0, 200), 0, "at {x}: {}", a.issues());
+        assert_eq!(a.add_station(2, on, x, 0.0, 200, "P".into()), 0, "at {x}: {}", a.issues());
+        let n = super::test_util::scenes::station_named(&a, "P");
+        assert!((a.w.net.node_x[n as usize] - x).abs() < 0.5);
+        assert_eq!(a.undo(), 0);
     }
 }
 

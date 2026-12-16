@@ -7,9 +7,9 @@ const { orderOverlapping, firstAccepted, stationHere, fractionAlong, pointAlong,
 
 // T-6067: the room refusal kinds as the sim writes them (the same strings are pinned on its side by
 // a_room_refusal_kind_has_the_shape_the_app_reads in sim/src/track/wasm/tests/platform_tests.rs) and as the page does
-assert.deepEqual(parseRoom('PlatformRoom:Kind:3:148.0'), { meets: 'Kind', at: 3, room: 148 });
+assert.deepEqual(parseRoom('PlatformRoom:Family:3:148.0'), { meets: 'Family', at: 3, room: 148 });
 assert.deepEqual(parseRoom('PlatformRoom:End:-1:-1.0'), { meets: 'End', at: -1, room: -1 });
-assert.deepEqual(parseRoom(roomKind('Joint', 42)), { meets: 'Joint', at: 42, room: NaN });
+assert.deepEqual(parseRoom(roomKind('Count', 42)), { meets: 'Count', at: 42, room: NaN });
 assert.equal(parseRoom('PlatformCrossing'), null);
 
 // track A: 1 - 9 - 2 - 5 (junction), edges 10, 12, 11 of 100 m, 100 m, 1000 m; track B: 3 - 4, edge 20 of 1000 m
@@ -77,7 +77,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
 
 // T-695: the layout's guess. A dead end 41, a plain joint 42, a junction 44; 300 m pieces.
 {
-  const edges = [E(40, 41, 42, 300, true, [-1, 43]), E(43, 42, 44, 300, true, [40, -1]), E(45, 44, 46, 500), E(47, 44, 48, 500)];
+  const edges = [E(40, 41, 42, 300, true, [-1, 43]), E(43, 42, 44, 300, true, [40, -2]), E(45, 44, 46, 500), E(47, 44, 48, 500)];
   const nodes = new Map([[41, { platform: 0, ports: 1 }], [42, plain], [44, { platform: 0, ports: 3 }], [46, { platform: 0, ports: 1 }], [48, { platform: 0, ports: 1 }]]);
   const on = (edge, frac) => ({ kind: 'edge', edge, frac });
   const node = (n) => ({ kind: 'node', node: n });
@@ -85,20 +85,24 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   const more = { crossingsOn: (e) => (e === 47 ? [200] : []) };
   const L = (c, platform) => layoutIssues(c, platform, layoutOf(edges, nodes, more));
   assert.deepEqual(L(on(40, 0.5), 200), [], '150 m either way: room for 100 m');
-  // T-6067: each names what it meets and the node it stops at (the page can't name a joint's change)
+  // T-6067: each names what it meets and the node it stops at
   assert.deepEqual(L(on(40, 0.2), 200), [], '60 m from the dead end');
   assert.deepEqual(L(on(40, 0), 200), [], 'a click past dead end 41 clamped to the start of edge 40');
   assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is crossed (sim platNext)');
   assert.deepEqual(L(on(43, 0.95), 200), ['PlatformRoom:Junction:44'], '15 m from the junction');
-  edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
-  assert.deepEqual(L(on(43, 0.1), 200), ['PlatformRoom:Joint:42'], 'joint the sim does not cross (e.g. built|blueprint) stops');
-  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
+  for (const [code, name] of [[-1, 'End'], [-2, 'Junction'], [-3, 'Family'], [-4, 'Count']]) {
+    edges[1].platNext = [code, -2];
+    assert.deepEqual(L(on(43, 0.1), 200), ['PlatformRoom:' + name + ':42']);
+    const short = layoutOf([edges[0], E(43, 42, 44, 50, true, [40, code])], nodes);
+    assert.deepEqual(layoutIssues(node(42), 200, short), ['PlatformRoom:' + name + ':44']);
+  }
+  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -2];
   assert.deepEqual(L(node(41), 200), [], 'a terminal: the platform runs 200 m from the end');
   assert.deepEqual(L(node(41), 300), [], 'T-860: a 300 m platform from the end crosses the joint');
-  edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
-  assert.deepEqual(L(node(41), 300), ['PlatformRoom:Joint:42'], 'but stops where the sim does not cross');
-  assert.deepEqual(L(on(40, 0.2), 400), ['PlatformRoom:Joint:42'], 'the full platform runs back from 41');
-  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
+  edges[0].platNext = [-1, -3]; edges[1].platNext = [-3, -2];
+  assert.deepEqual(L(node(41), 300), ['PlatformRoom:Family:42'], 'but stops where the sim does not cross');
+  assert.deepEqual(L(on(40, 0.2), 400), ['PlatformRoom:Family:42'], 'the full platform runs back from 41');
+  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -2];
   assert.deepEqual(L(node(44), 200), ['StationJunction'], 'never on a junction');
   assert.deepEqual(L(on(47, 0.5), 200), ['PlatformCrossing'], 'the crossing 50 m away is under the platform');
   assert.deepEqual(L(on(47, 0.7), 200), [], 'the crossing 150 m away is not');

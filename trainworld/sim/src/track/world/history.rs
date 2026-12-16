@@ -1209,7 +1209,7 @@ impl TrackWorld {
             if let Issue::NoRoomToSpread { node } = issue {
                 use crate::track::net::Meets;
                 if issues.iter().any(|i| matches!(i, Issue::PlatformRoom {
-                    node: n, meets: Meets::Count | Meets::Kind | Meets::Shift | Meets::Joint, ..
+                    node: n, meets: Meets::Count | Meets::Family | Meets::Joint, ..
                 } if *n == node)) {
                     continue;
                 }

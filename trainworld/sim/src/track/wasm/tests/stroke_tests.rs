@@ -165,8 +165,8 @@ fn a_station_next_to_a_joint_runs_across_it() {
     let len = a.w.net.edge_len[edges[1] as usize];
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edges[1]), len - 30.0);
     assert_eq!(a.add_station(2, edges[1], x, y, 200, "Middle".into()), 0, "{}", a.issues());
-    assert!(a.w.net.node_ok(j), "R41: the joint stays");
-    assert_eq!(live_edges(&a).len(), edges.len(), "R41: pieces stay separate under the platform");
+    assert!(a.w.net.node_ok(j), "R1: the joint stays");
+    assert_eq!(live_edges(&a).len(), edges.len(), "R1: pieces stay separate under the platform");
     let (b, e) = one_edge(&pis);
     same_track(&a, &b, e, 0.005);
     assert!(!a.w.net.line_broken[id as usize]);
@@ -489,11 +489,8 @@ fn high_speed_track_costs_half_again_and_is_saved() {
     assert!(a.issue_kinds().contains("Alongside"), "{}", a.issue_kinds());
 }
 
-/// T-817 b1 / T-5773 (R41, R42): a split keeps high-speed track high speed; a platform runs across a joint between
-/// two high-speed pieces (keeping them separate, R41), but never across a joint with ordinary track (refused as
-/// `PlatformRoom:Kind`, R42).
 #[test]
-fn high_speed_track_platform_runs_across_same_kind_joint() {
+fn high_speed_track_platform_runs_across_rail_joint() {
     for second in [true, false] {
         let mut a = api();
         a.set_route_hsr(true);
@@ -508,13 +505,11 @@ fn high_speed_track_platform_runs_across_same_kind_joint() {
         assert_eq!(a.hsr_edges().len(), if second { 2 } else { 1 });
         let e = edge_under(&a, 960.0, 0.0);
         let r = a.add_station(2, e, 960.0, 0.0, 200, "P".into());
+        assert_eq!(r, 0, "{}", a.issues());
+        assert_eq!(live_edges(&a).len(), 2);
         if second {
-            assert_eq!(r, 0, "{}", a.issues());
-            assert_eq!(live_edges(&a).len(), 2, "R41: both high-speed pieces stay separate under the platform");
             assert_eq!(a.hsr_edges(), live_edges(&a), "both halves high speed");
         } else {
-            assert_ne!(r, 0, "R42: platform cannot cross high-speed to ordinary joint");
-            assert!(a.issue_kinds().contains("PlatformRoom:Kind:"), "{}", a.issue_kinds());
             // a station clear of the joint splitting the high-speed piece (as stations did before T-4037): two high-speed halves
             let e = edge_under(&a, 400.0, 0.0);
             assert_eq!(a.add_station(4, e, 400.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());

@@ -158,7 +158,7 @@ export interface TrackEdge {
   loose?: number[];
   /** T-4775, T-6082: on 2+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */
   setSlots?: number[];
-  /** T-5789: peer edge across ends [a, b] a platform continues onto (`ClockEdge.platNext`, R41/R42); -1 stops. Absent: none */
+  /** Platform walk at both ends, as in ClockEdge.platNext. */
   platNext?: readonly [number, number];
   /** its tracks' offsets as drawn (`ClockEdge.offsets`), absent where drawn as by default; by slot: the sim's rails (`pieceDrawn`) */
   offsets?: number[];

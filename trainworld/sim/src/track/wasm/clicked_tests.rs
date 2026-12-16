@@ -345,7 +345,7 @@ fn generated_clicks(platform: Option<(f64, bool)>) {
                                         "SplitRamp" | "SplitPoint" | "EdgeLoop" | "NoRoomToSpread" |
                                         "BridgeNoRoom" | "BridgeNoRoomStation" | "BridgeNoRoomJunction" | "BridgeNoRoomBuilt"
                                     ) || line.starts_with("Geom:RampTooShort:")
-                                        || (matches!(platform, Some((0.0, _))) && ["PlatformRoom:Junction:", "PlatformRoom:Joint:", "PlatformRoom:Shift:"]
+                                        || (matches!(platform, Some((0.0, _))) && ["PlatformRoom:Junction:", "PlatformRoom:Joint:"]
                                             .iter().any(|prefix| line.starts_with(prefix)))), "{case} {refusal}");
                                     continue;
                                 }

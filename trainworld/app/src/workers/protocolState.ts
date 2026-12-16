@@ -217,7 +217,7 @@ export interface ClockEdge {
   loose?: number[];
   /** T-4775, T-6082, T-6108: on 2+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`). Absent: none */
   setSlots?: number[];
-  /** T-5789: peer edge across ends [a, b] a platform continues onto (`TrackApi::platform_continues`, R41/R42); -1 stops. Absent: [-1, -1] */
+  /** Platform walk at [a, b] from TrackApi.platform_continues. Peer id or -1 end/station, -2 junction, -3 family, -4 count. Defaults to [-1, -1]. */
   platNext?: [number, number];
   levelMin: number;
   levelMax: number;

@@ -101,6 +101,27 @@ fn tram_stops_are_short_and_flat_priced() {
 }
 
 #[test]
+fn t6661_tram_stop_crosses_street_boundary_at_tram_price() {
+    use super::test_util::{at_node, ends};
+    let price = |kind| {
+        let mut a = api();
+        a.set_route_kind(kind);
+        let street: Vec<f64> = [0.0, 1000.0].into_iter().flat_map(|x| a.to_lonlat(x, 0.0)).collect();
+        a.set_route_street(&street);
+        assert_eq!(route(&mut a, (0.0, 0.0), (1000.0, 0.0), 2), 0);
+        let n = a.route_end();
+        let e = edge_at(&a, 990.0, 0.0);
+        assert_eq!(a.edge_kind(e), kind);
+        a.set_route_kind(3);
+        assert_eq!(a.add_route(&ends(at_node(&a, n), free(2000.0, 0.0)), &[], 2, false), 0);
+        let before = a.blueprint_cost();
+        assert_eq!(a.add_station(2, e, 990.0, 0.0, 40, "T".into()), 0, "{}", a.issues());
+        a.blueprint_cost() - before
+    };
+    assert!((price(2) - price(3)).abs() < 0.01);
+}
+
+#[test]
 fn rail_and_tram_track_join_and_cross_flat() {
     let mut a = api();
     a.set_route_kind(3);
@@ -117,6 +138,10 @@ fn rail_and_tram_track_join_and_cross_flat() {
     // no station where they meet: its kind would hang on which track came last
     assert_ne!(a.add_station(1, tram_end, 2000.0, 0.0, 80, "Joint".into()), 0);
     assert!(a.issue_kinds().contains("StationFamily"), "{}", a.issue_kinds());
+    let e = edge_at(&a, 1990.0, 0.0);
+    assert_ne!(a.add_station(2, e, 1990.0, 0.0, 40, "T".into()), 0);
+    assert!(a.issue_kinds().starts_with("PlatformRoom:Family:"), "{}", a.issue_kinds());
+    assert!(a.platform_continues_of(&[e]).contains(&-3));
     // rail across it crosses flat
     assert_eq!(route(&mut a, (1000.0, -1000.0), (1000.0, 1000.0), 2), 0, "{}", a.issues());
     assert!(a.w.net.crossings.iter().any(|c| matches!(c.kind, CrossKind::Flat(_))));

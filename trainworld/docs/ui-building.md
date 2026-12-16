@@ -816,13 +816,11 @@ switch on, the track tool follows the real network the layer draws.
   wins over one that would be accepted; when none is accepted the ghost shows the first one's
   reason.
 - **Where it lands** [T-5793; `docs/track-rules.md` R43, E14, E15]: a station goes at the clicked point of a
-  track under the pointer, or is refused there with the reason. A platform that would reach another station's
-  platform, a junction or a place where the track changes (R42) is refused for room (`PlatformRoom`, T-6067).
-  The tag names what it runs into on the side
-  short by more (for a joint, what changes there: the number of tracks, the track type, built against blueprint, or
-  the track spacing), a red dot marks that node, and where no spot nearby fits the platform it says how long one fits
-  there (`platformRoom` in `issues.ts`). The page's own first guess names only a station, junction, joint or end. A
-  platform on a ramp is refused too (`PlatformNotLevel`). A click whose platform would reach a loose end,
+  track under the pointer, or is refused there with the reason. Track type, spacing and construction status can change
+  along a platform (R1). For a room refusal (R42), the preview and tag name the obstruction on the side
+  short by more. It can be a track end, another station, a junction, a change in track count or tram track
+  meeting train track. A red dot marks the node. Where no nearby spot fits, the tag says how long a
+  platform fits there. A platform on a ramp is refused too (`PlatformNotLevel`). A click whose platform would reach a loose end,
   or up to 30 m past it, puts the station against that end (E14). Resizing keeps the platform tip there and
   moves the other end along the track (E31). A click over an existing platform adds platforms to its
   station (E15). Holding Ctrl (Cmd on a Mac) only turns off the snap past a loose end.

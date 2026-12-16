@@ -935,8 +935,7 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         assert!(v_after >= min_v_d[i] - 1e-6, "t5230 slot {i} speed dropped: {v_after} < {}", min_v_d[i]);
     }
     // The longer platform reaches the connector's own shift.
-    assert_ne!(d.set_station_props(st_d, 220, "S".into()), 0);
-    assert!(d.issue_kinds().starts_with("PlatformRoom:Shift:"), "{}", d.issues());
+    assert_eq!(d.set_station_props(st_d, 220, "S".into()), 0, "{}", d.issues());
     let ds_offs_edit = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
     let conn_start_edit = d.w.net.slot_offs_at(conn, 0.0);
     for (got, want) in ds_offs_edit.iter().zip(&conn_start_edit) {
@@ -2302,10 +2301,10 @@ fn t5427_overfull_joint_is_not_joinable() {
         a.set_station_one(&[500.0, 0.0]);
         assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
         assert!(!a.issue_kinds().contains("PlatformRoom"), "{per} records: {}", a.issue_kinds());
-        // R41: station placement never joins pieces, so the joint stays in both cases while `joint_joinable`/`unjoin_near` above distinguish `fits`
+        // R1: station placement never joins pieces, so the joint stays in both cases while `joint_joinable`/`unjoin_near` above distinguish `fits`
         let net = &a.w.net;
         let joint = (0..net.node_count() as u32).any(|m| net.node_ok(m) && net.node_ports[m as usize].n == 2 && (net.node_x[m as usize] - 500.0).hypot(net.node_y[m as usize]) < 1.0);
-        assert!(joint, "{per} records: the joint stays under the platform (R41)");
+        assert!(joint, "{per} records: the joint stays under the platform (R1)");
     }
 }
 
@@ -2482,11 +2481,6 @@ fn t5578_loop_lengthened_on_a_straight_single_off_a_double_meets_at_every_end() 
     t5578_loop(None, true);
 }
 
-/// T-5578 (R4, R6): as above, then each loop lengthened to 120 m (`extend_loop_op`): every end still meets. A 120 m
-/// platform 40 to 60 m from the joint would reach over it, where the single's track on the centre line meets the
-/// double's 2 m to its side and the loop's second track, still in the blueprint, meets the built double: the joint
-/// can't be joined (two stages of work), and no platform runs across a sideways jog even once both are built, so the
-/// lengthening is refused (`PlatformRoom`).
 #[test]
 fn t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end() {
     t5578_loop(Some(150.0), true);
@@ -2522,7 +2516,6 @@ fn t5578_loop(curve: Option<f64>, lengthen: bool) {
         if !lengthen {
             continue;
         }
-        // (refused where the longer platform would reach the joint)
         if a.set_station_props(m, 120, "Stn".into()) != 0 {
             refused.push(format!("{label}, lengthened: {}", a.issues()));
             continue;
@@ -2532,7 +2525,7 @@ fn t5578_loop(curve: Option<f64>, lengthen: bool) {
     }
     assert!(looped >= 2, "loops laid {looped}: {refused:?}");
     if lengthen {
-        assert_eq!(lengthened, 1, "only the station 80 m from the joint is lengthened: {refused:?}");
+        assert!(lengthened > 1, "lengthened {lengthened}: {refused:?}");
         assert!(refused.iter().all(|r| r.contains("PlatformRoom")), "the rest are refused at the joint: {refused:?}");
     }
 }

@@ -87,13 +87,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   piece (in the selection bar) and the track inspector act on one piece, and removing a piece leaves its
   neighbours with track ends where it was. The joints are not drawn and cost nothing; trains pass
   them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station
-  inside a piece normally stays where clicked. Its platform runs across any joint
-  where all its tracks continue in line onto one piece of the same kind, whether each is built or planned
-  (`docs/track-rules.md` R41), and lengthening a station's platform runs on across those joints the
-  same way. A joint it cannot run on across (a different track kind, a
-  sideways jog, a junction, or a track that ends there) stops the walk, and a platform that reaches
-  one is refused with what changes there, a red dot on it, and how long a platform fits where no nearby spot fits
-  this one (R42, T-6067). A click closer to a loose end than half the platform plus 1 m puts the
+  inside a piece normally stays where clicked. Its platform follows its tracks across joints
+  when each continues one-to-one onto the same piece in the same family (R1). Track type, spacing and
+  construction status can change along the platform. The station takes its kind from the piece under
+  its middle. Lengthening follows the same tracks. A refusal names the obstruction (a track end,
+  junction, another station, a change in track count or tram track meeting train track). A red dot marks the node.
+  If no nearby spot fits, the tag gives the longest platform that fits there (R42, T-6067). A click closer to a loose end than half the platform plus 1 m puts the
   station against that end, even across a joint the platform can cross (E14). On two or more tracks
   the platform normally stops 3 m short. The end station can join compatible pieces behind it.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).

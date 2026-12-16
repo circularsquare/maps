@@ -144,7 +144,7 @@ fn a_joint_with_a_ramp_beside_it_is_merged_under_a_platform() {
     never(&joint_scan(&|_, _, _| {}, [-1, 0, 0], [2, 2]));
 }
 
-/// R41: a platform placed across a joint keeps both pieces separate and leaves the heights as they were: the ramp stays
+/// R1: a platform placed across a joint keeps both pieces separate and leaves the heights as they were: the ramp stays
 /// where it was drawn, whichever piece it is on.
 #[test]
 fn a_platform_across_a_joint_keeps_the_ramps_where_they_were() {
@@ -160,7 +160,7 @@ fn a_platform_across_a_joint_keeps_the_ramps_where_they_were() {
         let before = heights(&a);
         let e = edge_under(&a, 960.0, 0.0);
         assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "P".into()), 0, "{levels:?}: {}", a.issues());
-        assert_eq!(live_edges(&a).len(), 2, "R41: the pieces stay separate under the platform");
+        assert_eq!(live_edges(&a).len(), 2, "R1: the pieces stay separate under the platform");
         same_heights(&before, &heights(&a), &format!("{levels:?}"));
     }
 }
@@ -209,28 +209,75 @@ fn a_station_on_a_stretch_with_a_ramp_leaves_the_ramp_where_it_was() {
 }
 
 #[test]
-fn a_joint_that_cannot_be_merged_says_so() {
-    // built beside blueprint, single beside double track (blueprint or built): the platform
-    // reaches the joint, which stays, and the answer names it (not "a junction or another station");
-    // T-5787: clicks within 5 m no longer jump onto the joint
-    // T-6067: and names what changes there: on the single (x < 1000) the station's passing loop runs up to the joint
-    // beside the single, its rails not lined up with the double's there (12-06), so double meets double out of line;
-    // on the double the track count changes at the joint
-    let cases: [(&str, Box<dyn Fn(&mut TrackApi, u32, u32)>, [u8; 2], [&str; 2]); 4] = [
-        ("high-speed | regular", Box::new(|a, e1, _| assert_eq!(a.set_edges_kind(&[e1], 2), 0, "{}", a.issues())), [2, 2], ["Kind", "Kind"]),
-        ("regular | high-speed", Box::new(|a, _, e2| assert_eq!(a.set_edges_kind(&[e2], 2), 0, "{}", a.issues())), [2, 2], ["Kind", "Kind"]),
-        ("single | double", Box::new(|_, _, _| {}), [1, 2], ["Shift", "Count"]),
-        ("built single | built double", Box::new(|a, e1, e2| assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues())), [1, 2], ["Shift", "Count"]),
-    ];
-    for (what, setup, tracks, meets) in cases {
-        for (x, k) in joint_scan(&*setup, [0, 0, 0], tracks) {
-            let near = (x - 1000.0).abs() < 105.0;
-            // (a click on the joint itself lands on the first piece, the single)
-            let want = meets[usize::from(x > 1000.0)];
-            match (near, room_kind(&k)) {
-                (true, Some((m, _, room))) if m == want && k.lines().count() == 1 => assert_eq!(room, -1.0, "{what} at {x}: moving fits"),
-                (false, None) if k.is_empty() => {}
-                _ => panic!("{what} at {x}: {k:?}"),
+fn t6661_type_and_spacing_joints_never_refuse() {
+    for east in [false, true] {
+        never(&joint_scan(&|a, l, r| assert_eq!(a.set_edges_kind(&[if east { r } else { l }], 2), 0), [0; 3], [2; 2]));
+    }
+    for built in [false, true] {
+        let setup = |a: &mut TrackApi, l, r| {
+            if built {
+                assert_eq!(a.construct(&[l, r], &[]), 0, "{}", a.issues());
+            }
+        };
+        for (x, k) in joint_scan(&setup, [0; 3], [1, 2]) {
+            if x > 1000.0 && x < 1105.0 {
+                let (m, _, room) = room_kind(&k).unwrap_or_else(|| panic!("{x}: {k}"));
+                assert_eq!((m.as_str(), room, k.lines().count()), ("Count", -1.0, 1));
+            } else {
+                assert!(k.is_empty(), "built {built} at {x}: {k}");
+            }
+        }
+    }
+}
+
+#[test]
+fn t6661_a_joint_changes_no_answer() {
+    use crate::track::wasm::stations::{TEMPLATE_SIDE, TEMPLATE_ISLAND};
+    use crate::track::wasm::test_util::scenes::{piece_near, station_named, straight};
+    for (split, high_speed) in [(false, false), (true, false), (true, true)] {
+        let mut a = straight(2, 3000.0, &[]).a;
+        if split {
+            let e = piece_near(&a, 1500.0, 0.0);
+            assert_eq!(a.add_point(e, 1500.0, 0.0), 0);
+        }
+        if high_speed {
+            let east = piece_near(&a, 2000.0, 0.0);
+            assert_eq!(a.set_edges_kind(&[east], 2), 0);
+        }
+        for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+            for x in (1300..=1700).step_by(20) {
+                let x = x as f64;
+                let e = piece_near(&a, x, 0.0);
+                assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "P".into(), template, 2, x, 0.0), 0, "{x}: {}", a.issues());
+                let cover = a.w.net.platform_cover(station_named(&a, "P"));
+                let len: f64 = cover.iter().map(|c| c.to - c.from).sum();
+                assert!((len - 200.0).abs() < 0.01, "{x}: {len}");
+                assert_eq!(a.undo(), 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn t6661_island_crosses_taper_from_either_side() {
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+    use crate::track::wasm::stations::TEMPLATE_ISLAND;
+    use crate::track::wasm::test_util::scenes::{eased_joint, piece_near, station_named};
+    for x in [1460.0, 1540.0] {
+        let mut a = eased_joint().a;
+        let e = piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "P".into(), TEMPLATE_ISLAND, 2, x, 0.0), 0, "{}", a.issues());
+        let net = &a.w.net;
+        let cover = net.platform_cover(station_named(&a, "P"));
+        assert_eq!(cover.len(), 2);
+        for c in cover {
+            let mut at = c.from;
+            loop {
+                let y = |i: usize| net.track_pos_at(c.piece, c.keys[i], at).1;
+                let gap = (y(0) - y(1)).abs() / net.k_at(0.0);
+                assert!(gap >= TRACK_PITCH_M + PLATFORM_STRIP_M - 1e-6, "{x} at {at}: {gap}");
+                if at >= c.to { break; }
+                at = (at + 5.0).min(c.to);
             }
         }
     }
@@ -243,26 +290,25 @@ fn a_room_refusal_kind_has_the_shape_the_app_reads() {
     use crate::track::net::{Issue, Meets};
     let net = &api().w.net;
     let kind = |i: Issue| crate::track::wasm::issue_kind(net, &i);
-    assert_eq!(kind(Issue::PlatformRoom { node: 0, meets: Meets::Kind, at: 3, room: 148.0 }), "PlatformRoom:Kind:3:148.0");
+    assert_eq!(kind(Issue::PlatformRoom { node: 0, meets: Meets::Family, at: 3, room: 148.0 }), "PlatformRoom:Family:3:148.0");
     assert_eq!(kind(Issue::room(0, Meets::End)), "PlatformRoom:End:-1:-1.0");
 }
 
-/// T-6067: a regular stretch 150 m long between high-speed track has room for no 200 m platform anywhere: the refusal
-/// says the longest that fits between the two joints (less 1 m at each).
 #[test]
 fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
     use crate::track::wasm::test_util::scenes::{piece_near, straight};
     let mut a = straight(2, 3000.0, &[]).a;
-    for x in [1400.0, 1550.0] {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    for (x, to) in [(1400.0, 400.0), (1550.0, 2550.0)] {
         let e = piece_near(&a, x, 0.0);
         assert_eq!(a.add_point(e, x, 0.0), 0, "{}", a.issues());
+        let n = node_near(&a, x, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n), free(to, 300.0)), &[], 1, false), 0, "{}", a.issues());
     }
-    let outer = [piece_near(&a, 1000.0, 0.0), piece_near(&a, 2000.0, 0.0)];
-    assert_eq!(a.set_edges_kind(&outer, 2), 0, "{}", a.issues());
     let e = piece_near(&a, 1475.0, 0.0);
     assert_ne!(a.add_station(2, e, 1475.0, 0.0, 200, "S".into()), 0);
     let (meets, _, room) = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
-    assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Kind", 1), "{}", a.issue_kinds());
+    assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Junction", 1), "{}", a.issue_kinds());
     assert!((room - 148.0).abs() <= 1.0, "room {room}");
 }
 
@@ -324,9 +370,9 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "Middle".into()), 0, "{levels:?}: {}", a.issues());
         // (its services worked out after its answer, as the clock worker does before its state: T-4272)
         a.settle_owed();
-        assert!(a.w.net.node_ok(joint), "{levels:?}: R41: the joint stays");
+        assert!(a.w.net.node_ok(joint), "{levels:?}: R1: the joint stays");
         let now = live_edges(&a);
-        assert_eq!(now.len(), pieces_before.len(), "R41: pieces stay separate under the platform");
+        assert_eq!(now.len(), pieces_before.len(), "R1: pieces stay separate under the platform");
         assert!(now.iter().all(|&e| a.w.net.edge_built[e as usize]), "still constructed");
         assert!((now.iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>() - len).abs() < 1e-6);
         let l = a.w.net.line_path(id).to_vec();
@@ -374,7 +420,7 @@ fn a_plain_joint_under_a_platform_is_merged_and_the_crossing_still_answers() {
 }
 
 #[test]
-fn t5789_platform_continues_matches_r41_and_r42() {
+fn t5789_platform_continues_matches_r1_and_r42() {
     let mut a = api();
     // Two blueprint pieces meeting at a plain joint at x = 1000
     let mid = piece(&mut a, Err((0.0, 0.0, 0)), &[], (1000.0, 0.0, 0));
@@ -390,25 +436,25 @@ fn t5789_platform_continues_matches_r41_and_r42() {
     };
     let (w0, w1) = (end_at(&a, e0, 1000.0), end_at(&a, e1, 1000.0));
 
-    // Joinable blueprint joint: continues both ways (R41)
+    // Joinable blueprint joint: continues both ways (R1)
     let m = cont(&a);
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
     assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
     assert_eq!(m.get(&e0).map(|v| v[1 - w0]), Some(-1), "dead end stops");
 
-    // Speed-limit change on e1: still continues both ways (R41, unlike old alikeAcross)
+    // Speed-limit change on e1: still continues both ways (R1, unlike old alikeAcross)
     assert_eq!(a.set_edges_limit(&[e1], 80), 0, "{}", a.issues());
     let m = cont(&a);
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
     assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
 
-    // Built | blueprint boundary: continues both ways (R41, T-6362)
+    // Built | blueprint boundary: continues both ways (R1, T-6362)
     assert_eq!(a.construct(&[e0], &[]), 0, "{}", a.issues());
     let m = cont(&a);
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
     assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
 
-    // Construct e1 too: both built -> continues again (R41)
+    // Construct e1 too: both built -> continues again (R1)
     assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
     let m = cont(&a);
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
@@ -420,7 +466,7 @@ fn t5789_platform_continues_matches_r41_and_r42() {
     assert!(m.get(&e0).is_none() && m.get(&e1).is_none(), "station at joint stops both ways: {m:?}");
     assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
 
-    // 3-port node where e0's 2 tracks continue in line onto 3-track e1 (no turnout/crossing on them, R41),
+    // 3-port node where e0's 2 tracks continue in line onto 3-track e1 (no turnout/crossing on them, R1),
     // while e1's full 3 tracks do not continue onto 2-track e0:
     // lay a loose 3rd track beside e1's existing 2 tracks, then branch a single track off it at mid.
     let mut d = a.w.net.edge_data(e1).unwrap();
@@ -447,5 +493,5 @@ fn t5789_platform_continues_matches_r41_and_r42() {
     assert_eq!(a.w.net.node_ports[mid as usize].n, 3, "3-port node at mid");
     let m = cont(&a);
     assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32), "e0 continues straight across 3-port node onto e1: {m:?}");
-    assert_ne!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32), "3-track e1 does not continue all tracks onto 2-track e0: {m:?}");
+    assert_eq!(m.get(&e1).map(|v| v[w1]), Some(-2), "3-track e1 does not continue all tracks onto 2-track e0: {m:?}");
 }
