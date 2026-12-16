@@ -56,7 +56,7 @@ takes `off`/a profile path as argv[3] and `pack` as argv[4]) to the worker's scr
 - Steps 1 and 2 go in whatever step 0 says (dead or repeated work, from the code).
 - Step 3 goes in if repeated part places are at least 10% of places worked out on NYC or Tokyo.
 - Step 4 goes in if easing flat chains is at least 5% of `lines.slots` on NYC or Tokyo.
-- Stop and report the line table, no edits, if the lines steps 1-2 remove come to under 60 ms on NYC and neither 3 nor 4
+- Stop and report the line table, no edits, if the lines steps 1-2 remove come to under 3% of NYC's `lines.slots` (mean of step 0's two master runs; about 60 ms of today's 2.26 s) and neither 3 nor 4
   qualifies: this landing would be noise, and the next plan starts from that table.
 
 **1. With packing off, `placeAt` and `members` build no packing state.** `contacts` is made and written only with packing;
