@@ -1182,7 +1182,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Labels landed; left: CY, MT, IS, BN, MY, SG, TL measured before packs_reach was stored show 'reach not recorded' until measured again
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
-- T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance
+- T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance (taking, 2026-12-16, agent t6732)
   - Context: Her 12-16 calls: an S-curve handover over 300-700 km, short and long multipliers per country (US, Japan, Europe, Brazil, a blend for the rest), the big-city pull and Poland's pull dropped, the beach and resort boost kept as its own factor. Domestic trips only.
   - Goal: Long-trip rate falls smoothly with distance and fits the US, Japan and France surveys
   - Other: Plan: notes/T-6732-plan.md

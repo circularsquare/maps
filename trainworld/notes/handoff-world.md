@@ -20,8 +20,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   T-1185; tia browser "no page errors", rerun only; qie). Landed T-6720 (left: qie build), T-6731 (left: 7 old rows),
   T-6716 (left: --check after China's market files). qie's plan row set to guangxi + vietnam by hand. `again
   t6709-cn-build` and the runner restarted ~19:35 (gates the parked rows, builds qie); then add job 5.
-  Board full (7/7, main's): T-6732 Neon brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6732.md,
-  launch command in its notes), T-6741 stage 1 and T-6742 stages 0-1 wait for slots; asked orch 10 for room.
+  **T-6732 launched ~19:40: Neon t6732** (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md; "Code
+  written" first, then an Opus review of its diff; its 2.3 h market pass is a queue job after China's job 5, not
+  the worker's). Orchestrator 12 freed slots and holds its starts until **T-6741 stage 1 (Astra) and T-6742
+  stages 0-1 (Opus)** are running: next, launch both (briefs from their plans; T-6741's check fixes and T-6742's
+  notes, incl. her curve-shape and staying-home questions and Carbon's gate fixes).
   Earlier: jobs 1-3 done; job 4 t6709-cn-build (711 rows, batch 20261216-025359, started 02:53, backup
   data/work/pre-T6709/20261216-025359) running: 393 rows started by 10:30 (7.6 h), so it ends about 16:30-17:00.
   Parked so far: hag (pop_vs_plan 1.52), dot (0.70): look at each after the build (a known reason: relax with it, as
