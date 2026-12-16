@@ -1,11 +1,10 @@
 // One-way single track (T-3094): setting it sends the lines that ran the other way through the same
 // stops another way, in the same edit. The player confirms the lines it changes first; a line with
-// no other way refuses it.
+// no other way is listed as stopping.
 
 import { queryClock } from "../workers/clockClient";
 import { t } from "../i18n";
 import { distance } from "./format";
-import { noWay } from "./issues";
 import { edgesById } from "./stops";
 import type { WorldView } from "./types";
 import type { EditOp } from "../workers/protocol";
@@ -52,16 +51,14 @@ export async function setTrackWays(set: readonly { edge: number; slot: number; w
 }
 
 /** The lines a way change moves (`d`, three numbers a row: line, kind 0 it has no other way, 1 it takes another, 2 it
- * stops at another platform at the stop after), asked about first; refused naming one with no way; the notice says how
- * far the way spread (`reach`, the pieces it set) where it went past the pieces `edges`. */
+ * stops at another platform at the stop after), asked about first (a line with no other way is listed as stopping); the
+ * notice says how far the way spread (`reach`, the pieces it set) where it went past the pieces `edges`. */
 async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Promise<Float64Array | null>, edges: readonly number[], how: string, op: EditOp, reverse: boolean, off: boolean) {
   const [d, reach] = await Promise.all([effects, spreadTo]);
   const w = world.peek();
   if (!w) return;
   const rows: { line: number; kind: number; stop: number }[] = [];
   for (let k = 0; d && k + 2 < d.length; k += 3) rows.push({ line: d[k], kind: d[k + 1], stop: d[k + 2] });
-  const stuck = rows.find((r) => r.kind === 0);
-  if (stuck) return say(noWay(stuck.line), true);
   // T-3957: the way spreads along the track to the junctions; the notice says how far when it went past the pick
   const asked = new Set(edges), lengths = new Map(w.edges.map((e) => [e.id, e.lengthM]));
   const spread = reach ? [...reach].some((e) => !asked.has(e)) : false;
@@ -81,7 +78,12 @@ async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Prom
     run: go,
     lines: rows.map((r) => {
       const line = byNum.get(r.line)?.name ?? "";
-      return { line: r.line, text: r.kind === 2 ? t("oneWay.platform", { line, station: stopName(r.stop) }) : t("oneWay.reroutes", { line }) };
+      const text = r.kind === 0
+        ? t("remove.lineEffect", { effect: "stop", line, count: 0, stations: "" })
+        : r.kind === 2
+          ? t("oneWay.platform", { line, station: stopName(r.stop) })
+          : t("oneWay.reroutes", { line });
+      return { line: r.line, text };
     }),
   };
 }

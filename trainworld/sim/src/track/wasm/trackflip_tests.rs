@@ -1,5 +1,5 @@
 //! T-4038: one track of an intact double reversed or made two-way (`set_tracks_way`), spread along that track to the
-//! branch points, its lines moved or the edit refused naming one, and undone exactly; the piece then drawn track by
+//! branch points, its lines moved or shown broken, and undone exactly; the piece then drawn track by
 //! track.
 
 use crate::track::wasm::test_util::lay_piece;
@@ -401,10 +401,10 @@ fn t6146_a_track_reversed_past_a_branch_keeps_the_single_on_its_track() {
     }
 }
 
-/// With the bypass pinned one way east, the westbound track reversed leaves the line no way back: refused naming
-/// it, nothing changed.
+/// With the bypass pinned one way east, the westbound track reversed leaves the line no way back: breaks it, undo
+/// restores.
 #[test]
-fn t4038_no_other_way_is_refused_naming_the_line() {
+fn t4038_no_other_way_breaks_the_line() {
     for rh in [true, false] {
         let Scene { mut a, w, e, xm, bypass, .. } = scene(rh);
         assert_eq!(a.set_edge_oneway(bypass, 1), 0, "{}", a.issues());
@@ -1165,7 +1165,7 @@ fn t4039_flip_double_checks_lines_on_joined_single() {
             // Before flip: `s_xn` is pinned `init_s_way`, `s_nw` infers `init_s_way` from `D` at `W` (and at `N`,
             // `s_xn` is a 2-end single node, so `s_nw` and `s_xn` are one run, with `s_xn` pinned and `s_nw` auto!).
             // When `D` slot 0 flips: `s_nw` infers `3 - init_s_way`, colliding head-on with pinned `s_xn` at `N`!
-            // So `l` (which passes through `N`) has NO way through `N` -> refused with `OneWayNoWay`!
+            // So `l` (which passes through `N`) has NO way through `N` -> reports Broken!
             assert_eq!(a.set_edge_oneway(s_xn, init_s_way), 0, "{}", a.issues());
             // (spread_ways sets both s_xn and s_nw; reset s_nw back to auto so only s_xn is pinned)
             {

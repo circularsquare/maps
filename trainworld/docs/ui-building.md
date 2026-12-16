@@ -982,8 +982,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   two-way track one way (taking the way its one-way neighbours agree on, R65 [T-6135]); Shift-click toggles one-way and
   two-way; Alt-click (Option-click on Mac) makes a set track automatic again. With one track of a double picked, Remove
   takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
-  another way through their stops, or it is refused naming the line ("{line} has no other way between its
-  stations."). The bar's 1, 2 and 4 hide while one track is picked. Changing direction on a picked
+  another way through their stops, or show broken when they have none. The bar's 1, 2 and 4 hide while one track is picked. Changing direction on a picked
   stroke acts on the picked tracks with single track's question, notice and spread (T-4038,
   `setTrackWays` in `game/oneWay.ts`). A double click picks the
   runs of all the tracks there; on track that was already the pick there (whole, or one track of it) it **traces the
@@ -1360,7 +1359,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), or "No track joins it to this line", under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
-- **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; refused, with a notice, when the line would then have no way to turn back. Undo brings it back.
+- **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.
 - **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line
   or a refused stop marks the first neighboring stops without joined track, outward then back.
   A refused addition uses the first order the click tries. The search follows joined tracks either

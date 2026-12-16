@@ -52,8 +52,7 @@ impl TrackApi {
 
     /// Set single track to run one way (`dir` 1 a to b, 2 b to a), both ways (3), or the way its run
     /// takes by itself (0). Free and one undoable edit: the lines that ran the other way through it
-    /// take another way through the same stops in the same edit, and it is refused (`OneWayNoWay`)
-    /// when one has none.
+    /// take another way through the same stops in the same edit, or show broken when they have none.
     pub fn set_edge_oneway(&mut self, edge: u32, dir: u8) -> u32 {
         self.set_edges_oneway(&[edge], &[dir])
     }
@@ -68,7 +67,7 @@ impl TrackApi {
     /// T-4038: track `slots[k]` (from the left looking a to b) of piece `edges[k]` set to run `ways[k]` (1 a to b, 2 b
     /// to a, 3 both, 0 its default: single track's automatic way, a bundle's by the running side), the way spread
     /// along that track to the nearest branch points as single track's is (`spread_ways`). One undoable edit; lines
-    /// are moved or the edit refused as `set_edges_oneway`'s are; a station where pieces of two track counts meet that
+    /// are moved or show broken as `set_edges_oneway`'s are; a station where pieces of two track counts meet that
     /// would have two tracks running one way moves onto the piece with more tracks (T-4877). Free, as any way (T-4520).
     pub fn set_tracks_way(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> u32 {
         let set = zip3(edges, slots, ways);
@@ -106,7 +105,7 @@ impl TrackApi {
 
     /// T-3957: the track in slot `slots[k]` of each double track piece `edges[k]` removed, in one undoable edit: each
     /// piece is single track after, running its other track's way. The lines on a removed track take another way
-    /// through their stops, and it is refused (`OneWayNoWay`) when one has none. Constructed track gives nothing back,
+    /// through their stops, or show broken when they have none. Constructed track gives nothing back,
     /// as any removal. T-4038: by slot, since two tracks of a piece may run one way.
     pub fn delete_tracks(&mut self, edges: &[u32], slots: &[u8]) -> u32 {
         self.delete_track_parts(edges, slots, &[])

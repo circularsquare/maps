@@ -607,7 +607,6 @@ fn issue_kind(_net: &Network, i: &Issue) -> String {
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::Crossing { overlap: false, ramp, .. } => format!("Crossing:{ramp}"),
         Issue::TrackFull { kind, node, x, y, .. } => format!("TrackFull:{kind}:{}:{x}:{y}", if *node == u32::MAX { -1 } else { *node as i64 }),
-        Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         Issue::CrossoverInUse { line } => format!("CrossoverInUse:{line}"),

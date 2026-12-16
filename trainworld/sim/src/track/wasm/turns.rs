@@ -179,6 +179,7 @@ impl TrackApi {
 
     /// T-6127: whether line `l` is live, unbroken, valid, and has a running service (or a non-empty valid path while
     /// its service is still owed).
+    #[cfg(test)]
     pub(in crate::track::wasm) fn line_running(&self, l: u32) -> bool {
         let net = &self.w.net;
         net.line_ok(l)
@@ -821,15 +822,14 @@ impl TrackApi {
 
     /// T-6127 / T-5834: remove whichever proposed blueprint auto crossover of rail line `line` passes through `(x, y)`,
     /// record its plane midpoint in `line_xo_drops` so the game never lays a crossover through that spot for `line` again,
-    /// and re-lay `line` as a single undoable removal edit. Refused if nothing matches (`NoSuchEdge`) or if a running
-    /// line would stop running (`TurnbackNeeded`).
+    /// and re-lay `line` as a single undoable removal edit. Refused when nothing matches (`NoSuchEdge`) or the line
+    /// can't be re-laid (`LinePath`).
     pub fn drop_auto_crossover(&mut self, line: u32, x: f64, y: f64) -> u32 {
         self.issues.clear();
         self.money_short = None;
         let Some(xo) = self.droppable(line).into_iter().find(|&e| self.passes_through(e, [x, y])) else {
             return self.refuse(Issue::NoSuchEdge { edge: u32::MAX });
         };
-        let ran = self.line_running(line);
         let spot = self.crossover_spot(xo);
         let mut sketched = vec![];
         let mut pre_ops = vec![];
@@ -846,15 +846,10 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line });
         }
         d.xo_drops.push(spot);
-        let r = match self.commit_line(line, d, pre_ops, EditKind::Removal, true) {
+        match self.commit_line(line, d, pre_ops, EditKind::Removal, true) {
             Ok(r) => r,
-            Err(_) => return self.refuse(Issue::LinePath { line }),
-        };
-        if r == 0 && ran && !self.line_running(line) {
-            self.take_back();
-            return self.refuse(Issue::TurnbackNeeded { line });
+            Err(_) => self.refuse(Issue::LinePath { line }),
         }
-        r
     }
 }
 

@@ -90,7 +90,7 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
 }
 
 #[test]
-fn a_line_with_no_other_way_refuses_it_naming_the_line() {
+fn a_line_with_no_other_way_breaks_it_naming_the_line() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     // take the way round away

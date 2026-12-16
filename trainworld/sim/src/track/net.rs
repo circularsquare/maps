@@ -967,12 +967,8 @@ pub enum Issue {
     NoWayBack { line: u32 },
     /// A loop set both ways has no valid return lap (E26, T-6122).
     NoLapBack { line: u32 },
-    /// T-6127: dropping a proposed auto crossover would leave a running line unable to turn back.
-    TurnbackNeeded { line: u32 },
     /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
     OneWayReach { line: u32 },
-    /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.
-    OneWayNoWay { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },

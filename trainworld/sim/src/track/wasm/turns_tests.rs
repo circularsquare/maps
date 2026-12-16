@@ -721,46 +721,42 @@ fn t6127_a_drop_names_its_crossover_by_spot() {
     assert!(singles(&a).iter().any(|&s| a.passes_through(s, e_spot)), "undo restores the crossover at the spot");
 }
 
-/// T-6127 (R64): dropping a proposed crossover that leaves a running line unable to turn back is taken back and
-/// refused with `TurnbackNeeded`, leaving the line running, its crossovers and `xo_drops` unchanged, and undo intact.
+/// T-6666: dropping a proposed crossover that leaves a running line unable to turn back succeeds, breaks the line,
+/// records its spot in `line_xo_drops`, and one undo leaves the line running with the crossover back.
 #[test]
-fn t6127_dropping_the_last_way_to_turn_back_is_refused() {
+fn t6666_dropping_the_last_way_to_turn_back_breaks_the_line() {
     let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
         crate::track::wasm::test_util::scenes::straight(2, 1600.0, &[(300.0, "W"), (1300.0, "E")]);
     let l = 0;
     add_line(&mut a, l, stations[0], stations[1]);
     assert!(a.line_running(l), "line starts running");
 
-    let mut accepted = 0;
-    let mut refused = false;
-    for _ in 0..30 {
-        let e_xo = a
-            .droppable(l)
-            .into_iter()
-            .max_by(|&x, &y| a.crossover_spot(x)[0].total_cmp(&a.crossover_spot(y)[0]))
+    let mut broke_spot = None;
+    for round in 0..30 {
+        let triples = a.droppable_crossovers(l);
+        let spot = triples
+            .chunks_exact(3)
+            .max_by(|p, q| p[1].total_cmp(&q[1]))
+            .map(|c| [c[1], c[2]])
             .expect("droppable crossover present");
-        let sp = a.crossover_spot(e_xo);
-        let drops_before = a.w.net.line_xo_drops(l).to_vec();
-        let xos_before = a.droppable(l);
-        let r = a.drop_auto_crossover(l, sp[0], sp[1]);
-        if r == 0 {
-            accepted += 1;
-            assert!(a.line_running(l), "accepted drop {accepted} must keep line running");
-        } else {
-            assert_eq!(a.issue_kinds(), "TurnbackNeeded", "expected TurnbackNeeded, got {}", a.issues());
-            assert!(a.line_running(l), "refused drop leaves line running");
-            assert_eq!(a.w.net.line_xo_drops(l), drops_before.as_slice(), "refused drop leaves xo_drops unchanged");
-            assert_eq!(a.droppable(l), xos_before, "refused drop leaves crossovers unchanged");
-            refused = true;
+        let r = a.drop_auto_crossover(l, spot[0], spot[1]);
+        assert_eq!(r, 0, "round {round}: drop must succeed, got {}", a.issues());
+        if !a.line_running(l) {
+            assert!(a.line_broken(l), "dropped last turnback leaves line broken");
+            assert!(a.w.net.line_xo_drops(l).contains(&spot), "dropped spot recorded in line_xo_drops");
+            broke_spot = Some(spot);
             break;
         }
     }
-    assert!(refused, "expected TurnbackNeeded within 30 rounds (accepted {accepted})");
-    if accepted > 0 {
-        let drops_now = a.w.net.line_xo_drops(l).len();
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.w.net.line_xo_drops(l).len(), drops_now - 1, "one undo undoes the previous accepted drop");
-    }
+    let spot = broke_spot.expect("expected line to break within 30 rounds");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.line_running(l), "one undo leaves line running");
+    assert!(!a.line_broken(l), "one undo clears broken state");
+    assert!(!a.w.net.line_xo_drops(l).contains(&spot), "one undo removes dropped spot");
+    assert!(
+        a.droppable_crossovers(l).chunks_exact(3).any(|c| [c[1], c[2]] == spot),
+        "one undo restores the crossover at the spot"
+    );
 }
 
 /// T-6215 (D2): on a quad with default ways (A A B B, partners 1-2 and 0-3), `other_platform_slot` pairs each track

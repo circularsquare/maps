@@ -2214,13 +2214,13 @@ fn t5348_return_platform_gets_its_dwell() {
 
 /// T-5409 (M3): `ExactStopInUse` ("{line} stops at this platform.") only fires when an edit alters, drops, or moves
 /// an exact line off a station platform. Deleting one mid-line track between stations (where platform stubs remain
-/// intact) with no alternate route refuses with `OneWayNoWay`, across 2-track and 4-track corridors.
+/// intact) with no alternate route reports `Broken`, across 2-track and 4-track corridors.
 #[test]
 fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
     use super::draw::TEMPLATE_SIDE;
 
     // 1. 2-track corridor with anchor stations A and B, exact line with auto-crossovers:
-    //    hovering/deleting one mid-line track between A and B must report `OneWayNoWay:{l}`, never `ExactStopInUse`.
+    //    hovering/deleting one mid-line track between A and B must report `Broken`, never `ExactStopInUse`.
     let mut a = api();
     a.set_auto_crossovers(true);
     a.set_cash(1e9);
@@ -2256,7 +2256,7 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
     }
 
     // 2. 4-track corridor with anchor stations A, B, C:
-    //    - deleting used mid-line track between A and B refuses with OneWayNoWay (platforms kept as stubs);
+    //    - deleting used mid-line track between A and B reports Broken (platforms kept as stubs);
     //    - flipping track AT station B still refuses with ExactStopInUse;
     //    - deleting an unused parallel track succeeds.
     let mut b = api();

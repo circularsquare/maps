@@ -360,7 +360,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   switch and Reverse with one track picked) takes a way the same way: reversed (A A, or with the other one too the
   double mirrored), two-way, or back to the running side's (0), spread along that track by its slot to the branch
   points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
-  running side's) and re-pair by 01's bracket rule. Changing direction leaves track value unchanged and costs nothing for construction. Its lines are moved or the edit refused naming one, as above. A
+  running side's) and re-pair by 01's bracket rule. Changing direction leaves track value unchanged and costs nothing for construction. Its lines are moved, or shown broken, as above. A
   station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
@@ -414,7 +414,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   {station}", T-4772: rows of three, line, kind and stop). A platform row appears only when the set of (node, place)
   pairs serving the station changes and a run that stops there before and after uses a platform it did not use there before.
   An unknown place matches any place at the same node. Swapping platforms between runs stays quiet (T-6474).
-  The edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
+  A line with no other way is listed as stopping and shows broken until fixed. A line already on its way keeps it. A line
   already broken never refuses it (T-3647), and runs again when the edit gives it a way.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
   piece. Capacity: single track that runs one way, set or by its run, is a directed track like double

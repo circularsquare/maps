@@ -63,7 +63,7 @@ const opOf = (p: RebuildTarget, c: RebuildChoice) =>
   ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 });
 
 /** T-5439: the quote's issues that say why a picked piece keeps what it has (`plan_edges` in sim/src/track/wasm/rebuild.rs) */
-const REFUSALS = ["NoSingle:", "OneWayNoWay:", "AddTrack:", "BuswayTrack", "FlatCrossing"]; // i18n-ignore
+const REFUSALS = ["NoSingle:", "AddTrack:", "BuswayTrack", "FlatCrossing"]; // i18n-ignore
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Promise<RebuildQuote | null> {

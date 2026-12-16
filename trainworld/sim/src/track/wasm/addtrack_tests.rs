@@ -246,8 +246,8 @@ fn t4024_side_and_refusals() {
 }
 
 /// Two-way single track made double (T-4031's case): the old track takes the running side's way and the new one is
-/// loose at the segment's ends. Where those ends are junctions the line can't get onto it, so the edit is refused
-/// naming the line, nothing changed; where they are termini, the stations' turnbacks take the line back on it.
+/// loose at the segment's ends. Where those ends are junctions the line can't get onto it, so the edit succeeds and
+/// reports Broken (undo restores); where they are termini, the stations' turnbacks take the line back on it.
 #[test]
 fn t4024_single_with_a_line_both_ways() {
     // T-4520: on built track too, where the line can't get onto the new track at Construct
@@ -280,7 +280,7 @@ fn t4024_single_with_a_line_both_ways() {
         let (m, n) = (node_near(&a, fx, 0.0), node_near(&a, tx, 0.0));
         let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x) && [a.w.net.edge_a[x as usize], a.w.net.edge_b[x as usize]] == [m, n]).unwrap();
         if junctions {
-            // T-5417: adding a track that leaves a line with no way succeeds and reports Broken (not OneWayNoWay)
+            // T-5417: adding a track that leaves a line with no way succeeds and reports Broken
             assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issues());
             if !built {
                 assert!(a.line_broken(l));
