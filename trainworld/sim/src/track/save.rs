@@ -463,6 +463,9 @@ pub const ONES_LEVEL: u32 = 81;
 /// pairs or non-meeting multi-joins between 2+ pieces); a save or clip below it settles joins once after its first derive
 /// (`Network::settle_old_joins`).
 pub const STORED_JOINS_LEVEL: u32 = 94;
+/// First level with linked singles' end ramps in their own stored profiles (no new bytes).
+pub const LINKED_ENDS_LEVEL: u32 = 98;
+const _: () = assert!(LEVEL >= LINKED_ENDS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

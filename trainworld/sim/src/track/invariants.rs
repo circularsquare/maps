@@ -5,7 +5,7 @@
 //! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
 //! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
 //! - I3: sampled placed rails stay within 1 cm, allowing a station's own edit, a direct neighbour's closing curve
-//!   in that edit and linked-end following on unsplit pieces (E16).
+//!   in that edit and the end ramps where those pushes changed.
 //! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
 //!   issue kinds.
 //!
@@ -279,7 +279,7 @@ impl Network {
             for s in (1..=SAMPLES).map(|j| len * j as f64 / (SAMPLES + 1) as f64).chain(mids) {
                 let (x, y, th) = rail.pos_at(s);
                 let shares = shares_at(spreads, e, r.key, &rail, s);
-                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, shares, moved: rail.off_at(s) - rail.laid_at(s), ramps: end_ramps(self, e, r.key, s) });
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, shares, ramps: end_ramps(self, e, r.key, s) });
             }
         }
     }
@@ -391,8 +391,6 @@ struct RailPoint {
     /// The piece's heading there, rad.
     th: f64,
     shares: BTreeMap<u32, Share>,
-    /// How far station spreads (E1) and linked-end following (E16) moved it aside there, ground m, left looking a to b (`Rail::off_at - Rail::laid_at`).
-    moved: f64,
     ramps: [f64; 2],
 }
 
@@ -609,7 +607,7 @@ impl EditProbe {
         let spreads = net.spread_all();
         let (edited, neighbours) = self.station_owners(net, &spreads);
         let mut changes = BTreeMap::new();
-        for &owner in &edited {
+        for &owner in edited.iter().chain(&neighbours) {
             let before = self.pushes.get(&owner).into_iter().flatten().map(|p| (p, -1.0));
             let after = net.stored_spread(owner).iter().map(|p| (p, 1.0));
             for (p, sign) in before.chain(after).filter(|(p, _)| net.live_piece(p.piece)) {
@@ -658,18 +656,11 @@ impl EditProbe {
                 } else if change != 0.0 {
                     culprit = Some(owner);
                 }
-                if split.is_none() {
-                    delta -= change;
-                }
             }
-            // E16 follows a joined track, but a split must preserve the ramp itself.
-            if split.is_none() {
-                delta += rail.off_at(s) - rail.laid_at(s) - p.moved;
-                if !moved_nodes.is_empty() {
-                    for (w, ramp) in end_ramps(net, part, p.key, s).into_iter().enumerate() {
-                        if moved_nodes.contains(&net.end_node(part, w as u32)) {
-                            delta += ramp - p.ramps[w];
-                        }
+            if split.is_none() && !moved_nodes.is_empty() {
+                for (w, ramp) in end_ramps(net, part, p.key, s).into_iter().enumerate() {
+                    if moved_nodes.contains(&net.end_node(part, w as u32)) {
+                        delta += ramp - p.ramps[w];
                     }
                 }
             }

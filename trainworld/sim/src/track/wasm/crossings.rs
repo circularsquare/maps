@@ -337,12 +337,10 @@ impl TrackApi {
             {
                 continue;
             }
-            // Reject a 1-track piece carrying a live E16 end ramp (widening to 2+ drops E16 and would move its rail).
-            if let [r0] = net.edge_recs[p as usize].recs() {
-                let linked = net.linked_end_offs(p);
-                let rail0 = net.rail(p, r0.key);
-                let plen = net.edge_len[p as usize];
-                if (0..2).any(|w| linked[w].is_some_and(|t| (t - rail0.stored_at(if w == 0 { 0.0 } else { plen })).abs() > MEET_M)) {
+            // Widening copies stored ramps. A gap to the linked rail is outside that profile.
+            if let [r] = net.edge_recs[p as usize].recs() {
+                if [p << 1, p << 1 | 1].into_iter().any(|end| net.linked_rail_source(end)
+                    .is_some_and(|other| net.rail_gap_at_join([(end, r.key), other]) > MEET_M)) {
                     continue;
                 }
             }

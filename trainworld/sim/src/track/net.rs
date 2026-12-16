@@ -1112,7 +1112,7 @@ pub struct Derived {
     /// T-4037: of `edges`, the pieces only cut again (an anchor placed or removed on them): their shape and tracks as
     /// they were, only their parts new. Sorted.
     pub recut_only: Vec<u32>,
-    /// T-6480: pieces whose drawn rails (spreads, linked followers, and end-node neighbours carrying lead ramps) may
+    /// T-6480: pieces whose drawn rails (spreads and end-node neighbours carrying lead ramps) may
     /// have moved. Sorted.
     pub rails: Vec<u32>,
 }
@@ -1461,6 +1461,8 @@ pub struct Network {
     pub legacy_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
+    /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
+    pub links_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.

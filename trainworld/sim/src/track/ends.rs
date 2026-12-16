@@ -89,14 +89,63 @@ impl LaidEnds {
     }
 }
 
+type RailEnd = (u32, u8);
+#[derive(Clone, Default)]
+pub(super) struct MeetingPairs {
+    pub pieces: HashSet<u32>,
+    nodes: std::collections::BTreeMap<u32, HashSet<[RailEnd; 2]>>,
+}
+
 impl Network {
+    fn joined_rails(&self, node: u32) -> impl Iterator<Item = [RailEnd; 2]> + '_ {
+        self.joined_at(node).into_iter().map(|(a, b)| {
+            let mut pair = [a, b].map(|(e, w, slot)| (e << 1 | w as u32, self.edge_recs[e as usize].recs()[slot].key));
+            pair.sort_unstable();
+            pair
+        })
+    }
+
+    pub(super) fn rail_gap_at_join(&self, pair: [RailEnd; 2]) -> f64 {
+        let [a, b] = pair.map(|(c, key)| {
+            let rail = self.rail(c >> 1, key);
+            if c & 1 == 0 { rail.off_at(0.0) } else { -rail.off_at(rail.len()) }
+        });
+        (a + b).abs()
+    }
+
+    /// Capture each node before its first push changes, including station removal before the spread batches.
+    pub(super) fn meeting_pairs(&self, pieces: impl Iterator<Item = u32>, met: &mut MeetingPairs) {
+        for e in pieces.filter(|&e| self.edge_ok(e) && met.pieces.insert(e)) {
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
+                met.nodes.entry(n).or_insert_with(|| self.joined_rails(n).filter(|&p| self.rail_gap_at_join(p) <= MEET_M).collect());
+            }
+        }
+    }
+
+    /// Existing lead gaps stay open. A removal can also take tracks away, so match surviving joins by key.
+    pub(super) fn stale_ends(&self, met: MeetingPairs) -> LaidEnds {
+        let mut laid = LaidEnds::default();
+        for (node, pairs) in met.nodes {
+            for pair @ [a, b] in self.joined_rails(node) {
+                if pairs.contains(&pair) && self.rail_gap_at_join(pair) > MEET_M {
+                    // The extension follows the station, even when its old ramp outlives the last push.
+                    for (from, to) in [(a, b), (b, a)] {
+                        if met.pieces.contains(&(from.0 >> 1)) {
+                            laid.tracks.push(to);
+                        }
+                    }
+                }
+            }
+        }
+        laid
+    }
+
     /// Track `t`'s offset at its piece's end `w` in `frame`, plus `owed`.
     fn end_off(&self, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
         let tr = self.track(t);
         let s = if w == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
         let base = match frame {
             EndFrame::Laid => self.track_laid_at(tr.piece, tr.key, s),
-            // A live link can hide the ramp that still needs storing.
             EndFrame::Drawn => self.track_rail(t).stored_at(s),
         };
         base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w])

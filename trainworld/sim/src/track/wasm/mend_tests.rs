@@ -775,6 +775,97 @@ fn t6604_day212_turn_past_branches() {
 
 #[test]
 #[ignore]
+fn t6580_held_saves_keep_linked_ends() {
+    use crate::track::drawn::end_ramp;
+    use crate::track::save::{decode_at, LINKED_ENDS_LEVEL};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/held-saves/saves");
+    let mut checked = 0;
+    for file in std::fs::read_dir(root).unwrap() {
+        let path = file.unwrap().path();
+        let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
+        if level >= LINKED_ENDS_LEVEL {
+            continue;
+        }
+        let converted = TrackApi::convert_save_frame(&raw, 2);
+        let bytes = if converted.is_empty() { &raw } else { &converted };
+        // Both sides need the earlier migrations, including missing ends on pre-profile saves.
+        let mut net = decode_at(super::super::saves::split_eras(bytes).0, level).unwrap();
+        net.cycle_lenient = level <= OLD_CYCLES;
+        net.links_old = false;
+        let baseline = TrackWorld::loaded(net, false);
+        let saved = &baseline.net;
+        let world = load_fill(bytes, level);
+        let net = &world.net;
+        assert!(!net.links_old);
+        let mut written = 0;
+        for i in (0..saved.edge_count()).filter(|&i| saved.edge_ok(i as u32)) {
+            let e = i as u32;
+            assert!(net.edge_ok(e), "{path:?} missing piece {e}");
+            let targets = saved.old_link_targets(e);
+            if saved.edge_tracks[i] == 1 && net.edge_recs[i].eases().len() > saved.edge_recs[i].eases().len() {
+                written += 1;
+            }
+            for r in saved.edge_recs[i].recs() {
+                let old = saved.rail(e, r.key);
+                let new = net.rail(e, r.key);
+                let len = old.len();
+                let steps = (len / 5.0).ceil().max(1.0) as usize;
+                for j in 0..=steps {
+                    let s = len * j as f64 / steps as f64;
+                    let want = old.stored_at(s) + end_ramp(1, len, targets, |k| old.stored_at(k as f64 * len), s);
+                    let got = new.off_at(s);
+                    assert!((want - got).abs() <= 1e-3, "{path:?} piece {e} key {} at {s} m: {want} -> {got}", r.key);
+                }
+            }
+        }
+        eprintln!("{path:?} level {level}: {written} singles written");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+fn assert_pushes_kept(name: &str, saved: &Network, net: &Network, n: u32) {
+    use crate::track::ends::MEET_M;
+    let mut remaining = net.stored_spread(n).to_vec();
+    for p in saved.stored_spread(n) {
+        // A turnback repair can split the host repeatedly. Each overlapping part must carry the
+        // same push, with both platform bounds expressed from that part's start.
+        let end = saved.edge_b[p.piece as usize];
+        let mut part = p.piece;
+        let mut start = 0.0;
+        loop {
+            let b = net.edge_b[part as usize];
+            let stop = if b == end {
+                saved.edge_len[p.piece as usize]
+            } else {
+                saved.project(p.piece, net.node_x[b as usize], net.node_y[b as usize]).0
+            };
+            assert!(stop > start, "{name} station {n} piece {part} does not advance on {}", p.piece);
+            if start < p.s[1] + p.l[1] && stop > p.s[0] - p.l[0] {
+                let i = remaining.iter().position(|q| {
+                    q.piece == part && q.key == p.key && q.d == p.d && q.l == p.l && q.v == p.v
+                        && if part == p.piece { q.s == p.s } else {
+                            (0..2).all(|k| (q.s[k] + start - p.s[k]).abs() <= MEET_M)
+                        }
+                }).unwrap_or_else(|| panic!("{name} station {n} missing {p:?} on {part} at {start} m, remaining {remaining:?}"));
+                remaining.swap_remove(i);
+            }
+            if b == end {
+                break;
+            }
+            let slot = net.edge_recs[part as usize].slot_of(p.key).unwrap();
+            let (next, w, _) = net.track_partner_past_crossover(part, 1, slot as usize)
+                .unwrap_or_else(|| panic!("{name} station {n} lost continuation of {part} at {b}"));
+            assert_eq!(w, 0, "{name} station {n} reversed continuation of {part}");
+            part = next;
+            start = stop;
+        }
+    }
+    assert!(remaining.is_empty(), "{name} station {n} unexpected pushes {remaining:?}");
+}
+
+#[test]
+#[ignore]
 fn t6518_held_saves_keep_station_pushes() {
     use crate::track::save::{decode_at, ENDS_LEVEL, PUSHFREE_LEVEL};
     use crate::track::wasm::{test_util::dist_to, tests::offset_tests::snapshot_rails};
@@ -797,18 +888,20 @@ fn t6518_held_saves_keep_station_pushes() {
         saved.touch_all();
         let t = saved.take_touch();
         saved.derive(&t);
+        saved.store_linked_ends();
         let world = load_fill(bytes, level);
         let api = load_real_bytes(name, level, bytes);
         let net = &api.w.net;
         for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
-            assert_eq!(net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
+            assert_eq!(world.net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
+            assert_pushes_kept(name, &saved, net, n);
         }
         for e in (0..saved.edge_count()).filter(|&e| saved.edge_ok(e as u32)) {
             assert!(net.edge_ok(e as u32), "{name} missing piece {e}");
             assert_eq!(net.edge_recs[e].eases(), saved.edge_recs[e].eases(), "{name} piece {e}");
         }
         let before = snapshot_rails(&saved, 5.0);
-        // Later line repairs can split pieces and change the live target of a linked single.
+        // Later line repairs can split pieces.
         for (stage, current) in [("stored", &world.net), ("repaired", net)] {
             let after: std::collections::HashMap<_, _> = snapshot_rails(current, 5.0).into_iter().map(|(e, k, pts)| ((e, k), pts)).collect();
             for &(e, k, ref pts) in &before {
@@ -817,8 +910,8 @@ fn t6518_held_saves_keep_station_pushes() {
                     continue;
                 }
                 let m = pts.iter().map(|&p| dist_to(p, rail) / current.k_at(p[1])).fold(0.0, f64::max);
-                eprintln!("{name} {stage} piece {e} key {k} moved {m} m, linked {:?} -> {:?}, endpoints {:?} -> {:?}",
-                    saved.linked_end_offs(e), current.linked_end_offs(e), (pts.first(), pts.last()), (rail.first(), rail.last()));
+                eprintln!("{name} {stage} piece {e} key {k} moved {m} m, eases {:?} -> {:?}, endpoints {:?} -> {:?}",
+                    saved.edge_recs[e as usize].eases(), current.edge_recs[e as usize].eases(), (pts.first(), pts.last()), (rail.first(), rail.last()));
                 if stage == "stored" {
                     assert!(m < 1e-3, "{name} piece {e} key {k} moved {m} m");
                 }
@@ -1207,7 +1300,7 @@ fn t6098_bastioni_last_stop_round_trips() {
                     let t = net.piece_tracks(e).find(|&t| net.track(t).key == key);
                     let own = t.map(|t| net.track(t).off);
                     let drawn = net.track_off_at(e, key, end_s);
-                    format!("{tag}: run={} br={} entry={} piece={e} (a={},b={},len={len:.1},tracks={}) key={key} dir={} win=[{:.2},{:.2}] moved={} t={t:?} own={own:?} track_off_at({end_s:.2})={drawn:.2} linked={:?}", r[1], r[13], r[2], net.edge_a[e as usize], net.edge_b[e as usize], net.edge_tracks[e as usize], r[5], r[6], r[7], r[8] as u32 & 3, net.linked_end_offs(e))
+                    format!("{tag}: run={} br={} entry={} piece={e} (a={},b={},len={len:.1},tracks={}) key={key} dir={} win=[{:.2},{:.2}] moved={} t={t:?} own={own:?} track_off_at({end_s:.2})={drawn:.2} eases={:?}", r[1], r[13], r[2], net.edge_a[e as usize], net.edge_b[e as usize], net.edge_tracks[e as usize], r[5], r[6], r[7], r[8] as u32 & 3, net.edge_recs[e as usize].eases())
                 };
                 eprintln!("T6098 {label} GAP {gap:.3} m at line {} node {node}:", p[0]);
                 eprintln!("  {}", row_desc(p, "p"));

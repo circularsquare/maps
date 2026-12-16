@@ -203,7 +203,7 @@ impl TrackWorld {
         let mut soft: Vec<u32> = followed_stations.to_vec();
         soft.extend_from_slice(&plan.surviving_nodes);
         if plan.laid_validate.is_empty()
-            && plan.removed_push_pieces.is_empty()
+            && plan.meetings.pieces.is_empty()
             && soft.is_empty()
             && was.is_empty()
             && planned_validate.is_empty()
@@ -277,12 +277,12 @@ impl TrackWorld {
                 record_result(net, sm, &cluster, res, false, &mut done, &mut spread_ops, &mut spread_issues);
             }
         }
-        let mut pieces = plan.removed_push_pieces;
+        let mut meetings = plan.meetings;
         let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
             if ops.is_empty() { return; }
             for op in &ops {
                 if let Op::Spread { node, pushes } = op {
-                    pieces.extend(world.net.stored_spread(*node).iter().chain(pushes).map(|p| p.piece));
+                    world.net.meeting_pairs(world.net.stored_spread(*node).iter().chain(pushes).map(|p| p.piece), &mut meetings);
                 }
             }
             if let Ok((inv2, t2, der2)) = world.apply_and_derive_with(Op::Batch(ops), true, note) {
@@ -333,21 +333,7 @@ impl TrackWorld {
                 der.refresh_delta += built(&self.net) - before;
             }
         }
-        // An end can still hold the old shift after its station and the last push have gone.
-        let net = &self.net;
-        let nodes: std::collections::BTreeSet<_> = pieces.iter().copied().filter(|&e| net.edge_ok(e))
-            .flat_map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]]).collect();
-        let mut laid = crate::track::ends::LaidEnds::default();
-        for node in nodes {
-            for (a, b) in net.joined_at(node) {
-                for (from, to) in [(a, b), (b, a)] {
-                    if pieces.contains(&from.0) && net.holds_own_shift(from, to) {
-                        let (e, w, slot) = to;
-                        laid.tracks.push((e << 1 | w as u32, net.edge_recs[e as usize].recs()[slot].key));
-                    }
-                }
-            }
-        }
+        let laid = self.net.stale_ends(meetings);
         let ends = self.end_ops(&laid, crate::track::ends::EndFrame::Drawn);
         if !ends.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ends), true, note) {
@@ -930,7 +916,7 @@ pub(super) struct SpreadPlan {
     planned_neighbors: Vec<(u32, Vec<u32>)>,
     surviving_nodes: Vec<u32>,
     /// Removing a station can erase its pushes before any spread batch runs.
-    removed_push_pieces: std::collections::BTreeSet<u32>,
+    meetings: crate::track::ends::MeetingPairs,
 }
 
 pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
@@ -994,7 +980,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
             edited.push((node, !matches!(edit, StationEdit::Platforms { .. })));
         }
         if matches!(edit, StationEdit::Remove | StationEdit::Reassign) {
-            plan.removed_push_pieces.extend(net.stored_spread(node).iter().map(|p| p.piece));
+            net.meeting_pairs(net.stored_spread(node).iter().map(|p| p.piece), &mut plan.meetings);
             if let Some(sid) = net.station_of(node) {
                 plan.surviving_nodes.extend(net.station_nodes(sid).iter().copied().filter(|&m| m != node));
             }

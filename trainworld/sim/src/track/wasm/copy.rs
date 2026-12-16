@@ -160,6 +160,9 @@ impl TrackApi {
         src.touch_all();
         let t = src.take_touch();
         src.derive(&t);
+        if src.links_old {
+            src.store_linked_ends();
+        }
         if src.conns_old {
             let dropped = src.drop_cross_pairs();
             if !src.settle_old_joins().is_empty() || !dropped.is_empty() {

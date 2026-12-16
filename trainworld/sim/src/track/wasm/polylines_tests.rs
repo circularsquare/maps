@@ -638,9 +638,8 @@ fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
     assert!(pseg.iter().any(|p| p[0] > 2040.0 * k), "preview_platform_way crosses onto far piece");
 }
 
-/// T-5796 (E16): checks that every crossover single in `singles` has no spread push of its own, joins its linked
-/// host tracks within `JOIN_M` (`track_pos_at`) and passes `check_i5`. Only a crossover laid before
-/// the station relies on live following to meet the spread.
+/// T-5796: checks that every crossover single in `singles` has no spread push of its own, joins its linked
+/// host tracks within `JOIN_M` (`track_pos_at`) and passes `check_i5`.
 fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, label: &str) {
     let net = &a.w.net;
     let mut max_drift = 0.0f64;
@@ -675,7 +674,34 @@ fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, la
     check_i5(a, label);
 }
 
-/// T-5796 (E16, I5): adding an island station whose spread S runs past an earlier crossover (single or scissors)
+#[test]
+fn t6580_station_edits_keep_the_single_on_its_track() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0);
+    let e = first_edge(&a);
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0);
+    a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e, 1500.0, 2.0), on(e, 1700.0, -2.0)].concat(), &[], 1, false), 0);
+    let s = a.route_pieces[0];
+    let west = edge_over(&a, 1390.0);
+    let key = a.w.net.edge_recs[s as usize].recs()[0].key;
+    let at_joint = |a: &TrackApi| a.w.net.track_laid_at(s, key, 0.0);
+    let initial = at_joint(&a);
+    assert_eq!(a.add_station_as(3, west, 1390.0, 0.0, 160, "Isl".into(), TEMPLATE_ISLAND, 2, 1390.0, 0.0), 0, "{}", a.issues());
+    let island = station_at(&a, 1390.0);
+    assert_crossover_joined(&a, &[s], false, "placed");
+    let placed = at_joint(&a);
+    assert!((placed - initial).abs() > 1e-3);
+    assert_eq!(a.set_station_props(island, 200, "Isl".into()), 0, "{}", a.issues());
+    assert_crossover_joined(&a, &[s], false, "lengthened");
+    assert!((at_joint(&a) - placed).abs() > 1e-3);
+    assert_eq!(a.remove_station(island), 0, "{}", a.issues());
+    assert_crossover_joined(&a, &[s], false, "removed");
+    assert!((at_joint(&a) - initial).abs() < 1e-3);
+}
+
+/// T-5796 (I5): adding an island station whose spread S runs past an earlier crossover (single or scissors)
 /// keeps every crossover end joined to its moved host track.
 #[test]
 fn t5796_spread_over_an_earlier_crossover_keeps_it_joined() {
@@ -717,11 +743,11 @@ fn t5796_spread_over_an_earlier_crossover_keeps_it_joined() {
         }
         let st = [station_at(&a, 300.0), station_at(&a, 1390.0), station_at(&a, 3700.0)];
         let _l = line(&mut a, &st);
-        assert_crossover_joined(&a, &singles, true, label);
+        assert_crossover_joined(&a, &singles, false, label);
     }
 }
 
-/// T-5796 (E16, I5): a crossover (single or scissors) laid inside an island station's spread S stays joined when the
+/// T-5796 (I5): a crossover (single or scissors) laid inside an island station's spread S stays joined when the
 /// station is deleted, and stays joined again after undo.
 #[test]
 fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {

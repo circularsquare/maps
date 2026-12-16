@@ -155,6 +155,9 @@ impl TrackWorld {
             step("track ends");
             self.store_missing_ends();
         }
+        if self.net.links_old {
+            self.net.store_linked_ends();
+        }
         step("service");
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;

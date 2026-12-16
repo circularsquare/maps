@@ -9,6 +9,51 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_edge, path_key, PathEntry};
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, dist_to, ends, free, node_near, plat_of};
 
+fn outer_single() -> (TrackApi, u32, u32) {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let host = a.route_pieces[0];
+    let joint = node_near(&a, 6000.0, 0.0);
+    a.set_route_join(&[6000.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, joint), free(8000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
+    let single = a.route_pieces[0];
+    assert_eq!(a.w.net.linked_ends(single << 1, 0), vec![(host << 1 | 1, 0)]);
+    (a, host, single)
+}
+
+#[test]
+fn t6580_a_single_keeps_its_end_when_its_track_goes() {
+    let (mut a, host, single) = outer_single();
+    let key = a.w.net.edge_recs[single as usize].recs()[0].key;
+    let sample = |a: &TrackApi| {
+        let rail = a.w.net.rail(single, key);
+        let steps = (rail.len() / 5.0).ceil() as usize;
+        (0..=steps).map(|i| rail.point(rail.len() * i as f64 / steps as f64)).collect::<Vec<_>>()
+    };
+    let before = sample(&a);
+    assert_eq!(a.delete_tracks(&[host], &[0]), 0, "{}", a.issues());
+    assert!(a.w.net.linked_ends(single << 1, 0).is_empty());
+    assert!(a.loose_track_ends().chunks_exact(3).any(|c| c == [single, 0, 0]));
+    let after = sample(&a);
+    assert_eq!(before.len(), after.len());
+    for (p, q) in before.iter().zip(after) {
+        assert!((p[0] - q[0]).hypot(p[1] - q[1]) / a.w.net.k_at(p[1]) <= 1e-3, "{p:?} -> {q:?}");
+    }
+}
+
+#[test]
+fn t6580_round_trip_and_undo() {
+    let (mut a, host, _) = outer_single();
+    let bytes = a.save();
+    let mut b = api(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    assert_eq!(b.save(), bytes);
+    assert_eq!(a.delete_tracks(&[host], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), bytes);
+}
+
 #[test]
 fn t6416_four_singles_between_quads_cross_nothing() {
     let mut a = api(true);

@@ -250,46 +250,15 @@ impl Network {
         moved.sort_unstable();
         moved.dedup();
         d.moved = moved;
-        // Spreads and linked ends can move rails without changing their centre lines.
-        let mut spread_nodes = vec![];
+        // Spreads can move rails without changing their centre lines.
         for &e in &t.spread_edges {
             if self.edge_ok(e) {
                 fresh.push(e);
-                spread_nodes.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
             }
         }
         fresh.sort_unstable();
         fresh.dedup();
-        // Linked rails read unbuilt sources too. On built hosts, assigning end ids alone moves no rail.
-        let mut sources = refit;
-        sources.extend(d.ways.iter().chain(&recut).chain(&t.spread_edges).chain(&t.built_edges).copied());
-        sources.extend(t.edges.iter().copied().filter(|&e| !self.edge_built[e as usize]));
-        sources.sort_unstable();
-        let mut followers = vec![];
-        for &n in nodes.iter().chain(&spread_nodes) {
-            if self.node_ok(n) {
-                for &c in self.node_ports[n as usize].ends() {
-                    let e = c >> 1;
-                    if fresh.binary_search(&e).is_ok() {
-                        continue;
-                    }
-                    let Some((o, _)) = self.linked_rail_source(c) else { continue };
-                    let source = o >> 1;
-                    if fresh.binary_search(&source).is_ok() {
-                        followers.push(e);
-                        if self.edge_built[e as usize] && sources.binary_search(&source).is_ok() {
-                            d.built_moved.push(e);
-                        }
-                    }
-                }
-            }
-        }
-        if !followers.is_empty() {
-            fresh.extend_from_slice(&followers);
-            fresh.sort_unstable();
-            fresh.dedup();
-        }
-        // A recut piece whose rails were pushed or followed is not recut-only.
+        // A recut piece whose rails were pushed is not recut-only.
         d.recut_only.retain(|e| fresh.binary_search(e).is_err());
         let before = self.crossings.len();
         let mut kept = Vec::with_capacity(before);
@@ -380,10 +349,9 @@ impl Network {
             }
         }
         self.maybe_compact();
-        // T-5170: pieces whose stored station spreads changed (and linked followers, T-6480) need lines on them rebuilt.
-        if !t.spread_edges.is_empty() || !followers.is_empty() {
+        // T-5170: pieces whose stored station spreads changed need lines on them rebuilt.
+        if !t.spread_edges.is_empty() {
             d.moved.extend_from_slice(&t.spread_edges);
-            d.moved.extend_from_slice(&followers);
             d.moved.sort_unstable();
             d.moved.dedup();
         }
