@@ -952,6 +952,15 @@ impl TrackWorld {
         moved
     }
 
+    fn fill_rates(&mut self, ids: &[u32], active: &[bool; SLOTS]) {
+        for lev in (0..SLOTS).filter(|&lev| active[lev]) {
+            let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
+            for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, lev)) {
+                self.net.line_tph[id as usize][lev] = got as f32;
+            }
+        }
+    }
+
     /// The settle on the counts in `line_trains` (the weekends' too, `settle_weekend`).
     fn settle_counts(&mut self, full: bool) -> Vec<u32> {
         self.net.rates_settled = true;
@@ -1018,7 +1027,7 @@ impl TrackWorld {
             let worst = self.svc.cap.bottlenecks(self.net.line_count());
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.bottlenecks");
-            // per line and level: its shortfall, its sign, and whether full track holds it
+            // The probe must use the fullness before any rates move.
             let mut at = vec![[(0.0f64, 0i8, false); SLOTS]; ids.len()];
             // T-4239: the lines whose wider circles came back this round: index, level, share of its trains
             let mut back: Vec<(usize, usize, f64)> = vec![];
@@ -1030,11 +1039,7 @@ impl TrackWorld {
                     // T-3526: not single track it alone runs over past full: only its own rate can
                     // overfill that (a lone train's rate, T-3201, when a second train comes), so it is
                     // stepped and the fill cuts it to the stretch.
-                    // T-3482: not a line the edit changed, whose rate no fill has given it yet (a new
-                    // line on track others fill would keep the rate it came with), until its share
-                    // stops moving
-                    let edited = self.settle_edited.binary_search_by_key(&id, |e| e.0).is_ok_and(|k| self.settle_edited[k].1[lev]) && last_rates.as_ref().map_or(true, |p| (rates[j][lev] - p[j][lev]).abs() > EDITED_SETTLED_TPH);
-                    let held = short > 0.0 && self.on_full_track(&worst, id, lev) && !edited;
+                    let on_full = self.on_full_track(&worst, id, lev);
                     // T-1283: a round trip that jumps as the rate passes a threshold (a hold coming
                     // and going) has no rate that fits the fleet exactly, and the steps below circle
                     // it to the cap, each a pass over every line. Near the fit, a shortfall that
@@ -1055,7 +1060,7 @@ impl TrackWorld {
                     if came == Some(side) && !sw.held {
                         back.push((j, lev, short.abs() / runs));
                     }
-                    at[j][lev] = (short, sign, held);
+                    at[j][lev] = (short, sign, on_full);
                 }
             }
             if !back.is_empty() {
@@ -1067,7 +1072,10 @@ impl TrackWorld {
             }
             for (j, &id) in ids.iter().enumerate() {
                 for lev in self.net.slots() {
-                    let (short, sign, held) = at[j][lev];
+                    let (short, sign, on_full) = at[j][lev];
+                    // T-3482: a line the edit changed has no share yet until its rate stops moving.
+                    let edited = self.settle_edited.binary_search_by_key(&id, |e| e.0).is_ok_and(|k| self.settle_edited[k].1[lev]) && last_rates.as_ref().map_or(true, |p| (rates[j][lev] - p[j][lev]).abs() > EDITED_SETTLED_TPH);
+                    let held = short > 0.0 && on_full && !edited;
                     let sw = &swings[j][lev];
                     let left = (id, lev, rates[j][lev].to_bits(), trips[j][lev].to_bits(), self.net.kept_key(id as usize, lev));
                     keep[j][lev] = (sw.near_turns >= SWING_TURNS && short > 0.0) || sw.held || self.net.settle_kept.contains(&left);
@@ -1083,13 +1091,23 @@ impl TrackWorld {
             let mut solved = rates.clone();
             #[cfg(test)]
             let mut tr = crate::track::scans::start();
+            const PROBE: f64 = 0.01;
+            // Opposite bumps can cancel on shared track. Only at capacity is the upward slope pinned.
+            let bump = |j: usize, lev: usize| {
+                let (_, sign, on_full) = at[j][lev];
+                let frac = if sign == -1 && on_full { -PROBE } else { PROBE };
+                (rates[j][lev] * (1.0 + frac) as f32, frac)
+            };
             // Weekend rates cannot change the drawn trip, so its rise is already zero.
             let probed = if self.svc_week.is_none() {
-                // A common 1% upward probe bounds the congestion response near saturation.
+                // A probe past capacity would price an overload queue the step cannot reach.
                 let bumped: Vec<usize> = (0..ids.len()).filter(|&j| (0..SLOTS).any(|lev| active[lev] && (full || off[j][lev]))).collect();
                 for &j in &bumped {
-                    for lev in (0..SLOTS).filter(|&lev| active[lev] && (full || off[j][lev])) { self.net.line_tph[ids[j] as usize][lev] *= 1.01; }
+                    for lev in (0..SLOTS).filter(|&lev| active[lev] && (full || off[j][lev])) {
+                        self.net.line_tph[ids[j] as usize][lev] = bump(j, lev).0;
+                    }
                 }
+                self.fill_rates(&ids, &active);
                 let bumped_ids: Vec<u32> = bumped.iter().map(|&j| ids[j]).collect();
                 if full {
                     let d = self.svc.update_scoped(&self.net, &[], &bumped_ids, true, Some((&[], &[], &[])));
@@ -1115,8 +1133,14 @@ impl TrackWorld {
                     }
                     let trip = trips[j][lev];
                     let probe = probed.as_ref().map_or_else(|| self.drawn_trip(i)[lev], |(bumped, p)| p[bumped.binary_search(&j).unwrap()][lev]);
-                    let rise = ((probe - trip) / 0.01).max(0.0);
                     let old = rates[j][lev] as f64;
+                    let got = self.net.line_tph[i][lev];
+                    let (bumped, signed) = bump(j, lev);
+                    let frac = if old > 0.0 {
+                        if got == bumped { signed } else { got as f64 / old - 1.0 }
+                    } else { 0.0 };
+                    // On full track the fill can leave at most 0.01% growth or even push the probe backwards.
+                    let rise = if frac * signed.signum() > 1.0 - FULL_RHO { ((probe - trip) / frac).max(0.0) } else { 0.0 };
                     let runs = self.net.running_trains(i, lev, trip);
                     let residual = old * trip - runs * 3600.0;
                     self.net.line_tph[i][lev] = (if count == 0.0 || trip <= 0.0 { 0.0 } else if runs < count {
@@ -1130,12 +1154,7 @@ impl TrackWorld {
             // T-517: no track carries more trains than its capacity; a fleet's surplus waits at the ends
             #[cfg(test)]
             let mut tr = crate::track::scans::start();
-            for lev in (0..SLOTS).filter(|&lev| active[lev]) {
-                let want: Vec<(u32, f64)> = ids.iter().map(|&id| (id, self.net.line_tph[id as usize][lev] as f64)).collect();
-                for (&id, got) in ids.iter().zip(self.svc.cap.fill(&self.net, &want, lev)) {
-                    self.net.line_tph[id as usize][lev] = got as f32;
-                }
-            }
+            self.fill_rates(&ids, &active);
             #[cfg(test)]
             crate::track::scans::lap(&mut tr, "sc.fill");
             let stale: Vec<u32> = ids.iter().zip(&solved).filter(|(&id, s)| self.net.line_tph[id as usize] != **s).map(|x| *x.0).collect();

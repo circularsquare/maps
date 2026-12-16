@@ -1559,9 +1559,14 @@ trains among them) steps the lines it shared track with (T-3646). An undo or red
 back every rate, train count, pacing and departure the edit moved, to the bit, and the services those lines
 run, so it lands where the edit started (or ended) rather than wherever a settle from the edited state would
 go. A bus or ferry line shares no track, so it is stepped exactly when its own
-counts or headways change (T-3704). The step's 1% probe reads each round trip's rise
+counts or headways change (T-3704). On edits the step's 1% probe reads each round trip's rise
 from the capacity solve alone, as the change in the line's hold delays, so the run profiles are
-worked out once a round instead of twice. A save carries the settled rates to the bit, so a load
+worked out once a round. Below capacity the lines probe upward together so their changes in
+load cannot cancel each other. A line over its fleet on full track probes downward because
+only a lower rate can show how quickly its trip shortens. The same fill limits the probe and
+the step. If it leaves a line short of its fleet at most 0.01% of growth, the line steps
+straight to its fleet's rate and the fill shares the track.
+A save carries the settled rates to the bit, so a load
 without repairs settles from them with an edit's settle and changes nothing. A load that repairs
 lines settles once, after the last repair, from the saved counts and rates. A save without rates (older ones, or
 one changed to another frame) settles in full, every line of an unsettled level stepped. A line a save loads at a frequency
