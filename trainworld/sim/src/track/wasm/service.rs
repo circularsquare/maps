@@ -201,14 +201,14 @@ impl TrackApi {
         let b0 = k0.saturating_sub(1);
         let b1 = (k1 + 1).min(n);
         let sampler = self.run_sampler(line, run, b0 as f64 * step, (b1 as f64 * step).min(len));
+        let samples: Vec<_> = (b0..=b1).map(|i| sampler.sample((i as f64 * step).min(len))).collect();
         let count = k1 - k0 + 1;
         let mut out = Vec::with_capacity(1 + count * 3);
         out.push(count as f64);
-        for i in k0..=k1 {
-            let pt = sampler.sample((i as f64 * step).min(len));
+        for pt in &samples[k0 - b0..=k1 - b0] {
             out.extend([pt.x, pt.y, pt.side]);
         }
-        out.extend(bends_sided_in(len, step, tol, b0, b1, |s| sampler.sample(s)));
+        out.extend(bends_sided_in(len, step, tol, b0, b1, &samples, |s| sampler.sample(s)));
         out
     }
     /// T-3346: the departures board. Line `line`'s trains leaving station node `node` in
@@ -743,7 +743,7 @@ impl TrackApi {
         let ls = &self.w.svc.lines[line as usize];
         let r = &ls.runs[run];
         if (net.route_points(line).is_some() && ls.bus.is_some()) || r.segs.is_empty() {
-            return RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo: 0, seg_hi: 0, pairs: vec![] };
+            return RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo: 0, seg_hi: 0, last: std::cell::Cell::new(0), pairs: vec![] };
         }
         let seg_lo = r.seg_off.partition_point(|&o| o <= s_lo).saturating_sub(1).min(r.segs.len() - 1).saturating_sub(1);
         let seg_hi = (r.seg_off.partition_point(|&o| o <= s_hi).saturating_sub(1) + 1).min(r.segs.len() - 1);
@@ -752,7 +752,7 @@ impl TrackApi {
         pieces.dedup();
         let leads = net.leads_at(&pieces);
         let pairs = (seg_lo..=seg_hi).map(|k| super::polylines::line_entry_pair(net, ls, run, k, &leads)).collect();
-        RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo, seg_hi, pairs }
+        RunSampler { net, svc: &self.w.svc, line, run, len: r.len, seg_lo, seg_hi, last: std::cell::Cell::new(seg_lo), pairs }
     }
 
     /// `markers`' rows for resources `rs` at slot `level`.
@@ -791,6 +791,7 @@ pub(super) struct RunSampler<'a> {
     len: f64,
     seg_lo: usize,
     seg_hi: usize,
+    last: std::cell::Cell<usize>,
     pairs: Vec<(super::polylines::EntryAt<'a>, Option<crate::track::drawn::Rail<'a>>)>,
 }
 
@@ -808,18 +809,37 @@ impl RunSampler<'_> {
             return (SamplePt::plain(self.svc.position(self.net, self.line, self.run, s)), 0.0);
         }
         let r = &self.svc.lines[self.line as usize].runs[self.run];
-        let i = r.seg_off.partition_point(|&o| o <= s).saturating_sub(1).clamp(self.seg_lo, self.seg_hi);
+        let mut i = self.last.get();
+        while i < self.seg_hi && r.seg_off[i + 1] <= s {
+            i += 1;
+        }
+        while i > self.seg_lo && r.seg_off[i] > s {
+            i -= 1;
+        }
+        self.last.set(i);
         let d = (s - r.seg_off[i]).clamp(0.0, r.seg_len(i));
         let (entry, other) = &self.pairs[i - self.seg_lo];
         let cs = entry.piece_s(d).clamp(0.0, entry.rail.len());
-        let (x, y, th) = entry.rail.pos_at(cs);
-        let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
         if let Some(partner) = other {
-            let (ox, oy, _) = partner.pos_at(cs);
             let sgn = if entry.dir == 0 { 1.0 } else { -1.0 };
-            let side = sgn * 0.5 * (entry.rail.off_at(cs) - partner.off_at(cs));
+            let (x, y, th, ox, oy, side) = if partner.e == entry.rail.e {
+                let c = entry.rail.centre_at(cs);
+                let o1 = entry.rail.off_at(cs);
+                let o2 = partner.off_at(cs);
+                let (x, y, th) = c.at_off(o1);
+                let (ox, oy, _) = c.at_off(o2);
+                (x, y, th, ox, oy, sgn * 0.5 * (o1 - o2))
+            } else {
+                let (x, y, th) = entry.rail.pos_at(cs);
+                let (ox, oy, _) = partner.pos_at(cs);
+                let side = sgn * 0.5 * (entry.rail.off_at(cs) - partner.off_at(cs));
+                (x, y, th, ox, oy, side)
+            };
+            let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
             (SamplePt { x: 0.5 * (x + ox), y: 0.5 * (y + oy), side, own: (x, y), other: Some((ox, oy)) }, travel_th)
         } else {
+            let (x, y, th) = entry.rail.centre_at(cs).at_off(entry.rail.off_at(cs));
+            let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
             let other = (self.net.edge_tracks[entry.rail.e as usize] == 1).then_some((x, y));
             (SamplePt { x, y, side: 0.0, own: (x, y), other }, travel_th)
         }

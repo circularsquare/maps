@@ -57,28 +57,28 @@ fn worst(q: &[SamplePt; FINE + 1], parts: usize) -> f64 {
 }
 
 /// Cuts intervals in `from..to` where either rail strays past `tol` ground metres.
+/// `samples` holds the run's sample points for `from..=to.min(n)`.
 /// Each interval gives its index, inner point count and (x, y, side) for each inner point.
-pub fn bends_sided_in(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
+pub fn bends_sided_in(
+    len: f64,
+    step: f64,
+    tol: f64,
+    from: usize,
+    to: usize,
+    samples: &[SamplePt],
+    pos: impl Fn(f64) -> SamplePt,
+) -> Vec<f64> {
     let mut out = vec![];
     if !(len > 0.0 && step > 0.0) {
         return out;
     }
     let n = (len / step).ceil() as usize;
     let (from, to) = (from.min(n), to.min(n));
-    // (the interval's start as the whole run reaches it: the end of the one before, worked out as there)
-    let mut p0 = if from == 0 {
-        pos(0.0)
-    } else {
-        let d0 = (from - 1) as f64 * step;
-        pos(d0 + ((from as f64 * step).min(len) - d0))
-    };
     let mut q = [SamplePt::plain((0.0, 0.0)); FINE + 1];
     for k in from..to {
         let d0 = k as f64 * step;
         let h = ((k + 1) as f64 * step).min(len) - d0;
-        let p1 = pos(d0 + h);
-        let (a, p) = (p0, p1);
-        p0 = p1;
+        let (a, p) = (samples[k - from], samples[k - from + 1]);
         if h <= 1e-6 {
             continue;
         }
@@ -134,8 +134,15 @@ mod tests {
         lerp(pts[j], pts[j + 1], u - j as f64)
     }
 
+    fn bends_for(len: f64, step: f64, tol: f64, from: usize, to: usize, pos: impl Fn(f64) -> SamplePt) -> Vec<f64> {
+        let n = (len / step).ceil() as usize;
+        let (from, to) = (from.min(n), to.min(n));
+        let samples: Vec<_> = (from..=to).map(|i| pos((i as f64 * step).min(len))).collect();
+        bends_sided_in(len, step, tol, from, to, &samples, pos)
+    }
+
     fn worst_off(len: f64, step: f64, tol: f64, pos: impl Fn(f64) -> P) -> (f64, usize) {
-        let b = bends_sided_in(len, step, tol, 0, usize::MAX, |s| SamplePt::plain(pos(s)));
+        let b = bends_for(len, step, tol, 0, usize::MAX, |s| SamplePt::plain(pos(s)));
         let mut w: f64 = 0.0;
         let mut d = 0.0;
         while d <= len {
@@ -200,7 +207,7 @@ mod tests {
                 SamplePt { x: s, y: -2.0, side: 0.0, own: (s, -2.0), other: None }
             }
         };
-        let b = bends_sided_in(50.0, 50.0, 0.25, 0, 1, pos);
+        let b = bends_for(50.0, 50.0, 0.25, 0, 1, pos);
         assert!(b.is_empty(), "expected no bend cut across compensated joint, got {b:?}");
     }
 }

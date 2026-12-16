@@ -162,12 +162,16 @@ impl<'a> Rail<'a> {
         self.off_at(s) - self.push_at(s)
     }
 
+    /// Piece centre at already-clamped chainage `sc`, with heading trig and Mercator scale.
+    pub fn centre_at(&self, sc: f64) -> RailCentre {
+        let (x, y, th) = geom::pos_at(self.net.edge_pieces(self.e), sc);
+        RailCentre { x, y, th, sin: th.sin(), cos: th.cos(), k: self.net.k_at(y) }
+    }
+
     /// World plane position `(x, y, heading)` at chainage `s`, offset laterally by `off_at(s)`.
     pub fn pos_at(&self, s: f64) -> (f64, f64, f64) {
         let sc = s.clamp(0.0, self.len());
-        let (x, y, th) = geom::pos_at(self.net.edge_pieces(self.e), sc);
-        let o = self.off_at(sc) * self.net.k_at(y);
-        (x - th.sin() * o, y + th.cos() * o, th)
+        self.centre_at(sc).at_off(self.off_at(sc))
     }
 
     /// World plane point `[x, y, height]` at chainage `s`.
@@ -175,6 +179,25 @@ impl<'a> Rail<'a> {
         let sc = s.clamp(0.0, self.len());
         let (x, y, _) = self.pos_at(sc);
         [x, y, geom::height_at(self.net.edge_vert(self.e), sc)]
+    }
+}
+
+/// Piece centre at a clamped chainage, shared when placing paired rails on the same piece.
+#[derive(Clone, Copy)]
+pub struct RailCentre {
+    pub x: f64,
+    pub y: f64,
+    pub th: f64,
+    pub sin: f64,
+    pub cos: f64,
+    pub k: f64,
+}
+
+impl RailCentre {
+    /// World plane position `(x, y, heading)` at lateral offset `off` (m left looking a to b).
+    pub fn at_off(self, off: f64) -> (f64, f64, f64) {
+        let o = off * self.k;
+        (self.x - self.sin * o, self.y + self.cos * o, self.th)
     }
 }
 
