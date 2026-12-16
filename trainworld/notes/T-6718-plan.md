@@ -1,0 +1,152 @@
+# T-6718 plan (T-6612 folded in): a track end nobody acts on keeps its joins
+
+Written 12-16 against master cd2ebd4a0, read only; nothing built or run. Paths are under `trainworld/sim/src/track/`
+unless they start with `trainworld/`. Sources: T-6685's L1 note (`.tw-trees/t6685/trainworld/notes/T-6685.md`, reruns
+5-6), artifacts/trainworld/claude-reviews/t6551-code.md finding 4, notes/T-6551-check.md item 18, notes/T-6150-plan.md
+(her 12-11 words), notes/T-6491-plan.md, docs/track-rules.md R13 and R66.
+
+## One model for both
+- **Invariant: a join is made only between track ends an act names (the end a track is drawn from or to, and the new
+  track's own end); a track end no act names keeps exactly the joins it had.**
+- **T-6612 breaks it.** Widening a single to two tracks clears the old track's end ids, and `store_joins` pairs the
+  joint again rank to rank, so the old track loses (or swaps) its join to the double across. Three writers do this:
+  Add a track (`wasm/crossings.rs` `segment_ops`, `clear_end`), the panel (`wasm/rebuild.rs` `edge_ops_strip`), and
+  the station tool's passing loop (`loops.rs` `loop_tracks`, `extend_tracks`, and `loop_link_ops`' `re_pair`).
+- **Why they clear** (notes/T-6551-check.md item 18): I6 and `off_track_in` demand one to one between two pieces of
+  the same count, so a single's fan kept after it became a double was a "break". That count rule is the real fault:
+  at a plain joint (two pieces, end to end) a fan is valid at any counts, as it already is when the counts differ.
+- **T-6718 is this invariant working, not a fault.** Drawing a triple onto a placed single's end names the single's
+  end for all three new tracks, so all three fan onto it. Drawing a single onto a placed triple's end names one track
+  end (the click), so the single joins that one and the other two stay free. `store_joins`' window for a new double on
+  a placed quad is the same thing ("leave extra placed rails alone").
+- **Why "same joins in either order" can't hold.** Merging the triple's other two placed tracks into the new single
+  gives tracks nobody acted on a join. Under her T-6612 rule ("adding a track changes no other track's joins") that
+  merge could never be undone by a later track, so it would break:
+  - T-6183's second piece off the same end (`t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station` asserts the
+    second double carries on quad slots 2 and 3);
+  - T-6491's gloomilktea case (Add a track joins the free tracks a double drawn off six left);
+  - her 12-11 words on drawing off a wider piece: "draws from the two closest tracks to wherever you click ... id like
+    to keep it this way".
+  Making the other order match instead (a wider piece drawn onto a single joins one track) leaves its other tracks
+  dead, so lines on them can't run. Precedence agrees: the click (1) and placed ends staying as they were (2) outrank
+  reach (3). A line whose clicked track runs the wrong way gets a crossover from the router (D1), or shows broken with
+  automatic crossovers off.
+- **Why nothing simpler works:** keeping the clears and repairing the joins afterwards is what fails now; a rule that
+  merges placed extras breaks the three cases above. Storing nothing new: the joins are already stored once.
+
+## Track rules
+- **R66 changed** (states both drawing directions, and "track end" as T-6197 made it): old "Fewer tracks drawn off a
+  station end continue one to one around the clicked track, the rest ending, without a split or refusal." New:
+  "Fewer tracks drawn off a track end continue one to one around the clicked track, leaving the rest free, with no
+  split or refusal; more fan onto every track there." (30 words.) Code adds `net/conns.rs` `bundle_widen`; Check adds
+  `wasm/conns_tests.rs` `t4993_tracks_drawn_off_a_doubles_end`.
+- **R13 text unchanged** (it already says joins "survive track additions"; this makes the code match). Code drops
+  `non_meeting_multi_joins`; Check adds the new `t6612` test.
+- Added 0, removed 0: 106 rows before and after.
+
+## Landings
+**L1, T-6612 (with T-6718 closed by it): "Adding a track beside a single keeps every other join"**, about 60 min, Astra.
+1. **net/conns.rs `pair_window`:** two pieces of the same count at a plain joint (`p.n == 2`) are judged as a fan
+   (`branch` false, `same_count` kept for the ranks). At junctions (3+ ports) same count stays one to one. For Auto
+   (nothing stored) this gives the same rank-to-rank answer as now; only `off_track_in` (I6, `keep_on_track`,
+   `drop_cross_pairs`) changes, and it now accepts a fan at equal counts.
+2. **net/conns.rs `non_meeting_multi_joins`: deleted.** With fans valid at every plain joint, all it still caught was
+   a fan's merge drawn as a lead between two 2+ pieces, which is exactly the kept single fan (her rule keeps it). No
+   edit can make a new one: new rails meet what they join, and placed extras get no merges. Its I6 call goes.
+3. **wasm/crossings.rs `segment_ops`:** `clear_end` and the loop clearing the old single's ids go. The new track's ends
+   are as today (loose at the stretch's ends; `store_joins` gives ids and joins only a free rail it lines up with).
+4. **wasm/rebuild.rs `edge_ops_strip`:** the `old_n == 1` clear goes. `keep_rebuild_conns` already skips ends that
+   keep ids; the new track's ends go to `store_joins` like Add a track's.
+5. **Docs:** track-rules.md R66 and R13 as above. track-and-service.md: the plain-joint paragraph ("a fan at a plain
+   joint at any counts"; drop the `non_meeting_multi_joins` clause; "A new narrower piece takes only the matching
+   tracks of a placed wider piece" stays). docs/test-scenes.md line 46: say it is R66's rule. DECISIONS.md (Track):
+   T-6718 closed as designed, with the three cases; equal-count fans valid at a plain joint, replacing T-6551 check
+   item 18. No changelog for T-6718.
+- **Stop rules:** `t6551_panel_track_count_changes`' 1->2 tail (comment says "1->2 clears the single's old ends") may
+  change only in its comment; if its pair count or `off_track_pairs` assert fails, stop and report. Any t6111, t6146,
+  t6150 or t6183 test changing result: stop. The new test's old single moving (`assert_rails_kept`): stop. Held saves
+  changing anywhere but a same-count plain joint holding a fan: stop.
+
+**L2 (to file, after T-6617): "A passing loop on a single keeps the single's joins"**, about 40 min.
+- loops.rs `loop_tracks`, `extend_tracks`: keep the old track's ids. `loop_link_ops`: `re_pair` goes, and a new track
+  joins only a free rail it lines up with (as `store_joins`), never copying the old track's pairs (that would make a
+  diagonal beside a kept fan). Read again after T-6617 lands: it is changing `with_loops` and wasm/stations.rs.
+
+## Readers (grep on cd2ebd4a0; tests named where an assert changes)
+```
+pair_window          net/conns.rs:253 (owner)  :335 beside_through (p.n < 3 returns first: unaffected)  :343 off_track
+                     (Auto: same answer)  :414 off_track_in (changes)  :706 :752 store_joins (counts differ / single: unaffected)
+off_track_in         net/conns.rs:405 (owner)  :505 off_track_pairs <- invariants.rs:540 (I6), net/conns.rs:786 drop_cross_pairs
+                     <- wasm/saves.rs:215 (load), wasm/copy.rs:167 (paste);  :529 keep_on_track <- wasm/rebuild.rs:762, wasm/route.rs:1930
+non_meeting_multi_joins  net/conns.rs:563 (owner, deleted)  invariants.rs:548;  tests conns_tests.rs:1320 1746 1780 1802 1821
+                     1928 1983 1984 2017 (assert becomes off_track_pairs(..).is_empty());  mend_tests.rs:1459 1710 1898 2290
+                     (ignored real-save tests: drop the term from the allowed-drop set; 2290 becomes off_track_pairs)
+co_located_fan_in    net/conns.rs:553 (owner)  :601 (goes with the above)  :858 settle_old_joins (stays, now its only caller)
+old single's ids     wasm/crossings.rs:224-240 clear_end (owner, goes)  wasm/rebuild.rs:791-794 (goes)  wasm/rebuild.rs:662
+                     keep_rebuild_conns (skips kept ids)  net/conns.rs:620 store_joins (ids the new track)
+                     loops.rs:333-336 :443-444, :394 re_pair, wasm/stations.rs:924 :1770 (L2)  tracks.rs:606 single_at (2+ -> 1, untouched)
+```
+
+## Deletes
+- `Network::non_meeting_multi_joins` and its I6 note in invariants.rs `after`.
+- `segment_ops`' `clear_end` and the id reset; `edge_ops_strip`'s `old_n == 1` reset and its comment.
+- L2: `loop_tracks`' and `extend_tracks`' id resets and their T-6551 comments, `loop_link_ops`' `re_pair`.
+
+## What the player will see
+Adding a track beside a single track that meets a double (the bar's Add a track, or the panel's track count) leaves
+the old track joined as it was, so the lines through that joint keep running on the same tracks. The new track ends
+unjoined there unless a free track across lines up with it; it can be joined by drawing, as today. Drawing order is
+unchanged: a single drawn onto the end of a wider piece joins the track clicked and leaves the others free for later
+track; a wider piece drawn onto a single fans onto it. No new player text. Changelog (track, `--fix`): "Adding a
+track beside a single track no longer changes where that single track connects".
+
+## Not asked for
+- Should a narrower piece drawn onto the end of a wider one also merge that piece's other tracks into it, so lines on
+  them reach it without a crossover? Those tracks could then never be continued or joined by an added track.
+- Making a double single in the panel joins the kept track to both tracks of a double across (T-6551's call). By your
+  rule, should the kept track keep only the join it had?
+
+## Fits with other plans
+- **T-6491** (Add a track connects) conflicts in two places: its change 3 keeps `clear_end` for a single made double,
+  and its change 6 lets an added track take a merged end's join (`keep_on_track` dropping the old merge). Both would
+  undo T-6612. Land this first, then revise T-6491 to: the old single keeps its ids, and an added track joins only an
+  end with no join. Its gloomilktea test still holds (those tracks are free).
+- **T-6483** (R57, R66, R69 fold) rewrites R66: start from the wording above.
+
+## Edit time and derived state
+Edit time: no new scan, no cache skipped; one node's ports per call as now, and I6 loses a per-node pass. Derived state:
+none. Joins stay stored once; this deletes the step that re-derived them after a widen.
+
+## Production files
+```
+trainworld/sim/src/track/net/conns.rs#pair_window#non_meeting_multi_joins#co_located_fan_in
+trainworld/sim/src/track/invariants.rs#after
+trainworld/sim/src/track/wasm/crossings.rs#segment_ops
+trainworld/sim/src/track/wasm/rebuild.rs#edge_ops_strip
+trainworld/docs/track-rules.md  trainworld/docs/track-and-service.md  trainworld/docs/test-scenes.md  trainworld/DECISIONS.md
+L2: trainworld/sim/src/track/loops.rs#loop_tracks#extend_tracks#loop_link_ops
+```
+Tests: wasm/addtrack_tests.rs (new), wasm/conns_tests.rs and wasm/mend_tests.rs (the asserts listed above).
+
+## Tests and done command
+- **New, must fail on master:** addtrack_tests.rs `t6612_add_track_beside_a_single_keeps_its_joins`, from
+  `scenes::single_off_double(None)` (the double was drawn on from the single, so the single joins both its tracks).
+  Add a track on the single's stretch, then (fresh scene) the panel's 1 -> 2 on that piece. Each: the old track's
+  pairs at `joint` are the same ids as before; the new track's end there has an id and no pair; `off_track_pairs`
+  empty; `assert_rails_kept` (offset_tests.rs:1275) on every placed rail; line L runs on the same path.
+- Filters: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6612 conns_tests addtrack_tests t6551 t6150
+  t6183 invariants_tests`, then `agent_cargo.py test --full` (the load drop can move routes: "Trip figures, sim").
+- **Held saves must run:** `node trainworld/checks/held-saves.mjs`, after T-6603 lands. `drop_cross_pairs` on load now
+  keeps a fan at a same-count plain joint instead of dropping its merge. Only lines through such a joint may change,
+  each pinned with that reason.
+- `node trainworld/checks/gates.mjs --change fix`. No game run (no app change), no benchmarks.
+
+## Estimate
+L1 about 60 min, Astra: about +60/-50 lines plus 13 assert edits. Similar: T-6667 (delete, +21/-12) 17 min Astra;
+T-6583 (+87/-27, reruns) 40 min Astra; plus the held-saves run and the full suite. L2 about 40 min after a short re-read.
+
+## Overlap
+L1 touches none of T-6603's, T-6617's or T-6610's files; run its held-saves check after T-6603 lands. L2 waits for T-6617.
+
+VERDICT: simplest. It deletes the clears and one I6 check and widens one count test. T-6718 needs no code; its goal
+is the one thing that conflicts with her T-6612 rule and her 12-11 words.
