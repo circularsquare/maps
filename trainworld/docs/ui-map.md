@@ -169,11 +169,10 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   then easing smoothly to its parted width `lt` so neighbouring tracks merge cleanly without
   jumping into a solid block, at its own offset at every zoom), and there each line's ribbon
   and its trains follow the same rail, including the approach to a junction. The simulation gives the map
-  both the stroke and the train path. Zoomed out, while the Line view's bands are on (zoom 16 and out), the ribbon
-  and its trains fold back onto the piece's centre line, banded or not (T-5265 `linePoints`), all the way to their
-  ribbon's middle (`ribbonPull`, one pull for strokes, trains, picking and chevrons; T-6147 took off T-2141's cap of half
-  a slot pitch, which left a band-wide gap between two tracks' lines in one ribbon), so a line on a bundle,
-  a crossover section or one rail of a double is one line wide, as on double track. So each leg
+  both the stroke and the train path. Zoomed out, a line and its trains fold onto one band. In published builds
+  that band starts on the piece's centre line (T-5265). With packing on it starts at the mean of the tracks
+  the line uses on that piece (T-6495). A single stroke stays on its rail unless another line pushes it.
+  Strokes, trains, picks and chevrons read the same shift from the rail to the band. So each leg
   carries on from its own track of the double. A one-way leg's arrows keep clear of
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
   unusable one-way track, T-3189): one that would sit on one is skipped. A line is drawn on the track its return run takes too, where that is
@@ -299,19 +298,22 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
   `PACK_LINES` in `map/lineBands.ts`, off in a published build until Anita says): a walk splits into ribbons at 70 m across.
   Within each ribbon, lines keep their network order and move only as far from their tracks as needed to leave one
-  band pitch between neighbours at the zoom and line width in view (T-6238). The stored bends cover the full
+  band pitch between neighbours at the zoom and line width in view (T-6238). Each occupied rail counts
+  once in its line's mean, even when the two directions use separate pieces. Empty tracks take no space. A shared
+  node joins strokes only where their rails meet within 0.5 m. A pair can meet either rail. At a branch
+  each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
   line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
   the full widths touch to the pitch where the bands meet. Each line's knots hold its position as a function of
   pitch, with a bend at each merge, so strokes, trains, chevrons and picks follow the same moves without a new walk
   on zoom. Traffic keeps the reference fit because its widths follow ridership. With the pack on, a pair once
   beside stays beside where its tracks part (T-6181, `steadyBeside`'s reach): along either track through plain joints
   while each place is beside the other track (not past its end) within 70 m and 25 degrees, up to 2 km, so a walk opens
-  up as its tracks part. Its tracks' order
-  is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
-  their tracks do not): of two tracks, by their lowest numbered lines, the one whose track is on the
-  left over all the places the two are beside each other (offsets summed along the way, in the lower
-  numbered line's way out), and where that averages under 6 m (`COINCIDE_M`: single tracks, or the real
-  New York save's lines each on its own edge) the lower number on the left of its own way out; a pair
+  up as its tracks part. Network order is decided once per pair of tracks (T-2058).
+  Each track is represented by its lowest numbered line. The line farther left on average
+  where the tracks run side by side goes on the left, looking in the lower numbered line's way out.
+  With packing on, this includes the lines' mean rail offsets even on single and double track.
+  Where the gap averages under 6 m (`COINCIDE_M`: single tracks, or the real
+  New York save's lines each on its own edge) the lower number goes on the left of its own way out. A pair
   never beside each other directly takes its order on the ground there; the ribbon's order is by how
   many of the others each track's lowest numbered line is left of (T-6148: tracks sharing a lowest numbered line count
   once, a track's next piece near a joint or a line out on one track and back on another, and sit in their order on the

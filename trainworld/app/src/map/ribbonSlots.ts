@@ -8,7 +8,9 @@
 
 import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
 import { LINE_SCALE_MIN } from "./strokeWidth";
-import type { EdgeSamples } from "./corridors";
+import { sampleCount, type EdgeSamples } from "./corridors";
+import { railOffAt, railProfile, type SlotRails } from "./networkEdges";
+import { sameBytes, sameNumbers } from "../same";
 import { kAtY } from "./geo";
 
 /** stroke ends of one line this close along one piece (m) are one joint (the sim places them exactly) */
@@ -23,10 +25,11 @@ const LOOP_MIN_M = 25;
 const SAMPLE_KEY = 65536;
 
 /** One of a line's drawn strokes: its piece, the window of it it covers (shares from a), whether it runs b to a, its
- * stretch (`Strokes.stretch`), and `key`, the stretch named by the stop it starts from (-1 where `stretch` is). Slots and
- * ribbons depend on keys only, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
+ * stretch (`Strokes.stretch`), and `key`, the stretch named by the stop it starts from (-1 where `stretch` is).
+ * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
+ * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number }
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Float32Array }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -37,6 +40,7 @@ export interface RibbonRead {
   samples: ReadonlyMap<number, EdgeSamples>;
   /** With packing off, fitGroups already chose one pack for the whole ribbon. */
   pack: boolean;
+  rails?: SlotRails;
   /** sample i of edge e's ribbon's tracks (e alone, at 0, where its ribbon is its own) */
   place(e: number, i: number): RibbonPlace;
   /** sample i of edge e: its shape, `(shape << 1) | 1` where e's a to b runs against the shape's left to right; -1 where
@@ -51,7 +55,7 @@ export interface RibbonRead {
 
 export interface LineSlots {
   /** per stroke: its knots, a band profile of one entry (places along its piece in its travel, 0-1), null where it is
-   * alone all along */
+   * unshifted all along */
   prof: (BandProfile | null)[];
   /** per stroke: its first knot in the line's Traffic section (`Strokes.knot` counts from it), -1 for none */
   base: Int32Array;
@@ -63,8 +67,7 @@ interface Kept { strokes: readonly SlotStroke[]; out: LineSlots }
 /** What `ribbonSlots` keeps between calls, one per network cache, like `BandState` */
 export interface SlotState {
   lines: Map<number, Kept>;
-  /** per edge, per line: its strokes' windows there, (w0, w1, key) triples */
-  cov: Map<number, Map<number, number[]>>;
+  cov: Map<number, Map<number, SlotStroke[]>>;
   /** the Traffic ribbons by what they are, and each one's members as `SlotTable` holds them, keys for stretch numbers */
   ribId: Map<string, number>;
   ribs: number[][];
@@ -83,10 +86,11 @@ const minPitch = closePitch * LINE_SCALE_MIN;
 const thinPitches = [MAX_PITCH, FAR_PITCH, pitchUnits(14), FIT_UNITS, closePitch, minPitch];
 
 /** a stroke as what its slots depend on: piece, window, way and key */
-const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}`;
+const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}`;
 /** the same strokes in the same order, their stretch numbers too with `nums` */
 const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: boolean) =>
-  a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key && (!nums || x.stretch === b[k].stretch)));
+  a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key
+    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
 
 /**
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
@@ -179,7 +183,7 @@ function coverOne(st: SlotState, id: number, x: SlotStroke) {
   if (!m) st.cov.set(x.e, (m = new Map()));
   let w = m.get(id);
   if (!w) m.set(id, (w = []));
-  w.push(x.w0, x.w1, x.key);
+  w.push(x);
 }
 
 const sameF32 = (a: Float32Array | null, b: Float32Array | null) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
@@ -276,17 +280,26 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     }
     return r;
   };
-  /** line `id`'s strokes on edge g cover share f of it (f < 0: anywhere on it), their keys there into `ss` */
+  const railMean = (e: number, tracks: readonly number[] | undefined, f: number) => {
+    const ec = read.rails?.get(e);
+    if (!ec || !tracks?.length) return 0;
+    let sum = 0;
+    for (const t of tracks) sum += railOffAt(railProfile(ec.pts, ec.rails[t]), f);
+    return sum / tracks.length;
+  };
   const covers = (id: number, g: number, f: number, ss: number[]) => {
-    const w = st.cov.get(g)?.get(id);
-    let yes = false;
-    if (w) for (let i = 0; i < w.length; i += 3) if (f < 0 || (f >= w[i] - 1e-6 && f <= w[i + 1] + 1e-6)) { yes = true; if (!ss.includes(w[i + 2])) ss.push(w[i + 2]); }
-    return yes;
+    const tracks: number[] = [];
+    for (const x of st.cov.get(g)?.get(id) ?? []) {
+      if (f < x.w0 - 1e-6 || f > x.w1 + 1e-6) continue;
+      if (!ss.includes(x.key)) ss.push(x.key);
+      for (const t of x.tracks ?? [-1]) if (!tracks.includes(t)) tracks.push(t);
+    }
+    return tracks;
   };
   /** `Place.walk`: the members' ids in order, numbered within this call */
   const walks = new Map<string, number>();
   const members = (ids: ArrayLike<number>, tr: RibbonPlace, e: number, f: number) => {
-    const mem: number[] = [], ss: number[][] = [], tracks: number[][] = [];
+    const mem: number[] = [], ss: number[][] = [], tracks: { t: number; off: number; count: number }[][] = [];
     let root = tr.edges[0];
     for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
     // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
@@ -296,10 +309,13 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     for (let q = 0; q < ids.length; q++) {
       if (mem.includes(ids[q])) continue;
       const st: number[] = [];
-      const on: number[] = [];
+      const on: typeof tracks[number] = [];
       for (let t = 0; t < tr.edges.length; t++) {
         const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
-        if (covers(ids[q], g, share, st)) on.push(t);
+        const rails = covers(ids[q], g, share, st);
+        if (!rails.length) continue;
+        const sign = read.at(g, tr.at[t]) & 1 ? -1 : 1;
+        on.push({ t, off: read.pack ? sign * railMean(g, rails, share) : 0, count: read.pack ? rails.length : 1 });
       }
       if (!on.length) continue;
       mem.push(ids[q]), ss.push(st.sort((a, b) => a - b)), tracks.push(on);
@@ -332,9 +348,12 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     type Pool = { a: number; b: number; sum: number };
     const pools: Pool[] = [];
     for (let j = 0; j < mem.length; j++) {
-      let at = 0;
-      for (const t of tracks[j]) at += tr.off[t];
-      pools.push({ a: j, b: j + 1, sum: s * (at / tracks[j].length) });
+      let at = 0, count = 0;
+      for (const rail of tracks[j]) {
+        at += (s * tr.off[rail.t] + rail.off) * rail.count;
+        count += rail.count;
+      }
+      pools.push({ a: j, b: j + 1, sum: at / count });
     }
     const contacts = new Float64Array(mem.length).fill(SOLO_CONTACT);
     const values: Val[] = [], bends: Bend[][] = mem.map(() => []);
@@ -344,7 +363,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
         const rib = recipes[slice] ??= ribOf(mem.slice(a, b), ss.slice(a, b));
         for (let j = a; j < b; j++) values.push({
           n: K, K: read.pack ? mem.length : K, rib, slot: j - a, walk, scale, contact: 0, bends: bends[j], s: K > 1 ? s : 1,
-          v: s * slotShift(K, j - a), m: K > 1 ? s * sum / K : 0, q: K > 1 ? 1 - BAND_SHARE : 0,
+          v: s * slotShift(K, j - a), m: s * sum / K, q: K > 1 ? 1 - BAND_SHARE : 0,
         });
       }
     };
@@ -384,9 +403,12 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     if (cache) places.set(key, p);
     return p;
   };
-  const valAt = (id: number, e: number, i: number, f: number, cache: boolean, key: number): Val => {
+  const valAt = (id: number, stroke: SlotStroke, i: number, f: number, cache: boolean): Val => {
+    const { e, key, tracks } = stroke;
     const p = placeAt(e, i, f, cache);
-    return p.values[p.mem.indexOf(id)] ?? { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
+    const val = p.values[p.mem.indexOf(id)];
+    if (val) return read.pack && tracks ? { ...val, m: val.m - railMean(e, tracks, f) } : val;
+    return { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -433,32 +455,74 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   // ---- each stroke's ribbons, a to b: cut at its samples' bounds and wherever a line's stroke on its piece ends
   const spans: Span[][] = strokes.map((s, k) => {
     if (!live[k]) return [];
-    const S = c.read.samples.get(s.e), ns = S?.n ?? 1, cuts = [s.w0, s.w1];
+    const S = c.read.samples.get(s.e);
+    const ns = S?.n ?? (c.read.pack && s.tracks ? sampleCount(len[k]) : 1);
+    const cuts = [s.w0, s.w1];
     for (let i = 1; i < ns; i++) if (i / ns > s.w0 + 1e-9 && i / ns < s.w1 - 1e-9) cuts.push(i / ns);
-    for (const w of c.cov.get(s.e)?.values() ?? []) for (let i = 0; i < w.length; i += 3) for (const x of [w[i], w[i + 1]]) if (x > s.w0 + 1e-9 && x < s.w1 - 1e-9) cuts.push(x);
+    for (const w of c.cov.get(s.e)?.values() ?? []) for (const other of w) for (const x of [other.w0, other.w1]) if (x > s.w0 + 1e-9 && x < s.w1 - 1e-9) cuts.push(x);
     cuts.sort((a, b) => a - b);
     const out: Span[] = [];
     for (let j = 0; j + 1 < cuts.length; j++) {
       const u = cuts[j], v = cuts[j + 1];
       if (v - u < 1e-9) continue;
       const i = Math.min(ns - 1, Math.floor(((u + v) / 2) * ns));
-      out.push([u, v, c.valAt(id, s.e, i, (u + v) / 2, Math.abs(u - i / ns) < 1e-9 && Math.abs(v - (i + 1) / ns) < 1e-9, s.key)]);
+      out.push([u, v, c.valAt(id, s, i, (u + v) / 2, Math.abs(u - i / ns) < 1e-9 && Math.abs(v - (i + 1) / ns) < 1e-9)]);
     }
     return out;
   });
   // ---- joints: where its strokes' ends meet (a node, or one place on a piece)
   const fracAt = (k: number, end: number) => ((end === 0) === !strokes[k].rev ? strokes[k].w0 : strokes[k].w1);
-  const keyAt = (k: number, end: number) => {
-    const s = strokes[k], w = fracAt(k, end), ed = c.ends.get(s.e);
-    return ed && w <= 1e-6 ? `n${ed.a}` : ed && w >= 1 - 1e-6 ? `n${ed.b}` : `p${s.e}:${Math.round((w * len[k]) / JOINT_M)}`;
-  };
-  const joints = new Map<string, number[]>();
+  const fixed = c.read.pack ? [] : strokes.map((s) => {
+    const ec = c.read.rails?.get(s.e);
+    if (!ec) return;
+    return s.drawn ? railProfile(ec.pts, s.drawn, s.w0, s.w1) : railProfile(ec.pts, ec.rails[s.tracks?.[0] ?? -1]);
+  });
+  const candidates = new Map<string, number[]>();
+  const points: [number, number][][] = [];
+  const origins: [number, number][] = [];
   for (let k = 0; k < n; k++) if (live[k]) for (const end of [0, 1]) {
-    const j = keyAt(k, end);
-    (joints.get(j) ?? joints.set(j, []).get(j)!).push(k * 2 + end);
+    const s = strokes[k], w = fracAt(k, end), ed = c.ends.get(s.e), x = k * 2 + end;
+    const key = ed && w <= 1e-6 ? `n${ed.a}` : ed && w >= 1 - 1e-6 ? `n${ed.b}` : `p${s.e}:${Math.round((w * len[k]) / JOINT_M)}`;
+    (candidates.get(key) ?? candidates.set(key, []).get(key)!).push(x);
+    const ec = c.read.rails?.get(s.e);
+    const point = (p?: Float32Array): [number, number] => {
+      if (!p) return c.pointAt(s.e, w);
+      const i = w === s.w0 ? 0 : p.length - 3;
+      return [p[i], p[i + 1]];
+    };
+    const railEnd = (t: number): [number, number] => {
+      const r = ec!.rails[t];
+      if (w === 0 || w === 1) return point(r);
+      const p = railProfile(ec!.pts, r);
+      if (!p) return point();
+      const i = segmentAt(p.at, w), d = p.at[i + 1] - p.at[i], u = d ? (w - p.at[i]) / d : 0;
+      return [r[3 * i] + u * (r[3 * i + 3] - r[3 * i]), r[3 * i + 1] + u * (r[3 * i + 4] - r[3 * i + 1])];
+    };
+    const rails = c.read.pack && ec && s.tracks?.length ? s.tracks.map(railEnd) : [point()];
+    const origin = c.read.pack && s.drawn ? point(s.drawn) : rails.reduce<[number, number]>((a, p) =>
+      [a[0] + p[0] / rails.length, a[1] + p[1] / rails.length], [0, 0]);
+    origins[x] = origin;
+    points[x] = rails.length > 1 ? rails : [origin];
   }
+  // A pair can connect two otherwise disjoint groups at the same node.
+  const joints = new Map<number, number[]>(), jointAt: number[] = [];
+  const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= JOINT_M * kAtY(a[1]);
+  for (const group of candidates.values()) for (const x of group) {
+    const joined: number[] = [];
+    for (const y of group) {
+      if (x === y) break;
+      const j = jointAt[y];
+      if (j === x || !points[x].some((a) => points[y].some((b) => near(a, b)))) continue;
+      for (const z of joints.get(j)!) joined.push(z), jointAt[z] = x;
+      joints.delete(j);
+    }
+    joined.push(x);
+    joints.set(x, joined);
+    jointAt[x] = x;
+  }
+  const keyAt = (k: number, end: number) => jointAt[2 * k + end];
   // ---- anchors: each end there reads the widest ribbon's slot, turned to its own way off the node
-  const pins = new Map<string, { val: Val; u: [number, number] }>();
+  const pins = new Map<number, { val: Val; u: [number, number]; origin: [number, number] }>();
   /** the way stroke k leaves its end `end`'s joint along its piece (local units, unit), and its value there left of that way */
   const outOf = (k: number, end: number): { u: [number, number]; val: Val } => {
     const s = strokes[k], w = fracAt(k, end), atA = w === s.w0, sp = spans[k], val = atA ? sp[0][2] : sp[sp.length - 1][2];
@@ -466,20 +530,23 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
     return { u: [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l], val: atA ? val : turned(val) };
   };
-  for (const [j, v] of joints) if (v.length >= 3) {
+  for (const [j, v] of joints) if (v.length >= 3 || (v.length === 2 && !near(origins[v[0]], origins[v[1]]))) {
     let best = -1;
     for (const x of v) {
       const k = x >> 1, b = best >> 1, kv = outOf(k, x & 1).val.K, bv = best < 0 ? -1 : outOf(b, best & 1).val.K;
       if (best < 0 || kv > bv || (kv === bv && (len[k] > len[b] || (len[k] === len[b] && strokes[k].e < strokes[b].e)))) best = x;
     }
-    pins.set(j, outOf(best >> 1, best & 1));
+    pins.set(j, { ...outOf(best >> 1, best & 1), origin: origins[best] });
   }
   /** the anchor's value at joint j for stroke k's end `end`, left of the way it leaves the joint */
-  const pinFor = (j: string, k: number, end: number): Val | null => {
+  const pinFor = (j: number, k: number, end: number): Val | null => {
     const p = pins.get(j);
     if (!p) return null;
     const o = outOf(k, end);
-    return o.u[0] * p.u[0] + o.u[1] * p.u[1] >= 0 ? p.val : turned(p.val);
+    const val = o.u[0] * p.u[0] + o.u[1] * p.u[1] >= 0 ? p.val : turned(p.val);
+    const [x, y] = origins[2 * k + end];
+    const shift = ((p.origin[0] - x) * o.u[1] - (p.origin[1] - y) * o.u[0]) / kAtY(y);
+    return { ...val, m: val.m + shift };
   };
   // ---- chains: from each end and anchor through plain joints (two ends); what is left is loops
   const seen = new Uint8Array(n), prof: (BandProfile | null)[] = strokes.map(() => null);
@@ -494,13 +561,13 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       links.push([k, end === 0 ? 1 : -1]);
       tail = keyAt(k, 1 - end);
       const v = joints.get(tail)!;
-      if (v.length !== 2) break;
+      if (v.length !== 2 || pins.has(tail)) break;
       const o = v[0] === k * 2 + 1 - end ? v[1] : v[0];
       if (seen[o >> 1]) break;
       (k = o >> 1), (end = o & 1);
     }
     // (a loop, its last end back at its first: no ends, so it eases across that joint as across any other)
-    if (tail === head && joints.get(head)!.length === 2) easeChain(links, null, null, true);
+    if (tail === head && !pins.has(head) && joints.get(head)!.length === 2) easeChain(links, null, null, true);
     else easeChain(links, pinFor(head, k0, end0), (() => { const [kl, cf] = links[links.length - 1], p = pinFor(tail, kl, cf === 1 ? 1 : 0); return p && turned(p); })(), false);
   };
   /** the chain's pieces of one value, left of its way, eased into each other, and cut into its strokes' knots. A loop is
@@ -631,7 +698,19 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const prc = Int32Array.from(pcs, (p) => recOf(p.rib, p.slot, p.s));
     const N = links.length;
     const o: SweepOut = { km: [], curves: [], kq: [], ko: [], kn: [], kf: [], ke: [], nodes: [], nq: new Float64Array(N + 1), no: new Int32Array(N + 1), nn: new Int32Array(N + 1), ne: new Uint8Array(N + 1) };
-    sweepKnots({ start, pv, pw, middle, pq, prc, sc, sL }, o);
+    // Fixed groups ease in the centre-line frame. Sample their shift at the rail's bends
+    // too so the conversion back to each stroke does not straighten a crossover.
+    const bends = new Set<number>();
+    if (!c.read.pack) links.forEach(([k, cf], t) => {
+      const s = strokes[k], p = fixed[k];
+      if (!p) return;
+      for (let i = 1; i < p.off.length - 1; i++) {
+        const f = p.at[i];
+        if (s.w0 < f && f < s.w1 && (p.off[i] !== p.off[i - 1] || p.off[i] !== p.off[i + 1]))
+          bends.add(start[t] + ((cf === 1) !== s.rev ? f - s.w0 : s.w1 - f) * len[k]);
+      }
+    });
+    sweepKnots({ start, pv, pw, middle, pq, prc, sc, sL, bends }, o);
     if (closed) for (const a of [o.nodes, o.nq, o.no, o.nn, o.ne]) a[t1] = a[t0];
     // each stroke's knots, in its own travel: its two ends' values and the knots between
     let q = 0;
@@ -641,6 +720,10 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       const rows = knots[k];
       const knot = (m: number, curve: Curve, q: number, ro: number, rn: number, ease: number) => {
         const f = f0 + (cf === 1 ? m - start[t] : start[t + 1] - m) / L;
+        if (fixed[k]) {
+          const sign = (cf === 1) !== s.rev ? 1 : -1;
+          curve = { ...curve, m: curve.m - sign * railOffAt(fixed[k], s.rev ? 1 - f : f) };
+        }
         const mix: number[] = [];
         for (let x = ro; x < ro + 2 * rn; x += 2) {
           const rc = o.kf[x] * RECIPE;
@@ -671,7 +754,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     if (r === undefined) recId.set(key, (r = recs.length / RECIPE)), recs.push(rib, slot, s);
     return r;
   };
-  for (const [, v] of joints) if (v.length !== 2) for (const x of v) if (!seen[x >> 1]) chain(x >> 1, x & 1);
+  for (const [j, v] of joints) if (v.length !== 2 || pins.has(j)) for (const x of v) if (!seen[x >> 1]) chain(x >> 1, x & 1);
   for (let k = 0; k < n; k++) if (live[k] && !seen[k]) chain(k, 0);
   // ---- the line's profiles and Traffic section, strokes alone all along left out (their recipes too)
   const base = new Int32Array(n).fill(-1), sec: number[] = [];
@@ -711,7 +794,7 @@ const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.ben
  * `Piece.ms`, Traffic width) and recipes, its steps' middles and lengths (one step between each two pieces), and the
  * middles and lengths of the windows its ribbon's middle moves over at each step */
 type Middle = { runs: Sample[][]; weights: Map<Sample[], number> } | { mc: Float64Array; mL: Float64Array };
-interface SweepIn { start: Float64Array; pv: Float64Array; pw: Sample[][]; middle: Middle; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array }
+interface SweepIn { bends: Set<number>; start: Float64Array; pv: Float64Array; pw: Sample[][]; middle: Middle; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array }
 /** a sweep's knots (place, shift, ribbon's middle, Traffic width, recipe pairs in kf from ko, kn of them, and whether inside
  * an ease `ke`) and its value at each link's start (nodes, nq, recipes from no, nn, eased `ne`) */
 interface SweepOut { km: number[]; curves: Curve[]; kq: number[]; ko: number[]; kn: number[]; kf: number[]; ke: number[]; nodes: Curve[]; nq: Float64Array; no: Int32Array; nn: Int32Array; ne: Uint8Array }
@@ -780,7 +863,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
   }
   for (let k = 1; k < ns; k++) if (lo[k] < lo[k - 1]) lo[k] = lo[k - 1];
   for (let k = ns - 2; k >= 0; k--) if (hi[k] > hi[k + 1]) hi[k] = hi[k + 1];
-  const at: number[] = [0, end];
+  const at: number[] = [0, end, ...s.bends];
   for (let k = 0; k < ns; k++) {
     const L = hi[k] - lo[k];
     if (L > 0) for (let i = 0; i < SMOOTH_KNOTS; i++) {
@@ -975,7 +1058,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
         return Math.abs(left + t * (offset(b, pitch) - left) - offset(c, pitch)) <= 0.1;
       });
     };
-    if (p >= 0 && !ke[p] && dm > 1e-9 && sameMix(p, anchor) && sameMix(p, nx) && line(p) && dropped.every(line)) {
+    if (p >= 0 && !s.bends.has(km[p]) && !ke[p] && dm > 1e-9 && sameMix(p, anchor) && sameMix(p, nx) && line(p) && dropped.every(line)) {
       drop[p] = 1;
       dropped.push(p);
     } else (anchor = p), (dropped = []);

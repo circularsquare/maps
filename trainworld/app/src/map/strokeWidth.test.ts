@@ -256,10 +256,6 @@ for (const z of [0, 1]) for (const [shape, flags, lane] of shapes) {
 }
 console.log(`strokeWidth: ${n} shape/look/lane mode cases draw one track and one line width; ok`);
 
-// One core wide is not enough if a line's strokes on a piece sit apart: until double track's tracks part (zoom 16 and
-// out, where the Line view's bands are fully on) a plain double's line is one stroke on its centre line, so a line's
-// stroke on any one track of any piece must be moved back onto that line by its metres to it (`linePoints`), banded or
-// not, or a bundle or crossover section draws as wide as its tracks' spacing plus a stroke.
 const L = 200, k0 = kAtY(0), centre = Float32Array.from({ length: 9 }, (_, i) => (i % 3 === 0 ? (i / 3) * L * k0 / 2 : 0));
 // a piece's tracks as the sim lays them (`rail_polylines`): track t at offs[3t + i] m to the left of centre point i (the
 // centre line runs east, local y south)
@@ -277,19 +273,11 @@ for (const [shape, lpts, t] of tracks) {
   const dr = { lpts, lane: 0, src: null };
   assert(lpts !== centre, `${shape} ${t}: not drawn off its centre line, so not a case`);
   for (const reverse of [false, true]) {
-    const lp = linePoints(dr, reverse, null, 0, { centre, len: L });
-    assert(lp, `${shape} ${t}: a line with no band keeps its own track's offset, ${HALF_GAP_M * 2} m or more of extra width at zoom 16`);
-    let off = 0;
-    for (let q = 0; q < lp.pts.length / 3; q++) {
-      const drawnM = -lp.pts[q * 3 + 1] / kAtY(lp.pts[q * 3 + 1]), toMidM = (reverse ? -1 : 1) * lp.band[q * 3 + 2];
-      off = Math.max(off, Math.abs(drawnM + toMidM));
-      assert(lp.band[q * 3 + 1] === 0, `${shape} ${t}: narrower than a line`);
-    }
-    assert(off < 0.05, `${shape} ${t}${reverse ? " (b to a)" : ""}: folded ${off.toFixed(2)} m off its piece's centre line`);
+    assert(linePoints(dr, reverse, null, 0) === null, `${shape} ${t}: a lone unshifted stroke stays on its rail`);
     m++;
   }
 }
-console.log(`strokeWidth: ${m} line strokes on one track of a bundle, crossover or double fold onto the centre line; ok`);
+console.log(`strokeWidth: ${m} line strokes on one track of a bundle, crossover or double stay on their rails; ok`);
 
 // T-5878: a line run both ways over a plain double is sent as one row on the middle of its two rails (sim
 // `line_polylines_in`, track-rules E19), which I5 lets lie up to half the pitch from either rail. That is only sound if

@@ -30,9 +30,10 @@ import {
   NO_TRACKS,
   StrokeBuilder,
   offsetsOf,
+  drawnLenFrac,
+  railOffsetsM,
   type LanePoints,
 } from "./trackStrokes";
-export { centreOffsetWalker } from "./trackStrokes";
 import { sameBytes, sameNumbers } from "../same";
 import { fractionAlong } from "./stationSnap";
 
@@ -115,6 +116,36 @@ export function railLane(ec: EdgeEntry, t: number): LanePoints {
  * piece is drawn as one stroke. */
 export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LanePoints | null {
   return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
+}
+
+export type SlotRails = ReadonlyMap<number, Pick<EdgeEntry, "pts" | "rails">>;
+interface RailProfile { centre: Float32Array; at: Float64Array; off: Float64Array }
+const railProfiles = new WeakMap<Float32Array, RailProfile>();
+
+export function railProfile(centre: Float32Array, rail: Float32Array | undefined, from = 0, to = 1) {
+  if (!rail || rail === centre || rail.length < 6) return;
+  let p = railProfiles.get(rail);
+  if (p?.centre !== centre || p.at[0] !== from || p.at[p.off.length - 1] !== to) {
+    const at = drawnLenFrac(rail).subarray(0, -1);
+    for (let i = 0; i < at.length; i++) at[i] = from + (to - from) * at[i];
+    p = { centre, at, off: railOffsetsM(rail, centre, at) };
+    railProfiles.set(rail, p);
+  }
+  return p;
+}
+
+/** Metres left looking a to b, at a fraction of the piece's length. */
+export function railOffAt(p: RailProfile | undefined, f: number): number {
+  if (!p) return 0;
+  const { at, off } = p;
+  let lo = 0, hi = off.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (at[m] <= f) lo = m;
+    else hi = m;
+  }
+  const d = at[hi] - at[lo], u = d > 0 ? Math.max(0, Math.min(1, (f - at[lo]) / d)) : 0;
+  return off[lo] + (off[hi] - off[lo]) * u;
 }
 
 /** T-5473: per segment of `pts` (a polyline along centre line `given`, a to b), the segment of `given` it lies on, found

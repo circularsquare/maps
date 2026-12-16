@@ -967,6 +967,82 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   }
 }
 
+// Guro, piece 167. Each line runs out and back around an island.
+{
+  const n = net([[167, 1, 2, [[0, 0], [900, 0]]]]);
+  const offsets = [2, -12, -2, -16, -30, -44];
+  const lines = [-5, -9, -37].map((mean, id) => ({ id, ok: true, path: [fwd(167), rev(167)], tracks: [mean, mean] }));
+  const strokes = new Map(lines.map((l) => [l.id, strokesOf(l).map((x, i) => ({ ...x, tracks: [2 * l.id + i] }))]));
+  const state = newBandState(), slots = newSlotState();
+  const pass = (ys: number[], pack = true) => {
+    const rails = new Map([[167, { pts: n.pts.get(167)!, rails: ys.map((y) => Float32Array.of(0, -y, 0, 900, -y, 0)) }]]);
+    const { ribbon } = lineBands(lines, n.edges, n.pts, { state, rails, pack });
+    return ribbonSlots(strokes, ribbon, n.pts, n.ends, () => 900, slots, true).lines;
+  };
+  const out = pass(offsets);
+  for (const l of lines) for (const i of [0, 1]) {
+    const ks = knotsOf(out.get(l.id)!, i, 3);
+    assert(ks.length && ks.every((k) => Math.abs(offsets[l.id * 2 + i] + (i ? -k.m : k.m) - l.tracks[0]) < TOL && Math.abs(k.v) < TOL), "Guro rail mean");
+    checked++;
+  }
+  const moved = pass([...offsets.slice(0, 5), -48]);
+  assert(moved.get(2) !== out.get(2) && Math.abs(knotsOf(moved.get(2)!, 0, 3)[0].m + 9) < TOL, "platform move with unchanged centre line");
+  checked++;
+}
+
+// Guro's northeast approach carries the same two rails as piece 167 on separate pieces.
+{
+  const n = net([[379, 1, 2, [[0, 0], [900, 0]]], [383, 3, 4, [[0, 0], [900, 0]]]]);
+  const rails = new Map(n.edges.map(({ id }, i) => {
+    const y = [30, 44][i];
+    return [id, { pts: n.pts.get(id)!, rails: [Float32Array.of(0, y, 0, 900, y, 0)] }];
+  }));
+  const l = { id: 2, ok: true, path: [fwd(379)], back: [rev(383)] };
+  const state = newBandState();
+  const { ribbon } = lineBands([l], n.edges, n.pts, { state, rails, pack: true });
+  const rows = strokesOf(l).map((s) => ({ ...s, tracks: [0] }));
+  const out = ribbonSlots(new Map([[2, rows]]), ribbon, n.pts, n.ends, () => 900, newSlotState(), true).lines.get(2)!;
+  for (const i of [0, 1]) {
+    const ks = knotsOf(out, i);
+    assert(ks.length && ks.every((k) => Math.abs(k.m + 7) < TOL), "both directions share the -37 m middle across pieces");
+    checked++;
+  }
+  const fresh = new Map(rails);
+  const next = lineBands([l], n.edges, n.pts, { state, rails: fresh, pack: true }).ribbon;
+  assert(next.changed?.size === 0 && next.rails === fresh, "a kept order reads the current rail map");
+  checked++;
+}
+
+// The two separate tracks of one line join a pair stroke at its middle.
+{
+  const n = net([[1, 0, 1, [[0, 0], [400, 0]]], [2, 1, 2, [[400, 0], [900, 0]]]]);
+  const rails = new Map(n.edges.map(({ id }) => {
+    const pts = n.pts.get(id)!;
+    return [id, { pts, rails: [8, 4].map((m) => Float32Array.of(pts[0], -m, 0, pts[3], -m, 0)) }];
+  }));
+  const l = { id: 1, ok: true, path: [fwd(1), fwd(2)] };
+  const [a, b] = strokesOf(l);
+  const read = (rows: SlotStroke[], pack: boolean) => {
+    const { ribbon } = lineBands([l], n.edges, n.pts, { state: newBandState(), rails, pack });
+    return ribbonSlots(new Map([[1, rows]]), ribbon, n.pts, n.ends, (e) => n.len.get(e)!, newSlotState(), true).lines.get(1)!;
+  };
+  const first = { ...a, tracks: [0] };
+  const pair = read([first, { ...a, tracks: [1] }, { ...b, tracks: [0, 1] }], true);
+  for (const i of [0, 1, 2]) {
+    const ks = knotsOf(pair, i);
+    const shift = ks.length ? ks[i === 2 ? 0 : ks.length - 1].m : 0;
+    assert(Math.abs([8, 4, 6][i] + shift - 6) < TOL, "pair joint");
+    checked++;
+  }
+  assert(!read([first], true).prof[0], "lone stroke stays on its rail");
+  const fixed = knotsOf(read([{ ...first, drawn: rails.get(1)!.rails[0] }], false), 0);
+  assert(fixed.length && fixed.every((k) => Math.abs(k.m + 8) < TOL), "packing off keeps a lone stroke centred");
+  const cross = { ...first, w0: 0.25, w1: 0.75, rev: true, drawn: Float32Array.of(100, -8, 0, 200, -8, 0, 300, -4, 0) };
+  const folded = knotsOf(read([cross], false), 0);
+  assert(folded.length === 3 && folded.every((k, i) => Math.abs(k.m - [4, 8, 8][i]) < TOL), "fixed groups follow the crossover window in reverse");
+  checked += 3;
+}
+
 console.error = was;
 assert(!reference.size, `missing zoom-15 stroke ${reference.keys().next().value}`);
 assert(!errors.length, `the kept passes differ from whole ones: ${errors.join(" | ")}`);

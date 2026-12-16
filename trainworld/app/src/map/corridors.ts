@@ -13,6 +13,7 @@ import { fault } from "./selfTest";
 export const CORRIDOR_M = 20;
 /** an edge is sampled about this often, m */
 export const SAMPLE_M = 25;
+export const sampleCount = (metres: number) => Math.max(1, Math.round(metres / SAMPLE_M));
 /** two edges run the same way when their directions agree to within about 25 degrees */
 const COS_MIN = 0.9;
 /** a track once beside stays beside out to this many times CORRIDOR_M */
@@ -238,7 +239,7 @@ function prepOf(id: number, p: Float32Array, a: number, b: number): Prep | null 
     const dx = p[at(i) * 3] - x0, dy = p[at(i) * 3 + 1] - y0, d = Math.hypot(dx, dy) || 1;
     return [dx / d, dy / d];
   };
-  return { id, p, k, cum, n: Math.max(1, Math.round(len / SAMPLE_M)), box: [x0, y0, x1, y1], a, b, da: leave(true), db: leave(false) };
+  return { id, p, k, cum, n: sampleCount(len), box: [x0, y0, x1, y1], a, b, da: leave(true), db: leave(false) };
 }
 
 /** whether `f` carries on from `e` through a node they share (the next stretch of the same track,

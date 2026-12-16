@@ -2,8 +2,11 @@
 
 import type { BandEdge } from "./bandConstants";
 
-/** `tracks` (T-4034): per path entry, the offset (m, left looking a to b) of the track it runs on where its piece is
- * drawn track by track, else NaN; absent for none. `back` / `backTracks` (T-4814): the return run's path and track
+/** Singles and doubles contribute to corridor order, but do not decide where two lines part. */
+export const ordersByTrack = (count: number) => count > 2;
+
+/** `tracks`: per path entry, mean offset of the line's tracks in metres left looking a to b,
+ * NaN where unknown. `back` / `backTracks`: the return run's path and track
  * offsets where it uses edges `path` does not. */
 export interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number>; back?: number[]; backTracks?: ArrayLike<number> }
 /** T-4814: one run inside `lineBands`: `key` is `id` for run 0 and `BACK_KEY + id` for a return run with its own legs,

@@ -460,10 +460,10 @@ export function drawnLenFrac(pts: Float32Array): Float64Array {
 
 /** T-5473: per point of `rail`, one track of a piece, how far it lies off the piece's centre line `centre` (m, left
  * looking a to b), each point matched to the centre line by its share of the way along */
-export function railOffsetsM(rail: Float32Array, centre: Float32Array): Float64Array {
+export function railOffsetsM(rail: Float32Array, centre: Float32Array, rf = drawnLenFrac(rail)): Float64Array {
   const n = rail.length / 3, out = new Float64Array(n);
   if (rail === centre) return out;
-  const cl = drawnLenFrac(centre), rf = drawnLenFrac(rail), centreOff = centreOffsetWalker(centre), len = cl[cl.length - 1];
+  const cl = drawnLenFrac(centre), centreOff = centreOffsetWalker(centre), len = cl[cl.length - 1];
   for (let i = 0; i < n; i++) out[i] = centreOff(rf[i] * len, rail[i * 3], rail[i * 3 + 1]);
   return out;
 }
