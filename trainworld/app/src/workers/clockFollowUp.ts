@@ -54,6 +54,14 @@ export interface Waiting { shareRows: boolean; owes: () => boolean; worldSent: (
 interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean }
 export let followUp: FollowUp | null = null;
 export let followTimer = 0;
+function schedulePiece(f: FollowUp, next: (f: FollowUp) => void, delay = 0) {
+  followTimer = setTimeout(() => {
+    if (followUp !== f) return;
+    // Let queued edits go first unless the head edit needs this state before the queue can advance.
+    if (cs.editsQueued > 0 && !resumeQueue) return schedulePiece(f, next);
+    next(f);
+  }, delay) as unknown as number;
+}
 export function later(ask: StateAsk, after: () => void, fail: () => void, waiting: Waiting | null, waitMs: number, step?: () => boolean) {
   const prev = followUp;
   // T-3803: an edit was just applied, so nothing built before it may go out: a state begun is begun again
@@ -63,7 +71,7 @@ export function later(ask: StateAsk, after: () => void, fail: () => void, waitin
   else runFollowUp("edit");
   clearTimeout(followTimer);
   followUp = f;
-  followTimer = setTimeout(() => stepThenRun(f), Math.max(1, waitMs)) as unknown as number;
+  schedulePiece(f, stepThenRun, Math.max(1, waitMs));
 }
 /** two edits' follow-ups as one, the earlier's work first; the state the later one's, but built in full if either needs
  * it and with the trips if either sends them */
@@ -152,7 +160,7 @@ function followPanic(err: unknown) {
 export function stepThenRun(f: FollowUp) {
   if (followUp !== f) return;
   try {
-    if (lapped("board", () => f.step?.())) { followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number; return; }
+    if (lapped("board", () => f.step?.())) return schedulePiece(f, stepThenRun);
   } catch (err) {
     if (followPanic(err)) return;
     send({ kind: "error", message: String(err) });
@@ -178,7 +186,7 @@ function pump(f: FollowUp) {
   if (done) return stateWent();
   if (followUp) return;
   followUp = f;
-  followTimer = setTimeout(() => pump(f), 0) as unknown as number;
+  schedulePiece(f, pump);
 }
 /** T-3803: whether edit `m` goes ahead of follow-up `f`'s state, not after it: an edit of the main path that changes no
  * service (a train count's lead is sized to a train count's state, T-1071) when `f` builds the network and its rows can
@@ -213,7 +221,7 @@ function worldSent(f: FollowUp) {
 /** the follow-up's steps and state from the next task, not waiting out its wait */
 export function startNow(f: FollowUp) {
   clearTimeout(followTimer);
-  followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number;
+  schedulePiece(f, stepThenRun);
 }
 /** each with the game it came in, as a game opened or rebuilt since (queued ahead of them) clears what they set */
 type Kept = { m: ToClock; game: number };

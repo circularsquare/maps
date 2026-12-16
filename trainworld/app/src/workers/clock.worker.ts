@@ -45,7 +45,7 @@ import { mapPatch, namePatch, patchMiss } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
-import { AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
+import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
@@ -194,7 +194,9 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (msg.kind === "stationName") nameArrived(msg.ticket, msg.name, msg.game);
   enqueue(msg);
 };
-function enqueue(msg: ToClock, keptGame?: number) {
+// trackVersion also advances on refusal, when a stationary ghost still needs its verdict.
+let successfulEdits = 0;
+function enqueue(msg: ToClock, keptGame?: number, previewAtEdit?: number) {
   let clicks: StopClick[] | undefined;
   if (msg.kind === "edit") {
     if (msg.rows && msg.op.op === "toggleStop") {
@@ -203,11 +205,13 @@ function enqueue(msg: ToClock, keptGame?: number) {
     } else cs.waitingStop = undefined;
     cs.editsQueued++;
   }
-  cs.messages = cs.messages.then(() => {
+  cs.messages = cs.messages.then(async () => {
     if (msg.kind === "edit") cs.editsQueued--;
     if (clicks && clicks === cs.waitingStop) cs.waitingStop = undefined;
     if (clicks && clicks.length > 1) return processStops(clicks);
-    if (keptGame !== undefined && keptGame !== game) return failAnswer(msg, []);
+    if ((keptGame !== undefined && keptGame !== game) ||
+        (previewAtEdit !== undefined && previewAtEdit !== successfulEdits)) return failAnswer(msg, []);
+    if (msg.kind === "previewStation" && await editWaitsBehind()) return enqueue(msg, game, successfulEdits);
     return lappedAsync(msgLap(msg), () => processMessage(msg));
   }).then(pumpBlocks).catch(err => queueError(err, msgLap(msg)));
 }
@@ -622,7 +626,10 @@ function settingEdit(seq: number, op: EditOp) {
     markEdited();
     if (s.charge > 0) bookCharge(seq, s.charge, 0);
     if (s.tidied) forget();
-    if (s.drawn) sendState();
+    if (s.drawn) {
+      successfulEdits++;
+      sendState();
+    }
     if (!s.drawn || s.tidied) sendMoney();
     if (t.snapshot) scheduleSnapshot("edit " + op.op);
     if (t.journal === "kept") keep();
@@ -736,6 +743,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) return answer();
+  if (r === 0) successfulEdits++;
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)

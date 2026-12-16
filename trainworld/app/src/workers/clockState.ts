@@ -421,3 +421,16 @@ export const cs = {
   stopFolds: new Map<number, Fold>(),
   trackVersion: 0,
 };
+
+const editYield = new MessageChannel();
+
+/** The promise queue can drain before onmessage receives a click already posted by the page.
+ * Yield by message because a timer would queue behind the next follow-up piece's zero-delay timer. */
+export async function editWaitsBehind() {
+  if (!cs.editsQueued) await new Promise<void>((resolve) => {
+    // Only the head of cs.messages can be waiting here.
+    editYield.port1.onmessage = () => resolve();
+    editYield.port2.postMessage(0);
+  });
+  return cs.editsQueued > 0;
+}

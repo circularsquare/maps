@@ -7,7 +7,7 @@ import { busQuoteLL, complexOfNodes } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
-import { cs, packLngLat, send } from "./clockState";
+import { cs, editWaitsBehind, packLngLat, send } from "./clockState";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
 type SyncQuery = Exclude<QueryMsg["q"], { what: "lineProfile" }>;
@@ -95,10 +95,8 @@ const QUERY_HANDLERS: QueryHandlers = {
 
 export async function handleQuery(msg: QueryMsg) {
   const q = msg.q;
-  if (q.what === "loopTiers") {
-    // The promise queue can drain before onmessage gets the next click already posted by the page.
-    if (!cs.editsQueued) await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    if (cs.editsQueued) return send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
+  if (q.what === "loopTiers" && await editWaitsBehind()) {
+    return send({ kind: "answer", seq: msg.seq, skipped: true, data: new Float64Array(0) });
   }
   const a = cs.api!;
   if (q.what === "lineProfile") {
