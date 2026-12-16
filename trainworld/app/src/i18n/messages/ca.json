@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Una estació amb apartadors manté aquesta via doble.",
   "issues.splitPoint": "Massa a prop del final d’un tros de via, o en una rampa. Les estacions, els encreuaments i les bifurcacions necessiten 5 m de via a cada costat.",
   "issues.splitRamp": "No es pot bifurcar des d’una rampa. Fes servir un tram de via pla.",
-  "issues.stationCurve": "La via no es pot unir a totes dues vies on una estació les corba per separar-les.",
   "issues.stationCurveTight": "La via fa aquí una corba massa tancada per a una estació.",
   "issues.stationFamily": "No hi pot haver una estació on es troben la via de tramvia i la via de tren.",
   "issues.stationHere": "Aquí ja hi ha una estació.",

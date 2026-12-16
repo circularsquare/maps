@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "대피선이 있는 역에서는 이 선로가 복선으로 유지됩니다.",
   "issues.splitPoint": "선로 구간 끝에 너무 가깝거나 경사로 위예요. 역, 분기점, 지선은 양쪽에 선로가 5 m씩 있어야 해요.",
   "issues.splitRamp": "경사로에서는 분기할 수 없어요. 평평한 구간의 선로를 쓰세요.",
-  "issues.stationCurve": "역이 선로를 양옆으로 벌리는 구간에서는 양쪽 선로에 모두 연결할 수 없습니다.",
   "issues.stationCurveTight": "이곳은 선로가 너무 급하게 휘어서 역을 놓을 수 없어요.",
   "issues.stationFamily": "트램 선로와 열차 선로가 만나는 곳에는 역을 놓을 수 없어요.",
   "issues.stationHere": "여기에는 이미 역이 있어요.",

@@ -1375,7 +1375,6 @@
   "issues.singlePassing": "Stacja z mijankami utrzymuje ten tor podwójny.",
   "issues.splitPoint": "Za blisko końca odcinka toru albo na podjeździe. Stacje, rozjazdy i odgałęzienia potrzebują 5 m toru z każdej strony.",
   "issues.splitRamp": "Nie można zrobić odgałęzienia na podjeździe. Użyj płaskiego odcinka toru.",
-  "issues.stationCurve": "Tor nie może się łączyć z obydwoma torami tam, gdzie stacja rozchyla je na łuku.",
   "issues.stationCurveTight": "Łuk toru jest tu zbyt ciasny na stację.",
   "issues.stationFamily": "Stacja nie może stać w miejscu styku toru tramwajowego i kolejowego.",
   "issues.stationHere": "Tu jest już stacja.",

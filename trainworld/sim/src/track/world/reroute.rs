@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::ends::{EndFrame, LaidEnds};
+use crate::track::ends::LaidEnds;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -116,7 +116,7 @@ impl TrackWorld {
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
         if let Some(laid) = laid {
-            let ops = self.end_ops(&laid, EndFrame::Drawn);
+            let ops = self.end_ops(&laid);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -402,7 +402,7 @@ impl TrackWorld {
 impl TrackWorld {
     /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
     /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
-    pub(crate) fn end_ops(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<Op> {
+    pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
         let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
@@ -413,7 +413,7 @@ impl TrackWorld {
             by_edge.push((e, d));
             Some(by_edge.len() - 1)
         };
-        for (e, recs) in net.end_eases(laid, frame) {
+        for (e, recs) in net.end_eases(laid) {
             if let Some(k) = get(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }

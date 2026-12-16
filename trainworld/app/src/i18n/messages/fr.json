@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Une station avec voies d’évitement garde cette voie double.",
   "issues.splitPoint": "Trop près de l’extrémité d’un tronçon de voie, ou sur une rampe. Les gares, les bifurcations et les embranchements demandent 5 m de voie de chaque côté.",
   "issues.splitRamp": "Impossible de bifurquer depuis une rampe. Utilisez une portion de voie à plat.",
-  "issues.stationCurve": "Une voie ne peut pas se raccorder aux deux voies là où une station les écarte en courbe.",
   "issues.stationCurveTight": "La voie est trop courbée ici pour une station.",
   "issues.stationFamily": "Une station ne peut pas se trouver là où la voie de tramway rejoint la voie de train.",
   "issues.stationHere": "Il y a déjà une station ici.",

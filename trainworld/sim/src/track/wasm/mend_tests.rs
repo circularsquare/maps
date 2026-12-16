@@ -927,11 +927,40 @@ fn assert_pushes_kept(name: &str, saved: &Network, net: &Network, n: u32) {
     assert!(remaining.is_empty(), "{name} station {n} unexpected pushes {remaining:?}");
 }
 
+fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network) {
+    use crate::track::ends::MEET_M;
+    use crate::track::wasm::tests::offset_tests::snapshot_rails;
+    let rails: std::collections::HashMap<_, _> = snapshot_rails(after, 5.0).into_iter()
+        .map(|(e, k, pts)| ((e, k), pts)).collect();
+    for (e, k, pts) in snapshot_rails(before, 5.0) {
+        let i = e as usize;
+        let rail = rails.get(&(e, k)).unwrap_or_else(|| panic!("{name} {stage} missing piece {e} key {k}"));
+        if &pts == rail {
+            continue;
+        }
+        // A crossover repair can leave the host id on just the first part of the original rail.
+        let span = |net: &Network| (net.edge_a[i], net.edge_b[i], net.edge_len[i]);
+        let mut parts = vec![e];
+        if stage == "repaired" && span(before) != span(after) {
+            parts.extend(rails.keys().filter_map(|&(p, key)| (key == k && !before.edge_ok(p)).then_some(p)));
+        }
+        // Splitting shifts the sample grid, so a chord between samples can miss the unchanged curve by over 1 mm.
+        for p in pts {
+            let m = parts.iter().map(|&part| {
+                let (s, _) = after.project(part, p[0], p[1]);
+                let (x, y, _) = after.track_pos_at(part, k, s);
+                (x - p[0]).hypot(y - p[1])
+            }).fold(f64::INFINITY, f64::min) / after.k_at(p[1]);
+            assert!(m < MEET_M, "{name} {stage} piece {e} key {k} moved {m} m at {p:?}, span {:?} -> {:?}, eases {:?} -> {:?}",
+                span(before), span(after), before.edge_recs[i].eases(), after.edge_recs[i].eases());
+        }
+    }
+}
+
 #[test]
 #[ignore]
 fn t6518_held_saves_keep_station_pushes() {
-    use crate::track::save::{decode_at, ENDS_LEVEL, PUSHFREE_LEVEL};
-    use crate::track::wasm::{test_util::dist_to, tests::offset_tests::snapshot_rails};
+    use crate::track::save::{decode_at, ENDS_LEVEL, OLD_NODE_STATIONS, STORED_JOINS_LEVEL};
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/held-saves/saves");
     let mut helsinki = false;
     let mut checked = 0;
@@ -939,10 +968,7 @@ fn t6518_held_saves_keep_station_pushes() {
         let path = file.unwrap().path();
         let (level, raw) = save_net(path.to_str().unwrap()).unwrap();
         let name = &format!("{} level {level}", path.file_name().unwrap().to_str().unwrap());
-        if level < ENDS_LEVEL && !path.ends_with("trainsworld-helsinki-day-75.save") {
-            continue;
-        }
-        if level >= PUSHFREE_LEVEL {
+        if level <= OLD_NODE_STATIONS || level >= STORED_JOINS_LEVEL {
             continue;
         }
         let c = TrackApi::convert_save_frame(&raw, 2);
@@ -952,7 +978,7 @@ fn t6518_held_saves_keep_station_pushes() {
         let t = saved.take_touch();
         saved.derive(&t);
         let world = load_fill(bytes, level);
-        if level < ENDS_LEVEL {
+        if path.ends_with("trainsworld-helsinki-day-75.save") {
             // The extension must take the ramp even when the station piece comes first.
             for key in [0, 1] {
                 let station = saved.rail(441, key);
@@ -963,38 +989,23 @@ fn t6518_held_saves_keep_station_pushes() {
                 }
             }
             helsinki = true;
-            continue;
         }
-        saved.store_linked_ends();
         let api = load_real_bytes(name, level, bytes);
         let net = &api.w.net;
-        for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
-            assert_eq!(world.net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
-            assert_pushes_kept(name, &saved, net, n);
-        }
-        for e in (0..saved.edge_count()).filter(|&e| saved.edge_ok(e as u32)) {
-            assert!(net.edge_ok(e as u32), "{name} missing piece {e}");
-            assert_eq!(net.edge_recs[e].eases(), saved.edge_recs[e].eases(), "{name} piece {e}");
-        }
-        let before = snapshot_rails(&saved, 5.0);
-        // Later line repairs can split pieces.
-        for (stage, current) in [("stored", &world.net), ("repaired", net)] {
-            let after: std::collections::HashMap<_, _> = snapshot_rails(current, 5.0).into_iter().map(|(e, k, pts)| ((e, k), pts)).collect();
-            for &(e, k, ref pts) in &before {
-                let rail = after.get(&(e, k)).unwrap_or_else(|| panic!("{name} {stage} missing piece {e} key {k}"));
-                if pts == rail {
-                    continue;
-                }
-                let m = pts.iter().map(|&p| dist_to(p, rail) / current.k_at(p[1])).fold(0.0, f64::max);
-                eprintln!("{name} {stage} piece {e} key {k} moved {m} m, eases {:?} -> {:?}, endpoints {:?} -> {:?}",
-                    saved.edge_recs[e as usize].eases(), current.edge_recs[e as usize].eases(), (pts.first(), pts.last()), (rail.first(), rail.last()));
-                if stage == "stored" {
-                    assert!(m < 1e-3, "{name} piece {e} key {k} moved {m} m");
-                }
+        if level >= ENDS_LEVEL {
+            saved.store_linked_ends();
+            for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
+                assert_eq!(world.net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
+                assert_pushes_kept(name, &saved, net, n);
             }
+            for e in (0..saved.edge_count()).filter(|&e| saved.edge_ok(e as u32)) {
+                assert!(net.edge_ok(e as u32), "{name} missing piece {e}");
+                assert_eq!(net.edge_recs[e].eases(), saved.edge_recs[e].eases(), "{name} piece {e}");
+            }
+            assert_load_rails(name, "stored", &saved, &world.net);
+            checked += 1;
         }
-        eprintln!("Checked {name}");
-        checked += 1;
+        assert_load_rails(name, "repaired", &world.net, net);
     }
     assert!(helsinki, "missing Helsinki day 75 before stored ends");
     assert!(checked > 0, "no held saves with old stored ramps");

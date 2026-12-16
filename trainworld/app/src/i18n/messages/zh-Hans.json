@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "设有越行线的车站会保持这段轨道为双线。",
   "issues.splitPoint": "离一段轨道的尽头太近，或者在坡道上。车站、分岔和支线的两侧各需要 5 m 轨道。",
   "issues.splitRamp": "不能从坡道上分岔。请用一段平坦的轨道。",
-  "issues.stationCurve": "车站使轨道向外弯开的位置不能同时连接两条轨道。",
   "issues.stationCurveTight": "这里的轨道弯得太急，建不了车站。",
   "issues.stationFamily": "有轨电车轨道和铁路轨道相接的地方不能设车站。",
   "issues.stationHere": "这里已经有一座车站了。",

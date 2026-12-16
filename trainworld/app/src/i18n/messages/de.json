@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Eine Station mit Überholgleisen hält dieses Gleis zweigleisig.",
   "issues.splitPoint": "Zu nah am Ende eines Gleisstücks oder auf einer Rampe. Stationen, Kreuzungen und Abzweige brauchen auf jeder Seite 5 m Gleis.",
   "issues.splitRamp": "Von einer Rampe kann nicht abgezweigt werden. Nimm ein ebenes Gleisstück.",
-  "issues.stationCurve": "Ein Gleis kann nicht an beide Gleise anschließen, wo eine Station sie auseinanderführt.",
   "issues.stationCurveTight": "Das Gleis ist hier zu eng gebogen für eine Station.",
   "issues.stationFamily": "Wo Straßenbahngleis und Eisenbahngleis zusammentreffen, kann keine Station stehen.",
   "issues.stationHere": "Hier ist schon eine Station.",

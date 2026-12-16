@@ -637,7 +637,7 @@ fn t5147_t5171_unified_preview_matches_built_track() {
 
 #[test]
 fn t6233_single_between_tracks_runs_straight() {
-    use crate::track::ends::{EndFrame, LaidEnds};
+    use crate::track::ends::LaidEnds;
     use crate::track::lateral::{ramp_lens, Shape, TrackEase};
 
     for target in [6.0, 2.0] {
@@ -677,7 +677,7 @@ fn t6233_single_between_tracks_runs_straight() {
             a.w.net.set_edge(e, Some(data)).unwrap();
             a.w.reload();
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
-            let changes = a.w.net.end_eases(&laid, EndFrame::Laid);
+            let changes = a.w.net.end_eases(&laid);
             assert_eq!(changes.len(), 1);
             let (piece, records) = changes.into_iter().next().unwrap();
             assert_eq!(piece, e);
@@ -2350,7 +2350,7 @@ fn t5474_set_records_are_stored_as_given() {
 fn t5578_cut_and_laid_parts_meet_at_every_end() {
     let all = |a: &TrackApi| (0..a.w.net.edge_count() as u32).collect::<Vec<u32>>();
     let meets = |a: &TrackApi, label: &str| {
-        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all(a)), crate::track::ends::EndFrame::Laid);
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all(a)));
         assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
     };
     let station = |a: &TrackApi| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0);
@@ -2415,7 +2415,7 @@ fn t5578_cut_and_laid_parts_meet_at_every_end() {
 fn t5596_lengthened_loop_meets_at_its_new_ends_and_runs_on_unbroken() {
     let meets = |a: &TrackApi, label: &str| {
         let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
-        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid);
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
         assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
     };
     for platform in [80, 120, 200] {
@@ -2448,7 +2448,7 @@ fn t5724_laid_ends_meet_after_passing_tracks_and_a_lengthened_loop() {
     use crate::track::wasm::test_util::scenes::{double_line, single_loop};
     let meets = |a: &TrackApi, label: &str| {
         let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
-        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid);
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
         assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
     };
     let mut d = double_line();
@@ -2492,7 +2492,7 @@ fn t5578_loop(curve: Option<f64>, lengthen: bool) {
     use crate::track::wasm::test_util::scenes::{single_off_double, station_named};
     let meets = |a: &TrackApi, label: &str| {
         let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
-        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid);
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
         assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
     };
     let (mut looped, mut lengthened, mut refused) = (0, 0, vec![]);

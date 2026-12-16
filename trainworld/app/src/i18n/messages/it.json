@@ -1373,7 +1373,6 @@
   "issues.singlePassing": "Una stazione con binari di precedenza mantiene questo binario doppio.",
   "issues.splitPoint": "Troppo vicino alla fine di un tratto di binario o su una rampa. Stazioni, bivi e diramazioni richiedono 5 m di binario per lato.",
   "issues.splitRamp": "Impossibile diramare da una rampa. Usa un tratto di binario piano.",
-  "issues.stationCurve": "Il binario non può collegarsi a entrambi i binari dove una stazione li curva per separarli.",
   "issues.stationCurveTight": "Qui il binario curva troppo strettamente per una stazione.",
   "issues.stationFamily": "Una stazione non può trovarsi dove si incontrano binari tram e binari ferroviari.",
   "issues.stationHere": "C'è già una stazione qui.",

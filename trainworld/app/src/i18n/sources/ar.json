@@ -1440,7 +1440,6 @@
   "issues.singlePassing": "A station with passing tracks keeps this track double.",
   "issues.splitPoint": "Too close to the end of a piece of track, or on a ramp. Stations, junctions and branches need 5 m of track on each side.",
   "issues.splitRamp": "Can't branch off a ramp. Use a flat stretch of track.",
-  "issues.stationCurve": "Track can't join both tracks where a station is curving them apart.",
   "issues.stationCurveTight": "The track curves too tightly here for a station.",
   "issues.stationFamily": "A station can't be where tram track and train track meet.",
   "issues.stationHere": "There is already a station here.",

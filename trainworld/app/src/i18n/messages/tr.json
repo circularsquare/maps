@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Sollama hattı olan bir istasyon bu rayı çift hat olarak tutar.",
   "issues.splitPoint": "Bir ray parçasının ucuna çok yakın ya da rampada. İstasyonların, kavşakların ve ayrımların her iki yanında 5 m ray olmalı.",
   "issues.splitRamp": "Rampadan ray ayrılamaz. Rayın düz bir kısmını kullan.",
-  "issues.stationCurve": "Bir istasyonun rayları ayırdığı kavisli bölümde ray her iki raya birden bağlanamaz.",
   "issues.stationCurveTight": "Ray burada bir istasyon için fazla keskin kıvrılıyor.",
   "issues.stationFamily": "Tramvay rayıyla tren rayının birleştiği yerde istasyon olamaz.",
   "issues.stationHere": "Burada zaten bir istasyon var.",

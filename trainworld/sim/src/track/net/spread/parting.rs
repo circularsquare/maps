@@ -172,36 +172,6 @@ impl Network {
         count < self.edge_recs[piece as usize].recs().len() || self.parts_at(piece, end)
     }
 
-    /// The push a track holds at `s` looking out of `end` (0 toward a, 1 toward b) where the curve back has not begun.
-    pub(super) fn held_push<'a>(&self, spreads: &'a Spreads, piece: u32, end: usize, key: u8, s: f64) -> Option<(u32, &'a Push)> {
-        spreads.on(piece).iter().map(|&i| &spreads.pushes[i])
-            .find(|(_, p)| p.key == key && is_held(p, end, s))
-            .map(|(owner, p)| (*owner, p))
-    }
-
-    /// A loose continuation can carry one station's common shift, measured looking out of the joint.
-    /// Held iff every new track leaves a track holding the same push from one station, and either
-    /// the new tracks part from that bundle or the push already ran in over the piece's far end.
-    pub(crate) fn even_hold(&self, tracks: impl ExactSizeIterator<Item = (u32, usize, usize)> + Clone, split: Option<f64>, one_to_one: bool) -> Option<f64> {
-        let spreads = self.spread_all();
-        let count = tracks.len();
-        // In lateral order each fan repeats its source in adjacent slots.
-        let one_to_one = one_to_one && !tracks.clone().zip(tracks.clone().skip(1)).any(|(a, b)| a == b);
-        let mut station = None;
-        even_push(tracks.map(|(e, end, slot)| {
-            let len = self.edge_len[e as usize];
-            let s = split.unwrap_or(if end == 0 { 0.0 } else { len });
-            let key = self.edge_recs[e as usize].recs()[slot].key;
-            let (owner, push) = self.held_push(&spreads, e, end, key, s)?;
-            let ran_in = if end == 1 { push.s[0] < 0.0 } else { push.s[1] > len };
-            let parts = !one_to_one || split.is_some() || self.leaves_bundle(e, end, count);
-            if !parts && !ran_in { return None; }
-            if *station.get_or_insert(owner) != owner { return None; }
-            let d = if end == 0 { -push.d } else { push.d };
-            Some((d, d))
-        }))
-    }
-
     pub(super) fn on_leg(&self, push: Push, g: &Leg, side: usize, end: f64) -> Push {
         let same = g.fwd == (side == 1);
         let at = |x: f64| if same { g.chain(0.0) + (x - end) } else { g.chain(0.0) - (x - end) };

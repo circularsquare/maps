@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Una estación con apartaderos mantiene esta vía doble.",
   "issues.splitPoint": "Demasiado cerca del final de un tramo de vía, o en una rampa. Las estaciones, las bifurcaciones y los ramales necesitan 5 m de vía a cada lado.",
   "issues.splitRamp": "No se puede bifurcar desde una rampa. Usa un tramo de vía plano.",
-  "issues.stationCurve": "La vía no puede unirse a ambas vías donde una estación las separa en curva.",
   "issues.stationCurveTight": "La vía tiene aquí una curva demasiado cerrada para una estación.",
   "issues.stationFamily": "No puede haber una estación donde se unen la vía de tranvía y la vía de tren.",
   "issues.stationHere": "Ya hay una estación aquí.",

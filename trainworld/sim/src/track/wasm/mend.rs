@@ -250,7 +250,7 @@ impl TrackApi {
                 }
             }
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
-            let ends = self.w.end_ops(&laid_ends, crate::track::ends::EndFrame::Drawn);
+            let ends = self.w.end_ops(&laid_ends);
             if !ends.is_empty() {
                 let _ = self.w.sketch(Op::Batch(ends), false);
             }

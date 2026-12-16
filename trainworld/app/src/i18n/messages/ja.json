@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "待避線のある駅では、この線路は複線のままになります。",
   "issues.splitPoint": "線路の区間の端に近すぎるか、スロープ上です。駅、分岐、枝線には、両側に5 mずつ線路が必要です。",
   "issues.splitRamp": "スロープからは分岐できません。平らな区間の線路を使ってください。",
-  "issues.stationCurve": "駅によって線路が広がっている場所では、両方の線路につなげられません。",
   "issues.stationCurveTight": "ここは線路のカーブがきつすぎて、駅を置けません。",
   "issues.stationFamily": "トラムの線路と鉄道の線路がつながる場所には、駅を置けません。",
   "issues.stationHere": "ここにはすでに駅があります。",

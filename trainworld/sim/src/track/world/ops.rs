@@ -373,7 +373,7 @@ impl TrackWorld {
             }
         }
         let laid = self.net.stale_ends(meetings);
-        let ends = self.end_ops(&laid, crate::track::ends::EndFrame::Drawn);
+        let ends = self.end_ops(&laid);
         if !ends.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ends), true, note) {
                 merge_derived(t, der, t2, der2);

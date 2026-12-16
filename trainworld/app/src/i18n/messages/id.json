@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Stasiun dengan jalur penyusulan mempertahankan rel ini tetap ganda.",
   "issues.splitPoint": "Terlalu dekat dengan ujung potongan rel, atau di tanjakan. Stasiun, persimpangan, dan cabang butuh rel 5 m di tiap sisi.",
   "issues.splitRamp": "Tidak bisa bercabang dari tanjakan. Pakai bagian rel yang datar.",
-  "issues.stationCurve": "Rel tidak dapat tersambung ke kedua rel di tempat stasiun melengkungkannya menjauh.",
   "issues.stationCurveTight": "Rel di sini menikung terlalu tajam untuk stasiun.",
   "issues.stationFamily": "Stasiun tidak bisa berada di titik pertemuan rel trem dan rel kereta.",
   "issues.stationHere": "Sudah ada stasiun di sini.",

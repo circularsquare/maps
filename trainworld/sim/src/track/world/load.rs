@@ -213,7 +213,7 @@ impl TrackWorld {
 
     /// Saves below `ENDS_LEVEL` have no stored ends. Preserve the rails they drew at each joint.
     fn store_missing_ends(&mut self) {
-        use crate::track::ends::{EndFrame, LaidEnds};
+        use crate::track::ends::LaidEnds;
 
         let all: Vec<u32> = (0..self.net.edge_count() as u32).collect();
         // Ease unpushed ends first so a joint between a pushed station piece and an unpushed extension puts the
@@ -236,7 +236,7 @@ impl TrackWorld {
             })
             .collect();
         for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
-            for (e, recs) in self.net.end_eases(&laid, EndFrame::Drawn) {
+            for (e, recs) in self.net.end_eases(&laid) {
                 self.net.edge_recs[e as usize].set_eases(recs);
                 self.net.touch.edges.push(e);
             }

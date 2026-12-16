@@ -24,15 +24,6 @@ pub(crate) const MEET_M: f64 = 1e-3;
 /// I5's join tolerance, m: a drawn gap this small is joined (polylines_tests.rs `JOIN_M`).
 pub(crate) const LEAD_M: f64 = 0.5;
 
-/// Which rail frame `end_eases` reads on both sides of a node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EndFrame {
-    /// Station-free offsets for tests of stored geometry.
-    Laid,
-    /// Edits, sketches and mends meet the same drawn rail.
-    Drawn,
-}
-
 /// End moves owed per (piece, track key), m at its a and b, before they are stored.
 type Owed = HashMap<(u32, u8), [f64; 2]>;
 
@@ -139,14 +130,11 @@ impl Network {
         laid
     }
 
-    /// Track `t`'s offset at its piece's end `w` in `frame`, plus `owed`.
-    fn end_off(&self, n: u32, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
+    /// Track `t`'s offset at its piece's end `w` plus `owed`.
+    fn end_off(&self, n: u32, t: TrackId, w: usize, owed: &Owed) -> f64 {
         let tr = self.track(t);
         let s = self.port_s(n, tr.piece << 1 | w as u32);
-        let base = match frame {
-            EndFrame::Laid => self.track_laid_at(tr.piece, tr.key, s),
-            EndFrame::Drawn => self.track_rail(t).stored_at(s),
-        };
+        let base = self.track_rail(t).stored_at(s);
         if self.end_node(tr.piece, w as u32) == n { base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w]) } else { base }
     }
 
@@ -214,12 +202,12 @@ impl Network {
         self.track(t).way == WAY_AB | WAY_BA && self.side_join_applies(c)
     }
 
-    /// Where track end `x` of node `n` should meet across it (in `frame`, node heading), None where it stays.
-    fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed, frame: EndFrame) -> Option<f64> {
+    /// Where track end `x` of node `n` should meet across it (node heading), None where it stays.
+    fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
         let (j, t) = (self.end_at(n, &nt.ends[x]).port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
-        let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed, frame);
+        let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed);
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
         let cands = self.reached(n, x, Some(pairs));
         let mine = at(j, t);
@@ -251,7 +239,7 @@ impl Network {
             // (a two-way side-joined single holds a wider piece's other tracks apart when one is already on it;
             // otherwise it closes onto the single, as a passing loop beside the single it was laid off)
             let none = Owed::new();
-            let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(n, o, (c & 1) as usize, &none, frame);
+            let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(n, o, (c & 1) as usize, &none);
             let kept = count(j) >= 2 && count(q) == 1 && self.holds_double_apart(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
             (!kept).then_some(onto)
         } else if count(q) == count(j) {
@@ -293,10 +281,10 @@ impl Network {
     }
 
     /// Of the pieces `laid` names, those whose stored records change, each with its whole new list: every laid end
-    /// eased onto the track it meets (`end_target`, in `frame`), each track's two ends in one record laid by
+    /// eased onto the track it meets (`end_target`), each track's two ends in one record laid by
     /// `ramp_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
     /// replaced, not stacked.
-    pub fn end_eases(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<(u32, Vec<TrackEase>)> {
+    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, Vec<TrackEase>)> {
         let live = |e: u32| self.edge_ok(e);
         let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
         let track_ends: HashSet<(u32, u8)> = laid.tracks.iter().copied().filter(|&(c, _)| live(c >> 1)).collect();
@@ -339,8 +327,8 @@ impl Network {
             }
             for (x, j) in order {
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
-                let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
-                let by = self.port_sign(n, j) * v - self.end_off(n, t, w, &owed, frame);
+                let Some(v) = self.end_target(n, x, &pairs, &ends, &owed) else { continue };
+                let by = self.port_sign(n, j) * v - self.end_off(n, t, w, &owed);
                 let id = (p.end[j] >> 1, self.track(t).key);
                 owed.entry(id).or_insert([0.0; 2])[w] += by;
             }

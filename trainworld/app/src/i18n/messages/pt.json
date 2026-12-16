@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "Uma estação com desvios de ultrapassagem mantém esta via dupla.",
   "issues.splitPoint": "Perto demais do fim de um trecho de via, ou numa rampa. Estações, bifurcações e ramais precisam de 5 m de via de cada lado.",
   "issues.splitRamp": "Não dá para ramificar a partir de uma rampa. Use um trecho plano de via.",
-  "issues.stationCurve": "A via não pode se unir a ambas as vias onde uma estação as curva para os lados.",
   "issues.stationCurveTight": "A via faz uma curva fechada demais aqui para uma estação.",
   "issues.stationFamily": "Não pode haver uma estação onde a via de bonde encontra a via de trem.",
   "issues.stationHere": "Já existe uma estação aqui.",

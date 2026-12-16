@@ -1288,7 +1288,6 @@
   "issues.singlePassing": "設有待避線的車站會維持這段軌道為雙線。",
   "issues.splitPoint": "太靠近一段軌道的盡頭，或在坡道上。車站、分岔和支線的兩側各需要 5 m 軌道。",
   "issues.splitRamp": "無法從坡道上分岔。請使用一段平坦的軌道。",
-  "issues.stationCurve": "車站使軌道向外彎開處無法同時連接兩條軌道。",
   "issues.stationCurveTight": "這裡的軌道彎得太急，蓋不了車站。",
   "issues.stationFamily": "路面電車軌道和鐵路軌道相接的地方不能設車站。",
   "issues.stationHere": "這裡已經有車站了。",
