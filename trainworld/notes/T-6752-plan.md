@@ -1,5 +1,7 @@
 # T-6752 plan: Add a track runs through platforms across count and kind changes
 
+**Call made mid-build, 12-16 17:33 (orchestrator, to t6752):** Orchestrator: review findings in artifacts/trainworld/review/T-6752-code-review.md; fix all three, then run your full tests and report. Mid-build call on finding 2 (PLAN CHANGE): a joint is under the platform out to the same extent platform_walk and check_anchor use (platform_clear), so read that one definition instead of plat / 2 in station_stretch; keep the full ease on the next piece as the review says. Finding 1: carry each new track's way in the node's axis frame through joint_layout and refuse opposite ways in keeps_neighbours, as the plan says. Finding 3: in conns.rs store_joins, run the side_fresh step over all port pairs before the second step (a general ordering fix; conns.rs is outside your launch list, name it in your report), and add one test with the review's three-port shape. Then agent_cargo.py test --full (joins move), the source gates, and report. A failing test: CLAUDE.md 'A failing test'. A rebase conflict: agent-tree.mjs continue t6752, never git add.
+
 Written 12-16 against master 2322f431a, from the code only (nothing built or run). Paths are under
 `trainworld/sim/src/track/` unless they start with `docs/`, `wiki/` or `app/`. Design round asked for at T-6729.
 
