@@ -15632,7 +15632,7 @@
    "order": 159,
    "id": "hef",
    "name": "Hefei",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -15676,33 +15676,42 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Hefei Xinqiao airport (HFE) lies in Feixi County, a county of Hefei prefecture whose own zone (fii, one unit) had it; fii folds into Hefei."
-    }
+    },
+    "rebuilt_for": "T-6709"
    },
    "solve_region": "anhui",
    "gate_relax": {
     "pop_vs_fua": "T-897: a Chinese metro is whole counties and districts round a small GHSL urban area (FUA), so it holds well over the FUA's people; pop_vs_plan still guards it"
    },
    "run": {
-    "run_batch": "20261024-191220-30572",
+    "run_batch": "20261216-022103",
+    "built": "2026-12-16T02:35:41",
+    "shipped": "2026-10-25T02:20:35",
+    "claim": "20261216-022103",
     "steps": {
-     "build": 13.5,
-     "stations": 0.9,
-     "places": 1.6,
-     "coarse": 0.5,
-     "routes": 28.3,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 71.1,
+     "stations": 7.4,
+     "places": 3.6,
+     "routes": 52.3,
+     "merge": 1.9,
+     "everyday": 2.0
     },
-    "built": "2026-10-24T19:36:31",
-    "gated": "2026-10-25T01:33:09",
-    "parked": "2026-10-24T21:46:41",
+    "built_sha": {
+     "json_sha256": "b3d7d7d57dc5d21fc01b41948ad1d0cc1f9ff8d4bbb1d3c2373c8f97f7ef7b94",
+     "bin_sha256": "14c31b6146b9488b70c49c5cc08ee4b2dda854ac988bedd9d82f5930bfa7dace"
+    },
+    "built_on": "e5287b41480af6e5",
+    "gated": "2026-12-16T02:38:57",
     "gate": {
      "warn": [
-      "osm_land_share 0.9251"
+      "pop_vs_fua_other 1.4924002916307115",
+      "osm_land_share 0.8501"
      ]
     },
-    "shipped": "2026-10-25T02:20:35"
+    "gate_sha": {
+     "json_sha256": "b3d7d7d57dc5d21fc01b41948ad1d0cc1f9ff8d4bbb1d3c2373c8f97f7ef7b94",
+     "bin_sha256": "14c31b6146b9488b70c49c5cc08ee4b2dda854ac988bedd9d82f5930bfa7dace"
+    }
    }
   },
   {
@@ -44702,12 +44711,44 @@
   {
    "id": "sha",
    "name": "Shanghai",
-   "status": "shipped",
+   "status": "gated",
    "iso2": "CN",
    "order": 6630,
    "extracts": [
     "asia/china/shanghai"
-   ]
+   ],
+   "run": {
+    "claim": "20261216-022103",
+    "rebuilt_from": "shipped",
+    "run_batch": "20261216-022103",
+    "steps": {
+     "build": 48.1,
+     "stations": 5.0,
+     "places": 3.3,
+     "routes": 101.2,
+     "merge": 1.5,
+     "everyday": 1.1
+    },
+    "built": "2026-12-16T02:50:17",
+    "built_sha": {
+     "json_sha256": "1586a0cf45ce5a8992379f71e50d925462c674801b8e913a7af9087f812f6c46",
+     "bin_sha256": "da70179deca0fc9f7954593ff4e7e5c904a6f7c620aeefbf55ab87078cda2d85"
+    },
+    "built_on": "4234e22634ff80d9",
+    "gated": "2026-12-16T02:52:08",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "1586a0cf45ce5a8992379f71e50d925462c674801b8e913a7af9087f812f6c46",
+     "bin_sha256": "da70179deca0fc9f7954593ff4e7e5c904a6f7c620aeefbf55ab87078cda2d85"
+    }
+   },
+   "source": {
+    "rebuilt_for": "T-6709"
+   }
   },
   {
    "id": "shg",
@@ -63028,7 +63069,7 @@
    "id": "wuq",
    "name": "Wuqing",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -63065,30 +63106,38 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Jinghai County lies apart from Wuqing; goes to Tianjin (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-6709"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261025-124020",
+    "run_batch": "20261216-022103",
+    "built": "2026-12-16T02:38:40",
+    "shipped": "2026-10-25T22:25:36",
+    "claim": "20261216-022103",
     "steps": {
-     "build": 16.0,
-     "stations": 0.7,
-     "places": 1.1,
-     "coarse": 0.5,
-     "routes": 38.5,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 0.8
+     "build": 21.9,
+     "stations": 7.4,
+     "places": 2.9,
+     "routes": 25.7,
+     "merge": 1.6,
+     "everyday": 1.8
     },
-    "built": "2026-10-25T12:43:07",
+    "built_sha": {
+     "json_sha256": "583311e012c5f7e5991e40a98a91290afb0828d4f22b578b9fa9ce6deb7ab136",
+     "bin_sha256": "f771beccf09ec396fab50e3afb2e7555ee2ccf4f948084fff7350591c53ec85a"
+    },
+    "built_on": "45a0b9567bd7e009",
+    "gated": "2026-12-16T02:42:33",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0",
-      "osm_land_share 0.908"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-25T15:25:49",
-    "shipped": "2026-10-25T22:25:36"
+    "gate_sha": {
+     "json_sha256": "583311e012c5f7e5991e40a98a91290afb0828d4f22b578b9fa9ce6deb7ab136",
+     "bin_sha256": "f771beccf09ec396fab50e3afb2e7555ee2ccf4f948084fff7350591c53ec85a"
+    }
    }
   },
   {
@@ -75837,7 +75886,7 @@
    "id": "yrk",
    "name": "Yarkant",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -75876,33 +75925,42 @@
      "Maralbexi County",
      "Makit County",
      "Tumxuk City"
-    ]
+    ],
+    "rebuilt_for": "T-6709"
    },
    "solve_region": "xinjiang",
    "run": {
-    "run_batch": "20261025-124020",
+    "run_batch": "20261216-022103",
+    "built": "2026-12-16T02:44:27",
+    "shipped": "2026-10-25T22:26:16",
+    "claim": "20261216-022103",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.4,
-     "stations": 1.0,
-     "places": 1.4,
-     "coarse": 1.6,
-     "routes": 35.3,
-     "merge": 1.4,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 34.0,
+     "stations": 5.4,
+     "places": 2.0,
+     "routes": 30.3,
+     "merge": 1.8,
+     "everyday": 1.6
     },
-    "built": "2026-10-25T15:07:46",
+    "built_sha": {
+     "json_sha256": "7aee27431e586e351644e4fa80572604854853f6acb8d657e0291fe3c06ba175",
+     "bin_sha256": "2b3d0c29e829e9f435d14ad7b3296ad6212553d9eb01198fc674f75eb60de3bc"
+    },
+    "built_on": "945c5781baaa77bd",
+    "gated": "2026-12-16T02:48:12",
     "gate": {
      "warn": [
-      "area_km2 40151.50113265408",
-      "top_school_cell_pupils 6003.23046875",
-      "road_snap_median_m 491.6",
-      "osm_land_share 0.824",
+      "area_km2 40326.80808868422",
+      "top_school_cell_pupils 6006.32666015625",
+      "road_snap_median_m 492.3",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-25T15:26:21",
-    "shipped": "2026-10-25T22:26:16"
+    "gate_sha": {
+     "json_sha256": "7aee27431e586e351644e4fa80572604854853f6acb8d657e0291fe3c06ba175",
+     "bin_sha256": "2b3d0c29e829e9f435d14ad7b3296ad6212553d9eb01198fc674f75eb60de3bc"
+    }
    }
   },
   {
@@ -83785,7 +83843,7 @@
    "id": "ksg",
    "name": "Kashgar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -83828,29 +83886,38 @@
     "origin_was": [
      74.3672,
      39.5363
-    ]
+    ],
+    "rebuilt_for": "T-6709"
    },
    "solve_region": "xinjiang",
    "run": {
-    "run_batch": "20261029-090125",
-    "built": "2026-10-29T10:56:11",
-    "gated": "2026-10-29T12:02:57",
+    "run_batch": "20261216-022103",
+    "built": "2026-12-16T02:44:15",
     "shipped": "2026-10-29T14:11:53",
+    "claim": "20261216-022103",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 20.0,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 14.0,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 31.0,
+     "stations": 3.4,
+     "places": 3.0,
+     "routes": 20.6,
+     "merge": 1.6,
+     "everyday": 1.5
     },
-    "reason": "register failed: release\\\\market_pack.exe', '--root', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld', '--out', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.json', '--only', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.only.json']' returned non-zero exit status 101.",
-    "parked": "2026-10-29T11:03:22",
+    "built_sha": {
+     "json_sha256": "cd3e4cc16a4fdcd8af951e2838e5d3e62636402b793e637f0b48cd45edcca5f2",
+     "bin_sha256": "7d8b6b21a1aa9d985724d65f78c5157b31ebccf09ded7e5ead63a4fa188498d0"
+    },
+    "built_on": "9d89296f257d6c8a",
+    "gated": "2026-12-16T02:48:12",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6005.89208984375"
+      "top_school_cell_pupils 6005.0732421875"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "cd3e4cc16a4fdcd8af951e2838e5d3e62636402b793e637f0b48cd45edcca5f2",
+     "bin_sha256": "7d8b6b21a1aa9d985724d65f78c5157b31ebccf09ded7e5ead63a4fa188498d0"
     }
    }
   },
