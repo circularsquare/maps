@@ -1533,7 +1533,7 @@ fn t6111_her_day105_crossover_nodes() {
             total_dropped += gone.len();
             for pr in &gone {
                 assert!(
-                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    before_off[n as usize].contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
                     "T6111 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
                     before_off[n as usize]
                 );
@@ -1784,7 +1784,7 @@ fn t6146_her_day107_branch_singles() {
             dropped_nodes.push((n, gone.clone()));
             for pr in &gone {
                 assert!(
-                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    before_off[n as usize].contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
                     "T6146 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
                     before_off[n as usize]
                 );
@@ -1972,7 +1972,7 @@ fn t6150_her_day107_tapers() {
             eprintln!("T6150 node {n}: dropped {} pairs {gone:?} (kept {})", gone.len(), now.len());
             for pr in &gone {
                 assert!(
-                    before_off[n as usize].contains(pr) || before_net.non_meeting_multi_joins(n).contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
+                    before_off[n as usize].contains(pr) || is_non_meeting_2plus(&before_net, n, *pr),
                     "T6150 node {n}: dropped pair {pr:?} not in off_track_pairs {:?} or non-meeting 2+ join",
                     before_off[n as usize]
                 );
@@ -2360,11 +2360,11 @@ fn t6551_her_berlin_save_node1() {
     assert!(a.load(&bytes), "{path} loads");
     let net = &a.w.net;
 
-    // Every joint of 2+ pieces has all end ids stored and no non-meeting multi-joins
+    // Every joint of 2+ pieces has all end ids stored and no off-track pairs
     for n in 0..net.node_count() as u32 {
         if net.node_ok(n) && net.node_ports[n as usize].n >= 2 {
             assert!(net.node_ends(n).iter().all(|x| x.at.id != 0), "node {n} has unstored end id");
-            assert!(net.non_meeting_multi_joins(n).is_empty(), "node {n} has non-meeting multi-joins: {:?}", net.non_meeting_multi_joins(n));
+            assert!(net.off_track_pairs(n).is_empty(), "node {n} has off-track pairs: {:?}", net.off_track_pairs(n));
         }
     }
     // Node 1: no diagonal leads, no unusable badge

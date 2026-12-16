@@ -453,7 +453,7 @@ fn random_op(w: &mut TrackWorld, rng: &mut Rng) -> Option<Op> {
             let mut d = n.edge_data(e)?;
             // (as Add track and Remove track do it, each kept track where it lies)
             let rh = n.right_hand;
-            d.tracks = if d.tracks.n() == 1 { d.tracks.widened(0, 1, rh) } else { d.tracks.without(&[d.tracks.recs()[1].key], rh) };
+            d.tracks = if d.tracks.n() == 1 { d.tracks.widened(0, 1, n, e) } else { d.tracks.without(&[d.tracks.recs()[1].key], rh) };
             // T-6583: Narrowing materializes a retained offset.
             Op::Edge { id: e, data: Some(d) }
         }

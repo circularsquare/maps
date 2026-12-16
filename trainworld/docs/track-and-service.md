@@ -550,9 +550,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
   ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
   from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
-  way: the other way from the track beside it, so a double becomes A B A then A B A B (the running side's 4, its
-  ways back to 0); beside two-way single track both take the running side's ways (lines that ran the other way are
-  moved or reported broken by the edit's own line pass (T-5417)). Partners by the bracket rule (A B A leaves it unpaired). Its
+  way on a piece of two or more tracks is opposite the first one-way track inward, or two-way if there is none.
+  A double becomes A B A then A B A B. Beside a single the new track takes its slot's default direction.
+  Existing tracks keep their directions and joins (`Tracks::widening_recs`). Partners by the bracket rule (A B A leaves it unpaired). Its
   ends are `Join::Loose` at the segment's two end nodes and `Auto` at the joints inside it, so the new tracks carry
   on from piece to piece and connect to nothing else: connecting is the player's. **Connecting** (T-4067): single
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
@@ -570,11 +570,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   constructed station beside it still owes for the tracks it gains (`station_price_owed`, a station-upgrade row), and is built
   by Construct (all, or a line's or piece's Construct taking its piece), undone like any blueprint edit before that.
   No line runs on it until then (`entry_built`: a path or return entry on it is unbuilt), so lines on the built
-  tracks keep running. Two-way single track given a second keeps running both ways until then (T-4520,
-  `TrackRec::held`): its record holds the way it takes once the new track is built, the compile lays it both ways as
-  its own partner, so its lines keep their paths and returns; Construct lays both by the running side and moves the
-  lines that ran the other way onto the new track (the edit's own line pass, T-5417), reporting one left with no way as broken. The add is
-  refused where that move would be (the new track loose at junctions), as on blueprint track. A station by its node's
+  tracks keep running. A two-way single keeps running both ways after Construct too. A station by its node's
   axis there is priced on its built tracks until then (`station_price_built`); a station off the track keeps its
   platforms on the built tracks (`anchor_at` lays none on a planned one), is priced as Construct will lay them
   (`station_tracks`: one on each track) and built on its platforms' tracks now, and Construct lays them so. On 3 or
@@ -847,10 +843,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   loop end bends within that 20 m run-out down to `min_ramp_len` (R89), keeping 4 m along tram platforms and dipping
   slightly at the platform ends on rail and high-speed track where their smallest radius needs more than 20 m. On
   constructed track the second track waits in the blueprint beside the first, which runs both ways with both platforms
-  until Construct (as Add a track, T-4520); the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
+  until Construct; the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
   double track no longer than the longest windows of its stations (`PLATFORM_MAX`), with single track beyond at least one
-  end and nothing double or with a station at the other, so a shorter platform leaves it a loop; a new second track on a piece
-  beside it makes it double track again in the blueprint. A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end (T-4977; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
+  end and nothing double or with a station at the other, so a shorter platform leaves it a loop. Loops and stub turns
+  count tracks joined at either end (`Network::line_slots`). If none are joined, all count. Adding a loose track
+  beside a connected one leaves the loop, its turns and its upkeep unchanged until that track is joined.
+  A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end (T-4977; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
   switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
   before) has it laid on load, free where the station is built (a blueprint station's second track waits in the blueprint with it;
   `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
@@ -1170,8 +1168,9 @@ tracks from a double's end come out A A B B (B B A A in right-hand running) with
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
 lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. At a
-plain joint (two pieces end to end) each track carries on only onto its own, in order across the node, whatever ways
-they run (T-4757, T-6150, T-6551): every joint stores its track-end ids and pairs when track is laid (`store_joins` in
+plain joint (two pieces end to end), tracks can fan into one track even when both pieces have the same number
+of tracks. Joins stay in order across the node whatever ways the tracks run. Every joint stores its track-end ids
+and pairs when track is laid (`store_joins` in
 `apply_rerouted_inner` and `mend_one`, and once on load/paste below `STORED_JOINS_LEVEL` via `settle_old_joins`), so
 deleting or adding a track changes no other track's joins and never shifts or merges placed tracks. A new track laid
 beside placed tracks joins only a free rail across that lines up within `LEAD_M` (or a new track of the same edit
@@ -1183,11 +1182,10 @@ Between multi-track pieces of different widths, a fresh cut on both sides pairs
 aligned rails one to one. A new narrower piece takes only the matching tracks of a placed wider piece. A new wider
 piece can fan into a narrower piece. Storing a join creates no turning place. A stub turn through a single uses a
 crossover, a direction-compatible fork or a passing loop end, including a built loop beside blueprint tracks and the
-loop approach on the single-track side of a through station. Two pieces of the same count of 2+ tracks on opposite sides
-meet track for track (1-to-1 and in `pos` order, `auto_rank` / `off_track_pairs`, T-6111); where counts differ and the
-wider piece carries on, the narrower branch meets its tracks 1-to-1 in order (no merges); between two 2+ pieces, no end
-holds two joins where one fails to meet within `LEAD_M` (`non_meeting_multi_joins`, I6), so no track change appears
-between them without a crossover. A station on a track end or a joint is stored on its home piece
+loop approach on the single-track side of a through station. Widening a single at a junction also keeps its fan
+when both pieces now have the same number of tracks. Where counts differ and the wider piece carries on, the
+narrower branch meets its tracks one to one in order.
+A station on a track end or a joint is stored on its home piece
 (`Where::End`, T-5481): the piece ending there with the most tracks (the lowest id on a tie), picked once, when it is
 placed, when its track is drawn back after it had none, or when it is pasted, and never picked again (`TrackRemap::home`,
 T-5861). Its pieces may differ in count: a train on the other piece stops at the platform of the home track its stored
@@ -2482,10 +2480,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the pick as far as it changes (its track and road crossings over that stretch), as if built new at the new
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
-  **Single track as double** (T-3296, Anita 2026-11-12; `Want.tracks`, `single_ok` in `rebuild.rs`, `rebuild_pieces`'s
+  **Single track as double** (T-3296, Anita 2026-11-12; `Want.tracks`, `wider_ok` in `rebuild.rs`, `rebuild_pieces`'s
   `tracks` 2): the same pick makes every single-track piece of regular rail double in place (same centre line, ids,
-  stations and lines; its stored way and joins are cleared). T-5439 (Anita 2026-12-04): a piece set to run one way
-  goes plain double too, its way dropped, unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
+  stations and lines). The old track keeps its direction and joins. Each added track takes its slot's default
+  direction. A piece set to run one way can also widen unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
   wider track, a flyover's leg or a lane beside double track; `Issue::AddTrack` "OneWay"). That leg, high-speed track
   (single only as a flyover's leg), a crossover (a piece laid as one, `Tracks::is_crossover`, even while its host
   is single, `Issue::AddTrack` "Crossover"), a built piece with a track still in the blueprint (Add a track,
@@ -2495,8 +2493,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   at an end of a doubled piece. The price is the full price of the double track and those stations, nothing back for
   the single, as for a level. The ends need nothing of their own: a doubled stretch meets the single track beside it
   in a plain joint (no join, so that single runs both ways unless its other end's join says otherwise, as drawing a
-  double beside single makes it), and a junction keeps its single legs' joins. Capacity and timetables take the new
-  track at once (no `SingleTrack` section, so no 240 s margin). Single track made double on blueprint
+  double beside single makes it), and a junction keeps its single legs' joins. Trains that still share the original
+  two-way track keep the single-track margin until the two directions run on separate tracks. Single track made double on blueprint
   (`set_edges_tracks` 2) is free and one undoable edit; built is final as every rebuild is.
   **Double track as single** (T-3321, Anita 2026-11-12: "maybe that direction can be free"; `double_ok`,
   `single_refusal` in `rebuild.rs`, `tracks` 1): the same pick makes every double piece of regular rail single in

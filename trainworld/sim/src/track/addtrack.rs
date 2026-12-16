@@ -77,15 +77,7 @@ impl Network {
         let mut windows = Vec::new();
         for piece in run {
             let Addition { edge: e, data: mut d, news, join, spans } = piece?;
-            let mut recs = d.tracks.recs().to_vec();
-            if let [single] = recs.as_mut_slice() {
-                single.join = single.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
-            } else {
-                // Freeze the old defaults before the new slots change them.
-                for (r, way) in recs.iter_mut().zip(d.tracks.ways(self.right_hand)) {
-                    r.way = way;
-                }
-            }
+            let mut recs = d.tracks.widening_recs(self, e);
             let mut unused = (0..MAX_TRACKS as u8).filter(|&k| d.tracks.slot_of(k).is_none());
             let mut keys = Vec::with_capacity(news.len());
             for NewTrack { left, way } in news {

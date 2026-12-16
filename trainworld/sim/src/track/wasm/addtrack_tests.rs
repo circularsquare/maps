@@ -6,7 +6,7 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{entry, path_edge, path_key, PlatformAt};
+use crate::track::net::{entry, path_edge, PlatformAt};
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, mid_of, node_near};
 
 #[test]
@@ -76,16 +76,93 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     l
 }
 
-/// Line `l` set again on its stops with turnbacks laid: single track made double leaves its termini with no way back
-/// until the line takes turnback crossovers there (strict cycles, T-5414), and Add a track lays none itself.
 fn relay(a: &mut TrackApi, l: u32) {
     let stops = a.w.net.line_stops(l).to_vec();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+}
+
+fn relay_built(a: &mut TrackApi, l: u32) {
+    assert!(a.w.svc.lines[l as usize].running && runs(a, l));
+    relay(a, l);
+    assert_eq!(a.construct_all(), 1);
+    assert_eq!(a.issue_kinds(), "NothingToConstruct");
+    assert!(a.w.svc.lines[l as usize].running && runs(a, l));
 }
 
 fn runs(a: &TrackApi, l: u32) -> bool {
     !a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok()
+}
+
+#[test]
+fn t6612_add_track_beside_a_single_keeps_its_joins() {
+    use super::offset_tests::{assert_rails_kept, snapshot_rails};
+
+    for panel in [false, true] {
+        let sc = test_util::scenes::single_off_double(None);
+        let (mut a, e, j, l) = (sc.a, sc.single, sc.joint, sc.line);
+        let label = if panel { "panel" } else { "Add a track" };
+        let net = &a.w.net;
+        let rails = snapshot_rails(net, 1.0);
+        let path = net.line_path(l).to_vec();
+        let old = net.node_ends(j).into_iter().find(|x| x.edge == e).unwrap().at.id;
+        let key = net.edge_recs[e as usize].recs()[0].key;
+        let pairs = net.conns_at(j).to_vec();
+        assert_eq!(pairs.len(), 2);
+        assert!(pairs.iter().all(|&(u, v)| u == old || v == old));
+
+        let result = if panel { a.rebuild_pieces(&[e], &[], 99.0, 0, 2) } else { a.add_track(&[e], 0) };
+        assert_eq!(result, 0, "{label}: {}", a.issues());
+        let check = |a: &TrackApi| {
+            let net = &a.w.net;
+            let ends = net.node_ends(j);
+            let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+            assert!(ends.iter().any(|x| x.edge == e && x.slot == slot && x.at.id == old), "{label}");
+            assert_eq!(net.slot_way(e, slot), WAY_AB | WAY_BA, "{label}");
+            let new = ends.iter().find(|x| x.edge == e && x.at.id != old).unwrap().at.id;
+            assert_ne!(new, 0, "{label}");
+            assert_eq!(net.conns_at(j), pairs.as_slice(), "{label}");
+            assert!(net.conns_at(j).iter().all(|&(u, v)| u != new && v != new), "{label}");
+            assert!(net.off_track_pairs(j).is_empty(), "{label}");
+            assert_rails_kept(label, net, &rails, 1.0);
+            assert!(runs(a, l), "{label}");
+            assert_eq!(net.line_path(l), path.as_slice(), "{label}");
+        };
+        check(&a);
+        if !panel {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            check(&a);
+        }
+    }
+}
+
+#[test]
+fn t6612_widened_single_keeps_its_fan_at_a_junction_on_reload() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(1000.0, 0.0), free(0.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 0.0, 0.0);
+    let s1 = piece(&a, node_near(&a, 1000.0, 0.0), j, 1);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(-1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let fan = a.w.net.conns_at(j).to_vec();
+    assert_eq!(fan.len(), 2);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(1000.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+    // Drawing a second single splits the Auto fan. A stored junction can still have both joins.
+    let conns = a.w.net.conns_at(j).iter().chain(&fan).copied().collect();
+    assert_eq!(a.run(Op::Conns { node: j, conns }), 0, "{}", a.issues());
+    let pairs = a.w.net.conns_at(j).to_vec();
+    assert!(fan.iter().all(|p| pairs.contains(p)));
+    assert_eq!(a.set_edges_tracks(&[s1], 2), 0, "{}", a.issues());
+    let check = |a: &TrackApi| {
+        let net = &a.w.net;
+        assert_eq!(net.port_count(j), 3);
+        assert_eq!(net.edge_tracks[s1 as usize], 2);
+        assert_eq!(net.conns_at(j), pairs.as_slice());
+        assert!(net.off_track_pairs(j).is_empty());
+    };
+    check(&a);
+    let mut b = api(true);
+    assert!(b.load(&a.save()));
+    assert!(b.w.net.drop_cross_pairs().is_empty());
+    check(&b);
 }
 
 /// The keys of piece `e`'s tracks not among `old`, with their slots.
@@ -220,12 +297,8 @@ fn t4024_side_and_refusals() {
     assert!(a.w.net.by_track(w));
 }
 
-/// Two-way single track made double (T-4031's case): the old track takes the running side's way and the new one is
-/// loose at the segment's ends. Where those ends are junctions the line can't get onto it, so the edit succeeds and
-/// reports Broken (undo restores); where they are termini, the stations' turnbacks take the line back on it.
 #[test]
 fn t4024_single_with_a_line_both_ways() {
-    // T-4520: on built track too, where the line can't get onto the new track at Construct
     for (junctions, built) in [(true, false), (false, false), (true, true)] {
         let mut a = api(true);
         let xs = if junctions { vec![0.0, 2000.0, 4000.0, 6000.0] } else { vec![0.0, 6000.0] };
@@ -254,21 +327,18 @@ fn t4024_single_with_a_line_both_ways() {
         let (fx, tx) = if junctions { (2000.0, 4000.0) } else { (0.0, 6000.0) };
         let (m, n) = (node_near(&a, fx, 0.0), node_near(&a, tx, 0.0));
         let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x) && [a.w.net.edge_a[x as usize], a.w.net.edge_b[x as usize]] == [m, n]).unwrap();
+        let back = a.w.net.back_path(l);
+        assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_recs[p as usize].n(), 2);
+        assert!(runs(&a, l));
+        assert!(a.edit_impact().is_empty());
+        assert_eq!(a.w.net.back_path(l), back);
         if junctions {
-            // T-5417: adding a track that leaves a line with no way succeeds and reports Broken
-            assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issues());
-            if !built {
-                assert!(a.line_broken(l));
-                assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
-            }
             assert_eq!(a.undo(), 0);
             assert_eq!(a.save(), bytes);
         } else {
-            assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
-            assert_eq!(a.w.net.edge_recs[p as usize].n(), 2);
             relay(&mut a, l);
-            let back = a.w.net.back_path(l).unwrap_or_default();
-            assert!(back.iter().any(|&q| path_key(q) == 1), "back on the new track: {back:?}");
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
         assert!(runs(&a, l));
     }
@@ -331,10 +401,6 @@ fn t4085_built_double_takes_a_blueprint_track() {
     }
 }
 
-/// T-4085, T-4520: built two-way single track between termini given a second track: the track and the stations'
-/// double-track price wait for Construct, and the old track runs both ways until then (held), so the line keeps its
-/// path, its return and its trains running; saved and loaded with the hold, undone in one step. Construct pays the
-/// price, lays both tracks by the running side and moves the line's return onto the new one.
 #[test]
 fn t4520_built_single_keeps_running_until_construct() {
     for rh in [true, false] {
@@ -360,17 +426,17 @@ fn t4520_built_single_keeps_running_until_construct() {
         assert!((a.blueprint_cost() - price).abs() < 1e-6, "{} of {price}", a.blueprint_cost());
         let t = a.w.net.edge_recs[p as usize].clone();
         let old = t.slot_of(0).unwrap() as usize;
-        assert!(t.holds(old) && t.recs()[1 - old].planned, "the old track held, the new one planned: {t:?}");
+        assert!(!t.holds(old) && t.recs()[1 - old].planned, "{t:?}");
         assert_eq!(a.w.net.slot_ways(p)[old], WAY_AB | WAY_BA, "the old track runs both ways");
         assert_eq!(a.w.net.line_path(l), &path[..], "the line keeps its path");
         assert_eq!(a.w.net.back_path(l), back, "and its return");
         assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "the line keeps running (rh {rh})");
 
-        // saved and loaded with the hold
         let bytes = a.save();
         let mut b = api(rh);
         assert!(b.load(&bytes));
-        assert!(b.w.net.edge_recs[p as usize].holds(old));
+        assert!(!b.w.net.edge_recs[p as usize].holds(old));
+        assert_eq!(b.w.net.slot_way(p, old), WAY_AB | WAY_BA);
         assert_eq!(b.save(), bytes);
         assert!(b.w.svc.lines[l as usize].running);
 
@@ -383,14 +449,11 @@ fn t4520_built_single_keeps_running_until_construct() {
         let t = &a.w.net.edge_recs[p as usize];
         assert!(!t.any_held() && !t.any_planned());
         let ways = a.w.net.slot_ways(p);
-        assert!(ways[0] != ways[1] && ways[0] | ways[1] == WAY_AB | WAY_BA, "a double by the running side: {ways:?}");
-        let new = t.recs()[1 - old].key;
-        relay(&mut a, l);
-        assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
-        // (the turnbacks split the piece, so any part of it)
-        let on_new = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).any(|&q| a.w.net.edge_tracks[path_edge(q) as usize] == 2 && path_key(q) == new);
-        let partners = a.w.net.line_path(l).iter().all(|&q| a.w.net.partner_entry(q).is_some_and(|r| path_key(r) == new || path_key(q) == new));
-        assert!(on_new || partners, "one way of the line on the new track");
+        assert_eq!(ways[old], WAY_AB | WAY_BA);
+        assert_eq!(ways[1 - old], crate::track::compile::default_way(2, 1 - old, rh));
+        assert_eq!(a.w.net.line_path(l), &path[..]);
+        assert_eq!(a.w.net.back_path(l), back);
+        relay_built(&mut a, l);
     }
 }
 
@@ -425,7 +488,7 @@ fn platform_keys(a: &TrackApi, m: u32) -> Vec<u8> {
 }
 
 /// T-4628, T-5041: a one-track anchor on built single track keeps its platform on its original track through Add a track
-/// and Construct, and its derived `station_one` matches that track's new way, whichever side the new track went.
+/// and Construct, whichever side the new track went.
 #[test]
 fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
     for side in [1, -1] {
@@ -435,12 +498,9 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
         assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
         let keys = platform_keys(&a, m);
         assert_eq!(keys, vec![0], "side {side}: platform stays on its original track");
-        let one = a.w.net.station_one(m);
         let slot = a.w.net.edge_recs[p as usize].slot_of(keys[0]).unwrap() as usize;
-        let along = (a.w.net.node_heading[m as usize].cos() > 0.0) == (one == 1);
-        assert_eq!(a.w.net.slot_ways(p)[slot], if along { WAY_AB } else { WAY_BA }, "side {side}");
-        relay(&mut a, l);
-        assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");
+        assert_eq!(a.w.net.slot_way(p, slot), WAY_AB | WAY_BA, "side {side}");
+        relay_built(&mut a, l);
     }
 }
 
@@ -744,6 +804,7 @@ fn t5441_the_quote_is_what_construct_all_charges() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
     assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+    test_util::legacy_held_single(&mut a, p);
     assert!(a.w.net.edge_recs[p as usize].any_held());
     let (rows, quote, paid) = quote_then_paid(&mut a);
     assert!(paid > 1.0 && (quote - paid).abs() < 1e-6, "held: quoted {quote}, paid {paid}: {rows:?}");

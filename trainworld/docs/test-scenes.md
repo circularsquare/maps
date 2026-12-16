@@ -49,7 +49,7 @@ neither pick spreads over the other.
 Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
 handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
 
-The order a scene is laid in is the player's: a single drawn off a double's end joins one of its tracks (a line onto
+Drawing order matters under R66. A single drawn off a double's end joins one of its tracks (a line onto
 it is refused), so `single_off_double` draws the single first and the double on from it; and a station on a single with
 no other station and a bare end sees one-way track and gets one platform, so a loop station goes after the end one.
 

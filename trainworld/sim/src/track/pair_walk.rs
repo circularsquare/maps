@@ -7,10 +7,16 @@ pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, (o, wh
     let ports = &net.node_ports[net.end_node(e, w) as usize];
     !ports.ends().iter().any(|&c| {
         let single = c >> 1;
-        net.edge_tracks[single as usize] == 1 && {
-            let links = if net.end_join(c).is_link() { net.linked_ends(c, 0) } else { net.stub_links(single, c & 1, false) };
+        let mut slots = net.line_slots(single, false);
+        slots.len() == 1 && slots.any(|i| {
+            let w = c & 1;
+            let links = if net.edge_recs[single as usize].recs()[i].join[w as usize].is_link() {
+                net.linked_ends(c, i)
+            } else {
+                net.stub_links(single, w, i, false)
+            };
             links.iter().any(|x| ours.contains(x))
-        }
+        })
     })
 }
 

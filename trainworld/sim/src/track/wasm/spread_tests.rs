@@ -749,6 +749,7 @@ fn t3976_spreads_are_charged_as_quoted() {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
             let single = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_recs[p as usize].n() == 1).expect("the single");
             assert_eq!(a.add_track(&[single], 0), 0, "{:?}", a.issue_kinds());
+            test_util::legacy_held_single(&mut a, single);
             assert!(a.w.net.edge_recs[single as usize].any_held());
             Some(single)
         } else {

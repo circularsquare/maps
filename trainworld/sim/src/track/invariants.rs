@@ -545,10 +545,6 @@ impl EditProbe {
                     if net.node_ends(n).iter().any(|x| x.at.id == 0) {
                         note(Break { inv: "I6", line: NONE, node: n, detail: "unstored track end id at joint".into() });
                     }
-                    let multi = net.non_meeting_multi_joins(n);
-                    if !multi.is_empty() {
-                        note(Break { inv: "I6", line: NONE, node: n, detail: format!("non-meeting multi-joins {multi:?}") });
-                    }
                 }
             }
         }

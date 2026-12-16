@@ -85,10 +85,7 @@ impl TrackApi {
     }
 
     /// T-4024: `add_track`'s plan. Each segment is tried alone (its tracks and stations), so one that cannot take a
-    /// track is skipped with its reason; the segments that can then go in one edit, with the lines that ran on a
-    /// track whose way changed (two-way single track made double) moved or reported broken by the edit's own line pass
-    /// (T-5417). T-4520: on constructed track that track runs both ways until Construct (held), so its lines stay where
-    /// they are, and the impact is what the way change would give at Construct.
+    /// track is skipped with its reason; the segments that can then go in one edit.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let segs = self.segments_of(edges);
         let total = segs.len();
@@ -198,46 +195,19 @@ impl TrackApi {
         let ring = nodes.first() == nodes.last();
         let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
         let pieces = run.iter().map(|&(e, rev)| {
-            let mut d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
+            let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
             let left_side = left != rev;
             let s = if left_side { 0 } else { n };
-            // a bundle's ways as laid: a track held both ways until Construct by the way it takes then
-            let ways = if n == 1 { net.slot_ways(e) } else { d.tracks.ways(rh) };
-            let beside = ways[if s == 0 { 0 } else { n - 1 }];
-            let both = WAY_AB | WAY_BA;
-            let new_way = if beside != both {
-                beside ^ both
-            } else if n == 1 {
-                // two-way single track made double: both take the running side's ways; on constructed track (T-4520)
-                // the old one runs both ways until Construct builds the new one, so the lines on it keep running
-                d.tracks.recs_mut()[0].way = default_way(2, 1 - s, rh);
-                d.tracks.recs_mut()[0].held = d.built;
+            let new_way = if n == 1 {
                 default_way(2, s, rh)
             } else {
-                // beside a two-way track, the other way from the first one-way track inward, else two-way too
-                let inward: Vec<u8> = if s == 0 { ways.clone() } else { ways.iter().rev().copied().collect() };
-                inward.iter().find(|&&w| w != both).map_or(both, |&w| w ^ both)
+                let both = WAY_AB | WAY_BA;
+                let mut ways = d.tracks.ways(rh);
+                if !left_side { ways.reverse(); }
+                ways.into_iter().find(|&w| w != both).map_or(both, |w| w ^ both)
             };
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
-            let clear_end = |w: usize| -> bool {
-                let node = if w == 0 { d.a } else { d.b };
-                let p = &net.ports_at(node);
-                let Some(mine) = p.find(e, w as u32) else { return false };
-                (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] >= 2)
-            };
-            if n == 1 {
-                let clear = [clear_end(0), clear_end(1)];
-                let old = &mut d.tracks.recs_mut()[0];
-                if beside != both {
-                    old.way = beside;
-                }
-                for (id, reset) in old.end.iter_mut().zip(clear) {
-                    if reset {
-                        *id = 0;
-                    }
-                }
-            }
             let news = vec![NewTrack { left: left_side, way: new_way }];
             Ok(Addition { edge: e, data: d, news, join, spans: &[] })
         });
@@ -376,13 +346,9 @@ impl TrackApi {
         let d = self.w.net.edge_data(p)?;
         let n = d.tracks.n() as usize;
         let adj_key = d.tracks.recs()[if cand.left { 0 } else { n - 1 }].key;
-        let mut data = d.clone();
-        if n == 1 {
-            data.tracks.recs_mut()[0].way = net.slot_ways(p)[0];
-        }
         // The drawn direction is resolved after linking to the two picked tracks.
         let news = vec![NewTrack { left: cand.left, way: 0 }];
-        let piece = Addition { edge: p, data, news, join: [Join::Link; 2], spans: &[] };
+        let piece = Addition { edge: p, data: d.clone(), news, join: [Join::Link; 2], spans: &[] };
         let (_, mut widened, keys, _) = match net.add_tracks_on([Ok(piece)], Laying::Segment, true, true) {
             Ok(mut items) => items.pop()?,
             Err(issue) => return Some(Err(issue)),

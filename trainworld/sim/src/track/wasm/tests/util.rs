@@ -9,6 +9,15 @@ use crate::track::runs::ones_of;
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
 
+/// Older saves held the original single two-way only until its planned neighbour was built.
+pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let old = d.tracks.recs().iter().position(|t| !t.planned).unwrap();
+    d.tracks.set_slot_way(old, 0, a.w.net.right_hand);
+    d.tracks.recs_mut()[old].held = true;
+    a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
+}
+
 #[track_caller]
 pub(crate) fn lay_piece(net: &Network, id: u32, data: EdgeData) -> Op {
     let laid = LaidEnds::gained(net, id, &data);

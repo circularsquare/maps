@@ -227,7 +227,9 @@ fn t4032_place_kept_when_single_is_doubled() {
     let at = ground_at(&w.net, back, s).unwrap();
     let old = back.segs.clone();
     let mut d = w.net.edge_data(es[1]).unwrap();
-    d.tracks = d.tracks.widened(0, 1, w.net.right_hand);
+    d.tracks = d.tracks.widened(0, 1, &w.net, es[1]);
+    // Force the return onto the other track so the edit exercises a changed path.
+    d.tracks.set_slot_way(0, 0, w.net.right_hand);
     w.apply(lay_piece(&w.net, es[1], d)).unwrap();
     assert!(!w.net.line_broken[l as usize]);
     let back = &w.svc.lines[l as usize].runs[1];

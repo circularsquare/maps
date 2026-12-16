@@ -21,7 +21,7 @@
 //! strict and no node table leads onto W: the moves into, along and out of W live only in `StubTurns`, which the route
 //! searches, the line check (`steps_on`) and the readers of a path (`entry_track`) consult.
 
-use super::compile::TrackId;
+use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, with_part, Network, PathEntry, Through};
 
 /// One single's contributions, or the sorted, deduplicated network table.
@@ -81,15 +81,15 @@ fn flip(p: PathEntry) -> PathEntry {
 
 impl Network {
     /// A stored branch or taper cannot chain two wrong-way walks unless it can start a stub turn itself.
-    pub(super) fn stub_links(&self, s: u32, w: u32, xo: bool) -> Vec<(u32, usize)> {
-        let mut ends = self.linked_ends(s << 1 | w, 0);
+    pub(super) fn stub_links(&self, s: u32, w: u32, single: usize, xo: bool) -> Vec<(u32, usize)> {
+        let mut ends = self.linked_ends(s << 1 | w, single);
         if xo {
             ends.truncate(1);
         } else {
             // A stored pair survives a reversal even when trains can no longer run through it.
-            let way = self.edge_way(s);
-            if way != 0 {
-                let away = (way == 1) == (w == 0);
+            let way = self.slot_way(s, single);
+            if way != (WAY_AB | WAY_BA) {
+                let away = (way == WAY_AB) == (w == 0);
                 ends.retain(|&(c, slot)| super::ways::fits_single(away, (c & 1) as usize, self.slot_way(c >> 1, slot)));
             }
             if ends.len() < 2 {
@@ -106,14 +106,16 @@ impl Network {
     }
 
     fn stub_part(&self, s: u32) -> Option<StubTurns> {
-        if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
+        let mut slots = self.line_slots(s, false);
+        if slots.len() != 1 {
             return None;
         }
+        let single = slots.next()?;
         let mut st = StubTurns::default();
         let xo = self.is_crossover_single(s);
         for w in 0..2 {
-            for (c, slot) in self.stub_links(s, w, xo) {
-                self.stub_at(s, w, c, slot, &mut st);
+            for (c, slot) in self.stub_links(s, w, single, xo) {
+                self.stub_at(s, w, single, c, slot, &mut st);
             }
         }
         (st != StubTurns::default()).then_some(st)
@@ -128,7 +130,7 @@ impl Network {
         }
         for &s in reached {
             #[cfg(test)]
-            if self.edge_tracks[s as usize] == 1 {
+            if self.line_slots(s, false).len() == 1 {
                 super::scans::count("stub_part", 1);
             }
             let next = self.stub_part(s);
@@ -181,9 +183,9 @@ impl Network {
     }
 
     /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
-    fn stub_at(&self, s: u32, w: u32, c: u32, slot: usize, st: &mut StubTurns) {
+    fn stub_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns) {
         let e = c >> 1;
-        if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
+        if self.line_slots(e, false).len() < 2 {
             return;
         }
         let rec_key = self.edge_recs[e as usize].recs()[slot].key;
@@ -192,7 +194,7 @@ impl Network {
             return;
         }
         let runs = |p: PathEntry| self.track_of(p).is_some();
-        let key = self.edge_recs[s as usize].recs()[0].key;
+        let key = self.edge_recs[s as usize].recs()[single].key;
         let part = self.enter_part(s, w);
         let (out, inn) = (with_part(entry(s, key, w), part), with_part(entry(s, key, 1 - w), part));
         // T-5348: first-leg wrong-way move for a shunt past this switch, even when `stub_walk` stops at a branch or
@@ -292,7 +294,8 @@ impl Network {
         let mut pending = vec![(start, Vec::new(), 0.0, false)];
         while let Some((p, mut out, distance, forked)) = pending.pop() {
             let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
-            if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || out.iter().any(|&p| path_edge(p) == e) {
+            let count = self.line_slots(e, false).len();
+            if count < 2 || out.iter().any(|&p| path_edge(p) == e) {
                 continue;
             }
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
@@ -320,7 +323,7 @@ impl Network {
             let Some(mine) = ports.find(e, w) else { continue };
             let mut across = ports.ends().iter().enumerate().filter_map(|(j, &c)| {
                 let o = c >> 1;
-                (ports.side[j] != ports.side[mine] && self.edge_ok(o) && self.edge_tracks[o as usize] == self.edge_tracks[e as usize])
+                (ports.side[j] != ports.side[mine] && self.line_slots(o, false).len() == count)
                     .then_some((o, (c & 1) as usize))
             });
             // A straight continuation can bypass the platform on a diverging leg.
@@ -373,13 +376,16 @@ impl Network {
         let mut walk = Walk::Normal;
         let mut next = None;
         for p in reversed {
-            if let Some(q) = next {
-                if self.edge_tracks[path_edge(p) as usize] == 1 {
+            let e = path_edge(p);
+            let mut slots = self.line_slots(e, false);
+            let single = slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
+            if let Some((q, next_single)) = next {
+                if single {
                     if matches!(walk, Walk::NeedsSingle) && self.stub_w(p, q).is_none() && !self.stub_shunt_in_ok(p, q) {
                         return false;
                     }
                     walk = Walk::Normal;
-                } else if self.edge_tracks[path_edge(q) as usize] == 1 {
+                } else if next_single {
                     walk = if self.stub_w(p, q).is_some() || self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
                 } else if !matches!(walk, Walk::Normal) && self.turns_back(p, q) {
                     if matches!(walk, Walk::NeedsSingle) {
@@ -391,7 +397,7 @@ impl Network {
             if matches!(walk, Walk::Normal) && self.track_of(p).is_none() {
                 walk = Walk::NeedsSingle;
             }
-            next = Some(p);
+            next = Some((p, single));
         }
         !matches!(walk, Walk::NeedsSingle)
     }

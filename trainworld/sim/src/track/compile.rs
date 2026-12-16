@@ -362,6 +362,40 @@ impl Network {
         self.edge_recs[e as usize].recs().iter().filter(|t| !t.planned).count() as u8
     }
 
+    /// Loose additions cannot change a loop or turn. On an isolated piece all tracks are usable.
+    pub(crate) fn line_slots(&self, e: u32, built: bool) -> impl ExactSizeIterator<Item = usize> {
+        let mut slots = [0; super::tracks::MAX_TRACKS];
+        let mut count = 0;
+        if self.edge_ok(e) && (!built || self.edge_built[e as usize]) {
+            let recs = self.edge_recs[e as usize].recs();
+            for (slot, rec) in recs.iter().enumerate() {
+                if !built || !rec.planned {
+                    slots[count] = slot;
+                    count += 1;
+                }
+            }
+            if count > 1 {
+                let mut paired = 0;
+                for i in 0..count {
+                    let slot = slots[i];
+                    if recs[slot].end.iter().enumerate().any(|(w, &id)| {
+                        let n = self.end_node(e, w as u32);
+                        self.port_count(n) >= 2 && if id == 0 {
+                            self.has_track_partner(e, w, slot)
+                        } else {
+                            self.conns_at(n).iter().any(|&(a, b)| a == id || b == id)
+                        }
+                    }) {
+                        slots[paired] = slot;
+                        paired += 1;
+                    }
+                }
+                if paired != 0 { count = paired; }
+            }
+        }
+        slots.into_iter().take(count)
+    }
+
     /// `edge_share` of piece `e`'s constructed tracks alone (all of them where none is planned).
     pub fn built_share(&self, e: u32) -> f64 {
         if !self.edge_planned(e) {

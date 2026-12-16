@@ -1241,7 +1241,6 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
         assert_eq!(b.paste(&clip, crate::track::save::STORED_JOINS_LEVEL - 1), 0, "{}", b.issues());
         let pn = node_near(&b, 2000.0, 0.0);
         assert!(b.w.net.off_track_pairs(pn).is_empty(), "{wide}x{narrow}: I6 clean after paste: {:?}", b.w.net.off_track_pairs(pn));
-        assert!(b.w.net.non_meeting_multi_joins(pn).is_empty(), "{wide}x{narrow}: no non-meeting multi-joins after paste");
 
         let ends_p = b.w.net.node_ends(pn);
         let pw = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == wide).unwrap().edge;
@@ -1667,7 +1666,7 @@ fn t6551_delete_tracks_keeps_straight_joins() {
                     let slots: Vec<u8> = if left_side { (0..del_cnt as u8).collect() } else { (n - del_cnt as u8..n).collect() };
                     assert_eq!(a.delete_tracks(&vec![target; del_cnt], &slots), 0, "n={n} built={built}: {}", a.issues());
                     assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "n={n} built={built}: no leads");
-                    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "n={n} built={built}: no non-meeting multi-joins");
+                    assert!(a.w.net.off_track_pairs(j).is_empty(), "n={n} built={built}: no off-track pairs");
                     assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "n={n} built={built}: all end ids stored");
                     if !built {
                         assert_eq!(a.undo(), 0, "undo n={n}: {}", a.issues());
@@ -1701,7 +1700,7 @@ fn t6551_shift_sequences_keep_rails_and_joins() {
         assert_eq!(a.add_track(&[e1], 1), 0, "{}", a.issues());
         assert_eq!(a.delete_tracks(&[e1], &[n]), 0, "{}", a.issues());
         assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "n={n}: no diagonal leads after add-left + delete-right");
-        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "n={n}: no non-meeting multi-joins");
+        assert!(a.w.net.off_track_pairs(j).is_empty(), "n={n}: no off-track pairs");
         for &(k, want_off) in &kept_keys {
             let got = a.w.net.track_off_at(e1, k, 0.0);
             assert!((got - want_off).abs() <= 1e-3, "n={n} key={k}: rail moved from {want_off} to {got}");
@@ -1711,7 +1710,7 @@ fn t6551_shift_sequences_keep_rails_and_joins() {
 
 /// T-6551: panel track count changes (6->4, 4->2, 6->3, 4->3, 2->4, 4->6, 2->1, 1->2):
 /// kept tracks keep joins and rails, newly widened outer tracks never merge into already-joined tracks,
-/// 2->1 still joins both tracks of a double, and 1->2 clears the single's old ends.
+/// 2->1 still joins both tracks of a double, and 1->2 keeps the single's fan.
 #[test]
 fn t6551_panel_track_count_changes() {
     for (from, to) in [(6u8, 4u8), (4, 2), (6, 3), (4, 3), (2, 4), (4, 6)] {
@@ -1723,14 +1722,13 @@ fn t6551_panel_track_count_changes() {
         let e1 = piece(&a, j, node_near(&a, 2000.0, 0.0));
         assert_eq!(a.set_edges_tracks(&[e1], to), 0, "{from}->{to}: {}", a.issues());
         assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "{from}->{to}: no diagonal leads: {:?}", a.w.net.leads_at(&[e0, e1]));
-        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "{from}->{to}: no non-meeting multi-joins");
+        assert!(a.w.net.off_track_pairs(j).is_empty(), "{from}->{to}: no off-track pairs");
         assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "{from}->{to}: all end ids stored");
         let kept_n = from.min(to) as usize;
         let live_ids: Vec<u32> = a.w.net.node_ends(j).into_iter().map(|x| x.at.id).collect();
         let live_pairs: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|(u, v)| live_ids.contains(u) && live_ids.contains(v)).collect();
         assert_eq!(live_pairs.len(), kept_n, "{from}->{to}: expected {kept_n} live pairs, got {live_pairs:?}");
     }
-    // 2 -> 1 still joins both tracks of a double; 1 -> 2 pairs 1-to-1 with the double
     let mut a = api_rich_side(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 1000.0, 0.0);
@@ -1742,10 +1740,9 @@ fn t6551_panel_track_count_changes() {
     assert_eq!(live_pairs.len(), 2, "2->1 joins both tracks of double: {live_pairs:?}");
     assert_eq!(a.set_edges_tracks(&[e1], 2), 0, "1->2: {}", a.issues());
     assert!(a.w.net.off_track_pairs(j).is_empty(), "1->2 off_track_pairs empty");
-    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "1->2 non_meeting_multi_joins empty");
     let live_ids2: Vec<u32> = a.w.net.node_ends(j).into_iter().map(|x| x.at.id).collect();
     let live_pairs2: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|(u, v)| live_ids2.contains(u) && live_ids2.contains(v)).collect();
-    assert_eq!(live_pairs2.len(), 2, "1->2 pairs 1-to-1: {live_pairs2:?}");
+    assert_eq!(live_pairs2.len(), 2, "1->2 keeps both joins: {live_pairs2:?}");
 }
 
 /// T-6551: after deleting slots 4 and 5 of the south 6-track piece, drawing a double from the loose pair
@@ -1849,7 +1846,7 @@ fn t6551_two_piece_circle_keeps_joins() {
     assert_eq!(a.delete_tracks(&[e1], &[3]), 0, "delete outer track on circle piece: {}", a.issues());
     assert!(a.w.net.leads_at(&edges).is_empty(), "no diagonal leads on two-piece circle: {:?}", a.w.net.leads_at(&edges));
     for j in [nw, ne] {
-        assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "joint {j} has no non-meeting multi-joins");
+        assert!(a.w.net.off_track_pairs(j).is_empty(), "joint {j} has no off-track pairs");
         assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "joint {j} keeps all end ids");
     }
 }
@@ -1904,8 +1901,8 @@ fn t6551_old_save_0502_passing_tracks_stay_joined() {
         assert_eq!(path_slots(&b, l), path_before, "template={template}: line keeps its track");
         assert_eq!(b.w.net.conns_at(na), &conns_a_before[..], "template={template}: node na keeps passing+line joins");
         assert_eq!(b.w.net.conns_at(nb), &conns_b_before[..], "template={template}: node nb keeps passing+line joins");
-        assert!(b.w.net.non_meeting_multi_joins(na).is_empty(), "template={template}: I6 accepts co-located fan-in at na");
-        assert!(b.w.net.non_meeting_multi_joins(nb).is_empty(), "template={template}: I6 accepts co-located fan-in at nb");
+        assert!(b.w.net.off_track_pairs(na).is_empty(), "template={template}: I6 accepts co-located fan-in at na");
+        assert!(b.w.net.off_track_pairs(nb).is_empty(), "template={template}: I6 accepts co-located fan-in at nb");
     }
 }
 
@@ -1938,7 +1935,7 @@ fn t6551_shifted_joint_reverse_and_station_follow_stored_joins() {
     assert_eq!(a.w.net.slot_ways(e1)[0], before_e1_0, "unpaired e1(0) keeps its direction");
     assert_eq!(a.w.net.slot_ways(e1)[1], before_e1_1 ^ (WAY_AB | WAY_BA), "paired e1(1) flips with e0(0)");
     assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "no diagonal lead on reverse");
-    assert!(a.w.net.non_meeting_multi_joins(j).is_empty(), "no non-meeting multi-joins after reverse");
+    assert!(a.w.net.off_track_pairs(j).is_empty(), "no off-track pairs after reverse");
 
     // Repeat with a station on the joint: `home_mate` maps e1(1) to e0(0) and e1(2) to e0(1).
     let (c_from, c_to) = (e1 << 1, e0 << 1 | 1);

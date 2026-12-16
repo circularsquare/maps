@@ -77,10 +77,9 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
     if !net.node_ok(n) || net.platform_len(n) == 0 {
         return false;
     }
-    let tracks = |e: u32| if built { net.built_tracks(e) as usize } else { net.edge_recs[e as usize].n() as usize };
+    let tracks = |e: u32| net.line_slots(e, built).len();
     // what lies beyond a far end: pieces that are not double, with no station on them; some single track at one end at
     // least. `built`: the constructed network alone, a piece or a station in the blueprint is not there to be read
-    let double = |e: u32| if built { net.built_tracks(e) >= 2 } else { net.edge_recs[e as usize].n() >= 2 };
     let there = |c: u32| net.edge_ok(c) && (!built || net.edge_built[c as usize]);
     let single_beyond = |pieces: &[u32]| {
         let mut meets = false;
@@ -91,7 +90,7 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
                     continue;
                 }
                 let others: Vec<u32> = net.node_ports[k as usize].ends().iter().map(|&c| c >> 1).filter(|&c| !pieces.contains(&c) && there(c)).collect();
-                if (net.platform_len(k) != 0 && (!built || net.station_built(k))) || others.iter().any(|&c| double(c)) {
+                if (net.platform_len(k) != 0 && (!built || net.station_built(k))) || others.iter().any(|&c| tracks(c) >= 2) {
                     return false;
                 }
                 meets |= !others.is_empty();
@@ -130,8 +129,7 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
 pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
     // Blueprint tracks beside a built loop must not take away its turn.
     [false, true].into_iter().any(|built| {
-        let tracks = if built { net.built_tracks(piece) } else { net.edge_tracks[piece as usize] };
-        if tracks != 2 {
+        if net.line_slots(piece, built).len() != 2 {
             return false;
         }
         let pieces = loop_run(net, piece, built);
@@ -207,8 +205,8 @@ fn loop_joint(net: &Network, j: u32, built: bool) -> bool {
     if a == b || !net.edge_ok(a) || !net.edge_ok(b) {
         return false;
     }
-    let tracks = |e: u32| if built { net.built_tracks(e) } else { net.edge_recs[e as usize].n() };
-    tracks(a) > 0 && tracks(a) == tracks(b) && net.edge_way(a) == net.edge_way(b)
+    let count = net.line_slots(a, built).len();
+    count > 0 && count == net.line_slots(b, built).len() && net.edge_way(a) == net.edge_way(b)
 }
 
 /// The anchors `wants` names whose platform with `run` each side reaches piece `e` (`Network::anchor_stretch`),

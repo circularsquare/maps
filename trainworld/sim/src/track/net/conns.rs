@@ -142,9 +142,9 @@ fn auto_rank(p: &Ports, ends: &[EndAt]) -> NodeRanks {
 }
 
 /// R13 (T-6111, T-6146, T-6150): one window rule for two opposite-side distinct pieces across a node:
-/// - `branch == true` (same count 2+, or wider piece carries on across the node): 1-to-1 in order on a window of size
+/// - `branch == true` (narrower branch beside a continuing wider piece): 1-to-1 in order on a window of size
 ///   `m` in `0..w`, nothing merges; Auto puts the window flush on `pn`'s side (`auto_w0`).
-/// - `branch == false` (wider piece ends, a taper or passing-loop end): fan on a window of size `m` in `0..w`, extra
+/// - `branch == false` (equal counts or a taper): fan on a window of size `m` in `0..w`, extra
 ///   wider tracks merge into the narrower's outer track on their side; Auto centres the window (odd toward running side).
 struct PairWindow {
     pw: usize,
@@ -266,7 +266,8 @@ impl Network {
             return None;
         }
         if na == nb {
-            return Some(PairWindow { pw: pa, w: na, m: nb, branch: true, auto_w0: 0, join_locked: false, same_count: true });
+            // Auto still pairs rank to rank, but widening can leave a stored fan even at a junction.
+            return Some(PairWindow { pw: pa, w: na, m: nb, branch: false, auto_w0: 0, join_locked: false, same_count: true });
         }
         let (pw, pn) = if na > nb { (pa, pb) } else { (pb, pa) };
         let en = p.end[pn] >> 1;
@@ -402,10 +403,10 @@ impl Network {
     }
 
     /// T-6111 / T-6146 / T-6150 (R13, I6): stored pairs in sorted `pairs` at `p` that break R13:
-    /// - where `pair_window` is a branch (same-count 2+, or a narrower piece beside a continuing wider piece): their
+    /// - where `pair_window` is a branch (a narrower piece beside a continuing wider piece): their
     ///   meetings must be 1-to-1 except for a linked fan, and in within-port `pos` order (a counted Left/Right join must meet
     ///   its join's track);
-    /// - where `pair_window` is a taper (the wider piece ends): their meetings must form a fan (no two cross in
+    /// - where `pair_window` allows a fan (equal counts or a taper): their meetings must form a fan (no two cross in
     ///   within-port `pos` order, and no meeting joins two tracks that each meet another track of the other piece).
     /// For each broken piece pair, picks the window holding the most stored meetings (ties to Auto's window; locked for
     /// a single's counted Left/Right join) and returns the stored pairs outside it (plus merges at a taper), sorted and deduped.
@@ -562,59 +563,6 @@ impl Network {
         let deg_b = pp.iter().filter(|&&(_, y)| y == b).count();
         (deg_a == 1 && deg_b >= 2 && pp.iter().filter(|&&(_, y)| y == b).all(|&(x, _)| (laid_pos_m[a] - laid_pos_m[x]).abs() <= crate::track::ends::LEAD_M))
             || (deg_b == 1 && deg_a >= 2 && pp.iter().filter(|&&(x, _)| x == a).all(|&(_, y)| (laid_pos_m[b] - laid_pos_m[y]).abs() <= crate::track::ends::LEAD_M))
-    }
-
-    /// T-6551 (R13, I6): stored pairs at node `n` between two 2+ pieces where an end has 2+ joins to the other piece
-    /// and the rails do not meet within `LEAD_M` (what `leads_at` draws as a diagonal link), exempting co-located
-    /// fan-ins where the merging rails meet each other at the joint.
-    pub fn non_meeting_multi_joins(&self, n: u32) -> Vec<(u32, u32)> {
-        if !self.node_ok(n) || self.port_count(n) < 2 {
-            return vec![];
-        }
-        let p = &self.ports_at(n);
-        let ends = self.node_ends(n);
-        let pairs = self.conns_at(n);
-        if pairs.is_empty() {
-            return vec![];
-        }
-        let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
-        let laid_pos_m: Vec<f64> = ends.iter().map(|x| self.end_laid_pos_m(n, x)).collect();
-        let mut port_count = [0usize; MAX_PORTS];
-        for e in &ends {
-            port_count[e.at.port as usize] += 1;
-        }
-        let mut out = vec![];
-        for pa in 0..p.n as usize {
-            for pb in pa + 1..p.n as usize {
-                if p.side[pa] == p.side[pb] || (p.end[pa] >> 1) == (p.end[pb] >> 1) || port_count[pa] < 2 || port_count[pb] < 2 {
-                    continue;
-                }
-                let mut pp = vec![];
-                for (a, ea) in ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == pa && x.at.id != 0) {
-                    for (b, eb) in ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == pb && x.at.id != 0) {
-                        if pairs.binary_search(&pair(ea.at.id, eb.at.id)).is_ok() {
-                            pp.push((a, b));
-                        }
-                    }
-                }
-                if pp.len() < 2 {
-                    continue;
-                }
-                for &(a, b) in &pp {
-                    let deg_a = pp.iter().filter(|&&(x, _)| x == a).count();
-                    let deg_b = pp.iter().filter(|&&(_, y)| y == b).count();
-                    if (deg_a >= 2 || deg_b >= 2)
-                        && (pos_m[a] - pos_m[b]).abs() > crate::track::ends::LEAD_M
-                        && !Self::co_located_fan_in(&pp, &laid_pos_m, a, b)
-                    {
-                        out.push(pair(ends[a].at.id, ends[b].at.id));
-                    }
-                }
-            }
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
     }
 
     /// T-6551 (R13): for the given joint nodes, compute the `(edge, Tracks)` and `(node, conns)` updates that give

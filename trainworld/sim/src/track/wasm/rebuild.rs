@@ -792,13 +792,8 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
             changed = true;
         }
     }
-    let old_n = d.tracks.n();
     if wider {
         (d.tracks, strip) = widen(net, w, e, &d.tracks);
-        // Only a single's old fan needs replacing when widening.
-        if old_n == 1 {
-            for r in d.tracks.recs_mut() { r.end = [0; 2]; }
-        }
         changed = true;
     } else if fewer {
         let target = w.tracks.unwrap();
@@ -819,7 +814,7 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
 fn widen(net: &Network, w: Want, e: u32, t: &Tracks) -> (Tracks, [bool; 2]) {
     let extra = usize::from(w.tracks.unwrap_or(0).saturating_sub(t.n()));
     let l = (extra + usize::from(w.left.contains(&e))) / 2;
-    net.beside(e, t, t.widened(l, extra - l, net.right_hand), crate::track::addtrack::Laying::Segment)
+    net.beside(e, t, t.widened(l, extra - l, net, e), crate::track::addtrack::Laying::Segment)
 }
 
 /// Drop from `cand` the pieces that cannot change with the rest as it stands: a piece with no corners

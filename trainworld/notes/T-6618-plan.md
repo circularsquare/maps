@@ -87,7 +87,8 @@ Owners after: a rail's shape at a joint, its piece's `TrackEase` list; `leads_ol
 
 ## Deletes
 Nothing in code. Checked: `settle_old_joins` step 1 still keeps the hand-linked join (now drawn meeting); `stale_ends`
-still keeps single leads open; I6's `non_meeting_multi_joins` still guards edits. One doc sentence is replaced (item 6).
+still keeps single leads open. After T-6718, I6 checks crossings and diagonals with `off_track_pairs` and allows
+stored fans at plain joints and between equal counts at junctions, regardless of lead length. One doc sentence is replaced (item 6).
 
 ## What the player will see
 In old saves, a thin diagonal link between two double or quad pieces becomes a short bend in the track, on the piece

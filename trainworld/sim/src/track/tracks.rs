@@ -517,19 +517,28 @@ impl Tracks {
         Tracks(recs, self.1.clone(), crossover, self.3.clone())
     }
 
-    /// T-5220, T-5229: these tracks widened by `left` new ones outside slot 0 and `right` outside the last, laid
-    /// beside them (`laid_beside`). Each track here keeps its way, so no line on it loses its way (single track takes
-    /// its new slot's default, as its way is not a bundle's); a single's side joins go `Auto`, as a join to one track
-    /// of a double joins by way on more. Each new one takes its slot's default way and the first unused key. `repair`
-    /// then gives them all back to the running side where those are its defaults, so a double widened to four is the
-    /// plain bundle.
-    pub fn widened(&self, left: usize, right: usize, right_hand: bool) -> Tracks {
+    /// Resolve directions before slot defaults change. A single can get its way from its neighbours,
+    /// while a bundle keeps its laid ways independently of temporary openings.
+    pub(super) fn widening_recs(&self, net: &super::net::Network, e: u32) -> Vec<TrackRec> {
+        let mut recs = self.0.clone();
+        if let [single] = recs.as_mut_slice() {
+            single.way = net.slot_way(e, 0);
+            single.join = single.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+        } else {
+            for (r, way) in recs.iter_mut().zip(self.ways(net.right_hand)) {
+                r.way = way;
+            }
+        }
+        recs
+    }
+
+    pub fn widened(&self, left: usize, right: usize, net: &super::net::Network, e: u32) -> Tracks {
+        let right_hand = net.right_hand;
         let (n, m) = (self.0.len(), self.0.len() + left + right);
         let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
         let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None };
-        let ways = if n == 1 { vec![default_way(m, left, right_hand)] } else { self.ways(right_hand) };
         let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
-        recs.extend(self.0.iter().zip(ways).map(|(t, way)| TrackRec { way, join: t.join.map(|j| if j.side().is_some() { Join::Auto } else { j }), ..*t }));
+        recs.extend(self.widening_recs(net, e));
         recs.extend((left + n..m).map(&mut fresh));
         let mut t = self.laid_beside(recs);
         t.repair(right_hand);

@@ -27,7 +27,6 @@ fn t6617_polska_drawn_loops_laid_on_load() {
             assert!((got - want).abs() <= 0.1, "node {n}: {got} m, expected {want} m");
         }
         assert!(net.off_track_pairs(n).is_empty(), "off track at {n}");
-        assert!(net.non_meeting_multi_joins(n).is_empty(), "gap at {n}");
     }
     let metres: f64 = (0..net.edge_count()).filter(|&i| net.edge_ok(i as u32)).map(|i| net.edge_len[i] * net.edge_recs[i].n() as f64).sum();
     assert!((metres - (6_549_372.6 + 1_242.7)).abs() <= 0.1, "{metres} m");

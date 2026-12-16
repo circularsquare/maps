@@ -55,8 +55,7 @@ fn singles(a: &TrackApi) -> usize {
     a.w.svc.cap.res.iter().filter(|r| r.kind == ResKind::SingleTrack).count()
 }
 
-/// Built single track rebuilt as double: the same pieces, stations and line, now with two tracks and no shared
-/// single-track section, the full double price taken as quoted, and no undo (money was spent).
+/// Built single track rebuilt as double costs the full double price and cannot be undone.
 #[test]
 fn built_single_track_rebuilds_as_double_for_its_full_price() {
     let (mut a, st, line) = run(1);
@@ -65,7 +64,11 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
     let all = live(&a);
     let edges: Vec<u32> = all.iter().copied().filter(|&e| a.w.net.edge_tracks[e as usize] == 1).collect();
     assert_eq!((edges.len(), all.len()), (3, 5), "single between and beyond two loops");
-    assert!(singles(&a) > 0, "one shared track before");
+    let shared = singles(&a);
+    let path = a.w.net.line_path(line).to_vec();
+    let back = a.w.net.back_path(line);
+    let keys: Vec<_> = edges.iter().map(|&e| a.w.net.edge_recs[e as usize].recs()[0].key).collect();
+    assert!(shared > 0, "one shared track before");
     let q = a.rebuild_quote(&edges, &[], 99.0, 0, 2);
     // (q[2]: no station is charged, the stations stand on the doubled loops already)
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 0.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
@@ -77,13 +80,21 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
     assert_eq!(live(&a), all, "no edge made or lost");
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_built[e as usize]));
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "double-track stations");
-    assert_eq!(singles(&a), 0, "the single's margin is gone");
+    for (&e, key) in edges.iter().zip(keys) {
+        let new = 1 - a.w.net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+        assert!((0..2).all(|w| !a.w.net.has_track_partner(e, w, new)), "piece {e} new track joined");
+    }
+    assert_eq!(a.w.net.line_path(line), path.as_slice());
+    assert_eq!(a.w.net.back_path(line), back);
+    // The margin stays while trains still share the original two-way track.
+    assert_eq!(singles(&a), shared);
     assert_eq!(a.line_stops(line), st);
-    // Single rebuilt as double leaves the termini with no turnback crossovers; re-laying the line adds them.
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     assert!(!a.can_undo(), "paid, so final");
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 1);
+    assert_eq!(a.issue_kinds(), "NothingToConstruct");
+    assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     // doubled already: nothing to do
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 1);
     assert_eq!(a.last_skipped(), 0);
@@ -104,14 +115,14 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 }
 
 /// Where doubled track meets single, the single end stays as it was (a plain double-to-single joint), and
-/// T-5439: a plain one-way single piece goes double, its way dropped. T-4518: the part from the west end to S0 made
+/// T-5439: a plain one-way single piece goes double, its way kept. T-4518: the part from the west end to S0 made
 /// double takes S0 with it, as a split station where double met single was a double-track station, the double
 /// running on `loops::run_out` past its platform.
 #[test]
 fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     let (mut a, st, line) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    // Rebuilding S0's end to double leaves no turnback at S0 until the line is re-laid.
+    assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     assert_eq!(a.remove_line(line), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
@@ -124,22 +135,26 @@ fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     assert_eq!((a.w.net.node_tracks(st[0]), a.w.net.node_tracks(st[1])), (2, 1));
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(a.w.svc.lines.iter().any(|l| l.running));
+    assert!(a.w.svc.lines[l2 as usize].running && !a.w.net.line_broken[l2 as usize]);
+    assert_eq!(a.construct_all(), 1);
+    assert_eq!(a.issue_kinds(), "NothingToConstruct");
+    assert!(a.w.svc.lines[l2 as usize].running && !a.w.net.line_broken[l2 as usize]);
     // pinned one way (a piece no line runs on; set by force, as the switch spreads, T-3957), joined to single track
-    // only: no leg, so it goes double, both ways
+    // only: no leg, so it goes double
     let n = node_near(&a, 8000.0, 0.0);
     assert_eq!(a.add_route(&ends([1.0, n as f64, 0.0, 0.0, 0.0], free(9000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let stub = edge_at(&a, 8500.0, 0.0);
     let mut d = a.w.net.edge_data(stub).unwrap();
     d.tracks.set_way(1);
+    let key = d.tracks.recs()[0].key;
     a.w.apply(lay_piece(&a.w.net, stub, d)).unwrap();
     let q = a.rebuild_quote(&[stub], &[], 99.0, 0, 2);
     assert!(q[0] > 0.0 && (q[1], q[3]) == (1.0, 0.0), "{q:?} {}", a.issue_kinds());
     assert_eq!(a.rebuild_pieces(&[stub], &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.edge_tracks[stub as usize], 2);
-    assert!(a.w.net.edge_recs[stub as usize].recs().iter().all(|r| r.way == 0), "the one-way setting is dropped");
+    let slot = a.w.net.edge_recs[stub as usize].slot_of(key).unwrap();
+    assert_eq!(a.w.net.slot_way(stub, slot as usize), 1, "the original track keeps its direction");
 }
 
 /// T-5439: a blueprint run of single pieces ending in a loose end goes double whole, the loose end too, and so does
