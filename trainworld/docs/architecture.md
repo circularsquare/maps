@@ -200,7 +200,9 @@ Web first, so it can be shared as a link.
   strokes, stations and marks stay the drawn ones). `world`, which the panels, layers and money follow, waits for the
   state: setting it for a patch ran all of them twice per edit (79 ms for a station on New York's save). Whatever reads
   `clickNet` reads `clickWorld`; whatever reads the renderer's network reads `world`. A state taken drops the patches that arrived before it and lays later ones on it again; a network set
-  does the same for the points. A line whose path the edits moved with its stops as they were (a station on its track,
+  does the same for the points. The patch compares the fields it sends against the page for each line noted since the
+  last read, consulting line stamps only when services are owed and a line has return stops.
+  A line whose path the edits moved with its stops as they were (a station on its track,
   track it runs over gone) comes with its paths, laid on its row so the edges say what runs on them [T-4214 stage A].
   None is sent when a line is new, gone, starts or stops running or stops elsewhere, for a service edit or a rename, when
   everything was touched (a load), past the cap, or with the draw anchor moving. Ground that lands outside an edit (a

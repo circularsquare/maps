@@ -746,7 +746,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // follow at once)
   const tP = performance.now();
   let settled = false;
-  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); });
+  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);

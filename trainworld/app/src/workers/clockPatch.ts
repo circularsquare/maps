@@ -50,15 +50,27 @@ export function namePatch(api: TrackApi): MapPatch | undefined {
 
 /** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
  * since the last state read touched (`patchOutside`'s, which the page may hold patched from before that read). */
-export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void): MapPatch | undefined {
+export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void, timing?: Record<string, number>): MapPatch | undefined {
   const ids = patchIds(api, extra);
   if (!ids) return;
   const { edgeIds, nodeIds } = ids;
   const held = laid();
   // (a line's other figures, a timetable a settle moved, stay the last state's in the page until its state, as before)
   const newRow = (li: Float64Array, i: number) => stateRows.newLineRow(api, rowEnv, li, i);
-  let moved = movedPaths(api, posted.lines, patchedLines, newRow);
-  if (moved === NEED_SETTLE && settle) { settle(); moved = movedPaths(api, posted.lines, patchedLines, newRow); }
+  const start = performance.now();
+  let settleMs = 0;
+  const readLines = () => movedPaths(api, posted.lines, patchedLines, newRow);
+  let moved = readLines();
+  if (moved === NEED_SETTLE && settle) {
+    const before = performance.now();
+    settle();
+    settleMs = performance.now() - before;
+    moved = readLines();
+  }
+  if (timing) {
+    timing.patchLines = performance.now() - start - settleMs;
+    timing.patchSettle = settleMs;
+  }
   if (typeof moved === "string") return void (patchMiss = moved);
   const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds);
   const liveE = new Set(edges.map((e) => e.id)), liveN = new Set(nodes.map((n) => n.id));

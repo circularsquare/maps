@@ -43,6 +43,10 @@ impl TrackApi {
         self.keep_stamps(now);
         out
     }
+    /// The edit's map patch compares its own fields against the page, so it needs no line stamps.
+    pub fn peek_noted_lines(&self) -> Vec<u32> {
+        if self.w.net.repriced() { vec![u32::MAX] } else { self.w.svc.peek_changed() }
+    }
     /// `take_changed_lines` without taking: what has changed since, for the phase tables to be read
     /// after the trials that pricing a planned line runs (T-1540).
     pub fn peek_changed_lines(&mut self) -> Vec<u32> {
