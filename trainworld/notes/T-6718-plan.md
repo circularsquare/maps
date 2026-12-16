@@ -1,5 +1,7 @@
 # T-6718 plan (T-6612 folded in): a track end nobody acts on keeps its joins
 
+**Call made mid-build, 12-16 14:30 (orchestrator, to t6718):** From the orchestrator: t6703 (T-6703) also changes wasm/rebuild.rs. You keep your part of it (edge_ops_strip) and land first; keep your rebuild.rs change to what your plan needs.
+
 Written 12-16 against master cd2ebd4a0, read only; nothing built or run. Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/`. Sources: T-6685's L1 note (`.tw-trees/t6685/trainworld/notes/T-6685.md`, reruns
 5-6), artifacts/trainworld/claude-reviews/t6551-code.md finding 4, notes/T-6551-check.md item 18, notes/T-6150-plan.md
