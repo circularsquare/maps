@@ -38,8 +38,10 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   question: PNGs in artifacts/trainworld/scratch/t5960l/curve/ (done ~10:10, sent her curve-all.png). Proposal
   to her: one smooth sum R d^-A + Rt d^-G with no 300-700 km crossfade, fitted with the levels, one 2.3 h pass for
   levels + no pull + the new shape; waits on her yes. t5960l is near 450k tokens: a new builder does it.
-  T-6732 filed; an Opus planner (background agent, ~10:10) writes notes/T-6732-plan.md with France checked like for
-  like against EMP (her 12-16: France's new levels sit further from EMP). T-6733 landed 554519a4d: the GTMD
+  T-6732 plan done (notes/T-6732-plan.md, PNG artifacts/trainworld/scratch/t6732p/out/smooth-all.png): the plain sum
+  fails (ground overfills 300 km+), so keep both parts with a smoothstep handover in log km over 300-700; kR 0.856,
+  kT 1.917; pull off; one 2.3 h pass. Neon plan check running (notes/T-6732-check.md). Asked her: build without
+  waiting if the done-when passes? France (home 0.65x EMP, abroad 2.6x): ask filed, my pick a follow-up. T-6733 landed 554519a4d: the GTMD
   viewer, http://localhost:8800/twtrips/ (GTMD CSV in data/raw/gtmd2/, 278 MB, kept for T-6730). T-6731 (Sonnet t6731): fit board labels with cut
   or the packs' km: **built, ready to land** after China's queue (fit_board.py is pipeline); US before set to with
   cut by hand; after landing, look at http://localhost:8800/twfit/ (builder had no screenshot). Ready to land after China's queue (pipeline landing refused while a job runs) with
