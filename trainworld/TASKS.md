@@ -767,7 +767,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723)
   - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
   - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
-- T-6724 [P1] {L:track-simplify} Passing tracks are Add a track beside the platform
+- T-6724 [P1] {L:track-simplify} Passing tracks are Add a track beside the platform (taking, 2026-12-16, agent s6724)
   - Context: Her 12-16, on T-6570's new rules R98 and R101: 'i want passing track to basically be a wrapper for add track next to ... im actualyl ok with additional refusals for passing track because i dont think it makes sense to always have them work.' T-6570 fixed the Paulstrasse shape with passing-only code. Design round first.
   - Goal: Add passing tracks runs Add a track on each side of the platform and refuses where that can't fit; its own rules and code are gone
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
@@ -1182,6 +1182,13 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Her 12-16: the board's 'before' for Mexico read 10 km though it was measured on the with-cut game. The board prints the country's configured reach (borders.json) instead of the measured packs' own: with-cut packs have none (packs_reach null), so they show the default 10 km.
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
+- T-6733 [P2] {L:world-rebuild} Viewer for trips abroad between countries (taking, 2026-12-16, agent t6733)
+  - Context: Her 12-16: 'could you have an astra whip up a viewer so i can like hover a country and see the daily trips per million people to every other coutnry'. From GTMD 2.0's 2019 visitors (research/trips-abroad-by-border.md), for her to look at before T-6730 fits one factor per border.
+  - Goal: She can hover a country and see its trips to every other country
+- T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance
+  - Context: Her 12-16: 'we should probably have it be a smooth curve, right?'. Today two power laws crossfade over 300-700 km, leaving a sag and a corner at 700 km that the new levels turn into a step. Proposal: add the two everywhere past 25-50 km, refit with the new levels and no pull, check France's EMP figure and Europe's pairs.
+  - Goal: Long-trip rate falls smoothly with distance and fits the US, Japan and France surveys
+  - Other: Plan: notes/T-6732-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
