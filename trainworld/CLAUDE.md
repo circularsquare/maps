@@ -185,6 +185,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   (same for `edit_bench.mjs`).  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.
+- **Question what looks wrong** (her 12-15, after T-6665's design round patched around a rule it should have kept): when a
+  rule, test, step or number seems pointless or wrong, first ask whether it is right before working around it or patching
+  over it, and say which in your report.
 - **Odd old numbers** (her 12-09, after T-5685's 45-minute reversal charge turned out to be an old ranking trick): if an
   old number or penalty looks like it could be a mistake or has no basis in reality, mention it in your report so it can
   be looked into; it may be one.
