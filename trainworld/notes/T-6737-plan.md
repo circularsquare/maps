@@ -1,5 +1,7 @@
 # T-6737 plan: station platforms drawn between their tracks across a spacing change
 
+**Call made mid-build, 12-16 15:23 (orchestrator, answering t6737's question 1):** From the orchestrator: The plan's checks: the three screenshots in one NYC game run, the stationWidth unit test, the t2217 check, typecheck and gates. They are the plan's own done check, not extra. No benchmarks. Question: "Brief limits UI checks to one screenshot plus typecheck. Newer approved plan names three screenshots in one NYC run, stationWidth and t2217 tests too. I recommend the plan checks, no benchmarks. Which budget applies?"
+
 Against master d6b199118, from the code only (nothing run). App only; paths under `trainworld/app/src/` unless they
 start `docs/` or `checks/`. The bug (artifacts/trainworld/review/t6727/built.png, NYC, a 200 m island across regular
 12 m | high-speed 4 m): the rails narrow inside the box while the grey strip stays 12 m wide. Built rails stay put and
