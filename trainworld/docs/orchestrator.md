@@ -94,8 +94,8 @@ At every report, sweep and free slot, pick in this order:
   state, a stored fact replacing a derived one, a second copy deleted: T-5881, T-6111, T-6107) goes before a fix to one symptom
   or a look, unless she is waiting on that fix to play.
 - **Aim for 3-4 track tasks at once** (her 12-16: "keep multiple (ideally like 3-4) track tasks running smoothly without many
-  conflicts. if that's not possible thats okay but you should aim for it"): plan the track queue ahead so tasks run in a sensible order
-  and their files don't overlap (two that both hold net.rs `Network` or save.rs can't run together). Work on what is built or how
+  conflicts. if that's not possible thats okay but you should aim for it"): plan the track queue ahead so each task starts after what
+  it builds on and their files don't overlap (two that both hold net.rs `Network` or save.rs can't run together). Work on what is built or how
   trains run (sim/, routing, track joins) outranks how lines and badges are drawn. An idle watch line whose named task is blocked still
   means: start the next track task that has a plan.
 - **A bug the chain already fixes isn't chased**: before filing or diagnosing a track bug, check whether its cause is a second
@@ -103,9 +103,6 @@ At every report, sweep and free slot, pick in this order:
   task's Context, move that task up, and tell her which task it waits on; a separate fix only when it reaches live players.
 - **Keep several tasks running at once**: a task waiting on world data, a review or her is no reason for empty slots. At each
   report and sweep start what the file rules allow, and plan the next ones while those run.
-- **Plan track tasks as a set** (her 12-16): aim for 3-4 track tasks running at once. Order the track queue so each task starts
-  after what it builds on, and pair ones whose files don't overlap so they land with few conflicts. When the queue can't give
-  that, fewer is fine.
 
 Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
