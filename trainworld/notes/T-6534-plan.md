@@ -1,5 +1,7 @@
 # T-6534 plan: ramps can start while a station's tracks are still spread
 
+**Call made mid-build, 12-16 09:38 (orchestrator, to t6534):** Review: artifacts/trainworld/gemini/t6534-review.md. The production change, docs and i18n are clean. Your new test's 130 m lengthen step is wrong: lengthening a platform onto a ramp is rightly refused (platforms stay level), and room_out is not what blocks it. It's your own new test, so fix that step: assert the refusal there, or lengthen only as far as the level ground reaches, whichever shows the task's goal more clearly. Then run the later cases, the full Rust suite (agent_cargo.py test --full) and check, and report.
+
 From Opus's read-only study, 2026-12-14 (artifacts/trainworld/claude-reviews/ramp-near-station.md, which has the file:line evidence). Nothing was run. One landing, about 40 minutes, Neon.
 Anita, 12-14: "why do we need it to come together for a ramp? ... i think we should probably allow ramping on tracks that ahve not come together."
 
