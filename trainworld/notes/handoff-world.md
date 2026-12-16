@@ -23,7 +23,12 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
     plan's 0.0073 (published bands); T-6742 stage 0's EMP microdata says 0.00805 without commuting, so Europe's kT may be
     about 10% low: tell her with the after-check. **Open:** how the pass runs from t6732's code (sim/app changes land
     through the trainworld orchestrator; master's packs lack zone_dg/zone_dt until the pass, and the new build.rs refuses
-    that with non-unit levels), so settle with the trainworld orchestrator before China's job 5 ends. Its 2.3 h market-only pass is a queue job after China's job 5, from its
+    that with non-unit levels), Settled with trainworld orchestrator 14 (16:10): run the pass from t6732's code as
+    a world queue job after China's job 5; t6732 stays parked; when the pass reports, message them and they land code and
+    WASM at once in one finish. Before the pass writes: confirm master's code loads the pass output without error (sim
+    has no deny_unknown_fields, so extra zone_dg/zone_dt are fine; still check whether the pass drops or renames any
+    field master's Rust or marketRule.ts reads, e.g. the pull fields in market-rows.json: a read-only helper). If master
+    can't read it: code and data land in one finish, output copied in at landing. Its 2.3 h market-only pass is a queue job after China's job 5, from its
     tree's code, then the plan's after-check. Ack a-2026-12-16-29 open with her.
   - T-6742 (long trips by purpose: social, business, tourism, outings): stage 0 landed 15:16 (8041342db, survey rows
     by_purpose and purpose_shares; Neon review fixes in). Left: stage 2, the build. Stage 1 split: T-6753 (read-only
