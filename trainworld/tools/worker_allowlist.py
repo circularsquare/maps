@@ -578,6 +578,7 @@ def prompt_lines(tree=None):
         f"...; {py} -m " + " | ".join(PY_MODULES) + f" ...; {py} -m py_compile [-q] trainworld/<path>.py ...; "
         f"{py} -m ruff check [options] [trainworld/<path> ...]; "
         "your python writes only in your tree, your scratch folder and the temp folder",
+        f"{py} trainworld/tools/worker_copy.py SOURCE NEW_DEST   (file or folder from maps or temp, existing parent, no overwrite or merge)",
         f"{py} trainworld/pipeline/<script>.py, read-only forms only: " + reads,
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
         "node --check trainworld/<file>.mjs; node [--test] trainworld/<tools|board|checks>/<name>.test.mjs ...; "

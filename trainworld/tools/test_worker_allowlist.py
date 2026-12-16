@@ -48,6 +48,7 @@ ALLOWED = [venv(c) for c in [
     "python trainworld/tools/agent_cargo.py cargo test --no-run",
     "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test",
     "python trainworld/tools/changelog.py list",
+    "python trainworld/tools/worker_copy.py trainworld/data/example trainworld/example",
     "python -m unittest trainworld/tools/test_worker_allowlist.py",
     "python -m ruff check trainworld/tools",
     "python trainworld/tools/task_tree.py a.svg",   # not --out: agy's git --output backstop refuses it in any command
