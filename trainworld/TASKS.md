@@ -199,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The built look appears right after the click, with no hitch while the Lines or Stations list is open
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Needs the app half of T-6515, a broken line showing its gap
 - T-6564 [P2] {L:edit-speed} {goal:P1} {after:T-6562} Built track stores a planned branch without splitting
-  - Context: Plan: notes/T-6564-plan.md, landing 9a (Astra, about 150 min): planned cuts stored on the host, routed and constructed; nothing visible yet (9b T-6702, 9c T-6703 follow). Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Starts once she approves R9's new wording.
+  - Context: Plan: notes/T-6564-plan.md, landing 9a (Astra, about 150 min): planned cuts stored on the host, routed and constructed; nothing visible yet (9b T-6702, 9c T-6703 follow). Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Her 12-15: R9 ok; call it a blueprint node (a-2026-12-15-44).
   - Goal: A planned cut on built track routes trains the same as today's split, with no running line's path changed
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
 - T-6565 [P2] {L:edit-speed} {goal:P1} {after:T-6564} Crossovers, flyovers and merges leave built track whole
@@ -230,6 +230,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6703 [P2] {L:edit-speed} {after:T-6702} {goal:P1} Drawing a branch off built track makes a planned cut
   - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
   - Goal: Branching off a running line is as fast as drawing in open ground (319 ms against 211 on her North America save today)
+- T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces
+  - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
+  - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
+  - Other: notes/T-6701.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
