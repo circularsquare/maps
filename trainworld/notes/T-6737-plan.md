@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 15:23 (orchestrator, answering t6737's question 1):** From the orchestrator: The plan's checks: the three screenshots in one NYC game run, the stationWidth unit test, the t2217 check, typecheck and gates. They are the plan's own done check, not extra. No benchmarks. Question: "Brief limits UI checks to one screenshot plus typecheck. Newer approved plan names three screenshots in one NYC run, stationWidth and t2217 tests too. I recommend the plan checks, no benchmarks. Which budget applies?"
 
+**Call made mid-build, 12-16 15:35 (orchestrator, to t6737):** Review findings: Opus visual review PASS (artifacts/trainworld/claude-reviews/t6737-visual.md). Neon code review (artifacts/trainworld/gemini/t6737-review.md), one finding to fix: rendererDraw.ts binds u_offsets on TEXTURE13, which is strokeProg's u_sel_edges (rnd.selEdgesTex), right before trackStrokes draws, so selected-track edges would read the platform offsets. Bind the offsets on a texture unit nothing else uses, chosen where the other units are listed so there is one place that names them; don't restore-after as a patch. Check it with one NYC screenshot with a track selected beside a station, plus typecheck and gates, then report.
+
 Against master d6b199118, from the code only (nothing run). App only; paths under `trainworld/app/src/` unless they
 start `docs/` or `checks/`. The bug (artifacts/trainworld/review/t6727/built.png, NYC, a 200 m island across regular
 12 m | high-speed 4 m): the rails narrow inside the box while the grey strip stays 12 m wide. Built rails stay put and
