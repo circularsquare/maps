@@ -800,8 +800,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
 - T-5951 [P2] {L:track-rework} A junction past a crossover leaves room to turn back
-  - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
-  - Goal: A train turns back past a crossover even with a junction close beyond it
+  - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch. T-6706's survey (notes/T-6706.md): 20 failing line ends have a junction 8-20 m past the platform; 10 of them need the crossover laid beyond the junction, within 450 m.
+  - Goal: A train turns back past a crossover even with a junction close beyond it, or beyond the junction when none fits before it
 - T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
   - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
   - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
@@ -918,15 +918,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Tapping another platform of the station moves the stop and keeps your other picks; repeat visits still work.
 - T-6671 [P2] {L:track-rework} {goal:T8} Turnback crossover spot picked by the quickest round trip (taking, 2026-12-15, agent t6671)
   - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
-- T-6705 [P2] {L:track-rework} {after:T-6671} No line runs past its last stop to turn back
-  - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Changes R27 and D6, wording to her with the plan.
-  - Goal: No line runs past its last stop to reverse; held saves lose the 14-172 km run-past detours
-- T-6706 [P2] {L:track-rework} Count why turnback searches fail on her saves (taking, 2026-12-15, agent s6706)
-  - Context: Her 12-15: the game refuses or finds no crossover more often than she expects; she suspects a junction just past the platform (T-5951). Read-only: on her newest saves and the held saves, list every line that can't turn back or turns by a fallback, with the cause, and count by cause.
-  - Goal: A table of turnback failures by cause on her saves, so the biggest causes get fixed first
-- T-6705 [P2] {L:track-rework} {after:T-6671} No line runs past its last stop to turn back
-  - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Changes R27 and D6, wording to her with the plan.
-  - Goal: No line runs past its last stop to reverse; held saves lose the 14-172 km run-past detours
   - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
 - T-6674 [P2] {L:track-rework} {goal:T8} The Passing tracks button runs the station's Add a track
   - Context: Landing 2 of notes/T-6672-plan.md (her 12-15: a thin wrapper over adding tracks). After T-6672's one laying function, the station walk moves into Add a track and the button only picks sides, adds platforms and moves lines out. Nothing changes for players. About 90 min, Astra.
