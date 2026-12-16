@@ -1,85 +1,57 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session ebc9b922-19df-4091-948c-b6ef7f79cd60, name world data orch 22, account 1, since 2026-12-15 22:24
-Updated: 2026-12-15 22:24
+Updated: 2026-12-16 00:55
 
 Rules live in docs/orchestrator-world.md (and docs/orchestrator.md with its per-moment files); this file is only what
 is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`, `tools/rebuildq.py status`.
 
-## Now
+## Now (Anita asleep from about 00:55; she said hand over)
 
-- **Running:** Bolivia's second half (t5571-bo-w2: Santa Cruz takes Viru Viru airport's land; the first half,
-  Warnes without it, shipped 12-15 22:13, freeze 20261215-221311). It finishes a move already half done. Ship it
-  yourself if its fit figures are as expected (her rule).
-- **Queue:** everything else is held. The area jobs (India, Pakistan, Saudi, Cambodia airport and unit moves, Cambodia's
-  census, Kyiv) hold on her 12-15 words: no piecemeal rebuilds, they fold into each country's no-cut rebuild. China's
-  ~20 jobs hold on China's switch. Six jobs sit under closed tasks and won't start until given an open task or dropped:
-  t4876-seo, t4876-riy-sa, t4876-mum-in-maharashtra (T-4876, airport staff), t4366-mwh-plan, t4366-mso-plan,
-  t4366-origins (T-4366, Mirwah and Mae Sot centres). Fold each into its country's no-cut rebuild.
-- **Tidying done 12-15** (her ask): queue jobs name their places and use build, solve or rebuild only; the queue has one
-  writer (`rebuildq.py add/set/hold/lift/drop/cores`, never a hand edit); no seamless list; no frozen pipeline copy
-  (a pipeline landing is refused while a job runs). Open: **T-6694** (the seamless list's last trace in the Rust
-  solver) is the main orchestrator's; **T-6700** is done but `tasks.py done` refuses it because the worker's last report
-  says "left" and its tree is gone (the steps are done, recorded in report r-4730fe43): ask the main orchestrator how
-  it closes such a task.
+- **Running in the queue: Mexico at 5 km** (job t6293-mx, started 00:24, joint solve at 00:50, est 90 min; runner pid
+  39756, log artifacts/trainworld/rebuildq/t6293-mx-20261216-002419.log). Board before: MX live between 2.52. Ship if as
+  expected (`fit_board.py yes MX`, plain python) and tell her the three numbers. MX 5 is in borders.json (1b47f1df8).
+- **Running beside it: China's "with cut" before-measure** (`fit_board.py measure CN --label "With cut, 12-15"`, hidden,
+  python pid 37464, claim cn-measure 2 world cores, log artifacts/trainworld/scratch/orchestrator/cn-measure.log,
+  about 2 h from 00:30). Its time also says whether job 5's fit settle nears STEP_LIMIT_S["fit_board"] 7,200 s.
+- **China next (T-6709, plan notes/T-6709-plan.md, checked twice; reach notes/T-6709-reach.md):** T-4044 landed
+  (1370a8fbe: pipeline/china_totals.csv, 202 rows, newest totals; T-4044 stays open until China ships on it). Her OK on
+  8 km (12-16). When Mexico's job has ended: borders.json `"CN": 8`, commit; `rebuildq.py drop` the 21 old China jobs
+  (plan section 3 lists them); `rebuildq.py add artifacts/trainworld/scratch/orchestrator/rq-t6709-a.json` (jobs 1-4,
+  previews clean: job 3 four regions, job 4 711 rows in 7 regions, all China, extracts to download); add
+  rq-t6709-solve.json (job 5) only after jobs 3-4 end clean. Queue 12-17 h. Nothing else writes packs from job 2 to 5.
+  After: plan section 4's checks, fit numbers to her.
+- **Long trips (T-5960):** pull refit HELD by her (12-15). Per-country pull fit built, read-only, in tree t5960p
+  (Opus builder done, Neon review fixes in, Fate: left): Europe 0.68, Japan 0.40 (she: Japan none), US a level gap
+  (game about a quarter of NextGen 2022's long trips). Her 12-16: the pull has no real evidence; **fit trip rates and the
+  income power instead**. LAND t5960p after Mexico's job (a pipeline landing is refused while a job runs):
+  `agent-tree.mjs finish t5960p "<sentence>" --left T-5960 "her pick after the level fit" --change tooling`; the
+  survey_pairs JSONs are generated (I ran pair_counts.py jp/us; last us run 00:45 lists 3 left-out zones). Then
+  pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.
+  Running, mine (report to orch 22, which passes them on): planner p5960c (notes/T-5960-level-plan.md: R, Rt, eps by
+  group, what applying each dial costs; her question: far trips need only the world market pass, do ground trips need
+  region rebuilds?), helper nhts-vs-nextgen (research/us-long-trips-nhts-vs-nextgen.md: why NextGen counts 4x NHTS
+  2017). Then Neon plan check, a world worker, a table to her. Australia HSR PDFs in
+  scratch/pairs-research/fetched/australia: delete both once stored (her: no extra copies).
+- **Commute reach backlog (T-6293):** Mexico 5 (running), Brazil 5 (after China; its subset settled slowly, watch it),
+  Philippines 5 (only ceilings; she declined the microdata), Korea 5 (census 1.48 per 100 against live 3.24; 5 km gives
+  3.22 on the southeast and a 9.1 km mean commute against a published 9.2; notes/T-6293-asia.md), US: California's 17
+  packs at 7 km first (notes/T-6293-us.md). Korea and the US after China.
+- **Queue:** everything else held: area jobs fold into each country's no-cut rebuild ("all rebuilds should be no cut",
+  her 12-15, docs/orchestrator-world.md); India's rebuild scales its 2011 census to state projections (her 12-16).
+  Six jobs sit under closed tasks (t4876-seo, -riy-sa, -mum-in-maharashtra, t4366-*): fold into their countries' rebuilds.
+- **Open with the main orchestrator:** T-6694 (seamless list in the Rust solver) is theirs; T-6700 done but `tasks.py
+  done` refuses it (report r-4730fe43): ask them how it closes.
+- **Tooling note for her (told 12-16):** the launch retry counter counts a run stopped at her hold as failed; she may ask
+  for a fix.
 
 ## Which countries have had their no-cut solve
 
-- **Done:** the 31 European countries in borders.json `commute_reach_km` (EU, UK, Norway, Switzerland, Iceland), Japan,
-  Indonesia (5 km), Bolivia's unit.
-- **Not yet, in player-priority order:** China (next, her 12-15), Korea, the US, the rest of East and Southeast Asia,
-  then everything else, including Europe outside those 31 (Russia, Ukraine, Belarus, Moldova, the Western Balkans,
-  Türkiye, the Caucasus).
-- Mexico and Brazil: reach set by T-6293 at 5 km (the floor; notes/T-6293.md). Their solves are not queued yet:
-  borders.json MX 5 and BR 5, then `solve T-6293 MX` / `BR` after the Before-a-region checklist. Brazil's subset solve
-  settled slowly (1.3% after 79 steps): watch it.
-
-## Next
-
-0. **Mexico at 5 km first** (her 12-15 ~22:50: "lets just run mexico switch first since it's ready"). Once Bolivia's
-   second half has ended (jobs read borders.json mid-run): borders.json `commute_reach_km` add "MX": 5, commit it;
-   `world_run.py solve T-6293 MX --dry` (about 9 min; check its units are Mexico's only); queue it with
-   `rebuildq.py add`; the board's before is MX live (between 2.52). Ship if as expected. Brazil the same after.
-   `--dry` done 22:37 (before the borders.json edit; units come from the registry, not the reach): one unit, gud-mx,
-   Mexico's packs only. Job file ready: artifacts/trainworld/scratch/orchestrator/rq-t6293-mx.json. Left: the
-   borders.json edit and `rebuildq.py add` once Bolivia's job ends AND trainworld orch 22 says T-6611 (pipeline/
-   readsave.py) has landed (its finish refuses pipeline code while a job runs; promised 23:25).
-   **Her idea: keep a backlog of fitted countries** (reach decided ahead by the T-6293 method on spare cores), so each
-   country's full solve runs once at the right reach. Stage 1 (census between per pack) done by two Opus helpers:
-   Philippines takes 5 km (only ceilings exist; orch 22's call; PSA microdata ask a-2026-12-15-51, optional); Korea: her
-   download in, census between 1.48 per 100 commuters only (live 3.24); stage 2 done: 5 km gives
-   3.22 on the southeast set against census 2.25, line rule says under the floor, so 5 km; game's mean commute at 5 km
-   about 9.1 route km against the Korea Herald's 9.2 km she found (6-7 km if that figure is straight-line). Korea's solve
-   comes after China, at 5 km unless she says otherwise (notes/T-6293-asia.md); US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
-   1-3 h on one core, after China (notes/T-6293-us.md). Stage 2 sweeps wait for free world cores.
-0a. **T-5960, the long-trip refit: HELD by her** (12-15 ~22:48, a-2026-12-15-49): "i'd rather hold off on landing 0.72
-   ... itd be good to have the starting reference point be what's on live ... we might actually want to effectively
-   lower intercity travel in some places." Today's fit gives 0.72/0.55 (the 12-12 table said 0.74); builder t5960v
-   stopped and its tree removed (its edits were for the held values; nothing landed). The venv has no pytest: the
-   plan's pytest done command runs as unittest. pairs-research done (research/intercity-pair-counts.md): Japan MLIT 2015
-   932 prefecture pairs in hand (Japan exempt: checks), a few CA, AU, BR, VN pairs; Spain MITMA phone OD and Germany
-   VP2040 could give many; almost nothing all-mode for lower-income countries. Waiting on her: NHTS OD export
-   (a-2026-12-15-52), Australia HSR PDF (-53), the fit rule "typical pair matches, one vote per country" (-54).
-1. **China's no-cut rebuild (T-6709).** Plan in: notes/T-6709-plan.md (p6709). China has no commuting census figure
-   (T-5548 never measured it); reach guess 9-10 km from CAUPD-Baidu's Shanghai mean commute, decided by a Jiangsu-unit
-   sweep at 10 km. Folds in 86 rows plus fii retired (T-6052, T-1765, 19 airport-staff rows to retask to T-6709,
-   Hefei airport); about 10-13 h of 6-core queue. Neon plan check: PASS WITH FIXES (notes/T-6709-check.md: the Hefei retire job and the Tibet test
-   solve each trigger a full-China fit_board settle and freeze, about 2 h each, not 5-45 min; drop the old China jobs
-   before adding the new ones; --dry doesn't print fixed neighbours). Her 12-15 ~23:10 (a-2026-12-15-56): "for china lets fold in neweset population figures yeah. also we can probably
-   start with a guess of 8km since its not that high income of a coutnry". Plan rewritten (p6709b) and checked twice:
-   every China row built once on the newest totals, 8 km first, queue 12-17 h; the solve job is added only after the
-   build jobs end clean. T-4044 prep running 23:45: Opus helpers cnpop-a/-b/-c gather totals (scratch/cnpop-*/part_*.csv,
-   15 web searches each: the session's pool is shared), Sonnet builder t4044 (tree t4044): code and fixture tests
-   done 00:15 (notes/T-4044.md in its tree); found townships.fgb's county codes are helper1m's, not GB/T, so the
-   helpers keep GB/T codes plus Chinese names and the builder, resumed with the three part CSVs, maps them by name.
-   Done command uses `-m unittest discover -s trainworld/pipeline -p test_china_totals.py`. Was: T-4044
-   (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
-2. Mexico and Brazil at 5 km (above).
-3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up. India's scales its 2011
-   census to the official state projections, the China way (her 12-16 ~00:10, a-2026-12-15-59).
-4. Before Europe's no-cut data publishes: check the BA data licence (Germany's census). After it ships: T-5549
-   (Luxembourg and Geneva cross-border against published figures), T-6294 (Italy's reading), T-5960's values with the
-   world light pass (notes/T-5960-plan.md).
+- **Done:** the 31 European countries in borders.json `commute_reach_km`, Japan, Indonesia (5 km), Bolivia (default
+  10 km, both airport halves shipped 12-15 23:45, fit numbers flat).
+- **Not yet, in player-priority order:** China (queued next), Korea, the US, the rest of East and Southeast Asia, then
+  everything else. Estimate for the rest: about 70 machine hours at 6 cores, 2-3 weeks by calendar
+  (notes/T-5548-remaining-estimate.md).
 
 ## Her words, still holding
 
@@ -101,7 +73,7 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-12 09:40 (orchestrator 9), feedback sort's data bugs, yours to file or fold
   (artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md bugs 11-13): Shanghai and Nanjing real
   networks differ from the real ones (reports 1796716289, 1796717491); Macau's land sits mostly in Zhuhai's zone
-  (1796956127); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350).
+  (1796956127, China's after-check); North Korea's Chagang province shows as Jeogang-do (Discord 1581283195847049350).
 
 ## Only a person knows
 
@@ -111,14 +83,16 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - An Astra (codex) agent's report arrives as a `[report, automatic]` message; still run `reports.py list` after a resume.
 - `tasks.py launch` and the agent start go in separate calls, the start only if the launch succeeded.
 - Workers can't run `rebuildq.py check` or anything on main's data: run those yourself at landing; never put them in a brief.
+- Workers can't run a new pipeline script (worker_allowlist PIPELINE_READS): run it for them in their tree after
+  reading what it writes.
 - A pipeline data step (realgraph, realauto build, fit_board measure) is ours; fit_board and realauto need plain
   `python` (no -I).
 - Worktrees pick up main's uncommitted game json (market-rows.json, registry.json) while a run writes them: they are
   never a worker's change; a landing leaves them out.
-- `world_run.py <kind> --dry` spends about 9 minutes listing solve units.
+- `world_run.py <kind> --dry` takes under a minute for builds, about 9 minutes when it lists solve units.
+- The venv has no pytest: tests run as `-m unittest discover -s trainworld/pipeline -p <file>`.
+- WebSearch is capped per session (200, subagents share it): give research helpers a search budget.
 - Persistent, don't kill: the queue runner and serve.py on 8800 (restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
 - Edits under .claude: the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
-- Standbys: world data B (local_400d2207) and local_d561b0c0; the A standby was used at the 22:24 takeover. Replace a
-  used one on her next turn, yourself (a turn a message began can't start a session).
 - t4876-ahw-ir (failed, Isfahan airport staff) names 84 zones after the conversion: check before any `again`.
