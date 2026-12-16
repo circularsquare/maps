@@ -42,12 +42,14 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    `rebuildq.py add`; the board's before is MX live (between 2.52). Ship if as expected. Brazil the same after.
    `--dry` done 22:37 (before the borders.json edit; units come from the registry, not the reach): one unit, gud-mx,
    Mexico's packs only. Job file ready: artifacts/trainworld/scratch/orchestrator/rq-t6293-mx.json. Left: the
-   borders.json edit and `rebuildq.py add` once Bolivia's job ends (it was in its joint solve at 22:49).
+   borders.json edit and `rebuildq.py add` once Bolivia's job ends AND trainworld orch 22 says T-6611 (pipeline/
+   readsave.py) has landed (its finish refuses pipeline code while a job runs; promised 23:25).
    **Her idea: keep a backlog of fitted countries** (reach decided ahead by the T-6293 method on spare cores), so each
    country's full solve runs once at the right reach. Stage 1 (census between per pack) done by two Opus helpers:
-   Philippines takes 5 km (only ceilings exist; orch 22's call; PSA microdata ask a-2026-12-15-51, optional); Korea's OD
-   table KOSIS DT_1PA2021 waits on her browser download (a-2026-12-15-50), join ready, stage 2 about 30-60 min
-   (notes/T-6293-asia.md); US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
+   Philippines takes 5 km (only ceilings exist; orch 22's call; PSA microdata ask a-2026-12-15-51, optional); Korea: her
+   download in, census between 1.48 per 100 commuters only (live 3.24); stage 2 5 km on the southeast set running in
+   fit-asia (notes/T-6293-asia.md); she doubts 5 km (Korea Herald: workers average 9.2 km one way), so the run also
+   reports the game's mean commute distance; US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
    1-3 h on one core, after China (notes/T-6293-us.md). Stage 2 sweeps wait for free world cores.
 0a. **T-5960, the long-trip refit: HELD by her** (12-15 ~22:48, a-2026-12-15-49): "i'd rather hold off on landing 0.72
    ... itd be good to have the starting reference point be what's on live ... we might actually want to effectively
@@ -62,8 +64,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    sweep at 10 km. Folds in 86 rows plus fii retired (T-6052, T-1765, 19 airport-staff rows to retask to T-6709,
    Hefei airport); about 10-13 h of 6-core queue. Neon plan check: PASS WITH FIXES (notes/T-6709-check.md: the Hefei retire job and the Tibet test
    solve each trigger a full-China fit_board settle and freeze, about 2 h each, not 5-45 min; drop the old China jobs
-   before adding the new ones; --dry doesn't print fixed neighbours). The revision waits for her T-4044 answer, which
-   may reshape the plan. Asked her whether to fold in T-4044
+   before adding the new ones; --dry doesn't print fixed neighbours). Her 12-15 ~23:10 (a-2026-12-15-56): "for china lets fold in neweset population figures yeah. also we can probably
+   start with a guess of 8km since its not that high income of a coutnry". Next: an Opus planner revises T-6709's plan
+   (T-4044 folded in, all 717 rows; first reach run at 8 km; the check's four fixes), then a fresh check. Was: T-4044
    (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
 2. Mexico and Brazil at 5 km (above).
 3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up.
