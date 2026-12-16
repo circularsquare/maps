@@ -107,7 +107,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
 - T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
-  - Context: Plan: notes/T-4442-plan-next.md (the click's own map patch). Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
+  - Context: Next stage is T-6701 (the click's own map patch). Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -220,9 +220,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows (taking, 2026-12-15, agent g6673)
   - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
   - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
-- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update (taking, 2026-12-15, agent t6675b)
-  - Context: On her Asia save later clicks still wait 120-136 ms behind the name patch (rows wait gone, 874 -> 0 ms; b6675 bench 12-15); find whether the name patch can follow the click instead of preceding it
-  - Goal: Later clicks on running track on her Asia save wait behind no rows or name patch, and stop clicks keep their early path preview
+- T-6701 [P2] {L:edit-speed} {goal:P1} A click's map patch reads only the lines it sends (taking, 2026-12-15, agent t6701)
+  - Context: Plan: notes/T-4442-plan-next.md (checked, Neon fixes folded in). Split from T-4442. On her Asia save each later click's own map patch takes 130-182 ms, because it hashes every noted line; it should walk the noted list and compare only the fields it sends. Astra about 30 min plus a bench pair.
+  - Goal: The click's own map patch on later Asia clicks is smaller than master's in a same-session bench pair
+  - Other: notes/T-4442.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
