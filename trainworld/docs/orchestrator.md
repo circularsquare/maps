@@ -93,8 +93,8 @@ At every report, sweep and free slot, pick in this order:
 - **Core track model first**: among track tasks ready for a slot, one that changes the model underneath (one owner for a piece of
   state, a stored fact replacing a derived one, a second copy deleted: T-5881, T-6111, T-6107) goes before a fix to one symptom
   or a look, unless she is waiting on that fix to play.
-- **Aim for 3-4 track tasks at once** (her 12-16: "keep multiple (ideally like 3-4) track tasks running smoothly without many
-  conflicts. if that's not possible thats okay but you should aim for it"): plan the track queue ahead so each task starts after what
+- **Aim for 2-3 track tasks at once** (her 12-16 evening: "lets also try ot have 2-3 track task srunning at the same time rather
+  tahn 3-4"; her morning words: "keep multiple ... track tasks running smoothly without many conflicts"): plan the track queue ahead so each task starts after what
   it builds on and their files don't overlap (two that both hold net.rs `Network` or save.rs can't run together). Work on what is built or how
   trains run (sim/, routing, track joins) outranks how lines and badges are drawn. An idle watch line whose named task is blocked still
   means: start the next track task that has a plan.
