@@ -26,6 +26,8 @@ export interface LineDemand {
   fullestPct: number;
   /** boardings a day at each stop, both directions, in the line's stop order */
   boardings: number[];
+  /** First boardings per period and stop, both directions in stop order. */
+  tripStarts?: Float32Array[];
   /** riders per segment and period, `loads[period][segment]`: run 0's segments (stop k to
    * k + 1) and then run 1's in its own travel order; periods as game/periods.ts */
   loads: Float32Array[];

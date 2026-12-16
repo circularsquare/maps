@@ -55,10 +55,19 @@ export function localStep(
     }
     const first = solved.indexOf(true);
     const board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [], loads: Float32Array[] = [];
+    const tripStarts: Float32Array[] = [];
+    const takePeriod = (line: LineDemand, q: number, f = 1) => {
+      board.push(scaled(line.board![q], f));
+      alight.push(scaled(line.alight![q], f));
+      arrive.push(scaled((line.arrive ?? line.board!)[q], f));
+      loads.push(scaled(line.loads[q], f));
+      const starts = line.tripStarts?.[q];
+      if (starts?.length === at.stops.length) tripStarts.push(scaled(starts, f));
+    };
     const fareX: number[] = [], baseX: number[] = [];
     for (let q = 0; q < P; q++) {
       if (solved[q]) {
-        board.push(now.board[q]); alight.push(now.alight[q]); arrive.push((now.arrive ?? now.board)[q]); loads.push(now.loads[q]);
+        takePeriod(now, q);
         fareX.push(now.fareX?.[q] ?? 0); baseX.push(now.baseX?.[q] ?? 0);
         continue;
       }
@@ -66,17 +75,17 @@ export function localStep(
       const f = edited && lv && lv.was > 0 ? lv.now / lv.was : 1;
       fareX.push((was.fareX?.[q] ?? 0) * f); baseX.push((was.baseX?.[q] ?? 0) * f);
       if (sameStops && was.loads[q]?.length === now.loads[q]?.length) {
-        board.push(scaled(was.board[q], f)); alight.push(scaled(was.alight[q], f)); arrive.push(scaled((was.arrive ?? was.board)[q], f)); loads.push(scaled(was.loads[q], f));
+        takePeriod(was, q, f);
       } else {
         // on new stops: a solved period's figures (its level's, else the first), sized to the shown period's riders
         const from = lv?.q ?? first, g = riders(now, from) > 0 ? (riders(was, q) * f) / riders(now, from) : 0;
-        board.push(scaled(now.board[from], g)); alight.push(scaled(now.alight[from], g)); arrive.push(scaled((now.arrive ?? now.board)[from], g)); loads.push(scaled(now.loads[from], g));
+        takePeriod(now, from, g);
       }
     }
     const n = at.stops.length, boardings = at.stops.map(() => 0);
     for (const b of board) for (let k = 0; k < n; k++) boardings[k] += b[k] + b[2 * n - 1 - k];
     const allHigh = levels.every((l, q) => l !== "high" || solved[q]);
-    const line: LineDemand = { ...now, ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: allHigh ? now.fullestPct : was.fullestPct, boardings, loads, board, alight, arrive, fareX, baseX };
+    const line: LineDemand = { ...now, ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: allHigh ? now.fullestPct : was.fullestPct, boardings, tripStarts: tripStarts.length === P ? tripStarts : undefined, loads, board, alight, arrive, fareX, baseX };
     lines.set(id, line);
     const wasAt = layoutWas.get(id);
     stationsOf(was, wasAt?.stops.join() === was.stops.join() ? wasAt : { stops: was.stops }, -1);

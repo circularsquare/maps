@@ -677,31 +677,35 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
     const boardings = stops.map(() => 0);
     let fullest = 0;
     const loads: Float32Array[] = [], board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [];
-    const fareX: number[] = [], baseX: number[] = [];
+    const fareX: number[] = [], baseX: number[] = [], tripStarts: Float32Array[] = [];
     res.forEach((r, q) => {
       let fx = 0, bx = 0;
       if (r.fareX) for (let k = o; k < o + 2 * n; k++) fx += r.fareX[k];
       if (r.baseX) for (let k = o; k < o + 2 * n; k++) bx += r.baseX[k];
       fareX.push(fx);
       baseX.push(bx);
+      const starts = new Float32Array(n);
+      tripStarts.push(starts);
       for (let k = 0; k < n; k++) {
         // stop k is route node o + k on run 0 and o + n + (n - 1 - k) on run 1
         const a = o + k, b = o + 2 * n - 1 - k;
         boardings[k] += r.board[a] + r.board[b];
         // T-3348: run 1 may stop at a platform beside the stop
         const sa = st(stops[k]), sb = st(back?.[k] ?? stops[k]), x = day * r.board.length;
+        const ta = withXfer ? r.xferIn![x + a] : 0, tb = withXfer ? r.xferIn![x + b] : 0;
+        starts[k] = Math.max(0, r.board[a] + r.board[b] - ta - tb);
         if (sa === sb) {
           sa.boardings += r.board[a] + r.board[b];
           sa.alightings += r.alight[a] + r.alight[b];
-          if (withXfer) sa.transfers = (sa.transfers ?? 0) + r.xferIn![x + a] + r.xferIn![x + b];
+          if (withXfer) sa.transfers = (sa.transfers ?? 0) + ta + tb;
         } else {
           sa.boardings += r.board[a];
           sa.alightings += r.alight[a];
           sb.boardings += r.board[b];
           sb.alightings += r.alight[b];
           if (withXfer) {
-            sa.transfers = (sa.transfers ?? 0) + r.xferIn![x + a];
-            sb.transfers = (sb.transfers ?? 0) + r.xferIn![x + b];
+            sa.transfers = (sa.transfers ?? 0) + ta;
+            sb.transfers = (sb.transfers ?? 0) + tb;
           }
         }
       }
@@ -718,7 +722,7 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
       if (PERIODS[q].demand === "high")
         for (let k = 0; k < 2 * n; k++) fullest = Math.max(fullest, r.loadOfCrush[o + k]);
     });
-    lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: Math.round(100 * fullest), boardings, loads, board, alight, arrive, fareX, baseX });
+    lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: Math.round(100 * fullest), boardings, tripStarts, loads, board, alight, arrive, fareX, baseX });
   }
   // T-4897: fold each asymmetric exact line's return one-way line into its parent line
   const byIdL = new Map(input.layout.map((x) => [x.id, x]));
@@ -730,7 +734,9 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
     p.fullestPct = Math.max(p.fullestPct, s.fullestPct);
     for (let j = 0; j < stops.length; j++) {
       const k = pl.stops.indexOf(stops[j]);
-      if (k >= 0) p.boardings[k] += s.boardings[j];
+      if (k < 0) continue;
+      p.boardings[k] += s.boardings[j];
+      for (let q = 0; q < res.length; q++) p.tripStarts![q][k] += s.tripStarts![q][j];
     }
     for (let q = 0; q < p.loads.length; q++) {
       if (pl.n === stops.length) {
@@ -835,7 +841,7 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
     for (const { id } of shown) {
       const l = lines.get(id)!;
       n64 += 2 + l.boardings.length + l.fareX!.length + l.baseX!.length;
-      for (let q = 0; q < periods; q++) n32 += l.loads[q].length + l.board![q].length + l.alight![q].length + l.arrive![q].length;
+      for (let q = 0; q < periods; q++) n32 += l.loads[q].length + l.board![q].length + l.alight![q].length + l.arrive![q].length + l.tripStarts![q].length;
     }
     nIdx += stations.size;
     for (const [, p] of purposes ?? []) {
@@ -869,7 +875,7 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
       put64(l.boardings);
       put64(l.fareX!);
       put64(l.baseX!);
-      for (let q = 0; q < periods; q++) { put32(l.loads[q]); put32(l.board![q]); put32(l.alight![q]); put32(l.arrive![q]); }
+      for (let q = 0; q < periods; q++) { put32(l.loads[q]); put32(l.board![q]); put32(l.alight![q]); put32(l.arrive![q]); put32(l.tripStarts![q]); }
     }
     const nStations = stationsOf(stations);
     const ps: [PurposeKey, number][] = [];
@@ -910,8 +916,9 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
       const ridersPerDay = f64[b++], fullestPct = f64[b++];
       const boardings = take64(n), fareX = take64(periods), baseX = take64(periods);
       const loads: Float32Array[] = [], board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [];
-      for (let q = 0; q < periods; q++) { loads.push(take32(2 * (n - 1))); board.push(take32(2 * n)); alight.push(take32(2 * n)); arrive.push(take32(2 * n)); }
-      lines.set(id, { ridersPerDay, fullestPct, boardings, loads, board, alight, arrive, fareX, baseX });
+      const tripStarts: Float32Array[] = [];
+      for (let q = 0; q < periods; q++) { loads.push(take32(2 * (n - 1))); board.push(take32(2 * n)); alight.push(take32(2 * n)); arrive.push(take32(2 * n)); tripStarts.push(take32(n)); }
+      lines.set(id, { ridersPerDay, fullestPct, boardings, tripStarts, loads, board, alight, arrive, fareX, baseX });
     }
     const stations = stationsOf(d.stations);
     const purposes = new Map<PurposeKey, PurposeDemand>();

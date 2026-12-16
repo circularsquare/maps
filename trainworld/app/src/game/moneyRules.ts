@@ -2,8 +2,8 @@
 // and a worker can load them. What they read of the zone boundaries is this thread's (`zonesIn`, game/zonePlace.ts).
 //
 // Fare per ride = base + per km x the ride's length along the line, on the fare curve's first
-// stretch. A ride that changes lines pays the base once: the network's base fares (its boardings
-// scaled to trips by rail trips over all boardings) are shared between lines by `baseTrips`
+// stretch. A ride that changes lines pays the base once: the network's base fares
+// are shared between lines by `baseTrips`
 // (T-2104). What the rest of a bent curve adds (or takes off) on each
 // trip's length is demand's own figure, shared between the lines the trip rides by their km
 // (`LineDemand.fareX`, T-1143, T-1516), so income is what demand charged and no line's is below its
@@ -18,7 +18,7 @@ import { lineLoadsFor } from "./carryLoads";
 import { stationZone, zonesIn } from "./zonePlace";
 import { PERIODS } from "./periods";
 import { stopsById } from "./stops";
-import type { DemandView } from "./demand";
+import type { DemandView, LineDemand } from "./demand";
 import type { LineInput, StationInput, WorldView } from "./types";
 import { freshNow, perLineOf, PerRecord, worldDiff, type PerLine } from "./worldDiff";
 import { timed } from "./stepTimes";
@@ -188,20 +188,13 @@ export function lineBaseScale(boardings: readonly number[], sc: readonly number[
 /** Half of what the network's base fares are shared out by boardings, half by passenger-km. */
 const BASE_BY_BOARDINGS = 0.5;
 
-/** T-2104: each running line's part of the network's base fares a day, in base fares (each times
- * its boarding stop's fare scale, T-1277). The pool is what the base comes to over every line
- * (each boarding times rail trips over boardings), so the network's fares stay the same; it is
- * shared `byBoardings` by boardings and the rest by passenger-km, and no line takes more than one
- * base fare a boarding (a trip pays one base whatever it rides), the excess going to the others by
- * the same weights. Pool and weights are network-wide, since a trip's own legs are not known on
- * the main thread: a short leg (a feeder bus) gets less than an even share and a long one more.
- * `byBoardings` 1 is the even share per boarding. T-3578: with a line's own fare multiple set, the pool also takes what the`r`n * multiples add past one base (demand's `LineDemand.baseX`), and each line's weights and cap are times its own multiple. */
+/** T-2104: share one base per trip by boardings and passenger-km, capped at one base per
+ * boarding. Line multiples scale the weights and caps. The sim supplies their extra income. */
 /** T-4150: the last `baseTrips` of each demand view (the fares' and the regions' figures both ask it of one world) */
 const baseLast = new WeakMap<DemandView, { w: WorldView; fares: MoneyTerms["fares"]; by: number; zl: number; out: Map<string, number> }>();
-/** T-4150: each line's own part of the base share (its terms in order, so the sums add as before); T-4284: kept per line from
- * the world last read, null for a line that takes none */
-type BasePart = { extra: number[]; pk: number; sc: number; b: number; own: number };
-const baseLinesBy = new Map<unknown, PerLine<BasePart | null>>();
+/** Even lines taking no income can have riders in the network's trip total. */
+type BasePart = { transfers: number } | { transfers: number; endpoints: number; extra: number[]; pk: number; sc: number; b: number; own: number; uniform: number };
+const baseLinesBy = new Map<unknown, PerLine<BasePart>>();
 /** T-4284: the part of the base fares last given to each line, by kind (see `baseTrips`) */
 const snappedLast = new Map<unknown, Map<string, number>>();
 /** a game's line ids are used again by the next game's: what is kept per line goes with a load */
@@ -223,21 +216,29 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
   const perBoarding = boardingsAll > 0 ? Math.min(1, dv.railTripsPerDay / boardingsAll) : 1;
   const ids: string[] = [], cap: number[] = [], byB: number[] = [], byKm: number[] = [], own: number[] = [];
   let sumB = 0, sumKm = 0, pool = 0, extra = 0;
+  let transfers = 0, endpoints = 0, uniform: number | undefined;
   const kept = perLineOf(baseLinesBy, kind);
   kept.start(w, [fares, zl]);
   for (const l of w.save.lines) {
     const dm = dv.lines.get(l.id);
     let p = kept.kept(l.id, dm);
     if (p === undefined) p = kept.put(l.id, basePart(w, l, dv, fares), dm);
-    if (!p) continue;
+    transfers += p.transfers;
+    if (!("pk" in p)) continue;
     for (const x of p.extra) extra += x;
     // a line with no passenger-km takes no fare in `incomeFor`, so none of the pool either
     if (!(p.pk > 0)) continue;
     const b = p.b, sc = p.sc, pk = p.pk;
     ids.push(l.id); cap.push(b); byB.push(b); byKm.push(pk * sc); own.push(p.own);
     sumB += b; sumKm += pk * sc; pool += b * perBoarding;
+    endpoints += p.endpoints;
+    uniform ??= p.uniform;
+    if (uniform !== p.uniform) uniform = NaN;
   }
   kept.end();
+  // Keep the original arithmetic where transfers are unknown or cannot change the mean.
+  const starts = boardingsAll - transfers;
+  if (transfers > 0 && Number.isNaN(uniform) && starts > 0) pool = Math.max(0, endpoints / starts * Math.min(boardingsAll, dv.railTripsPerDay));
   // T-3578: a trip pays the base times the largest own multiple of its lines: the pool takes what that adds (or
   // takes off), and each line's share and cap go by its own multiple, so a line at 0x takes none and none goes below 0
   if (own.some((m) => m !== 1)) {
@@ -277,19 +278,38 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
   }
   return out;
 }
-/** A running line's own part of the base share, null when it takes none (not running, no figures for its stops). */
-function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms["fares"]): BasePart | null {
+// A change contributes half a boarding and half an alighting. Subtract both at the
+// boarding stop, including when the rider walked from a neighbouring platform.
+function tripEnds(dm?: LineDemand, endpoints = 0, scales?: number[]) {
+  let transfers = 0;
+  const starts = dm?.tripStarts;
+  if (dm && starts?.length && starts.length === dm.loads.length) {
+    for (const q of starts) if (q?.length !== dm.boardings.length) return { transfers, endpoints };
+    for (let k = 0; k < dm.boardings.length; k++) {
+      let changes = dm.boardings[k];
+      for (const q of starts) changes -= q[k];
+      changes = Math.max(0, changes);
+      transfers += changes;
+      endpoints -= changes * (scales?.[k] ?? 0);
+    }
+  }
+  return { transfers, endpoints };
+}
+
+function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms["fares"]): BasePart {
   const st = w.lineStats[l.id], dm = dv.lines.get(l.id), n = l.stops.length;
-  if (!st || st.status !== "running" || !dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) return null;
+  if (!st || st.status !== "running" || !dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) return tripEnds(dm);
   const byId = stopsById(w), g = lineGeo(w, l, byId);
   const km = g.km, lf = lineFares(dm, fares as Fares);
-  const sc = lineBaseScale(dm.boardings, scalesOf(g, l, byId, lf).sc, dm.alight);
+  const scales = scalesOf(g, l, byId, lf).sc;
+  const sc = lineBaseScale(dm.boardings, scales, dm.alight), b = dm.ridersPerDay * sc;
+  const uniform = scales.every((m) => m === scales[0]) ? scales[0] : NaN;
   // T-3578: what the trips riding it paid past one base, in base fares of its curve
   const ex: number[] = [];
   if (dm.baseX && lf.base > 0) for (const x of dm.baseX) ex.push(x / lf.base);
   let pk = 0;
   for (const seg of lineLoadsFor(dv, l.id, "all", l.stops) ?? dm.loads) if (seg.length === km.length) for (let k = 0; k < seg.length; k++) pk += seg[k] * km[k];
-  return { extra: ex, pk, sc, b: dm.ridersPerDay * sc, own: ownLineFare(lf, l.id) };
+  return { ...tripEnds(dm, b, scales), extra: ex, pk, sc, b, uniform, own: ownLineFare(lf, l.id) };
 }
 
 /** What the figures read of a running line with both runs' stop positions: its stretches' km, run
