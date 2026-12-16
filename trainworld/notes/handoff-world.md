@@ -37,8 +37,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   to her: one smooth sum R d^-A + Rt d^-G with no 300-700 km crossfade, fitted with the levels, one 2.3 h pass for
   levels + no pull + the new shape; waits on her yes. t5960l is near 450k tokens: a new builder does it.
   T-6732 filed; an Opus planner (background agent, ~10:10) writes notes/T-6732-plan.md with France checked like for
-  like against EMP (her 12-16: France's new levels sit further from EMP). T-6733: Astra t6733 builds the GTMD
-  viewer (tools/gtmdview, to be served as twtrips); GTMD CSV downloading to data/raw/gtmd2/ (278 MB). T-6731 (Sonnet t6731): fit board labels with cut
+  like against EMP (her 12-16: France's new levels sit further from EMP). T-6733 landed 554519a4d: the GTMD
+  viewer, http://localhost:8800/twtrips/ (GTMD CSV in data/raw/gtmd2/, 278 MB, kept for T-6730). T-6731 (Sonnet t6731): fit board labels with cut
   or the packs' km: **built, ready to land** after China's queue (fit_board.py is pipeline); US before set to with
   cut by hand; after landing, look at http://localhost:8800/twfit/ (builder had no screenshot). Ready to land after China's queue (pipeline landing refused while a job runs) with
   `--left T-6716` for her calls and the 2.3 h pass; then rerun `longtrip_fit.py --check` once China's market files are
