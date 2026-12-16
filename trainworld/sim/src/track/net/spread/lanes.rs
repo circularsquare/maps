@@ -8,8 +8,19 @@ impl Network {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
         let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed, true);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
-        let (mut slo, mut shi) = (-plen / 2.0, plen / 2.0);
-        for l in &lanes {
+        let span = [-plen / 2.0, plen / 2.0];
+        let corrs = self.lane_corridors(&lanes, plats, span);
+        let (faces, mut rel) = Self::lane_faces(&lanes, &corrs, plats);
+        if !rel[0].is_finite() {
+            rel = span;
+        }
+        let gaps = self.narrowest_gaps(&lanes, &corrs, rel, k);
+        let shift = Self::solve_shifts(&lanes, &faces, &gaps, k)?;
+        Some(LaneShifts { lanes, corrs, outside, faces, gaps, shift, k, rel })
+    }
+
+    fn lane_corridors(&self, lanes: &[Lane], plats: &[SpreadPlatform], [mut slo, mut shi]: [f64; 2]) -> Vec<Vec<(u32, u8, bool, f64)>> {
+        for l in lanes {
             for &(pp, pk, pm, ph, _) in plats {
                 if pp == l.piece && pk == l.key {
                     let (lo, hi) = if l.turned { (l.chain - (pm + ph), l.chain - (pm - ph)) } else { (pm - ph - l.chain, pm + ph - l.chain) };
@@ -18,13 +29,7 @@ impl Network {
                 }
             }
         }
-        let corrs: Vec<Vec<(u32, u8, bool, f64)>> = lanes.iter().map(|l| self.lane_corridor(l, slo, shi)).collect();
-        let (faces, mut rel) = Self::lane_faces(&lanes, &corrs, plats);
-        if !rel[0].is_finite() {
-            rel = [-plen / 2.0, plen / 2.0];
-        }
-        let shift = Self::solve_shifts(&lanes, &faces, k)?;
-        Some(LaneShifts { lanes, corrs, outside, faces, shift, k, rel })
+        lanes.iter().map(|l| self.lane_corridor(l, slo, shi)).collect()
     }
 
     fn lane_faces(lanes: &[Lane], corrs: &[Vec<(u32, u8, bool, f64)>], plats: &[SpreadPlatform]) -> (Vec<Option<u8>>, [f64; 2]) {
@@ -47,19 +52,43 @@ impl Network {
         (faces, [rel_lo, rel_hi])
     }
 
-    fn deficit(lanes: &[Lane], faces: &[Option<u8>], k: f64, g: usize) -> f64 {
+    fn narrowest_gaps(&self, lanes: &[Lane], corrs: &[Vec<(u32, u8, bool, f64)>], rel: [f64; 2], k: f64) -> Vec<f64> {
+        corrs.windows(2).enumerate().map(|(g, pair)| {
+            let mut gap = f64::INFINITY;
+            for &(piece, key, rev, chain) in &pair[0] {
+                let Some(&(_, other, _, _)) = pair[1].iter().find(|p| p.0 == piece) else { continue };
+                let [lo, hi] = Self::lane_span(lanes[g].turned ^ rev, chain, rel);
+                let (lo, hi) = (lo.max(0.0), hi.min(self.edge_len[piece as usize]));
+                if lo > hi { continue; }
+                let steps = ((hi - lo) / CLEAR_STEP_M).ceil() as usize;
+                for i in 0..=steps {
+                    let s = (lo + i as f64 * CLEAR_STEP_M).min(hi);
+                    // The solver replaces station pushes, so only the laid taper counts as existing room.
+                    let width = self.track_laid_at(piece, key, s) - self.track_laid_at(piece, other, s);
+                    gap = gap.min(width.abs());
+                }
+            }
+            if gap.is_finite() { gap } else { (lanes[g].off - lanes[g + 1].off) / k }
+        }).collect()
+    }
+
+    fn lane_span(turned: bool, chain: f64, rel: [f64; 2]) -> [f64; 2] {
+        if turned { [chain - rel[1], chain - rel[0]] } else { [chain + rel[0], chain + rel[1]] }
+    }
+
+    fn deficit(gaps: &[f64], faces: &[Option<u8>], g: usize) -> f64 {
         let strip = faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0);
         let need = TRACK_PITCH_M + if strip { PLATFORM_STRIP_M } else { 0.0 };
-        let short = need - (lanes[g].off - lanes[g + 1].off) / k;
+        let short = need - gaps[g];
         if !strip && (0.0..QUANT).contains(&short) { 0.0 } else { short }
     }
 
-    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], k: f64) -> Option<Vec<f64>> {
+    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], gaps: &[f64], k: f64) -> Option<Vec<f64>> {
         let (i0, i1) = (faces.iter().position(Option::is_some)?, faces.iter().rposition(Option::is_some)?);
         let middle = (lanes[i0].off + lanes[i1].off) / 2.0;
         let mut shift = vec![0.0f64; lanes.len()];
         // A negative deficit absorbs movement from the next track in, including room already made by a jog.
-        let deficit = |g| Self::deficit(lanes, faces, k, g);
+        let deficit = |g| Self::deficit(gaps, faces, g);
         let at = |g: usize| (lanes[g].off + lanes[g + 1].off) / 2.0;
         let last = lanes.len() - 1;
         let left = (0..last).take_while(|&g| at(g) > middle + 0.01 * k).count();
@@ -83,8 +112,11 @@ impl Network {
             return false;
         }
         let old = if added.is_none() {
-            let (faces, _) = Self::lane_faces(&ls.lanes, &ls.corrs, &before.plats);
-            Self::solve_shifts(&ls.lanes, &faces, ls.k)
+            // The old faces can all be across a joint from the current anchor.
+            let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel);
+            let (faces, rel) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
+            let gaps = self.narrowest_gaps(&ls.lanes, &corrs, rel, ls.k);
+            Self::solve_shifts(&ls.lanes, &faces, &gaps, ls.k)
         } else {
             None
         };
@@ -102,14 +134,14 @@ impl Network {
             let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
             let stored = corr.iter().find_map(|&(piece, key, rev, chain)| {
                 let turned = l.turned ^ rev;
-                let [lo, hi] = if turned { [chain - ls.rel[1], chain - ls.rel[0]] } else { [chain + ls.rel[0], chain + ls.rel[1]] };
+                let [lo, hi] = Self::lane_span(turned, chain, ls.rel);
                 before.pushes.iter().find(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
                     .map(|p| if turned { -p.d } else { p.d })
             }).unwrap_or(0.0);
             let base = if added.is_some() { ls.shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
             pinned.push(stored + (ls.shift[i] - base));
         }
-        if pinned.windows(2).enumerate().any(|(g, d)| Self::deficit(&ls.lanes, &ls.faces, ls.k, g) > d[0] - d[1] + 1e-6) {
+        if pinned.windows(2).enumerate().any(|(g, d)| Self::deficit(&ls.gaps, &ls.faces, g) > d[0] - d[1] + 1e-6) {
             return false;
         }
         ls.shift = pinned;

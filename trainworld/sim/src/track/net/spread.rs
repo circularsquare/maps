@@ -110,6 +110,7 @@ struct LaneShifts {
     corrs: Vec<Vec<(u32, u8, bool, f64)>>,
     outside: [Option<f64>; 2],
     faces: Vec<Option<u8>>,
+    gaps: Vec<f64>,
     shift: Vec<f64>,
     k: f64,
     rel: [f64; 2],

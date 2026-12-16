@@ -42,6 +42,70 @@ fn s160(d: f64) -> f64 {
     geom::s_len(d, 160.0 / 3.6)
 }
 
+#[test]
+fn t6661_island_keeps_room_along_the_whole_taper() {
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+    use super::test_util::{at_node, ends, free, node_near};
+
+    // Reverse eased_joint's build order so the wide piece takes the taper.
+    let mut a = api();
+    a.set_track_spacing(4.0);
+    assert_eq!(a.add_route(&ends(free(1500.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let taper = node_near(&a, 1500.0, 0.0);
+    a.set_track_spacing(12.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, taper), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    let (x, _, _) = geom::pos_at(a.w.net.edge_pieces(e), 110.0);
+    let gap = |a: &TrackApi, s| {
+        let net = &a.w.net;
+        let rails = net.edge_recs[e as usize].recs();
+        let y = |i: usize| net.track_pos_at(e, rails[i].key, s).1;
+        (y(0) - y(1)).abs() / net.k_at(0.0)
+    };
+    let need = TRACK_PITCH_M + PLATFORM_STRIP_M;
+    assert!(gap(&a, 10.0) < need && gap(&a, 210.0) > need);
+    assert_eq!(place(&mut a, e, x, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    for s in (10..=210).step_by(5) {
+        let width = gap(&a, s as f64);
+        assert!(width >= need - 1e-6, "gap {width} m at {s} m needs {need} m");
+    }
+}
+
+#[test]
+fn t6661_lengthening_an_island_across_a_joint_counts_the_old_push_once() {
+    use crate::track::net::SpreadAsk;
+    use crate::track::world::Op;
+
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let n = station(&a);
+    let mid = a.w.net.anchor_of(n).unwrap().1;
+    let split = |a: &mut TrackApi, s| {
+        let node = a.w.net.node_count() as u32;
+        let new_edge = a.w.net.edge_count() as u32;
+        assert_eq!(a.run(Op::Split { edge: e, s, node, new_edge }), 0, "{}", a.issues());
+        new_edge
+    };
+    split(&mut a, mid + 40.0);
+    assert_eq!(a.w.net.platform_cover(n).len(), 2);
+    let before = a.w.net.spread_before(n, n);
+    // Splitting behind the anchor puts its middle on a piece absent from the old cover.
+    let home = split(&mut a, mid - 40.0);
+    assert_eq!(a.set_station_props(n, 220, "S".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert_eq!(net.anchor_of(n).unwrap().0, home);
+    assert_eq!(net.platform_cover(n).len(), 3);
+    let ask = SpreadAsk { before: Some(&before), ..Default::default() };
+    let pushes = net.compute_station_spread(n, ask).1.unwrap();
+    assert_eq!(pushes.len(), 6);
+    for p in pushes {
+        let old = before.pushes.iter().find(|q| q.key == p.key).unwrap();
+        assert!(near(p.d, old.d), "{old:?} became {p:?}");
+    }
+}
+
 mod placed_rails {
     use super::*;
     use crate::track::invariants::{take_noted, EditProbe};

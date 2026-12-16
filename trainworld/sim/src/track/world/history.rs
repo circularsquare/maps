@@ -1194,10 +1194,7 @@ impl TrackWorld {
         let again = op.clone();
         let (inv, t, der, spread_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
         let mut issues = if checked { self.check(&t, &der, op_lines.as_deref()) } else { vec![] };
-        if checked {
-            issues.extend(spread_issues);
-        }
-        if issues.is_empty() {
+        if issues.is_empty() && (!checked || spread_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
         let _ = self.apply_raw(inv);
@@ -1206,9 +1203,21 @@ impl TrackWorld {
         let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         if !trial { self.note_lines_with(&t2, &der2, watch); }
         let before = self.check(&t, &der, op_lines.as_deref());
-        let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
-        if !added.is_empty() {
-            return Err(added);
+        issues.retain(|i| !before.iter().any(|b| same_issue(i, b)));
+        for issue in spread_issues {
+            // R42: a platform stopped at a joint cannot use the span the spread tried to clear.
+            if let Issue::NoRoomToSpread { node } = issue {
+                use crate::track::net::Meets;
+                if issues.iter().any(|i| matches!(i, Issue::PlatformRoom {
+                    node: n, meets: Meets::Count | Meets::Kind | Meets::Shift | Meets::Joint, ..
+                } if *n == node)) {
+                    continue;
+                }
+            }
+            issues.push(issue);
+        }
+        if !issues.is_empty() {
+            return Err(issues);
         }
         self.apply_rerouted_inner(again, checked, trial, manual_xo, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
     }
