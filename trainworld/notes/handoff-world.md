@@ -32,7 +32,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   on live shapes; plan check passed with 3 fixes (notes/T-5960-level-check.md). Her answers 12-16 (in the plan's last
   section): trips abroad stay as now, held by lowering the border factor's 0.26, applied and checked by one real
   market-only pass (~2.3 h, 4 cores, her pick over figures-times-factors); Brazil partway. After t5960p lands: Opus
-  world worker (La rows ~45 min, Lb level fit ~80 min), then the 2.3 h pass, then one table to her. US shape: T-6712. Australia HSR PDFs in
+  world worker (La rows ~45 min, Lb level fit ~80 min), then the 2.3 h pass, then one table to her. US shape: T-6712.
+  Running, mine: Opus research helper on long trips against income in poorer countries (her 12-16: "someone must have
+  studied this globally"), writing research/long-trips-by-income.md; its sources may become fit rows for eps. Australia HSR PDFs in
   scratch/pairs-research/fetched/australia: delete both once stored (her: no extra copies).
 - **Commute reach backlog (T-6293):** Mexico 5 (running), Brazil 5 (after China; its subset settled slowly, watch it),
   Philippines 5 (only ceilings; she declined the microdata), Korea 5 (census 1.48 per 100 against live 3.24; 5 km gives
@@ -96,5 +98,7 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - Persistent, don't kill: the queue runner and serve.py on 8800 (restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
 - Standbys: two, 'standby: world data A' and the one started 12-16 ~01:25 (local_4749b0b7). docs/orchestrator/handover.md.
+  /takeover step 3b (replace the used standby yourself on her next turn, never a card) is with the settings changer,
+  waiting for her yes in its tab.
 - Edits under .claude: the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
 - t4876-ahw-ir (failed, Isfahan airport staff) names 84 zones after the conversion: check before any `again`.

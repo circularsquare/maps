@@ -234,7 +234,9 @@ docs/orchestrator/handover.md:
 - Two standbys (12-09): "theres no way to do auto successors from automatic event? ... lets always have 2 standbys. for each of the normal
   orchestrator and the world data"; "if there's two standbys there's two" (no list file). Names (12-09): "its confusing which ones are standbys
   ... which ones are active and which ones are finished". A missing one isn't gone: 12-09, two live standbys were taken for lost and replaced.
-  Taking A before B: 12-10.
+  Taking A before B: 12-10. Replacing the used standby moved into /takeover's step 3b (12-16, after a new world
+  orchestrator asked her to click a standby card): "this is a repeated issue so could you please ensure that whatever
+  information you need to start handovers is read by all new orchestrators?"
 - Nothing of hers gets lost: 12-07, after six answers were missed; no writing her words down as they come: 12-09.
 - A handed-over session asks nothing (12-09): "dont ask questions once you're done as a session. then the question remains open and theres like
   a notification icon i can't remove without answering you".
