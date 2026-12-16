@@ -371,9 +371,7 @@ fn t5417_split_back_vias() {
     let _ = a.w.apply_raw(inv);
 }
 
-/// 10 & 11. Already-broken line (including `path = []`) auto-mends when new track connects its stops, and undo restores exact state.
-#[test]
-fn t5417_mended_and_undo_exact() {
+fn broken_across_stubs() -> (TrackApi, u32) {
     let mut a = api();
     a.set_auto_crossovers(false);
     // Two disconnected stubs with stations A and B
@@ -390,6 +388,24 @@ fn t5417_mended_and_undo_exact() {
     d.path.clear();
     a.w.apply(Op::Line { id: lb, data: Some(d) }).unwrap();
     assert!(a.line_broken(lb) && a.w.net.line_path(lb).is_empty(), "B starts broken with path = []");
+    (a, lb)
+}
+
+#[test]
+fn t6657_remote_track_skips_broken_line() {
+    use crate::track::scans::{take, Scan};
+    let (mut a, lb) = broken_across_stubs();
+    take();
+    assert_eq!(a.add_route(&ends(free(0.0, 5000.0), free(1000.0, 5000.0)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(take()[Scan::RouteCycle as usize], 0);
+    assert!(a.line_broken(lb));
+    assert!(a.edit_impact().is_empty());
+}
+
+/// 10 & 11. Already-broken line (including `path = []`) auto-mends when new track connects its stops, and undo restores exact state.
+#[test]
+fn t5417_mended_and_undo_exact() {
+    let (mut a, lb) = broken_across_stubs();
     let snap = line_snap(&a.w, lb);
     // Connect the two stubs at x=1000 and x=2000 (touching neither A nor B!)
     let n1 = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 1000.0).abs() < 10.0).unwrap();

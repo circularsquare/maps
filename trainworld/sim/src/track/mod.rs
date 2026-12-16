@@ -140,6 +140,12 @@ pub(crate) mod scans {
         COUNTS.with(|c| std::array::from_fn(|i| c[i].replace(0)))
     }
 
+    pub(crate) fn without_counting(proof: impl FnOnce()) {
+        let before = take();
+        proof();
+        COUNTS.with(|c| c.iter().zip(before).for_each(|(slot, n)| slot.set(n)));
+    }
+
     pub(crate) fn start() -> Instant {
         Instant::now()
     }

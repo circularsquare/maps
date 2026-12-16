@@ -149,6 +149,14 @@ pub fn to_triples(rows: &[LineImpact]) -> Vec<f64> {
     rows.iter().flat_map(|r| [r.line as f64, r.kind as u8 as f64, r.at as f64]).collect()
 }
 
+fn lines_over(net: &Network, edges: &[u32]) -> Vec<u32> {
+    let mut lines = net.back_over(edges);
+    for &e in edges.iter().filter(|&&e| net.edge_ok(e)) {
+        lines.extend_from_slice(net.lines_on_edge(e));
+    }
+    lines
+}
+
 fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
     let mut out = vec![];
     if !net.edge_ok(e) { return out; }
@@ -174,20 +182,38 @@ impl TrackWorld {
         let net = &self.net;
         let (mut edges, mut nodes): (Vec<u32>, Vec<u32>) = (t.edges.iter().chain(&der.edges).chain(&der.ways).copied().collect(), t.stations.iter().chain(&der.nodes).chain(&info.pairs).copied().collect());
         for v in [&mut edges, &mut nodes] { v.sort_unstable(); v.dedup(); }
-        let (mut pool, has_dead) = (info.lines.clone(), edges.iter().any(|&e| !net.edge_ok(e)));
-        for &e in edges.iter().filter(|&&e| net.edge_ok(e)) { pool.extend_from_slice(net.lines_on_edge(e)); }
-        pool.extend(net.back_over(&edges));
-        if has_dead || !nodes.is_empty() || (allow_mend && info.adds_track) {
+        let mut pool = lines_over(net, &edges);
+        pool.extend_from_slice(&info.lines);
+        let has_dead = edges.iter().any(|&e| !net.edge_ok(e));
+        let can_mend = allow_mend && info.adds_track;
+        if has_dead || !nodes.is_empty() || can_mend {
+            // A failed search can only see track joined to its stops.
+            let part = std::cell::LazyCell::new(|| {
+                let ends = edges.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]);
+                net.track_part(nodes.iter().copied().chain(ends)).0
+            });
             for l in (0..net.line_count() as u32).filter(|&l| is_rail_parent(net, l)) {
-                let dead = has_dead && (net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()) || net.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok())));
+                let dead = has_dead && net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok());
                 let hit_n = !nodes.is_empty() && (net.line_stops(l).iter().any(|s| nodes.binary_search(s).is_ok()) || net.line_runs(l).iter().any(|r| r.iter().any(|s| nodes.binary_search(&s.node).is_ok())));
-                let mend = allow_mend && info.adds_track && was.broken.get(l as usize).copied().unwrap_or(false);
+                let mend = can_mend && was.broken.get(l as usize) == Some(&true) && net.stops_in_part(l, &part);
                 if dead || hit_n || mend { pool.push(l); }
             }
         }
         pool.retain(|&l| is_rail_parent(net, l));
         pool.sort_unstable();
         pool.dedup();
+        #[cfg(test)]
+        if can_mend {
+            crate::track::scans::without_counting(|| {
+                for (i, &broken) in was.broken.iter().enumerate() {
+                    let l = i as u32;
+                    if broken && is_rail_parent(net, l) && pool.binary_search(&l).is_err() {
+                        let route = net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|input| net.route_cycle(&input.runs()));
+                        assert!(route.is_none(), "skipped a repairable line {l}");
+                    }
+                }
+            });
+        }
         let mut affected = vec![];
         let mut settle_cands = vec![];
         for &l in &pool {
@@ -225,15 +251,20 @@ impl TrackWorld {
                 .collect()
         };
         if !pairs.is_empty() || !info.laid.is_empty() {
-            for l in 0..net.line_count() as u32 {
+            let mut pieces = info.laid.clone();
+            pieces.extend(pairs.iter().flat_map(|(a, b)| a.iter().chain(b)).map(|&(e, _)| e));
+            pieces.sort_unstable();
+            pieces.dedup();
+            let mut candidates = lines_over(net, &pieces);
+            candidates.sort_unstable();
+            candidates.dedup();
+            for l in candidates {
                 if !is_rail_parent(net, l) || affected.iter().any(|x| x.0 == l) || was.broken.get(l as usize).copied().unwrap_or(false) || net.check_line(l).is_err() { continue; }
                 let back = net.back_path(l).unwrap_or_default();
                 let uses = |slots: &[(u32, u8)]| net.line_path(l).iter().chain(&back).any(|&p| slots.binary_search(&(path_edge(p), path_key(p))).is_ok());
                 let on_laid = net.line_path(l).iter().chain(&back).any(|&p| info.laid.binary_search(&path_edge(p)).is_ok());
                 if on_laid || pairs.iter().any(|(x, y)| uses(x) && uses(y)) { affected.push((l, Why::Bridged)); pool.push(l); }
             }
-            pool.sort_unstable();
-            pool.dedup();
         }
         for l in settle_cands {
             if !affected.iter().any(|x| x.0 == l) {

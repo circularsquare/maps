@@ -1250,14 +1250,18 @@ impl Network {
         self.line_ok(i as u32) && self.line_bus[i].is_none() && self.line_ferry[i].is_none()
     }
 
+    pub(super) fn stops_in_part(&self, l: u32, nodes: &[u32]) -> bool {
+        let reached = |n: u32| nodes.binary_search(&n).is_ok();
+        self.line_stops(l).iter().copied().any(reached)
+            || self.line_runs(l).iter().flatten().any(|s| reached(s.node) || reached(s.serves))
+    }
+
     pub(super) fn update_line_views(&mut self, touched: &[u32], nodes: &[u32], stations: &[u32]) {
         let mut lines = touched.to_vec();
         // Removed stations can still occur in runs until the edit finishes.
         if !stations.is_empty() || nodes.iter().any(|&n| self.is_station(n)) {
-            let reached = |n: u32| nodes.binary_search(&n).is_ok();
             for i in 0..self.line_count() {
-                if self.rail_line(i) && (self.line_stops(i as u32).iter().copied().any(reached)
-                    || self.line_runs[i].iter().flatten().any(|s| reached(s.node) || reached(s.serves))) {
+                if self.rail_line(i) && self.stops_in_part(i as u32, nodes) {
                     lines.push(i as u32);
                 }
             }
