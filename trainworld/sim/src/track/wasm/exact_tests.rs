@@ -7,6 +7,95 @@ use super::*;
 use crate::track::tests::{edge, node, single, station, world};
 use crate::track::wasm::test_util::{api_bare as api, older_save, ones_at, plat_of, stand_in_of};
 
+#[test]
+fn t6486_exact_picks_survive_stop_list_edits() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::runs::RunStop;
+    use crate::track::wasm::test_util::{live, scenes};
+
+    let ring = scenes::double_ring();
+    let (mut t, a, c, d) = (ring.a, ring.st_a, ring.st_b, ring.st_c);
+    for e in live(&t) {
+        assert_eq!(t.set_tracks_way(&[e, e], &[0, 1], &[WAY_AB | WAY_BA; 2]), 0, "{}", t.issues());
+    }
+    // Both A and C need a way onto their other platform and back without moving B's pick.
+    let edge = scenes::piece_near(&t, -180.0, 1500.0);
+    assert_eq!(t.add_station_as(3, edge, -180.0, 1500.0, 120, "Passed".into(), scenes::TEMPLATE_SIDE, 2, -180.0, 1500.0), 0, "{}", t.issues());
+    let b = scenes::station_named(&t, "Passed");
+    for (x, dy) in [(-1450.0, 2.0), (-1200.0, -2.0), (-650.0, 2.0), (-430.0, -2.0),
+                    (150.0, 2.0), (400.0, -2.0), (1000.0, 2.0), (1250.0, -2.0)] {
+        let e = scenes::piece_near(&t, x, 1500.0) as f64;
+        t.set_route_join(&[x, 1500.0 + dy, x + 100.0, 1500.0 - dy]);
+        assert_eq!(t.add_route(&[2.0, e, x, 1500.0, 0.0, 2.0, e, x + 100.0, 1500.0, 0.0], &[], 1, false), 0, "{}", t.issues());
+    }
+    t.set_route_join(&[]);
+    assert_eq!(t.construct_all(), 0, "{}", t.issues());
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, c, d], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    let passed = t.passed_stations(l);
+    assert!(passed.chunks_exact(2).any(|pair| pair == [0.0, b as f64]), "{passed:?}, B={b}");
+    assert_eq!(t.one_way_stop(l, c), 0, "{}", t.issues());
+    let at_c = *t.w.net.line_runs(l).iter().flatten().find(|s| s.node == c && s.one).expect("C is one-way");
+    t.set_auto_crossovers(true);
+    let pick_other = |t: &mut TrackApi, stop: RunStop| {
+        let other = t.w.net.side_places(stop.node, stop.side).into_iter().find(|&p| Some(p) != stop.place).expect("second platform");
+        let result = t.platform_stop(l, stop.node, stop.side as u32, other as u32);
+        if t.crossover_offer_info().is_empty() {
+            assert_eq!(result, 0, "{}", t.issues());
+        } else {
+            assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issues());
+        }
+        if t.blueprint_cost() > 0.0 {
+            assert_eq!(t.construct_all(), 0, "{}", t.issues());
+        }
+        let picked = RunStop { place: Some(other), ..stop };
+        assert!(t.w.net.line_runs(l).iter().any(|run| run[1..].contains(&picked)));
+        picked
+    };
+    let picked = pick_other(&mut t, at_c);
+    let edit = |t: &mut TrackApi, stops: &[u32]| {
+        let before = t.w.net.line_runs(l).clone();
+        assert_eq!(t.set_stops(l, stops), 0, "{stops:?}: {}", t.issues());
+        assert!(t.line_running(l), "{stops:?}");
+        assert_eq!(t.line_stops(l), stops);
+        let after = t.w.net.line_runs(l);
+        let visits: Vec<_> = after.iter().flatten().filter(|s| s.node == c).copied().collect();
+        assert_eq!(visits, [picked], "{stops:?}");
+        for (r, (old, run)) in before.iter().zip(after).enumerate() {
+            assert!(run.iter().any(|s| s.node == b));
+            let open = stops.first() != stops.last();
+            if open {
+                let arriving = after[1 - r].last().unwrap();
+                assert_eq!(run[0], RunStop { pin: crate::track::runs::Pin::Auto, ..*arriving });
+            }
+            for (i, s) in old.iter().enumerate().filter(|(_, s)| s.is_pinned()) {
+                // R22 gives a new departing end the arriving run's platform.
+                if super::platforms::leave_copy(old, i, false) || (open && run[0].node == s.node) {
+                    continue;
+                }
+                assert!(run[1..].contains(s), "{stops:?} lost {s:?} going from {before:?} to {after:?}");
+            }
+            assert!(run.iter().skip(usize::from(open)).all(|s| s.is_pinned()), "{run:?}");
+        }
+    };
+    let open = [a, b, c, d];
+    let circle = [a, b, c, d, a];
+    edit(&mut t, &open);
+    let at_a = *t.w.net.line_runs(l)[1].last().unwrap();
+    assert_eq!(at_a.node, a);
+    let picked_a = pick_other(&mut t, at_a);
+    for stops in [&circle[..], &open, &circle] {
+        edit(&mut t, stops);
+        assert_eq!(t.w.net.line_runs(l)[1].last(), Some(&picked_a));
+    }
+    edit(&mut t, &[b, c, d, a]);
+    let reopened = t.w.net.line_runs(l);
+    let arrival = reopened[0].last().unwrap();
+    assert_eq!((arrival.node, arrival.side, arrival.is_pinned()), (a, 0, true));
+    assert!(reopened[1][0].same_plat(arrival));
+}
+
 /// Test helper replacing the deleted `TrackApi::set_exact_back_stops`.
 fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     let net = &t.w.net;

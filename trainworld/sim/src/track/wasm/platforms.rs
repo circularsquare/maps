@@ -121,7 +121,7 @@ fn heading(net: &Network, s: u32, side: u8) -> Option<f64> {
 }
 
 /// Whether `run[i]` is a ring lap's departing first copy (stores where trains leave, not a platform the player set).
-fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
+pub(super) fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
     i == 0 && !balloon && exact_closed(run)
 }
 

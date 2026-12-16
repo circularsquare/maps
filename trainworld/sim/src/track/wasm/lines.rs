@@ -65,8 +65,7 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     if closing {
         d.loop_kind = LoopKind::Circle;
     }
-    let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
-    d.runs = crate::track::runs::autofill(net, &old_runs, &order, d.one_way, None);
+    d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, None);
     if closing {
         close_way(net, id, &mut d);
     }

@@ -552,7 +552,9 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     let had_r1 = !old[1].is_empty();
     let flipped = !old_closed && !new_closed && had_r1
         && reversed_order(old[0].iter().filter_map(|s| order.iter().position(|&x| x == s.serves)));
-    let (old0, old1) = if flipped { (&old[1], &old[0]) } else { (&old[0], &old[1]) };
+    // A lap's first stop records a departure. When opening, only its closing arrival owns the pick.
+    let [old0, old1] = if flipped { [&old[1], &old[0]] } else { old.each_ref() }
+        .map(|run| if !new_closed && exact_closed(run) { &run[1..] } else { run.as_slice() });
     let mut used0 = vec![false; old0.len()];
     let mut used1 = vec![false; old1.len()];
     let keep_role = |old_run: &[RunStop], j: usize, new_end: bool| -> RunStop {
@@ -565,32 +567,33 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         }
         rs
     };
-    let try_pick = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> Option<RunStop> {
-        let found = if closing_match {
-            let last = old_run.len().saturating_sub(1);
-            (!old_run.is_empty() && !used[last] && old_run[last].serves == serves && old_run[last].node == node).then_some(last)
-        } else {
-            (0..old_run.len()).find(|&j| !used[j] && old_run[j].serves == serves && old_run[j].node == node)
-        };
-        found.map(|j| {
-            used[j] = true;
-            keep_role(old_run, j, new_end)
-        })
+    let old_runs = [old0, old1];
+    let try_pick = |r: usize, used: &mut [bool], node: u32, serves: u32, idx: usize, len: usize| {
+        let old_run = old_runs[r];
+        let last = idx + 1 == len;
+        let start = if r == 0 && old_closed && new_closed && last { old_run.len() - 1 } else { 0 };
+        // A new lap's departure can reuse Auto, but only the arrival can take a player's pick.
+        let departure = new_closed && idx == 0 && !exact_closed(old_run);
+        (start..old_run.len())
+            .find(|&j| !used[j] && old_run[j].serves == serves && old_run[j].node == node)
+            .filter(|&j| !departure || old_run[j].pin == Pin::Auto)
+            .map(|j| {
+                used[j] = true;
+                keep_role(old_run, j, idx == 0 || last)
+            })
     };
-    let pick_from = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> RunStop {
-        try_pick(old_run, used, node, serves, closing_match, new_end)
-            .unwrap_or(RunStop { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, serves })
+    let pick_from = |r, used: &mut [bool], node, serves, idx, len| {
+        try_pick(r, used, node, serves, idx, len)
+            .unwrap_or(RunStop { serves, ..RunStop::auto(node) })
     };
 
     if (one_way && new_closed) || order.len() < 2 {
         let mut r0 = Vec::with_capacity(order.len());
         for (idx, &st) in order.iter().enumerate() {
-            let closing_match = new_closed && idx + 1 == order.len() && old_closed;
-            let new_end = idx == 0 || idx + 1 == order.len();
             let node0 = old0.iter().find(|s| s.serves == st && s.is_pinned()).map_or(st, |s| s.node);
-            let rs = try_pick(old0, &mut used0, node0, st, closing_match, new_end).unwrap_or_else(|| {
+            let rs = try_pick(0, &mut used0, node0, st, idx, order.len()).unwrap_or_else(|| {
                 let node1 = old1.iter().find(|s| s.serves == st && s.is_pinned()).map_or(st, |s| s.node);
-                pick_from(old1, &mut used1, node1, st, false, new_end)
+                pick_from(1, &mut used1, node1, st, idx, order.len())
             });
             r0.push(rs);
         }
@@ -676,7 +679,6 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         None
     };
 
-    let old_runs = [old0, old1];
     let pinned_in = |r: usize, st: u32| -> Option<u32> {
         old_runs[r].iter().find(|s| s.serves == st && s.is_pinned()).map(|s| s.node)
     };
@@ -766,13 +768,13 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     let r0: Vec<RunStop> = r0_picks
         .iter()
         .enumerate()
-        .map(|(idx, &(n, st))| pick_from(old0, &mut used0, n, st, new_closed && idx + 1 == r0_picks.len() && old_closed, idx == 0 || idx + 1 == r0_picks.len()))
+        .map(|(idx, &(n, st))| pick_from(0, &mut used0, n, st, idx, r0_picks.len()))
         .collect();
     let r1: Vec<RunStop> = r1_picks
         .iter()
         .rev()
         .enumerate()
-        .map(|(idx, &(n, st))| pick_from(old1, &mut used1, n, st, false, idx == 0 || idx + 1 == r1_picks.len()))
+        .map(|(idx, &(n, st))| pick_from(1, &mut used1, n, st, idx, r1_picks.len()))
         .collect();
     [r0, r1]
 }
