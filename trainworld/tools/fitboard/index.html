@@ -193,6 +193,14 @@ function change({model, prev}) {
   return (pct > 0 ? '+' : '') + pct + '%';
 }
 
+// What the packs were solved with, from the packs themselves: a number is the km of a no-cut curve, null is the
+// with-cut game, undefined is a row measured before this was recorded (only a chosen one is known: its packs match the reach).
+const packsCut = r => 'packs_reach' in r ? r.packs_reach : r.chosen ? r.reach : undefined;
+const packsText = r => {
+  const km = packsCut(r);
+  return km === undefined ? 'reach not recorded' : km === null ? 'with cut' : km + ' km, no cut';
+};
+
 function table() {
   const head = '<tr><th>Country</th>' + NUMBERS.map(n => `<th>${n.title}<br><span class="r">real</span></th><th>game</th><th>game / real</th><th>Change</th>`).join('') + '<th>No cut, at the chosen reach</th></tr>';
   const rows = countries.map(c => {
@@ -203,10 +211,13 @@ function table() {
     const issue = (state === 'next' && !c.chosen && c.candidate?.error) || c.error;
     const error = issue ? '<br><span class="bad">' + escapeText(issue) + '</span>' : '';
     const label = c.chosen ? 'in the game now' : c.candidate?.label || 'no figure yet';
-    const reach = c.default_reach != null ? c.default_reach + ' km, default' : c.reach + ' km';
+    const made = packsCut(c);
+    const next = c.reach != null && made !== undefined && made !== c.reach ?
+      `<br>next: ${c.reach} km, no cut${c.default_reach != null ? ' (default)' : ''}` : '';
+    const reach = packsText(c) + next;
     const b = c.before;
     const before = b ? '<br><span class="r">before: ' + escapeText(b.label || b.measured?.slice(0, 10) || 'earlier packs')
-      + (b.reach != null ? ', ' + b.reach + ' km' : '') + '</span>' : '';
+      + ', ' + packsText(b) + '</span>' : '';
     const values = NUMBERS.map(n => {
       const v = figure(c, n.key);
       if (v.skipped) return '<td colspan="4" class="r">One zone</td>';

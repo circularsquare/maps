@@ -6892,7 +6892,8 @@
         "measured": "2026-12-15T18:15:25.085600+00:00",
         "reach": 10,
         "chosen": false,
-        "label": "No cut, 10 km (12-15)"
+        "label": "12-15",
+        "packs_reach": 10
       },
       "accepted": {
         "trips": {
@@ -7430,7 +7431,8 @@
         "measured": "2026-12-15T16:59:15.768445+00:00",
         "reach": 10,
         "chosen": false,
-        "label": "12-15 re-solve, with cut"
+        "label": "12-15 re-solve",
+        "packs_reach": null
       },
       "accepted": {
         "trips": {
@@ -9722,7 +9724,8 @@
         "measured": "2026-12-15T21:39:19.082033+00:00",
         "reach": 10,
         "chosen": false,
-        "label": ""
+        "label": "",
+        "packs_reach": null
       },
       "accepted": {
         "trips": {
@@ -9909,7 +9912,8 @@
         "measured": "2026-12-16T03:02:04.159449+00:00",
         "reach": 10,
         "chosen": true,
-        "label": ""
+        "label": "",
+        "packs_reach": 10
       },
       "accepted": {
         "trips": {

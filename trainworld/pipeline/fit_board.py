@@ -145,7 +145,11 @@ def update(rows, row):
         if "approved" in baseline:
             row["approved"] = baseline["approved"]
         if baseline and baseline["packs"] != row["packs"]:
+            # packs_reach is copied only when the baseline has it: a row measured before it existed
+            # has no record of its packs' own reach, and the page says so rather than guess.
             row["before"] = {k: baseline.get(k) for k in ("live", "measured", "reach", "chosen", "label")}
+            if "packs_reach" in baseline:
+                row["before"]["packs_reach"] = baseline["packs_reach"]
         elif old and "before" in old:
             row["before"] = old["before"]
         row["accepted"] = baseline.get("accepted", {} if row.get("chosen") else row["live"])
