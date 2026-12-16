@@ -136,9 +136,10 @@ Web first, so it can be shared as a link.
   the other kinds of day follow in the steps after, whose last sends the hours again; the page waits for the first
   before drawing the staged state (`loadsFollow`; a state a newer one replaced goes in with that one;
   past 2 s it is drawn without loads until they come). A full state is built
-  a piece a task outside the message queue, about 0.1 s each on the biggest saves (`stateSteps`,
-  `networkSteps`: the rows, the network in a few pieces, then its post with the trips, never split),
-  previews answered between them; any other message, or a full state sent when fetched ground or streets reprice the
+  one piece per task outside the message queue when a network is posted and the anchor is steady.
+  The rows take four pieces (the complete row read, run tables, marks and track, then the remaining
+  state). The network follows in pieces, with its post and trips kept together (`stateSteps`, `networkSteps`).
+  Previews and eligible edits can go between pieces. Any other message, or a full state sent when fetched ground or streets reprice the
   blueprint, runs what is left first (for that state, begun again on the new model; a held one stays held), so nothing
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a
   paid edit's charge by it). **Every message kind has its answer to a waiting follow-up** [T-4272, T-4281]: the page's
@@ -545,9 +546,10 @@ Web first, so it can be shared as a link.
   cluster each city's layers solve on the stations within its reach, the market on the whole
   cluster [T-756, "Each population on its reach"]. Worker 0 first opens a
   small synthetic everyday layer (`warm.rs`) and the others get packs only once it is ready, so
-  every worker opens on optimised code [T-173]. The clock worker's network snapshot after each
-  service change or change to the built stations (one on no line included) [T-1368] reaches the
-  page; stations on no line only reach zones, outside the network solved [T-2410], and a changed
+  every worker opens on optimised code [T-173]. Service changes and changes to built stations
+  (including those on no line) [T-1368] request a network snapshot for the page. The clock worker
+  checks every 0.5 s after the last request until 0.5 s have passed without an edit and no edit,
+  follow-up, rebuild or train work is pending. Stations on no line only reach zones, outside the network solved [T-2410], and a changed
   network goes to every worker, which takes a newer one between populations. Messages:
   `workers/demandProtocol.ts`; results land in `game/demand.ts`. A sums worker with no WASM
   (`workers/demandSums.worker.ts`) adds up what the main thread used to [T-1208, T-1210]: each

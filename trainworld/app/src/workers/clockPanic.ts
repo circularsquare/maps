@@ -125,9 +125,9 @@ export function keep(edit?: { op: EditOp; n: number; at: number }) {
   } catch (err) { if (isPanic(err)) throw err; }
 }
 
-/** No edit for QUIET_MS, none waiting for its follow-up and no train work owed: no click is about to wait for whole-save work. */
-export function quiet(): boolean {
-  return !!cs.api && !saves.rebuilding && !followUp && !cs.api.owed_left() && Date.now() - saves.editAt >= QUIET_MS;
+/** Saves, drawn checks and demand snapshots can block a click, so wait out queued edits and their follow-ups. */
+export function quiet(ms = QUIET_MS): boolean {
+  return !!cs.api && !saves.rebuilding && !cs.editsQueued && !followUp && !cs.api.owed_left() && Date.now() - saves.editAt >= ms;
 }
 /** The whole copy the journal waits for, when the worker is quiet. */
 export function keepIfDue() {

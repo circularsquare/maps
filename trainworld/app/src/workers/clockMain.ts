@@ -615,7 +615,25 @@ function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: Float32Arr
 
 /** `rowsOnly`: for a rows state (`sendRows`), which carries no drawn pieces: none are made, and the rows read the
  * regions in view and the edit's own first when many are dirty (T-4113) */
-function buildState(rowsOnly = false): ClockState {
+function buildState(rowsOnly: boolean): ClockState {
+  const steps = buildStateSteps(rowsOnly, false);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value.state;
+  }
+}
+
+function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
+  let rowsBetween = 0;
+  function* resume(piece: string, end: number) {
+    if (!pieces) return end;
+    yield;
+    const start = performance.now();
+    rowsBetween += start - end;
+    cs.piece = piece;
+    return start;
+  }
+  if (!rowsOnly) cs.piece = ROWS_PIECES[0];
   const tq0 = performance.now();
   const a = cs.api!;
   stateRows.bind(a, cs.frame);
@@ -653,6 +671,7 @@ function buildState(rowsOnly = false): ClockState {
   const lineRailsNow = rowsOnly ? undefined : lineLists(a);
   if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
+  cs.timing.sTake = w.takeMs;
   cs.timing.sFold = w.foldMs;
   cs.timing.nEdges = w.edges; cs.timing.nNodes = w.nodes; cs.timing.nLines = w.lines; cs.timing.nBuses = w.buses; cs.timing.nRegions = w.leaves; cs.timing.nLeft = w.left;
   if (postCfg.patchMode === "check") checkRows({ edges, nodes, lines }, a, upgradesOf(a));
@@ -677,12 +696,15 @@ function buildState(rowsOnly = false): ClockState {
   syncHolidays();
   applyRunFactors();
   const tq3c = performance.now(); cs.timing.sSync = tq3c - tq3b;
+  // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
+  const tablesAt = yield* resume(ROWS_PIECES[1], tq3c);
   // Keyframes: phase tables, profile meta, and run 0 of every line resampled; a line whose return run
   // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
   // network.ts `backSlot`)
   const meta = a.profile_meta();
   const tables = rowsOnly ? { samples: NO_PHASES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
-  const tq3d = performance.now(); cs.timing.sSamples = tq3d - tq3c;
+  const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
+  const marksAt = yield* resume(ROWS_PIECES[2], tq3d);
   // T-3542: per period, read once per slot serving periods
   const slots = a.period_slots();
   const perSlot = <T>(read: (p: number) => T): T[] => {
@@ -708,7 +730,7 @@ function buildState(rowsOnly = false): ClockState {
     crossings[j + 2] = 3;
     crossings[j + 3] = packCross(inactive[k + 3], inactive[k + 5]);
   }
-  const tq4 = performance.now(); cs.timing.sRest = tq4 - tq3; cs.timing.sMarks = tq4 - tq3d;
+  const tq4 = performance.now(); cs.timing.sRest = tq4 - tq3 - rowsBetween; cs.timing.sMarks = tq4 - marksAt;
   const fullTrack = perSlot((p) => a.full_track_in(p));
   const tq4a = performance.now(); cs.timing.sFull = tq4a - tq4;
   const [totalCost, builtCost] = a.costs();
@@ -716,12 +738,13 @@ function buildState(rowsOnly = false): ClockState {
   if (postCfg.patchMode === "check") { const d = a.kept_check(PERIOD_HOURS); if (d) console.error(`T-4299 check: ${d}`); }
   const blueprintCost = Math.max(totalCost - builtCost, 0);
   const tq5 = performance.now(); cs.timing.sSums = tq5 - tq4a; cs.timing.sCosts = tq5 - tq4;
+  const phasesAt = yield* resume(ROWS_PIECES[3], tq5);
   // (a rows state carries none: the tables changed stay pending for the next full one)
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
-  cs.timing.sPhases = performance.now() - tq5; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
+  cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
-  return {
+  const state: ClockState = {
     version: ++version,
     markers,
     flatLoads,
@@ -764,6 +787,7 @@ function buildState(rowsOnly = false): ClockState {
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
   };
+  return { state, rowsBetween };
 }
 
 /** T-4149: `f`'s answer, its time in `timing[k]` (the edit's answer carries them) */
@@ -875,6 +899,7 @@ export function sendState(service = false, effectiveAt?: number, trips = true, g
   while (!g.next().done);
 }
 
+const ROWS_PIECES = ["rows: read", "rows: tables", "rows: marks and track", "rows: rest"]; // i18n-ignore: diagnostics, not shown to players
 /** T-4281: what each of the drawn network's pieces works out (map/network.ts `networkSteps`, a yield after each), the last
  * with the post and the trips, as an edit's answer names what it waited behind */
 const NET_PIECES = ["network: counts and splits", "network: track", "network: lines", "network: speeds", "network: stations", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players
@@ -887,11 +912,12 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (cs.midLoad) return; // (`restart` sends the loaded game's)
   if (trips && postCfg.patchMode === "check" && cs.api!.owes()) console.error("T-4272 check: a state with trips was built while answered edits still owe their services");
   freezeCheckpoint("build-state-start");
-  cs.piece = "rows";
-  const t0 = performance.now();
-  const s = buildState();
-  freezeCheckpoint("build-state-end", { ms: performance.now() - t0 });
+  const pieces = rowsCanGo();
+  const started = performance.now();
+  const { state: s, rowsBetween } = yield* buildStateSteps(false, pieces);
+  const t0 = started + rowsBetween;
   const t1 = performance.now();
+  freezeCheckpoint("build-state-end", { ms: t1 - t0 });
   if (effectiveAt !== undefined) s.effectiveAt = effectiveAt;
   if (!trips) s.noTrips = true;
   if (ghostFirst) s.ghostFirst = true;
@@ -917,7 +943,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
     return;
   }
   const shifted = !!mainState.shiftFrom;
-  const pieces = rowsCanGo();
   if (pieces) rowsBuilt?.(s, () => {
     // The network and its trips need their own version, but the same row read and money still hold.
     postRows({ ...s, platforms: undefined }, t0);

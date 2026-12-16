@@ -150,7 +150,7 @@ export class StateRows {
    * ways are ordered by the lines on them as the read before left them, `PlatformLines.setLines`) */
   private carry = new Set<number>();
   /** T-4113: what the last read read again, for the notes' work counts */
-  work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: 0, left: 0, busWhy: "", foldMs: 0 };
+  work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: 0, left: 0, busWhy: "", foldMs: 0, takeMs: 0 };
   /** T-4291: what each read changed, numbered (workers/rowLog.ts): the post takes it instead of comparing every row */
   readonly log = new RowLog();
   /** T-4291: the read in progress (from `begin` to the end of `lines`): per kind the ids whose row in the list is another
@@ -327,7 +327,9 @@ export class StateRows {
     this.patchedSince = false;
     const li = a.lines_info();
     a.set_line_stamps(true);
-    const touched = a.take_touched(), changed = a.take_changed_lines();
+    const touched = a.take_touched(), takeAt = performance.now();
+    const changed = a.take_changed_lines();
+    const takeMs = performance.now() - takeAt;
     this.oweFlags(a.take_flag_changes());
     if (this.trackReader === "incremental") {
       const tracks = a.take_track_changes();
@@ -430,7 +432,7 @@ export class StateRows {
     if (!linesAll && nodes.size) for (const [id, k] of this.lineKept) if (k.row.stops.some((s) => nodes.has(s))) lines.add(id);
     // (an "everything" a focus split leaves the rest to the bulk numbers now and its regions to the next read)
     this.scope = { all: taken.all || all && !focus, walk, linesAll, ei, ni, li, edges, nodes, lines, heavies, fresh, bus, taken, dirty };
-    this.work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: taken.leaves, left: taken.left, busWhy: "", foldMs: 0 };
+    this.work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: taken.leaves, left: taken.left, busWhy: "", foldMs: 0, takeMs };
   }
 
   /** the read's scope, begun now when `begin` was not called (a caller reading one part) */

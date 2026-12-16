@@ -22,6 +22,7 @@ import { demandFares, tidyLineFares } from "./clockFares";
 import { followUp, followUpState, whenNoneWaits } from "./clockFollowUp";
 import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
 import { dayEntry, gameNow, hourEntry, moneyNow, regionEntries, shapeHour, todayState } from "./clockMoney";
+import { quiet } from "./clockPanic";
 import { postCfg } from "./clockPost";
 import { city, cs, frameSpec, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
@@ -973,7 +974,14 @@ export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
   if (cs.midLoad) return;
   snapWhy.add(why);
-  snapTimer = setTimeout(() => { if (cs.api && !cs.midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
+  armSnapshot();
+}
+function armSnapshot() {
+  snapTimer = setTimeout(() => {
+    if (!cs.api || cs.midLoad) return;
+    if (!quiet(SNAPSHOT_DEBOUNCE_MS)) return armSnapshot();
+    lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); // i18n-ignore: diagnostics, not shown to players
+  }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
 }
 /** what asked for the snapshot since the last one went, and none from then on */
 export function takeSnapWhy(): string {
