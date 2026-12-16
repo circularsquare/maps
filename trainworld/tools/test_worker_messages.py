@@ -78,7 +78,7 @@ class WorkerMessages(unittest.TestCase):
         self.assertIn("PLUM", wm.load_json(self.run_dir / "reply.json", {})["text"])
         self.assertEqual(self.hook(), "")
 
-    def test_say_commits_each_plan_separately_only_while_waiting(self):
+    def test_say_commits_answer_then_correction_on_each_plan_separately(self):
         tw = testroot.make(self)
 
         def git(*args):
@@ -110,11 +110,17 @@ class WorkerMessages(unittest.TestCase):
             self.assertRegex(lines[2], r"^\*\*Call made mid-build, \d\d-\d\d \d\d:\d\d ")
             self.assertIn('answering demo\'s question 2):** PLUM Question: "Which fruit?"', lines[2])
         self.assertTrue(plan.read_text(encoding="utf-8").endswith("\n\nbody\n"))
-        head = git("rev-parse", "HEAD")
         self.state["questions"][-1]["reply"] = "answer"
         wm.save_json(self.path, self.state)
+        self.args.text = "Correction:\nPEAR"
         self.assertEqual(self.say(), 0)
-        self.assertEqual(git("rev-parse", "HEAD"), head)
+        for rev, tid in (("HEAD~1", "T-1"), ("HEAD", "T-2")):
+            path = f"trainworld/notes/{tid}-plan.md"
+            self.assertEqual(git("show", "--format=", "--name-only", rev).strip(), path)
+            lines = git("show", f"{rev}:{path}").splitlines()
+            self.assertIn('PLUM Question: "Which fruit?"', lines[2])
+            self.assertTrue(lines[4].endswith("(orchestrator, to demo):** Correction: PEAR"))
+        self.assertTrue(plan.read_text(encoding="utf-8").endswith("\n\nbody\n"))
         self.assertEqual(git("status", "--porcelain"), before)
 
     def test_legacy_runs(self):

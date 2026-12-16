@@ -301,24 +301,27 @@ def question_for_answer(state, resume=False):
     return n, text[:question.TEXT_MAX] or "[question text unavailable]"
 
 
-def record_answer(state, asked, answer):
+def record_message(state, asked, message):
     import tasks
     ids = dict.fromkeys(t.strip() for t in (state.get("task") or "").split(",") if t.strip())
     if not ids:
-        print("no task on this run: the answer is on no plan")
+        print("no task on this run: the message is on no plan")
         return
-    n, text = asked
-    source = f"{state['name']}'s question {n}"
+    source = f"to {state['name']}"
+    body = " ".join(message.splitlines())
+    if asked:
+        n, text = asked
+        source = f"answering {state['name']}'s question {n}"
+        body += f' Question: "{text}"'
     stamp = time.strftime("%m-%d %H:%M")
-    line = (f"**Call made mid-build, {stamp} (orchestrator, answering {source}):** "
-            f'{" ".join(answer.splitlines())} Question: "{text}"')
+    line = f"{tasks.PLAN_CALL}{stamp} (orchestrator, {source}):** {body}"
     try:
         root = tasks.Root(str(twpaths.main()))
     except (OSError, twpaths.Refused) as exc:
-        print(f"plan: {exc}, add the answer by hand")
+        print(f"plan: {exc}, add the message by hand")
         return
     for tid in ids:
-        print(tasks.add_plan_call(root, tid, line, f"{tid}: mid-build call from {source}."))
+        print(tasks.add_plan_call(root, tid, line, f"{tid}: mid-build call {source}."))
 
 
 def say_cmd(a, runs_dir, label):
@@ -345,10 +348,10 @@ def say_cmd(a, runs_dir, label):
     if asked:
         print("message left for %s: a question is waiting, so it gets this within 5 seconds as its answer. "
               "Run folder: %s" % (a.name, run_dir))
-        record_answer(r, asked, a.text)
     else:
         print("message left for %s (%d unread); it reaches the worker within seconds of its current "
               "tool call ending (a long test holds it), in the same conversation. Run folder: %s" % (a.name, n, run_dir))
+    record_message(r, asked, a.text)
     return 0
 
 

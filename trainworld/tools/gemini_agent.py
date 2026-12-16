@@ -1037,8 +1037,8 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     asked = worker_messages.question_for_answer(r, resume=True) if a.note else None
     spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
                    (["--note=" + a.note] if a.note else []))
-    if asked:
-        worker_messages.record_answer(r, asked, a.note)
+    if a.note:
+        worker_messages.record_message(r, asked, a.note)
     print("resumed %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
           "Run folder: %s" % (label, a.name, again.tree, again.timeout, run_dir))
     return 0

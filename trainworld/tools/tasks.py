@@ -399,6 +399,7 @@ def start_candidates(r, ends=None):
 
 
 PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
+PLAN_CALL = "**Call made mid-build, "
 PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 
@@ -431,7 +432,13 @@ def add_plan_call(r, tid, line, msg):
             if text.startswith("# "):
                 title, _, text = text.partition("\n")
                 head = title + "\n\n"
-            write(path, head + line + "\n\n" + text.lstrip("\n"), eol)
+            # A handwritten call can span several lines. Keep its paragraph intact.
+            text = text.lstrip("\n")
+            while text.startswith(PLAN_CALL):
+                call, _, text = text.partition("\n\n")
+                head += call + "\n\n"
+                text = text.lstrip("\n")
+            write(path, head + line + "\n\n" + text, eol)
             written = True
         branch = git_out(r.root, "rev-parse", "--abbrev-ref", "HEAD").strip()
         if branch != "master":
@@ -442,7 +449,7 @@ def add_plan_call(r, tid, line, msg):
         commit = git_out(r.root, "rev-parse", "--short", "HEAD").strip()
         return f"plan: committed {commit} {rel}"
     except (OSError, RuntimeError, UnicodeError, subprocess.SubprocessError) as exc:
-        action = "commit it by hand" if written else "add the answer by hand"
+        action = "commit it by hand" if written else "add the message by hand"
         return f"plan: {rel}: {' '.join(str(exc).splitlines())}, {action}"
 
 

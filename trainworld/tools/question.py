@@ -6,7 +6,7 @@ Use when a plan gap or a choice the brief leaves open matters and you would othe
 
 Use single quotes with no single quote inside. The runner forwards the question to the orchestrator's inbox and turns
 the orchestrator's next `gemini_agent.py say`, `codex_agent.py say` or `claude_agent.py say` into the reply printed here.
-The answer also goes at the top of the task's plan on master.
+Every say and resume note goes at the top of the task's plan on master, in send order.
 """
 import json
 import os
