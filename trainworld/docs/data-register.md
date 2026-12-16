@@ -362,6 +362,12 @@ km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional f
 table volume, France's EMP 2019 in SDES's five classes, Italy's Audimob 2019 in four), EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
 game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
 by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
+Trips abroad by border, for T-6730 (research/trips-abroad-by-border.md, 12-16), not yet used: ? GTMD 2.0 (EUI,
+Zenodo, 2019, every country pair, visitors by residence from UN Tourism arrivals with a gravity fill; licence wording
+to check), ? Eurostat tour_dem_ttw (residents' overnight trips by destination), ? StatCan (Canada-US) and INEGI
+(Mexico-US) with day trips, ? the flights project's air pairs as a floor (about 1.3x high). Ruled out as figures:
+land crossing counts (mostly commuters, ceilings only). Needs a manual download: the UN Tourism Yearbook by origin
+(paid, 403 to automated reads), ASEANstats (interactive only).
 
 City pairs (T-5960) sit there too, as `pairs` rows on the average day, each a floor with its modes and a card: U CNMC
 INF/DTSP/269/25 (Madrid - Barcelona and Madrid - Valencia, all modes with the car modelled, and rail + air + bus),
