@@ -8,3 +8,5 @@
 
 **Call made mid-build, 12-16 13:20 (orchestrator, to t6702):** From the orchestrator: same for net/stations.rs anchor_of, and for any other function t6705b (T-6705) also changes: you keep it and land first; T-6705 rebases onto yours.
 
+**Call made mid-build, 12-16 13:37 (orchestrator, to t6702):** Review findings (Neon, no plan changes): artifacts/trainworld/gemini/t6702-review.md, 4 findings (built_ports leaking blueprint-node edits into touch.built_nodes; missed port readers in wasm/rebuild.rs; Join::Loose on a virtual host end in wasm/route.rs end_target_offs; half-switched ports_at/node_ends callers in wasm/stations.rs and net/conns.rs). Check each against the code and fix the real ones; say in your report which you judged not real and why. Then the full Rust suite (agent_cargo.py test --full) and check, and report. General rule: fix your own code and carry on; stop and ask with question.py before you change a test's expected result, loosen or skip a check, or change a rule.
+
