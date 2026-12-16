@@ -20,8 +20,6 @@ export const STATION_END_SIDE_M = 8;
 // a branch; a node (a loose end to carry on from) keeps more
 export const TRACK_NODE_PX = 12;
 export const TRACK_EDGE_PX = 8;
-/** T-3204: at a wider piece's end with 2+ tracks drawn, the pointer within this of the node picks none of them zoomed out */
-export const DEAD_PX = 3;
 /** T-2404: the pointer this near a segment whose state is held (twice the node snap, so the state
  * lands before the pointer reaches what it could snap to), unless this near the start */
 export const HELD_NEAR_PX = 2 * TRACK_NODE_PX, HELD_START_PX = 3 * TRACK_NODE_PX;

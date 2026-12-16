@@ -120,7 +120,8 @@ export function placeMarks(tk: Tools) {
     !(tk.start && endNode(tk.start.end) === hTrack.node)
       ? slotTargetsAt(tk, w, n, hTrack.node, true)
       : null;
-  let endPick = false;
+  const activeSlot = slotTargets && hTrack?.kind === "node" && hTrack.pick?.piece === slotTargets.edge.id ? hTrack.pick.slot : -1;
+  let endPick = activeSlot >= 0;
   let activeSlotConflict = false;
   if (start) {
     const pv = tk.shownPreview;
@@ -131,7 +132,7 @@ export function placeMarks(tk: Tools) {
       // T-4994: dots on the tracks of a wider piece the route joins (`TrackApi::preview_dots`)
       if (pv.dots) {
         for (let i = 0; i + 2 < pv.dots.length; i += 3) {
-          if (pv.dots[i + 2] === 1 && slotTargets) { endPick = true; continue; }
+          if (pv.dots[i + 2] === 1 && activeSlot >= 0) continue;
           put(el(tk, k++, "snap-ring join pick"), pv.dots[i], pv.dots[i + 1]);
           if (pv.dots[i + 2] === 1) endPick = true;
         }
@@ -154,8 +155,6 @@ export function placeMarks(tk: Tools) {
   }
   // T-5185: per-slot snap targets with direction arrows (and direction-match state) at multi-track end nodes
   if (slotTargets) {
-    endPick = true;
-    const activeSlot = hTrack?.kind === "node" && hTrack.pick?.piece === slotTargets.edge.id ? hTrack.pick.slot : -1;
     for (const s of slotTargets.slots) {
       const active = s.slot === activeSlot;
       if (active && s.match === "conflict") activeSlotConflict = true;

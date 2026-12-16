@@ -11,12 +11,13 @@ import { world } from "../game/world";
 import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import { spreadApart } from "./trackButtonRow";
+import { pickTrackEnd } from "./trackEndPick";
 import { LANE_PART_PX } from "./rendererParts";
 import { type TrackEdge } from "../game/types";
-import { isFullS, nearestPoint, railHit, slotLines } from "./trackStrokes";
+import { isFullS, nearestPoint, oneStroke, railHit, slotLines } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
-import { BESIDE_PX, DEAD_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
+import { BESIDE_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
 import { layout } from "./stationTool";
 import { endNode, straightOn } from "./trackDraw";
 import type { Tools } from "./tools";
@@ -110,8 +111,6 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   const near: { d: number; raw: number; pastEnd: number; hit: Snap }[] = [];
   const tramOnly = station && !tk.autoProbe ? stationOnTram.peek() : null, tramOf = station ? tramEdgeSet(tk, w) : null, buswayOf = station ? buswayEdgeSet(tk, w) : null;
   const byId = !station ? edgeById(tk, w) : null;
-  // T-5836: the track tool hits the nearest track as drawn, its point on it (no ring stretched beside it), and with
-  // single track picked the one track there (none where two are drawn as one: the sim takes the track beside the route)
   const perPx = trackTool || station ? kAtY(fy) / tk.pxPerMetre(fx, fy) : 0;
   const drawTracks = trackTool ? buildMode(true).count : 0;
   for (const { edge, pts, ks } of nearEdges ?? [...n.edgePts].map(([edge, pts]) => ({ edge, pts, ks: null }))) {
@@ -119,27 +118,11 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     if (trackTool) {
       const e = byId!.get(edge), r = e ? railHit(pts, e, fx, fy, perPx, laneOff) : null;
       if (!e || !r || r.px > edgePx) continue;
-      let pick: RouteTrackPick | undefined;
-      let dots: [number, number][] | undefined;
+      const hit: Extract<Snap, { kind: "edge" }> = { kind: "edge", edge, lx: r.x, ly: r.y };
       if (!r.same) {
-        if (singleTrackDraw && e.tracks >= 2) {
-          pick = { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM };
-        } else if (!singleTrackDraw && drawTracks >= 2 && e.tracks > drawTracks) {
-          const lines = slotLines(pts, e);
-          if (lines.length === e.tracks) {
-            const s = fractionAlong(pts, r.x, r.y) * e.lengthM;
-            const atRails = lines.map((l, slot) => {
-              const [x, y] = nearestPoint(l, fx, fy);
-              return { x, y, slot, s };
-            });
-            const bestI = nearestWindow(atRails, drawTracks, fx, fy);
-            const chosen = atRails.slice(bestI, bestI + drawTracks);
-            pick = windowPick(edge, chosen);
-            dots = chosen.map((p) => [p.x, p.y] as [number, number]);
-          }
-        }
+        hit.pick = { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM };
       }
-      near.push({ d: r.px, raw: r.px, pastEnd: 0, hit: { kind: "edge", edge, lx: r.x, ly: r.y, ...(pick ? { pick } : {}), ...(dots ? { dots } : {}) } });
+      near.push({ d: r.px, raw: r.px, pastEnd: 0, hit });
       continue;
     }
     // T-4010: a train station goes on train track only and a tram stop on tram track only
@@ -201,10 +184,17 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     return dd || a.raw - b.raw;
   });
   if (!station) {
-    if (!singleTrackDraw) return candidates[0].hit;
     for (const { hit } of candidates) {
-      if (hit.kind === "edge" && (byId!.get(hit.edge)?.tracks ?? 0) >= 2 && (hit.pick ? onStartTrack(startSlots, hit.pick) : startSlots !== null)) continue;
-      return hit;
+      if (hit.kind !== "edge" || !trackTool) return hit;
+      const edge = byId!.get(hit.edge)!;
+      if (edge.tracks < 2) return hit;
+      if (singleTrackDraw && (hit.pick ? onStartTrack(startSlots, hit.pick) : startSlots !== null)) continue;
+      if (drawTracks <= 1 || !hit.pick) return hit;
+      const rails = slotLines(n.edgePts.get(edge.id)!, edge).map((line) => {
+        const [x, y] = nearestPoint(line, fx, fy);
+        return { x, y };
+      });
+      return { ...hit, ...pointerJoin(hit.pick, rails, drawTracks, fx, fy, perPx) };
     }
     return { kind: "free", lx: fx, ly: fy };
   }
@@ -289,90 +279,43 @@ export function withJoin(tk: Tools, hit: Snap, px: number, py: number): Snap {
   return { ...hit, ...(j.pick ? { pick: j.pick } : {}), ...(j.dot ? { dot: j.dot } : {}), ...(j.dots ? { dots: j.dots } : {}), ...(j.connect ? { connect: true as const } : {}) };
 }
 
-/**
- * T-3137 / T-5172 (Slice 4): exact track identity (`pick`: piece, slot, chainage) under the pointer (px, py, local
- * units) at node `hit`, from the drawn track ends (`trackEndPts`, station spreads included), plus `dot`, where the ring
- * sits in screen px off the node: on that track's end. Where two ends are drawn as one it takes neither (the sim joins
- * the track beside the route); at a double's loose end the pointer's side always picks one (T-3956).
- */
-export function joinPoint(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined {
+export function joinPoint(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number) {
   if (tool.peek() !== "track") return undefined;
-  // T-4674: 2 or more tracks drawn to a node: pick the track under the pointer on a wider piece there (`bundle_pick`)
-  if (!singleTrack.peek()) return pointerJoin(tk, hit, px, py);
   const w = clickWorld(), n = tk.pickNet;
   if (!w || !n) return undefined;
-  return pickNodeTrack(tk, w, n, hit, px, py);
-}
-
-/**
- * T-5408: single shared picker for single-track snapping at a node, used identically by hover ring/targets and click
- * start/end anchoring so the ringed rail and the built start rail can never disagree at any zoom.
- */
-function pickNodeTrack(
-  tk: Tools,
-  w: NonNullable<ReturnType<typeof world.peek>>,
-  n: NonNullable<Tools["pickNet"]>,
-  hit: Extract<Spot, { kind: "node" }>,
-  px: number,
-  py: number,
-): { pick?: RouteTrackPick; dot?: [number, number]; connect?: true } | undefined {
-  const [qx, qy] = tk.screen(px, py);
-  const st = !(tk.start && endNode(tk.start.end) === hit.node) ? slotTargetsAt(tk, w, n, hit.node, false) : null;
-  if (st) {
-    let best = st.slots[0], bestD = Infinity;
-    for (const s of st.slots) {
-      const d = Math.hypot(s.sx - qx, s.sy - qy);
-      if (d < bestD) (bestD = d), (best = s);
-    }
-    return { pick: best.pick, dot: [best.dx, best.dy], ...(best.loose ? { connect: true as const } : {}) };
-  }
+  const [qx, qy] = tk.screen(px, py), [nx, ny] = tk.screen(hit.lx, hit.ly);
+  const count = buildMode(true).count;
+  const targets = count === 1 && !(tk.start && endNode(tk.start.end) === hit.node)
+    ? slotTargetsAt(tk, w, n, hit.node, false) : null;
   const atNode = edgesAt(tk, w).get(hit.node) ?? [];
-  // Prefer wider pieces on shared rail coordinates (e.g. 4-to-2 taper) so every slot belongs to the wider bundle.
-  const multi = atNode.filter((e) => e.tracks >= 2).sort((a, b) => b.tracks - a.tracks);
-  let best: { d: number; sx: number; sy: number; x: number; y: number; edge: TrackEdge; loose: boolean; pick: RouteTrackPick } | null = null;
-  let anyLoose = false;
-  for (const edge of multi) {
-    const looseBit = edge.a === hit.node ? 0 : 1;
-    for (const end of tk.trackEndPts(n, edge, hit.node)) {
-      const isLoose = (((edge.loose?.[end.idx] ?? 0) >> looseBit) & 1) === 1;
-      if (isLoose) anyLoose = true;
+  const candidates = [];
+  for (const edge of atNode) {
+    if (targets?.edge === edge) {
+      for (const t of targets.slots) candidates.push({ ...t, edge, d: Math.hypot(t.sx - qx, t.sy - qy) });
+      continue;
+    }
+    const ends = tk.trackEndPts(n, edge, hit.node);
+    const merged = !tk.overlay.renderer.laneOffPx && oneStroke(n.edgeDraw?.get(edge.id));
+    for (const end of ends) {
       const [sx, sy] = tk.screen(end.x, end.y);
-      const d = Math.hypot(sx - qx, sy - qy);
-      if (!best || d < best.d - 0.1) best = { d, sx, sy, x: end.x, y: end.y, edge, loose: isLoose, pick: { piece: edge.id, slot: end.slot, s: end.s } };
+      const loose = ((edge.loose?.[end.idx] ?? 0) & (edge.a === hit.node ? 1 : 2)) !== 0;
+      const pick = { piece: edge.id, slot: end.slot, s: end.s };
+      candidates.push({ sx, sy, loose, pick, edge, ends, merged, d: Math.hypot(sx - qx, sy - qy) });
     }
   }
-  if (!best) {
-    // Shifted single-track end: place the snap ring directly on the drawn rail endpoint.
-    let sBest: { d: number; sx: number; sy: number } | null = null;
-    for (const edge of atNode) {
-      if (edge.tracks !== 1) continue;
-      for (const end of tk.trackEndPts(n, edge, hit.node)) {
-        const [sx, sy] = tk.screen(end.x, end.y);
-        const d = Math.hypot(sx - qx, sy - qy);
-        if (!sBest || d < sBest.d) sBest = { d, sx, sy };
-      }
-    }
-    if (!sBest) return undefined;
-    const [fx, fy] = tk.screen(hit.lx, hit.ly);
-    const dx = sBest.sx - fx, dy = sBest.sy - fy;
-    return Math.hypot(dx, dy) > 0.5 ? { dot: [dx, dy] } : undefined;
+  const perPx = kAtY(py) / tk.pxPerMetre(px, py);
+  const best = pickTrackEnd(candidates, targets, (p) => {
+    const line = slotLines(n.edgePts.get(p.edge.id)!, p.edge)[0];
+    return nearestPoint(line, px, py)[2] / perPx;
+  });
+  if (!best) return undefined;
+  const { pick, sx, sy, edge } = best;
+  const dot: [number, number] = [sx - nx, sy - ny];
+  if (best.ends) {
+    if (best.ends.length !== edge.tracks) return undefined;
+    if (count > 1) return { dot, ...pointerJoin(pick, best.ends, count, px, py, perPx) };
   }
-  const hasUnconnected =
-    anyLoose ||
-    doubleEnds(tk, w).loose.has(hit.node) ||
-    multi.some((e) => e.tracks !== best!.edge.tracks);
-  const [fx, fy] = tk.screen(hit.lx, hit.ly);
-  const pts = n.edgePts.get(best.edge.id);
-  const perPx = kAtY(hit.ly) / tk.pxPerMetre(hit.lx, hit.ly);
-  const r = pts ? railHit(pts, best.edge, best.x, best.y, perPx, tk.overlay.renderer.laneOffPx) : null;
-  if (!r) {
-    const dot: [number, number] = [best.sx - fx, best.sy - fy];
-    return { pick: best.pick, dot, ...(best.loose ? { connect: true as const } : {}) };
-  }
-  const [rx, ry] = tk.screen(r.x, r.y);
-  const dot: [number, number] = [rx - fx, ry - fy];
-  if (!hasUnconnected && r.same) return { dot };
-  return { pick: best.pick, dot, ...(best.loose ? { connect: true as const } : {}) };
+  return { pick, dot, ...(best.loose && edge.tracks > 1 ? { connect: true as const } : {}) };
 }
 
 export function edgeById(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge> {
@@ -435,91 +378,43 @@ function bundleStartSlots(tk: Tools, w: NonNullable<ReturnType<typeof world.peek
   return map;
 }
 
-/** T-4674, T-5091, T-5172, T-5255: for 2+ tracks drawn to node `hit`, pick the `k` nearest adjacent tracks on a
- * wider piece there, locking their exact track identities (`pick` with `slot2` for even `k`) and returning `dots`
- * (one yellow dot per chosen track) so hovering a 4-track end shows 2 dots and clicking locks those exact tracks. */
-export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][] } | undefined {
-  const [nx, ny] = tk.screen(hit.lx, hit.ly), [qx, qy] = tk.screen(px, py);
-  const w = clickWorld(), n = tk.pickNet;
-  let dot: [number, number] | undefined;
-  let dots: [number, number][] | undefined;
-  let trackPick: RouteTrackPick | undefined;
-  if (w && n) {
-    const k = buildMode(true).count;
-    const atNode = edgesAt(tk, w).get(hit.node);
-    const wide = atNode?.reduce<TrackEdge | null>((best, e) => (e.tracks >= k && (!best || e.tracks > best.tracks) ? e : best), null);
-    if (k >= 2 && atNode && atNode.length >= 2 && (!wide || wide.tracks <= k)) {
-      // T-6081: at a multi-piece node with no piece wider than `k`, name the track end nearest the pointer (plus
-      // `slot2` when the next nearest is on the same piece) so `bundle_pick` places the `k`-wide window around it.
-      const all: { piece: number; slot: number; s: number; x: number; y: number; sx: number; sy: number; d: number }[] = [];
-      for (const e of atNode) {
-        for (const p of tk.trackEndPts(n, e, hit.node)) {
-          const [sx, sy] = tk.screen(p.x, p.y);
-          all.push({ piece: e.id, slot: p.slot, s: p.s, x: p.x, y: p.y, sx, sy, d: Math.hypot(p.x - px, p.y - py) });
-        }
-      }
-      if (all.length >= 2) {
-        let minSx = Infinity, maxSx = -Infinity, minSy = Infinity, maxSy = -Infinity;
-        for (const p of all) {
-          if (p.sx < minSx) minSx = p.sx;
-          if (p.sx > maxSx) maxSx = p.sx;
-          if (p.sy < minSy) minSy = p.sy;
-          if (p.sy > maxSy) maxSy = p.sy;
-        }
-        const apart = Math.hypot(maxSx - minSx, maxSy - minSy) > 2;
-        if (!(tk.overlay.renderer.laneOffPx > 0 || apart || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
-        all.sort((a, b) => a.d - b.d);
-        const first = all[0], second = all[1];
-        const slot2 = second.piece === first.piece && Math.abs(second.slot - first.slot) === 1 ? second.slot : undefined;
-        trackPick = { piece: first.piece, slot: first.slot, s: first.s, ...(slot2 !== undefined ? { slot2 } : {}) };
-        if (Math.hypot(first.sx - nx, first.sy - ny) > 0.5) dot = [first.sx - nx, first.sy - ny];
-      }
-    } else if (wide) {
-      const ends = tk.trackEndPts(n, wide, hit.node);
-      if (ends.length >= k) {
-        const wideMulti = wide.tracks > k;
-        const [s0x, s0y] = tk.screen(ends[0].x, ends[0].y);
-        const [s1x, s1y] = ends.length > 1 ? tk.screen(ends[1].x, ends[1].y) : [s0x, s0y];
-        const apart = wideMulti && Math.hypot(s1x - s0x, s1y - s0y) > 2;
-        if (!(tk.overlay.renderer.laneOffPx > 0 || apart || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
-        const bestI = nearestWindow(ends, k, px, py);
-        const chosen = ends.slice(bestI, bestI + k);
-        if (wideMulti) {
-          dots = chosen.map((p) => [p.x, p.y] as [number, number]);
-          trackPick = windowPick(wide.id, chosen);
-        } else {
-          let mx = 0, my = 0;
-          for (const p of chosen) (mx += p.x), (my += p.y);
-          const [dx, dy] = tk.screen(mx / chosen.length, my / chosen.length);
-          if (Math.hypot(dx - nx, dy - ny) > 0.5) dot = [dx - nx, dy - ny];
-        }
-      }
+/** The simulation centres its own window on the clicked rail. Only a pointer inside a gap
+ * can choose the neighbour to break a tie. Hover dots must include the clicked rail. */
+function pointerJoin(pick: RouteTrackPick, rails: readonly { x: number; y: number }[], k: number, px: number, py: number, perPx: number) {
+  const a = rails[pick.slot];
+  if (!a) return { pick };
+  let nearest = Infinity;
+  for (const slot of [pick.slot - 1, pick.slot + 1]) {
+    const b = rails[slot];
+    if (!b) continue;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const gap = Math.hypot(dx, dy);
+    if (!gap) continue;
+    const along = ((px - a.x) * dx + (py - a.y) * dy) / gap;
+    const d = Math.hypot(px - b.x, py - b.y);
+    // A click rounded to the rail's pixel is still on that rail.
+    if (along > perPx / 2 && along < gap - perPx / 2 && d < nearest) {
+      pick = { ...pick, slot2: slot };
+      nearest = d;
     }
   }
-  return trackPick || dot || dots ? { ...(trackPick ? { pick: trackPick } : {}), ...(dot ? { dot } : {}), ...(dots ? { dots } : {}) } : undefined;
+  if (rails.length <= k) return { pick };
+  const start = nearestWindow(rails, k, px, py, pick.slot);
+  const dots = rails.slice(start, start + k).map((p): [number, number] => [p.x, p.y]);
+  return { pick, dots };
 }
 
+
 /** Start index of the `k`-wide adjacent run in `pts` whose midpoint is nearest `(px, py)`. */
-function nearestWindow(pts: readonly { x: number; y: number }[], k: number, px: number, py: number): number {
+function nearestWindow(pts: readonly { x: number; y: number }[], k: number, px: number, py: number, slot: number): number {
   let bestI = 0, bestD = Infinity;
-  for (let i = 0; i + k <= pts.length; i++) {
+  for (let i = Math.max(0, slot - k + 1); i <= slot && i + k <= pts.length; i++) {
     let mx = 0, my = 0;
     for (let j = 0; j < k; j++) (mx += pts[i + j].x), (my += pts[i + j].y);
     const d = Math.hypot(mx / k - px, my / k - py);
     if (d < bestD) (bestD = d), (bestI = i);
   }
   return bestI;
-}
-
-/** T-5255 / T-6189: track pick naming the `k`-wide adjacent window `chosen` on `piece` (`slot` + `slot2` for even `k`, middle `slot` for odd). */
-function windowPick(piece: number, chosen: readonly { slot: number; s: number }[]): RouteTrackPick {
-  const k = chosen.length;
-  if (k % 2 === 0) {
-    const a = chosen[k / 2 - 1], b = chosen[k / 2];
-    return { piece, slot: a.slot, s: a.s, slot2: b.slot };
-  }
-  const mid = chosen[(k - 1) >> 1];
-  return { piece, slot: mid.slot, s: mid.s };
 }
 
 /** Per node, every piece ending there, kept while `w.edges` is the same */
@@ -681,6 +576,7 @@ export interface NodeSlotTargets {
   nx: number;
   ny: number;
   slots: SlotTarget[];
+  raw: { sx: number; sy: number }[];
 }
 
 /** T-5185: per-slot screen-space snap targets at a multi-track end node (single multi-track piece ending at `node`,
@@ -749,7 +645,7 @@ export function slotTargetsAt(
       match,
     };
   }).filter((s) => !onStartTrack(startSlots, s.pick));
-  return slots.length ? { node, edge, nx, ny, slots } : null;
+  return slots.length ? { node, edge, nx, ny, slots, raw } : null;
 }
 
 /** T-5185: travel direction of the single-track segment being drawn (`tk.start`) relative to its target node:
@@ -785,7 +681,7 @@ function incomingSingleFlow(
   if (startNode === undefined) return null;
   if (st.pick) {
     const pe = edgeById(tk, w).get(st.pick.piece);
-    if (pe && pe.tracks >= 2 && (pe.a === startNode || pe.b === startNode)) {
+    if (pe && (pe.a === startNode || pe.b === startNode)) {
       const dir = trackDir(pe, st.pick.slot);
       if (dir !== null) {
         const peFromA = pe.a === startNode;
