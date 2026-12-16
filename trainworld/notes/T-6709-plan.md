@@ -35,8 +35,10 @@ Binhu are functional areas, not districts: their growth shows through their host
   two rows of one level, two years under one province, a remainder below zero with townships under it; a parent its
   children cover whole is a check row only); `townships` (2020 count times factor); `township_population` (source
   text names the CSV); `census_population` and its hold go (it would put Shanghai's 2020 bulletin back); `SHANGHAI`
-  keeps names and pinyin; `districts`, `districts_file` drop the 2020 count; `CENSUS_URL` goes; a `totals` command
-  prints each province's rows against its total and the largest factors.
+  keeps names and pinyin; `districts`, `districts_file` drop the 2020 count (second check), so `districts` returns
+  (name, polygon) pairs: `census_jobs` unpacks two, not three, and reads pinyin as `SHANGHAI[name]`, and `__main__`
+  prints each district's area with no people sum; `CENSUS_URL` goes; a `totals` command prints each province's rows
+  against its total and the largest factors.
 - `pipeline/build_city.py` CITIES["sha"]: population hook to `china.township_population`; its `curve` key goes (dead
   since T-6640: every country has a reach, and tier0.choose_curve skips a curve then).
 - `pipeline/test_china_totals.py` (the rule breaks again as the CSV grows): on a fixture (three counties, two
@@ -55,7 +57,9 @@ townships.fgb; at most 50 web searches each (200 a session, shared), no name or 
 site's URL handed back for Anita. Census-totals agents took 35-76 min (T-2714, T-4823, T-4656, T-2002): **60-75 min
 each**. One Sonnet world worker in a tree (Tooling) starts with them on the fixture, then is resumed with the merged
 CSV: **30-40 min** (hook stages took 11-12 min, T-4656c, T-2714r2). Landing 15. **Wall 90-110 min, about 250
-agent-minutes.** Done: `python -m unittest pipeline.test_china_totals` passes, `china.py totals` refuses nothing.
+agent-minutes.** Done (from the maps root): `venv/Scripts/python.exe -m unittest
+trainworld/pipeline/test_china_totals.py` and `node trainworld/checks/gates.mjs --change tooling` pass, and
+`china.py totals` refuses nothing.
 T-4044 lands its code and table then, and closes when job 5 ships China on them.
 
 ## 2. The reach (beside the prep; set before the first China build)
@@ -75,7 +79,9 @@ T-4044 lands its code and table then, and closes when job 5 ships China on them.
 
 ## 3. Queue jobs, in order (6 cores, chained with `after`, at the top)
 First (fix) `rebuildq.py drop` all 21 old China jobs, since `add` refuses rows two unfinished jobs share:
-t3033-cn-w1, -w2, -k2-w1, -k2-w2, t1765-cn, the 13 t4876-*-cn-*, t5571-cn-hfe-plan, -ret, -build. Then add:
+t3033-cn-w1, -w2, -k2-w1, -k2-w2, t1765-cn, the 13 t4876-*-cn-*, t5571-cn-hfe-plan, -ret, -build. Then add jobs 1-4
+together; job 5 is added by the orchestrator only once jobs 3 and 4 have ended clean (second check: `add` counts the
+solve's rows against the unfinished builds and refuses it), with no rebuildq.py change:
 
 | # | Job | Command and fields | Rows | Est. |
 |---|---|---|---|---|
@@ -95,7 +101,7 @@ t3033-cn-w1, -w2, -k2-w1, -k2-w2, t1765-cn, the 13 t4876-*-cn-*, t5571-cn-hfe-pl
   Europe and Bolivia this week, and a Tibet solve would settle and freeze all of China (about 2.5 h).
 - **4**: every CN row of world_plan.json but fii, hef, sha, wuq, ksg, yrk (tia and pey in); `rebuildq.py check`
   prints 711 zones. Not `build T-6709 CN`: that overlaps job 3 and `add` refuses it. A park ends it failed (exit 3,
-  world_run `end`), so job 5 waits: relax as T-1185 did, then `rebuildq.py again t6709-cn-build` (only gates again).
+  world_run `end`): relax as T-1185 did, `rebuildq.py again t6709-cn-build` (only gates again), then add job 5.
 - **Nothing else writes packs from job 2 to job 5** (built rows sit gated on old gravity, Feixi in no pack until job
   3): Mexico's and Brazil's 5 km solves go before job 1 or after job 5; `hold` any other packs writer meanwhile.
 - **Hours.** Builds 1.4 core-min a row (China's 660 zones, 15.1 machine hours, T-1185) to 1.7 (Sumatra 12-15):
@@ -103,7 +109,7 @@ t3033-cn-w1, -w2, -k2-w1, -k2-w2, t1765-cn, the 13 t4876-*-cn-*, t5571-cn-hfe-pl
   China's 27-30 smaller province extracts, mostly not on disk, 3-8 min each: 1.5-4 h. Job 4 5.5-8 h (T-1185: 638 rows
   in 2 h 47 min on 10 cores, 4.6 h at 6 by core time). Solve: Guangdong's unit (45 packs) 891 s, Jingjinji's (50)
   1,030 s on 4 cores (11-29), so 6-9 s a million people on 6, China's 1,412M 2.4-3.5 h; market, drives, outlines
-  0.5-1 h; the fit settle of 717 packs about 2 h. **Queue about 12-17 h**, after the prep's 2 h.
+  0.5-1 h; the fit settle of 716 packs (fii retired) about 2 h. **Queue about 12-17 h**, after the prep's 2 h.
 
 ## 4. Before China's run
 1. Read each job again: age, task T-6709, kind, places against this plan; rows planned or shipped; fii registered
@@ -150,7 +156,7 @@ county towns as zone origins, Jinghai, Akto and Peyziwat moved, airport staff at
 `china.census_population`, `SHANGHAI`'s 2020 counts, `CENSUS_URL`, the 2020 count in `districts`; sha's `curve` key
 in build_city.py; the 21 old China jobs; the old plan's Tibet test and separate Hefei build. Derived state: each
 township's factor, from the CSV at each read (cached per process), nothing stored. Edit time: none. Files:
-- `pipeline/china.py#newest_factors#townships#township_population#census_population#SHANGHAI#CENSUS_URL#districts_file#districts`
+- `pipeline/china.py#newest_factors#townships#township_population#census_population#SHANGHAI#CENSUS_URL#districts_file#districts#census_jobs#__main__`
 - `pipeline/china_totals.csv`, `pipeline/build_city.py#CITIES`, `pipeline/test_china_totals.py#*`
 - docs/data-register.md, docs/demand-worldwide.md, docs/zones.md
 
