@@ -908,6 +908,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-6667 [P2] {L:track-rework} {goal:T8} Removed Terminal crossovers stay removed like any other
+- T-6705 [P2] {L:track-rework} {after:T-6671} No line runs past its last stop to turn back
+  - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Changes R27 and D6, wording to her with the plan.
+  - Goal: No line runs past its last stop to reverse; held saves lose the 14-172 km run-past detours
   - Context: Candidate 6 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: '6: yes'. Removes E28: Terminal scissors follow the ordinary removed-crossover-stays-removed rule, so removing one leg stops only that leg coming back. About 30 min. Needs a plan.
   - Goal: Removing one leg of a Terminal scissors blocks only that leg; E28 is gone.
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
