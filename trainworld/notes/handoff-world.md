@@ -19,11 +19,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 - **Long trips (T-5960):** pull refit HELD by her (12-15). Per-country pull fit built, read-only, in tree t5960p
   (Opus builder done, Neon review fixes in, Fate: left): Europe 0.68, Japan 0.40 (she: Japan none), US a level gap
   (game about a quarter of NextGen 2022's long trips). Her 12-16: the pull has no real evidence; **fit trip rates and the
-  income power instead**. t5960p landed 02:08 (a2cf6b675; T-5960 left open on the level fit). **Ready to launch when
-  an agent slot frees** (board full at 7, 02:20): tree t5960l made, brief
-  artifacts/trainworld/scratch/orchestrator/brief-t5960l.md; `tasks.py launch t5960l --task T-5960 --tree t5960l
-  --model opus --files 'trainworld/pipeline/longtrip_fit.py#*,trainworld/pipeline/survey_targets.json,trainworld/pipeline/survey_targets.py#tiling,trainworld/pipeline/fit_board.py#*,trainworld/pipeline/test_survey_targets.py#*,trainworld/pipeline/test_longtrip_fit.py#*,trainworld/docs/data-register.md'`,
-  then `builder.py new t5960l --brief <that brief> --task T-5960 --tree t5960l --model opus` and its Agent call. Still to do:
+  income power instead**. t5960p landed 02:08 (a2cf6b675; T-5960 left open on the level fit). T-5960 closed (retry limit; the
+  rest split): **T-6716, the level fit, running** since 02:20: Opus builder t5960l (run t5960l-20261216-022032, tree
+  t5960l, brief artifacts/trainworld/scratch/orchestrator/brief-t5960l.md), reports to me. Still to do:
   pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.
   Level plan committed (98aa5b3b9, notes/T-5960-level-plan.md, VERDICT simplest): kR (ground) and kT (far) per group
   on live shapes; plan check passed with 3 fixes (notes/T-5960-level-check.md). Her answers 12-16 (in the plan's last
