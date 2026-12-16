@@ -265,18 +265,21 @@ def ends_of(r, queue_rows=None, *, heads=None, ask_rows=None):
                 published=max(filter(None, versions), default=()))
 
 
+def wait_item(item, ends):
+    if PURE_ID.fullmatch(item):
+        return "task", item in ends["heads"]
+    if asks.ID.fullmatch(item) and item in ends["known_asks"]:
+        return "ask", item in ends["asks"]
+    if version := release_number(item):
+        return "release", version > ends["published"]
+    return "phrase", True
+
+
 def wait_items(tid, rest, ends):
     out = []
     for body in AFTER_TAG.findall(rest):
         for item in after_items(body) or [""]:
-            if PURE_ID.fullmatch(item):
-                kind, pending = "task", item in ends["heads"]
-            elif asks.ID.fullmatch(item) and item in ends["known_asks"]:
-                kind, pending = "ask", item in ends["asks"]
-            elif version := release_number(item):
-                kind, pending = "release", version > ends["published"]
-            else:
-                kind, pending = "phrase", True
+            kind, pending = wait_item(item, ends)
             out.append(dict(kind=kind, item=item, pending=pending))
     return out + ends["jobs"].get(tid, [])
 
@@ -1199,6 +1202,11 @@ def finish(r, a, how):
     err = reports.unfiled_refusal(r.root, unread)
     if err:
         print(err)
+        return 1
+    if jobs := unfinished_jobs(None).get(a.id):
+        ids = " ".join(j["item"] for j in jobs)
+        print(f"{a.id} has unfinished jobs {ids}. Use rebuildq.py drop {ids} or rebuildq.py set <id> task "
+              '"T-..." to move each to an open task.')
         return 1
     if how == "done":
         err = done_refusal(r, a, lines)

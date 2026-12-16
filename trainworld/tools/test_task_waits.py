@@ -94,12 +94,12 @@ class TaskWaits(unittest.TestCase):
             (self.root / path).unlink()
 
     def test_queue(self):
-        job = dict(id="build-x", task="T-2", hold="waiting for data")
+        job = dict(id="build-x", task="T-2", hold=dict(until=["T-1"], why="waiting for data"))
         self.write("notes/rebuildq.json", json.dumps(dict(jobs=[job])))
         ends = tasks.ends_of(self.r)
-        rows = [dict(job, status="waits", why=job["hold"])]
+        rows = [dict(job, status="waits", why="until T-1: waiting for data")]
         self.assertEqual(ends["jobs"], tasks.ends_of(self.r, rows)["jobs"])
-        self.assertIn("build-x is in the queue: waiting for data", tasks.blocker("T-2", "", ends))
+        self.assertIn("build-x is in the queue: until T-1: waiting for data", tasks.blocker("T-2", "", ends))
         card = build.parse_tasks(self.task(""), ends)[1]
         self.assertEqual(build.task_status(card, {}, ends), "after")
         self.assertEqual(build.task_status(card, {}), "ready")

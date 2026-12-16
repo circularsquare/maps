@@ -106,6 +106,15 @@ def step_result(text):
     return next(results(reversed(text.splitlines())), None)
 
 
+def end_line(body):
+    return "RESULT " + json.dumps({"run_end": body})
+
+
+def last_end(lines):
+    return next((r["run_end"] for r in results(reversed(lines))
+                 if isinstance(r, dict) and isinstance(r.get("run_end"), str)), None)
+
+
 def fit_line(countries):
     return "RESULT " + json.dumps({"fit_held_job": sorted(countries)})
 

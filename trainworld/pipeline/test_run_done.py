@@ -275,6 +275,17 @@ class RunTellEnd(unittest.TestCase):
                 self._run().tell_end(0)
             self.assertEqual(len(sent), 5)
 
+    def test_queue_refusal_prints_its_own_end(self):
+        r = self._run()
+        with mock.patch.dict("os.environ", {"REBUILDQ_JOB": "job-1"}), \
+                mock.patch.object(world_run, "Run", return_value=r), \
+                mock.patch.object(r, "named", side_effect=SystemExit("unknown place")), \
+                mock.patch.object(r, "tell") as tell, contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(SystemExit):
+                world_run.run_cli(r.o)
+        tell.assert_not_called()
+        self.assertEqual(world_run.run_report.last_end(out.getvalue().splitlines()), "refused: unknown place")
+
     def test_dry_run_sends_no_end_message(self):
         import inbox
         import twpaths

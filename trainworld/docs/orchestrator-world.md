@@ -43,8 +43,8 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   cores, i don't care how you use them. if japan takes more you should be using 6"): queue jobs, hand-run solves and
   your workers together, split as the work needs. Idle cores under 6 mean start the next job. `cores.py` holds world
   claims to 6 (the `world` pool: queue jobs, world runs and world workers join it themselves; a hand claim joins with
-  `--pool world`). Set `world_cores` in `notes/rebuildq.json` to 6 when nothing else of your own runs beside the
-  queue, and 4 when you want 2 for a hand run or workers (her 12-10).
+  `--pool world`). Use `rebuildq.py cores 6` when nothing else of your own runs beside the
+  queue, and `rebuildq.py cores 4` when you want 2 for a hand run or workers (her 12-10).
   A running job keeps the cores it claimed: work that needs 2 more behind a 6-core run waits for it to end; never stop
   the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
   wait, its fine").
@@ -80,12 +80,15 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   `WARN`); loosening `SETTLED` or raising `SOLVE_STEPS` waits on her word, and any solve or fit change reports the
   flow shift to her if it is big (her 12-08).
 - Spare cores go to the rebuild queue (T-4655; `tools/rebuildq.py`, whose help says when a job starts or waits): after
-  landing work that readies a job, add it to `notes/rebuildq.json` (`rebuildq.py check`); when cores sit idle, start
+  landing work that readies a job, use `rebuildq.py add <file.json> [--before <id>]`. When cores sit idle, start
   the runner. Big figure changes go in with `hold` until she says yes. No strict order between countries (her 12-12:
   "we do europe if we're ready to, we do whatever else is already ready to go if europe is not ready to go and we have
   free cores"): when the world cores are idle, or a job failed and nothing else is running, lift whatever ready job is
   held only for ordering, without waiting for her.
-- The queue file is edited by hand: find a job by its id, never by its place in the list, then `rebuildq.py check`.
+- Only `rebuildq.py` edits the queue. Use `set <id> <field> <json>` (null removes a field),
+  `hold <ids...> --until T-1,a-2026-12-15-3,v0.6 [--why text]` or `hold <ids...> --her "words" [--on YYYY-MM-DD]`.
+  Review expired holds before `lift <ids...>`. Before closing a task, `drop <ids...>` or move unfinished jobs to an
+  open task. Completed jobs leave automatically. Use a fresh id to add one again.
   Use `world_run.py stop <batch-or-job-id>` to stop one attempt (see [world-run.md](world-run.md) for `--now`).
   A stopped job waits for `rebuildq.py again <id>`. Jobs depending on it wait for it to finish cleanly.
   Use `rebuildq.py pause` to let running jobs finish and prevent new starts. `rebuildq.py run` clears

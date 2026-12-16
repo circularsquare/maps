@@ -48,6 +48,16 @@ class DoneGuard(unittest.TestCase):
     def archived(self):
         return "- T-7 [" in (self.tw / "ARCHIVE.md").read_text(encoding="utf-8")
 
+    def test_queue_blocks_done_rest_dry_run_and_close(self):
+        testroot.rebuildq.QUEUE.write_text('{"jobs":[{"id":"zone","task":"T-7"}]}', encoding="utf-8")
+        for kwargs in ({}, dict(rest="T-8"), dict(dry_run=True)):
+            code, text = self.done(**kwargs)
+            self.assertEqual(code, 1)
+            self.assertIn("rebuildq.py drop zone", text)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.finish(self.r, argparse.Namespace(id="T-7"), "close"), 1)
+        self.assertFalse(self.archived())
+
     def test_add_checks_goal_ids_before_filing(self):
         (self.tw / "GOALS.md").write_text("## Track\n5. Stay.\n## Lines\n2. No gaps.\n", encoding="utf-8")
         a = argparse.Namespace(id="T-9", line="workflow", title="Fix gaps", context="Gap.", priority="P2",

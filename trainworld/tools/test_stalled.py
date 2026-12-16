@@ -24,7 +24,7 @@ TASKS = """# Tasks
 """
 
 
-def job(jid, task="T-1", **kw):
+def job(jid, task="T-9002", **kw):
     return {"id": jid, "task": task, "what": f"the {jid} job", "cmd": ["x"], "cores": 1, **kw}
 
 
@@ -44,9 +44,11 @@ class Stalled(unittest.TestCase):
     def log(self, jid, stamp, body, rc):
         (self.logs / f"{jid}-{stamp}.log").write_text(f"{body}\n2026-12-01T00:00:00 exit {rc}\n", encoding="utf-8")
 
-    def test_failed_ask_in_her_words_with_the_parked_reason(self):
+    def test_failed_ask_in_her_words_with_the_run_reason(self):
         es = job("es", asked={"on": "2026-11-28", "words": "Madrid and Barcelona again"})
-        self.log("es", "20261130-032912", "batch\n  mad: PARKED: joint group val (val sev mal mea alc cat mur cad grn cod): intercity failed", 3)
+        self.log("es", "20261130-032912", "\n".join([
+            rebuildq.run_report.end_line("previous run"), "mad: PARKED: old error",
+            rebuildq.run_report.end_line("not done: intercity failed"), rebuildq.run_report.fit_line([])]), 3)
         self.log("es-two", "20261201-000000", "another job's log", 1)
         self.state["jobs"]["es"] = {"status": "failed", "why": "exit 3", "ended": "2026-11-30T05:48:15"}
         self.write([es, job("es-after", after=["es"], asked=es["asked"])])
@@ -55,14 +57,15 @@ class Stalled(unittest.TestCase):
         [(what, why)] = a["jobs"]   # the job waiting behind its own ask's job is left out
         self.assertEqual(what, "the es job")
         self.assertIn("failed 1 of 1 tries since 11-30 03:29", why)
-        self.assertIn("mad parked: joint group val (...): intercity failed", why)
+        self.assertIn("not done: intercity failed", why)
 
     def test_task_context_links_and_a_fresh_ask_waits_a_day(self):
-        self.write([job("lis", task="T-9001", hold="waits for the ferry list"), job("other", task="T-9002", hold="x")])
+        hold = dict(until=["T-9002"], why="waits for the ferry list")
+        self.write([job("lis", task="T-9001", hold=hold), job("other", hold=hold)])
         self.assertEqual(stalled.items(NOW), [])
         [a] = stalled.items(NOW + datetime.timedelta(days=1))
         self.assertEqual(a["words"], "rebuild Lisbon with the new ferries please")
-        self.assertEqual(a["jobs"], [("the lis job", "held: waits for the ferry list")])
+        self.assertEqual(a["jobs"], [("the lis job", "held: until T-9002: waits for the ferry list")])
 
     def test_waiting_behind_another_ask_names_it_and_done_drops(self):
         self.state["jobs"]["big"] = {"status": "failed", "why": "exit 1"}

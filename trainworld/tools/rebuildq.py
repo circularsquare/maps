@@ -6,10 +6,18 @@ started one at a time when the core ledger has room, so free compute does queued
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
-                                                                           forget a job's done or failed record so it can run again
+                                                                           retry a job still in the queue
     venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, that each command's script is there and does not refuse a flag it is given (--go), and that no two unfinished jobs build the same rows
 
-The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
+Only rebuildq.py edits notes/rebuildq.json in the main tree, top job first:
+
+    add <file.json> [--before <id>]     one job or a list, each with a fresh id and open task
+    set <id> <field> <json>             null removes a field (except id and hold)
+    hold <id...> --until T-1,a-2026-12-15-3,v0.6 [--why text]
+    hold <id...> --her "words" [--on YYYY-MM-DD]
+    lift <id...>                        even an expired hold needs review before lifting
+    drop <id...>                        include jobs that depend on the ones dropped
+    cores <n>                           set world_cores
 
     {"world_cores": 6,                   cores (1..POOLS["world"]) for every {cores} job with no "cores" of its own
      "jobs": [{
@@ -34,7 +42,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "again_after": "other-id",         builds the same rows again after other-id (in after chain, different task id)
       "rows": ["abc", "def"],            required on unreadable packs writers (build_city.py, .ps1/.cmd); refused on readable commands
       "not_before": "2026-11-29T09:00",  local time
-      "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
+      "hold": {"until": ["T-1"], "why": "..."}, or {"her": {"on": "2026-12-15", "words": "..."}}
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
                                          stays at or above MIN_FREE_GB (40; FLOOR_GB, 5, for a job that writes no packs) after it
       "asked": {"on": "2026-11-28", "words": "..."},
@@ -42,7 +50,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
                                          it her way if it fails or waits over a day (without it, the task's Context)
       "est_min": 5}]}
 
-A job is ready when it is not held, its after jobs are done, it is past any not_before, and its task is not marked taking in
+A job is ready when it is not held, its after jobs are done, it is past any not_before, and its task is open and not marked taking in
 TASKS.md (an agent is still on the task's code: a job run before that code is in does nothing, T-5708).
 A job starts only when all of these hold (status prints the first that doesn't):
   - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, held until its commit is in; the
@@ -75,6 +83,7 @@ job's log, so a state.json lost or corrupt is read back from the logs and a fail
 by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
 start. Every path is asked of tools/twpaths.py at its use (the main tree's, or a test's own from tools/testroot.py).
 """
+import argparse
 import contextlib
 import datetime
 import json
@@ -208,7 +217,7 @@ def end_record(line):
 
 
 def ended_from_logs():
-    """{id: record} of each job whose newest log ends without a clean result (its END line), for a state.json lost or broken."""
+    """Recover the newest END records, including done jobs that dependencies may still name."""
     newest = {}
     for p in sorted(paths().LOGS.glob("*.log")) if paths().LOGS.is_dir() else []:
         m = LOG_NAME.match(p.name)
@@ -218,7 +227,7 @@ def ended_from_logs():
     for jid, p in newest.items():
         line = next((ln for ln in reversed(p.read_text(encoding="utf-8", errors="replace").splitlines()) if END in ln), "")
         rec = end_record(line)
-        if rec.get("status") in (*FINISHED, "faulted") and rec["status"] != "done":
+        if rec.get("status") in (*FINISHED, "faulted"):
             out[jid] = rec
     return out
 
@@ -284,18 +293,19 @@ def flag_value(argv, flag):
 
 
 def log_reason(path):
-    """The line of a failed try's log that says why, shortened: a parked row, a problem world_run named, a refusal, a
-    server that did not start, an exception; else the last line before the exit."""
+    """Prefer the run's own summary over individual rows, which can predate this attempt."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             lines = [l.strip() for l in f if l.strip()]
     except OSError:
         return "its log is gone"
-    tests = (lambda l: ": PARKED: " in l, lambda l: ": FAILED (" in l, lambda l: l.startswith("problem: "),
+    if reason := run_report.last_end(lines):
+        return reason[:140]
+    tests = (lambda l: l.startswith("problem: "),
              lambda l: "refused" in l, lambda l: "did not start" in l, lambda l: re.match(r"\w*(Error|Exception)\b", l))
     body = [l for l in lines if not EXIT_RE.search(l) and END not in l]
     hit = next((l for t in tests for l in body if t(l)), body[-1] if body else "no output")
-    hit = re.sub(r"\([^()]{30,}\)", "(...)", hit.replace(": PARKED: ", " parked: ").replace(": FAILED (", " failed ("))
+    hit = re.sub(r"\([^()]{30,}\)", "(...)", hit)
     return hit[:140]
 
 
@@ -304,18 +314,41 @@ def retry_why(argv):
     return simbin.why_given(flag_value(argv, "--why"), "--why")
 
 
-def change_state(fn):
-    """Read, change and write the state under its lock, writing only when the serialised state changes."""
+def change(fn, *, edit=False):
+    """Publish state first so a removed dependency already has its done record."""
     q = paths()
     q.STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with shared_lock.held("rebuildq", "rebuildq state", root=q.TW):
+    with shared_lock.held("rebuildq", "rebuild queue", root=q.TW):
+        try:
+            data = load_queue_data()
+        except (OSError, ValueError):
+            if edit:
+                raise
+            # A broken queue must not prevent recording the end of a live process.
+            data = {}
         st = load_state()
+        original = json.dumps(data, indent=2, ensure_ascii=False)
         before = json.dumps(st, indent=1, ensure_ascii=False)
-        out = fn(st)
+        if edit:
+            view = task_view()
+            old = set(problems(data=data, st=st, view=view))
+            out = fn(data, st, view)
+            new = [p for p in problems(data=data, st=st, view=view) if p not in old]
+            if new:
+                raise ValueError("\n".join(new))
+        else:
+            out = fn(data, st)
         after = json.dumps(st, indent=1, ensure_ascii=False)
         if after != before:
             shared_lock.write_atomic(q.STATE, after + "\n")
+        updated = json.dumps(data, indent=2, ensure_ascii=False)
+        if updated != original:
+            shared_lock.write_atomic(q.QUEUE, updated + "\n")
     return out
+
+
+def change_state(fn):
+    return change(lambda data, st: fn(st))
 
 
 def writes_packs(job):
@@ -343,14 +376,48 @@ def run_owns_packs():
     return None
 
 
-def taken_tasks():
-    """The task ids marked taking in TASKS.md: an agent is still on them."""
+def task_view():
     tw = paths().TW
+    root = tasks.Root(str(tw))
     try:
         text = (tw / "TASKS.md").read_text(encoding="utf-8")
     except FileNotFoundError:
-        return set()
-    return {t for ids in tasks.Root(str(tw)).taken_by(text).values() for t in ids}
+        text = None
+    view = tasks.ends_of(root, queue_rows=[], heads=tasks.heads_of(text or ""))
+    view["taking"] = {t for ids in root.taken_by(text or "").values() for t in ids}
+    view["known"] = text is not None
+    return view
+
+
+def her_words(value):
+    if not isinstance(value, dict) or set(value) != {"on", "words"}:
+        return False
+    try:
+        return (datetime.date.fromisoformat(value["on"]).isoformat() == value["on"]
+                and isinstance(value["words"], str) and bool(value["words"].strip()))
+    except (TypeError, ValueError):
+        return False
+
+
+def hold_reason(hold, view, *, fresh=False):
+    if isinstance(hold, dict):
+        if set(hold) == {"her"} and her_words(hold["her"]):
+            return f"her {hold['her']['on'][5:]}: {hold['her']['words']}"
+        ids = hold.get("until")
+        if (set(hold) == {"until", "why"} and isinstance(hold["why"], str)
+                and isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)):
+            pending = []
+            for item in ids:
+                kind, waits = tasks.wait_item(item, view)
+                if kind == "phrase" or (fresh and not waits):
+                    raise ValueError(f"{item!r}: expected {tasks.WAIT_FORMS}")
+                if waits:
+                    pending.append(item)
+            why = ": " + hold["why"] if hold["why"] else ""
+            if pending:
+                return "until " + ", ".join(pending) + why
+            return f"hold over, {', '.join(ids)} closed: lift or hold again{why}"
+    raise ValueError("hold needs until and why, or her dated words")
 
 
 def recorded_status(st, jid):
@@ -362,18 +429,24 @@ def recorded_status(st, jid):
     return status, rec.get("why", "")
 
 
-def job_status(job, st, taken=frozenset()):
+def job_status(job, st, view=None):
     """A job a run fault stopped (status faulted) is ready again."""
     s, why = recorded_status(st, job["id"])
     if s == "running":
         return ("running", "") if pid_alive(st["jobs"][job["id"]].get("pid")) else ("failed", "its process died")
     if s in FINISHED:
         return s, why
+    view = view or task_view()
+    if view["known"] and job.get("task") and job["task"] not in view["heads"]:
+        return "waits", f"its task {job['task']} is closed: drop it or set its task"
     if job.get("folded_into"):
         return "waits", f"folded into {job['folded_into']}"
-    if job.get("hold"):
-        return "waits", job["hold"]
-    if job.get("task") in taken:
+    if "hold" in job:
+        try:
+            return "waits", hold_reason(job["hold"], view)
+        except ValueError as e:
+            return "waits", str(e)
+    if job.get("task") in view["taking"]:
         return "blocked", f"{job['task']} is taking in TASKS.md: its code is not in yet"
     for a in job.get("after", []):
         if recorded_status(st, a)[0] != "done":
@@ -383,10 +456,12 @@ def job_status(job, st, taken=frozenset()):
     return "ready", ""
 
 
-def snapshot():
+def snapshot(data=None, st=None, view=None):
     """Jobs with their status, and what is running."""
-    jobs, st, taken = load_queue(), load_state(), taken_tasks()
-    rows = [(j, *job_status(j, st, taken)) for j in jobs]
+    jobs = load_queue() if data is None else data.get("jobs", [])
+    st = st or load_state()
+    view = view or task_view()
+    rows = [(j, *job_status(j, st, view)) for j in jobs]
     return rows, st
 
 
@@ -489,12 +564,17 @@ def mark_dead(st):
     return dead
 
 
-def release_fits(st):
+def remove_done(data, st):
+    if "jobs" in data:
+        data["jobs"] = [j for j in data["jobs"] if st["jobs"].get(j["id"], {}).get("status") != "done"]
+
+
+def release_fits(data, st):
     released = {jid for jid, rec in st["jobs"].items()
                 if rec.get("status") == "fit held" and recorded_status(st, jid)[0] == "done"}
     if not released:
         return
-    jobs = load_queue()
+    jobs = data.get("jobs", [])
     for jid in released:
         rec = st["jobs"][jid]
         rec.update(status="done", why="")
@@ -506,10 +586,11 @@ def release_fits(st):
 
 def sweep_dead():
     """Reconcile ended jobs under the state lock before the next start or handoff."""
-    def sweep(st):
-        release_fits(st)
+    def sweep(data, st):
+        release_fits(data, st)
+        remove_done(data, st)
         return mark_dead(st)
-    dead = change_state(sweep)
+    dead = change(sweep)
     for jid, rec in dead:
         inbox.send(_job_msg(jid, {"task": _task_of(jid)}, rec))
     return dead
@@ -609,7 +690,7 @@ def run(why=None):
     q = paths()
     verb, reason = "runner ended", None
     try:
-        if q.STOP.exists() and not retry(load_queue(), why):
+        if q.STOP.exists() and not retry(why):
             verb, reason = "runner not started", "refused: STOP file present and unchanged fault without --why"
             return 1
         q.STOP.unlink(missing_ok=True)
@@ -640,10 +721,16 @@ def run(why=None):
             inbox.send(f'{MSG_PREFIX} {verb}: "{_clip_reason(reason)}"')
 
 
-def retry(jobs, why, forget=False):
-    """Let `jobs` run again: "again" forgets their records (forget), "run" clears STOP over its faulted ones. Refused,
+def retry(why, forget=None):
+    """'again' forgets one record, 'run' clears STOP over faulted jobs. Refused,
     saying so, while one failed unchanged and no why is given; a why is kept on the record. True when allowed."""
-    def go(st):
+    def go(data, st):
+        jobs = data.get("jobs", [])
+        if forget is not None:
+            jobs = [j for j in jobs if j["id"] == forget]
+            if not jobs or st["jobs"].get(forget, {}).get("status") in ("running", "done"):
+                print(f"{forget}: no retryable job in the queue")
+                return False
         recs = {j["id"]: st["jobs"].get(j["id"]) or {} for j in jobs}
         if not forget:
             recs = {jid: r for jid, r in recs.items() if r.get("status") == "faulted"}
@@ -660,7 +747,7 @@ def retry(jobs, why, forget=False):
             elif why:
                 rec["again"] = why
         return True
-    return change_state(go)
+    return change(go)
 
 
 def backup(job):
@@ -758,16 +845,20 @@ def exec_job(jid, spawn=None):
     q.LOGS.mkdir(parents=True, exist_ok=True)
     log = q.LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
 
-    def begin(st):
+    def begin(data, st):
         old = st["jobs"].get(jid) or {}
+        if spawn and job not in data.get("jobs", []):
+            return False
+        if job_status(job, st)[0] in ("waits", "blocked") or (spawn and old.get("status") in FINISHED):
+            return False
         if old.get("status") == "running" and pid_alive(old.get("pid")):
             return False
         st["jobs"][jid] = {"status": "running", "pid": os.getpid(), "started": stamp(), "log": str(log),
                            **({"spawn": spawn} if spawn else {}),
                            **({"again": old["again"]} if old.get("again") else {})}
         return True
-    if not change_state(begin):
-        return f"{jid} is already running"
+    if not change(begin):
+        return f"{jid} is already running or no longer ready"
 
     def unstart(st):
         st["jobs"].pop(jid, None)
@@ -860,7 +951,7 @@ def exec_job(jid, spawn=None):
         status = "faulted"
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
     elif rc:
-        status, why = "failed", f"exit {rc}"
+        status, why = "failed", log_reason(log)
     elif freeze_err:
         status, why = "not frozen", freeze_err
     elif fit_held:
@@ -874,25 +965,22 @@ def exec_job(jid, spawn=None):
     elif status != "done" and on:
         fields["ran_on"] = on
 
-    folded = []
-    if status in ("done", "fit held"):
-        try:
-            folded = [j["id"] for j in load_queue() if j.get("folded_into") == jid]
-        except (OSError, ValueError):
-            folded = []
-
-    def end(st):
+    def end(data, st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
             return None
         st["jobs"][jid].update(fields)
-        for fid in folded:
+        for other in data.get("jobs", []):
+            if status not in ("done", "fit held") or other.get("folded_into") != jid:
+                continue
+            fid = other["id"]
             if (st["jobs"].get(fid) or {}).get("status") not in FINISHED:
                 st["jobs"][fid] = {"status": status, "why": f"folded into {jid}", "ended": fields["ended"]}
                 if status == "fit held":
                     st["jobs"][fid]["fit_held"] = fields["fit_held"]
+        remove_done(data, st)
         log_end(st["jobs"][jid])
         return dict(st["jobs"][jid])
-    rec = change_state(end)
+    rec = change(end)
     if rec is not None:
         extra = ""
         try:
@@ -1103,10 +1191,12 @@ def job_rows(job, zone_counts=None):
     return rows, task, fold_rows, unreadable, errs
 
 
-def problems(zone_counts=None):
+def problems(zone_counts=None, *, data=None, st=None, view=None):
     """Every problem with the queue file and its unfinished jobs (format, commands, row overlaps, opt-outs)."""
-    wc = load_world_cores()
-    snap_rows, _ = snapshot()
+    wc = load_world_cores() if data is None else data.get("world_cores")
+    view = view or task_view()
+    snap_rows, st = snapshot(data, st, view)
+    done = {jid for jid, rec in st["jobs"].items() if rec.get("status") == "done"}
     jobs = [j for j, _, _ in snap_rows]
     bad, seen = [], set()
     world_cap = ledger.POOLS[WORLD_POOL]
@@ -1124,8 +1214,16 @@ def problems(zone_counts=None):
         if not re.fullmatch(r"[a-z0-9-]+", str(jid)):
             bad.append(f"{jid}: an id is lowercase letters, digits and dashes")
     for j in jobs:
+        if "hold" in j:
+            try:
+                hold_reason(j["hold"], view)
+            except ValueError as e:
+                bad.append(f"{j['id']}: {e}")
+        if not isinstance(j.get("after", []), list):
+            bad.append(f"{j['id']}: after must be a list of job ids")
+            continue
         for a in j.get("after", []):
-            if a not in seen:
+            if a not in seen and a not in done:
                 bad.append(f"{j.get('id', '?')}: after {a}, which is not in the queue")
 
     by_id = {j["id"]: (j, s) for j, s, _ in snap_rows if "id" in j}
@@ -1155,12 +1253,11 @@ def problems(zone_counts=None):
             bad.append(f"{jid}: kind {j.get('kind')}")
         if j.get("locks", "packs") not in ("packs", "own"):
             bad.append(f"{jid}: locks {j.get('locks')}")
-        if not isinstance(j.get("cmd"), list):
+        if not isinstance(j.get("cmd"), list) or not j["cmd"]:
             bad.append(f"{jid}: cmd is a list of arguments")
         else:
             bad.extend(check_command(jid, j["cmd"]))
-        if "asked" in j and not (isinstance(j["asked"], dict) and re.fullmatch(r"\d{4}-\d\d-\d\d", str(j["asked"].get("on")))
-                                 and str(j["asked"].get("words") or "").strip()):
+        if "asked" in j and not her_words(j["asked"]):
             bad.append(f"{jid}: asked is {{\"on\": \"YYYY-MM-DD\", \"words\": \"her words\"}}")
         want, low = job_cores(j, wc)
         if "cores" in j and (not _is_int(j["cores"]) or j["cores"] < 1):
@@ -1211,12 +1308,14 @@ def problems(zone_counts=None):
                         bad.append(f"{jid}: folded_into {target}, which does not build {', '.join(missing)}")
                 t_after = after_chain(target)
                 for a in j.get("after", []):
-                    if a != target and by_id.get(a, (None, None))[1] != "done" and a not in t_after:
+                    if a != target and a not in done and by_id.get(a, (None, None))[1] != "done" and a not in t_after:
                         bad.append(f"{jid}: folded_into {target}, but after {a} is not done or in {target}'s after chain")
         again = j.get("again_after")
         if isinstance(again, str) and again:
             if again == jid:
                 bad.append(f"{jid}: again_after itself")
+            elif again in done and again not in by_id:
+                continue
             elif again not in by_id:
                 bad.append(f"{jid}: again_after {again}, which is not in the queue")
             else:
@@ -1254,12 +1353,104 @@ def check():
     return 1 if bad else 0
 
 
+def edit_queue(args, data, st, view):
+    jobs = data.setdefault("jobs", [])
+    by_id = {j["id"]: j for j in jobs}
+
+    def require_open(job):
+        task = job.get("task")
+        if not isinstance(task, str) or task not in view["heads"]:
+            raise ValueError(f"{job['id']}: expected an open task, got {task!r}")
+
+    if args.cmd == "cores":
+        data["world_cores"] = args.n
+        return
+    if args.cmd == "add":
+        new = shared_lock.read_json(Path(args.file))
+        batch = new if isinstance(new, list) else [new]
+        for j in batch:
+            if not isinstance(j, dict) or not isinstance(j.get("id"), str):
+                raise ValueError("each job needs a string id")
+            jid = j["id"]
+            if jid in by_id or jid in st["jobs"]:
+                raise ValueError(f"{jid}: id already used")
+            require_open(j)
+            if "hold" in j:
+                hold_reason(j["hold"], view, fresh=True)
+        pos = jobs.index(by_id[args.before]) if args.before else len(jobs)
+        jobs[pos:pos] = batch
+        return
+    selected = [by_id[i] for i in args.ids]
+    if args.cmd == "drop":
+        for jid in args.ids:
+            if st["jobs"].get(jid, {}).get("status") == "running":
+                raise ValueError(f"{jid} is running")
+        data["jobs"] = [j for j in jobs if j["id"] not in args.ids]
+        return
+    if args.cmd == "set":
+        job, = selected
+        value = json.loads(args.value)
+        if value is None:
+            job.pop(args.field, None)
+        else:
+            job[args.field] = value
+        if args.field == "task":
+            require_open(job)
+        return
+    if args.cmd == "hold":
+        if args.until is not None:
+            if args.on:
+                raise ValueError("--on goes with --her")
+            hold = dict(until=[i.strip() for i in args.until.split(",")], why=args.why or "")
+        else:
+            if args.why:
+                raise ValueError("--why goes with --until")
+            hold = dict(her=dict(on=args.on or now().date().isoformat(), words=args.her))
+        hold_reason(hold, view, fresh=True)
+        for job in selected:
+            job["hold"] = hold
+    elif args.cmd == "lift":
+        for job in selected:
+            job.pop("hold", None)
+
+
+def edit_parser():
+    parser = argparse.ArgumentParser(prog="rebuildq.py")
+    sub = parser.add_subparsers(dest="cmd")
+    add = sub.add_parser("add")
+    add.add_argument("file")
+    add.add_argument("--before")
+    update = sub.add_parser("set")
+    update.add_argument("ids", nargs=1)
+    update.add_argument("field", choices=sorted(FIELDS - {"id", "hold"}))
+    update.add_argument("value")
+    hold = sub.add_parser("hold")
+    for p in (hold, sub.add_parser("lift"), sub.add_parser("drop")):
+        p.add_argument("ids", nargs="+")
+    wait = hold.add_mutually_exclusive_group(required=True)
+    wait.add_argument("--until")
+    wait.add_argument("--her")
+    hold.add_argument("--on")
+    hold.add_argument("--why")
+    sub.add_parser("cores").add_argument("n", type=int)
+    return parser, sub.choices
+
+
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     cmd = argv[0] if argv else ""
+    parser, edits = edit_parser()
+    if cmd in edits:
+        args = parser.parse_args(argv)
+        try:
+            change(lambda *a: edit_queue(args, *a), edit=True)
+        except (ValueError, OSError, TypeError, KeyError, AttributeError) as e:
+            print(f"{cmd} refused: {e}")
+            return 1
+        return 0
     if cmd == "status":
         return status("--json" in argv)
     if cmd == "tick":
@@ -1274,8 +1465,7 @@ def main(argv):
         print("the runner starts nothing more; a job running finishes")
         return 0
     if cmd == "again" and (len(argv) == 2 or len(argv) == 4 and argv[2] == "--why"):
-        job = next((j for j in load_queue() if j["id"] == argv[1]), {"id": argv[1]})
-        return 0 if retry([job], retry_why(argv), forget=True) else 1
+        return 0 if retry(retry_why(argv), forget=argv[1]) else 1
     if cmd == "check":
         return check()
     if cmd == "exec" and len(argv) >= 2:

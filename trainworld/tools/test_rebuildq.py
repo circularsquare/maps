@@ -75,15 +75,17 @@ class PruneBackup(unittest.TestCase):
         records = {"a": {"status": "fit held", "fit_held": ["CH"]},
                    "b": {"status": "fit held", "fit_held": ["LU"]}}
         rebuildq.change_state(lambda st: st.update(jobs=records))
-        with mock.patch.object(rebuildq, "load_queue", return_value=jobs), \
-                mock.patch.object(rebuildq.fit_board, "held", return_value={"LU": ["far"]}) as held:
+        rebuildq.QUEUE.write_text(json.dumps(dict(jobs=jobs)), encoding="utf-8")
+        with mock.patch.object(rebuildq.fit_board, "held", return_value={"LU": ["far"]}) as held:
             rebuildq.sweep_dead()
             self.assertTrue(old.exists())
             self.assertEqual(rebuildq.load_state()["jobs"]["a"]["status"], "done")
+            self.assertEqual(rebuildq.load_queue(), jobs[1:])
             held.return_value = {}
             rebuildq.sweep_dead()
             self.assertFalse(old.exists())
             self.assertEqual(rebuildq.load_state()["jobs"]["b"]["status"], "done")
+            self.assertEqual(rebuildq.load_queue(), [])
 
     def test_no_backup_no_action(self):
         j = self.job("c", "T-9")
@@ -126,7 +128,7 @@ class Rules(unittest.TestCase):
     def test_job_of_a_task_taking_waits(self):
         (self.root / "TASKS.md").write_text(
             "- T-7 [P1] {L:x} Ferries (taking, 2026-12-07, agent ferries)\n- T-8 [P1] {L:x} Done code\n", encoding="utf-8")
-        taken = rebuildq.taken_tasks()
+        taken = rebuildq.task_view()
         self.assertEqual(rebuildq.job_status({"id": "a", "task": "T-7"}, {"jobs": {}}, taken)[0], "blocked")
         self.assertEqual(rebuildq.job_status({"id": "b", "task": "T-8"}, {"jobs": {}}, taken)[0], "ready")
 
@@ -147,8 +149,8 @@ class Rules(unittest.TestCase):
                 return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
             kw["stdout"].write(printed + "\n")
             return subprocess.CompletedProcess(args, rc)
+        rebuildq.QUEUE.write_text(json.dumps(dict(jobs=[job])), encoding="utf-8")
         with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
-                mock.patch.object(rebuildq, "load_queue", return_value=[job]), \
                 mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
             said = rebuildq.exec_job(job["id"])
         return said, rebuildq.job_status(job, rebuildq.load_state())
@@ -159,9 +161,7 @@ class Rules(unittest.TestCase):
         (self.root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": rows}), encoding="utf-8")
 
     def again(self, *args):
-        from unittest import mock
-        with mock.patch.object(rebuildq, "load_queue", return_value=[self.JOB]):
-            return rebuildq.main(["again", "j", *args])
+        return rebuildq.main(["again", "j", *args])
 
     def test_unresolvable_places_fail_only_the_job_and_refuse_retry(self):
         from unittest import mock
@@ -174,7 +174,7 @@ class Rules(unittest.TestCase):
                 self.assertEqual(status, "failed")
                 self.assertIn("seo missing", why)
                 self.assertFalse(rebuildq.STOP.exists())
-                self.assertFalse(rebuildq.retry([job], None, forget=True))
+                self.assertFalse(rebuildq.retry(None, forget="j"))
                 rec = rebuildq.load_state()["jobs"]["j"]
                 self.assertEqual((rec["status"], rec["rc"]), ("failed", 1))
                 self.assertTrue(rec["ended"])
@@ -195,7 +195,9 @@ class Rules(unittest.TestCase):
         self.plan(gate_relax={"pop_vs_fua": "T-5718"})
         self.assertEqual(self.again(), 0)
         self.run_job("mpn: PARKED: routes failed", 1)
-        self.assertEqual(rebuildq.retry([dict(self.JOB, cmd=["{py}", "world_run.py", "rebuild", "T-1", "ang"])], None, forget=True), True)
+        job = dict(self.JOB, cmd=["{py}", "world_run.py", "rebuild", "T-1", "ang"])
+        rebuildq.QUEUE.write_text(json.dumps(dict(jobs=[job])), encoding="utf-8")
+        self.assertEqual(self.again(), 0)
 
     def test_unchanged_fault_keeps_the_queue_stopped_without_a_why(self):
         from unittest import mock
@@ -204,7 +206,7 @@ class Rules(unittest.TestCase):
         with mock.patch.object(rebuildq, "load_queue", return_value=[self.JOB]):
             self.assertEqual(rebuildq.run(), 1)
             self.assertTrue(rebuildq.STOP.exists())
-            self.assertTrue(rebuildq.retry([self.JOB], self.WHY))
+            self.assertTrue(rebuildq.retry(self.WHY))
         self.assertEqual(rebuildq.load_state()["jobs"]["j"]["again"], self.WHY)
 
     def test_lost_state_keeps_a_failed_job_failed(self):
@@ -375,6 +377,45 @@ class WorldCores(unittest.TestCase):
 
     def fixed_job(self, jid="fix", cores=1, **kw):
         return {"id": jid, "task": "T-2", "what": "fixed", "cmd": ["{py}", str(self.script)], "cores": cores, **kw}
+
+    def test_edit_gate_and_holds(self):
+        tasks = self.root / "TASKS.md"
+        owner = "- T-1 [P2] {L:x} Ready\n"
+        tasks.write_text(owner + "- T-2 [P2] {L:x} Waiting\n", encoding="utf-8")
+        self.write_q(dict(jobs=[self.dyn_job()]))
+        path = self.root / "new.json"
+        path.write_text(json.dumps(self.fixed_job()), encoding="utf-8")
+        self.assertEqual(rebuildq.main(["add", str(path), "--before", "dyn"]), 0)
+        self.assertEqual(rebuildq.load_queue()[0]["id"], "fix")
+        before = rebuildq.QUEUE.read_bytes()
+        path.write_text(json.dumps(self.fixed_job("bad", hold="free text")), encoding="utf-8")
+        for args in (["add", str(path)], ["set", "dyn", "after", '["missing"]'],
+                     ["hold", "fix", "--until", "T-99"], ["hold", "dyn", "--her", "  "]):
+            self.assertEqual(rebuildq.main(args), 1)
+            self.assertEqual(rebuildq.QUEUE.read_bytes(), before)
+        self.assertEqual(rebuildq.main(["cores", "1"]), 0)
+        self.assertEqual(rebuildq.main(["hold", "dyn", "--until", "T-2", "--why", "survey"]), 0)
+        self.assertEqual(rebuildq.snapshot()[0][1][1:], ("waits", "until T-2: survey"))
+        tasks.write_text(owner, encoding="utf-8")
+        closed, expired = rebuildq.snapshot()[0]
+        self.assertIn("task T-2 is closed", closed[2])
+        self.assertEqual(expired[1], "waits")
+        self.assertIn("hold over", expired[2])
+        self.assertEqual(rebuildq.problems(), [])
+        self.assertEqual(rebuildq.main(["lift", "dyn"]), 0)
+        self.assertEqual(rebuildq.main(["set", "dyn", "after", '["fix"]']), 0)
+        self.assertEqual(rebuildq.main(["drop", "fix"]), 1)
+        self.assertEqual(rebuildq.main(["drop", "fix", "dyn"]), 0)
+
+    def test_concurrent_holds(self):
+        import subprocess
+        self.write_q(dict(world_cores=1, jobs=[self.dyn_job(), self.fixed_job()]))
+        with rebuildq.shared_lock.held("rebuildq", "test", root=self.root):
+            procs = [subprocess.Popen([sys.executable, rebuildq.__file__, "hold", jid, "--her", jid],
+                                      creationflags=rebuildq.NO_WINDOW if os.name == "nt" else 0)
+                     for jid in ("dyn", "fix")]
+        self.assertEqual([p.wait() for p in procs], [0, 0])
+        self.assertEqual([j["hold"]["her"]["words"] for j in rebuildq.load_queue()], ["dyn", "fix"])
 
     def test_job_cores_resolution(self):
         self.assertEqual(rebuildq.job_cores(self.dyn_job(), 6), (6, 4))
@@ -1038,7 +1079,8 @@ class RowOverlap(unittest.TestCase):
         from unittest import mock
         a = self.wr_job("ja", ["rebuild", "T-1", "a,b"], task="T-1")
         b = self.wr_job("jb", ["rebuild", "T-1", "b"], task="T-1", folded_into="ja")
-        self.write_q([a, b])
+        later = self.wr_job("later", ["rebuild", "T-3", "b"], after=["ja", "jb"], again_after="ja")
+        self.write_q([a, b, later])
         self.assertEqual(rebuildq.job_status(b, {"jobs": {}}), ("waits", "folded into ja"))
 
         # prune_backup skips jb folded into ja even when both share T-1
@@ -1066,6 +1108,13 @@ class RowOverlap(unittest.TestCase):
         self.assertEqual(st["ja"]["status"], "done")
         self.assertEqual(st["jb"]["status"], "done")
         self.assertEqual(st["jb"]["why"], "folded into ja")
+        self.assertEqual(rebuildq.load_queue(), [later])
+        self.assertEqual(rebuildq.snapshot()[0][0][1], "ready")
+        self.assertEqual(rebuildq.problems(), [])
+        self.assertEqual(rebuildq.main(["again", "ja"]), 1)
+        self.write_q([b])
+        self.write_state({"jobs": {"ja": st["ja"]}})
+        self.assertTrue(any("folded_into ja" in p for p in rebuildq.problems()))
 
     def test_again_after_rules(self):
         a = self.wr_job("ja", ["rebuild", "T-3033", "hyd"])

@@ -365,11 +365,12 @@ class Run(Rebuild):
             return None
 
     def tell_end(self, code=0, err=None):
-        """Send one run-end message; skipped for dry runs, scratch runs, and under REBUILDQ_JOB."""
-        if os.environ.get("REBUILDQ_JOB") or self.o.get("dry"):
-            return None
+        """Log every end. Dry runs, scratch runs and queue jobs skip the inbox."""
         try:
-            return self.tell(run_report.end_body(self.report, self.logs, code, err))
+            body = run_report.end_body(self.report, self.logs, code, err)
+            print(run_report.end_line(body), flush=True)
+            if not os.environ.get("REBUILDQ_JOB") and not self.o.get("dry"):
+                return self.tell(body)
         except Exception as e:  # noqa: BLE001 (messaging must never mask the run's exit code)
             print(f"world_run.tell_end failed ({type(e).__name__}: {e})", file=sys.stderr)
             return None
@@ -1120,7 +1121,7 @@ class Run(Rebuild):
             print(f"  {msg}", flush=True)
 
     def short_row(self, cid, word, reason):
-        """Print a row's PARKED or FAILED line (word for word for rebuildq.log_reason) and, once per run,
+        """Print a row's PARKED or FAILED line and, once per run,
         message the active orchestrator (T-6037)."""
         print(f"  {cid}: {word}: {reason[:300]}", flush=True)
         with self.lock:
