@@ -1,5 +1,7 @@
 # T-6269 L4 plan: a train path's points are each worked out once per call
 
+**Call made mid-build, 12-16 12:27 (orchestrator, to t6738):** Opus review: VERDICT land (artifacts/trainworld/claude-reviews/t6738-code.md), no findings to fix. Carry on with the plan's checks: WASM build, the bit-for-bit hash of every line's runs and the posted-state digest on resaved NYC and Tokyo against your step 0 values (any difference stops the build), the timing against master in the same session, agent_cargo.py test (full), npm run check, gates.mjs --change fix, and record the figures in notes/T-6269.md. General rule: fix your own code and carry on; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule.
+
 Written 12-16 against master 94f309358. Nothing was run. Read with T-6269-L3-plan.md "After L3" and notes/T-6269.md.
 
 **Orchestrator calls from the plan check (notes/T-6269-L4-check.md, PASS WITH FIXES), 12-16:**
