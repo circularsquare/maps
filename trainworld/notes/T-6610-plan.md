@@ -1,5 +1,7 @@
 # T-6610 plan: adding or removing a track at a station moves only that track
 
+**Call made mid-build, 12-16 05:11 (orchestrator, to t6610):** Design round 2 is done: rebase your tree onto master (node trainworld/checks/agent-tree.mjs rebase t6610 from the maps root), then build trainworld/notes/T-6610-plan.md as revised (commit 0e71c5247): a new track's push is solved once, when the edit adds it, as if the platforms were already where Construct puts them; Construct adds no keys and moves nothing. Your existing code mostly stays; the plan says which three parts change. Fold in the plan check's two gaps (trainworld/notes/T-6610-check.md item 5): run the blueprint-add lookup before apply_spread_updates' early return (or add plan.added to that guard), and derive platform_cover's keys from relaid when present, so a platform over a joint is covered as Construct will cover it. Any I3 in t6610_construct_keeps_the_built_single is a stop: report it. Then run the full Rust suite and held saves. A failing test: fix your own code and keep going; stop and ask only before changing a test's expected result beyond what the plan lists, loosening or skipping a check, or changing a rule.
+
 Revised 12-16 (design round 2) on master 5e156dc5b after the t6610 build stopped on this plan's own stop rule
 (diagnosis: tree t6610 notes/T-6610-diagnosis.md). Paths under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Found by T-6519. Nothing was run. **One landing, Astra, resumed in tree t6610, about 35 more min.** No
