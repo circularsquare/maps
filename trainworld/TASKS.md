@@ -107,7 +107,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
 - T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
-  - Context: Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
+  - Context: Plan: notes/T-4442-plan-next.md (the click's own map patch). Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -1073,9 +1073,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6696 [P2] {L:checks} Workers copy files through a guarded helper
   - Context: Her 12-15 yes. Workers may not run cp, which has no guard on where it writes. A small python script under the venv write guard copies a file or folder only into the worker's own tree (never the shared junctions), its scratch folder or temp; listed in worker_allowlist.py py_runs. Neon reviews the new permission before landing. About 25 min, Astra.
   - Goal: A worker copies what it needs into its own tree without asking, and can never write to shared folders.
-- T-6697 [P2] {L:checks} Tests run by name build unoptimised, compiling faster (taking, 2026-12-15, agent b6697)
-  - Context: Plan: notes/T-6687-plan.md, landing 2. Tests run by name build in a new agent-quick profile at opt-level 0 (compile about 271 s to 115 s); slow tests, --save, --secs and --ignored runs go back to opt-level 1; agent-tree.mjs keeps the agent-quick cache. Stop rules time master's agent_cargo.py beside the tree's in one session. About 60 min, Astra.
-  - Goal: A one-test run after an edit takes about 2.3 minutes instead of 5.7.
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
