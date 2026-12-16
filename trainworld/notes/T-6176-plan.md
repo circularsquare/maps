@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 06:30 (orchestrator, answering t6176b's question 1):** Yes: the I5 drawn-gap banner at opening on day 506 is on master already (243 places, worst line 46 at 4.32 px), not yours. Treat it as known for both sheet runs and report its numbers before and after; any change in them, or any other failure, stays fatal. Question: "T-6176 before any renderer edits the day-506 baseline screenshot probe closes with RED INVARIANT BANNER I5 drawn gap since opening, 243 places worst line 46 4.32 px pieces 1887 -> 678. May I treat that existing opening banner as known for both sheet runs and continue with plan tests, reporting any change? I would keep all other failures fatal."
 
+**Call made mid-build, 12-16 06:35 (orchestrator, to t6176b):** The failing assertion is in your own new fixture (it set the first segment's end instead of the second's), so fix it and keep going: rerun the named tests, finish the screenshot sheet (a lone line, a pair, three, on NYC and a high-speed pair, at map size, with the known day-506 I5 numbers before and after), and add the changelog item. Stop and ask only before changing an existing test's expected result, loosening or skipping a check, or changing a rule.
+
 Written 12-16 against master f407adb31, read only. Nothing here was run. Paths are under `trainworld/app/src/map/`
 unless they say otherwise. Her words: a pair "should be at least 100%. maybe 110%.ish", "for every bundle of 2", "3+
 43% like current"; then "i wanted three lines to look unchanged and two to look thicker!"
