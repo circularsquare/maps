@@ -1,34 +1,34 @@
 ﻿# Orchestrator handoff, trainworld
 
 Orchestrator: session 715d726a-acb7-48d6-b603-0ae5c16d8232, name trainworld orchestrator 16, account 1, since 2026-12-15 16:50
-Updated: 2026-12-15 17:20
+Updated: 2026-12-15 20:15
 
 ## Next (one block, at most 60 lines, rewritten in place; history is in git)
-**Core cap 14.** Her words: artifacts/trainworld/scratch/orchestrator/her-words-orch11.md (orch 11) and this block (orch 13). **Goals: trainworld/GOALS.md.** Her 12-15: stay focused, finish track rework and edit speed before other goals.
-**Live:** beta 0.5.0.3 (12-15 ~09:30); the live game is 0.4.7.4. No hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md (rewrite it as things land).
-**8800:** on c2ffa0f85; snap8800 on master (after T-6672, T-6675, T-6679) running from orch 16, log artifacts/trainworld/scratch/orchestrator/snapbuild.log. Rebuild again after T-6544 lands (save level 96: tell her a save made after may not load if reverted).
-**Her calls 12-15** (orch 13/15, all recorded in DECISIONS, docs or asks): Goal Track 8 = 30% fewer track rules than 118; Goal Track 9 lists when a station may be refused (T-6661 P2, T-6660 P4). Track rules are approved at planning, never blocking a landing (docs/orchestrator/agents.md). Rule removals are her picks T-6664..T-6671. Passing tracks button is a thin wrapper over adding tracks (T-6672 landed, T-6674 next). a-38 new end loops start both ways; a-34 tight curves refuse passing tracks; a-40 exact lines keep adding a second stop (T-6669); a-41 yes T-6670. Keep planners going when builders are blocked; the watch should nag, minus redundant alerts. Worker trees are cleaned at each handover. Planner brief asks plans to avoid new rules (artifacts/trainworld/scratch/orchestrator/planner-brief.md).
-**Landed 12-15:** T-6640, T-6658, T-6663, T-6649, T-6578, T-6579, T-6664, T-6676, T-6680, T-6675 (--left: later Asia clicks wait 120-136 ms behind the name patch), T-6672 (0cb0f2d6c; rules 117 rows, 5,697 -> 5,705 words, orch 15 told her), T-6679 (4e0e2e4f8). Commit each landing's TASKS/ARCHIVE hunks after it (keep_hunks, then commit with no paths).
-**Running (orch 16):**
-- t6544 T-6544 (Astra): rebased full suite, fixing its last failures with my answers on the plan (fixture turnaround 240 s; old return pins kept; dup exact stops counted per lap on two-way loops; two-piece loops reverse by piece in one shared ban function). Land with `--task T-6544,T-6677`. Pin Korea L93 from its rebased tree if the landing's held-saves step fails on it (`held-saves.mjs pin --lines <korea save>:93 --wasm <tree>/trainworld/app/src/wasm/track`). Judge at its report: service.rs round_trip_of doubles the slower lap plus end waits (orch 15 asked it to note); the 180 s gap (loop 814.7 s vs open 804.5 s) noted for T-6545; the I5 seam case in notes/T-6544.md "Seen, not fixed": file it.
-- t6665 T-6665 (Neon), t6670 T-6670 (Neon): rule removals. Track lane full with t6544 (3).
-- t6673 T-6673 (Astra, port 5197): lists redo only changed rows.
-- t6646c is world data's.
-**Waiting on T-6544's landing:** T-6562, T-6563, T-6580, T-6611 (overlap its files); T-6666 (shares exact_tests.rs); T-6668 (deletes one_way_old_rings; its plan splits off landing 2 'updates no longer retry old lines' ~45 min and landing 3 'v0.4 turning goes' ~100 min: file both as tasks). T-6667 after T-6666 (both edit drop_auto_crossover; plans say who owns which part). At T-6666's landing narrow T-6614 to CrossoverInUse and ExactStopInUse.
-**Waiting on her:** T-6671 (a-42), R34 wording (a-43), a-35, a-37, a-22. T-6669 launches when a lane slot opens (asked her whether non-exact lines should also add a second stop; built exact-only meanwhile).
-**Filed:** T-6682 (landing 2 of T-6679's plan: the idle nag names an owed NYC figure diff; plan in notes/T-6679-plan.md).
-**Owed:** NYC figure diff covering T-6576 + T-6537 + T-6577 + T-6634 + T-6640 + T-6578 + T-6579 + T-6672.
-**Trees kept, no agent:** t6176, t6553 (P1), t6570 (P1, passing.rs: likely conflicts with T-6672), t6534 all 300+ behind: each needs a fresh worker with a rebase and summary, or its work filed and the tree removed. t6366 paused (hers). t5900 holds the 0.4.7.4 backport until 0.5 ships. t6611 is an empty tree for T-6611. t6305/t6431/t6438 are 0 MB non-worktree folders (may be a data junction: never delete recursively).
-**Watch:** had no look for 64 min at 16:50; T-6679 changed it, so restart serve.py after the 8800 build (tools/ops/restart_serve.py).
-**Standbys:** A was used by orch 16 (16:50); only B remains. Start one on the next turn she begins (`next_orchestrator.py trainworld --standby`).
-**Paused:** T-6366. **Server** live at 0e5d106. **Task ids:** next free T-6683. **Disk:** keep C: over 46 GB.
-
+**Core cap 14.** **Goals: trainworld/GOALS.md.** Her 12-15: stay focused, finish track rework and edit speed before other goals. Live: beta 0.5.0.3, live game 0.4.7.4; no hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md (rewrite it as things land).
+**8800:** on 877d72bfb (T-6544 in, save level from T-6544: a save made now may not load if T-6544 is reverted). Since then landed: T-6695, T-6687, T-6699, T-6666 (90d4d460f). Rebuild 8800 after the next player-visible landing (T-6666 is one: direction change / crossover removal no longer refused).
+**Her calls 12-15 (all filed or in docs):** rules approved at planning; worker trees cleaned at each handover; track rules goal T8 (113 rows now, target ~83); a-38 loops both ways (landed); a-40/41/42/43 answered (T-6669 exact lines add a second stop, ordinary move; T-6670 landed; T-6671 merged turnback rule; R34 reworded); a-35 no. Evening: question what looks wrong before working around it (trainworld/CLAUDE.md, cf579e782); a question from her is not a go-ahead to file (she was annoyed I filed T-6692 from a question); test runtime matters (T-6687 done, T-6697, T-6698); landing reruns (T-6692) and code/data only under landing.lock (T-6693, world data agreed); rules page merges row by row (T-6695 landed); guarded copy helper (T-6696); every worker message saved (T-6699 landed). Open question to her: may a structural track task run beside small track fixes that share none of its files (would start T-6562 now beside T-6671)? Not yet answered: until she says yes, T-6562 runs alone.
+**Running:**
+- t6671 T-6671 (Neon): rebasing, then fixing game-day-324 L41 (+55.7 km, breaks the quickest-round-trip rule; lead: far_cand never prices a crossover host piece), L44/L54/L55 likely follow; L30 round-trip seconds. Review: artifacts/trainworld/review/T-6671-held-shifts.md has the pin lists; pin only rule-explained shifts at landing (--pin per save, --why), never re-pin.
+- b6673 (Sonnet builder, Agent tool of orch 16, bench only on t6673; master dev server on port 5195 runs from tree b6673m in orch 16's background shell). Its report decides T-6673's landing (plan stop rules). After it: remove tree b6673m (stop its Vite: the node process whose command line names b6673m).
+- b6675c (Sonnet builder, Agent tool of orch 16, bench only on t6675b, Asia clickrun tree vs master on 5195). Its report decides T-6675's second landing (code done, Neon review PASS); tell t6675b to rebase if t6673 lands first (one shared line in edit_bench.mjs clickRunOf).
+- t6646c etc. are world data's.
+**Next, in order:** T-6562 (structural, alone unless she says otherwise) once T-6671 lands, then T-6563, T-6580, T-6611, T-6668 (file its landings 2 and 3 from its plan), T-6667 (after T-6666, now landed), T-6669, T-6674. T-6685 L1 (Neon) after T-6671 lands; T-6686 before T-6688. T-6697 (T-6687 L2, Astra) and T-6698 (seed cache, Opus spike first) can start now. T-6692, T-6693 (plan; its plan goes to world data first), T-6682 need plans. T-6696 waits for world data's t6681 (worker_allowlist.py). T-6614: narrow to CrossoverInUse and ExactStopInUse (T-6666 deleted OneWayNoWay).
+**Owed:** NYC figure diff covering T-6576 + T-6537 + T-6577 + T-6634 + T-6640 + T-6578 + T-6579 + T-6672 + T-6544 + T-6670 + T-6666.
+**Trees kept, no agent:** t6176, t6553 (P1), t6570 (P1), t6534 (all 300+ behind: fresh worker with rebase, or file and remove). t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t6611 empty for T-6611. t6305/t6431/t6438 0 MB non-worktree folders (never delete recursively). b6673m: master tree for the 5195 dev server (remove after b6673/b6675c).
+**Watch:** works again since serve.py runs on the venv (d7f65f4ae). It keeps naming T-6562 (it doesn't know the structural-lane rule).
+**Standbys:** orch 17 came from a standby; start replacements on her next turn (`next_orchestrator.py trainworld --standby`). **Task ids:** next free T-6700. **Disk:** keep C: over 46 GB.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
+  the seamless list (Rust part of notes/T-6656-plan.md; T-6656's Python part is with Astra t6656 now). No rush: a
+  missing list already reads as empty.
+- 12-15 18:00 world data orch 16, her yes ("sure"): the worker question line in tools/worker_messages.py (line 203) ends
+  `| waits until %s`; change it to `| if unanswered by %s, it reports and a resume answers it`, so it doesn't read as a
+  hard deadline. One string; no other change.
 - T-5960's two pinned Rust tests need your OK when its values land (world data, later, with one world market pass after Europe's re-solve). T-6327 landed 12-12 (c4354dc84).
 - 12-11 09:20 world data orch 17: for a publish (her 09:15: "publish is in view i think. maybe this evening"), use
   freeze **20261211-090028** (after Russia's census; freeze.py says publishable). Her call on Bangladesh: "im fine
