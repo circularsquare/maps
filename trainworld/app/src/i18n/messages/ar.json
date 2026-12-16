@@ -3019,7 +3019,7 @@
   "trackInspector.upkeepTip": "{text} تتشاركها الخطوط هنا حسب عدد قطاراتها يومياً.",
   "trackPicture.addSide": "إضافة سكة على هذا الجانب",
   "trackPicture.label": "السكك",
-  "trackPicture.makeAuto": "Shift+نقر أيمن للتحويل إلى تلقائي",
+  "trackPicture.makeAuto": "{key}+نقر للتحويل إلى تلقائي",
   "trackPicture.flip": "عكس الاتجاه",
   "trackPicture.oneWay": "جعلها باتجاه واحد",
   "trackPicture.twoWay": "جعلها باتجاهين",

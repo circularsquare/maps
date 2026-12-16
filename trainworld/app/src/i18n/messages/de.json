@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Gleis Richtung Osten} west {Gleis Richtung Westen} north {Gleis Richtung Norden} south {Gleis Richtung Süden} other {Gleis für beide Richtungen}}",
   "trackInspector.partOf": "{count, plural, =2 {Teil eines Doppelgleises} other {Teil eines Bündels aus # Gleisen}}",
   "trackPicture.label": "Gleise",
-  "trackPicture.makeAuto": "Umschalt+Rechtsklick für automatisch",
+  "trackPicture.makeAuto": "{key}+Klick für automatisch",
   "trackPicture.flip": "Richtung umkehren",
   "trackPicture.oneWay": "Auf Einbahn stellen",
   "trackPicture.twoWay": "Auf Zweirichtung stellen",

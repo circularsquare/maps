@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Vía hacia el este} west {Vía hacia el oeste} north {Vía hacia el norte} south {Vía hacia el sur} other {Vía bidireccional}}",
   "trackInspector.partOf": "{count, plural, =2 {Parte de una vía doble} other {Parte de un haz de # vías}}",
   "trackPicture.label": "Vías",
-  "trackPicture.makeAuto": "Mayús+clic derecho para volver a automático",
+  "trackPicture.makeAuto": "{key}+clic para volver a automático",
   "trackPicture.flip": "Invertir sentido",
   "trackPicture.oneWay": "Hacer de un sentido",
   "trackPicture.twoWay": "Hacer de doble sentido",

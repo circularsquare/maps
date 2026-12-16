@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Doğu yönlü ray} west {Batı yönlü ray} north {Kuzey yönlü ray} south {Güney yönlü ray} other {Çift yönlü ray}}",
   "trackInspector.partOf": "{count, plural, =2 {Çift hat parçasının bir rayı} other {# raylık demetin parçası}}",
   "trackPicture.label": "Raylar",
-  "trackPicture.makeAuto": "Otomatik yapmak için Shift+sağ tık",
+  "trackPicture.makeAuto": "Otomatik yapmak için {key}+tık",
   "trackPicture.flip": "Yönü ters çevir",
   "trackPicture.oneWay": "Tek yön yap",
   "trackPicture.twoWay": "Çift yön yap",

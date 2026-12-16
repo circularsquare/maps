@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Rel arah timur} west {Rel arah barat} north {Rel arah utara} south {Rel arah selatan} other {Rel dua arah}}",
   "trackInspector.partOf": "{count, plural, =2 {Bagian dari rel ganda} other {Bagian dari kumpulan # rel}}",
   "trackPicture.label": "Rel",
-  "trackPicture.makeAuto": "Shift+klik kanan untuk otomatis",
+  "trackPicture.makeAuto": "{key}+klik untuk otomatis",
   "trackPicture.flip": "Balik arah",
   "trackPicture.oneWay": "Jadikan satu arah",
   "trackPicture.twoWay": "Jadikan dua arah",

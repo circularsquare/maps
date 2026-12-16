@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {東行軌道} west {西行軌道} north {北行軌道} south {南行軌道} other {雙向軌道}}",
   "trackInspector.partOf": "{count, plural, =2 {雙軌的一部分} other {#條並排軌道的一部分}}",
   "trackPicture.label": "軌道",
-  "trackPicture.makeAuto": "Shift+右鍵恢復自動",
+  "trackPicture.makeAuto": "{key}+點擊恢復自動",
   "trackPicture.flip": "翻轉方向",
   "trackPicture.oneWay": "設為單向",
   "trackPicture.twoWay": "設為雙向",

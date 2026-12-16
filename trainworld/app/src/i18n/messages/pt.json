@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Via sentido leste} west {Via sentido oeste} north {Via sentido norte} south {Via sentido sul} other {Via de mão dupla}}",
   "trackInspector.partOf": "{count, plural, =2 {Parte de uma via dupla} other {Parte de um feixe de # vias}}",
   "trackPicture.label": "Vias",
-  "trackPicture.makeAuto": "Shift+clique direito para tornar automático",
+  "trackPicture.makeAuto": "{key}+clique para tornar automático",
   "trackPicture.flip": "Inverter sentido",
   "trackPicture.oneWay": "Tornar mão única",
   "trackPicture.twoWay": "Tornar mão dupla",

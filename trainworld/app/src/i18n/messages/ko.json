@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {동행 선로} west {서행 선로} north {북행 선로} south {남행 선로} other {양방향 선로}}",
   "trackInspector.partOf": "{count, plural, =2 {복선 중 하나} other {선로 #개 묶음 중 하나}}",
   "trackPicture.label": "선로",
-  "trackPicture.makeAuto": "Shift+우클릭으로 자동 설정",
+  "trackPicture.makeAuto": "{key}+클릭으로 자동 설정",
   "trackPicture.flip": "방향 뒤집기",
   "trackPicture.oneWay": "일방통행으로 설정",
   "trackPicture.twoWay": "양방향으로 설정",

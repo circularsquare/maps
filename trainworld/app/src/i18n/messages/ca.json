@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Via sentit est} west {Via sentit oest} north {Via sentit nord} south {Via sentit sud} other {Via de doble sentit}}",
   "trackInspector.partOf": "{count, plural, =2 {Part d’una via doble} other {Part d’un feix de # vies}}",
   "trackPicture.label": "Vies",
-  "trackPicture.makeAuto": "Maj+clic dret per fer automàtic",
+  "trackPicture.makeAuto": "{key}+clic per fer automàtic",
   "trackPicture.flip": "Invertir sentit",
   "trackPicture.oneWay": "Fer d’un sentit",
   "trackPicture.twoWay": "Fer de doble sentit",

@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {Путь на восток} west {Путь на запад} north {Путь на север} south {Путь на юг} other {Двусторонний путь}}",
   "trackInspector.partOf": "{count, plural, =2 {Часть двухпутного участка} other {Часть пучка из # путей}}",
   "trackPicture.label": "Пути",
-  "trackPicture.makeAuto": "Shift+ПКМ — сделать автоматическим",
+  "trackPicture.makeAuto": "{key}+клик — сделать автоматическим",
   "trackPicture.flip": "Развернуть направление",
   "trackPicture.oneWay": "Сделать односторонним",
   "trackPicture.twoWay": "Сделать двусторонним",

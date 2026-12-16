@@ -3954,7 +3954,7 @@
   "trackInspector.oneTrack": "{bound, select, east {東行線路} west {西行線路} north {北行線路} south {南行線路} other {双方向線路}}",
   "trackInspector.partOf": "{count, plural, =2 {複線の一部} other {線路#本の一部}}",
   "trackPicture.label": "線路",
-  "trackPicture.makeAuto": "Shift+右クリックで自動に戻す",
+  "trackPicture.makeAuto": "{key}+クリックで自動に戻す",
   "trackPicture.flip": "向きを反転",
   "trackPicture.oneWay": "一方通行にする",
   "trackPicture.twoWay": "両方向にする",

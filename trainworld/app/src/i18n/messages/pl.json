@@ -2892,7 +2892,7 @@
   "trackInspector.upkeepTip": "{text} Linie tutaj dzielą go proporcjonalnie do liczby pociągów dziennie.",
   "trackPicture.addSide": "Dodaj tor z tej strony",
   "trackPicture.label": "Tory",
-  "trackPicture.makeAuto": "Shift+prawy klik, aby ustawić automatyczny",
+  "trackPicture.makeAuto": "{key}+klik, aby ustawić automatyczny",
   "trackPicture.flip": "Odwróć kierunek",
   "trackPicture.oneWay": "Ustaw jednokierunkowy",
   "trackPicture.twoWay": "Ustaw dwukierunkowy",

@@ -2890,7 +2890,7 @@
   "trackInspector.upkeepTip": "{text} Le linee qui la dividono in base ai loro treni al giorno.",
   "trackPicture.addSide": "Aggiungi un binario su questo lato",
   "trackPicture.label": "Binari",
-  "trackPicture.makeAuto": "Maiusc+clic destro per rendere automatico",
+  "trackPicture.makeAuto": "{key}+clic per rendere automatico",
   "trackPicture.flip": "Inverti direzione",
   "trackPicture.oneWay": "Rendi a senso unico",
   "trackPicture.twoWay": "Rendi a doppio senso",
