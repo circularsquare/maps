@@ -368219,7 +368219,7 @@
    "id": "wae",
    "name": "Warnes",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "BOL"
@@ -368262,32 +368262,33 @@
     "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261119-003349",
+    "run_batch": "20261215-182426",
+    "built": "2026-12-15T18:50:10",
+    "shipped": "2026-12-15T21:52:27",
+    "claim": "20261215-210222",
     "steps": {
-     "build": 17.9,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 24.6,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 70.6,
+     "stations": 2.3,
+     "places": 2.6,
+     "routes": 28.6,
+     "merge": 2.0,
+     "everyday": 2.1
     },
-    "built": "2026-11-19T01:03:03",
+    "built_sha": {
+     "json_sha256": "0c75739ad3207e02cb066403ac9501c8909860b266301c6bf849ff7d492c7530",
+     "bin_sha256": "87429eeaa52ede8c658edee646ed2603dbef5e16caf0fa55591b1db314b6eb0f"
+    },
+    "built_on": "4faa44500e1fc851",
+    "gated": "2026-12-15T18:53:36",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "pop_vs_ghsl 0.8137300617768727",
-      "fleet_range 1"
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-19T01:38:32",
-    "shipped": "2026-11-19T02:50:43",
-    "claim": "20261215-172843",
-    "failed": {
-     "stage": "extract",
-     "reason": "extract south-america/bolivia: t, pbf)\n  File \"C:\\Users\\anita\\AppData\\Local\\Temp\\tw-code-cache\\72c64e3c117f\\a8ef5cf6605d29ce\\pipeline\\osm_features.py\", line 286, in _read_areas\n    raise RuntimeError(f\"{extract}: the relations or unfiltered pass failed\")\nRuntimeError: south-america/bolivia: the relations or unfiltered pass failed",
-     "at": "2026-12-15T17:39:21",
-     "ran_on": "f25b430596527b27"
+    "gate_sha": {
+     "json_sha256": "31063dcedd48cb0bb30720756925376aedadba5c06e6257830ae11466a01c0b9",
+     "bin_sha256": "b639ffb6aaf966445dd6282e7ce28c77f1b19c314496cdea8e6a9a095c8c916a"
     }
    }
   },
