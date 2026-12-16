@@ -763,7 +763,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
-- T-6736 [P2] {L:track-simplify} A tram gets the room crossing trains actually leave
+- T-6736 [P2] {L:track-simplify} A tram gets the room crossing trains actually leave (taking, 2026-12-16, agent t6736)
   - Context: Plan: notes/T-6723-design.md, landing A (about 40 min, Astra). Capacity::fill charges a train at a tram's crossing its wanted rate (60 tph on World Sandbox line 4, which runs 5.1), so tram line 24 gets none and settling loops: 465 load rounds on master, 653 with T-6723. Master bug; lands before T-6723.
   - Goal: Trams run in the gaps the trains really leave, as the docs say, and T-6723 can land without a slower load
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
@@ -789,10 +789,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
   - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
-  - Other: notes/picks-as-hints-2026-12-14.md
-- T-6486 [P2] {L:track-rework} {goal:T6} Picked platforms survive closing or opening a loop (taking, 2026-12-16, agent t6486)
-  - Context: Survey 12-14 (row 2): on a line with exact stops, closing or opening a loop, or adding passed stops, wipes every platform picked by hand and chooses again by cost. About 50 lines. Read from code; the first test must show it on master.
-  - Goal: Exact platforms stay as picked through every change to the stop list that keeps those stops
   - Other: notes/picks-as-hints-2026-12-14.md
 - T-6487 [P2] {L:track-rework} {goal:T6} Reversing a track never moves what it joins (taking, 2026-12-16, agent t6487)
   - Context: Survey 12-14 (row 3): reversing a single that was linked to one track of a double or quad can move the link, and the drawn end, to another track. Proposed: reversing changes only the direction, and the question names any line it breaks. Mostly deletes code. Check T-4914 and T-6146 for why the move was added.
@@ -844,21 +840,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
+- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back (taking, 2026-12-16, agent t6705b)
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
 - T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track
   - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
   - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
-- T-6727 [P2] {L:track-rework} A platform runs across track type and spacing changes (taking, 2026-12-16, agent t6727)
-  - Context: Plan: notes/T-6661-plan.md, landing L1 (her 12-16: 'this is not a question', rule changes approved). continues_across compares track family instead of kind; the spacing comparison goes; a platform track with no partner is a Junction if it has any move, End only if loose. About 85 min, Astra. Closes T-6497 and shrinks T-6647.
-  - Goal: A station placed across a change of track kind or spacing is built, and the refusal names only what can't be crossed
-- T-6728 [P2] {L:track-rework} {after:T-6727} End stations move along their track across joints
-  - Context: Landing L2 of notes/T-6661-plan.md. end_kept_op walks along the track to put the station's middle on the next piece instead of unjoining; anchor_clear_of drops the unjoin first try. About 50 min, Astra.
+- T-6728 [P2] {L:track-rework} End stations move along their track across joints (taking, 2026-12-16, agent t6728)
+  - Context: Plan: notes/T-6661-plan.md, landing L2. end_kept_op walks along the track to put the station's middle on the next piece instead of unjoining; anchor_clear_of drops the unjoin first try. About 50 min, Astra.
   - Goal: An end station placed or lengthened across a joint moves along its own track, and no joint is unjoined to make room
 - T-6729 [P2] {L:track-rework} {after:T-6728} Stations across a change in track count
-  - Context: Landing L3 of notes/T-6661-plan.md, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
+  - Context: Plan: notes/T-6661-plan.md, landing L3, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
   - Goal: A station whose platform crosses a change in the number of tracks is built, each track followed on its own
+- T-6737 [P2] {L:track-rework} Station platforms drawn clear of tracks narrowing beside them
+  - Context: Found by T-6727 (artifacts/trainworld/review/t6727/built.png): an island built across a spacing change draws its platform from the home piece's slot offsets (stationSpans), so on the narrow side the tracks run through the grey platform. App only, named as a possible follow-up in notes/T-6661-plan.md L1 Left. Needs a plan.
+  - Goal: A station across a spacing change draws its platform between its tracks along the whole length
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1181,13 +1177,13 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Her 12-16: the board's 'before' for Mexico read 10 km though it was measured on the with-cut game. The board prints the country's configured reach (borders.json) instead of the measured packs' own: with-cut packs have none (packs_reach null), so they show the default 10 km.
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
-- T-6733 [P2] {L:world-rebuild} Viewer for trips abroad between countries (taking, 2026-12-16, agent t6733)
-  - Context: Her 12-16: 'could you have an astra whip up a viewer so i can like hover a country and see the daily trips per million people to every other coutnry'. From GTMD 2.0's 2019 visitors (research/trips-abroad-by-border.md), for her to look at before T-6730 fits one factor per border.
-  - Goal: She can hover a country and see its trips to every other country
 - T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance
   - Context: Her 12-16: 'we should probably have it be a smooth curve, right?'. Today two power laws crossfade over 300-700 km, leaving a sag and a corner at 700 km that the new levels turn into a step. Proposal: add the two everywhere past 25-50 km, refit with the new levels and no pull, check France's EMP figure and Europe's pairs.
   - Goal: Long-trip rate falls smoothly with distance and fits the US, Japan and France surveys
   - Other: Plan: notes/T-6732-plan.md
+- T-6740 [P3] {L:world-rebuild} Should long-trip counts depend on what is nearby
+  - Context: Her 12-16: 'someone who has no cities in 100-300km nearby will just not travel right? like someone in yakutsk will probably just not go to other cities very often.' Today a resident's 25-300 km trip count is set by income alone; nearby places only decide where trips go. Her call: 'leave as is for now but its a real question.'
+  - Goal: Isolated places make a believable number of long trips
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
