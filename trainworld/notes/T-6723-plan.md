@@ -1,5 +1,7 @@
 # T-6723 plan: settling on nearly full track reaches rest in fewer rounds
 
+**Call made mid-build, 12-16 09:21 (orchestrator, to t6723):** Approved: any fixture laid the game's way (scene library or the player's tools) whose shared track settles in the 99-99.99% band. Raise trains or tighten headways on y_junction, or pick another scene, until one pair lands there; a test that fails on master's probe and passes on yours. Then the real check, which the plan names: on World Sandbox day 73 (copy at artifacts/trainworld/scratch/t6723/fetched/trainsworld-world-sandbox-day-73.save; T-6603's probe steps are in fetched/T-6603.md), run master's probe and yours in the same native run: settle rounds and time for the Embajadores station removal (remove_station(520) + settle_owed), and rounds per update. Then the full Rust suite (agent_cargo.py test --full) and check. Report those numbers. Stop rule per plan: fewer rounds than master's probe in the same run, rounds per update within 1.2x. Ask with question.py before changing any test's expected result.
+
 Design round, 12-16. Written against master c99f73227 (settle.rs last changed 555c13cb1). Paths are under
 `trainworld/sim/src/track/` unless they start otherwise. Nothing here was run; the numbers quoted are T-6603's and T-4239's.
 
