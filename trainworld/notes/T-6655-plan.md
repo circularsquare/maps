@@ -1,5 +1,7 @@
 # T-6655 plan: the rebuild queue has one writer
 
+**Call made mid-build, 12-15 20:20 (orchestrator, to t6655):** Orchestrator: Neon review PASS WITH FIXES (artifacts/trainworld/review/t6655-review.md item 2). In notes/T-6655-convert.py: refuse (exit with the job ids) any hold that names no wait id, instead of falling back to the job's own task. For t4876-ank-tr, whose hold says it rides t4562-ankara and which already has folded_into, the converter drops its hold (folded_into carries it) and says so. Run the converter in check mode against a copy of the live queue if your permissions allow, else on your fixture, and report its output. Nothing else changes.
+
 Planner p6655, 12-15, against master ac188ae42 (T-6681 landed: chain.py gone, world_run kinds parsed in rebuildq.named_job).
 Nothing here was run except a read-only survey of the live queue (scratchpad p6655/qsurvey.py): 64 jobs, 48 held,
 13 unstarted, 2 failed, 1 stopped, no done jobs left in the file (T-6646's converter pruned them by hand), 165 records
