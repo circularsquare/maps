@@ -8,22 +8,24 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 
 ## Now (12-16 14:45; times local)
 
-- **China (T-6709, plan notes/T-6709-plan.md):** job 4 `t6709-cn-build` (711 rows, 8 km reach, newest populations)
-  restarted 14:35 as run 20261216-143509 on 6 cores, after a 14:22 end with exit 3 (parked rows relaxed as T-1185 did,
-  qie set to guangxi + vietnam extracts by hand, T-6720 landed). 14:38: tia's browser gate passing. Parked: hag, bin,
-  hna, dot, bln, gom, fji, kes, xir (pop_vs_plan 0.66-1.52): look at each when the build ends (a known reason: relax as
-  T-1185; else a fix). Look at the run about 16:35 (2 h in). Then add rq-t6709-solve.json (job 5); nothing else
-  writes packs until job 5 ends. After job 5: plan section 4's checks, fit numbers to her (now against the with-cut
-  game before). T-4044 stays open until China ships on it.
+- **China (T-6709, plan notes/T-6709-plan.md):** job 4 ended clean 15:02 (all 11 rerun rows gated, qie built).
+  Units re-checked 15:15 (28 units all *-cn-*, foreign packs only fixed). Job 5 `t6709-cn-solve` queued 15:19 (file
+  artifacts/trainworld/scratch/orchestrator/rq-t6709-solve.json, locks own), runner up (pid 42308), but it **waits on
+  disk**: 42 GB free, needs 43. Ask a-2026-12-16-35 to her: delete finished scratch copies (t6360/root_de12 6.3 GB,
+  t6329 31.5 GB); deleting them myself was refused. Nothing else writes packs until job 5 ends. Look at it 5 min and
+  2 h in. After job 5: plan section 4's checks, fit numbers to her (now against the with-cut game before). T-4044
+  stays open until China ships on it.
 - **Long trips:**
   - T-6732 (smooth S-curve handover, per-country multipliers US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR
     0.687/1.028, Europe 1.149/3.899; pull dropped; resort boost its own factor; domestic only): Neon `t6732` started
-    14:37 (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md). It stops at "Code written": then an Opus
-    review of its diff, resume with findings. Its 2.3 h market-only pass is a queue job after China's job 5, from its
+    14:37 (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md). "Code written" 15:16 (r-b05c65d9); Opus
+    review running (out artifacts/trainworld/claude-reviews/t6732-code-written.md): then `gemini_agent.py resume t6732
+    --note "review findings: <path>; fix them, run your full tests and report"`. Its 2.3 h market-only pass is a queue job after China's job 5, from its
     tree's code, then the plan's after-check. Ack a-2026-12-16-29 open with her.
-  - T-6742 (long trips by purpose: social, business, tourism, outings): stage 0 (survey rows by purpose) running as
-    Opus builder `t6742` since 14:42 (brief artifacts/trainworld/scratch/orchestrator/brief-t6742.md). Stage 1 (the
-    read-only fit, est. 240 min) is too big for one run: file it split when stage 0 reports. Her calls: notes/T-6742.md.
+  - T-6742 (long trips by purpose: social, business, tourism, outings): stage 0 landed 15:16 (8041342db, survey rows
+    by_purpose and purpose_shares; Neon review fixes in). Left: stage 2, the build. Stage 1 split: T-6753 (read-only
+    fit, own module purpose_fit.py) running as Opus builder `t6753` since 15:23; T-6754 (the go or no-go report) after
+    it. Her calls: notes/T-6742.md.
   - T-6741 (demand explorer): brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6741.md, stage 1, Astra,
     check fixes in it); launch refused because t6732 holds pipeline/longtrip_fit.py: launch once T-6732 lands, with
     the tasks.py launch line in the brief's notes (files: longtrip_fit.py, test_longtrip_fit.py, demandview
