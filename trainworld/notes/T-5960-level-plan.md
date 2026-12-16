@@ -165,6 +165,9 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
   instead of 1.92. it seems like the us and japan might just be a bit low?" (their rows are floors); and on the
   300-700 km handover: "we picked 300km and 700km kinda arbitrarily right? do we think something lower might make
   sense? i also feel like the handover is quite long which makes it clunky to work with."
+- **Her update (12-16 ~12:15):** "i think japan and the us can keep their figures as is maybe since we think they
+  work. i think european multiples can maybe just be different." The US and Japan get their own pairs; Europe its
+  own; the rest of the world takes the US-Japan blend by default (her question: closer to Europe or the US?).
 - **Km travelled (12-16, orchestrator, from t5960l's curve.json; domestic trips 25 km+, km a person a day):** US
   14.5 -> 17.0 (+17%), Japan 7.7 -> 8.4 (+8%), France 8.1 -> 7.3 (-10%; no pull 7.0, -14%), Brazil at half 7.4 -> 5.6
   (-24%). kT works only where the far part has taken over, past about 700 km; 300-700 km is mostly the ground part,
