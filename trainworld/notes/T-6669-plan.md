@@ -1,9 +1,12 @@
 # T-6669 plan: another platform of the station moves the stop (candidate 8; removes R45, E17, E18)
 
-Written 12-15 against master as of 2f0b4ffee (read, not run). Paths are under `trainworld/sim/src/track/` unless they
-start with `app/` or `docs/`. A removal: no new control, and no rule beyond the one candidate 8 widens. Exact lines
-keep adding a second stop for a platform on another node (her answer to a-40, 12-15: "adding a second stop is
-probably neater ... players can click the stop they want to remove").
+**Call made at planning, 12-16 02:05 (orchestrator):** the check's two visible points, both decided from the rule she approved (Candidate 8, 'an ordinary platform click that keeps other picks'): (a) on a line without exact stops, a platform button on another node of the station moves the stop there, as tapping another platform does anywhere; (b) tapping the other side of a staggered pair the line already uses takes the stop out, as tapping a platform the line stops at does. Both build; she is told with an ack. The test expectation changes listed under Questions follow from the removal of R45, E17 and E18 she approved and build without stopping.
+
+Written 12-15, revised 12-16 against master bd89a9b56 (read, not run) for the check's five gaps. Since the first
+draft, 23499d237 gave `plan_click`'s Move step a balloon-end branch (both laps' first copies); the move below covers
+it. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. A removal: no new control,
+and no rule beyond the one candidate 8 widens. Exact lines keep adding a second stop for a platform on another node
+(her answer to a-40, 12-15: "adding a second stop is probably neater ... players can click the stop they want to remove").
 
 ## Simplest model and invariant
 - **Invariant: one function, `move_target`, decides what a click on a platform does to a line that already stops at
@@ -41,51 +44,65 @@ probably neater ... players can click the stop they want to remove").
   `t6669_sister_platform_moves_one_run_and_keeps_picks`.
 
 ## Changes
+- **perdir.rs**
+  - `run_heading(l, j)`, a new `Network` method: run 0's heading through stop `j` of `line_stops(l)`, read from the
+    run's stored path (`run_nodes`, `stop_nodes_for`, `match_run`, `arrive_side`), None at an end, a turn-back or a
+    stop the run passes. It is `stand_in`'s `interior_heading` closure lifted out unchanged, and it is the one owner
+    of "which way a run goes through a stop" for clicks. `stop_ways` can't serve: it returns nothing unless some stop
+    is way-limited or picked, and skips stops neither way-limited nor picked (`both` in t4938, t5866, t6669) and the
+    ends. Run 1's heading is run 0's plus pi.
+  - `stand_nodes(s)`, a new `Network` method beside `way_group` (private there): the stop's station's other nodes
+    (`station_of`) plus `way_group(s, false, ..)` where `s` serves one way. `StandIn`, `stand_in` deleted.
 - **wasm/platforms.rs**
-  - `move_target`: step (a) matches a visit whose node is the clicked node **or** one of the stop's stand nodes (one
-    small helper, `stand_nodes(net, s)`: `station_of` siblings plus `way_group` where the stop's own node serves one
-    way), choosing the run by heading: the clicked platform's heading (`heading(net, station, side)`) against the
-    visit's run heading through the stop. The gate stays `side < 2` with a known place for the same-node match only;
-    the match on another stand node also takes `side == ONLY` and no place (one-track sister nodes and staggered
-    partners, whose `platform_sides` is `[ONLY]` and place `NO_PLACE`: `east_only`, t4715's `in_alt`). The run heading
-    comes from `stand_in`'s `interior_heading` closure, kept as a `Network` method (`run_heading(l, j)`, perdir.rs);
-    `stop_ways` can't serve, since it skips stops neither way-limited nor picked (`both` in t4938, t5866, t6669) and
-    ends. No heading (an end, a turn-back or a stop the run passes): run 0's visit moves, with its twin at a shared
-    end, as today's Swap moved the whole stop, minus the pick reset. Two visits of one run at the station that way:
-    the one on the clicked platform's pass, else the nearer. The match on another stand node is for lines without
-    exact stops only (`!d.exact`, her a-40); an exact line keeps today's same-node step (a) and step (b).
+  - `move_target`: step (a) has two matches. Same node (as today): a visit with `node == station`, gated as now on
+    `side < 2` and a known place. Another stand node (`!d.exact` only, her a-40): a visit whose `stand_nodes` hold
+    `station`, with **no** side or place gate, so `side == ONLY` and `place_opt == None` pass (one-track sister nodes
+    and staggered partners, whose `platform_sides` is `[ONLY]` and place `NO_PLACE`: `east_only`, t4715's `in_alt`).
+    The run is picked by heading: the visit's stop index `j` (its `serves` in `line_stops`, the occurrence its run
+    order gives), `run_heading(l, j)`, and the clicked platform's `serves_heading` for that run's way. No heading (an
+    end, a turn-back or a passed stop): run 0's visit moves, with its twin at a shared end, as today's Swap moved the
+    whole stop, minus the pick reset. Two visits of one run there: the one on the clicked platform's pass, else the
+    nearer. An exact line keeps today's same-node step (a) and step (b) only.
   - `passes_unstopped`: skip pass slots whose insert position is next to the moved visit in that run (its own pass).
-  - `pin_with_twin`: also takes the node to stand at and sets it on both copies (the twin is found before, as now);
-    `serves` stays. Today it sets only side, place and pin, so a cross-node move would keep the old `node`. Its other
-    callers (`plan_click`'s exact-line step, balloon_tests.rs, tests.rs) pass the visit's own node.
-  - `plan_click` "Move" step: passes `station` to `pin_with_twin`. `on_line` (`s.node == station || s.serves ==
-    station`) stays the test for the later add steps.
+  - `pin_with_twin`: takes the node to stand at and sets `s.node = station` with side, place and pin on the visit and
+    on its twin (the twin is found first, from the old node, as now); `serves` stays. Today it sets only side, place
+    and pin, so a cross-node move would keep the old `node`. Its other callers (`plan_click`'s exact-line insert step,
+    balloon_tests.rs, tests.rs) pass the visit's own node.
+  - `plan_click` "Move" step: passes `station` to `pin_with_twin` on both branches. The balloon-end branch finds each
+    lap's first copy by the moved visit's old node (`d.runs[r][idx].node`), not by `station`, so a cross-node move at a
+    balloon end still pins both laps. `on_line` (`s.node == station || s.serves == station`) stays the test for the
+    later add steps.
 - **wasm/lines.rs**
   - `add_stop`: the `stand_in_tap` branch goes. A node tap on a stand node of a stop of the line builds the move from
     `move_target` per side of the node (`platform_sides`) and commits it through `commit_runs` (one undo step); none
-    found, `add_stop_with` as today. A node a visit already stands at is no move: `add_stop` treats it as it treats
-    a stop's own node today (taking out is `toggle_stop`'s, the app's plain tap).
+    found, `add_stop_with` as today.
+  - `best_runs`: its "already a stop" guard (`d.stops.contains`) also covers a node a visit stands at, so `add_stop`
+    there refuses as on a stop's own node instead of inserting the stand node as a new stop. Taking out is
+    `toggle_stop`'s, the app's plain tap; `insertStop` (LineInspector's turned-line gaps) only sends passed stations.
   - `toggle_stop`: "is a stop" also when a visit stands at the node; it then takes that visit's stop (`serves`) out.
   - `toggle_stops`: the `stand_in(...).is_none()` guard becomes "the station is no stop's stand node" (else STOP_SPLIT).
   - `tiers_in`: a node a visit stands at is tier 0 (as `serves` is); the `stand_in_tier_with` branch goes, so a stand
     node of a stop gets the ordinary on-route (1) or off-route (2) tier.
-- **perdir.rs:** `StandIn` and `stand_in` deleted; its `interior_heading` closure becomes `Network::run_heading`.
 - **wasm/standin.rs** deleted with its `mod` line (wasm.rs:562). `docs/code-map.md` loses its line.
-- **Docs:** track-rules.md rows above; track-and-service.md "Per-direction stops" (the T-4909 tap paragraph,
-  :1663-1667) and "Platform stops" (:1726-1728) rewritten to the one rule; ui-building.md :1332 (R67) likewise.
+- **Docs:** track-rules.md rows above; track-and-service.md "Per-direction stops" (the T-4909 tap paragraph) and
+  "Platform stops" rewritten to the one rule; ui-building.md's R67 paragraph likewise.
 
-## Readers, from a search (file:line as found; lines.rs was moving under another agent)
+## Readers, from a search on bd89a9b56 (file:line as found)
 | Thing | Defined | Readers | Owner after |
 |---|---|---|---|
-| `move_target` | platforms.rs:206 | platforms.rs:846 `reach_row` (hover "moves" bit), :1091 `plan_click` | platforms.rs |
-| `pin_with_twin` | platforms.rs:462 | platforms.rs:1093, :1127; balloon_tests.rs:522; tests.rs:336, :341 | platforms.rs |
-| `passes_unstopped` | platforms.rs:190 | platforms.rs:255 | platforms.rs |
-| `Network::stand_in` | perdir.rs:525 | standin.rs:11, :44; lines.rs:337 `toggle_stops`; stand_in_tests.rs:147, :181, :208 | deleted |
-| `stand_in_tap` | standin.rs:10 | lines.rs:417 `add_stop` | deleted |
-| `stand_in_tier(_with)` | standin.rs:39, :43 | lines.rs:864 `tiers_in`; stand_in_tests.rs:118, :148, :182, :209, :240 | deleted |
-| `toggle_stop` | lines.rs:296 | lines.rs:307; app/src/workers/clockEdits.ts:451; `click_path` (lines.rs:370, the hover dry run, R36) | lines.rs |
-| `pass_slots` | lines.rs:1500 | platforms.rs:197, lines.rs:1531 | lines.rs (unchanged) |
-| `set_stop_pick` | wasm/stopchip.rs:31 | standin.rs:13 (goes); the track chip | stopchip.rs (unchanged) |
+| `move_target` | platforms.rs:217 | platforms.rs:857 `reach_row` (hover "moves" bit), :1105 `plan_click` | platforms.rs |
+| `pin_with_twin` | platforms.rs:473 | platforms.rs:1110, :1114 (Move), :1149 (insert); balloon_tests.rs:522; tests.rs:336, :341 | platforms.rs |
+| `passes_unstopped` | platforms.rs:201 | platforms.rs:266 | platforms.rs |
+| `Network::stand_in` | perdir.rs:525 | standin.rs:11, :44; lines.rs:340 `toggle_stops`; stand_in_tests.rs:147, :181, :208 | deleted |
+| `interior_heading` (closure) | perdir.rs:534 | perdir.rs:554, :575 | perdir.rs `run_heading` |
+| `stop_ways` | perdir.rs:474 | (not used by this plan; its skip at :478, :498 is why) | perdir.rs |
+| `stand_in_tap` | standin.rs:10 | lines.rs:420 `add_stop` | deleted |
+| `stand_in_tier(_with)` | standin.rs:39, :43 | lines.rs:867 `tiers_in`; stand_in_tests.rs:118, :148, :182, :209, :240 | deleted |
+| `toggle_stop` | lines.rs:299 | lines.rs:310; :373 `click_path` (hover dry run, R36); app/src/workers/clockEdits.ts:451 | lines.rs |
+| `add_stop` on an in-use stand node | lines.rs:414 | stand_in_tests.rs:119, :136, :210; perdir_tests.rs:347, :383 | lines.rs |
+| `best_runs` | lines.rs:1058 | lines.rs:341, :1106 | lines.rs |
+| `pass_slots` | lines.rs:1497 | platforms.rs:208, lines.rs:1528 | lines.rs (unchanged) |
+| `set_stop_pick` | wasm/stopchip.rs:31 | standin.rs:13 (goes); clockEdits.ts:590 (the track chip) | stopchip.rs (unchanged) |
 The app needs no change: tiers stay the same numbers, and taps and platform buttons send the same ops.
 
 ## Deletes
@@ -102,66 +119,81 @@ The app needs no change: tiers stay the same numbers, and taps and platform butt
    tap on a platform serving the way out swapped the whole stop and forgot her platform picks and one-way setting.
    After: only the trips that use that platform move; every other pick, boarding-only and one-way setting stays.
 3. Tapping a platform the line already stops at takes the stop out, as now. Tapping the other side of a staggered
-   pair the line already uses now also takes the stop out, like tapping the stop (today it does nothing).
+   pair the line already uses now also takes the stop out, like tapping the stop (today it does nothing). (Call (b).)
 4. On a line without exact stops, platform buttons on another node of the station now move the stop there too,
-   instead of adding a second stop. On an exact line they add a second stop, as today. Where the line passes that
-   platform again later (a loop), the click adds a stop there, as R67 does today.
+   instead of adding a second stop (call (a)). On an exact line they add a second stop, as today. Where the line
+   passes that platform again later (a loop), the click adds a stop there, as R67 does today.
+5. A sister node's marker while editing shows the plain on-route or reroute look, where it showed the stand-in one.
 No new player text. Changelog (lines): "Tapping another platform of a station a line stops at moves only the trips
 that use it, and keeps the line's other platform picks."
 
 ## Questions (for Anita, at planning)
 - **Exact lines (answered, a-40):** keep adding a second stop for a platform on another node; R67 carries that
   condition.
-- **Tests whose expected result changes** (asked here so the build need not stop): `t5866_tap_on_free_sister_node_swaps_stop`
-  (the stop keeps `both` as its name and run 0 stands at `east_only`, instead of the stop becoming `east_only`);
-  `t4715_staggered_tram_stops_y_branch_and_straight` (tapping the partner the line already uses takes the stop out,
-  instead of nothing); `t5875_click_path_matches_real_click`'s "Swap" part (stop_edit_tests.rs: the hover tier on
-  `east_only` becomes -1, no stop added, and the stops stay `term[0], both, term[1]`, instead of tier 2 and
-  `east_only` listed). Every other stand-in test keeps its result; tier asserts read `stop_tiers` instead.
+- **Visible points (decided by the orchestrator's call above, ack to her):** platform buttons on another node move
+  on lines without exact stops; tapping the in-use side of a staggered pair takes the stop out.
+- **Tests whose expected result changes** (decided at planning so the build need not stop; they follow from removing
+  R45, E17 and E18):
+  - stand_in_tests.rs `t5866_tap_on_free_sister_node_swaps_stop`: the stop keeps `both` as its name, run 0 stands at
+    `east_only`, run 1 stays at `both`, boarding-only stays on `both`; was the stop becoming `east_only`.
+  - stand_in_tests.rs `t4938_tap_on_sister_node_overrides_own_node_that_serves_too`: the tier on `east_only` before the
+    pick may read 2 (off-route) where the Pick tier read 1; the tap's result is unchanged.
+  - stop_edit_tests.rs `t5875_click_path_matches_real_click`, part 7 "Swap": the hover tier on `east_only` becomes -1
+    (no stop added) and the stops stay `term[0], both, term[1]`; was tier 2 and `term[0], east_only, term[1]`.
+  - perdir_tests.rs `t4715_staggered_tram_stops_y_branch_and_straight`: the partner tap (Y part) takes the stop out
+    (stops `p, q`); was no change. Part 2's partner tap does the same if the pick is already set after the first tap,
+    as in the Y part; the builder reads which.
+  - Every other stand-in test keeps its result; tier asserts read `stop_tiers` instead of `stand_in_tier`.
 
 ## Edit time and derived state
-- **Edit time ok.** `move_target` is per click and reads one line: `stand_nodes` is a station's nodes plus one
-  `way_group` call; `run_heading` is one `match_run` per click, as `stand_in` was. `tiers_in` loses a `stand_in` call per node (a saving).
+- **Edit time ok.** `move_target` is per click and per hovered station's buttons (`reach_row`), and reads one line:
+  `stand_nodes` is a station's nodes plus one `way_group` call; `run_heading` is one `match_run`, as `stand_in` was.
+  `tiers_in` loses a `stand_in` call per world node for a `node`/`serves` compare (a saving).
 - **Derived state: none.** Visits are stored runs (`RunStop.node`, `serves`); nothing new is cached.
 
 ## Production files
 - sim/src/track/wasm/platforms.rs#move_target#passes_unstopped#pin_with_twin#plan_click
-- sim/src/track/wasm/lines.rs#add_stop#toggle_stop#toggle_stops#tiers_in
+- sim/src/track/wasm/lines.rs#add_stop#best_runs#toggle_stop#toggle_stops#tiers_in
 - sim/src/track/wasm/standin.rs#* (deleted); sim/src/track/wasm.rs#standin (mod line)
-- sim/src/track/perdir.rs#StandIn#stand_in#run_heading
-- sim/src/track/wasm/stand_in_tests.rs#* (tier reads, taps via toggle_stop, t5866, new t6669_sister_platform_moves_one_run_and_keeps_picks)
+- sim/src/track/perdir.rs#StandIn#stand_in#run_heading#stand_nodes
+- sim/src/track/wasm/stand_in_tests.rs#t4909_tap_on_the_other_nodes_moves_the_forward_run#t4909_what_a_stop_keeps_follows_it#t4909_a_node_of_no_stop_s_station_is_added_as_before#t4938_tap_on_sister_node_overrides_own_node_that_serves_too#t5866_tap_on_free_sister_node_swaps_stop#t6669_sister_platform_moves_one_run_and_keeps_picks
 - sim/src/track/wasm/perdir_tests.rs#t4715_staggered_tram_stops_y_branch_and_straight
 - sim/src/track/wasm/stop_edit_tests.rs#t5875_click_path_matches_real_click
-- sim/src/track/wasm/balloon_tests.rs#* and sim/src/track/wasm/tests.rs#* (the `pin_with_twin` calls only)
+- sim/src/track/wasm/balloon_tests.rs and sim/src/track/wasm/tests.rs (the `pin_with_twin` calls only)
 - docs/track-rules.md; docs/track-and-service.md; docs/ui-building.md; docs/code-map.md
 
 ## Tests and done command
 - **New** `t6669_sister_platform_moves_one_run_and_keeps_picks` (stand_in_tests.rs), on that file's `quad()` fixture
   as `t5866` builds it (the Span3 station, `both` and `east_only`): with a platform pick and boarding-only on `both`, a
-  tap on `east_only` moves run 0 only; run 1's pick, the boarding-only and the name stay; one undo restores. Then,
-  with the line set to exact stops, the platform button on `east_only` adds a second stop (her a-40).
-- **Changed:** stand_in_tests.rs (tier reads and the results named above), perdir_tests.rs t4715 (partner tap),
-  stop_edit_tests.rs t5875 (the Swap part). Setup only, no result change: the taps on a stand node in use
-  (stand_in_tests.rs t4909 tests and t4938's second tap; t4715's partner tap) call `toggle_stop`, as the app's plain
-  tap does, since `add_stop` no longer takes stops out; t4715 adds an `undo()` before its "tap alt" block, which
-  needs the stop back.
+  tap on `east_only` moves run 0 only (its `node` is `east_only`, `serves` stays `both`); run 1's pick, the
+  boarding-only and the name stay; one undo restores. The platform button on `east_only` (side ONLY, no place) does
+  the same. Then, with the line set to exact stops, that button adds a second stop (her a-40).
+- **Changed results:** the four tests under Questions.
+- **Setup only, no result change:** taps on a stand node in use call `toggle_stop`, as the app's plain tap does, since
+  `add_stop` no longer takes stops out: stand_in_tests.rs t4909 (:119), t4909_what_a_stop_keeps (:136), t4938's second
+  tap (:210); perdir_tests.rs t4715's partner tap (:347, and :383 if in use). t4715 adds an `undo()` after the partner
+  tap, so its later asserts and its "tap alt" block run on the restored stop. Asserts on `Network::stand_in` and
+  `StandIn` (:147, :181, :208) go with the function.
 - **Kept as the guard for her condition:** `t6144_her_quad_loop_adds_a_stop_per_passed_platform` must pass unchanged,
   and t4715's "tap alt switches the pick" (an in-series platform on the same pass moves, never adds).
-- Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (stops move between runs), then
+- Done:
+  `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (stops move between runs), then
   `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6144_her_quad_loop_adds_a_stop_per_passed_platform -- --ignored --nocapture`
-  (it is `#[ignore]`, so `--full` skips it; it reads her Helsinki save in artifacts/trainworld/scratch/t6144/fetched/),
+  (it is ignored by default, so `--full` skips it; it reads her Helsinki save in artifacts/trainworld/scratch/t6144/fetched/;
+  her condition: a line still runs through one station several times in the same direction on purpose),
   then `node trainworld/checks/gates.mjs --change delete`. Budget row "Trip figures, sim"; the orchestrator's NYC figure
   diff at landing should show no change (no NYC line uses a stand node by tap at load).
-- Stop rule: any other test whose expected result would change: stop and report it.
+- Stop rule: any test whose expected result would change beyond the four under Questions: stop and report it.
 
 ## Estimate and builder
 - Similar: T-5866 (stand-in rows, +112/-98) and T-6144 (R67's pass rule, +116/-70, about 150 min with a fixture retry),
-  T-6120 (34 min, +47/-11). This one is about -150/+90 lines with one new test: **about 110 min**, one landing.
+  T-6120 (34 min, +47/-11). This one is about -150/+95 lines with one new test: **about 110 min**, one landing
+  (the 12-16 fixes add a guard line in `best_runs` and a few test lines; no change to the estimate).
   Builder: Gemini Neon (track work).
-- Overlap: lines.rs was being edited during planning (line numbers moved by 3); check `git log` for the tree that holds
-  it before launch. T-6665 edits runs.rs `resplit_routed` only; no shared function.
+- Overlap: T-6665 edits runs.rs `resplit_routed` only; no shared function. Check `git log` on lines.rs and
+  platforms.rs before launch (both moved twice during planning).
 
 VERDICT: simplest
 edit time ok
 derived state: none
-visible: on lines without exact stops, platform buttons at another node of a stopped station move the stop instead of adding one (exact lines keep adding, her a-40); tapping the in-use side of a staggered pair takes the stop out (asked, test change)
+visible: on lines without exact stops, platform buttons at another node of a stopped station move the stop instead of adding one (exact lines keep adding, her a-40); tapping the in-use side of a staggered pair takes the stop out; a sister node's editing marker shows the plain on-route or reroute tier. The first two decided by the orchestrator's 12-16 call, ack to her; the test changes listed under Questions build without stopping
