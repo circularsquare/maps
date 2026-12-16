@@ -46,6 +46,10 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Where orchestrator sessions run:** the Claude desktop app, account 1. App sessions have no Code Mode REPL and no advisor:
   background work runs as background shell commands and Monitor, a Claude review as `claude_audit.py --model opus`. Sessions
   message only sessions on their own account.
+- **Claude memory:** off for trainworld (her 12-15). Every Claude process the tools start (workers, audits, a terminal
+  orchestrator) runs with it off (`claude_audit.clean_env`). An app session has no switch of its own, so the memory index it
+  was given at start is still in your context and your builders': don't act on it and write no memory notes. What you learn
+  goes in docs/, notes/ or the handoff.
 
 ## Your own context
 

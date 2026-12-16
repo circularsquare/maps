@@ -205,6 +205,9 @@ def clean_env(account: int) -> dict:
     # Her ~/.bashrc does `cd ~` unless TERM_PROGRAM is vscode; when Claude Code's shell snapshot is cut short
     # under load, every worker command then starts in the home folder instead of the tree (12-07).
     env["TERM_PROGRAM"] = "vscode"
+    # Trainworld's record is its own docs and notes (her 12-15): no Claude process these tools start is given the
+    # maps memory index or told to write memory notes. Without this a worker gets both, --setting-sources "" or not.
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
     return env
 
 

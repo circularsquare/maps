@@ -1096,10 +1096,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-  - Goal: A bench builder's brief has no copy step, and a bench run refuses or fixes game json that differs from the main tree's
-- T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff
-  - Context: Landing 2 of notes/T-6679-plan.md (checked): landing rows record when a tree changed sim/, agent_cargo.py figures records each diff it runs, and the watch's idle line names track landings with no figure diff since. Today nothing records that a diff is owed, so it waits in the handoff. About 30 min, Astra.
-  - Goal: Owed NYC figure diffs show up in the watch's idle line until one is run.
+- T-6707 [P2] {L:checks} The close check reads the bench builder's report too
+  - Context: Twice on 12-15 (T-6675, T-6563) the close check refused a landing because it read only the worker's newest report, which predates the bench a builder ran afterwards, so the worker had to be resumed just to copy the figures. close_check.py's newest_report should take the newest report on the task from any agent, bench builders included.
+  - Goal: A landing whose bench ran after the worker's report passes the close check without resuming the worker
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
