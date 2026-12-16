@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-16 13:25 (orchestrator, answering t6705b's question 4):** Confirmed. Each edit keeps its kind's existing outcome: priced and added edits (t3565_click_order, t4748) are refused; end_line_at removals (t3565_drop_and_end, t3711) go through and leave the line broken. Question: "T3565_click_order uses set_line_with_trains (Priced) and T4748 adds new stops with one_way_stop (Add), neither is a removal. I propose they still assert refusal per original call, while T3565_drop_and_end and T3711 assert committed broken on end_line_at. Confirm this distinction?"
 
+**Call made mid-build, 12-16 13:32 (orchestrator, answering t6705b's question 5):** Approved: the price follows the movement trains make, so far_turn_run checks can_shunt and shunt_m first and prices the shunt when one fits, as shunt_walk does. Carry on. Question: "shunt.rs far_turn_run still returns the whole bare-end distance before checking can_shunt and distance >= turn.shunt_m. To price the same movement as shunt_walk I propose swapping those checks when a shunt fits on a far-side crossover. Otherwise proposed costs can still include kilometres after the near switch. Approve?"
+
 ## Design round 2 (12-16)
 Read against master ba7972787, tree t6705b's diff and its notes/T-6705-diagnosis.md. **t6705b stays the base**: its
 model is the plan's. This section overrides any later line or mid-build call it contradicts.
