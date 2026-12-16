@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-16 09:32 (orchestrator, answering t6661's question 2):** Okay: add the variant that draws narrow first, then wide, with the taper on the piece the platform covers, laid with the player's tools. Leave the existing eased_joint scene and its tests unchanged. Question: "The eased_joint fixture draws wide first. offset_tests.rs:1162 says only the second piece tapers, branch_tests.rs:756 samples the ease on narrow_piece. I propose a fixture variant drawing narrow first then wide from taper toward x=0, leaving existing scene unchanged, same placement and assertions as L1a. Okay?"
 
+**Call made mid-build, 12-16 09:47 (orchestrator, to t6661):** Review findings: artifacts/trainworld/gemini/t6661-review.md (no PLAN CHANGE). Fix finding 1: spread_delta's lane_corridors call starts from 0.0 instead of ls.rel, so before.plats on inline-joined pieces can drop and shifts can be added twice. Add a test that shows it (an island over an inline joint, then an edit that changes the spread). Then the full Rust suite (agent_cargo.py test --full) and check, and report. Ask with question.py before changing any existing test's expected result.
+
 Revised 12-16 after Neon's check (notes/T-6661-check.md, item 5) and Fable's review (notes/T-6661-fable.md). Written
 against master 17ea52724, from the code only (nothing built or run). Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`, `docs/` or `checks/`. Her 12-15: the four "changes partway along the platform" refusals "should
