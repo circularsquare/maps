@@ -47,9 +47,10 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    **Her idea: keep a backlog of fitted countries** (reach decided ahead by the T-6293 method on spare cores), so each
    country's full solve runs once at the right reach. Stage 1 (census between per pack) done by two Opus helpers:
    Philippines takes 5 km (only ceilings exist; orch 22's call; PSA microdata ask a-2026-12-15-51, optional); Korea: her
-   download in, census between 1.48 per 100 commuters only (live 3.24); stage 2 5 km on the southeast set running in
-   fit-asia (notes/T-6293-asia.md); she doubts 5 km (Korea Herald: workers average 9.2 km one way), so the run also
-   reports the game's mean commute distance; US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
+   download in, census between 1.48 per 100 commuters only (live 3.24); stage 2 done: 5 km gives
+   3.22 on the southeast set against census 2.25, line rule says under the floor, so 5 km; game's mean commute at 5 km
+   about 9.1 route km against the Korea Herald's 9.2 km she found (6-7 km if that figure is straight-line). Korea's solve
+   comes after China, at 5 km unless she says otherwise (notes/T-6293-asia.md); US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
    1-3 h on one core, after China (notes/T-6293-us.md). Stage 2 sweeps wait for free world cores.
 0a. **T-5960, the long-trip refit: HELD by her** (12-15 ~22:48, a-2026-12-15-49): "i'd rather hold off on landing 0.72
    ... itd be good to have the starting reference point be what's on live ... we might actually want to effectively
