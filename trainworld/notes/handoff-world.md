@@ -60,7 +60,10 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 1. **China's no-cut rebuild (T-6709).** Plan in: notes/T-6709-plan.md (p6709). China has no commuting census figure
    (T-5548 never measured it); reach guess 9-10 km from CAUPD-Baidu's Shanghai mean commute, decided by a Jiangsu-unit
    sweep at 10 km. Folds in 86 rows plus fii retired (T-6052, T-1765, 19 airport-staff rows to retask to T-6709,
-   Hefei airport); about 10-13 h of 6-core queue. Neon plan check started; asked her whether to fold in T-4044
+   Hefei airport); about 10-13 h of 6-core queue. Neon plan check: PASS WITH FIXES (notes/T-6709-check.md: the Hefei retire job and the Tibet test
+   solve each trigger a full-China fit_board settle and freeze, about 2 h each, not 5-45 min; drop the old China jobs
+   before adding the new ones; --dry doesn't print fixed neighbours). The revision waits for her T-4044 answer, which
+   may reshape the plan. Asked her whether to fold in T-4044
    (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
 2. Mexico and Brazil at 5 km (above).
 3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up.
