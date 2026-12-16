@@ -29,11 +29,9 @@ use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, 
 pub struct StubTurns {
     /// Each move a stub turn makes that no node table holds (into W, along it, the turn at R, out of it), sorted.
     moves: Vec<(PathEntry, PathEntry)>,
-    /// Facing first-leg wrong-way entries `(inn, p0)` from a crossover/Y single onto a one-way 2+ track piece, read
-    /// only by `shunts_from` (entering a shunt) and `wrong_cost`.
+    /// Facing first-leg wrong-way entries `(inn, p0)` from a crossover/Y single onto a one-way 2+ track piece.
     shunt_in: Vec<(PathEntry, PathEntry)>,
-    /// Trailing first-leg wrong-way exits `(flip(p0), out)` from a one-way 2+ track piece onto a crossover/Y single,
-    /// read only by `shunt_ok`, `cycle::next` (stepping out of a shunt's way back), `steps_on_at`, and `wrong_cost`.
+    /// Trailing first-leg wrong-way exits `(flip(p0), out)` from a one-way 2+ track piece onto a crossover/Y single.
     shunt_out: Vec<(PathEntry, PathEntry)>,
     /// Each wrong-way entry W runs on (or a shunt reverses on) and its track, sorted.
     legs: Vec<(PathEntry, TrackId)>,

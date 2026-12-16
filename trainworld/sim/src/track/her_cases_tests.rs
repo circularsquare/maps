@@ -122,6 +122,7 @@ fn her_r3_reverse_right_past_a_switch() {
     let (_, to_west) = build_line(&mut a, &[spur, s.west], "Spur - West");
     let (l_east, to_east) = build_line(&mut a, &[spur, s.east], "Spur - East");
     assert!(to_east < to_west + 3000.0, "Spur - East runs {to_east:.0} m, Spur - West {to_west:.0} m: out to West and back");
+    assert!(build_line(&mut a, &[s.east, spur], "East - Spur").1 < to_west + 3000.0, "East - Spur must shunt past the switch");
     // (it runs onto the main past the switch, reverses there, and is drawn and booked on it: no jump at the switch)
     let net = &a.w.net;
     let path = net.line_path(l_east);

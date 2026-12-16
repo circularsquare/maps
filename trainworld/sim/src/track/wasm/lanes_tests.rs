@@ -1208,7 +1208,7 @@ fn t5722_preexisting_turnout_on_far_piece_allows_nearby_edit() {
     assert_eq!(a.add_point(s.main, 1540.0, 0.0), 0, "{}", a.issues());
     assert_eq!(a.set_edges_limit(&[piece_near(&a, 1600.0, 0.0)], 80), 0, "{}", a.issue_kinds());
     // Add the turnout at 1570 while Mid is 60 m (1470..1530), then lengthen Mid to 200 m unchecked (as a loaded save)
-    assert_eq!(a.add_route(&ends(on_edge(&a, 1570.0, 0.0), free(2000.0, 500.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.built_branch(&ends(on_edge(&a, 1570.0, 0.0), free(2000.0, 500.0)), false), 0, "{}", a.issues());
     let mut d = a.w.net.station_data(s.mid).unwrap();
     d.platform = 200;
     a.w.apply_and_derive(Op::Station { node: s.mid, data: Some(d) }).unwrap();

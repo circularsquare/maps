@@ -17,7 +17,7 @@
 //! other id.
 
 use super::net::conns::EndAt;
-use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, with_span, Join, Network, PathEntry, Ports, MAX_PORTS};
+use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports, MAX_PORTS};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
 /// T-3972: how many nodes `Network::passes_beside` carries two tracks through plain joints each way looking for where they
@@ -1220,7 +1220,7 @@ impl Network {
             let n = self.path_nodes(p).1;
             self.platform_len(n) == 0 && !self.turn_end(n)
         };
-        ok.then(|| self.moves_from(p).map(|x| x.0).chain(self.stub_shunt_in(p)))
+        ok.then(|| self.moves_from(p).map(|x| x.0).chain(self.shunt_in(p)))
             .into_iter()
             .flatten()
             .filter(move |&h| self.shunt_ok(p, h))
@@ -1230,12 +1230,13 @@ impl Network {
     /// in on `h`: built non-busway track open to `p`'s mode, reversible (`shunt_back`), with a way out other than `p`.
     fn shunt_ok(&self, p: PathEntry, h: PathEntry) -> bool {
         let eh = path_edge(h);
-        if !self.shunt_track(path_edge(p), eh) {
+        // A shunt passing another planned branch uses the window to the part end.
+        if path_span(h)[1 - path_dir(h) as usize] != 0 || !self.shunt_track(path_edge(p), eh) {
             return false;
         }
         let Some(back) = self.shunt_back(h) else { return false };
-        let p_back = with_field(entry(path_edge(p), path_key(p), 1 - path_dir(p)), part_field(p));
-        self.moves_from(back).map(|x| x.0).chain(self.stub_shunt_out(back)).any(|b| b != p_back)
+        let p_back = (self.entry_track(p), 1 - path_dir(p));
+        self.moves_from(back).map(|x| x.0).chain(self.shunt_out(back)).any(|b| (self.entry_track(b), path_dir(b)) != p_back)
     }
 
     /// Whether the reversal of a run over `stops` along `path` between `path[k - 1]` and `path[k]` needs no stop: at a
@@ -1259,16 +1260,28 @@ impl Network {
         if side_in == 0 { (a, b) } else { (b, a) }
     }
 
-    /// The through train stays on one part, but its two virtual ends still meet for drawing and badges.
-    pub(crate) fn junction_moves(&self, n: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
+    /// Through trains stay on one part, but the virtual ends still meet for shunts, drawing and badges.
+    fn bp_through(&self, n: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
         let nt = self.node_compiled(n);
         let real = &self.node_ports[n as usize];
-        let through = self.dedges.bp_hosts.get(&n).into_iter().flat_map(move |_| {
+        self.dedges.bp_hosts.get(&n).into_iter().flat_map(move |_| {
             nt.ends.iter().enumerate().filter(|(_, x)| x.arrive && x.port.real(real).is_none()).filter_map(|(i, x)| {
                 nt.ends.iter().position(|y| y.track == x.track && y.port != x.port && y.leave).map(|j| (i, j))
             })
-        });
-        nt.moves.iter().map(|&(a, b)| (a as usize, b as usize)).chain(through)
+        })
+    }
+
+    pub(super) fn bp_through_from(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        (path_span(p)[1 - path_dir(p) as usize] != 0).then(|| self.path_nodes(p).1).into_iter().flat_map(move |n| {
+            let from = self.end_index(n, p, true);
+            self.bp_through(n).filter(move |&(a, _)| Some(a) == from).flat_map(move |(_, b)| {
+                self.windows_ahead(self.end_entry(n, &self.node_compiled(n).ends[b], true))
+            })
+        })
+    }
+
+    pub(crate) fn junction_moves(&self, n: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.node_compiled(n).moves.iter().map(|&(a, b)| (a as usize, b as usize)).chain(self.bp_through(n))
     }
 
     /// Every move through node `n` as the crossing rule's positions (`move_at`).

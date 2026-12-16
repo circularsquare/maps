@@ -1,6 +1,22 @@
 use super::*;
 use super::net::{split_parts, StationEdit};
 
+impl Network {
+    pub(crate) fn planned_splits(&self, nodes: impl IntoIterator<Item = u32>) -> Vec<Op> {
+        // Later cuts leave the earlier ones on the original piece at their original chainage.
+        let cuts: std::collections::BTreeSet<_> = nodes.into_iter().filter_map(|node| {
+            self.blueprint_host(node).map(|(edge, _, b)| (edge, std::cmp::Reverse(b.s), node))
+        }).collect();
+        if cuts.is_empty() {
+            return vec![];
+        }
+        cuts.into_iter().zip(self.spare_edge_ids()).map(|((edge, _, node), new_edge)| {
+            let s = self.blueprint_host(node).unwrap().2.chainage();
+            Op::Split { edge, s, node, new_edge }
+        }).collect()
+    }
+}
+
 /// The lines an op sets, where it sets nothing but lines' trains, headways and rows; None for any
 /// other op (track, stations, the game's rows or hours, a line's path).
 pub(super) fn op_lines(op: &Op) -> Option<Vec<u32>> {
@@ -452,6 +468,65 @@ impl TrackWorld {
         spread_issues
     }
 
+    /// Whole-piece records and station positions still refer to the unsplit host. Finish the
+    /// batch before splitting, and only materialise nodes that existed before it (undo restores plans).
+    pub(super) fn apply_host_edit(&mut self, op: Op) -> Result<Op, Issue> {
+        use crate::track::net::{Network, PlatformAt, Where};
+        fn visit(net: &Network, op: &Op, nodes: &mut Vec<u32>) {
+            let mut include = |e: u32| {
+                if net.edge_ok(e) {
+                    nodes.extend(net.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node));
+                }
+            };
+            match op {
+                Op::Batch(v) => v.iter().for_each(|o| visit(net, o, nodes)),
+                Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && !net.edge_recs[*id as usize].blueprint_nodes().is_empty() => {
+                    let old = &net.edge_recs[*id as usize];
+                    if old.recs().iter().map(|r| r.key).ne(d.tracks.recs().iter().map(|r| r.key))
+                        || net.edge_data(*id).and_then(EdgeData::built_view) != d.clone().built_view() {
+                        include(*id);
+                    }
+                }
+                Op::Node { id, data: Some(d) } if net.node_data(*id).is_some_and(|old| (old.x, old.y, old.level) != (d.x, d.y, d.level)) => {
+                    // Only physical endpoints define a host's geometry.
+                    for &c in net.node_ports[*id as usize].ends() {
+                        include(c >> 1);
+                    }
+                }
+                Op::Station { node, data } => {
+                    let old = net.anchor_of(*node);
+                    let new = data.as_ref().and_then(|d| match d.at.first()? {
+                        PlatformAt::On { piece, along: Where::Mid(s), .. } => Some((*piece, *s)),
+                        _ => None,
+                    });
+                    if old != new {
+                        for (e, _) in old.into_iter().chain(new) {
+                            include(e);
+                        }
+                    }
+                }
+                Op::Split { edge, node, .. } if net.host_at(*node, *edge).is_none() => include(*edge),
+                _ => {}
+            }
+        }
+        let mut nodes = vec![];
+        if !self.net.dedges.bp_hosts.is_empty() {
+            visit(&self.net, &op, &mut nodes);
+        }
+        let inv = self.apply_raw(op)?;
+        let splits = self.net.planned_splits(nodes);
+        if splits.is_empty() {
+            return Ok(inv);
+        }
+        match self.apply_raw(Op::Batch(splits)) {
+            Ok(back) => Ok(Op::Batch(vec![back, inv])),
+            Err(issue) => {
+                let _ = self.apply_raw(inv);
+                Err(issue)
+            }
+        }
+    }
+
     /// Apply without deriving or validating; returns the inverse. A failing batch is rolled back.
     pub(super) fn apply_raw(&mut self, op: Op) -> Result<Op, Issue> {
         let n = &mut self.net;
@@ -480,22 +555,19 @@ impl TrackWorld {
                         let set_changed = old_tracks.is_some_and(|ot| {
                             d.tracks.n() != ot.n() || d.tracks.recs().iter().any(|r| ot.slot_of(r.key).is_none())
                         });
-                        n.stations
-                            .iter()
-                            .flatten()
-                            .filter_map(|st| {
-                                if !st.spread.iter().any(|p| p.piece == id) {
-                                    return None;
-                                }
-                                let drops = st.spread.iter().any(|p| p.piece == id && d.tracks.slot_of(p.key).is_none());
-                                if !drops && !set_changed {
+                        // A planned branch changes no track key, so no stored push can change.
+                        if old_tracks.is_some() && !set_changed {
+                            vec![]
+                        } else {
+                            n.stations.iter().flatten().filter_map(|st| {
+                                if !st.spread.iter().any(|p| p.piece == id && (set_changed || d.tracks.slot_of(p.key).is_none())) {
                                     return None;
                                 }
                                 let &leader = st.nodes.first()?;
                                 let next = super::net::Network::pushes_for_tracks(&st.spread, id, old_tracks, &d.tracks);
                                 Some((leader, st.spread.clone(), next))
-                            })
-                            .collect()
+                            }).collect()
+                        }
                     }
                 };
                 let old = n.set_edge(id, data)?;
@@ -746,7 +818,7 @@ impl TrackWorld {
             Op::Extra { id, x } => Op::Extra { id, x: n.set_extra(id, x)? },
             Op::Hours { line, cuts } => Op::Hours { line, cuts: n.set_hours(line, cuts)? },
             Op::Split { edge, s, node, new_edge } => {
-                let (nd, mut first, mut second) = n.split_plan(edge, s)?;
+                let (mut nd, mut first, mut second) = n.split_plan(edge, s)?;
                 if first.b != if n.node_ok(node) { node } else { u32::MAX } {
                     return Err(Issue::NoSuchNode { node });
                 }
@@ -772,24 +844,31 @@ impl TrackWorld {
                     let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);
                     (super::geom::project(&f.pieces, nx, nd.y).0, f.len)
                 };
-                let (bp, len1, junction) = match bp {
+                if bp.is_some() {
+                    nd.flying = n.node_flying[node as usize];
+                }
+                let mut junction = vec![Op::Node { id: node, data: Some(nd) }];
+                let (bp, len1) = match bp {
                     Some((_, ix, b)) => {
                         let mut conns = n.conns_at(node).to_vec();
-                        conns.extend(b.ends.iter().map(|&(_, [a, z])| (a, z)));
-                        (ix, b.chainage(), Op::Conns { node, conns })
+                        conns.extend(first.tracks.recs().iter().zip(second.tracks.recs()).map(|(a, z)| (a.end[1], z.end[0])));
+                        junction.push(Op::Conns { node, conns });
+                        (ix, b.chainage())
                     }
-                    None => (0, len1, Op::Node { id: node, data: Some(nd) }),
+                    None => (0, len1),
                 };
                 // T-5401, T-5418b: the drawn profile and the stations' pushes sliced onto both halves, no rail moving
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
                 first_eases.apply(&mut first.tracks);
                 second_eases.apply(&mut second.tracks);
-                let inv = self.apply_raw(Op::Batch(vec![junction, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
+                junction.extend([Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]);
+                let inv = self.apply_raw(Op::Batch(junction))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
                 // follow: the c-th part, cut by the split, is the first half's last and the second's first
                 let c = anchors.iter().filter(|a| a.1 < len1).count() as u32;
-                let remap = TrackRemap::Split { edge, new_edge, len1, c, bp };
+                let before = n.edge_recs[edge as usize].blueprint_nodes().len() as u32;
+                let remap = TrackRemap::Split { edge, new_edge, len1, c, before, shift: bp.max(before) };
                 let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0).chain(ends));
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));

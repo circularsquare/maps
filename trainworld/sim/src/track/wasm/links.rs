@@ -396,23 +396,9 @@ impl TrackApi {
         }
         // Split the updated records so the host and its stations keep their new halves.
         if !net.dedges.bp_hosts.is_empty() {
-            let mut splits = std::collections::BTreeSet::new();
-            for &e in &edges {
-                if net.edge_ok(e) && !net.edge_built[e as usize] {
-                    for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
-                        if let Some((host, _, b)) = net.blueprint_host(n) {
-                            splits.insert((host, std::cmp::Reverse(b.s), n));
-                        }
-                    }
-                }
-            }
-            // Later cuts leave the earlier ones on the original piece at their original chainage.
-            if !splits.is_empty() {
-                for ((edge, _, node), new_edge) in splits.into_iter().zip(net.spare_edge_ids()) {
-                    let s = net.blueprint_host(node).unwrap().2.chainage();
-                    ops.push(Op::Split { edge, s, node, new_edge });
-                }
-            }
+            let nodes = edges.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize])
+                .flat_map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]]);
+            ops.extend(net.planned_splits(nodes));
         }
         if !applying.is_empty() {
             ops.push(Op::MovePlan(remaining));
@@ -952,7 +938,7 @@ impl TrackApi {
                 continue;
             }
             let p = parts.get(k).copied().unwrap_or(super::rebuild::WHOLE);
-            let n_anc = net.anchors_by_record(e).len() as u32;
+            let n_anc = net.pick_cuts(e).len() as u32;
             match targets.iter_mut().find(|t| t.edge == e) {
                 Some(t) => {
                     if p == super::rebuild::WHOLE {
@@ -982,7 +968,7 @@ impl TrackApi {
             if let Some(ks) = &mut t.parts {
                 ks.sort_unstable();
                 ks.dedup();
-                let n_anc = net.anchors_by_record(t.edge).len() as u32;
+                let n_anc = net.pick_cuts(t.edge).len() as u32;
                 if ks.len() as u32 > n_anc {
                     t.parts = None;
                 }
@@ -1017,7 +1003,7 @@ impl TrackApi {
                 return Err(Issue::Tracks { edge: e });
             }
             seen.push((e, slot, p));
-            let n_anc = net.anchors_by_record(e).len() as u32;
+            let n_anc = net.pick_cuts(e).len() as u32;
             match targets.iter_mut().find(|t| t.edge == e) {
                 Some(t) => {
                     if !t.slots.contains(&slot) {
@@ -1054,7 +1040,7 @@ impl TrackApi {
             if let Some(ks) = &mut t.parts {
                 ks.sort_unstable();
                 ks.dedup();
-                let n_anc = net.anchors_by_record(t.edge).len() as u32;
+                let n_anc = net.pick_cuts(t.edge).len() as u32;
                 if ks.len() as u32 > n_anc {
                     t.parts = None;
                 }
@@ -1090,7 +1076,7 @@ impl TrackApi {
         for t in targets {
             let e = t.edge;
             let len = net.edge_len[e as usize];
-            let anchors = net.anchors_by_record(e);
+            let anchors = net.pick_cuts(e);
             let req = requested_intervals(net, e, len, &anchors, t.parts.as_deref());
             let base_keep = complement_intervals(&req, len);
 
@@ -1218,8 +1204,8 @@ impl TrackApi {
             let mut cut_nodes = vec![0u32; k.saturating_sub(1)];
             // Split from far end so every cut chainage stays on `e`
             for i in (1..k).rev() {
-                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-                nn.push(node);
+                let node = self.w.net.pick_split_node(e, subs[i].s0, &mut nn);
+                let new_edge = self.w.net.alloc_edge();
                 ne.push(new_edge);
                 splits.push(Op::Split { edge: e, s: subs[i].s0, node, new_edge });
                 ids[i] = new_edge;
@@ -1323,31 +1309,8 @@ impl TrackApi {
             let li = edge_edits.iter().position(|x| x.0 == left_e);
             let ri = edge_edits.iter().position(|x| x.0 == right_e);
             let (Some(li), Some(ri)) = (li, ri) else { continue };
-            let mut left_ids: Vec<(u8, u32)> = vec![];
-            for r in edge_edits[li].1.tracks.recs_mut() {
-                if r.end[1] == 0 {
-                    r.end[1] = next_end;
-                    next_end += 1;
-                }
-                left_ids.push((r.key, r.end[1]));
-            }
-            let mut right_ids: Vec<(u8, u32)> = vec![];
-            for r in edge_edits[ri].1.tracks.recs_mut() {
-                if r.end[0] == 0 {
-                    r.end[0] = next_end;
-                    next_end += 1;
-                }
-                right_ids.push((r.key, r.end[0]));
-            }
-            let mut conns: Vec<(u32, u32)> = vec![];
-            for &(lk, lid) in &left_ids {
-                if let Some(&(_, rid)) = right_ids.iter().find(|&&(rk, _)| rk == lk) {
-                    conns.push((lid.min(rid), lid.max(rid)));
-                }
-            }
-            conns.sort_unstable();
-            conns.dedup();
-            conn_ops.push(Op::Conns { node, conns });
+            let [left, right] = edge_edits.get_disjoint_mut([li, ri]).unwrap();
+            conn_ops.push(net.pick_pairs(node, [left_e, right_e], [&mut left.1.tracks, &mut right.1.tracks], &mut next_end, false));
         }
 
         ops.extend(edge_edits.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }));
@@ -1481,7 +1444,8 @@ fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) ->
     if matches(slot as usize) { true } else { !(0..n).any(matches) }
 }
 
-fn requested_intervals(net: &Network, _e: u32, len: f64, anchors: &[(u32, f64)], parts: Option<&[u32]>) -> Vec<(f64, f64)> {
+fn requested_intervals(net: &Network, e: u32, len: f64, anchors: &[(u32, f64)], parts: Option<&[u32]>) -> Vec<(f64, f64)> {
+    let margin = |m| if net.host_at(m, e).is_some() { 0.0 } else { net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M };
     let Some(ks) = parts else { return vec![(0.0, len)] };
     let n = anchors.len() as u32;
     let mut out = vec![];
@@ -1491,13 +1455,13 @@ fn requested_intervals(net: &Network, _e: u32, len: f64, anchors: &[(u32, f64)],
             0.0
         } else {
             let (m, mid) = anchors[k0 as usize - 1];
-            (mid + net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M).min(len)
+            (mid + margin(m)).min(len)
         };
         let b = if k1 >= n {
             len
         } else {
             let (m, mid) = anchors[k1 as usize];
-            (mid - net.platform_len(m) as f64 / 2.0 - STATION_TRIM_MARGIN_M).max(0.0)
+            (mid - margin(m)).max(0.0)
         };
         if a < b {
             out.push((a, b));

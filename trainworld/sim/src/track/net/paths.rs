@@ -546,24 +546,32 @@ impl Network {
     /// arc stores each half's radius at its own midpoint scale. Kept corners retain their fitted
     /// radii except where the millimetre grid leaves too little room (T-1895).
     pub fn split_plan(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData), Issue> {
+        self.split_plan_at(e, s).map(|(nd, a, b, _)| (nd, a, b))
+    }
+
+    pub(crate) fn split_plan_at(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
         geom::with_ramps(self.edge_ramps(e), || self.split_plan_in(e, s))
     }
 
-    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData), Issue> {
+    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
+        use crate::track::lateral::q64;
         let v = self.edge_vertices(e);
         let f = self.fit(&v);
-        let mut s = s;
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        let planned = nodes.iter().find(|b| b.s == q64(s));
+        let mut s = planned.map_or(s, |b| b.chainage());
         let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
         if !room.contains(&s) {
             return Err(Issue::SplitPoint { edge: e });
         }
-        // Snap to a piece boundary within 2 m, so new PIs are never a hair from the node.
+        // An existing plan already chose its boundary. Recover that exact boundary from
+        // fixed point without moving the cut to another one on a reshaped host.
         for p in &f.pieces {
             for b in [p.s0, p.s0 + p.len] {
-                if (s - b).abs() < 2.0 {
+                if planned.map_or_else(|| (s - b).abs() < 2.0, |n| n.s == q64(b)) {
                     s = b;
                 }
             }
@@ -606,8 +614,8 @@ impl Network {
             let r1 = fits((v[m - 1].x, v[m - 1].y), &pi1, (node.x, node.y), to_node(&pi1));
             let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
             let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
-            if r1.min(r2) < 0.99 * rt && room.contains(&end) {
-                return self.split_plan(e, end);
+            if planned.is_none() && r1.min(r2) < 0.99 * rt && room.contains(&end) {
+                return self.split_plan_in(e, end);
             }
             let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
             pi1.radius = radius(r1, 0.0, ds);
@@ -708,15 +716,18 @@ impl Network {
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
         let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
         let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
-        if let Some(bp) = tracks.blueprint_nodes().iter().find(|x| x.s == crate::track::lateral::q64(s)) {
+        if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;
+            // An edit can widen the host in the same batch that materialises this junction.
+            let mut next = self.next_end;
             for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {
-                let ids = bp.ends.iter().find(|r| r.0 == left.key).unwrap().1;
+                let ids = bp.ends.iter().find(|r| r.0 == left.key).map_or_else(
+                    || crate::track::tracks::BlueprintNode::fresh_ends(&mut next), |r| r.1);
                 left.end[1] = ids[0];
                 right.end[0] = ids[1];
             }
         }
-        Ok((node, a, b))
+        Ok((node, a, b, s))
     }
 }

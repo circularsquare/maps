@@ -3,6 +3,55 @@
 
 use super::*;
 
+impl Network {
+    pub(super) fn pick_cuts(&self, e: u32) -> Vec<(u32, f64)> {
+        let mut cuts = self.anchors_by_record(e);
+        let branches = self.edge_recs[e as usize].blueprint_nodes();
+        if !branches.is_empty() {
+            cuts.extend(branches.iter().map(|b| (b.node, b.chainage())));
+            cuts.sort_by(|a, b| a.1.total_cmp(&b.1));
+        }
+        cuts
+    }
+
+    /// The branch still names the host's original end ids. Only connections to removed tracks expire.
+    pub(super) fn pick_pairs(&self, node: u32, pieces: [u32; 2], tracks: [&mut Tracks; 2], next: &mut u32, passing: bool) -> Op {
+        let [left, right] = tracks;
+        let mut ids = |tracks: &mut Tracks, w: usize| {
+            tracks.recs_mut().iter_mut().map(|r| {
+                if let Some((_, _, b)) = self.blueprint_host(node) {
+                    r.end[w] = b.end_id(r.key, w);
+                } else if r.end[w] == 0 {
+                    r.end[w] = *next;
+                    *next += 1;
+                }
+                (r.key, r.end[w])
+            }).collect::<Vec<_>>()
+        };
+        let (a, b) = (ids(left, 1), ids(right, 0));
+        let mut conns = self.conns_at(node).to_vec();
+        if !conns.is_empty() {
+            let removed: Vec<_> = self.node_ends(node).into_iter()
+                .filter(|x| pieces.contains(&x.edge) && !a.iter().chain(&b).any(|&(_, id)| id == x.at.id))
+                .map(|x| x.at.id).collect();
+            conns.retain(|(x, y)| !removed.contains(x) && !removed.contains(y));
+        }
+        for (key, id) in a {
+            conns.extend(b.iter().filter(|&&(k, _)| passing || k == key).map(|&(_, other)| (id, other)));
+        }
+        Op::Conns { node, conns }
+    }
+
+    pub(super) fn pick_split_node(&mut self, e: u32, s: f64, fresh: &mut Vec<u32>) -> u32 {
+        if let Some(b) = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s) {
+            return b.node;
+        }
+        let n = self.alloc_node();
+        fresh.push(n);
+        n
+    }
+}
+
 /// What a pick of edges can change: the ops to apply, and the picked edges the track model would refuse.
 pub(super) struct Plan {
     pub take: Vec<Op>,
@@ -1360,7 +1409,7 @@ impl TrackApi {
             let margin = if level.is_some() && !widening { PAST_PLATFORM } else { crate::track::loops::run_out(net, e, kind.unwrap_or(old_kind), new, today) };
             let kept = crate::track::loops::run_out(net, e, old_kind, today, new);
             let len = net.edge_len[e as usize];
-            let anchors = net.anchors_by_record(e);
+            let anchors = net.pick_cuts(e);
             let n = anchors.len() as u32;
             let ks: Vec<u32> = group.iter().map(|x| x.1).filter(|&k| k <= n).collect();
             if ks.is_empty() {
@@ -1393,15 +1442,21 @@ impl TrackApi {
                 let (mut s0, mut s1, mut w0, mut w1) = (0.0, len, false, false);
                 if k0 > 0 {
                     let (m, mid) = anchors[k0 as usize - 1];
-                    w0 = with(m);
-                    let (lo, hi) = span(m, mid);
-                    s0 = if w0 { lo - margin } else { hi + kept };
+                    s0 = mid;
+                    if net.host_at(m, e).is_none() {
+                        w0 = with(m);
+                        let (lo, hi) = span(m, mid);
+                        s0 = if w0 { lo - margin } else { hi + kept };
+                    }
                 }
                 if k1 < n {
                     let (m, mid) = anchors[k1 as usize];
-                    w1 = with(m);
-                    let (lo, hi) = span(m, mid);
-                    s1 = if w1 { hi + margin } else { lo - kept };
+                    s1 = mid;
+                    if net.host_at(m, e).is_none() {
+                        w1 = with(m);
+                        let (lo, hi) = span(m, mid);
+                        s1 = if w1 { hi + margin } else { lo - kept };
+                    }
                 }
                 // a cut past a station never falls on the next one's platform: that one goes with it too
                 for p in plats.iter().rev() {
@@ -1440,8 +1495,8 @@ impl TrackApi {
             let mut ends = vec![self.w.net.edge_a[e as usize]; bounds.len()];
             ends[bounds.len() - 1] = self.w.net.edge_b[e as usize];
             for (i, &(s, joint)) in cuts.iter().enumerate().rev() {
-                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-                out.fresh.0.push(node);
+                let node = self.w.net.pick_split_node(e, s, &mut out.fresh.0);
+                let new_edge = self.w.net.alloc_edge();
                 out.fresh.1.push(new_edge);
                 out.splits.push(Op::Split { edge: e, s, node, new_edge });
                 ids[i + 1] = new_edge;
@@ -1542,8 +1597,8 @@ impl TrackApi {
             let mut ids = vec![e; bounds.len() - 1];
             let mut cut_nodes = vec![0; cuts_at.len()];
             for (i, &at) in cuts_at.iter().enumerate().rev() {
-                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-                fresh.0.push(node);
+                let node = self.w.net.pick_split_node(e, at, &mut fresh.0);
+                let new_edge = self.w.net.alloc_edge();
                 fresh.1.push(new_edge);
                 ops.push(Op::Split { edge: e, s: at, node, new_edge });
                 ids[i + 1] = new_edge;
@@ -1565,25 +1620,8 @@ impl TrackApi {
                     // T-4932: join each loop cut node with explicit track end ids and saved pairs
                     let mut conns_ops = vec![];
                     for (i, &node) in cut_nodes.iter().enumerate() {
-                        let mut a_ids = vec![];
-                        for r in ds[i].tracks.recs_mut() {
-                            r.end[1] = next;
-                            a_ids.push(next);
-                            next += 1;
-                        }
-                        let mut b_ids = vec![];
-                        for r in ds[i + 1].tracks.recs_mut() {
-                            r.end[0] = next;
-                            b_ids.push(next);
-                            next += 1;
-                        }
-                        let mut pairs = vec![];
-                        for &u in &a_ids {
-                            for &v in &b_ids {
-                                pairs.push((u.min(v), u.max(v)));
-                            }
-                        }
-                        conns_ops.push(Op::Conns { node, conns: pairs });
+                        let (a, b) = ds.split_at_mut(i + 1);
+                        conns_ops.push(self.w.net.pick_pairs(node, [e, e], [&mut a[i].tracks, &mut b[0].tracks], &mut next, true));
                     }
                     for (&p, d) in ids.iter().zip(ds) {
                         ops.push(Op::Edge { id: p, data: Some(d) });
@@ -1818,7 +1856,7 @@ impl TrackApi {
             return WHOLE;
         }
         let s = net.project(edge, x, y).0;
-        net.anchors_by_record(edge).iter().filter(|a| a.1 < s).count() as u32
+        net.pick_cuts(edge).iter().filter(|a| a.1 < s).count() as u32
     }
 
     /// T-4608: piece `edge`'s length, then the middles of the anchors on it in chainage order, m from its end a
@@ -1828,7 +1866,7 @@ impl TrackApi {
         if !net.edge_ok(edge) {
             return vec![];
         }
-        std::iter::once(net.edge_len[edge as usize]).chain(net.anchors_by_record(edge).into_iter().map(|a| a.1)).collect()
+        std::iter::once(net.edge_len[edge as usize]).chain(net.pick_cuts(edge).into_iter().map(|a| a.1)).collect()
     }
 
     /// T-4608: the stretches the cuts of the last pick (`windows`: the last edit or quote of picked parts) made of

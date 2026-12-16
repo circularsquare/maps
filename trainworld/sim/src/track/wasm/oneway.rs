@@ -197,7 +197,7 @@ impl TrackApi {
             if anchor != Some(e) || !t.slots.iter().all(|&s| place(e, s).map_or(true, |q| drop && gone.contains(&q))) {
                 continue;
             }
-            let i = net.anchors_by_record(e).iter().position(|x| x.0 == at).unwrap_or(0) as u32;
+            let i = net.pick_cuts(e).iter().position(|x| x.0 == at).unwrap_or(0) as u32;
             if let Some(ks) = t.parts.as_mut().filter(|ks| ks.iter().any(|&k| k == i || k == i + 1)) {
                 ks.extend([i, i + 1]);
                 ks.sort_unstable();

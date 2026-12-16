@@ -714,8 +714,8 @@ impl<'a> Pass<'a> {
     /// cost) every turn, stub turn and, with candidates on (`with`: whether the turnaround is already stood, and the
     /// candidates), candidate turn. Where it may reverse partway (`shunt` its cost), each shunt past its switch
     /// (`shunt.rs`), as one step to its way back costing that and its legs over running it whole, flagged (the last
-    /// field) so the path puts its in leg back. When `from_shunt` is true (`st` is a shunt's way back), first-leg
-    /// wrong-way exits (`stub_shunt_out`) cost 0.
+    /// field) so the path puts its in leg back. On the way back, wrong-way exits and the host track's
+    /// through move at a planned junction (`shunt_out`) cost 0 extra.
     #[allow(clippy::type_complexity)]
     fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool, legacy: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
         let net = self.net;
@@ -735,7 +735,7 @@ impl<'a> Pass<'a> {
             }
         }
         if from_shunt {
-            let ways = parts.ways_out.get_or_insert_with(|| net.stub_shunt_out(st).filter_map(exit).collect());
+            let ways = parts.ways_out.get_or_insert_with(|| net.shunt_out(st).filter_map(exit).collect());
             out.extend(ways.iter().map(|&q| (q, 0.0, None, false, false)));
         }
         // Include reversals even if the first state here cannot turn. Their price belongs to the state.

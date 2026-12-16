@@ -51,7 +51,7 @@ pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], 
     let net = &w.net;
     let k = net.stops_cut_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
     let mut ops = vec![Op::Station { node: m, data: Some(data) }];
-    crate::track::world::carry_lines(net, &mut ops, &[], &[crate::track::world::TrackRemap::Cut { edge: e, k }]);
+    crate::track::world::carry_lines(net, &mut ops, &[], &[crate::track::world::TrackRemap::Cut { edge: e, k, before: 0 }]);
     let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
     w.apply(op).map(|_| ()).map_err(|e| format!("{e:?}"))
 }

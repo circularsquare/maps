@@ -1,5 +1,21 @@
 use super::*;
 
+impl TrackApi {
+    fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
+        let (nd, host, _) = self.w.net.split_plan(e, s).unwrap();
+        let ends = [2.0, e as f64, nd.x, nd.y, 0.0, 0.0, 0.0, tip.0, tip.1, nd.level.levels()];
+        let (op, _, _, _) = self.route_op_placed(&ends, &[], host.tracks.n(), false).unwrap();
+        let Op::Batch(ops) = op else { unreachable!() };
+        (self.route_pieces[0], ops)
+    }
+
+    fn split_twin(&mut self, e: u32, s: f64) {
+        let node = self.w.net.edge_recs[e as usize].blueprint_nodes()[0].node;
+        let new_edge = self.w.net.alloc_edge();
+        assert_eq!(self.run_answered(Op::Split { edge: e, s, node, new_edge }), 0, "{}", self.issues());
+    }
+}
+
 /// A running line West to East on constructed track, and blueprint track 3 km north of it that no line uses.
 fn line_and_blueprint() -> (TrackApi, u32) {
     let mut a = api();
@@ -955,6 +971,7 @@ fn t6702_blueprint_junction_matches_split() {
     assert!(!a.owes_trains());
     let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
     assert_eq!(twin.add_route(&path, &[], 2, false), 0, "{}", twin.issues());
+    twin.split_twin(e, s);
     twin.settle_owed();
     let other = twin.route_pieces[0];
     let n = a.w.net.edge_a[branch as usize];
@@ -998,6 +1015,7 @@ fn t6710_planned_branch_matches_split() {
     assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
     let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
     assert_eq!(twin.add_route(&path, &[], 2, false), 0, "{}", twin.issues());
+    twin.split_twin(e, s);
     twin.settle_owed();
     let l = t6710_branch_line(&mut a);
     assert_eq!(t6710_branch_line(&mut twin), l);
@@ -1057,19 +1075,160 @@ fn t6710_unplan_keeps_the_other_branch() {
 #[test]
 fn branch_splitting_built_track_owes_trains() {
     let (mut a, _) = line_and_blueprint();
+    let runs = format!("{:?}", a.w.svc.lines[0].runs);
     let (mut b, _) = line_and_blueprint();
     b.set_answer_first(false);
     let e = edge_under(&a, 2000.0, 0.0);
     let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    let hover = a.preview_route(&path, &[], 2, false);
+    assert_eq!(hover[0], 1.0, "{}", a.issues());
+    assert!(a.w.net.dedges.bp_hosts.is_empty());
     for x in [&mut a, &mut b] {
         assert_eq!(x.add_route(&path, &[], 2, false), 0, "{}", x.issues());
     }
-    assert!(a.owes_trains());
-    assert!(a.settle_owed());
+    assert!(!a.owes_trains());
+    assert_eq!(format!("{:?}", a.w.svc.lines[0].runs), runs);
+    // Only the full commit computes the blueprint cost totals.
+    let click = b.last.as_ref().unwrap();
+    assert!((hover[1] - (click.cost_after - click.cost_before)).abs() < EditResult::CHARGE_EPSILON);
+    a.settle_owed();
     assert!((a.cash - b.cash - b.last_charge()).abs() < 1e-9);
     let mut expected = seen(&b);
     expected.3 = a.cash.to_bits();
     assert_eq!(seen(&a), expected);
+}
+
+fn planned_branch() -> (TrackApi, u32, u32) {
+    let (mut a, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    assert_eq!(a.add_route(&path, &[], 2, false), 0, "{}", a.issues());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    let node = a.w.net.edge_recs[e as usize].blueprint_nodes()[0].node;
+    (a, e, node)
+}
+
+#[test]
+fn t6703_construct_at_arc_boundary_keeps_node() {
+    use crate::track::lateral::q64;
+    let mut a = api();
+    a.set_cash(6000.0);
+    let ends: Vec<f64> = free(0.0, 0.0).into_iter().chain(free(3000.0, -600.0)).collect();
+    assert_eq!(a.add_route(&ends, &[1500.0, 300.0, 150.0, 0.0], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e = *live_edges(&a).last().unwrap();
+    let arc = a.w.net.edge_pieces(e).iter().find(|p| p.k != 0.0).unwrap();
+    let boundary = arc.s0;
+    let (x, y, _) = arc.at(1.0);
+    let path = [2.0, e as f64, x, y, 0.0, 0.0, 0.0, x + 1500.0, y + 1500.0, 0.0];
+    assert_eq!(a.add_route(&path, &[], 2, false), 0, "{}", a.issues());
+    let branch = a.route_pieces[0];
+    let b = &a.w.net.edge_recs[e as usize].blueprint_nodes()[0];
+    assert_eq!(b.s, q64(boundary));
+    let node = b.node;
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!((a.w.net.edge_b[e as usize], a.w.net.edge_a[branch as usize]), (node, node));
+    assert!(a.w.net.blueprint_host(node).is_none());
+}
+
+#[test]
+fn t6703_plan_then_unplan_preserves_routes() {
+    use crate::track::net::path_span;
+    let (mut a, e, _) = planned_branch();
+    let l = t6710_branch_line(&mut a);
+    let paths = |a: &TrackApi| [0, l].map(|id| (a.w.net.line_path(id).to_vec(), a.w.net.back_path(id)));
+    let before = paths(&a);
+    let path = [2.0, e as f64, 1200.0, 0.0, 0.0, 0.0, 0.0, 2700.0, -1500.0, 0.0];
+    assert_eq!(a.add_route(&path, &[], 2, false), 0, "{}", a.issues());
+    let branch = a.route_pieces[0];
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_span(p) == [0, 2]));
+    assert_eq!(a.w.net.line_path(0), before[0].0);
+    assert_eq!(a.run_answered(Op::DeleteEdge { id: branch }), 0, "{}", a.issues());
+    assert_eq!(paths(&a), before);
+}
+
+#[test]
+fn t6703_widened_host_pairs_every_track() {
+    for planned in [true, false] {
+        let (mut a, e, node) = planned_branch();
+        let original = a.w.net.conns_at(node).to_vec();
+        let mut ops = a.add_track_plan(&[e], -1).unwrap().ops;
+        if !planned {
+            for op in &mut ops {
+                if let Op::Edge { data: Some(d), .. } = op {
+                    d.tracks = d.tracks.all_built();
+                }
+            }
+        }
+        let (undo, _, _) = a.w.apply_and_derive(Op::Batch(ops)).unwrap();
+        let net = &a.w.net;
+        assert_eq!(net.edge_b[e as usize], node);
+        assert_eq!(net.edge_recs[e as usize].n(), 3);
+        let other = net.node_ports[node as usize].ends().iter().map(|c| c >> 1)
+            .find(|&id| id != e && net.edge_built[id as usize]).unwrap();
+        let pairs = net.conns_at(node);
+        assert!(original.iter().all(|p| pairs.contains(p)));
+        for (x, y) in net.edge_recs[e as usize].recs().iter().zip(net.edge_recs[other as usize].recs()) {
+            assert_ne!(x.end[1], 0);
+            assert!(pairs.contains(&(x.end[1], y.end[0])));
+        }
+        a.w.apply_and_derive(undo).unwrap();
+        assert_eq!(a.w.net.conns_at(node), original);
+    }
+}
+
+#[test]
+fn t6703_moved_host_carries_junction() {
+    let (mut a, e, node) = planned_branch();
+    let net = &a.w.net;
+    let old = net.node_data(node).unwrap();
+    let moves = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|id| {
+        let mut d = net.node_data(id).unwrap();
+        d.y += 100.0;
+        d.level = d.level.up(1);
+        Op::Node { id, data: Some(d) }
+    });
+    let (undo, _, _) = a.w.apply_and_derive(Op::Batch(moves.to_vec())).unwrap();
+    let moved = a.w.net.node_data(node).unwrap();
+    assert_eq!((moved.x, moved.y, moved.level), (old.x, old.y + 100.0, old.level.up(1)));
+    a.w.apply_and_derive(undo).unwrap();
+    assert_eq!(a.w.net.node_data(node).unwrap(), old);
+}
+
+#[test]
+fn t6703_removing_far_slot_keeps_branch_pairs() {
+    let (mut a, e, node) = planned_branch();
+    let pairs = a.w.net.conns_at(node).to_vec();
+    assert_eq!(pairs.len(), 2);
+    let plan = a.w.net.edge_recs[e as usize].blueprint_nodes()[0].clone();
+    let side = usize::from(pairs.iter().any(|&(x, y)| x == plan.ends[0].1[0] || y == plan.ends[0].1[0]));
+    assert_eq!(a.delete_track_parts(&[e], &[0], &[side as u32]), 0, "{}", a.issues());
+    assert!(pairs.iter().all(|p| a.w.net.conns_at(node).contains(p)));
+}
+
+#[test]
+fn t6703_host_edit_and_undo() {
+    let (mut a, e, node) = planned_branch();
+    let host = a.w.net.edge_data(e).unwrap();
+    assert_eq!(a.part_at(e, 1900.0, 0.0), 0);
+    assert_eq!(a.part_at(e, 2100.0, 0.0), 1);
+    let at = a.w.net.project(e, 2000.0, 0.0).0;
+    assert_eq!(crate::track::lateral::q64(a.part_marks(e)[1]), crate::track::lateral::q64(at));
+    let line = t6710_branch_line(&mut a);
+    let before = a.w.net.line_path(line).to_vec();
+    assert_eq!(station_at(&mut a, 1200.0, 0.0), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.w.net.edge_b[e as usize], node);
+    assert!(a.w.net.blueprint_host(node).is_none());
+    assert!(!a.line_broken(line));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_data(e).unwrap(), host);
+    assert_eq!(a.w.net.line_path(line), before);
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_b[e as usize], node);
+    assert!(a.w.net.blueprint_host(node).is_none());
+    assert!(!a.line_broken(line));
 }
 
 fn line_over_blueprint() -> (TrackApi, u32) {

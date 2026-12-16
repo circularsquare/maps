@@ -11,7 +11,7 @@ impl TrackWorld {
     }
 
     pub(super) fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let inv = match self.apply_raw(op) {
+        let inv = match self.apply_host_edit(op) {
             Ok(i) => i,
             Err(e) => {
                 let t = self.net.take_touch();

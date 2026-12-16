@@ -155,6 +155,12 @@ impl TrackRec {
 }
 
 impl BlueprintNode {
+    pub(crate) fn fresh_ends(next: &mut u32) -> [u32; 2] {
+        let pair = [*next, *next + 1];
+        *next += 2;
+        pair
+    }
+
     pub(crate) fn end_id(&self, key: u8, w: usize) -> u32 {
         self.ends.iter().find(|r| r.0 == key).unwrap().1[1 - w]
     }

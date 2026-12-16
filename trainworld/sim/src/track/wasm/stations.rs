@@ -1046,7 +1046,7 @@ impl TrackApi {
         };
         let data = StationData { at: PlatformsAt(plats), one: 0, ..st.clone() };
         let mut line_ops: Vec<Op> = vec![];
-        carry_lines(net, &mut line_ops, prior, &[TrackRemap::Cut { edge: e, k: anchor_cut(net, e, mid) }]);
+        carry_lines(net, &mut line_ops, prior, &[TrackRemap::anchor(net, e, anchor_cut(net, e, mid), mid)]);
         Ok((nd, data, line_ops))
     }
 
@@ -1455,7 +1455,7 @@ impl TrackApi {
             // Crossover replacement also routes the price trial using these picks.
             carry_lines(net, &mut line_ops, &[], &[
                 TrackRemap::Uncut { edge, k: old },
-                TrackRemap::Cut { edge: hop.piece, k },
+                TrackRemap::anchor(net, hop.piece, k, s),
                 TrackRemap::Home { node, flip: hop.flip, keys: mapped },
             ]);
             if d.platform > net.platform_len(node) {

@@ -20,7 +20,7 @@ fn split_and_cut_share_the_part_rule() {
     let fwd = [other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(5, 1, 2, 0)];
     let rev = [entry_part(5, 0, 2, 1), entry_part(5, 0, 1, 1), entry_part(5, 0, 0, 1), other];
 
-    let split = TrackRemap::Split { edge: 5, new_edge: 12, len1: 100.0, c: 1, bp: 0 };
+    let split = TrackRemap::Split { edge: 5, new_edge: 12, len1: 100.0, c: 1, before: 0, shift: 0 };
     assert_eq!(
         split.path(&fwd),
         vec![other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(12, 1, 0, 0), entry_part(12, 1, 1, 0)]
@@ -30,7 +30,7 @@ fn split_and_cut_share_the_part_rule() {
         vec![entry_part(12, 0, 1, 1), entry_part(12, 0, 0, 1), entry_part(5, 0, 1, 1), entry_part(5, 0, 0, 1), other]
     );
 
-    let cut = TrackRemap::Cut { edge: 5, k: 1 };
+    let cut = TrackRemap::Cut { edge: 5, k: 1, before: 0 };
     assert_eq!(
         cut.path(&fwd),
         vec![other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(5, 1, 2, 0), entry_part(5, 1, 3, 0)]
@@ -46,8 +46,8 @@ fn cut_then_uncut_gives_the_path_back() {
     let fwd = vec![entry_part(3, 0, 0, 0), entry_part(3, 0, 1, 0)];
     let rev = vec![entry_part(3, 1, 1, 1), entry_part(3, 1, 0, 1)];
 
-    let c1 = TrackRemap::Cut { edge: 3, k: 1 };
-    let c0 = TrackRemap::Cut { edge: 3, k: 0 };
+    let c1 = TrackRemap::Cut { edge: 3, k: 1, before: 0 };
+    let c0 = TrackRemap::Cut { edge: 3, k: 0, before: 0 };
     let u1 = TrackRemap::Uncut { edge: 3, k: 2 };
     let u0 = TrackRemap::Uncut { edge: 3, k: 0 };
 
@@ -94,7 +94,7 @@ fn join_flipped_maps_part_key_dir_and_merges_the_joint() {
 
 #[test]
 fn place_moves_waypoints_and_platforms() {
-    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0, bp: 0 };
+    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0, before: 0, shift: 0 };
 
     let mut v_below = Via { piece: 7, key: 1, s: 50.0, hop: (1, 2), hop_idx: 0, run: 0 };
     assert!(!split.via(&mut v_below));
@@ -156,7 +156,7 @@ fn join_turns_stops_at_its_stations() {
 
 #[test]
 fn end_station_carried_by_split_and_join() {
-    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0, bp: 0 };
+    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0, before: 0, shift: 0 };
 
     let mut p0 = PlatformAt::On { piece: 7, key: 0, along: Where::End(0), face: FACE_LEFT };
     assert!(!split.platform(&mut p0));

@@ -11,48 +11,55 @@ pub(super) use super::stations::{
     template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE,
 };
 
-#[cfg(test)]
-impl TrackApi {
-    pub(super) fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
-        use crate::track::{lateral::q64, tracks::BlueprintNode};
-        let (nd, _, _) = self.w.net.split_plan(e, s).unwrap();
-        let mut host = self.w.net.edge_data(e).unwrap();
-        assert!(host.built);
-        let ends = [2.0, e as f64, nd.x, nd.y, 0.0, 0.0, 0.0, tip.0, tip.1, nd.level.levels()];
-        let (_, verts, nn, ne) = self.route_op_placed(&ends, &[], host.tracks.n(), false).unwrap();
-        self.release(&nn, &ne);
-        let pis = verts[1..verts.len() - 1].to_vec();
-        let net = &mut self.w.net;
-        let (node, far, branch) = (net.alloc_node(), net.alloc_node(), net.alloc_edge());
-        let mut ids = net.next_end..;
-        let mut tracks = Tracks::new(host.tracks.n());
-        let mut conns = vec![];
-        let mut ends = vec![];
-        for (r, t) in host.tracks.recs().iter().zip(tracks.recs_mut()) {
-            let pair = [ids.next().unwrap(), ids.next().unwrap()];
-            t.end[0] = ids.next().unwrap();
-            conns.push((pair[0], t.end[0]));
-            ends.push((r.key, pair));
-        }
-        let mut nodes = host.tracks.blueprint_nodes().to_vec();
-        nodes.push(BlueprintNode { s: q64(s), node, ends });
-        host.tracks.set_blueprint_nodes(nodes);
-        let end = NodeData { x: tip.0, y: tip.1, level: nd.level, flying: false };
-        let data = EdgeData { a: node, b: far, tracks, pis, built: false, off: false, thru: vec![], kind: host.kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
-        let mut ops = vec![
-            Op::Node { id: node, data: Some(nd) },
-            Op::Node { id: far, data: Some(end) },
-            Op::Edge { id: e, data: Some(host) },
-        ];
-        ops.extend(Op::lay(branch, data));
-        ops.push(Op::Conns { node, conns });
-        (branch, ops)
+impl Resolved {
+    pub(super) fn route_ops(net: &Network, a: &Self, b: &Self) -> Vec<Op> {
+        use crate::track::world::{carry_lines, TrackRemap};
+        let mut ops = a.ops.clone();
+        ops.extend(b.ops.clone());
+        let plans: Vec<_> = [a, b].into_iter().filter_map(|r| {
+            let (edge, d) = r.planned()?;
+            let i = d.tracks.blueprint_nodes().iter().position(|b| b.node == r.node).unwrap() as u32 + 1;
+            Some(TrackRemap::Plan { edge, i })
+        }).collect();
+        carry_lines(net, &mut ops, &[], &plans);
+        ops
     }
+
+    pub(super) fn split_orig(&self, net: &Network, other: &Self) -> Option<u32> {
+        if let Some((e, _)) = self.planned() {
+            return Some(e);
+        }
+        let e = self.ops.iter().find_map(|o| if let Op::Split { edge, .. } = o { Some(*edge) } else { None })?;
+        if net.edge_ok(e) {
+            return Some(e);
+        }
+        // The other end may already have cut this piece in two.
+        other.ops.iter().find_map(|o| match o {
+            Op::Split { edge, new_edge, .. } if *new_edge == e && net.edge_ok(*edge) => Some(*edge),
+            _ => None,
+        })
+    }
+
+    fn planned(&self) -> Option<(u32, &EdgeData)> {
+        self.ops.iter().find_map(|op| match op {
+            Op::Edge { id, data: Some(d) } if d.tracks.blueprint_nodes().iter().any(|b| b.node == self.node) => Some((*id, d)),
+            _ => None,
+        })
+    }
+}
+
+fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeData, ids: &mut u32) -> Vec<Op> {
+    use crate::track::{lateral::q64, tracks::BlueprintNode};
+    let ends = host.tracks.recs().iter().map(|r| (r.key, BlueprintNode::fresh_ends(ids))).collect();
+    let mut cuts = host.tracks.blueprint_nodes().to_vec();
+    cuts.push(BlueprintNode { s: q64(s), node, ends });
+    host.tracks.set_blueprint_nodes(cuts);
+    vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: e, data: Some(host) }]
 }
 
 #[wasm_bindgen]
 impl TrackApi {
-    pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
+    pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, prior: Option<&Resolved>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
         let net = &self.w.net;
         match end {
             End::Free { x, y, level } => {
@@ -78,7 +85,7 @@ impl TrackApi {
                 }
                 let (mut s, _) = net.project(e, x, y);
                 let mut target = e;
-                let (nd, first, second) = net.split_plan(e, s)?;
+                let (nd, first, second, at) = net.split_plan_at(e, s)?;
                 // Rounding the split to millimetres can leave the two halves with different tangents.
                 let neighbor = |pi: Option<&Pi>, n: u32| {
                     pi.map_or_else(|| (net.node_x[n as usize], net.node_y[n as usize]), |p| (p.x, p.y))
@@ -87,13 +94,31 @@ impl TrackApi {
                 let (bx, by) = neighbor(second.pis.first(), second.b);
                 let forward = (nd.y - ay).atan2(nd.x - ax);
                 let backward = (by - nd.y).atan2(bx - nd.x) + PI;
-                if let Some((oe, os)) = other_split {
+                let planned = prior.and_then(Resolved::planned).filter(|p| p.0 == e);
+                let host = planned.map_or(&net.edge_recs[e as usize], |p| &p.1.tracks);
+                if let Some(b) = host.blueprint_nodes().iter().find(|b| b.s == crate::track::lateral::q64(at)) {
+                    if prior.is_some_and(|r| r.node == b.node) {
+                        return Err(Issue::EdgeLoop { edge: u32::MAX });
+                    }
+                    return self.resolve(End::Node(b.node), pick, prior, ids, nodes, edges);
+                }
+                if host.blueprint_nodes().iter().any(|b| (b.chainage() - at).abs() < SPLIT_ROOM) {
+                    return Err(Issue::SplitPoint { edge: e });
+                }
+                if first.built && host.blueprint_nodes().len() < crate::track::tracks::MAX_BLUEPRINT_NODES {
+                    let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |p| p.1.clone());
+                    let node = self.w.net.alloc_node();
+                    nodes.push(node);
+                    let (x, y, level) = (nd.x, nd.y, nd.level);
+                    let ops = blueprint_node_ops(e, host, at, node, nd, ids);
+                    return Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops });
+                }
+                if let Some(&Op::Split { edge: oe, s: os, new_edge, .. }) = prior.and_then(|r| r.ops.first()) {
                     if oe == e {
                         // The first split keeps `e` for 0..os; anything beyond is in its new half.
-                        let (snd, _, _) = net.split_plan(e, os)?;
-                        let os = net.project(e, snd.x, snd.y).0;
+                        let (_, _, _, os) = net.split_plan_at(e, os)?;
                         if s > os {
-                            target = u32::MAX; // patched below, once the first split's edge id is known
+                            target = new_edge;
                             s -= os;
                         }
                     }
@@ -102,10 +127,6 @@ impl TrackApi {
                 let new_edge = self.w.net.alloc_edge();
                 nodes.push(node);
                 edges.push(new_edge);
-                if target == u32::MAX {
-                    // The first end's split created edges[0] (its new half).
-                    target = edges[0];
-                }
                 Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![forward, backward], new_junction: true, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
             }
         }
@@ -804,7 +825,7 @@ pub(super) struct SingleTarget {
     pub slot: usize,
     /// Track's lateral offset looking out from `r.node` along the route (ground m, left positive).
     pub offset_m: f64,
-    /// True when `r` splits `edge` mid-piece (`Op::Split` in `r.ops`).
+    /// True for a junction in the middle of the piece, planned or real.
     pub split: bool,
 }
 

@@ -4,7 +4,7 @@
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
 use super::geom;
-use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry};
+use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry};
 use super::pair_walk::placement::{pair_on, Walk};
 use super::params::{BARE_END_CLEAR_M, CAR_LEN, S_LEAST_V};
 use super::throat::{min_radius_s_len, THROAT_MAX_M};
@@ -264,6 +264,18 @@ impl Network {
         None
     }
 
+    pub(super) fn shunt_in(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        self.stub_shunt_in(p).chain(self.bp_through_from(p))
+    }
+
+    pub(super) fn shunt_out(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        self.stub_shunt_out(p).chain(self.bp_through_from(p))
+    }
+
+    fn shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+        self.stub_shunt_out_ok(p, q) || self.bp_through_from(p).any(|b| b == q)
+    }
+
     /// The way back of a shunt run in on entry `h` (from `shunts_from`): `h` run the other way on its own track and
     /// part (which ends at the first station on it, so none lies within E). Resolves through `entry_track` so one-way
     /// track shunts on a stub leg (`stubturn.rs`). None where neither side has a leg or `h` ends at a track end.
@@ -272,7 +284,7 @@ impl Network {
             return None;
         }
         let t = self.entry_track(h)?;
-        let q = with_part(self.track_entry(t, 1 - path_dir(h)), path_part(h));
+        let q = with_field(self.track_entry(t, 1 - path_dir(h)), part_field(h));
         (self.entry_track(q) == Some(t)).then_some(q)
     }
 
@@ -362,8 +374,8 @@ impl Network {
     }
 
     /// Whether a train runs from `path[k - 1]` into `path[k]`: a step (`steps_on`), a shunt's reversal (`shunt_shape`;
-    /// whether it is one, and its reach long enough, is the line check's, `shunt_short`), or a one-way shunt's
-    /// wrong-way entry, continuation, or trailing exit (`stub_shunt_out_ok`).
+    /// whether it is one, and its reach long enough, is the line check's, `shunt_short`), or a shunt's
+    /// entry, continuation, or trailing exit (`shunt_out_ok`).
     pub fn steps_on_at(&self, path: &[PathEntry], k: usize) -> bool {
         if self.steps_on(path[k - 1], path[k]) || self.shunt_shape(path, k) {
             return true;
@@ -376,7 +388,7 @@ impl Network {
         }
         // Backward: step along a shunt's wrong-way out-legs or trailing exit from reversal `r < k`.
         if let Some(r) = (2..k).rev().find(|&r| self.shunt_back(path[r - 1]) == Some(path[r])) {
-            if self.shunt_span(path, r).is_some_and(|m| k < r + m || (k == r + m && self.stub_shunt_out_ok(path[k - 1], path[k]))) {
+            if self.shunt_span(path, r).is_some_and(|m| k < r + m || (k == r + m && self.shunt_out_ok(path[k - 1], path[k]))) {
                 return true;
             }
         }

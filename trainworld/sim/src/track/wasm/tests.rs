@@ -1,4 +1,16 @@
 use super::*;
+
+impl TrackApi {
+    // Split history tests need the physical junction and the branch in a single undo step.
+    fn built_branch(&mut self, ends: &[f64], flying: bool) -> u32 {
+        let (draw, _, _, _) = self.route_op_placed(ends, &[], 2, flying).unwrap();
+        let inv = self.w.sketch(draw.clone(), true).unwrap();
+        let ops = self.construct_ops(&self.route_pieces, &[], &[]);
+        let build = self.construct_batch(ops).unwrap();
+        self.w.unsketch(inv);
+        self.run_answered(Op::Batch(vec![draw, build]))
+    }
+}
 use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges, meets_of, room_kind};
 
 /// T-244: the corners of a stroke, and the same stroke as one edge (set directly).

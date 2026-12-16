@@ -341,8 +341,8 @@ pub(super) fn reachable_from(net: &Network, stops: &[u32]) -> Vec<bool> {
         }
         // an anchor leaves along its piece either way (T-4037)
         match net.anchor_of(s) {
-            Some((e, _)) => seeds.extend([e << 1, e << 1 | 1]),
-            None => seeds.extend_from_slice(net.ports_at(s).ends()),
+            Some((e, _)) => seeds.extend([(e << 1, s), (e << 1 | 1, s)]),
+            None => seeds.extend(net.ports_at(s).ends().iter().map(|&c| (c, s))),
         }
     }
     let (mut seen_node, _) = reach_from_ends(net, &seeds, true);
@@ -356,15 +356,19 @@ pub(super) fn reachable_from(net: &Network, stops: &[u32]) -> Vec<bool> {
 
 /// Nodes and edge end codes reached from `seeds` (`edge << 1 | end` left by), over valid moves and
 /// turning back at bare track ends when `turn_ends` is set.
-pub(super) fn reach_from_ends(net: &Network, seeds: &[u32], turn_ends: bool) -> (Vec<bool>, Vec<bool>) {
+pub(super) fn reach_from_ends(net: &Network, seeds: &[(u32, u32)], turn_ends: bool) -> (Vec<bool>, Vec<bool>) {
     let mut seen_node = vec![false; net.node_count()];
     let mut seen = vec![false; 2 * net.edge_count()];
     let mut queue = vec![];
     let mut from_cut = std::collections::HashSet::new();
-    for &c in seeds {
+    for &(c, from) in seeds {
         if (c as usize) < seen.len() && !seen[c as usize] {
-            seen[c as usize] = true;
-            queue.push((c, net.end_node(c >> 1, c & 1)));
+            if net.anchor_of(from).is_some() {
+                from_cut.insert((from, c));
+            } else {
+                seen[c as usize] = true;
+            }
+            queue.push((c, from));
         }
     }
     while let Some((st, from)) = queue.pop() {

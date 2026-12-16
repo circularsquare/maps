@@ -485,9 +485,10 @@ impl Network {
     /// Reachability walks can start on the host partway along it.
     pub(crate) fn nodes_ahead(&self, from: u32, c: u32) -> impl Iterator<Item = u32> + '_ {
         let e = c >> 1;
-        let start = self.host_at(from, e);
+        let start = self.host_at(from, e).map(|b| b.chainage())
+            .or_else(|| self.anchor_of(from).filter(|&(piece, _)| piece == e).map(|(_, s)| s));
         let cuts = self.edge_recs[e as usize].blueprint_nodes().iter()
-            .filter(move |cut| start.is_none_or(|s| if c & 1 == 0 { cut.s > s.s } else { cut.s < s.s }));
+            .filter(move |cut| start.is_none_or(|s| if c & 1 == 0 { cut.chainage() > s } else { cut.chainage() < s }));
         std::iter::once(self.end_node(e, 1 - (c & 1))).chain(cuts.map(|cut| cut.node))
     }
 

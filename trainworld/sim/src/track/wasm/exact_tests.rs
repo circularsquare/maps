@@ -1287,7 +1287,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     // 1a. Branch off forward-only edge N1-N2 (midpoint x=3500, y=1200) -> Op::Split must keep line_back intact
     let e_fwd = edge_between(&t, n1, n2);
     let snap0 = t.save();
-    assert_eq!(t.add_route(&[2.0, e_fwd as f64, 3500.0, 1200.0, 0.0, 0.0, 0.0, 4500.0, 2200.0, 0.0], &[], 2, false), 0, "branch off fwd-only edge: {}", t.issues());
+    assert_eq!(t.built_branch(&[2.0, e_fwd as f64, 3500.0, 1200.0, 0.0, 0.0, 0.0, 4500.0, 2200.0, 0.0], false), 0, "branch off fwd-only edge: {}", t.issues());
     t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after splitting fwd-only edge");
     assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting fwd-only edge");
@@ -1301,7 +1301,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     // 1b. Branch off return-only edge S1-S2 (midpoint x=3500, y=-1200) -> Op::Split must split line_back
     let e_back = edge_between(&t, s1, s2);
     let back_len_before = t.w.net.line_back[l as usize].as_ref().unwrap().path.len();
-    assert_eq!(t.add_route(&[2.0, e_back as f64, 3500.0, -1200.0, 0.0, 0.0, 0.0, 4500.0, -2200.0, 0.0], &[], 2, false), 0, "branch off back-only edge: {}", t.issues());
+    assert_eq!(t.built_branch(&[2.0, e_back as f64, 3500.0, -1200.0, 0.0, 0.0, 0.0, 4500.0, -2200.0, 0.0], false), 0, "branch off back-only edge: {}", t.issues());
     t.settle_owed();
     assert!(!t.line_broken(l), "line unbroken after splitting back-only edge");
     assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting back-only edge");

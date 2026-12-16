@@ -3,7 +3,7 @@
 use super::*;
 
 impl EdgeData {
-    fn built_view(self) -> Option<Self> {
+    pub(crate) fn built_view(self) -> Option<Self> {
         let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, thru: _ } = self;
         if !self.built {
             return None;

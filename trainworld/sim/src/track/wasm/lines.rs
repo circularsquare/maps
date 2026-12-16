@@ -868,7 +868,8 @@ impl TrackApi {
                 let start_p = fwd_stops.first().and_then(|&s0| old[..stop1].iter().rev().copied().find(|&p| net.path_nodes(p).0 == s0)).unwrap_or(old[0]);
                 let fwd = (path_edge(*old.last().unwrap()) << 1) | crate::track::net::path_dir(*old.last().unwrap());
                 let back = (path_edge(start_p) << 1) | (1 - crate::track::net::path_dir(start_p));
-                let (end_nodes, _) = reach_from_ends(net, &[fwd, back], false);
+                let seeds = [(fwd, net.path_nodes(*old.last().unwrap()).1), (back, net.path_nodes(start_p).0)];
+                let (end_nodes, _) = reach_from_ends(net, &seeds, false);
                 for (n, hit) in end_nodes.into_iter().enumerate() {
                     if hit {
                         on_route[n] = true;

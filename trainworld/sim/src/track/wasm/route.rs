@@ -1121,9 +1121,8 @@ impl TrackApi {
         let (a, from_a, pick0) = branch_end(net, a, toward_a, self.pick_at[0], tracks, self.route_outer_parting)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
-        // Both ends on one edge: the second split must name the half it falls in.
-        let first_split = if let End::Edge { e, x, y } = a { Some((e, self.w.net.project(e, x, y).0)) } else { None };
-        let mut ra = self.resolve(a, pick0, None, &mut new_nodes, &mut new_edges)?;
+        let mut ids = self.w.net.next_end;
+        let mut ra = self.resolve(a, pick0, None, &mut ids, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
         let (b, from_b, pick1) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks, self.route_outer_parting) {
@@ -1140,7 +1139,8 @@ impl TrackApi {
         }
         let existing = [matches!(a, End::Node(_)), matches!(b, End::Node(_))];
         at_station = [at_station[0] || from_a.is_some(), at_station[1] || from_b.is_some()];
-        let mut rb = self.resolve(b, pick1, first_split, &mut new_nodes, &mut new_edges)?;
+        let mut rb = self.resolve(b, pick1, Some(&ra), &mut ids, &mut new_nodes, &mut new_edges)
+            .inspect_err(|_| self.release(&new_nodes, &new_edges))?;
         leave_away(&mut rb, from_b);
         let picks = [pick0, pick1];
         if ra.node == rb.node {
@@ -1302,8 +1302,7 @@ impl TrackApi {
                 return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) });
             }
         }
-        let mut ops = ra.ops.clone();
-        ops.extend(rb.ops.clone());
+        let mut ops = Resolved::route_ops(&self.w.net, &ra, &rb);
         // Quad track (T-255): the drawn pair, and an express pair beside it from end to end.
         // High-speed quad is two high-speed doubles (T-3126); single track is never high-speed.
         let kind = self.route_kind_of(tracks);
@@ -1452,7 +1451,6 @@ impl TrackApi {
         }
         // T-4067 / T-5172: a single drawn from a loose track end (or one already linked) across its node links to that
         // end alone; every other end meeting 2+ tracks links track-to-track (`Join::Link` + `Op::Conns`).
-        let mut ids = self.w.net.next_end;
         let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &seen, picks[0]), (&rb, &back, picks[1])], &mut ids) } else { [false; 2] };
         // T-4674 / T-4993 / T-5172: ends meeting a wider, standard double, or narrower piece across join track to track
         let route_ends = [(&ra, seen.as_slice(), toward_a, pick0), (&rb, back.as_slice(), toward_b, pick1)];
@@ -1476,19 +1474,6 @@ impl TrackApi {
         }
         self.route_express = express;
         Ok((Op::Batch(ops), verts, new_nodes, new_edges))
-    }
-
-    /// T-5121: original piece in `net` that route end `r`'s `Op::Split` cuts, resolving through `other`'s split when
-    /// both ends of a route split the same piece.
-    fn split_orig(net: &Network, r: &Resolved, other: &Resolved) -> Option<u32> {
-        let e = r.ops.iter().find_map(|o| if let Op::Split { edge, .. } = o { Some(*edge) } else { None })?;
-        if net.edge_ok(e) {
-            return Some(e);
-        }
-        other.ops.iter().find_map(|o| match o {
-            Op::Split { edge, new_edge, .. } if *new_edge == e && net.edge_ok(*edge) => Some(*edge),
-            _ => None,
-        })
     }
 
     /// T-5172 (Slices 4 & 5): resolve a picked track `(pk.piece, pk.key)` onto piece `target_e` across a shared node
@@ -1529,7 +1514,7 @@ impl TrackApi {
     fn single_track_pick(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<SingleTarget> {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { return None; }
-        if let Some(orig_e) = Self::split_orig(net, r, other) {
+        if let Some(orig_e) = r.split_orig(net, other) {
             let recs = &net.edge_recs[orig_e as usize];
             let n = recs.n() as usize;
             if n < 2 {
@@ -1702,7 +1687,7 @@ impl TrackApi {
         }
         let (th, mine) = leaving(net, r_eff, out);
         let prefer = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else if net.right_hand { -1.0 } else { 1.0 };
-        let split = Self::split_orig(net, r_eff, other).map(|e| (e, net.project(e, r_eff.x, r_eff.y).0));
+        let split = r_eff.split_orig(net, other).map(|e| (e, net.project(e, r_eff.x, r_eff.y).0));
         // Each piece end at `r_eff`: `(edge, chainage, heading a->b, straightness dot > 0 across the node)`.
         let ends: Vec<(u32, f64, f64, f64)> = match split {
             Some((e, s)) => { let sc = s.clamp(0.0, net.edge_len[e as usize]); vec![(e, sc, geom::pos_at(net.edge_pieces(e), sc).2, 1.0)] }
@@ -1857,13 +1842,14 @@ impl TrackApi {
             let (r, out, toward, pick) = ends[k];
             let net = &self.w.net;
             if skip[k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { continue; }
-            let split = r.ops.iter().any(|o| matches!(o, Op::Split { node, .. } if *node == r.node));
+            let host = r.split_orig(net, ends[1 - k].0);
+            let split = host.is_some();
             let ports = if net.node_ok(r.node) { net.port_count(r.node) } else { 0 };
             if !split && ports < 2 { continue; }
             let (_, mine) = leaving(net, r, out);
             let lean = stroke_lean(mine);
             let window = (split && tracks >= 2)
-                .then(|| pick.and_then(|pk| Self::split_orig(net, r, ends[1 - k].0).and_then(|e| pick_window(net, pk, e, tracks as usize, net.project(e, r.x, r.y).0, toward))))
+                .then(|| pick.and_then(|pk| host.and_then(|e| pick_window(net, pk, e, tracks as usize, net.project(e, r.x, r.y).0, toward))))
                 .flatten();
             // what the node's own ends connect before the route is there
             let mut base = net.conns_at(r.node).to_vec();
@@ -1902,7 +1888,7 @@ impl TrackApi {
             let mut pairs = m.base;
             // T-5145: resolve the two split halves from the sketched node (w == 1 and w == 0, non-drawn)
             // rather than pre-second-split edge ids, so a dual split with s2 < s1 still pairs the halves at n1.
-            if m.split {
+            if m.split && net.blueprint_host(m.node).is_none() {
                 for (x, _, slot, _) in at.iter().filter(|t| !t.0.drawn && t.3 == 1) {
                     pairs.extend(at.iter().filter(|t| !t.0.drawn && t.3 == 0 && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
                 }
@@ -2296,7 +2282,8 @@ impl TrackApi {
                 let mut fresh: Vec<(u32, usize, usize, u32, Option<Join>)> = vec![];
                 let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
                 for &(_, node, piece, w_drawn, target) in &split_picks {
-                    let p = &net.node_ports[node as usize];
+                    let p = net.ports_at(node);
+                    let host = net.host_at(node, target.edge);
                     let Some((h0, _)) = p.ends().iter().map(|&c| (c >> 1, (c & 1) as usize)).find(|&(e, w)| e != piece && w == 1) else {
                         continue;
                     };
@@ -2308,33 +2295,29 @@ impl TrackApi {
                         *ids += 1;
                         *ids - 1
                     };
-                    let mut h0_ids = Vec::with_capacity(n);
-                    let mut h1_ids = Vec::with_capacity(n);
+                    let mut end_id = |edge: u32, slot: usize, w: usize| {
+                        let rec = &net.edge_recs[edge as usize].recs()[slot];
+                        let id = host.map_or(rec.end[w], |b| b.end_id(rec.key, w));
+                        if id != 0 {
+                            return id;
+                        }
+                        let id = next();
+                        fresh.push((edge, slot, w, id, None));
+                        id
+                    };
                     let mut pairs = Vec::with_capacity(n + 1);
-                    for s in 0..n {
-                        let a = net.edge_recs[h0 as usize].recs()[s].end[1];
-                        let a = if a != 0 {
-                            a
-                        } else {
-                            let id = next();
-                            fresh.push((h0, s, 1, id, None));
-                            id
-                        };
-                        let b = net.edge_recs[h1 as usize].recs()[s].end[0];
-                        let b = if b != 0 {
-                            b
-                        } else {
-                            let id = next();
-                            fresh.push((h1, s, 0, id, None));
-                            id
-                        };
-                        h0_ids.push(a);
-                        h1_ids.push(b);
-                        pairs.push((a.min(b), a.max(b)));
+                    let mut across = Vec::with_capacity(n);
+                    for slot in 0..n {
+                        let a = end_id(h0, slot, 1);
+                        let b = end_id(h1, slot, 0);
+                        if host.is_none() {
+                            pairs.push((a.min(b), a.max(b)));
+                        }
+                        across.push(if target.w == 1 { a } else { b });
                     }
+                    let across_id = across[target.slot];
                     let drawn_id = next();
                     fresh.push((piece, 0, w_drawn, drawn_id, Some(Join::Link)));
-                    let across_id = if target.w == 1 { h0_ids[target.slot] } else { h1_ids[target.slot] };
                     pairs.push((drawn_id.min(across_id), drawn_id.max(across_id)));
                     conns.push((node, pairs));
                 }

@@ -1300,7 +1300,7 @@ fn t6150_a_double_off_a_grouped_quad_meets_one_track_each() {
     assert_eq!(s.a.w.net.slot_ways(s.main), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "four_track main is W W E E");
     s.a.set_route_ramp(false);
     // Branch north (+y, left of east-bound main) mid-way at s = 1200 (between station A at 500 and B at 2000).
-    assert_eq!(s.a.add_route(&ends([2.0, s.main as f64, 1200.0, 0.0, 0.0], free(2500.0, 1200.0)), &[], 2, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.built_branch(&ends([2.0, s.main as f64, 1200.0, 0.0, 0.0], free(2500.0, 1200.0)), true), 0, "{}", s.a.issues());
     let j = node_near(&s.a, 1200.0, 0.0);
     assert!(s.a.w.net.off_track_pairs(j).is_empty(), "I6 clean at branch node: {:?}", s.a.w.net.off_track_pairs(j));
 
