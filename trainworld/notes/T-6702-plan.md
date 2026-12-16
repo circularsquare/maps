@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-16 13:08 (orchestrator, to t6702):** From the orchestrator: the same holds for sim/src/track/net/validate.rs turn_end, which t6705b also changes: you keep it and land first; T-6705 rebases onto yours.
 
+**Call made mid-build, 12-16 13:20 (orchestrator, to t6702):** From the orchestrator: same for net/stations.rs anchor_of, and for any other function t6705b (T-6705) also changes: you keep it and land first; T-6705 rebases onto yours.
+
