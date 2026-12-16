@@ -42066,6 +42066,10 @@
       {
         "name": "Kepulauan Sangihe",
         "regionName": "Kepulauan Sangihe region"
+      },
+      {
+        "name": "Warnes",
+        "regionName": "Warnes region"
       }
     ],
     "rule": {
@@ -126787,7 +126791,7 @@
       ],
       "place": 7641,
       "country": "BO",
-      "localTrips": 6932889.0,
+      "localTrips": 6947853.0,
       "realm": "bolivia"
     },
     {
@@ -126812,7 +126816,7 @@
       ],
       "place": 7642,
       "country": "BO",
-      "localTrips": 6696049.0,
+      "localTrips": 6678826.0,
       "realm": "bolivia"
     },
     {
@@ -126838,7 +126842,7 @@
       ],
       "place": 7644,
       "country": "BO",
-      "localTrips": 2230720.0,
+      "localTrips": 2221183.0,
       "realm": "bolivia"
     },
     {
@@ -126864,7 +126868,7 @@
       ],
       "place": 7645,
       "country": "BO",
-      "localTrips": 2352932.0,
+      "localTrips": 2342821.0,
       "realm": "bolivia"
     },
     {
@@ -126890,7 +126894,7 @@
       ],
       "place": 7646,
       "country": "BO",
-      "localTrips": 2006824.0,
+      "localTrips": 1993876.0,
       "realm": "bolivia"
     },
     {
@@ -126916,7 +126920,7 @@
       ],
       "place": 7647,
       "country": "BO",
-      "localTrips": 704205.0,
+      "localTrips": 705762.0,
       "realm": "bolivia"
     },
     {
@@ -126942,7 +126946,7 @@
       ],
       "place": 7648,
       "country": "BO",
-      "localTrips": 554382.0,
+      "localTrips": 550205.0,
       "realm": "bolivia"
     },
     {
@@ -126968,7 +126972,7 @@
       ],
       "place": 7649,
       "country": "BO",
-      "localTrips": 511497.0,
+      "localTrips": 507977.0,
       "realm": "bolivia"
     },
     {
@@ -127227,7 +127231,7 @@
       ],
       "place": 7661,
       "country": "BO",
-      "localTrips": 1614504.0,
+      "localTrips": 1603468.0,
       "realm": "bolivia"
     },
     {
@@ -127253,7 +127257,7 @@
       ],
       "place": 7662,
       "country": "BO",
-      "localTrips": 1181697.0,
+      "localTrips": 1167372.0,
       "realm": "bolivia"
     },
     {
@@ -127279,7 +127283,7 @@
       ],
       "place": 7663,
       "country": "BO",
-      "localTrips": 852638.0,
+      "localTrips": 851550.0,
       "realm": "bolivia"
     },
     {
@@ -127305,7 +127309,7 @@
       ],
       "place": 7664,
       "country": "BO",
-      "localTrips": 557772.0,
+      "localTrips": 553781.0,
       "realm": "bolivia"
     },
     {
@@ -127331,7 +127335,7 @@
       ],
       "place": 7665,
       "country": "BO",
-      "localTrips": 440466.0,
+      "localTrips": 437280.0,
       "realm": "bolivia"
     },
     {
@@ -127357,7 +127361,7 @@
       ],
       "place": 7669,
       "country": "BO",
-      "localTrips": 234449.0,
+      "localTrips": 232024.0,
       "realm": "bolivia"
     },
     {
@@ -128160,7 +128164,7 @@
       ],
       "place": 7708,
       "country": "BO",
-      "localTrips": 4656469.0,
+      "localTrips": 4645551.0,
       "realm": "bolivia"
     },
     {
@@ -128186,7 +128190,7 @@
       ],
       "place": 7710,
       "country": "BO",
-      "localTrips": 253813.0,
+      "localTrips": 252196.0,
       "realm": "bolivia"
     },
     {
@@ -128212,7 +128216,7 @@
       ],
       "place": 7711,
       "country": "BO",
-      "localTrips": 234308.0,
+      "localTrips": 232466.0,
       "realm": "bolivia"
     },
     {
@@ -128472,7 +128476,7 @@
       ],
       "place": 7721,
       "country": "BO",
-      "localTrips": 306996.0,
+      "localTrips": 300948.0,
       "realm": "bolivia"
     },
     {
@@ -169331,6 +169335,32 @@
       "country": "ID",
       "localTrips": 514477.0,
       "realm": "sulawesi"
+    },
+    {
+      "id": "wae",
+      "name": "Warnes",
+      "kind": "zone",
+      "origin": {
+        "lon": -62.5561,
+        "lat": -17.2665
+      },
+      "center": [
+        -62.5561,
+        -17.2665
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -63.059,
+        -17.623,
+        -61.549,
+        -17.009
+      ],
+      "place": 10512,
+      "country": "BO",
+      "localTrips": 87051.0,
+      "realm": "bolivia"
     }
   ]
 }
