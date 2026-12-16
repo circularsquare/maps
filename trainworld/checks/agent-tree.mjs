@@ -3,14 +3,14 @@
 //   node trainworld/checks/agent-tree.mjs list [--json]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
-//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>"]
+//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>" | --goal-ok <ask id>]
 //        [--pin|--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
 //        --rest names the open tasks holding the rest), then tools/close_check.py (T-5851: Neon, or Claude Opus when Neon
 //        fails, reads goal, report, notes and diff; --rest tells the close check which open tasks hold the rest; "not done"
-//        always refuses; both failing refuses unless --no-close-check; its answer ends the archive line); finish, land and
+//        refuses except for an approved goal trade; both failing refuses unless --no-close-check; its answer ends the archive line); finish, land and
 //        remove refuse while a worker runs in the tree; each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
@@ -1473,8 +1473,7 @@ function doneArgs(s, t, tree) {
 // T-5851: an outside reviewer's done / not done for one --task, before landing; the archive line carries its sentence.
 function closeCheckArgs(s, t, tree) {
   const a = [path.join(maps, 'trainworld', 'tools', 'close_check.py'), t, '--tree', tree];
-  if (s.notes) a.push('--notes', s.notes);
-  if (s.rest) a.push('--rest', s.rest);
+  for (const key of ['notes', 'rest', 'goal-ok']) if (s[key] != null) a.push('--' + key, s[key]);
   if (s['no-close-check']) a.push('--skip', s['no-close-check']);
   return a;
 }
@@ -1513,7 +1512,7 @@ function parseFinish(args) {
       if (i + 1 >= rest.length || !o.left.length) bad(`${a} needs a value and follows the --left it belongs to`);
       o.left[o.left.length - 1][a.slice(7)] = rest[++i];
     }
-    else if (['--task', '--outcome', '--notes', '--rest', '--log', '--no-close-check'].includes(a)) {
+    else if (['--task', '--outcome', '--notes', '--rest', '--log', '--no-close-check', '--goal-ok'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
     } else if (GATE_FLAGS[a]) {
@@ -1533,7 +1532,7 @@ function parseFinish(args) {
   const who = `finish ${name}:`;
   if (!o.message) bad(`${who} needs a commit sentence`);
   if (o.tasks.length && !o.outcome) bad(`${who} --task needs --outcome "..."`);
-  for (const f of ['rest', 'no-close-check']) if (o[f] && !o.tasks.length) bad(`${who} --${f} goes with --task`);
+  for (const f of ['rest', 'no-close-check', 'goal-ok']) if (o[f] != null && !o.tasks.length) bad(`${who} --${f} goes with --task`);
   if (o.noTask && (o.tasks.length || o.left.length)) bad(`${who} --no-task is for a landing with no task: drop it, or drop --task and --left`);
   if (!o.tasks.length && !o.left.length && !o.noTask) {
     bad(`${who} needs the task's fate: --task T-1 --outcome "..." when it is done, --left T-1 "<what is done, what is left>" when the task stays open (its Context is rewritten), or --no-task for tooling with no task`);
@@ -1553,6 +1552,7 @@ function parseFinish(args) {
     const c = spawnSync(pythonExe(), closeCheckArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });
     if (c.status !== 0) bad(`${who} --task ${t} refused: ${`${c.stdout ?? ''}${c.stderr ?? ''}`.trim()}`);
     o.closeCheck[t] = c.stdout.trim().split('\n').pop();
+    if (o['goal-ok']) o.message += `\n\n${t}: ${o.closeCheck[t]}`;
     console.log(`${t}: ${o.closeCheck[t]}`);
   }
   return o;

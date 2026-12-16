@@ -72,10 +72,11 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `--rest T-y` (the archive line names it).
 - **The close check**: each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading the goal, newest worker report, later agent reports, notes and diff;
   when the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
-  added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` always refuses (`--rest T-y`
+  added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` blocks landing (`--rest T-y`
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
   `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file
   without the flag.
+  Only for a `further away` verdict, pass `finish --goal-ok <ask id>` with her answered ask approving the trade. The archive and commit record the id.
 - **A not-done refusal is answered, never routed around**: do the rest, or file each unfinished item as its own task for `--rest`; never
   `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report
   `Fate: done`.

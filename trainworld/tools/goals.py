@@ -62,9 +62,7 @@ def achieved(tw, catalog=None):
     if catalog is None:
         catalog = read_goals(tw)
     result = {}
-    for event in asks.Store(tw).logged():
-        if event.get("event") != "answer" or not event.get("note", "").strip():
-            continue
+    for event in asks.answers(asks.Store(tw).logged()):
         for approved in event.get("goals_true", []):
             gid = approved["id"]
             if gid in catalog and catalog[gid].sentence == approved["sentence"]:

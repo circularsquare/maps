@@ -1,7 +1,7 @@
 """The close check before a task is archived as done (T-5851): an outside read-only reviewer reads the task's goal, its
 newest worker report, later agent reports, its notes and the tree's diff, and answers "done" or "not done: <missing item>".
 
-    venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> [--notes notes/T-1.md] [--rest T-9]
+    venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> [--notes notes/T-1.md] [--rest T-9] [--goal-ok <ask id>]
     venv\\Scripts\\python.exe trainworld/tools/close_check.py T-1 --tree <tree dir> --skip "<why>"
 
 agent-tree.mjs finish runs it per --task before landing (also in a dry run). It writes the tree's diff against its merge
@@ -10,8 +10,8 @@ asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opu
 model than the builder (Opus first for Gemini-built work) when the task had a "Code written" review, adding the question
 of whether anything added after that review is a new special case, a changed rule, or not in the plan. The answer is
 in artifacts/trainworld/review/close-check-<id>-<date>.md. Exit 0: the last line printed is the sentence for tasks.py
-done --close-check. Exit 1 refuses: the answer is "not done" (even with --rest, which adds those open tasks' goals to
-the brief as evidence), or both reviewers failed (then --skip "<why>" lands it, the reason in the archive line).
+done --close-check. Only --goal-ok with her answered ask accepts a regression. Other missing items refuse even
+with --rest, which adds those open tasks' goals to the brief. If both reviewers fail, --skip "<why>" records why.
 """
 import argparse
 import os
@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "board"))
+import asks  # noqa: E402
 import reports  # noqa: E402
 import goals  # noqa: E402
 import tasks  # noqa: E402
@@ -32,6 +33,7 @@ import twpaths  # noqa: E402
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ANSWER = re.compile(r"^(done|not done: .+)$")
+REGRESSION = re.compile(r"not done: further away:\s+[A-Z]\d+\s+\S.*", re.I)
 TIMEOUT = "10m"
 PATCH_SPEC = ["--", "trainworld", ":(exclude,glob)trainworld/app/src/game/*.json"]
 
@@ -199,11 +201,19 @@ def answer_of(path):
         return None
     # A reviewer can repeat a regression as its final verdict. Check both forms before accepting it.
     track = re.compile(r"^(?:not done:\s*)?(?:further away:\s*)?(?:goal\s+)?(?:T8|Track 8|track[- ]rules)\b", re.I)
-    for line in lines:
+    regression = None
+    for line in reversed(lines):
         if track.match(line):
             continue
         if re.match(r"^further away:", line, re.I) and not re.fullmatch(r"further away:\s*none\.?", line, re.I):
-            return f"not done: {line}", []
+            line = f"not done: {line}"
+        if line.startswith("not done: "):
+            # A regression must never mask a separate missing item, even with approval.
+            if not REGRESSION.fullmatch(line):
+                return line, []
+            regression = line
+    if regression:
+        return regression, []
     m = ANSWER.match(lines[-1]) if lines else None
     if m:
         findings = [line for line in lines[:-1] if re.match(r"goal [A-Z]\d+(?:: true\b| still untrue:)", line, re.I)]
@@ -231,8 +241,10 @@ def opus(brief, patch, out):
 REVIEWERS = [("Neon", neon), ("Claude Opus", opus)]
 
 
-def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None):
+def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None):
     """(exit code, message): 0 with the archive line's sentence, 1 with the refusal."""
+    if goal_ok is not None and not any(e.get("id") == goal_ok for e in asks.answers(asks.Store(r.root).logged())):
+        return 1, f"{tid}: --goal-ok {goal_ok}: no recorded answer for this ask."
     if skip:
         return 0, f"Close check skipped: {skip.strip().rstrip('.')}."
     maps = maps or str(twpaths.maps())
@@ -269,7 +281,9 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         ans, findings = answer
         if ans == "done":
             return 0, " ".join([f"Close check ({by}): done.", *findings])
-        if ans.lower().startswith("not done: further away:"):
+        if REGRESSION.fullmatch(ans):
+            if goal_ok:
+                return 0, f"Close check ({by}): goal trade approved: {goal_ok}."
             return 1, f"{tid}: the close check ({by}) says {ans} ({out}). Fix the regression before landing."
         if rest:
             return 1, (f"{tid}: the close check ({by}) says {ans} ({out}); --rest {rest} does not hold that missing item. "
@@ -287,9 +301,11 @@ def main(argv=None):
     ap.add_argument("--tree", required=True, help="the worktree folder whose landing is checked")
     ap.add_argument("--notes")
     ap.add_argument("--rest", help="open tasks holding the rest: their goals go into the brief as evidence (\"not done\" still refuses)")
-    ap.add_argument("--skip", help="no check; the reason goes in the archive line")
+    review = ap.add_mutually_exclusive_group()
+    review.add_argument("--skip", help="no check; the reason goes in the archive line")
+    review.add_argument("--goal-ok", help="answered ask approving a goal regression")
     a = ap.parse_args(argv)
-    code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip)
+    code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip, goal_ok=a.goal_ok)
     print(msg)
     return code
 

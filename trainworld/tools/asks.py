@@ -85,11 +85,15 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def answers(log):
+    return (e for e in log if e.get("event") == "answer" and e.get("note", "").strip())
+
+
 def asked_before(s, title, text):
     """Earlier asks on the same subject, newest 5, each with her answer: a shared task id in the title or text, or two
     shared title words of 5+ letters."""
     log = s.logged()
-    notes = {e.get("id"): e.get("note", "") for e in log if e.get("event") == "answer"}
+    notes = {e.get("id"): e["note"] for e in answers(log)}
     words, tids = set(LONG_WORD.findall(title.lower())), set(TASK_ID.findall(f"{title} {text}"))
     hits = [e for e in log if e.get("event") == "add" and (
         tids & set(TASK_ID.findall(f"{e.get('title', '')} {e.get('text', '')}"))

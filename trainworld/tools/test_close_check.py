@@ -15,6 +15,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import testroot  # noqa: E402
+import asks  # noqa: E402
 import close_check  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
@@ -72,9 +73,29 @@ class CloseCheck(unittest.TestCase):
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg, env=env)
 
-    def check(self, reviewers=None, rest=None, skip=None, notes=None):
+    def check(self, reviewers=None, rest=None, skip=None, notes=None, goal_ok=None):
         return close_check.check(self.r, "T-7", str(self.tree), notes=notes, rest=rest, skip=skip, reviewers=reviewers,
-                                 maps=str(self.maps), today=date(2026, 12, 8))
+                                 maps=str(self.maps), today=date(2026, 12, 8), goal_ok=goal_ok)
+
+    def test_goal_trade_needs_a_recorded_answer_and_only_covers_regressions(self):
+        store = asks.Store(self.tw)
+        aid = "a-2026-12-16-22"
+        finding = "further away: P2 station removal takes longer"
+        review = [("Neon", answering(f"{finding}\nnot done: {finding}", self.log))]
+        store.append(dict(event="add", id=aid))
+        for bad in (aid, "a-2026-12-16-23"):
+            code, msg = self.check(review, goal_ok=bad)
+            self.assertEqual(code, 1)
+            self.assertIn(bad, msg)
+        store.append(dict(event="answer", id=aid, note="  "))
+        self.assertEqual(self.check(review, goal_ok=aid)[0], 1)
+        store.append(dict(event="answer", id=aid, note="I approve this trade."))
+        self.assertEqual(self.check(review, goal_ok=aid), (0, f"Close check (Neon): goal trade approved: {aid}."))
+        self.assertEqual(self.check(review)[0], 1)
+        for verdict in ("not done: missing link", "not done: further away: none"):
+            code, msg = self.check([("Neon", answering(f"{finding}\n{verdict}", self.log))], goal_ok=aid)
+            self.assertEqual(code, 1)
+            self.assertIn(verdict, msg)
 
     def test_unserved_goal_does_not_refuse_task(self):
         (self.tw / "GOALS.md").write_text("## Track\n5. Stay put.\n", encoding="utf-8")
