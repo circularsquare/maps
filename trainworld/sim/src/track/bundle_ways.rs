@@ -22,7 +22,7 @@ impl Network {
     pub(crate) fn node_at(&self, n: u32) -> At {
         let ends = self.node_ends(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let p = self.node_ports[n as usize];
+        let p = self.ports_at(n);
         let connect = self.connector(n, &p, &at, true);
         let conn = (0..ends.len()).map(|a| (0..ends.len()).filter(|&b| connect(a, b)).collect()).collect();
         At { ends, conn }

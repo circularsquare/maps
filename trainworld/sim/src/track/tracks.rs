@@ -148,7 +148,17 @@ pub struct BlueprintNode {
     pub ends: Vec<(u8, [u32; 2])>,
 }
 
+impl TrackRec {
+    pub(crate) fn port_join(&self, host: Option<&BlueprintNode>, w: usize) -> Join {
+        if host.is_some() { Join::Auto } else { self.join[w] }
+    }
+}
+
 impl BlueprintNode {
+    pub(crate) fn end_id(&self, key: u8, w: usize) -> u32 {
+        self.ends.iter().find(|r| r.0 == key).unwrap().1[1 - w]
+    }
+
     pub(super) fn chainage(&self) -> f64 {
         self.s as f64 / EASE_SCALE
     }

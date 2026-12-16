@@ -85,7 +85,7 @@ impl Network {
         let (dx, dy) = (self.node_heading[i].cos() * h, self.node_heading[i].sin() * h);
         // a line runs half its length each way through the node, or its whole length from a dead end (1% for the
         // scale changing along it)
-        let reach = if self.node_ports[i].ends().len() == 1 { 2.0 * h } else { h } * 1.01;
+        let reach = if self.port_count(i as u32) == 1 { 2.0 * h } else { h } * 1.01;
         Shape { n, x, y, straight: [[x - dx, y - dy], [x + dx, y + dy]], reach, line: std::cell::OnceCell::new() }
     }
 

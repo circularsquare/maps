@@ -67,7 +67,7 @@ pub(super) fn platform_sides(net: &Network, s: u32) -> &'static [u8] {
 /// each on its own track, serve the trains arriving there: a line's pick there says which one it ends at.
 fn buffer_side(net: &Network, s: u32) -> Option<u8> {
     let p = &net.node_ports[s as usize];
-    (p.n == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
+    (net.port_count(s) == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
 /// T-5140, R55: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) in Exact stops mode:
@@ -102,7 +102,7 @@ fn platform_sides_for(net: &Network, s: u32, exact: bool) -> &'static [u8] {
     if !net.node_ok(s) || !net.is_station(s) || net.is_port(s) || net.trackless(s) {
         return &[];
     }
-    let through = net.anchor_of(s).is_some() || net.node_ports[s as usize].n == 2;
+    let through = net.anchor_of(s).is_some() || net.port_count(s) == 2;
     if net.by_track(s) && through && !net.leg_stop(s) {
         let multi = net
             .anchor_of(s)

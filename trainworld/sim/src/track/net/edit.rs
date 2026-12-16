@@ -25,7 +25,9 @@ impl EdgeData {
 impl NodeData {
     fn built_view(self, net: &Network, id: u32) -> Option<Self> {
         let Self { x: _, y: _, level: _, flying: _ } = self;
-        (net.built_ports(id) > 0 || net.station_built(id)).then_some(self)
+        // A planned junction owns no part of the running host.
+        let built = net.node_ports[id as usize].ends().iter().any(|&c| net.edge_built[(c >> 1) as usize]);
+        (built || net.station_built(id)).then_some(self)
     }
 }
 
@@ -43,9 +45,38 @@ impl LineData {
 }
 
 impl Network {
+    pub(crate) fn port_count(&self, n: u32) -> u8 {
+        self.node_ports[n as usize].n + 2 * self.dedges.bp_hosts.contains_key(&n) as u8
+    }
+
+    /// Host sides follow physical ends so their indices stay stable for the compiled table.
+    pub(crate) fn ports_at(&self, n: u32) -> Ports {
+        let mut p = self.node_ports[n as usize];
+        if let Some(&e) = self.dedges.bp_hosts.get(&n) {
+            let real = p.n as usize;
+            assert!(real <= MAX_PORTS - 2);
+            p.end[real] = e << 1 | 1;
+            p.end[real + 1] = e << 1;
+            p.n = self.port_count(n);
+        }
+        p
+    }
+
+    pub(crate) fn host_at(&self, n: u32, e: u32) -> Option<&crate::track::tracks::BlueprintNode> {
+        self.blueprint_host(n).filter(|h| h.0 == e).map(|h| h.2)
+    }
+
+    pub(crate) fn port_s(&self, n: u32, c: u32) -> f64 {
+        let e = c >> 1;
+        self.host_at(n, e).map_or_else(
+            || if c & 1 == 0 { 0.0 } else { self.edge_len[e as usize] },
+            |b| b.chainage(),
+        )
+    }
+
     /// High-speed track meets the node (T-2231: passing tracks there are priced as it).
     pub fn node_hsr(&self, n: u32) -> bool {
-        self.node_ports[n as usize].ends().iter().any(|&c| self.edge_kind[(c >> 1) as usize].is_hsr())
+        self.ports_at(n).ends().iter().any(|&c| self.edge_kind[(c >> 1) as usize].is_hsr())
     }
     /// The kind of track at a node: its first rail edge end's where rail meets tram (T-3889: a
     /// station there is a rail station, a junction there has rail's conflict time), else its first
@@ -55,7 +86,8 @@ impl Network {
         if let Some((e, _)) = self.anchor_of(n) {
             return self.edge_kind.get(e as usize).copied().unwrap_or(TrackKind::Regular);
         }
-        let ends = self.node_ports[n as usize].ends();
+        let ports = self.ports_at(n);
+        let ends = ports.ends();
         let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)
     }
@@ -153,7 +185,7 @@ impl Network {
             }
             let key = self.edge_recs[oe as usize].recs()[slot].key;
             let t = self.piece_tracks(oe).find(|&t| self.track(t).key == key)?;
-            let s_end = if o & 1 == 0 { 0.0 } else { self.edge_len[oe as usize] };
+            let s_end = self.port_s(self.end_node(e, w), o);
             let left = self.track_rail(t).stored_at(s_end);
             // left of this piece's a to b: the same where the track runs on into it in its own a to b
             off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
@@ -175,7 +207,7 @@ impl Network {
     }
     /// Edge ends at a node that pass `keep`.
     pub(crate) fn priced_ends(&self, n: u32, keep: impl Fn(usize) -> bool) -> usize {
-        self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1) as usize).filter(|&e| keep(e)).count()
+        self.ports_at(n).ends().iter().map(|&c| (c >> 1) as usize).filter(|&e| keep(e)).count()
     }
 
     // ---------------------------------------------------------------- raw setters
@@ -193,7 +225,7 @@ impl Network {
                     return Ok(None);
                 }
                 let i = id as usize;
-                if self.node_ports[i].n > 0 || self.platform_len(i as u32) > 0 {
+                if self.port_count(id) > 0 || self.platform_len(i as u32) > 0 {
                     return Err(Issue::NodeInUse { node: id });
                 }
                 self.node_alive[i] = false;
@@ -268,16 +300,15 @@ impl Network {
                 return Err(Issue::Tracks { edge: id });
             }
             for (node, which) in [(d.a, 0u32), (d.b, 1u32)] {
-                let p = &self.node_ports[node as usize];
                 let mine = old.as_ref().map_or(false, |o| (if which == 0 { o.a } else { o.b }) == node);
-                if p.n as usize >= MAX_PORTS && !mine {
+                if self.port_count(node) as usize >= MAX_PORTS && !mine {
                     return Err(Issue::TooManyPorts { node });
                 }
             }
         }
-        for n in old.as_ref().map(|o| [o.a, o.b]).into_iter().chain(data.as_ref().map(|d| [d.a, d.b])).flatten() {
+        for n in old.iter().chain(data.iter()).flat_map(|d| [d.a, d.b].into_iter().chain(d.tracks.blueprint_nodes().iter().map(|b| b.node))) {
             if !self.touch.ports_before.contains_key(&n) {
-                let seen = (self.node_ports[n as usize], self.built_ports(n));
+                let seen = (self.ports_at(n), self.built_ports(n));
                 self.touch.ports_before.insert(n, seen);
             }
         }

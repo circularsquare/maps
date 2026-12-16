@@ -315,7 +315,7 @@ impl Network {
         [0, 1].map(|w| {
             let (o, okey) = self.linked_rail_source(e << 1 | w)?;
             let (oe, ow) = (o >> 1, o & 1);
-            let os = if ow == 0 { 0.0 } else { self.edge_len[oe as usize] };
+            let os = self.port_s(self.end_node(e, w), o);
             let off = self.rail(oe, okey).stored_at(os);
             Some(if (ow == 1) == (w == 0) { off } else { -off })
         })

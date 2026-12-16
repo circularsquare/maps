@@ -22,7 +22,7 @@
 //! searches, the line check (`steps_on`) and the readers of a path (`entry_track`) consult.
 
 use super::compile::TrackId;
-use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
+use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, with_part, Network, PathEntry, Through};
 
 /// One single's contributions, or the sorted, deduplicated network table.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -76,7 +76,7 @@ pub(crate) fn slow_metres(stretches: &[(f64, bool)]) -> Vec<f64> {
 
 /// The entry `p` runs the other way: the same piece, track and part.
 fn flip(p: PathEntry) -> PathEntry {
-    with_part(entry(path_edge(p), path_key(p), 1 - path_dir(p)), path_part(p))
+    entry_field(path_edge(p), path_key(p), part_field(p), 1 - path_dir(p))
 }
 
 impl Network {
@@ -182,12 +182,12 @@ impl Network {
 
     /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
     fn stub_at(&self, s: u32, w: u32, c: u32, slot: usize, st: &mut StubTurns) {
-        let (e, end) = (c >> 1, c & 1);
+        let e = c >> 1;
         if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
             return;
         }
         let rec_key = self.edge_recs[e as usize].recs()[slot].key;
-        let p0 = with_part(entry(e, rec_key, end), self.enter_part(e, end));
+        let p0 = self.leaving_port(self.end_node(s, w), c, rec_key);
         if self.key_track(p0).is_none() {
             return;
         }
@@ -222,7 +222,7 @@ impl Network {
             st.shunt_in.push((inn, p0));
             push_shunt_legs(p0, false);
         }
-        for walk in self.stub_walk(e, end, rec_key) {
+        for walk in self.stub_walk(p0) {
             self.stub_for_walk(&walk, inn, out, st);
         }
     }
@@ -247,7 +247,7 @@ impl Network {
             .copied()
             .zip(&tracks)
             .map(|(p, &t)| {
-                let (a, b) = self.d_of(t, path_part(p)).map_or_else(
+                let (a, b) = self.d_of(t, part_field(p)).map_or_else(
                     || (0.0, self.edge_len[path_edge(p) as usize]),
                     |d| { let (a, b, _) = self.d_window(d); (a, b) },
                 );
@@ -287,16 +287,16 @@ impl Network {
         }
     }
 
-    fn stub_walk(&self, e: u32, end: u32, key: u8) -> Vec<Vec<PathEntry>> {
+    fn stub_walk(&self, start: PathEntry) -> Vec<Vec<PathEntry>> {
         let mut walks = vec![];
-        let mut pending = vec![(e, end, key, Vec::new(), 0.0, false)];
-        while let Some((e, end, key, mut out, distance, forked)) = pending.pop() {
+        let mut pending = vec![(start, Vec::new(), 0.0, false)];
+        while let Some((p, mut out, distance, forked)) = pending.pop() {
+            let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
             if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || out.iter().any(|&p| path_edge(p) == e) {
                 continue;
             }
-            let p = with_part(entry(e, key, end), self.enter_part(e, end));
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
-            let distance = distance + super::throat::to_first_stop(self, e, end).0;
+            let distance = distance + self.entry_len(p);
             if forked && distance > super::throat::THROAT_MAX_M {
                 continue;
             }
@@ -315,7 +315,7 @@ impl Network {
             }
             let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
             let slot = slot as usize;
-            let ports = &self.node_ports[n as usize];
+            let ports = &self.ports_at(n);
             let w = 1 - end;
             let Some(mine) = ports.find(e, w) else { continue };
             let mut across = ports.ends().iter().enumerate().filter_map(|(j, &c)| {
@@ -331,7 +331,7 @@ impl Network {
                 self.track_step(e, w as usize, slot, Through::PastTurnout).or_else(|| {
                     let (o, which) = first?;
                     let dir_of = |q: u32, end: usize| {
-                        let s = if end == 0 { 0.0 } else { self.edge_len[q as usize] };
+                        let s = self.port_s(n, q << 1 | end as u32);
                         let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
                         let h = if end == 0 { h } else { h + std::f64::consts::PI };
                         (h.cos(), h.sin())
@@ -348,7 +348,8 @@ impl Network {
             let mut push = |target, path, forked| {
                 if super::pair_walk::turn_step_clear(self, e, w, slot, target) {
                     let (o, which, s) = target;
-                    pending.push((o, which as u32, self.edge_recs[o as usize].recs()[s].key, path, distance, forked));
+                    let next = self.leaving_port(n, o << 1 | which as u32, self.edge_recs[o as usize].recs()[s].key);
+                    pending.push((next, path, distance, forked));
                 }
             };
             if let Some(target) = next {
@@ -491,7 +492,7 @@ impl Network {
 
     /// Whether derived edge `d` carries a stub turn's leg: trains may hold it both ways (`throat::section_directed`).
     pub fn stub_leg_d(&self, d: u32) -> bool {
-        self.stubs.legs.iter().any(|&(p, t)| self.d_of(t, path_part(p)) == Some(d))
+        self.stubs.legs.iter().any(|&(p, t)| self.d_of(t, part_field(p)) == Some(d))
     }
 
     /// Every stub turn's moves (tests).

@@ -35,7 +35,7 @@ impl Network {
         self.one_side(n).is_some()
             || self.node_ports[n as usize].ends().iter().any(|&c| self.one_way_piece(c >> 1))
             || self.anchor_of(n).is_some_and(|(e, _)| self.one_way_piece(e) || (0..2).any(|dir| self.runs_way(e, dir) && !self.anchor_serves(n, e, dir)))
-            || (self.node_ports[n as usize].n > 0 && self.by_track(n) && {
+            || (self.port_count(n) > 0 && self.by_track(n) && {
                 let (arrive, served) = self.side_stops(n);
                 arrive & !served != 0
             })
@@ -74,7 +74,7 @@ impl Network {
             return self.anchor_serves(m, e, if along { 0 } else { 1 });
         }
         let p = &self.node_ports[m as usize];
-        if p.n != 2 {
+        if self.port_count(m) != 2 {
             return false;
         }
         // a train arriving from side 0 runs along the heading
@@ -174,7 +174,7 @@ impl Network {
             return Some(self.node_heading[i] + if self.track(t).way & WAY_AB != 0 { 0.0 } else { PI });
         }
         let p = &self.node_ports[i];
-        if p.n != 2 || p.ends().iter().any(|&c| !self.one_way_piece(c >> 1)) {
+        if self.port_count(s) != 2 || p.ends().iter().any(|&c| !self.one_way_piece(c >> 1)) {
             return None;
         }
         // a train leaving by side 1 runs along the heading
@@ -201,8 +201,7 @@ impl Network {
     /// (two port sides, or an anchor inside its piece), serving both ways (no one-way station, no platform on one
     /// track only).
     pub fn can_one_stop(&self, s: u32) -> bool {
-        let i = s as usize;
-        self.node_ok(s) && self.is_station(s) && !self.trackless(s) && self.one_side(s).is_none() && (self.node_ports[i].n == 2 || self.anchor_of(s).is_some()) && !self.leg_stop(s)
+        self.node_ok(s) && self.is_station(s) && !self.trackless(s) && self.one_side(s).is_none() && (self.port_count(s) == 2 || self.anchor_of(s).is_some()) && !self.leg_stop(s)
             // T-4770: platforms by track serving both ways
             && (!self.by_track(s) || self.served_ways(s) == 3)
     }

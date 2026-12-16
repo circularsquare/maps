@@ -173,7 +173,7 @@ impl Run {
             net.stop_point_as(n, side_in, net.d_track(q.edge()), running)?;
         }
         let s = self.node_s[k];
-        let ports = if running { net.built_ports(n) } else { net.node_ports[n as usize].n as usize };
+        let ports = if running { net.built_ports(n) } else { net.port_count(n) as usize };
         let (from, to) = if ports == 1 {
             if k == 0 { (s, s + plen) } else { (s - plen, s) }
         } else {

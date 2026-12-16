@@ -90,7 +90,7 @@ impl Network {
         if !self.node_ok(node) || self.platform_len(node) > 0 {
             return None;
         }
-        let p = &self.node_ports[node as usize];
+        let p = &self.ports_at(node);
         let mine = p.find(e, end as u32)?;
         let my_side = p.side[mine];
         let m = self.edge_recs[e as usize].n();

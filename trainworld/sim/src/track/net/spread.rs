@@ -856,9 +856,9 @@ impl Network {
         let plats: Vec<_> = now.iter().chain(was).copied().collect();
         let mut pieces: std::collections::BTreeSet<_> = plats.iter().map(|p| p.0).chain(pushes.iter().map(|p| p.piece)).collect();
         let ends: Vec<_> = pieces.iter().copied().filter(|&e| self.edge_ok(e))
-            .flat_map(|e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();
+            .flat_map(|e| self.piece_nodes(e)).collect();
         for n in ends {
-            pieces.extend(self.node_ports[n as usize].ends().iter().map(|c| c >> 1));
+            pieces.extend(self.ports_at(n).ends().iter().map(|c| c >> 1));
         }
         let mut owners = spreads.owners_on(&pieces);
         // A new half-seam can stop several short pieces before the other station's old curve.
@@ -1065,7 +1065,7 @@ impl Network {
     // The route picks the original station end before end_station_shift moves the platform back.
     pub(crate) fn unconnected_end(&self, piece: u32, end: usize, slot: usize) -> bool {
         let n = self.end_node(piece, end as u32);
-        self.node_ok(n) && (self.node_ports[n as usize].n <= 1 || !self.has_track_partner(piece, end, slot))
+        self.node_ok(n) && (self.port_count(n) <= 1 || !self.has_track_partner(piece, end, slot))
     }
 
     fn expand_ghost(&self, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> (Vec<u32>, Vec<SpreadPlatform>) {

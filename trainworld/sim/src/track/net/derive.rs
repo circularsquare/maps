@@ -144,10 +144,8 @@ impl Network {
         // Nodes: the touched ones and every node at a re-derived edge's ends, and the anchors on it.
         let mut nodes = t.nodes.clone();
         for &e in &fresh {
-            nodes.push(self.edge_a[e as usize]);
-            nodes.push(self.edge_b[e as usize]);
+            nodes.extend(self.piece_nodes(e));
             nodes.extend(self.stops_cut_on(e));
-            nodes.extend(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node));
         }
         for &e in &recut {
             nodes.extend(self.stops_cut_on(e));
@@ -158,9 +156,9 @@ impl Network {
         let mut seen: std::collections::HashMap<u32, (Vec<EndSeen>, usize, Vec<EndSeen>)> = Default::default();
         let mut see = |net: &Self, n: u32| {
             if net.node_ok(n) && !seen.contains_key(&n) {
-                let (p, built) = t.ports_before.get(&n).copied().unwrap_or_else(|| (net.node_ports[n as usize], net.built_ports(n)));
+                let (p, built) = t.ports_before.get(&n).copied().unwrap_or_else(|| (net.ports_at(n), net.built_ports(n)));
                 let ends = ends_seen(&p, net.node_compiled(n));
-                let laid = built_ends(net, &ends);
+                let laid = built_ends(net, n, &ends);
                 seen.insert(n, (ends, built, laid));
             }
         };
@@ -180,7 +178,7 @@ impl Network {
         runs.extend(recut.iter().filter(|e| edges.binary_search(e).is_err()));
         d.ways = self.derive_ways(&runs, &seeds);
         for &e in &d.ways {
-            for n in [self.edge_a[e as usize], self.edge_b[e as usize]].into_iter().chain(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node)) {
+            for n in self.piece_nodes(e) {
                 see(self, n);
                 nodes.push(n);
             }
@@ -227,7 +225,7 @@ impl Network {
         }
         let reached = if let Some(saved) = saved {
             // A removed anchor no longer leads to its former host.
-            let hosts = recut.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]);
+            let hosts = recut.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e));
             let (part, reached_edges) = self.track_part(nodes.iter().chain(&t.stations).copied().chain(hosts));
             self.update_stub_turns(saved, &reached_edges, &edges);
             part
@@ -241,12 +239,12 @@ impl Network {
             if !self.node_ok(n) {
                 continue;
             }
-            let after = ends_seen(&self.node_ports[n as usize], self.node_compiled(n));
+            let after = ends_seen(&self.ports_at(n), self.node_compiled(n));
             // a stop reads how many ends its node has (`build_line`), and a station touched every one
             let whole = before.len() != after.len() || *built != self.built_ports(n) || t.stations.binary_search(&n).is_ok();
             changed_ends(before, &after, whole, &mut moved);
             let whole = *built != self.built_ports(n) || t.built_nodes.binary_search(&n).is_ok();
-            changed_ends(laid, &built_ends(self, &after), whole, &mut d.built_moved);
+            changed_ends(laid, &built_ends(self, n, &after), whole, &mut d.built_moved);
         }
         moved.sort_unstable();
         moved.dedup();
@@ -362,13 +360,13 @@ impl Network {
         let mut rail_nodes: Vec<u32> = rails
             .iter()
             .filter(|&&e| (e as usize) < self.edge_count() && d.recut_only.binary_search(&e).is_err())
-            .flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]])
+            .flat_map(|&e| self.piece_nodes(e))
             .collect();
         rail_nodes.sort_unstable();
         rail_nodes.dedup();
         for n in rail_nodes {
             if self.node_ok(n) {
-                for &c in self.node_ports[n as usize].ends() {
+                for &c in self.ports_at(n).ends() {
                     rails.push(c >> 1);
                 }
             }
@@ -403,16 +401,10 @@ impl Network {
 
     pub(super) fn derive_node(&mut self, n: u32) {
         let i = n as usize;
-        let mut ports = self.node_ports[i];
-        let real = ports.n;
+        let ports = self.ports_at(n);
+        // Only the suffix samples the host at its interior chainage.
+        let real = self.node_ports[i].n;
         let host = self.blueprint_host(n);
-        if let Some((e, _, _)) = host {
-            assert!(real as usize <= MAX_PORTS - 2);
-            for w in [1, 0] {
-                ports.end[ports.n as usize] = e << 1 | w;
-                ports.n += 1;
-            }
-        }
         if ports.n == 0 {
             // T-3378: a BRT station's platform lies along its road; T-4035: an anchor's along its piece a to b
             self.node_heading[i] = match self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
@@ -461,7 +453,7 @@ impl Network {
                 p.rank[k] = r as u8;
             }
         }
-        // Only the compiled table sees the two host ends after the real ports.
+        // Edits insert and remove only physical ends.
         p.n = real;
         self.node_heading[i] = h;
         self.node_ports[i] = p;
@@ -483,6 +475,24 @@ impl Network {
     /// The bearing leaving its node along node-side end `c` (`edge << 1 | end`), None while its piece has no shape.
     pub(crate) fn end_bearing(&self, c: u32) -> Option<f64> {
         self.port_bearing(c, None)
+    }
+
+    pub(crate) fn piece_nodes(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        [self.edge_a[e as usize], self.edge_b[e as usize]].into_iter()
+            .chain(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node))
+    }
+
+    /// Reachability walks can start on the host partway along it.
+    pub(crate) fn nodes_ahead(&self, from: u32, c: u32) -> impl Iterator<Item = u32> + '_ {
+        let e = c >> 1;
+        let start = self.host_at(from, e);
+        let cuts = self.edge_recs[e as usize].blueprint_nodes().iter()
+            .filter(move |cut| start.is_none_or(|s| if c & 1 == 0 { cut.s > s.s } else { cut.s < s.s }));
+        std::iter::once(self.end_node(e, 1 - (c & 1))).chain(cuts.map(|cut| cut.node))
+    }
+
+    pub(crate) fn bearing_at(&self, n: u32, c: u32) -> Option<f64> {
+        self.port_bearing(c, Some(self.port_s(n, c)))
     }
 
     fn port_bearing(&self, c: u32, mid: Option<f64>) -> Option<f64> {
@@ -528,9 +538,8 @@ impl Network {
         if hits.is_empty() {
             return;
         }
-        let shared: Vec<u32> = [self.edge_a[ie], self.edge_b[ie]]
-            .into_iter()
-            .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f]))
+        let shared: Vec<u32> = self.piece_nodes(e)
+            .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f] || self.dedges.bp_hosts.get(&n) == Some(&f)))
             .collect();
         let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
         let eligible = |s1, s2, x: f64, y: f64| {
@@ -667,13 +676,15 @@ fn changed_ends(before: &[EndSeen], after: &[EndSeen], whole: bool, moved: &mut 
     }
 }
 
-fn built_ends(net: &Network, ends: &[EndSeen]) -> Vec<EndSeen> {
+fn built_ends(net: &Network, n: u32, ends: &[EndSeen]) -> Vec<EndSeen> {
+    // A virtual end never splits a running path, even when its host is built.
+    let built = |c: u32| net.edge_built[(c >> 1) as usize] && net.end_node(c >> 1, c & 1) == n;
     let laid = |c: u32, t: u32| {
         let e = c >> 1;
-        net.edge_built[e as usize] && net.entry_built(entry(e, net.track(crate::track::compile::TrackId(t)).key, 0))
+        built(c) && net.entry_built(entry(e, net.track(crate::track::compile::TrackId(t)).key, 0))
     };
-    ends.iter().filter(|a| net.edge_built[(a.0 >> 1) as usize]).map(|a| {
-        let rank = ends.iter().filter(|b| b.1 == a.1 && b.2 < a.2 && net.edge_built[(b.0 >> 1) as usize]).count();
+    ends.iter().filter(|a| built(a.0)).map(|a| {
+        let rank = ends.iter().filter(|b| b.1 == a.1 && b.2 < a.2 && built(b.0)).count();
         let tracks = a.3.iter().filter(|x| laid(a.0, x.0)).cloned().map(|mut x| {
             x.4.retain(|&(c, t)| laid(c, t));
             x.5.retain(|&(c, t)| laid(c, t));

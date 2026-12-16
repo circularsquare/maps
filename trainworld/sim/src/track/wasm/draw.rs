@@ -65,7 +65,7 @@ impl TrackApi {
                     return Err(Issue::NoSuchNode { node: n });
                 }
                 let i = n as usize;
-                let p = &net.node_ports[i];
+                let p = &net.ports_at(n);
                 let dirs = node_dirs(net, n, pick);
                 Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, ops: vec![] })
             }
@@ -119,7 +119,7 @@ impl TrackApi {
     pub(super) fn end_station_shift(&mut self, n: u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Option<(Vec<Op>, u32, f64, f64)> {
         let net = &self.w.net;
         let i = n as usize;
-        if !net.node_ok(n) || net.platform_len(i as u32) == 0 || net.node_ports[i].n != 1 {
+        if !net.node_ok(n) || net.platform_len(i as u32) == 0 || net.port_count(n) != 1 {
             return None;
         }
         let c = net.node_ports[i].ends()[0];
@@ -817,7 +817,7 @@ pub(super) fn end_pick(net: &Network, node: u32, (th, mine): (f64, f64), pick: O
     let lean = stroke_lean(mine);
     if let Some(pk) = pick {
         let ends = net.clicked_ends(node, th, k, pk, lean, allow_outer_parting)?;
-        if !include_whole && net.node_ports[node as usize].n == 1 && net.edge_recs[pk.piece as usize].n() as usize <= k {
+        if !include_whole && net.port_count(node) == 1 && net.edge_recs[pk.piece as usize].n() as usize <= k {
             return None;
         }
         return Some(ends);
@@ -994,7 +994,7 @@ pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
 fn node_dirs(net: &Network, n: u32, pick: Option<TrackPick>) -> Vec<f64> {
     let i = n as usize;
-    let p = &net.node_ports[i];
+    let p = &net.ports_at(n);
     let h = net.node_heading[i];
     // At a kink, the average axis offsets the branch along a different normal from the rail it joins.
     let continuation = |side: u8| {
@@ -1006,7 +1006,7 @@ fn node_dirs(net: &Network, n: u32, pick: Option<TrackPick>) -> Vec<f64> {
             let c = ends.next()?;
             ends.next().is_none().then_some(c)
         });
-        joined.and_then(|c| net.end_bearing(c)).map_or(if side == 1 { h + PI } else { h }, |th| th + PI)
+        joined.and_then(|c| net.bearing_at(n, c)).map_or(if side == 1 { h + PI } else { h }, |th| th + PI)
     };
     match p.n {
         0 => vec![],
@@ -1046,10 +1046,10 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize, s: f64
 /// Junctions must clear platforms by `PLAT_TURNOUT_CLEAR` and station nodes by 1 m even on
 /// tracks without a platform. A station curve can carry a branch at the click (R59).
 pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8, outer_parting: bool) -> Result<(End, Option<(f64, f64)>, Option<TrackPick>), Issue> {
-    let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
+    let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.port_count(n) > 0;
     let joint = match split_room(net, end, toward) {
         End::Node(j) if net.node_ok(j) => {
-            let p = &net.node_ports[j as usize];
+            let p = &net.ports_at(j);
             let (dx, dy) = (toward.0 - net.node_x[j as usize], toward.1 - net.node_y[j as usize]);
             let selected = if p.n == 0 || tracks == 0 || dx.hypot(dy) <= 1e-9 || station(j) && p.n >= 2 {
                 None
@@ -1156,14 +1156,14 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         let owner = net.spread_node(n);
         let i = n as usize;
         let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
-        let p = net.node_ports[i];
+        let p = net.ports_at(n);
         // the port on the side `toward` lies (side 1 leaves along the heading)
         let want = if (toward.0 - sx) * h.cos() + (toward.1 - sy) * h.sin() >= 0.0 { 1 } else { 0 };
         let k = (0..p.n as usize).find(|&k| p.side[k] == want && pick.is_none_or(|pk| pk.piece == p.end[k] >> 1))?;
         let (e, which) = (p.end[k] >> 1, p.end[k] & 1);
         let len = net.edge_len[e as usize];
         let dir_fwd = which == 0;
-        let s0 = if dir_fwd { 0.0 } else { len };
+        let s0 = net.port_s(n, p.end[k]);
         let d_plat = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
         let (lo, hi) = owner_reach_on(e, s0, owner, pick).unwrap_or((len - d_plat, d_plat));
         let target = if dir_fwd { hi.max(d_plat) } else { lo.min(len - d_plat) };
@@ -1289,7 +1289,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             }
             Ok((End::Node(m), Some(ref_pt), moved))
         }
-        Err(m) if m != u32::MAX && net.node_ports[m as usize].n == 1 && net.platform_len(m) == 0 => {
+        Err(m) if m != u32::MAX && net.port_count(m) == 1 && net.platform_len(m) == 0 => {
             Ok((End::Node(m), None, moved))
         }
         Err(_) => Err(room),
@@ -1314,7 +1314,7 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
     let which = if s < len / 2.0 { 0 } else { 1 };
     let n = net.end_node(e, which);
     let i = n as usize;
-    let p = &net.node_ports[i];
+    let p = &net.ports_at(n);
     if net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
         if p.n == 2 && p.side[0] != p.side[1] {
             return End::Node(n);
@@ -1339,7 +1339,7 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
 }
 
 pub(super) fn bare_end(net: &Network, n: u32) -> bool {
-    net.node_ok(n) && net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0
+    net.node_ok(n) && net.port_count(n) == 1 && net.platform_len(n) == 0
 }
 
 /// T-3713: a bare track end the route reaches from the track's own side (it would turn back on itself

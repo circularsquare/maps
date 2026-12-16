@@ -1289,7 +1289,7 @@ impl TrackWorld {
             lines.sort_unstable();
             lines.dedup();
         }
-        let junction_touched = der.nodes.iter().any(|&n| self.net.node_ok(n) && self.net.node_ports[n as usize].n >= 3);
+        let junction_touched = der.nodes.iter().any(|&n| self.net.node_ok(n) && self.net.port_count(n) >= 3);
         // A station touched with no line stopping there still changes passing lines' platforms.
         let cap_dirty = !der.crossings.is_empty() || junction_touched || !t.stations.is_empty();
         // The capacity pass rebuilds only around what was touched (T-050).

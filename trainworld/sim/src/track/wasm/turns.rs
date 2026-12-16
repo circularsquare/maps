@@ -702,7 +702,7 @@ impl TrackApi {
         };
         let mut del_ops = vec![Op::DeleteEdge { id: xo }];
         for n in [n1, n2] {
-            if self.w.net.node_ports[n as usize].n == 1 && self.w.net.platform_len(n) == 0 {
+            if self.w.net.port_count(n) == 1 && self.w.net.platform_len(n) == 0 {
                 del_ops.push(Op::Node { id: n, data: None });
             }
         }

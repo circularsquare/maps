@@ -284,12 +284,12 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
     let usable = |e: u32| net.edge_ok(e) && (built_ok || !net.edge_built[e as usize]) && !picked(e);
     let plain = |n: u32| {
         let i = n as usize;
-        net.node_ports[i].n == 2 && net.platform_len(i as u32) == 0 && !net.trackless(i as u32)
+        net.port_count(i as u32) == 2 && net.platform_len(i as u32) == 0 && !net.trackless(i as u32)
     };
     let other = |e: u32, n: u32| if net.edge_a[e as usize] == n { net.edge_b[e as usize] } else { net.edge_a[e as usize] };
     let node_op = |n: u32| net.node_data(n).filter(|d| d.level != l).map(|d| Op::Node { id: n, data: Some(NodeData { level: l, ..d }) });
     for &s in &ends {
-        let at: Vec<u32> = net.node_ports[s as usize].ends().iter().map(|&c| c >> 1).collect();
+        let at: Vec<u32> = net.ports_at(s).ends().iter().map(|&c| c >> 1).collect();
         let Some(anchor) = at.iter().copied().find(|&e| picked(e)) else { continue };
         let rest: Vec<u32> = at.iter().copied().filter(|&e| !picked(e)).collect();
         let e0 = match rest.as_slice() {
@@ -312,10 +312,10 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
                 break;
             }
             if !plain(m) {
-                loose = net.node_ports[m as usize].n == 1 && net.platform_len(m) == 0;
+                loose = net.port_count(m) == 1 && net.platform_len(m) == 0;
                 break;
             }
-            let next = net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).find(|&x| x != e).unwrap_or(e);
+            let next = net.ports_at(m).ends().iter().map(|&c| c >> 1).find(|&x| x != e).unwrap_or(e);
             if picked(next) {
                 joins = true;
                 break;
@@ -554,7 +554,7 @@ fn fewer_gone(net: &Network, w: Want, e: u32) -> Vec<u8> {
 fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static str> {
     for which in 0..2u32 {
         let n = net.end_node(e, which);
-        let p = &net.node_ports[n as usize];
+        let p = net.ports_at(n);
         let Some(me) = p.find(e, which) else { continue };
         if net.node_flying[n as usize] && p.n >= 3 {
             return Some("Flyover");
@@ -564,7 +564,13 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
             if f == e {
                 continue;
             }
-            if net.one_way_single(f) && p.side[k] != p.side[me] && joined_to(net, c, |o| o == e) {
+            let joined = || if net.host_at(n, f).is_some() {
+                let host = (f, (c & 1) as usize, 0);
+                net.joined_at(n).into_iter().any(|(a, b)| (a == host && b.0 == e) || (b == host && a.0 == e))
+            } else {
+                joined_to(net, c, |o| o == e)
+            };
+            if net.one_way_single(f) && p.side[k] != p.side[me] && joined() {
                 return Some("OneWay");
             }
         }
@@ -594,7 +600,8 @@ fn tram_after(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
     if let Some((e, _)) = net.anchor_of(n) {
         return family_after(net, cand, w, e) == 1;
     }
-    let ends = net.node_ports[n as usize].ends();
+    let ports = net.ports_at(n);
+    let ends = ports.ends();
     !ends.is_empty() && ends.iter().all(|&c| family_after(net, cand, w, c >> 1) == 1)
 }
 
@@ -604,7 +611,7 @@ fn movable(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
     if w.ext.binary_search(&n).is_ok() {
         return true;
     }
-    net.node_ports[n as usize].ends().iter().all(|&c| cand.binary_search(&(c >> 1)).is_ok())
+    net.ports_at(n).ends().iter().all(|&c| cand.binary_search(&(c >> 1)).is_ok())
         && (!(net.platform_len(n) > 0 && net.station_built(n)) || w.stations.binary_search(&n).is_ok())
 }
 
@@ -734,11 +741,11 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
                     }
                 }
             }
-            let p = if net.node_ok(node) { Some(&net.node_ports[node as usize]) } else { None };
+            let p = net.node_ok(node).then(|| net.ports_at(node));
             for ((ri, _), mut others) in rep_other {
                 let r = &reps[ri];
                 if r.new.len() >= 2 && r.new.len() == others.len() && others.iter().all(|x| x.1.is_some()) {
-                    if let Some(sign) = p.and_then(|p| p.find(r.orig, r.w as u32).map(|j| if (r.w == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 })) {
+                    if let Some(sign) = p.as_ref().and_then(|p| p.find(r.orig, r.w as u32).map(|j| if (r.w == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 })) {
                         others.sort_by(|a, b| b.1.unwrap().total_cmp(&a.1.unwrap()));
                         if sign < 0.0 {
                             others.reverse();
@@ -759,7 +766,7 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
             new_conns.dedup();
             if let Some(p) = p {
                 let ends: Vec<_> = net.node_ends_with(node, |e, w| reps.iter().find(|r| r.orig == e && r.w == w).map(|r| r.new.as_slice())).into_iter().map(|x| x.at).collect();
-                net.keep_on_track(p, &ends, &mut new_conns);
+                net.keep_on_track(&p, &ends, &mut new_conns);
             }
             if let Some(i) = existing_idx {
                 ops[i] = Op::Conns { node, conns: new_conns };
@@ -851,7 +858,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
     let mut out = vec![];
     let at_node = |n: u32, out: &mut Vec<u32>| {
         if net.node_ok(n) {
-            out.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&e| picked(e)));
+            out.extend(net.ports_at(n).ends().iter().map(|&c| c >> 1).filter(|&e| picked(e)));
             // T-4518: a station on a piece, that piece
             out.extend(net.anchor_of(n).map(|a| a.0).filter(|&e| picked(e)));
             out.extend(bey.anchor_of_node(n));
@@ -1040,7 +1047,7 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
         nodes.dedup();
     }
     for &n in &nodes {
-        let at: Vec<usize> = net.node_ports[n as usize].ends().iter().filter_map(|&c| cand.binary_search(&(c >> 1)).ok()).collect();
+        let at: Vec<usize> = net.ports_at(n).ends().iter().filter_map(|&c| cand.binary_search(&(c >> 1)).ok()).collect();
         for p in at.windows(2) {
             let (a, b) = (root(&mut up, p[0]), root(&mut up, p[1]));
             up[a] = b;
@@ -1067,7 +1074,7 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
     }
     for &n in &nodes {
         // a node moving with track beyond the pick has track of the pick's too: it is an end of a piece
-        let Some(i) = net.node_ports[n as usize].ends().iter().find_map(|&c| cand.binary_search(&(c >> 1)).ok()) else { continue };
+        let Some(i) = net.ports_at(n).ends().iter().find_map(|&c| cand.binary_search(&(c >> 1)).ok()) else { continue };
         let g = of_root[&root(&mut up, i)];
         out[g].1.extend(node_op(n));
     }
@@ -1675,12 +1682,12 @@ impl TrackApi {
                 _ => None,
             })
             .collect();
-        let refamily = |n: u32| net.node_ports[n as usize].ends().iter().any(|&c| retyped.contains(&(c >> 1)) && kind.is_some_and(|k| k.spec().family != net.edge_kind[(c >> 1) as usize].spec().family));
+        let refamily = |n: u32| net.ports_at(n).ends().iter().any(|&c| retyped.contains(&(c >> 1)) && kind.is_some_and(|k| k.spec().family != net.edge_kind[(c >> 1) as usize].spec().family));
         let mut charged: Vec<u32> = stations
             .into_iter()
             .filter(|&n| {
                 plan.take.iter().any(|op| matches!(op, Op::Node { id, data: Some(_) } if *id == n))
-                    || net.node_ports[n as usize].ends().iter().any(|&c| retyped.contains(&(c >> 1)))
+                    || net.ports_at(n).ends().iter().any(|&c| retyped.contains(&(c >> 1)))
             })
             .collect();
         let mut ends: Vec<u32> = retyped.iter().flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]).collect();

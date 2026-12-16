@@ -388,8 +388,8 @@ impl Network {
             }
         }
         // T-3378: a busway joins only busways, and holds no station (a BRT station stands beside it)
-        let busways = p.ends().iter().filter(|&&c| self.edge_busway(c >> 1)).count();
-        if busways > 0 && busways < p.n as usize {
+        let busways = self.ports_at(n).ends().iter().filter(|&&c| self.edge_busway(c >> 1)).count();
+        if busways > 0 && busways < self.port_count(n) as usize {
             out.push(Issue::BuswayJoin { node: n });
         }
         if busways > 0 && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
@@ -407,7 +407,7 @@ impl Network {
         }
         // Two ends leaving the same way with nothing behind is a harmless fork (e.g. a junction
         // whose stem was removed); a station must have its platform track run through.
-        if p.n >= 2 && self.platform_len(i as u32) > 0 && self.one_sided(n) {
+        if self.port_count(n) >= 2 && self.platform_len(i as u32) > 0 && self.one_sided(n) {
             out.push(Issue::NodeOneSided { node: n });
         }
         if self.platform_len(i as u32) > 0 {
@@ -634,8 +634,8 @@ impl Network {
     /// there without stopping. A station there that is no stop of the line is run into and out of;
     /// building on from a loose end to a station so never leaves a line with nowhere to turn.
     pub fn turn_end(&self, n: u32) -> bool {
-        let p = &self.node_ports[n as usize];
-        !self.dedges.bp_hosts.contains_key(&n) && (p.n == 1 || (p.n > 1 && self.built_ports(n) == 1))
+        let ports = self.port_count(n);
+        ports == 1 || (ports > 1 && self.built_ports(n) == 1)
     }
 
     /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform

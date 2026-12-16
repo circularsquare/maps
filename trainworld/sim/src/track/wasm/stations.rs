@@ -778,7 +778,7 @@ impl TrackApi {
                     }
                 }
                 may_loop |= st.one == 0;
-                let p = self.w.net.node_ports[n as usize];
+                let p = self.w.net.ports_at(n);
                 if p.n == 1 {
                     let (pe, which) = (p.ends()[0] >> 1, p.ends()[0] & 1);
                     let ps = if which == 0 { 0.0 } else { self.w.net.edge_len[pe as usize] };
@@ -983,7 +983,7 @@ impl TrackApi {
         if !pick.room || !net.node_ok(n) || net.platform_len(n) != 0 {
             return None;
         }
-        let p = net.node_ports[n as usize];
+        let p = net.ports_at(n);
         if p.n != 1 {
             return None;
         }
@@ -1125,7 +1125,7 @@ impl TrackApi {
         let len = net.edge_len[f as usize];
         for (which, at) in [(0, 0.0), (1, len)] {
             let n = net.end_node(f, which);
-            let ports = net.node_ports[n as usize].n;
+            let ports = net.port_count(n);
             let near = (sf - at).abs();
             if net.platform_len(n) == 0 && ((ports == 1 && near < JOINT_SNAP) || (ports == 2 && near < 1.0)) {
                 return Some((u32::MAX, n as f64));
@@ -1498,7 +1498,7 @@ impl TrackApi {
                     continue;
                 }
                 let joint = net.end_node(stop.piece, stop.end);
-                for &port in net.node_ports[joint as usize].ends() {
+                for &port in net.ports_at(joint).ends() {
                     let xo = port >> 1;
                     if net.crossover(xo).is_some() && !found.contains(&xo) {
                         found.push(xo);
@@ -1510,12 +1510,12 @@ impl TrackApi {
             let shift = self.end_shift(node, platform).map_or(0.0, |x| x.2);
             walk(e, mid, &net.anchor_keys(node, e), Network::platform_clear(platform), shift);
         } else {
-            let ports = net.node_ports[node as usize];
+            let ports = net.ports_at(node);
             let reach = if ports.n == 1 { platform as f64 + 1.0 } else { Network::platform_clear(platform) };
             for &port in ports.ends() {
                 let e = port >> 1;
                 let keys: Vec<_> = net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
-                walk(e, if port & 1 == 0 { 0.0 } else { net.edge_len[e as usize] }, &keys, reach, 0.0);
+                walk(e, net.port_s(node, port), &keys, reach, 0.0);
             }
         }
         found
@@ -1609,9 +1609,9 @@ impl TrackApi {
         if d.platform <= old || net.anchor_of(node).is_some() {
             return Ok((Op::Station { node, data: Some(d) }, none));
         }
-        let p = net.node_ports[node as usize];
+        let p = net.ports_at(node);
         let reach = if p.n <= 1 { d.platform as f64 + 2.0 } else { Network::platform_clear(d.platform) };
-        let places: Vec<(u32, f64)> = p.ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })).collect();
+        let places: Vec<(u32, f64)> = p.ends().iter().map(|&c| (c >> 1, net.port_s(node, c))).collect();
         let (mut seen, mut ops) = (vec![], vec![]);
         for (e, s) in places {
             if seen.contains(&e) {
@@ -1664,18 +1664,19 @@ impl TrackApi {
                 places.push((e, mid, want_a.max(want_b) + 2.0));
             }
             None => {
-                let p = net.node_ports[node as usize];
+                let p = net.ports_at(node);
                 let reach = if p.n <= 1 { d.platform as f64 } else { d.platform as f64 / 2.0 };
                 for &c in p.ends() {
                     let (e, which) = (c >> 1, c & 1);
-                    let len = net.edge_len[e as usize];
+                    let s = net.port_s(node, c);
+                    let len = if which == 0 { net.edge_len[e as usize] - s } else { s };
                     let (l0, l1) = spread_l(e);
                     let far = 1 - which;
                     let want = reach + if far == 0 { l0 } else { l1 } + RUN_OUT_M;
                     if want > len {
                         extends.push((e, far, want - len));
                     }
-                    places.push((e, if which == 0 { 0.0 } else { len }, want + 2.0));
+                    places.push((e, s, want + 2.0));
                 }
             }
         }

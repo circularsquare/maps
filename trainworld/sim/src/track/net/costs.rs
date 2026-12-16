@@ -498,6 +498,6 @@ impl Network {
 
     /// Edge ends at a node whose edge is constructed.
     pub fn built_ports(&self, n: u32) -> usize {
-        self.node_ports[n as usize].ends().iter().filter(|&&c| self.edge_built[(c >> 1) as usize]).count()
+        self.priced_ends(n, |e| self.edge_built[e])
     }
 }

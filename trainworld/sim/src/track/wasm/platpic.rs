@@ -490,7 +490,7 @@ impl TrackApi {
         // the lines stopping here, each beside the platform it stops at (its stop point, found as `run_passes` finds
         // it); in a passing loop, on the loop track its way takes; at a track end, on the track it arrives on or
         // leaves by
-        let through = net.by_track(n) || net.node_ports[n as usize].n == 2;
+        let through = net.by_track(n) || net.port_count(n) == 2;
         for (l, ls) in self.w.svc.lines.iter().enumerate() {
             if !self.svc_live(l as u32, ls) || !net.line_ok(l as u32) {
                 continue;

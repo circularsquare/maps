@@ -823,6 +823,7 @@ impl TrackWorld {
                 let ends = [n.edge_a[id as usize], n.edge_b[id as usize]];
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
                 for node in ends {
+                    // Only real branches keep a blueprint node alive.
                     if n.node_ports[node as usize].n != 0 { continue; }
                     let Some((host, i, _)) = n.blueprint_host(node) else { continue };
                     hands.push(TrackRemap::Unplan { edge: host, i });

@@ -121,7 +121,7 @@ impl TrackApi {
                 if !net.edge_recs[g as usize].recs().iter().any(|r| r.join[which as usize].is_link()) {
                     continue;
                 }
-                let p = &net.node_ports[net.end_node(g, which) as usize];
+                let p = &net.ports_at(net.end_node(g, which));
                 let left: Vec<usize> = (0..p.n as usize).filter(|&j| !gone.contains(&(p.end[j] >> 1))).collect();
                 let &[i, j] = &left[..] else { continue };
                 let (ci, cj) = (p.end[i], p.end[j]);
@@ -788,7 +788,7 @@ impl TrackApi {
         let mut used: Vec<u32> = vec![];
         for &n in st {
             let net = &self.w.net;
-            if !net.node_ok(n) || net.node_ports[n as usize].n != 2 || net.platform_len(n) > 0 {
+            if !net.node_ok(n) || net.port_count(n) != 2 || net.platform_len(n) > 0 {
                 continue;
             }
             let ends: Vec<u32> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect();

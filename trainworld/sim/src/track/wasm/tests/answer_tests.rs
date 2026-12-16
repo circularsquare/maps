@@ -944,6 +944,50 @@ fn t6710_branch_line(a: &mut TrackApi) -> u32 {
 }
 
 #[test]
+fn t6702_blueprint_junction_matches_split() {
+    use crate::track::wasm::{polylines::RAIL_STRIDE, snapshot::NODE_INFO_STRIDE};
+    let (mut a, _) = line_and_blueprint();
+    let (mut twin, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let s = a.w.net.project(e, 2000.0, 0.0).0;
+    let (branch, ops) = a.blueprint_node_ops(e, s, (3500.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+    assert!(!a.owes_trains());
+    let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    assert_eq!(twin.add_route(&path, &[], 2, false), 0, "{}", twin.issues());
+    twin.settle_owed();
+    let other = twin.route_pieces[0];
+    let n = a.w.net.edge_a[branch as usize];
+    assert_eq!(a.w.net.port_count(n), 3);
+    assert_eq!(a.w.net.built_ports(n), 2);
+    assert!(!a.w.net.turn_end(n));
+    assert_eq!(a.junction_info(n)[0], 3.0);
+    let rows = |api: &TrackApi| {
+        let mut rows: Vec<_> = api.nodes_info().chunks_exact(NODE_INFO_STRIDE).map(|r| r[1..].to_vec()).collect();
+        rows.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        rows
+    };
+    assert_eq!(rows(&a), rows(&twin));
+    assert_eq!(a.w.net.blueprint_cost_items(), twin.w.net.blueprint_cost_items());
+    assert_eq!(a.crossings_info(), twin.crossings_info());
+    assert_eq!(a.inactive_crossings_info(), twin.inactive_crossings_info());
+    let rails = |api: &TrackApi, piece| {
+        let mut data = api.rail_polylines_of(&[piece]);
+        assert_eq!(data[0], 2.0);
+        // A split allocates another piece and its tracks before the branch.
+        for row in data[1..1 + 2 * RAIL_STRIDE].chunks_exact_mut(RAIL_STRIDE) {
+            row[..2].fill(0.0);
+        }
+        data
+    };
+    assert_eq!(rails(&a, branch), rails(&twin, other));
+    let mut data = a.w.net.node_data(n).unwrap();
+    data.flying = !data.flying;
+    assert_eq!(a.run_answered(Op::Node { id: n, data: Some(data) }), 0, "{}", a.issues());
+    assert!(!a.owes_trains());
+}
+
+#[test]
 fn t6710_planned_branch_matches_split() {
     use crate::track::net::{path_key, path_span, path_dir};
     let (mut a, _) = line_and_blueprint();

@@ -1196,7 +1196,7 @@ impl TrackApi {
         if let Some((e, _)) = net.anchor_of(node) {
             net.piece_tracks(e).filter(|&t| serves(t)).collect()
         } else {
-            let mut out: Vec<TrackId> = net.node_compiled(node).ends.iter().filter_map(|x| x.port.real(&net.node_ports[node as usize]).map(|_| x.track)).filter(|&t| serves(t)).collect();
+            let mut out: Vec<TrackId> = net.node_compiled(node).ends.iter().map(|x| x.track).filter(|&t| serves(t)).collect();
             out.sort_unstable();
             out.dedup();
             out
@@ -1210,13 +1210,14 @@ impl TrackApi {
     fn track_steps(
         &self,
         t: crate::track::compile::TrackId,
+        incoming: u32,
         u: u32,
         tram: bool,
         turns: bool,
         end_xo: bool,
         rev_one_way: bool,
         unusable: bool,
-        mut visit: impl FnMut(crate::track::compile::TrackId),
+        mut visit: impl FnMut(crate::track::compile::TrackId, u32),
     ) {
         let net = &self.w.net;
         let track_ok = |tk: crate::track::compile::TrackId| -> bool {
@@ -1224,50 +1225,37 @@ impl TrackApi {
             tr.piece != u32::MAX && !net.edge_barred(tr.piece, tram)
         };
         let nt = net.node_compiled(u);
-        for &(a, b) in &nt.moves {
-            let ta = nt.ends[a as usize].track;
-            let tb = nt.ends[b as usize].track;
-            let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
-            if let Some(ntk) = next {
-                if track_ok(ntk) {
-                    visit(ntk);
-                }
+        let code = |x: &crate::track::compile::TrackEnd| net.port_end(u, x.port).0;
+        let mine = |x: &crate::track::compile::TrackEnd| x.track == t && code(x) & 1 == incoming;
+        for &(a, b) in nt.moves.iter().chain(nt.turns.iter().filter(|_| turns)) {
+            let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
+            let next = if mine(x) { Some(y) } else if mine(y) { Some(x) } else { None };
+            if let Some(next) = next.filter(|x| track_ok(x.track)) {
+                visit(next.track, code(next) & 1);
             }
         }
         if turns {
-            for &(a, b) in &nt.turns {
-                let ta = nt.ends[a as usize].track;
-                let tb = nt.ends[b as usize].track;
-                let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
-                if let Some(ntk) = next {
-                    if track_ok(ntk) {
-                        visit(ntk);
-                    }
-                }
-            }
             if end_xo {
                 for ntk in net.piece_tracks(net.track(t).piece) {
                     if ntk != t && track_ok(ntk) {
-                        visit(ntk);
+                        visit(ntk, incoming);
                     }
                 }
             }
             if rev_one_way && net.one_way_single(net.track(t).piece) && track_ok(t) {
-                visit(t);
+                visit(t, incoming);
             }
         }
         if unusable && net.node_unusable(u) != 0 {
-            let p = &net.node_ports[u as usize];
-            for x in nt.ends.iter().filter(|x| x.track == t) {
+            for x in nt.ends.iter().filter(|x| mine(x)) {
                 for y in &nt.ends {
-                    let (Some(i), Some(j)) = (x.port.real(p), y.port.real(p)) else { continue };
-                    if p.side[j] != p.side[i]
-                        && (net.one_way_single(p.end[i] >> 1)
-                            || net.one_way_single(p.end[j] >> 1)
+                    if net.compiled_port_side(u, y.port) != net.compiled_port_side(u, x.port)
+                        && (net.one_way_single(net.track(x.track).piece)
+                            || net.one_way_single(net.track(y.track).piece)
                             || net.ends_paired(u, x, y))
                         && track_ok(y.track)
                     {
-                        visit(y.track);
+                        visit(y.track, code(y) & 1);
                     }
                 }
             }
@@ -1291,7 +1279,8 @@ impl TrackApi {
         let a_anchored = net.anchor_of(a).is_some();
         let b_anchored = net.anchor_of(b).is_some();
         let mut seen = vec![0u8; net.track_id_count()];
-        let mut queue: VecDeque<(TrackId, u8)> = VecDeque::new();
+        let mut queue: VecDeque<(TrackId, u8, u32)> = VecDeque::new();
+        let mut from_cut = std::collections::HashSet::new();
         for t in self.one_way_station_tracks(a, tram) {
             let tr = net.track(t);
             let e = tr.piece as usize;
@@ -1300,28 +1289,31 @@ impl TrackApi {
                 let leaves_a = a_anchored || if dir == WAY_AB { net.edge_a[e] == a } else { net.edge_b[e] == a };
                 if leaves_a && allow & dir != 0 && seen[t.0 as usize] & dir == 0 {
                     seen[t.0 as usize] |= dir;
-                    queue.push_back((t, dir));
+                    queue.push_back((t, dir, a));
                 }
             }
         }
-        while let Some((t, dir)) = queue.pop_front() {
-            let e = net.track(t).piece as usize;
-            let u = if dir == WAY_AB { net.edge_b[e] } else { net.edge_a[e] };
-            if (b_anchored || u == b) && targets.contains(&t) {
+        while let Some((t, dir, from)) = queue.pop_front() {
+            let e = net.track(t).piece;
+            let incoming = u32::from(dir == WAY_AB);
+            let end = net.end_node(e, incoming);
+            if (b_anchored || end == b) && targets.contains(&t) {
                 return true;
             }
-            self.track_steps(t, u, tram, net.turn_end(u), end_xo, !ways, !ways, |ntk| {
-                let ntr = net.track(ntk);
-                let ne = ntr.piece as usize;
-                let allow = if ways { ntr.way } else { WAY_AB | WAY_BA };
-                for ndir in [WAY_AB, WAY_BA] {
-                    let leaves_u = if ndir == WAY_AB { net.edge_a[ne] == u } else { net.edge_b[ne] == u };
-                    if leaves_u && allow & ndir != 0 && seen[ntk.0 as usize] & ndir == 0 {
-                        seen[ntk.0 as usize] |= ndir;
-                        queue.push_back((ntk, ndir));
+            for u in net.nodes_ahead(from, e << 1 | (1 - incoming)) {
+                self.track_steps(t, incoming, u, tram, net.turn_end(u), end_xo, !ways, !ways, |ntk, w| {
+                    let ntr = net.track(ntk);
+                    let ndir = if w == 0 { WAY_AB } else { WAY_BA };
+                    if (!ways || ntr.way & ndir != 0) && seen[ntk.0 as usize] & ndir == 0 {
+                        // A start in the middle reaches only the cuts ahead of it.
+                        let whole = net.host_at(u, ntr.piece).is_none();
+                        if whole { seen[ntk.0 as usize] |= ndir; }
+                        if whole || from_cut.insert((ntk, ndir, u)) {
+                            queue.push_back((ntk, ndir, u));
+                        }
                     }
-                }
-            });
+                });
+            }
         }
         false
     }

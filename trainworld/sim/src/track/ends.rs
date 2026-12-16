@@ -15,7 +15,6 @@ use std::collections::{HashMap, HashSet};
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::drawn::Lead;
-use super::geom;
 use super::lateral::{fits, min_ramp_len, old_ramp, ramp_lens, Shape, TrackEase};
 use super::net::{EdgeData, EndsState, Join, Network};
 use super::params::TRACK_PITCH_M;
@@ -141,28 +140,25 @@ impl Network {
     }
 
     /// Track `t`'s offset at its piece's end `w` in `frame`, plus `owed`.
-    fn end_off(&self, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
+    fn end_off(&self, n: u32, t: TrackId, w: usize, owed: &Owed, frame: EndFrame) -> f64 {
         let tr = self.track(t);
-        let s = if w == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
+        let s = self.port_s(n, tr.piece << 1 | w as u32);
         let base = match frame {
             EndFrame::Laid => self.track_laid_at(tr.piece, tr.key, s),
             EndFrame::Drawn => self.track_rail(t).stored_at(s),
         };
-        base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w])
-    }
-
-    /// The heading leaving node-side end `c` (`edge << 1 | end`) along its piece.
-    fn out_heading(&self, c: u32) -> f64 {
-        let (e, w) = (c >> 1, c & 1);
-        let pcs = self.edge_pieces(e);
-        if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, self.edge_len[e as usize]).2 + std::f64::consts::PI }
+        if self.end_node(tr.piece, w as u32) == n { base + owed.get(&(tr.piece, tr.key)).map_or(0.0, |d| d[w]) } else { base }
     }
 
     /// Of ports `of` at node `n`, the one running most nearly straight on from port `j`.
     fn straightest(&self, n: u32, j: usize, of: impl Iterator<Item = usize>) -> Option<usize> {
         let p = &self.node_ports[n as usize];
-        let h = self.out_heading(p.end[j]);
-        of.max_by(|&a, &b| (-(self.out_heading(p.end[a]) - h).cos()).total_cmp(&-(self.out_heading(p.end[b]) - h).cos()))
+        let heading = |i: usize| {
+            let c = p.end[i];
+            super::geom::pos_at(self.edge_pieces(c >> 1), self.port_s(n, c)).2 + (c & 1) as f64 * std::f64::consts::PI
+        };
+        let h = heading(j);
+        of.max_by(|&a, &b| (-(heading(a) - h).cos()).total_cmp(&-(heading(b) - h).cos()))
     }
 
     /// A track's offset at node `n`'s port `j` as seen along the node's heading is `sign * off` (as `compile_node`).
@@ -176,16 +172,17 @@ impl Network {
     /// as (port, track).
     fn reached(&self, n: u32, x: usize, pairs: Option<&super::bundle_ways::At>) -> Vec<(usize, TrackId)> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
-        let Some(j) = nt.ends[x].port.real(p) else { return vec![] };
+        let end = self.end_at(n, &nt.ends[x]);
+        let j = end.port as usize;
         let t = nt.ends[x].track;
         let (c, tr) = (p.end[j], self.track(t));
-        let mut v: Vec<(usize, TrackId)> = if tr.linked[(c & 1) as usize] {
+        let mut v: Vec<(usize, TrackId)> = if end.linked {
             let slot = self.edge_recs[tr.piece as usize].slot_of(tr.key).map_or(usize::MAX, |s| s as usize);
             self.linked_ends(c, slot)
                 .into_iter()
                 .filter_map(|(o, s)| {
                     let key = self.edge_recs[(o >> 1) as usize].recs().get(s)?.key;
-                    Some((p.find(o >> 1, o & 1)?, self.piece_tracks(o >> 1).find(|&u| self.track(u).key == key)?))
+                    Some((self.ports_at(n).find(o >> 1, o & 1)?, self.piece_tracks(o >> 1).find(|&u| self.track(u).key == key)?))
                 })
                 .collect()
         } else if let Some(at) = pairs {
@@ -203,7 +200,7 @@ impl Network {
                 })
                 .collect()
         } else {
-            self.end_moves(n, x).filter_map(|y| Some((nt.ends[y].port.real(p)?, nt.ends[y].track))).collect()
+            self.end_moves(n, x).map(|y| (self.end_at(n, &nt.ends[y]).port as usize, nt.ends[y].track)).collect()
         };
         v.retain(|&(q, _)| p.side[q] != p.side[j]);
         v.sort_unstable_by_key(|&(q, u)| (q, u.0));
@@ -220,9 +217,9 @@ impl Network {
     /// Where track end `x` of node `n` should meet across it (in `frame`, node heading), None where it stays.
     fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed, frame: EndFrame) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
-        let (j, t) = (nt.ends[x].port.real(p)?, nt.ends[x].track);
+        let (j, t) = (self.end_at(n, &nt.ends[x]).port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
-        let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(u, (p.end[q] & 1) as usize, owed, frame);
+        let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed, frame);
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
         let cands = self.reached(n, x, Some(pairs));
         let mine = at(j, t);
@@ -232,7 +229,7 @@ impl Network {
         if count(j) == 1 && !tr.linked[(c & 1) as usize] && self.side_join_applies(c) {
             let left = self.end_join(c) == Join::Left;
             let side = if p.side[j] == 1 { 1.0 } else { -1.0 };
-            let picked = (0..p.n as usize)
+            let picked = (0..self.port_count(n) as usize)
                 .filter(|&q| p.side[q] != p.side[j] && count(q) >= 2)
                 .flat_map(|q| self.piece_tracks(p.end[q] >> 1).map(move |u| (q, u)))
                 .map(|(q, u)| side * at(q, u))
@@ -254,7 +251,7 @@ impl Network {
             // (a two-way side-joined single holds a wider piece's other tracks apart when one is already on it;
             // otherwise it closes onto the single, as a passing loop beside the single it was laid off)
             let none = Owed::new();
-            let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(o, (c & 1) as usize, &none, frame);
+            let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(n, o, (c & 1) as usize, &none, frame);
             let kept = count(j) >= 2 && count(q) == 1 && self.holds_double_apart(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
             (!kept).then_some(onto)
         } else if count(q) == count(j) {
@@ -308,7 +305,7 @@ impl Network {
             .copied()
             .chain(track_ends.iter().map(|&(c, _)| c))
             .map(|c| self.end_node(c >> 1, c & 1))
-            .filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2)
+            .filter(|&n| self.node_ok(n) && self.port_count(n) >= 2)
             .collect();
         nodes.sort_unstable();
         nodes.dedup();
@@ -322,6 +319,7 @@ impl Network {
             let single = |c: u32| self.edge_tracks[(c >> 1) as usize] == 1;
             let mut order: Vec<_> = nt.ends.iter().enumerate()
                 .filter_map(|(x, te)| {
+                    // A virtual end supplies a target but never owes an ease on the host.
                     let j = te.port.real(p)?;
                     let c = p.end[j];
                     (ends.contains(&c) || track_ends.contains(&(c, self.track(te.track).key))).then_some((x, j))
@@ -342,7 +340,7 @@ impl Network {
             for (x, j) in order {
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
-                let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed, frame);
+                let by = self.port_sign(n, j) * v - self.end_off(n, t, w, &owed, frame);
                 let id = (p.end[j] >> 1, self.track(t).key);
                 owed.entry(id).or_insert([0.0; 2])[w] += by;
             }
@@ -426,7 +424,7 @@ impl Network {
     /// - between two tracks of multi-track pieces of different counts, the lead runs along the piece of the end
     ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
-        let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();
+        let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e)).collect();
         nodes.sort_unstable();
         nodes.dedup();
         let mut out = vec![];
@@ -434,21 +432,21 @@ impl Network {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
             for (x, te) in nt.ends.iter().enumerate() {
-                let Some(j) = te.port.real(p) else { continue };
+                let j = self.end_at(n, te).port as usize;
                 let t = te.track;
                 let c = p.end[j];
                 let reached = self.reached(n, x, None);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
                     reached.into_iter().filter(|v| count(v.0) >= 2).collect()
                 } else {
-                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port.real(p) == Some(q) && e.track == u).map_or(0, |y| self.reached(n, y, None).len());
+                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.track == u && self.end_at(n, e).port as usize == q).map_or(0, |y| self.reached(n, y, None).len());
                     let mine = (reached.len(), c);
                     reached.iter().copied().filter(|&(q, u)| count(q) >= 2 && (fan(q, u), p.end[q]) > mine).collect()
                 };
                 for (q, u) in onto {
                     let drawn = |tr_id: TrackId, w: usize| {
                         let tr = self.track(tr_id);
-                        let s = if w == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
+                        let s = self.port_s(n, tr.piece << 1 | w as u32);
                         self.track_off_at(tr.piece, tr.key, s)
                     };
                     let from = (self.port_sign(n, q) * self.port_sign(n, j) * drawn(t, (c & 1) as usize)) as f32;

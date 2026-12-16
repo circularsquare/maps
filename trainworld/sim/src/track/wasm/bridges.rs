@@ -45,7 +45,7 @@ impl TrackApi {
             if station[k] {
                 return Issue::BridgeNoRoomStation;
             }
-            if r.new_junction || on_track && net.node_ports[i].n >= 2 {
+            if r.new_junction || on_track && net.port_count(i as u32) >= 2 {
                 return Issue::BridgeNoRoomJunction;
             }
             if on_track && net.node_ports[i].ends().iter().any(|&c| net.edge_built[(c >> 1) as usize]) {
@@ -131,7 +131,7 @@ impl TrackApi {
     fn dead_end_on_ground(&self, n: u32) -> bool {
         let net = &self.w.net;
         let i = n as usize;
-        net.node_ok(n) && net.platform_len(i as u32) == 0 && net.node_ports[i].n == 1 && net.node_level[i].is_ground()
+        net.node_ok(n) && net.platform_len(i as u32) == 0 && net.port_count(i as u32) == 1 && net.node_level[i].is_ground()
     }
 
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's

@@ -97,7 +97,7 @@ impl PortIx {
 }
 
 impl Network {
-    fn port_end(&self, n: u32, ix: PortIx) -> (u32, Option<(u32, &super::tracks::BlueprintNode)>) {
+    pub(crate) fn port_end(&self, n: u32, ix: PortIx) -> (u32, Option<(u32, &super::tracks::BlueprintNode)>) {
         let p = &self.node_ports[n as usize];
         let host = ix.real(p).is_none().then(|| {
             let (_, i, b) = self.blueprint_host(n).unwrap();
@@ -106,11 +106,11 @@ impl Network {
         (p.end[ix.0 as usize], host)
     }
 
-    fn end_at(&self, n: u32, x: &TrackEnd) -> EndAt {
+    pub(crate) fn end_at(&self, n: u32, x: &TrackEnd) -> EndAt {
         let (c, host) = self.port_end(n, x.port);
         let (tr, w) = (self.track(x.track), (c & 1) as usize);
         let (id, loose, linked) = match host {
-            Some((_, b)) => (b.ends.iter().find(|r| r.0 == tr.key).unwrap().1[1 - w], false, false),
+            Some((_, b)) => (b.end_id(tr.key, w), false, false),
             None => (tr.end[w], tr.loose[w], tr.linked[w]),
         };
         EndAt { port: x.port.0, pos: x.pos, id, loose, linked }
@@ -567,15 +567,15 @@ impl Network {
 
     pub(super) fn build_node_tracks(&self, n: u32) -> NodeTracks {
         let i = n as usize;
-        let mut p = self.node_ports[i];
-        let real = p.n as usize;
+        let p = self.ports_at(n);
+        // Only physical ends can carry Join::Link.
+        let real = self.node_ports[i].n as usize;
         let host = self.blueprint_host(n);
-        if host.is_some() { p.n += 2; }
         let k = if self.node_ok(n) { p.n as usize } else { 0 };
         let mut onto = [None; MAX_PORTS];
         let mut count = [0; 2];
         for (j, target) in onto.iter_mut().enumerate().take(k) {
-            if j < real { *target = self.linked_onto(n, &self.node_ports[i], j); }
+            if j < real { *target = self.linked_onto(n, &p, j); }
             if target.is_none() {
                 count[p.side[j] as usize] += 1;
             }
@@ -712,7 +712,10 @@ impl Network {
         (0..p.n as usize).filter(|&q| p.side[q] != p.side[j]).find_map(|q| {
             let (o, end) = (p.end[q] >> 1, (p.end[q] & 1) as usize);
             let recs = self.edge_recs[o as usize].recs();
-            let key = recs.iter().find(|t| t.end[end] != 0 && mates.contains(&t.end[end])).filter(|_| recs.len() >= 2)?.key;
+            let key = recs.iter().find(|t| {
+                let id = self.host_at(n, o).map_or(t.end[end], |b| b.end_id(t.key, end));
+                id != 0 && mates.contains(&id)
+            }).filter(|_| recs.len() >= 2)?.key;
             let t = self.piece_tracks(o).find(|&t| self.track(t).key == key)?;
             Some((q, t))
         })
@@ -924,7 +927,7 @@ impl Network {
     /// own port rank so crossing tracks between is counted as a flat junction.
     pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, TrackId)> {
         let e = p.end[j] >> 1;
-        if self.edge_recs[e as usize].n() != 1 {
+        if self.edge_recs[e as usize].n() != 1 || self.host_at(n, e).is_some() {
             return None;
         }
         self.host_run(e).and_then(|_| self.linked_target(n, p, j))
@@ -1052,7 +1055,7 @@ impl Network {
         let count = |piece| self.piece_tracks(piece).filter(|&t| self.passing_track_laid(t, include_planned)).count();
         let own = count(e);
         for _ in 0..PASS_REACH {
-            let p = &self.node_ports[self.end_node(e, end) as usize];
+            let p = &self.ports_at(self.end_node(e, end));
             let mut others = p.ends().iter().copied().filter(|&c| c != (e << 1 | end));
             let next = others.next()?;
             let feed = count(next >> 1) + others.map(|c| count(c >> 1)).sum::<usize>();
@@ -1075,7 +1078,7 @@ impl Network {
             Some((e, _)) => [(e, 0), (e, 1)],
             None => {
                 let p = &self.node_ports[n as usize];
-                if p.n != 2 || p.side[0] == p.side[1] {
+                if self.port_count(n) != 2 || p.side[0] == p.side[1] {
                     return 0;
                 }
                 [p.end[0], p.end[1]].map(|c| (c >> 1, 1 - (c & 1)))
@@ -1222,13 +1225,24 @@ impl Network {
         if side_in == 0 { (a, b) } else { (b, a) }
     }
 
+    /// The through train stays on one part, but its two virtual ends still meet for drawing and badges.
+    pub(crate) fn junction_moves(&self, n: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let nt = self.node_compiled(n);
+        let real = &self.node_ports[n as usize];
+        let through = self.dedges.bp_hosts.get(&n).into_iter().flat_map(move |_| {
+            nt.ends.iter().enumerate().filter(|(_, x)| x.arrive && x.port.real(real).is_none()).filter_map(|(i, x)| {
+                nt.ends.iter().position(|y| y.track == x.track && y.port != x.port && y.leave).map(|j| (i, j))
+            })
+        });
+        nt.moves.iter().map(|&(a, b)| (a as usize, b as usize)).chain(through)
+    }
+
     /// Every move through node `n` as the crossing rule's positions (`move_at`).
     pub fn node_move_places(&self, n: u32) -> Vec<(f64, f64)> {
         let nt = self.node_compiled(n);
-        nt.moves
-            .iter()
-            .map(|&(a, b)| {
-                let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
+        self.junction_moves(n)
+            .map(|(a, b)| {
+                let (x, y) = (&nt.ends[a], &nt.ends[b]);
                 if self.compiled_port_side(n, x.port) == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) }
             })
             .collect()
@@ -1237,13 +1251,13 @@ impl Network {
     /// The ends of node `n` on the other side from end `i`: those its tracks connect to, whichever way they run.
     pub fn port_links(&self, n: u32, i: usize) -> u8 {
         let p = &self.node_ports[n as usize];
-        (0..p.n as usize).filter(|&j| p.side[j] != p.side[i]).fold(0, |m, j| m | 1 << j)
+        (0..self.port_count(n) as usize).filter(|&j| p.side[j] != p.side[i]).fold(0, |m, j| m | 1 << j)
     }
 
     /// Every port of node `n` lies on one side (true for 0 or 1 port: a bare or loose end).
     pub fn one_sided(&self, n: u32) -> bool {
         let p = &self.node_ports[n as usize];
-        (1..p.n as usize).all(|k| p.side[k] == p.side[0])
+        (1..self.port_count(n) as usize).all(|k| p.side[k] == p.side[0])
     }
 
     /// T-6081: whether compiled ends `x` and `y` lie on opposite sides of node `n` and have a live pair in `conns_at(n)`.
@@ -1264,8 +1278,17 @@ impl Network {
     /// Path entry arriving at (`leave_dir = false`) or leaving (`leave_dir = true`) node `n` on compiled end `y`.
     pub(crate) fn end_entry(&self, n: u32, y: &TrackEnd, leave_dir: bool) -> PathEntry {
         let (ce, host) = self.port_end(n, y.port);
+        self.port_entry(ce, self.track(y.track).key, leave_dir, host)
+    }
+
+    pub(super) fn leaving_port(&self, n: u32, ce: u32, key: u8) -> PathEntry {
+        let host = self.blueprint_host(n).filter(|h| h.0 == ce >> 1).map(|(_, ix, b)| (ix, b));
+        self.port_entry(ce, key, true, host)
+    }
+
+    fn port_entry(&self, ce: u32, key: u8, leave_dir: bool, host: Option<(u32, &super::tracks::BlueprintNode)>) -> PathEntry {
         let (ye, yw) = (ce >> 1, ce & 1);
-        let p = self.track_entry(y.track, if leave_dir { yw } else { 1 - yw });
+        let p = entry(ye, key, if leave_dir { yw } else { 1 - yw });
         match host {
             None => with_part(p, self.enter_part(ye, yw)),
             Some((ix, b)) => {
@@ -1287,7 +1310,8 @@ impl Network {
         };
         (0..nt.ends.len()).filter(move |&y| {
             y != k
-                && (nt.moves.iter().any(|&(a, b)| (a as usize == k && b as usize == y) || (a as usize == y && b as usize == k))
+                && (nt.ends[y].track == nt.ends[k].track
+                    || nt.moves.iter().any(|&(a, b)| (a as usize == k && b as usize == y) || (a as usize == y && b as usize == k))
                     || wrong_ok(x_in, self.end_entry(n, &nt.ends[y], true))
                     || wrong_ok(self.end_entry(n, &nt.ends[y], false), x_out))
         })

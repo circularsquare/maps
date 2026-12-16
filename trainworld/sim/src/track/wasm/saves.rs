@@ -87,10 +87,10 @@ pub(super) fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::
         }
         let node = if d1 == 0 { net.edge_b[e1 as usize] } else { net.edge_a[e1 as usize] };
         let node2 = if d2 == 0 { net.edge_a[e2 as usize] } else { net.edge_b[e2 as usize] };
-        if node != node2 || !net.node_ok(node) || !net.conns_at(node).is_empty() || net.node_ports[node as usize].n < 2 {
+        if node != node2 || !net.node_ok(node) || !net.conns_at(node).is_empty() || net.port_count(node) < 2 {
             continue;
         }
-        let p = &net.node_ports[node as usize];
+        let p = &net.ports_at(node);
         let (w1, w2) = (if d1 == 0 { 1 } else { 0 }, if d2 == 0 { 0 } else { 1 });
         let (Some(p1), Some(p2)) = (p.find(e1, w1), p.find(e2, w2)) else { continue };
         if p.side[p1] == p.side[p2] {

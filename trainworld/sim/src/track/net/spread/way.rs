@@ -290,8 +290,8 @@ impl Network {
     pub(super) fn spread_siblings(&self, pushes: &[Push]) -> impl Fn(u32, u32) -> bool {
         use std::collections::{HashMap, HashSet};
         let mut arms: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
-        let forks: HashSet<_> = pushes.iter().flat_map(|p| [self.edge_a[p.piece as usize], self.edge_b[p.piece as usize]])
-            .filter(|&n| self.node_ports[n as usize].n >= 3).collect();
+        let forks: HashSet<_> = pushes.iter().flat_map(|p| self.piece_nodes(p.piece))
+            .filter(|&n| self.port_count(n) >= 3).collect();
         if !forks.is_empty() {
             let pushed: HashSet<_> = pushes.iter().filter(|p| !self.is_crossover_single(p.piece))
                 .filter_map(|p| self.edge_recs[p.piece as usize].slot_of(p.key).map(|s| (p.piece, s as usize))).collect();
@@ -302,8 +302,8 @@ impl Network {
                 for (i, x) in pairs.ends.iter().enumerate() {
                     if !pushed.contains(&(x.edge, x.slot)) { continue; }
                     let next = pairs.conn[i].iter().map(|&j| pairs.ends[j])
-                        .filter(|y| y.edge != x.edge && (pushed.contains(&(y.edge, y.slot))
-                            || !self.is_crossover_single(y.edge) && self.holds_own_shift((x.edge, x.w, x.slot), (y.edge, y.w, y.slot))));
+                        .filter(|y| pushed.contains(&(y.edge, y.slot))
+                            || !self.is_crossover_single(y.edge) && self.shift_at(n, (x.edge, x.w, x.slot), (y.edge, y.w, y.slot)));
                     let mut probe = next.clone();
                     if let Some(first) = probe.next() {
                         if probe.any(|y| y.edge != first.edge) {
@@ -336,9 +336,14 @@ impl Network {
     }
 
     pub(crate) fn holds_own_shift(&self, a: (u32, usize, usize), b: (u32, usize, usize)) -> bool {
+        self.shift_at(self.end_node(a.0, a.1 as u32), a, b)
+    }
+
+    fn shift_at(&self, n: u32, a: (u32, usize, usize), b: (u32, usize, usize)) -> bool {
         let outward = |(piece, end, slot): (u32, usize, usize)| {
             let key = self.edge_recs[piece as usize].recs()[slot].key;
-            if end == 0 { self.track_laid_at(piece, key, 0.0) } else { -self.track_laid_at(piece, key, self.edge_len[piece as usize]) }
+            let off = self.track_laid_at(piece, key, self.port_s(n, piece << 1 | end as u32));
+            if end == 0 { off } else { -off }
         };
         (outward(a) + outward(b)).abs() > crate::track::ends::MEET_M
     }
@@ -380,16 +385,16 @@ impl Network {
                         for &j in &pairs.conn[i] {
                             let x = &pairs.ends[j];
                             if !self.is_crossover_single(x.edge) && !self.holds_own_shift(here, (x.edge, x.w, x.slot)) && visited.insert((x.edge, x.slot)) {
-                                pending.push((x.edge, x.slot, x.w == 0, at, current));
+                                pending.push((x.edge, x.slot, x.w == 0, self.port_s(n, x.edge << 1 | x.w as u32), at, current));
                                 way.ended = false;
                             }
                         }
                     }
                 }
             }
-            let Some((next, track, forward, dist, parent)) = pending.pop() else { return out };
+            let Some((next, track, forward, start, dist, parent)) = pending.pop() else { return out };
             (p, slot, fwd, at) = (next, track, forward, dist);
-            from = if fwd { 0.0 } else { self.edge_len[p as usize] };
+            from = start;
             leaves = false;
             out.branches.push(Way { parent, admitted: true, ..Way::default() });
             current = out.branches.len();

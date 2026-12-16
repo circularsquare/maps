@@ -29,7 +29,7 @@ pub(super) type Added = (u32, EdgeData, Vec<(u8, usize)>, [bool; 2]);
 
 impl Network {
     pub(super) fn segment_step(&self, node: u32, from: u32) -> Option<u32> {
-        let p = &self.node_ports[node as usize];
+        let p = &self.ports_at(node);
         if p.n != 2 || p.side[0] == p.side[1] {
             return None;
         }
@@ -202,7 +202,7 @@ fn fits(net: &Network, e: u32) -> bool {
 /// the same physical sides of the node's axis, so every platform slot and line pick maps identically across it. (A
 /// junction, a track-count change or a crossover's end is none.)
 pub(super) fn station_joint(news: Sides, net: &Network, j: u32) -> bool {
-    let p = &net.node_ports[j as usize];
+    let p = &net.ports_at(j);
     let layout = |k: usize| -> Option<(usize, usize, usize, Vec<u8>)> {
         let e = p.end[k] >> 1;
         if !fits(net, e) {
@@ -378,7 +378,7 @@ impl Network {
             if left <= 0.0 { return Some(wins); }
             let j = self.end_node(e, end & 1);
             // A loose end needs no room to merge back onto the line.
-            if self.node_ports[j as usize].n == 1 { return Some(wins); }
+            if self.port_count(j) == 1 { return Some(wins); }
             let Some(c) = self.segment_step(j, e).filter(|_| station_joint(news, self, j)) else {
                 if direct > 0.0 { return Some(wins); }
                 break;
@@ -506,10 +506,10 @@ impl Network {
             let new_slots: Vec<usize> = keys.iter().map(|&(_, s)| s).collect();
             for w in 0..2usize {
                 let node = if w == 0 { d.a } else { d.b };
-                if !net.node_ok(node) || net.node_ports[node as usize].n < 2 {
+                if !net.node_ok(node) || net.port_count(node) < 2 {
                     continue;
                 }
-                let p = &net.node_ports[node as usize];
+                let p = &net.ports_at(node);
                 let Some(mine) = p.find(*e, w as u32) else { continue };
                 let opp_outside: Vec<usize> = (0..p.n as usize)
                     .filter(|&j| p.side[j] != p.side[mine] && (p.end[j] >> 1) != *e && !parts.contains(&(p.end[j] >> 1)))

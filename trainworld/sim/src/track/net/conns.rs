@@ -213,7 +213,7 @@ impl Network {
     /// Node `n`'s track ends in port order, each piece's tracks in slot order; `over` supplies a rebuilt piece end's new
     /// end ids in slot order (replacing its stored records for pre-op callers like `rebuild`).
     pub fn node_ends_with<'a>(&self, n: u32, over: impl Fn(u32, usize) -> Option<&'a [u32]>) -> Vec<NodeEnd> {
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let mut out = vec![];
         for j in 0..p.n as usize {
             let c = p.end[j];
@@ -223,7 +223,8 @@ impl Network {
             }
             // as `compile_node` lays them: a track's place across the node is `sign` times its offset, which falls with the slot
             let sign = if (w == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
-            if let Some(ids) = over(e, w) {
+            let host = self.host_at(n, e);
+            if let Some(ids) = over(e, w).filter(|_| host.is_none()) {
                 let len = ids.len();
                 for (slot, &id) in ids.iter().enumerate() {
                     let off = (len - 1 - slot) as f32 - (len - 1) as f32 / 2.0;
@@ -235,7 +236,9 @@ impl Network {
             let recs = self.edge_recs[e as usize].recs();
             for (slot, t) in recs.iter().enumerate() {
                 let off = (recs.len() - 1 - slot) as f32 - (recs.len() - 1) as f32 / 2.0;
-                let at = EndAt { port: j as u8, pos: sign * off, id: t.end[w], loose: t.join[w] == Join::Loose, linked: t.join[w] == Join::Link };
+                let id = host.map_or(t.end[w], |b| b.end_id(t.key, w));
+                let join = t.port_join(host, w);
+                let at = EndAt { port: j as u8, pos: sign * off, id, loose: join == Join::Loose, linked: join == Join::Link };
                 out.push(NodeEnd { at, edge: e, slot, w });
             }
         }
@@ -266,7 +269,7 @@ impl Network {
             return Some(PairWindow { pw: pa, w: na, m: nb, branch: true, auto_w0: 0, join_locked: false, same_count: true });
         }
         let (pw, pn) = if na > nb { (pa, pb) } else { (pb, pa) };
-        let (ew, en) = (p.end[pw] >> 1, p.end[pn] >> 1);
+        let en = p.end[pn] >> 1;
         let is_xo_single = ranks.port_count[pn] == 1
             && ends.iter().any(|x| x.port as usize == pn && x.linked)
             && self.host_run(en).is_some();
@@ -279,7 +282,7 @@ impl Network {
                         && p.side[r] == p.side[pn]
                         && {
                             let er = p.end[r] >> 1;
-                            er != ew && self.edge_ok(er) && ranks.port_count[r] == ranks.port_count[pw]
+                            self.edge_ok(er) && ranks.port_count[r] == ranks.port_count[pw]
                         }
                 })
                 .min_by_key(|&r| (p.rank[r].abs_diff(p.rank[pn]), p.rank[r]))
@@ -321,7 +324,7 @@ impl Network {
         if !self.node_ok(n) {
             return false;
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         if p.n < 3 {
             return false;
         }
@@ -371,6 +374,10 @@ impl Network {
             let (pa, pb) = (x.port as usize, y.port as usize);
             if p.side[pa] == p.side[pb] || x.loose || y.loose {
                 return false;
+            }
+            // A piece cannot loop to itself. Its two ports here are the two sides of one continuous host.
+            if p.end[pa] >> 1 == p.end[pb] >> 1 {
+                return ranks.all[a] == ranks.all[b];
             }
             if explicit && x.id != 0 && y.id != 0 {
                 return pairs.binary_search(&pair(x.id, y.id)).is_ok();
@@ -500,7 +507,7 @@ impl Network {
         if !self.node_ok(n) {
             return vec![];
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let at: Vec<EndAt> = self.node_ends(n).into_iter().map(|x| x.at).collect();
         self.off_track_in(p, &at, self.conns_at(n))
     }
@@ -535,7 +542,7 @@ impl Network {
     /// Signed drawn lateral offset (m) of `end` in node `n`'s frame (same axis as `leads_at`).
     fn end_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
-        let s = if end.w == 0 { 0.0 } else { self.edge_len[end.edge as usize] };
+        let s = self.port_s(n, end.edge << 1 | end.w as u32);
         self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
     }
 
@@ -543,7 +550,7 @@ impl Network {
     /// the line track at a joint meet each other here even when a side-platform spread pushes them apart in drawn offsets.
     fn end_laid_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
-        let s = if end.w == 0 { 0.0 } else { self.edge_len[end.edge as usize] };
+        let s = self.port_s(n, end.edge << 1 | end.w as u32);
         self.port_sign(n, end.at.port as usize) * self.track_laid_at(end.edge, key, s)
     }
 
@@ -561,10 +568,10 @@ impl Network {
     /// and the rails do not meet within `LEAD_M` (what `leads_at` draws as a diagonal link), exempting co-located
     /// fan-ins where the merging rails meet each other at the joint.
     pub fn non_meeting_multi_joins(&self, n: u32) -> Vec<(u32, u32)> {
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+        if !self.node_ok(n) || self.port_count(n) < 2 {
             return vec![];
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let ends = self.node_ends(n);
         let pairs = self.conns_at(n);
         if pairs.is_empty() {
@@ -618,7 +625,7 @@ impl Network {
     /// - any remaining fresh non-loose track beside placed tracks joins only a free (unjoined, non-loose) rail across
     ///   within `LEAD_M`, or a lone non-branch single across — never merging into an already-joined track of a 2+ piece.
     pub fn store_joins(&self, nodes: &[u32]) -> (Vec<(u32, Tracks)>, Vec<(u32, Vec<(u32, u32)>)>) {
-        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
+        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.port_count(n) >= 2).collect();
         uniq.sort_unstable();
         uniq.dedup();
         let mut next = self.next_end;
@@ -635,7 +642,7 @@ impl Network {
                 }
                 continue;
             }
-            let p = &self.node_ports[n as usize];
+            let p = &self.ports_at(n);
             let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
             let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
             let mut fresh = vec![false; ids.len()];
@@ -780,7 +787,7 @@ impl Network {
     pub(crate) fn drop_cross_pairs(&mut self) -> Vec<u32> {
         let mut changed = vec![];
         for n in 0..self.node_count() as u32 {
-            if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            if !self.node_ok(n) || self.port_count(n) < 2 {
                 continue;
             }
             let bad = self.off_track_pairs(n);
@@ -799,7 +806,7 @@ impl Network {
         self.conns_old = false;
         let mut changed = vec![];
         for n in 0..self.node_count() as u32 {
-            if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            if !self.node_ok(n) || self.port_count(n) < 2 {
                 continue;
             }
             let mut node_changed = false;
@@ -814,7 +821,7 @@ impl Network {
                 self.set_conns(n, cv.conns);
                 node_changed = true;
             }
-            let p = self.node_ports[n as usize];
+            let p = self.ports_at(n);
             let ends = self.node_ends(n);
             let mut conns = self.conns_at(n).to_vec();
             let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
@@ -925,7 +932,7 @@ impl Network {
     /// ones the node has plus what `Auto` connects across it, ways ignored (a pair with no move today is kept, or a
     /// later Reverse would cut the junction).
     pub fn convert_node(&self, n: u32, next: &mut u32) -> Option<Conversion> {
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+        if !self.node_ok(n) || self.port_count(n) < 2 {
             return None;
         }
         let ends = self.node_ends(n);
@@ -933,7 +940,7 @@ impl Network {
             return None;
         }
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let auto = self.connector(n, &self.node_ports[n as usize], &at, false);
+        let auto = self.connector(n, &self.ports_at(n), &at, false);
         let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
         let mut fresh = vec![false; ids.len()];
         for (i, id) in ids.iter_mut().enumerate() {
@@ -975,16 +982,16 @@ impl Network {
         start..start + width
     }
 
-    fn end_dot(&self, e: u32, w: usize, th: f64) -> f64 {
-        self.end_bearing(2 * e + w as u32).map_or(1.0, |h| (h - th).cos())
+    fn end_dot(&self, n: u32, e: u32, w: usize, th: f64) -> f64 {
+        self.bearing_at(n, 2 * e + w as u32).map_or(1.0, |h| (h - th).cos())
     }
 
     pub(in crate::track) fn clicked_end(&self, n: u32, th: f64, pk: crate::track::wasm::TrackPick) -> Option<(u32, usize, usize)> {
         if !self.edge_ok(pk.piece) { return None; }
-        let end = (0..=1).filter(|&w| self.end_node(pk.piece, w) == n)
+        let end = (0..=1).filter(|&w| self.end_node(pk.piece, w) == n || self.host_at(n, pk.piece).is_some() && self.end_dot(n, pk.piece, w as usize, th) <= 0.0)
             .min_by_key(|&w| w != u32::from(pk.chainage > self.edge_len[pk.piece as usize] * 0.5))? as usize;
         let slot = self.edge_recs[pk.piece as usize].slot_of(pk.key)? as usize;
-        let dot = |e, w| self.end_dot(e, w, th);
+        let dot = |e, w| self.end_dot(n, e, w, th);
         if dot(pk.piece, end) <= 0.0 {
             Some((pk.piece, end, slot))
         } else {
@@ -998,17 +1005,17 @@ impl Network {
     /// choosing neighbours so another branch cannot take the click by being closer in space.
     pub(in crate::track) fn clicked_ends(&self, n: u32, th: f64, k: usize, pk: crate::track::wasm::TrackPick, lean: f64, allow_outer_parting: bool) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 { return None; }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let (edge, w, slot) = self.clicked_end(n, th, pk)?;
-        let loose = self.unconnected_end(edge, w, slot);
+        let loose = self.host_at(n, edge).is_none() && self.unconnected_end(edge, w, slot);
         let fits = !loose && k <= self.edge_recs[edge as usize].n() as usize;
         let ports: Vec<_> = p.ends().iter().enumerate().filter_map(|(j, &c)| {
             let (e, end) = (c >> 1, (c & 1) as usize);
-            ((e == edge && end == w) || (!fits && self.end_dot(e, end, th) <= 0.0 && !self.is_crossover_port(n, p, j))).then_some(j)
+            ((e == edge && end == w) || (!fits && self.end_dot(n, e, end, th) <= 0.0 && !self.is_crossover_port(n, p, j))).then_some(j)
         }).collect();
         let list = self.ordered_ends(n, th, &ports);
         let at = list.iter().position(|x| (x.edge, x.w, x.slot) == (edge, w, slot))?;
-        let free = |x: &PickedEnd| self.unconnected_end(x.edge, x.w, x.slot);
+        let free = |x: &PickedEnd| self.host_at(n, x.edge).is_none() && self.unconnected_end(x.edge, x.w, x.slot);
         let (mut lo, mut hi) = (at, at + 1);
         if loose {
             let reach = if allow_outer_parting { k.max(4) } else { k };
@@ -1038,16 +1045,16 @@ impl Network {
 
     /// Compiled positions order different pieces even when their offsets coincide.
     fn ordered_ends(&self, n: u32, th: f64, across: &[usize]) -> Vec<PickedEnd> {
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let sign = if (th - self.node_heading[n as usize]).cos() >= 0.0 { 1.0 } else { -1.0 };
         let mut list = vec![];
         for te in &self.node_compiled(n).ends {
-            let Some(j) = te.port.real(p) else { continue };
+            let j = self.end_at(n, te).port as usize;
             if !across.contains(&j) { continue; }
             let (edge, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
             let key = self.track(te.track).key;
             let Some(slot) = self.edge_recs[edge as usize].slot_of(key) else { continue };
-            let off = self.track_off_at(edge, key, if w == 0 { 0.0 } else { self.edge_len[edge as usize] });
+            let off = self.track_off_at(edge, key, self.port_s(n, p.end[j]));
             let place = if w == 1 { off } else { -off };
             list.push((te.pos * sign, PickedEnd { edge, w, slot: slot as usize, place }));
         }
@@ -1061,9 +1068,9 @@ impl Network {
         if !self.node_ok(n) || k == 0 {
             return None;
         }
-        let p = self.node_ports[n as usize];
+        let p = self.ports_at(n);
         let across: Vec<usize> = (0..p.n as usize)
-            .filter(|&j| !self.is_crossover_port(n, &p, j) && self.end_bearing(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0))
+            .filter(|&j| !self.is_crossover_port(n, &p, j) && self.bearing_at(n, p.end[j]).is_some_and(|h| (h - th).cos() < 0.0))
             .collect();
         if across.len() >= 2 {
             // T-6081: loose (one-sided) node with route arriving from its empty side — treat every piece across as one
@@ -1095,7 +1102,7 @@ impl Network {
         }
         // each track's place left of the node looking along `th`: the piece runs a to b along `th` at its end b
         let recs = self.edge_recs[e as usize].recs();
-        let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
+        let s_end = self.port_s(n, p.end[j]);
         let mut place = vec![0.0f64; count];
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
@@ -1163,12 +1170,8 @@ impl Network {
         if !self.node_ok(n) || k < 3 {
             return None;
         }
-        let p = self.node_ports[n as usize];
-        let out = |c: u32| {
-            let (e, w) = (c >> 1, c & 1);
-            let (pcs, len) = (self.edge_pieces(e), self.edge_len[e as usize]);
-            (!pcs.is_empty()).then(|| if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + std::f64::consts::PI })
-        };
+        let p = self.ports_at(n);
+        let out = |c| self.bearing_at(n, c);
         let across: Vec<usize> = (0..p.n as usize).filter(|&j| out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0)).collect();
         let [j] = across[..] else { return None };
         let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
@@ -1177,7 +1180,7 @@ impl Network {
         if count == 0 || count >= k {
             return None;
         }
-        let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
+        let s_end = self.port_s(n, p.end[j]);
         let mut place = vec![0.0f64; count];
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
@@ -1190,8 +1193,9 @@ impl Network {
             slot: usize,
             place: f64,
         }
+        let host = self.host_at(n, e);
         let mut theirs: Vec<Their> = (0..count)
-            .filter(|&s| recs[s].join[w] != Join::Loose)
+            .filter(|&s| recs[s].port_join(host, w) != Join::Loose)
             .map(|s| Their { slot: s, place: place[s] })
             .collect();
         if theirs.is_empty() {
@@ -1227,19 +1231,20 @@ impl Network {
     /// T-4913: node `n`'s track ends as compiled, each with its piece, slot and piece end (0 a, 1 b); `drawn` the pieces
     /// an edit lays.
     pub fn meet_ends(&self, n: u32, drawn: &[u32]) -> Vec<(MeetEnd, u32, usize, usize)> {
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         self.node_compiled(n)
             .ends
             .iter()
-            .filter_map(|x| {
-                let j = x.port.real(p)?;
+            .map(|x| {
+                let end = self.end_at(n, x);
+                let j = end.port as usize;
                 let c = p.end[j];
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let tr = self.track(x.track);
                 let slot = self.edge_recs[e as usize].slot_of(tr.key).map_or(0, |s| s as usize);
                 let onto = self.linked_onto(n, p, j).is_some();
-                let at = MeetEnd { id: tr.end[w], port: j as u8, side: p.side[j], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
-                Some((at, e, slot, w))
+                let at = MeetEnd { id: end.id, port: end.port, side: p.side[j], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: end.loose, drawn: drawn.contains(&e), onto };
+                (at, e, slot, w)
             })
             .collect()
     }
@@ -1277,7 +1282,7 @@ impl Network {
         let (e, w) = (c >> 1, (c & 1) as usize);
         let Some(id) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map_or(0, |t| t.end[w])).filter(|&i| i != 0) else { return vec![] };
         let n = self.end_node(e, w as u32);
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let Some(mine) = p.find(e, w as u32) else { return vec![] };
         let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
         // (across the node: a pair between ends of one side, which no move runs through, is no partner)
@@ -1287,7 +1292,7 @@ impl Network {
     /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on
     /// each side, with no station, the other not a loop. That piece and which of its ends is at `node`.
     pub fn plain_joint_other(&self, node: u32, e: u32) -> Option<(u32, u32)> {
-        let p = &self.node_ports[node as usize];
+        let p = &self.ports_at(node);
         if p.n != 2 || self.platform_len(node) > 0 || p.side[0] == p.side[1] {
             return None;
         }
@@ -1340,7 +1345,7 @@ impl Network {
         if self.edge_recs[ef as usize].recs().len() == self.edge_recs[et as usize].recs().len() {
             self.joint_slot(ef, wf, et, wt, slot)
         } else {
-            let p = self.node_ports.get(n as usize)?;
+            let p = &self.ports_at(n);
             let ends = self.node_ends(n);
             let mine = ends.iter().position(|x| x.edge == ef && x.w == wf && x.slot == slot)?;
             let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
@@ -1366,10 +1371,10 @@ impl Network {
     /// Every pair of track ends `(a, b)` across node `n` that its `connector` joins (`(piece, end, slot)` each,
     /// `end`: 0 a, 1 b), each pair once in `node_ends(n)` order.
     pub fn joined_at(&self, n: u32) -> Vec<((u32, usize, usize), (u32, usize, usize))> {
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+        if !self.node_ok(n) || self.port_count(n) < 2 {
             return vec![];
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let ends = self.node_ends(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
         let connect = self.connector(n, p, &at, true);
@@ -1420,7 +1425,7 @@ impl Network {
             return T::default();
         }
         let n = self.end_node(e, end as u32);
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+        if !self.node_ok(n) || self.port_count(n) < 2 {
             return T::default();
         }
         let ends = self.node_ends(n);
@@ -1428,7 +1433,7 @@ impl Network {
             return T::default();
         };
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, &self.node_ports[n as usize], &at, true);
+        let connect = self.connector(n, &self.ports_at(n), &at, true);
         read(&ends, mine, &|a, b| {
             !(skip_xo && ends[b].edge != e && self.is_crossover_single(ends[b].edge)) && connect(a, b)
         })
@@ -1479,10 +1484,10 @@ impl Network {
             return None;
         }
         let n = self.end_node(e, end as u32);
-        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+        if !self.node_ok(n) || self.port_count(n) < 2 {
             return None;
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let ends = self.node_ends(n);
         let mine = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot)?;
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();

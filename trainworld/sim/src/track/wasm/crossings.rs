@@ -222,7 +222,7 @@ impl TrackApi {
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
             let clear_end = |w: usize| -> bool {
                 let node = if w == 0 { d.a } else { d.b };
-                let p = &net.node_ports[node as usize];
+                let p = &net.ports_at(node);
                 let Some(mine) = p.find(e, w as u32) else { return false };
                 (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] >= 2)
             };
@@ -282,7 +282,7 @@ impl TrackApi {
             if pk.piece == p || !net.edge_ok(pk.piece) {
                 return None;
             }
-            let pt = &net.node_ports[node as usize];
+            let pt = &net.ports_at(node);
             let p_port = pt.find(p, w as u32)?;
             let p_side = pt.side[p_port];
             let o_recs = net.edge_recs[pk.piece as usize].recs();
@@ -595,7 +595,7 @@ impl TrackApi {
         for back in [false, true] {
             loop {
                 let (node, from) = if back { (nodes[0], run[0].0) } else { (*nodes.last().unwrap(), run.last().unwrap().0) };
-                let p = &net.node_ports[node as usize];
+                let p = &net.ports_at(node);
                 if p.n != 2 || p.side[0] == p.side[1] {
                     break;
                 }
@@ -645,7 +645,7 @@ impl TrackApi {
                 continue;
             }
             let end = i == 0 || i == last;
-            let ports = net.node_ports[ni].n;
+            let ports = net.port_count(ni as u32);
             if end && ports >= 3 {
                 beside.push(None);
                 continue;

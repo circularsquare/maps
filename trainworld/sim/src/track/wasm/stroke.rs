@@ -421,7 +421,7 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
 /// loose end at the same level, within `LEVEL_WITH_M`, of a piece in another slot of the bundle of the piece ending at
 /// `node`. With the side it lies on, 1 left of the way on out of `node` and -1 right.
 pub(super) fn bundle_end_beside(net: &Network, node: u32) -> Option<(u32, f64)> {
-    if !net.node_ok(node) || net.node_ports[node as usize].n != 1 {
+    if !net.node_ok(node) || net.port_count(node) != 1 {
         return None;
     }
     let i = node as usize;
@@ -433,7 +433,7 @@ pub(super) fn bundle_end_beside(net: &Network, node: u32) -> Option<(u32, f64)> 
     for f in net.across(p.ends()[0] >> 1) {
         for m in [net.edge_a[f as usize], net.edge_b[f as usize]] {
             let j = m as usize;
-            if m == node || net.node_ports[j].n != 1 || net.node_level[j] != net.node_level[i] {
+            if m == node || net.port_count(j as u32) != 1 || net.node_level[j] != net.node_level[i] {
                 continue;
             }
             let (dx, dy) = (crate::track::frame::wrap_dx(net.node_x[j] - net.node_x[i]), net.node_y[j] - net.node_y[i]);
@@ -476,7 +476,7 @@ pub(super) fn put_in_bundle(ops: &mut [Op], edges: &[u32], b: Bundle) {
 /// T-3949: the bundle a piece ending at loose end `node` is in, if any.
 pub(super) fn end_bundle(net: &Network, node: u32) -> Bundle {
     let p = &net.node_ports[node as usize];
-    if p.n == 1 { net.edge_bundle[(p.ends()[0] >> 1) as usize] } else { Bundle::NONE }
+    if net.port_count(node) == 1 { net.edge_bundle[(p.ends()[0] >> 1) as usize] } else { Bundle::NONE }
 }
 
 /// A track end within 2 m of (x, y), where the express pair's end beside `node` would go (T-708):
@@ -488,7 +488,7 @@ pub(super) fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32
     let reach = 2.0 * net.k_at(y);
     (0..net.node_count() as u32).find(|&m| {
         let i = m as usize;
-        m != node && net.node_ok(m) && net.node_ports[i].n == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
+        m != node && net.node_ok(m) && net.port_count(i as u32) == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
     })
 }
 
@@ -552,7 +552,7 @@ pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd:
         }
         let n = net.end_node(e, which);
         let p = &net.node_ports[n as usize];
-        if net.platform_len(n) > 0 || (pick.is_none() && p.n != 2) {
+        if net.platform_len(n) > 0 || (pick.is_none() && net.port_count(n) != 2) {
             return Err(n);
         }
         let next = if let Some(pk) = pick {

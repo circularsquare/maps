@@ -360,8 +360,7 @@ impl Uf {
 /// `build_nodes` holds them to, over every move in its table (run by a line or not, T-3137). The
 /// map's flat-junction badge; a flying junction has none.
 pub fn junction_crosses(net: &Network, n: u32) -> bool {
-    let p = &net.node_ports[n as usize];
-    if p.n < 3 || net.node_flying[n as usize] {
+    if net.port_count(n) < 3 || net.node_flying[n as usize] {
         return false;
     }
     let moves = net.node_move_places(n);
@@ -489,7 +488,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 let node = run.nodes[i + 1] as usize;
                 let (p, q) = (run.segs[i], run.segs[(i + 1) % ns]);
                 // (a cut inside a piece is a node of two ends: the track runs straight on)
-                let parts = !net.d_inner_to(p) && net.node_ports[node].n != 2 && live_ports(net, lines, node as u32) != 2;
+                let parts = !net.d_inner_to(p) && net.port_count(node as u32) != 2 && live_ports(net, lines, node as u32) != 2;
                 if net.d_turns_back(p, q) || turn_holds(net, p) || turn_holds(net, q) {
                     continue;
                 }
@@ -684,7 +683,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                         plat.push((n, sp.key, l as u32, r as u8, stop, at, occ));
                     }
                 }
-                if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
+                if net.port_count(n) >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, run.segs[k - 1], run.segs[k]);
                     moves.push((n, pa, pb, l as u32, r as u8, hold_at(k)));
                 }
@@ -697,7 +696,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {
                     plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32)));
                 }
-                if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
+                if net.port_count(n) >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, p, q);
                     moves.push((n, pa, pb, l as u32, r as u8, at));
                 }
@@ -1111,7 +1110,7 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry;
                 let n = run.nodes[k];
                 let (p, q) = (run.segs[k - 1], run.segs[k]);
                 // (a run left on track an edit took away until its services are built again holds no move: `d_live`)
-                if net.d_inner_to(p) || net.node_ports[n as usize].n < 3 || net.node_flying[n as usize] || !net.d_live(p.edge()) || !net.d_live(q.edge()) || net.d_turns_back(p, q) {
+                if net.d_inner_to(p) || net.port_count(n) < 3 || net.node_flying[n as usize] || !net.d_live(p.edge()) || !net.d_live(q.edge()) || net.d_turns_back(p, q) {
                     continue;
                 }
                 let (pa, pb) = net.d_move_at(n, p, q);

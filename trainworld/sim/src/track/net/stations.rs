@@ -59,7 +59,7 @@ impl Network {
         self.platform_walk_from(piece, mid, keys, reach)?.into_iter().enumerate().filter_map(|(side, walk)| {
             let stop = walk.stop?;
             let n = self.end_node(stop.piece, stop.end);
-            (matches!(stop.meets, Meets::End) && self.node_ports[n as usize].n == 1 && self.platform_len(n) == 0)
+            (matches!(stop.meets, Meets::End) && self.port_count(n) == 1 && self.platform_len(n) == 0)
                 .then_some((side == 1, n, stop.covered))
         }).min_by(|a, b| a.2.total_cmp(&b.2))
     }
@@ -294,7 +294,7 @@ impl Network {
         if let Some((e, _)) = self.home_of(n) {
             return self.edge_tracks.get(e as usize).copied().unwrap_or(1);
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         p.ends().iter().map(|&c| self.edge_tracks[(c >> 1) as usize]).max().unwrap_or(2)
     }
     /// Tracks a station's platforms are on, for its price: 1 for a one-track station (T-3332); where its platforms
@@ -404,7 +404,7 @@ impl Network {
         if !self.node_ok(n) || !self.is_station(n) || self.trackless(n) || self.home_of(n).is_some() {
             return None;
         }
-        let ports = self.node_ports.get(n as usize)?;
+        let ports = self.ports_at(n);
         if ports.n == 0 || ports.n > 2 {
             return None;
         }
@@ -480,7 +480,7 @@ impl Network {
     /// T-4035: station `n` is an anchor (a station off the track: no ports, its platforms on a piece's tracks): that
     /// piece and the platforms' middle there, m.
     pub fn anchor_of(&self, n: u32) -> Option<(u32, f64)> {
-        if self.node_ports.get(n as usize).map_or(true, |p| p.n != 0) {
+        if self.node_ports.get(n as usize).is_none() || self.port_count(n) != 0 {
             return None;
         }
         let (piece, along) = self.home_of(n)?;
@@ -613,7 +613,7 @@ impl Network {
             .filter_map(|p| {
                 let p = p.as_ref()?;
                 match p.at() {
-                    Some(PlatformAt::On { piece, along: Where::Mid(mid), .. }) if piece == e && self.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0) => Some((p.node, mid)),
+                    Some(PlatformAt::On { piece, along: Where::Mid(mid), .. }) if piece == e && self.node_ports.get(p.node as usize).is_some() && self.port_count(p.node) == 0 => Some((p.node, mid)),
                     _ => None,
                 }
             })
@@ -641,7 +641,7 @@ impl Network {
     /// where `e` has no end at `n` or `s` is off it.
     pub(crate) fn axis_swap(&self, n: u32, e: u32, s: u8) -> Option<u8> {
         let p = self.node_ports.get(n as usize)?;
-        let k = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e)?;
+        let k = (0..self.port_count(n) as usize).find(|&k| p.end[k] >> 1 == e)?;
         let count = self.edge_recs.get(e as usize)?.n();
         // a piece leaving along the axis from its end a, or arriving along it at its end b, has its slots as they are
         let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
@@ -696,7 +696,7 @@ impl Network {
             }
             return out;
         }
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         for k in (0..p.n as usize).filter(|&k| p.side[k] == side) {
             let c = p.end[k];
             let (e, w) = (c >> 1, c & 1);
@@ -724,7 +724,7 @@ impl Network {
         let (h, one_port) = if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
             (geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2, false)
         } else {
-            (self.node_heading[n as usize], self.node_ports[n as usize].n == 1)
+            (self.node_heading[n as usize], self.port_count(n) == 1)
         };
         for side in 0..2u8 {
             let w = if one_port { 3 } else { one_for_travel(h + side as f64 * std::f64::consts::PI) };
@@ -740,7 +740,7 @@ impl Network {
     /// serves by the axis today (`stop_point`), None for a platform it does not have.
     pub(crate) fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
         let net = self;
-        let p = &net.node_ports[m as usize];
+        let p = &net.ports_at(m);
         let mut out = [None; 2];
         for k in 0..p.n as usize {
             let c = p.end[k];
@@ -814,7 +814,7 @@ impl Network {
     /// T-3332: a one-track station on double track: the side (`port_side`) the trains it serves
     /// arrive from (a train arriving from side 0 runs along the heading). None for any other node.
     pub fn one_side(&self, n: u32) -> Option<u8> {
-        if !self.one_track(n) || self.node_tracks(n) < 2 || (self.node_ports[n as usize].n != 2 && self.anchor_of(n).is_none()) {
+        if !self.one_track(n) || self.node_tracks(n) < 2 || (self.port_count(n) != 2 && self.anchor_of(n).is_none()) {
             return None;
         }
         Some(if (self.station_one_built(n) == 1) == self.axis_along_heading(n) { 0 } else { 1 })
@@ -1043,7 +1043,7 @@ impl Network {
         let i = n as usize;
         let plat = self.platform_len(i as u32) as f64;
         // an anchor's platforms lie either side of its middle, as a through station's
-        if self.node_ports[i].n <= 1 && self.anchor_of(n).is_none() {
+        if self.port_count(n) <= 1 && self.anchor_of(n).is_none() {
             plat
         } else {
             plat / 2.0
@@ -1055,7 +1055,7 @@ impl Network {
         if let Some(b) = self.station_berth(i as u32) {
             // a port's landing is on the shore, which the coarse masks may call water
             // T-3419: a waiting room is the one upgrade a port takes
-            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::WAITING_ROOM != 0 || !self.node_level[i].is_ground() {
+            if self.port_count(n) > 0 || self.station_upgrades(i as u32) & !super::upgrades::WAITING_ROOM != 0 || !self.node_level[i].is_ground() {
                 out.push(Issue::NotAtPort { node: n });
             }
             if !super::ferry::berth_ok(self, [self.node_x[i], self.node_y[i]], b) {
@@ -1066,7 +1066,7 @@ impl Network {
         if let Some(h) = self.station_road(i as u32) {
             // T-3378: beside a road (the app's test; a road on a bridge stands over water); park and ride from an older
             // save still loads
-            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::PARK_RIDE != 0 || !self.node_level[i].is_ground() || !h.is_finite() {
+            if self.port_count(n) > 0 || self.station_upgrades(i as u32) & !super::upgrades::PARK_RIDE != 0 || !self.node_level[i].is_ground() || !h.is_finite() {
                 out.push(Issue::NotAtBrtStation { node: n });
             }
             return;
@@ -1076,7 +1076,7 @@ impl Network {
         if !(pmin..=pmax).contains(&plat) || plat % PLATFORM_STEP != 0 {
             out.push(Issue::PlatformLength { node: n });
         }
-        let p = self.node_ports[i];
+        let p = self.ports_at(n);
         if p.n == 0 && self.by_track(n) {
             self.check_anchor(n, idx, out);
             self.check_ground_water(n, out);
@@ -1103,7 +1103,7 @@ impl Network {
             if reach > spare(c) {
                 // a station has no walk to record what stops it: named here from the far node as the walk would
                 let other = self.end_node(e, 1 - which);
-                let ports = self.node_ports[other as usize].n;
+                let ports = self.port_count(other);
                 let meets = if self.platform_len(other) > 0 {
                     Meets::Station
                 } else if ports < 2 {
@@ -1604,7 +1604,7 @@ impl Network {
     /// At a two-piece joint the visible change in track count takes precedence over a failed connection.
     fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
         self.continues_across(cur_e, which, cur_keys).map_err(|m| {
-            let p = &self.node_ports[self.end_node(cur_e, which) as usize];
+            let p = &self.ports_at(self.end_node(cur_e, which));
             let count = |c: &u32| self.edge_tracks[(c >> 1) as usize] != self.edge_tracks[cur_e as usize];
             if m != Meets::Station && p.n == 2 && p.ends().iter().any(count) { Meets::Count } else { m }
         })
@@ -1615,7 +1615,7 @@ impl Network {
         if self.platform_len(other) > 0 {
             return Err(Meets::Station);
         }
-        let ports = self.node_ports[other as usize].n;
+        let ports = self.port_count(other);
         if ports < 2 {
             return Err(Meets::End);
         }
@@ -1642,14 +1642,14 @@ impl Network {
         }
         let (next_e, next_w) = target.ok_or(Meets::End)?;
         if ports > 2 && !self.node_flying[other as usize] {
-            let p = &self.node_ports[other as usize];
+            let p = &self.ports_at(other);
             let my_port = p.find(cur_e, which).ok_or(Meets::Junction)?;
             let nt = self.node_compiled(other);
             let mut mine: Vec<(f64, f64)> = Vec::with_capacity(cur_keys.len());
             let mut others: Vec<(f64, f64)> = Vec::new();
-            for &(a, b) in &nt.moves {
-                let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
-                let (Some(i), Some(j)) = (x.port.real(p), y.port.real(p)) else { continue };
+            for (a, b) in self.junction_moves(other) {
+                let (x, y) = (&nt.ends[a], &nt.ends[b]);
+                let (i, j) = (self.end_at(other, x).port as usize, self.end_at(other, y).port as usize);
                 let mv = if p.side[i] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
                 let is_mine = (i == my_port && cur_keys.contains(&self.track(x.track).key)) || (j == my_port && cur_keys.contains(&self.track(y.track).key));
                 if is_mine {

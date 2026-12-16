@@ -86,46 +86,45 @@ enum LinkJoin<'a> {
     Back { back: u32 },
 }
 
-/// Track walked from a node: per edge (edge, the node it is entered from, distance at its start),
+/// Track walked from a node: per edge (edge, forward, distance at its start, starting chainage),
 /// to the first node that is not a plain joint, or `max`.
 struct Walk {
-    segs: Vec<(u32, u32, f64)>,
+    segs: Vec<(u32, bool, f64, f64)>,
     len: f64,
     /// the node it stopped at, when that is not a plain joint, and its distance
     stop: Option<(u32, f64)>,
 }
 
-fn walk(net: &Network, from: u32, first: u32, max: f64, ok: impl Fn(u32) -> bool) -> Walk {
+fn walk(net: &Network, from: u32, first: u32, side: u8, max: f64, ok: impl Fn(u32) -> bool) -> Walk {
+    let p = net.ports_at(from);
+    let mut fwd = p.ends().iter().enumerate().any(|(j, &c)| c == first << 1 && p.side[j] == side);
     let (mut segs, mut len, mut n, mut e) = (vec![], 0.0, from, first);
     loop {
         if !ok(e) {
             return Walk { segs, len, stop: Some((n, len)) };
         }
-        segs.push((e, n, len));
-        len += net.edge_len[e as usize];
-        let m = if net.edge_a[e as usize] == n { net.edge_b[e as usize] } else { net.edge_a[e as usize] };
+        let s = net.port_s(n, e << 1 | u32::from(!fwd));
+        segs.push((e, fwd, len, s));
+        len += if fwd { net.edge_len[e as usize] - s } else { s };
+        let m = net.end_node(e, u32::from(fwd));
         let p = &net.node_ports[m as usize];
-        if p.n != 2 || net.platform_len(m) > 0 {
+        if net.port_count(m) != 2 || net.platform_len(m) > 0 {
             return Walk { segs, len, stop: Some((m, len)) };
         }
         if len >= max {
             return Walk { segs, len, stop: None };
         }
         let Some(&next) = p.ends().iter().find(|&&c| c >> 1 != e) else { return Walk { segs, len, stop: Some((m, len)) } };
-        (n, e) = (m, next >> 1);
+        (n, e, fwd) = (m, next >> 1, next & 1 == 0);
     }
 }
 
 /// The segment of `w` at distance `s`: (edge, offset along the edge from its a, walked a to b).
 fn seg_at(net: &Network, w: &Walk, s: f64) -> Option<(u32, f64, bool)> {
-    let &(e, from, s0) = w.segs.iter().rev().find(|x| x.2 <= s)?;
+    let &(e, fwd, s0, start) = w.segs.iter().rev().find(|x| x.2 <= s)?;
     let len = net.edge_len[e as usize];
-    let t = s - s0;
-    if t > len {
-        return None;
-    }
-    let fwd = net.edge_a[e as usize] == from;
-    Some((e, if fwd { t } else { len - t }, fwd))
+    let t = if fwd { start + (s - s0) } else { start - (s - s0) };
+    (0.0..=len).contains(&t).then_some((e, t, fwd))
 }
 
 /// Position and heading (along the walk) at distance `s` of `w`.
@@ -265,8 +264,7 @@ fn build_flyover(
         far_d.tracks.recs_mut()[1].end[far_w] = far_id1;
         ops.push(Op::Edge { id: far_edge, data: Some(far_d.clone()) });
     }
-    for &(e, from, _) in route.segs.iter().filter(|x| x.2 < d3) {
-        let fwd = net.edge_a[e as usize] == from;
+    for &(e, fwd, _, _) in route.segs.iter().filter(|x| x.2 < d3) {
         let (id, mut d) = if e == e3 {
             if fwd3 { (e3, first3.clone()) } else { (e3b, second3.clone()) }
         } else {
@@ -403,7 +401,7 @@ impl TrackApi {
         let net = &self.w.net;
         let j = sp.node;
         let i = j as usize;
-        let p = net.node_ports[i];
+        let p = net.ports_at(j);
         if p.n < 3 || net.platform_len(j) > 0 || net.node_flying[i] {
             return None;
         }
@@ -423,7 +421,7 @@ impl TrackApi {
     fn plan_flyover(&mut self, j: u32, route_edges: &[u32], ids: &mut u32) -> Option<Option<FlyoverPlan>> {
         let net = &self.w.net;
         let i = j as usize;
-        let p = net.node_ports[i];
+        let p = net.ports_at(j);
         if p.n != 3 || net.platform_len(i as u32) > 0 || net.node_flying[i] {
             return None;
         }
@@ -460,9 +458,9 @@ impl TrackApi {
             let k = net.k_at(jy);
             let h = net.node_heading[i] + if rside == 1 { 0.0 } else { PI };
             let u = (h.cos(), h.sin());
-            let route = walk(net, j, re, REACH, |e| route_edges.contains(&e));
+            let route = walk(net, j, re, rside, REACH, |e| route_edges.contains(&e));
             // the main ahead, as far as the next station, junction or end
-            let main = walk(net, j, fwd, REACH, |_| true);
+            let main = walk(net, j, fwd, rside, REACH, |_| true);
             // which side the branch leaves on; `nrm` points that way
             let probe = at(net, &route, route.len.min(150.0) - 1.0)?;
             let mut cross = u.0 * (probe.1 - jy) - u.1 * (probe.0 - jx);
@@ -484,18 +482,16 @@ impl TrackApi {
                 None => None,
                 Some(LinkJoin::Split { targets, base }) => Some((if left { targets[0] } else { targets[1] }, if left { targets[1] } else { targets[0] }, base.to_vec())),
                 Some(LinkJoin::Back { back }) => {
-                    let p = &net.node_ports[i];
                     let nt = net.node_compiled(j);
                     let left_sign = if rside == 1 { 1.0 } else { -1.0 };
                     let plain_side = if left { left_sign } else { -left_sign };
                     let pick = |out: bool, side_sign: f64| -> Option<u32> {
                         nt.ends
                             .iter()
-                            .filter(|x| x.port.real(p).is_some_and(|k| p.end[k] >> 1 == back) && if out { x.arrive } else { x.leave })
+                            .filter(|x| net.track(x.track).piece == back && net.compiled_port_side(j, x.port) != rside && if out { x.arrive } else { x.leave })
                             .max_by(|a, b| (a.pos as f64 * side_sign).total_cmp(&(b.pos as f64 * side_sign)))
                             .and_then(|x| {
-                                let w = (p.end[x.port.real(p)?] & 1) as usize;
-                                let id = net.track(x.track).end[w];
+                                let id = net.end_at(j, x).id;
                                 (id != 0).then_some(id)
                             })
                     };
@@ -586,10 +582,10 @@ impl TrackApi {
                 let fit = set_radii(&mut v, scaled, cap, floor).ok_or(grow)?;
                 let mut hits = vec![];
                 let mut s_x = f64::MAX;
-                for &(e, _, _) in &main.segs {
+                for &(e, fwd, _, start) in &main.segs {
                     hits.clear();
                     crate::track::cross::intersect_alignments(&fit.pieces, net.edge_pieces(e), false, &mut hits);
-                    s_x = hits.iter().map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
+                    s_x = hits.iter().filter(|h| if fwd { h.1 >= start } else { h.1 <= start }).map(|h| h.0).filter(|&s| s > SHARED_NODE_CLEAR + 5.0).fold(s_x, f64::min);
                 }
                 if s_x == f64::MAX {
                     return Err(None);

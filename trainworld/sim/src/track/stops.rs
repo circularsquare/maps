@@ -67,7 +67,7 @@ impl Network {
             return Some(StopPoint { platform, key });
         }
         let [along, against] = self.axis_platform_ids(n);
-        let beside = self.node_tracks(n) >= 2 && self.node_ports[n as usize].n == 2;
+        let beside = self.node_tracks(n) >= 2 && self.port_count(n) == 2;
         let platform = if !beside {
             along.or(against)?
         } else if (side_in == 0) == self.axis_along_heading(n) {

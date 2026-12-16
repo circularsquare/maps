@@ -615,7 +615,7 @@ impl TrackApi {
         let net = &self.w.net;
         let i = node as usize;
         let p = &net.node_ports[i];
-        if p.n != 2 || net.platform_len(i as u32) > 0 || (!built_ok && net.built_ports(node) > 0) {
+        if net.port_count(node) != 2 || net.platform_len(i as u32) > 0 || (!built_ok && net.built_ports(node) > 0) {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
@@ -994,7 +994,7 @@ impl TrackApi {
             let ports = net.node_ports[i];
             let h = net.node_heading[i];
             // A node where two or more edge ends meet keeps its heading; a track end's follows.
-            let keep = ports.n >= 2;
+            let keep = net.port_count(node) >= 2;
             for (k, &c) in ports.ends().iter().enumerate() {
                 let (e, which) = (c >> 1, c & 1);
                 if done.contains(&e) {
@@ -1017,7 +1017,7 @@ impl TrackApi {
                 let far = net.end_node(e, 1 - which);
                 let fi = far as usize;
                 let (fx, fy) = (net.node_x[fi], net.node_y[fi]);
-                let far_keep = net.node_ports[fi].n >= 2;
+                let far_keep = net.port_count(far) >= 2;
                 let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
                 // PIs from the moved node outwards
                 let mut v = std::mem::take(&mut d.pis);

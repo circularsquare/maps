@@ -99,12 +99,14 @@ fn sample_mid(a: &Rail, b: &Rail, mut ss: Vec<f64>, backward: bool, out: &mut Ve
 fn lead_into(net: &Network, l: &Lead, out: &mut Vec<f64>) -> usize {
     let e = l.piece;
     let len = net.edge_len[e as usize];
-    let reach = TAPER_M.min(0.5 * len);
-    let mut ds: Vec<f64> = render_chainages(net.edge_pieces(e), net.edge_vert(e)).into_iter().map(|s| if l.end == 0 { s } else { len - s }).collect();
+    let start = net.port_s(l.node, e << 1 | l.end as u32);
+    let sign = if l.end == 0 { 1.0 } else { -1.0 };
+    let reach = TAPER_M.min(0.5 * if l.end == 0 { len - start } else { start });
+    let mut ds: Vec<f64> = render_chainages(net.edge_pieces(e), net.edge_vert(e)).into_iter().map(|s| sign * (s - start)).collect();
     ds.extend((0..=(reach / OFFSET_STEP_M).floor() as usize).map(|j| j as f64 * OFFSET_STEP_M));
     let ds = spaced(0.0, reach, ds);
     for &d in &ds {
-        let s = if l.end == 0 { d } else { len - d };
+        let s = start + sign * d;
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
         let f = if reach > 0.0 { d / reach } else { 1.0 };
         let o = (l.from as f64 + (l.to - l.from) as f64 * f) * net.k_at(y);

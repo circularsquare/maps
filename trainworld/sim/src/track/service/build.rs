@@ -259,7 +259,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         // At a dead end the platform lies along the track: stop at its middle.
         // Unused blueprints do not move the stops of a constructed service. Planned
         // services still preview the complete planned station geometry.
-        let ports = if running { net.built_ports(st) } else { net.node_ports[st as usize].n as usize };
+        let ports = if running { net.built_ports(st) } else { net.port_count(st) as usize };
         let turn = run.turn[j];
         run.jump.push(0.0);
         if turn {

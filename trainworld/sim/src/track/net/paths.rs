@@ -139,9 +139,8 @@ impl Network {
             let ends = self.node_ports[n as usize].ends().iter().map(|c| c >> 1);
             for e in ends.chain(self.anchor_of(n).map(|x| x.0)).chain(self.dedges.bp_hosts.get(&n).copied()) {
                 if self.edge_ok(e) && pieces.insert(e) {
-                    todo.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
+                    todo.extend(self.piece_nodes(e));
                     todo.extend(self.stops_cut_on(e));
-                    todo.extend(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node));
                 }
             }
         }
@@ -444,14 +443,15 @@ impl Network {
             if to.contains(&n) {
                 return true;
             }
-            for &c in self.node_ports[n as usize].ends() {
+            for &c in self.ports_at(n).ends() {
                 if self.edge_barred(c >> 1, tram) {
                     continue;
                 }
-                let m = self.end_node(c >> 1, 1 - (c & 1));
-                if !seen[m as usize] {
-                    seen[m as usize] = true;
-                    queue.push(m);
+                for m in self.piece_nodes(c >> 1) {
+                    if !seen[m as usize] {
+                        seen[m as usize] = true;
+                        queue.push(m);
+                    }
                 }
             }
         }

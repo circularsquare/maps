@@ -74,7 +74,7 @@ impl Network {
         }
         if unfaced_strip {
             for m in [self.edge_a[e as usize], self.edge_b[e as usize]] {
-                if self.platform_len(m) == 0 || self.node_ports[m as usize].n == 0 {
+                if self.platform_len(m) == 0 || self.port_count(m) == 0 {
                     continue;
                 }
                 if !self.node_ports[m as usize].ends().iter().any(|&c| c >> 1 == e) {

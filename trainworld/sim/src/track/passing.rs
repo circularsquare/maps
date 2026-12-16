@@ -124,7 +124,7 @@ impl TrackWorld {
             let (e, dir, bit) = match net.anchor_of(n) {
                 Some((e, _)) => (e, side as u32, if side == 0 { WAY_AB } else { WAY_BA }),
                 None => {
-                    let p = &net.node_ports[n as usize];
+                    let p = &net.ports_at(n);
                     let k = (0..p.n as usize).find(|&k| p.side[k] == side)?;
                     let c = p.end[k];
                     let dir = if c & 1 == 0 { 1 } else { 0 };
@@ -346,7 +346,7 @@ impl TrackWorld {
 fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
     let pieces: Vec<u32> = match net.anchor_of(n) {
         Some((e, _)) => vec![e],
-        None => net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect(),
+        None => net.ports_at(n).ends().iter().map(|&c| c >> 1).collect(),
     };
     let mut lines: Vec<u32> = pieces.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| net.lines_on_edge(e).iter().copied()).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)).collect();
     lines.sort_unstable();

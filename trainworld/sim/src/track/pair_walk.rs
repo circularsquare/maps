@@ -57,7 +57,7 @@ pub(super) mod placement {
     fn pair_past_junction(net: &Network, e: u32, w: u32, slots: [usize; 2], line: Option<&[PathEntry]>) -> Option<(u32, u32, [usize; 2])> {
         pair_past_merge(net, e, w, slots).or_else(|| {
             let n = net.end_node(e, w);
-            let junction = net.node_ports[n as usize].n >= 3;
+            let junction = net.port_count(n) >= 3;
             let fan = net.plain_joint_other(n, e).is_some_and(|(o, _)| net.edge_tracks[o as usize] > net.edge_tracks[e as usize]);
             if !junction && !fan {
                 return None;

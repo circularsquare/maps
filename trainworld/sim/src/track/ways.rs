@@ -55,7 +55,7 @@ impl Network {
     pub fn join_away(&self, c: u32) -> Option<bool> {
         use super::compile::{WAY_AB, WAY_BA};
         let side = self.end_join(c).side()?;
-        let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
         let i = p.find(c >> 1, c & 1)?;
         if p.n < 2 {
             return None;
@@ -91,7 +91,7 @@ impl Network {
     /// keeping `c`'s current side join when both sides carry `away`, and falling back to `join_for(away, right_hand)`.
     pub fn join_for_end(&self, c: u32, away: bool) -> Join {
         use super::compile::{WAY_AB, WAY_BA};
-        let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
         let Some(i) = p.find(c >> 1, c & 1) else { return join_for(away, self.right_hand) };
         let carries = |side: Side| -> bool {
             for k in 0..p.n as usize {
@@ -149,7 +149,7 @@ impl Network {
         }
         for i in 0..self.node_count() as u32 {
             let p = &self.node_ports[i as usize];
-            if !self.node_ok(i) || p.n != 2 {
+            if !self.node_ok(i) || self.port_count(i) != 2 {
                 continue;
             }
             let (a, b) = (p.end[0] >> 1, p.end[1] >> 1);
@@ -171,7 +171,7 @@ impl Network {
     /// Whether a join at edge end `c` would count: a node with track of two or more tracks on the end's other side, a
     /// junction or (T-3190) the loose end of that track itself.
     pub fn join_applies(&self, c: u32) -> bool {
-        let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
         let Some(i) = p.find(c >> 1, c & 1) else { return false };
         let multi = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] >= 2;
         p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && multi(k))
@@ -189,7 +189,7 @@ impl Network {
     /// What the node at run end `c` says about the run's way.
     fn end_vote(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Vote {
         let n = self.end_node(c >> 1, c & 1) as usize;
-        match self.node_ports[n].n {
+        match self.port_count(n as u32) {
             // a stop at a bare end turns trains round (T-3386: a station inside a run does not decide its way)
             1 => if self.platform_len(n as u32) > 0 { Vote::Both } else { Vote::None },
             // double track or a crossover on: the run meets track that runs both ways, unless it
@@ -280,7 +280,7 @@ impl Network {
                 let n = self.end_node(cur, fwd as u32) as usize;
                 let p = &self.node_ports[n];
                 let here = cur << 1 | fwd as u32;
-                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
+                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| self.port_count(n as u32) == 2) else { break };
                 let (oe, ow) = (o >> 1, (o & 1) as usize);
                 if !ok(oe) || !seen.insert(oe) {
                     break;
@@ -358,7 +358,7 @@ impl Network {
                 let n = self.end_node(cur, at_b as u32) as usize;
                 let p = &self.node_ports[n];
                 let here = cur << 1 | at_b as u32;
-                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
+                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| self.port_count(n as u32) == 2) else { break };
                 if !self.in_run(o >> 1) {
                     break;
                 }
@@ -452,7 +452,7 @@ impl Network {
         let mut way = 0i8;
         // T-3647: a run with a bare end and a station on it is a terminus branch, as one with its station at
         // that end is: trains go in, stop and come back (a tail past the platform, or a stub that runs on)
-        let bare = ends.iter().any(|&(c, _)| self.node_ports[self.end_node(c >> 1, c & 1) as usize].n == 1);
+        let bare = ends.iter().any(|&(c, _)| self.port_count(self.end_node(c >> 1, c & 1)) == 1);
         if bare && run.iter().any(|&(p, _)| self.station_on_piece(p)) {
             return 0;
         }
@@ -494,7 +494,7 @@ impl Network {
             return false;
         }
         let m = self.end_node(other >> 1, other & 1);
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         let Some(i) = p.find(c >> 1, c & 1) else { return false };
         (0..p.n as usize).any(|k| {
             if k == i || p.side[k] != p.side[i] {
@@ -511,7 +511,7 @@ impl Network {
     /// T-3672: a node where three or more single-track pieces (`in_run`) meet and nothing else: one
     /// leg of a split pair splitting again (a bypass beside a side platform).
     fn single_junction(&self, n: u32) -> bool {
-        let p = &self.node_ports[n as usize];
+        let p = &self.ports_at(n);
         self.node_ok(n) && p.n >= 3 && p.ends().iter().all(|&c| self.in_run(c >> 1))
     }
 
@@ -573,7 +573,7 @@ impl Network {
                     outer.push((c, start, r));
                     continue;
                 }
-                let p = &self.node_ports[n as usize];
+                let p = &self.ports_at(n);
                 if self.one_sided(n) {
                     return None;
                 }

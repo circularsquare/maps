@@ -143,7 +143,7 @@ pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
                 }
                 // A through station can have a loop laid only on its single-track approach.
                 // The double beyond the station counts for pricing, not for this turn.
-                let ports = &net.node_ports[n as usize];
+                let ports = &net.ports_at(n);
                 if ports.n != 2 || ports.side[0] == ports.side[1] || net.node_platforms(n).count() < 2
                     || !matches!(net.home_of(n), Some((h, super::net::Where::End(end))) if h == e && end as u32 == w) {
                     return false;
@@ -170,7 +170,7 @@ pub(crate) fn loop_run(net: &Network, e: u32, built: bool) -> Vec<u32> {
             if !loop_joint(net, j, built) {
                 break;
             }
-            let p = &net.node_ports[j as usize];
+            let p = &net.ports_at(j);
             let other_c = if (p.end[0] >> 1) == cur { p.end[1] } else { p.end[0] };
             let (next, nw) = (other_c >> 1, other_c & 1);
             // Every crossed node has degree 2, so any cycle revisits `e` first and has already walked the whole ring.
@@ -199,7 +199,7 @@ fn loop_joint(net: &Network, j: u32, built: bool) -> bool {
     if !net.node_ok(j) || (net.platform_len(j) > 0 && (!built || net.station_built(j))) {
         return false;
     }
-    let p = &net.node_ports[j as usize];
+    let p = &net.ports_at(j);
     if p.n != 2 {
         return false;
     }
@@ -219,7 +219,7 @@ fn anchors_reaching(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> bool
         .platforms
         .iter()
         .flatten()
-        .filter(|p| matches!(p.at(), Some(PlatformAt::On { piece, .. }) if near.contains(&piece)) && net.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0))
+        .filter(|p| matches!(p.at(), Some(PlatformAt::On { piece, .. }) if near.contains(&piece)) && net.node_ports.get(p.node as usize).is_some() && net.port_count(p.node) == 0)
         .map(|p| p.node)
         .filter(|&m| wants(m))
         .collect();
@@ -354,7 +354,7 @@ fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
 /// old track's explicit pairs to ends that already held ids (preserving any junction restriction) and falls back to
 /// `Auto`'s rule otherwise.
 pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Vec<Op> {
-    let mut nodes: Vec<u32> = nodes.iter().copied().filter(|&n| net.node_ok(n) && net.node_ports[n as usize].n >= 2).collect();
+    let mut nodes: Vec<u32> = nodes.iter().copied().filter(|&n| net.node_ok(n) && net.port_count(n) >= 2).collect();
     nodes.sort_unstable();
     nodes.dedup();
     let mut next = net.next_end;
@@ -366,7 +366,7 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
         if ends.iter().all(|x| x.at.id != 0) {
             continue;
         }
-        let p = &net.node_ports[n as usize];
+        let p = &net.ports_at(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
         let auto = net.connector(n, p, &at, false);
         let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();

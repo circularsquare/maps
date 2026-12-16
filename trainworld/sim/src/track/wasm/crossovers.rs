@@ -405,7 +405,7 @@ fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: b
 /// When `facing` is `None`, prefers trailing (`is_facing = false`) over facing at the same node.
 fn crossover_at_node_info(net: &Network, e: u32, w: u32, slots: [usize; 2], facing: Option<bool>) -> Option<(u32, u32, u32, [usize; 2], bool)> {
     let m = net.end_node(e, w);
-    if !net.node_ok(m) || net.node_ports[m as usize].n < 3 {
+    if !net.node_ok(m) || net.port_count(m) < 3 {
         return None;
     }
     let first = pair_on(net, e, w, slots)?;
@@ -1436,7 +1436,7 @@ impl TrackApi {
                         }
                         break;
                     }
-                    if net.node_ok(far_node) && net.node_ports[far_node as usize].n == 1 {
+                    if net.node_ok(far_node) && net.port_count(far_node) == 1 {
                         reached_end = true;
                         break;
                     }
@@ -1785,7 +1785,7 @@ impl TrackApi {
                 cur_slots = nslots;
             }
             // Step B: continuing half-platform stub at a through node station (non-anchor).
-            if net.anchor_of(station).is_none() && net.node_ports[station as usize].n >= 2 {
+            if net.anchor_of(station).is_none() && net.port_count(station) >= 2 {
                 let st_w = if net.edge_a[e_stub as usize] == station { 0 } else { 1 };
                 if let Some((e2, w2, s2)) = net.track_on_past_crossover(e_stub, st_w, slot_alt) {
                     if net.edge_ok(e2) {

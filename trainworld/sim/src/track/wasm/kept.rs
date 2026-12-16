@@ -796,7 +796,7 @@ impl Kept {
                 }
                 continue;
             };
-            if !n.node_ok(v) || n.node_ports[v as usize].n < 3 || n.node_flying[v as usize] {
+            if !n.node_ok(v) || n.port_count(v) < 3 || n.node_flying[v as usize] {
                 if was_busy {
                     self.flag_nodes.push(v);
                 }

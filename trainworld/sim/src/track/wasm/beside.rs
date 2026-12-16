@@ -269,7 +269,7 @@ impl TrackApi {
             while run.len() < BESIDE_WALK {
                 let (node, from) = if back { (nodes[0], run[0].0) } else { (*nodes.last().unwrap(), run.last().unwrap().0) };
                 let p = &net.node_ports[node as usize];
-                if p.n != 2 || p.side[0] == p.side[1] {
+                if net.port_count(node) != 2 || p.side[0] == p.side[1] {
                     break;
                 }
                 let Some(&c) = p.ends().iter().find(|&&c| c >> 1 != from) else { break };

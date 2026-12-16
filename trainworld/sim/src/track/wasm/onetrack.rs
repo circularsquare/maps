@@ -305,7 +305,7 @@ impl TrackApi {
         if let Some((e, _)) = net.anchor_of(node) {
             return matches!(net.edge_tracks[e as usize], 1 | 2);
         }
-        let p = &net.node_ports[node as usize];
+        let p = &net.ports_at(node);
         // the end of single track is a one-platform stop too (T-3411)
         if p.n == 1 {
             return net.edge_tracks[(p.end[0] >> 1) as usize] == 1;

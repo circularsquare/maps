@@ -295,21 +295,14 @@ impl TrackApi {
         let (nx, ny) = (n.node_x[node as usize], n.node_y[node as usize]);
         let mut ports: Vec<(u32, u32)> = vec![];
         let mut out = vec![0.0];
-        for e in 0..n.edge_count() as u32 {
-            if !n.edge_ok(e) {
-                continue;
-            }
-            for (end, at) in [(0u32, n.edge_a[e as usize]), (1u32, n.edge_b[e as usize])] {
-                if at != node {
-                    continue;
-                }
-                let len = n.edge_len[e as usize];
-                let s = if end == 0 { len.min(1000.0) } else { (len - 1000.0).max(0.0) };
-                let (x, y, _) = geom::pos_at(n.edge_pieces(e), s);
-                let d = (x - nx).hypot(y - ny).max(1e-9);
-                ports.push((e, end));
-                out.extend([e as f64, end as f64, (x - nx) / d, (y - ny) / d]);
-            }
+        for &c in n.ports_at(node).ends() {
+            let (e, end) = (c >> 1, c & 1);
+            let start = n.port_s(node, c);
+            let s = if end == 0 { (start + 1000.0).min(n.edge_len[e as usize]) } else { (start - 1000.0).max(0.0) };
+            let (x, y, _) = geom::pos_at(n.edge_pieces(e), s);
+            let d = (x - nx).hypot(y - ny).max(1e-9);
+            ports.push((e, end));
+            out.extend([e as f64, end as f64, (x - nx) / d, (y - ny) / d]);
         }
         out[0] = ports.len() as f64;
         // moves: (in port, out port) -> line directions through it
@@ -664,7 +657,7 @@ impl TrackApi {
         for k in 1..run.nodes.len().saturating_sub(1) {
             let n = run.nodes[k];
             let i = n as usize;
-            if net.node_ports[i].n < 3 || net.node_flying[i] || net.platform_len(i as u32) > 0 {
+            if net.port_count(n) < 3 || net.node_flying[i] || net.platform_len(i as u32) > 0 {
                 continue;
             }
             let s = run.node_s[k];

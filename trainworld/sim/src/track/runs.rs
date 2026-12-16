@@ -336,7 +336,7 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
                 if seen_dead.contains(&k) {
                     continue;
                 }
-                let is_dead = net.node_ok(es.node) && net.anchor_of(es.node).is_none() && net.node_ports[es.node as usize].n <= 1;
+                let is_dead = net.node_ok(es.node) && net.anchor_of(es.node).is_none() && net.port_count(es.node) <= 1;
                 if !is_dead {
                     continue;
                 }
