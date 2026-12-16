@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-15 21:18 (orchestrator, to t6673):** One check left, nothing else: on a settled NYC game with the Lines list open, remove a stop on line A, wait until 'calculating trips' has cleared for good and the crowding answer has arrived, then compare the row with a fresh open of the tab (HTML and trains colour). Use as few play.mjs calls as you can (one script). Then report with Fate: done. No code changes unless it differs.
 
+**Call made mid-build, 12-15 21:41 (orchestrator, answering t6673's question 1):** The call cap stays at 10, and cores are busy with two benches and a survey. Put both waits and the comparison into one play.mjs call (wait.final() before the stop click, the stop click, wait.final() again, then compare the row with a fresh open), and spend at most your two remaining calls on it. If it still doesn't finish, report what you saw with Fate: left: the final row check, and I'll resume you once the cores are free. Question: "The real NYC demand final is taking over 6 minutes on this host. 8/10 calls used including ledger and reload timeouts, latest demand round 2 of 3. Same script resumes in place. Is a core available now, and can you enable enough calls if needed to let the two 170-second waits for initial final and post-stop final complete? I plan to leave the game alone to settle until your reply."
+
 Read only, 12-15, against master e7c0c075f. App paths are under `trainworld/app/src/`. Split from notes/T-6563-plan.md
 (the map half); design notes/edit-independent-of-save-size-2026-12-14.md section 4 row 8 and section 5 ("open lists
 compare their rows, microseconds each"). Nothing was run.
