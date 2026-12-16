@@ -232,9 +232,9 @@ fn station_layout(news: Sides, net: &Network, n: u32, e: u32) -> Option<Added> {
     net.add_tracks_on([station_addition(news, net, e, &[])], Laying::Station(n), false, false).ok()?.pop()
 }
 
-pub(super) fn best_windows(n: u32, (base, want): (f64, f64), trial: impl Fn(f64, f64) -> Option<Windows>) -> Result<Windows, Issue> {
+pub(super) fn best_windows(n: u32, (base, want): (f64, f64), mut trial: impl FnMut(f64, f64) -> Option<Windows>) -> Result<Windows, Issue> {
     let here = Issue::PassingHere { node: n };
-    let try_run = |r| trial(r, if r == base { 0.0 } else { Network::platform_clear(0) });
+    let mut try_run = |r| trial(r, if r == base { 0.0 } else { Network::platform_clear(0) });
     if let Some(wins) = try_run(want) {
         return Ok(wins);
     }
@@ -322,64 +322,80 @@ impl Network {
     }
 
     pub(super) fn station_segment(&self, n: u32, news: Sides) -> Result<Windows, Issue> {
-        best_windows(n, self.station_reach(n, news)?, |reach, clear| {
-            let wins = self.station_stretch(n, news, reach)?;
-                let blocked = wins.iter().any(|&(e, ref spans)| spans.iter().any(|&(a, b)| {
-                    self.crowded(n, e, a, b, clear, clear) || [a, b].into_iter().any(|s| s > 0.0 && s < self.edge_len[e as usize] && self.split_plan(e, s).is_err())
-                }));
-                (!blocked).then_some(wins)
-        }).map(|wins| self.trim_fans(wins))
+        let (base, want) = self.station_reach(n, news)?;
+        let pitch = super::lateral::ramp_lens([super::params::TRACK_PITCH_M, 0.0], f64::INFINITY, |_| false)[0].ceil();
+        let sides = match self.anchor_of(n) {
+            Some((e, _)) => vec![e << 1, e << 1 | 1],
+            None => self.node_ports[n as usize].ends().iter().map(|c| c ^ 1).collect(),
+        };
+        let mut wins = std::collections::BTreeMap::new();
+        for end in sides {
+            let mut partial = None;
+            let mut trial = |reach, clear| self.station_stretch(n, news, end, reach, clear, &mut partial);
+            // A partial stretch must not preempt a shorter cut that still fits the turnback.
+            let side = if want < pitch {
+                trial(pitch, Self::platform_clear(0)).or_else(|| trial(base, 0.0))
+            } else {
+                best_windows(n, (base, want), trial).ok()
+            }.or(partial).ok_or(Issue::PassingHere { node: n })?;
+            for (e, spans) in side {
+                wins.entry(e).or_insert_with(Vec::new).extend(spans);
+            }
+        }
+        // Both directions can reach one ring piece, with too little room between cuts.
+        Ok(self.trim_fans(wins.into_iter().map(|(e, spans)| {
+            (e, super::loops::merge_windows(self.edge_len[e as usize], spans))
+        }).collect()))
     }
 
-    fn station_stretch(&self, n: u32, news: Sides, reach: f64) -> Option<Windows> {
-        let net = self;
-        let mut wins = std::collections::BTreeMap::new();
-        let mut sides = Vec::new();
-        if let Some((e, mid)) = net.anchor_of(n) {
-            let len = net.edge_len[e as usize];
-            let out = net.platform_len(n) as f64 / 2.0 + reach;
-            wins.insert(e, vec![snap_window(len, ((mid - out).max(0.0), (mid + out).min(len)))]);
-            sides.extend([(e, 0, out - mid), (e, 1, out - (len - mid))]);
-        } else {
-            for &c in net.node_ports[n as usize].ends() {
-                let e = c >> 1;
-                wins.insert(e, super::loops::station_windows(net, e, reach, &|m| m == n));
-                sides.push((e, 1 - (c & 1), net.platform_reach(n) + reach - net.edge_len[e as usize]));
+    fn station_stretch(&self, n: u32, news: Sides, mut end: u32, reach: f64, clear: f64, partial: &mut Option<Windows>) -> Option<Windows> {
+        let mut wins = Windows::new();
+        let mut last_plain = None;
+        let mut direct = self.platform_reach(n) + reach;
+        let mut left = direct;
+        loop {
+            let e = end >> 1;
+            let len = self.edge_len[e as usize];
+            let forward = end & 1 == 1;
+            let start = if forward { 0.0 } else { len };
+            let from = if wins.is_empty() { self.anchor_of(n).map_or(start, |(_, mid)| mid) } else { start };
+            let available = if forward { len - from } else { from };
+            let spans = if wins.is_empty() && self.anchor_of(n).is_none() {
+                super::loops::station_windows(self, e, reach, &|m| m == n)
+            } else {
+                let span = if forward { (from, (from + left).min(len)) } else { ((from - left).max(0.0), from) };
+                vec![snap_window(len, span)]
+            };
+            if spans.iter().any(|&(a, b)| {
+                let cut = if forward { b } else { a };
+                self.crowded(n, e, a, b, clear, clear) || (cut > 0.0 && cut < len && self.split_plan(e, cut).is_err())
+            }) {
+                break;
             }
-        }
-        for (mut e, mut end, mut left) in sides {
-            let mut direct = left;
-            while left > 0.0 {
-                let j = net.end_node(e, end);
-                let ports = &net.node_ports[j as usize];
-                if ports.n == 1 {
-                    break;
-                }
-                let Some(c) = net.segment_step(j, e).filter(|_| station_joint(news, net, j)) else {
-                    // Only an obstruction in the extra room beyond a joint needs a shorter trial.
-                    if direct <= 0.0 {
-                        return None;
-                    }
-                    break;
-                };
-                e = c >> 1;
-                end = 1 - (c & 1);
-                let len = net.edge_len[e as usize];
-                // A ramp is capped to its piece, so even the last piece needs the entire reach.
-                left = left.max(reach);
-                let span = snap_window(len, if end == 1 { (0.0, left.min(len)) } else { ((len - left).max(0.0), len) });
-                let spans = wins.entry(e).or_default();
-                spans.push(span);
-                if spans.len() > 1 {
-                    // On a ring each cut can fit alone even when the gap between them cannot be split.
-                    *spans = super::loops::merge_windows(len, std::mem::take(spans));
-                    break;
-                }
-                left -= len;
-                direct -= len;
+            wins.push((e, spans));
+            left -= available;
+            direct -= available;
+            if left <= 0.0 { return Some(wins); }
+            let j = self.end_node(e, end & 1);
+            // A loose end needs no room to merge back onto the line.
+            if self.node_ports[j as usize].n == 1 { return Some(wins); }
+            let Some(c) = self.segment_step(j, e).filter(|_| station_joint(news, self, j)) else {
+                if direct > 0.0 { return Some(wins); }
+                break;
+            };
+            if wins.iter().any(|&(piece, _)| piece == c >> 1) { return Some(wins); }
+            if reach - direct >= super::loops::RUN_OUT_M {
+                last_plain = Some(wins.len());
             }
+            end = c ^ 1;
+            // The ease cannot span a joint, even if only a few metres were left.
+            left = left.max(reach);
         }
-        Some(wins.into_iter().collect())
+        wins.truncate(last_plain?);
+        if partial.as_ref().is_none_or(|prev| prev.len() < wins.len()) {
+            *partial = Some(wins);
+        }
+        None
     }
 
     pub(super) fn station_add_quote(&self, n: u32, news: Sides) -> f64 {

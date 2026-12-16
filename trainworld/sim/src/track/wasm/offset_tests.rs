@@ -2356,8 +2356,17 @@ fn t5578_cut_and_laid_parts_meet_at_every_end() {
     };
     let station = |a: &TrackApi| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0);
     // passing tracks laid; a cut part laid again carrying records sliced off its piece
+    let scene = || {
+        let mut a = api();
+        a.set_track_spacing(12.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 300.0, 0.0);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(540.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        a
+    };
     let (mut laid, mut carried, mut refused) = (0, false, vec![]);
-    let (a0, _) = t5418_scene(0);
+    let a0 = scene();
     let j = node_near(&a0, 300.0, 0.0);
     let eased: Vec<u32> = all(&a0).into_iter().filter(|&e| a0.w.net.edge_ok(e) && !a0.w.net.edge_recs[e as usize].eases().is_empty()).collect();
     assert!(!eased.is_empty(), "a piece's end is eased");
@@ -2373,7 +2382,7 @@ fn t5578_cut_and_laid_parts_meet_at_every_end() {
                 (a.add_station(2, e, x, y, 60, "Stn".into()) == 0).then(|| station(a)).flatten()
             };
             let label = format!("piece {e}, station {s} m from the joint");
-            let (mut a, _) = t5418_scene(0);
+            let mut a = scene();
             meets(&a, &format!("{label}, before"));
             let Some(m) = place(&mut a) else {
                 refused.push(format!("{label}: {}", a.issues()));
@@ -2381,7 +2390,7 @@ fn t5578_cut_and_laid_parts_meet_at_every_end() {
             };
             meets(&a, &format!("{label}, station placed"));
             // the reproduction: the passing tracks' edit lays a cut part again with its sliced records
-            let (mut b, _) = t5418_scene(0);
+            let mut b = scene();
             let n = place(&mut b).unwrap();
             let (ops, _) = b.w.passing_ops(n, false).unwrap();
             let cut: Vec<u32> = ops.iter().flat_map(|o| if let Op::Split { edge, new_edge, .. } = o { vec![*edge, *new_edge] } else { vec![] }).collect();

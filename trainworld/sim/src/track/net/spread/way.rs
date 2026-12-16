@@ -25,7 +25,7 @@ pub(super) struct Way {
     // Beyond a held fork each arm has its own return, independent of its siblings.
     pub(super) profile: Option<(f64, f64, f64)>,
     // Index in main followed by branches, so a nested fork can cap its own incoming way.
-    parent: usize,
+    pub(super) parent: usize,
 }
 
 #[derive(Default)]
@@ -35,6 +35,29 @@ pub(super) struct WayOut {
 }
 
 impl WayOut {
+    pub(super) fn arm(&self, index: usize) -> &Way {
+        if index == 0 { &self.main } else { &self.branches[index - 1] }
+    }
+
+    pub(super) fn cut_at_merge(&mut self, index: usize, leg: usize) -> bool {
+        let arm = if index == 0 { &mut self.main } else { &mut self.branches[index - 1] };
+        arm.legs.truncate(leg);
+        arm.ended = false;
+        // Children start beyond their parent's last leg. Keep their indices stable for later contests.
+        for i in 0..self.branches.len() {
+            let parent = self.branches[i].parent;
+            if parent == index || self.arm(parent).legs.is_empty() {
+                self.branches[i].legs.clear();
+            }
+            if self.branches[i].legs.is_empty() {
+                self.branches[i].admitted = false;
+            }
+        }
+        // A trailing merge is a fork with just one continuation in a normal walk.
+        index == 0 || (leg == 0 && self.branches[index - 1].parent == 0
+            && self.branches.iter().all(|b| b.parent != 0 || b.legs.is_empty()))
+    }
+
     fn parent_admitted(&self, b: &Way) -> bool {
         b.parent == 0 || self.branches[b.parent - 1].admitted
     }
@@ -45,14 +68,54 @@ impl WayOut {
         // Parents precede children. A covered track beyond an unpushed arm cannot carry its push.
         for i in 0..self.branches.len() {
             let b = &self.branches[i];
+            if b.legs.is_empty() { continue; }
             let admitted = self.parent_admitted(b) && covered(b);
             continued[b.parent] |= admitted;
             self.branches[i].admitted = admitted;
         }
         self.branches.iter()
-            .filter(|b| !continued[b.parent] && self.parent_admitted(b))
+            .filter(|b| !b.legs.is_empty() && !continued[b.parent] && self.parent_admitted(b))
             .map(|b| b.legs[0].at)
             .fold(f64::INFINITY, f64::min)
+    }
+}
+
+#[test]
+fn t6570_lost_merge_caps_only_the_last_continuation() {
+    use crate::track::tests::{edge, edge_with, node, world};
+    use crate::track::tracks::Tracks;
+    let mut w = world();
+    let [a, j, b] = [0.0, 1000.0, 2000.0].map(|x| node(&mut w, x, 0.0, 0));
+    let wide = edge_with(&mut w, a, j, &[], 0, Tracks::new(4), true).unwrap();
+    let narrow = edge(&mut w, j, b, &[], 0).unwrap();
+    let approach = |slot| Leg { piece: wide, slot, leaves: false, from: 972.0, fwd: true, at: 0.0, len: 28.0 };
+    let target = Leg { piece: narrow, slot: 0, leaves: false, from: 0.0, fwd: true, at: 28.0, len: 1000.0 };
+    let arm = |legs| Way { legs, admitted: true, ..Way::default() };
+    for (main, sibling) in [(true, false), (false, false), (false, true)] {
+        let mut straight = WayOut { main: arm(vec![approach(1)]), branches: vec![arm(vec![target])] };
+        let mut outer = WayOut { main: arm(vec![approach(0)]), branches: vec![] };
+        if main {
+            outer.main.legs.push(target);
+        } else {
+            outer.branches.push(arm(vec![target]));
+        }
+        if sibling {
+            outer.branches.push(arm(vec![Leg { slot: 1, ..target }]));
+        }
+        // Legacy walks can carry the main through a merge up to the next platform.
+        let mut stop = if main {
+            Stop::Station { dist: 38.0, node: b, piece: narrow, key: 0, span: [10.0, 210.0] }
+        } else { Stop::Hard(f64::INFINITY) };
+        let mut cap = None;
+        w.net.resolve_joint_claims(&mut [
+            parting::WayClaim { lane: 0, side: 1, dp: 6.0, way: &mut outer, stop: &mut stop, joint_cap: &mut cap },
+            parting::WayClaim { lane: 1, side: 1, dp: 0.0, way: &mut straight, stop: &mut Stop::Hard(f64::INFINITY), joint_cap: &mut None },
+        ], &mut parting::Leaving::default());
+        assert_eq!(cap, (!sibling).then_some(28.0));
+        assert_eq!(stop.dist(), f64::INFINITY, "the removed platform cannot shorten the curve");
+        assert_eq!(outer.main.legs.len(), 1);
+        assert_eq!(outer.branches.iter().filter(|b| b.admitted).count(), usize::from(sibling));
+        assert!(straight.branches[0].admitted);
     }
 }
 

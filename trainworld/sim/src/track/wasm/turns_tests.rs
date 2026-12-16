@@ -346,6 +346,12 @@ fn t6390_planned_double_turns_at_the_distant_bare_end() {
 #[test]
 fn t6276_a_line_turns_back_at_a_passing_station() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(1500.0, "A"), (4500.0, "C")]);
+    // The passing tracks continue past these joints, leaving a turnback on the station piece.
+    let e = edge_at(&a, 3000.0);
+    let run = crate::track::loops::run_out(&a.w.net, e, a.w.net.edge_kind[e as usize], 4, 2);
+    for x in [2900.0 - run, 3100.0 + run] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
     let main = edge_at(&a, 3000.0);
     assert_eq!(a.add_station(3, main, 3000.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
     let b = node_near(&a, 3000.0);
@@ -469,7 +475,7 @@ fn t6323_a_line_turns_back_past_short_passing_tracks() {
     assert_eq!(a.add_station(3, main, 3000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
     let b = node_near(&a, 3000.0);
     assert_eq!(a.add_passing_tracks(&[b]), 0, "{}", a.issues());
-    assert_eq!(a.set_station_props(b, 160, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(b, 240, "B".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let (piece, mid) = net.anchor_of(b).unwrap();
     let e = piece as usize;

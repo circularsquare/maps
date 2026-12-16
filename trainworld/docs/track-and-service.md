@@ -1031,13 +1031,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     on each running direction’s side. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
     a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
-    plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part around an outward-facing platform. Passing tracks
-    cross plain joints and keep that full distance beyond the last joint. A loose end, branch, crossover or change
-    in track count, kind or compatible sides for the new tracks within the reach measured from the platform ends the passing tracks on that side alone,
-    even below the turnback distance. An obstruction reached only by extending beyond
-    a joint, another station's platform or a slope at the cut can shorten the reach in whole meters down to the
-    longer of the turnback and curve requirements. The search keeps 1 m clear of other platforms except at that
-    minimum, where it checks only for overlap. If that still doesn't fit, the upgrade is refused. The button
+    plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part by one track pitch (80 m for 4 m spacing)
+    or around an outward-facing platform. Passing tracks cross plain joints and seek that full distance beyond
+    the last joint. At a loose end they run to the end without needing room to merge. A branch, crossover or
+    change in track count, kind or compatible sides within reach of the platform ends the passing tracks on
+    that side alone, even below the turnback distance. When a platform, slope at the cut or short last piece
+    blocks the extension, that side tries the longer of the turnback and curve requirements. Around outward-facing
+    platforms the search keeps the longest cut that fits in whole meters down to that minimum. Cuts keep 1 m
+    clear of other platforms except at the minimum, where only overlap matters. If the minimum fails, the
+    passing tracks can end at the last plain joint at least `RUN_OUT_M` past the platform. The button
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms

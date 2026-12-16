@@ -1207,6 +1207,7 @@ impl Network {
             returns: [Return; 2],
             hold: [f64; 2],
             ways: [WayOut; 2],
+            joint_clamped: [bool; 2],
         }
         let mut max_full = 0.0f64;
         let mut specs: Vec<Option<(f64, f64, f64)>> = vec![None; lanes.len()];
@@ -1223,25 +1224,8 @@ impl Network {
         let reach = rel_hi.max(-rel_lo) + max_full + SPREAD_CLEAR_M;
         let own_way = std::cell::OnceCell::new();
         let mut leaving = parting::Leaving::default();
-        struct LaneWalk<F, C> {
-            i: usize,
-            d: f64,
-            vt: f64,
-            full: f64,
-            least: f64,
-            span: [f64; 2],
-            initial: [Approach; 2],
-            reach: f64,
-            walk: F,
-            choice: C,
-        }
-        struct Approach {
-            way: WayOut,
-            stop: Stop,
-            cap: f64,
-            even: Option<usize>,
-            extra: Option<(WayOut, Stop)>,
-        }
+        struct LaneWalk<R, C> { i: usize, d: f64, vt: f64, full: f64, least: f64, span: [f64; 2], initial: [Approach; 2], reach: f64, room: R, choice: C }
+        struct Approach { way: WayOut, stop: Stop, cap: f64, even: Option<usize>, extra: Option<(WayOut, Stop)>, joint_cap: Option<f64> }
         let mut walks = Vec::new();
         let mut moved: Vec<Option<Moved>> = (0..lanes.len()).map(|_| None).collect();
         for (i, (l, spec)) in lanes.iter().zip(&specs).enumerate() {
@@ -1291,35 +1275,60 @@ impl Network {
             };
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
-            let walk = move |side: usize, reach| self.spread_walk(p, l.slot, span[side], side == 1, reach, allowed, |way| {
-                self.room_out(&way.legs, way.ended, nodes, beside, k, built_only, planned, (dp, side == 1))
-            });
+            let room = move |side: usize, way: &Way| self.room_out(&way.legs, way.ended, nodes, beside, k, built_only, planned, (dp, side == 1));
             let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
             let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, planned, full, least);
             let initial = [0, 1].map(|side| {
-                let (way, stop, cap) = walk(side, station_reach);
-                leaving.record(&way.main, stop, dp, side == 1);
-                Approach { way, stop, cap, even: None, extra: None }
+                let way = self.way_out(p, l.slot, span[side], side == 1, station_reach);
+                let stop = room(side, &way.main);
+                Approach { way, stop, cap: f64::INFINITY, even: None, extra: None, joint_cap: None }
             });
-            walks.push(LaneWalk { i, d, vt, full, least, span, initial, reach: station_reach, walk, choice });
+            walks.push(LaneWalk { i, d, vt, full, least, span, initial, reach: station_reach, room, choice });
+        }
+        let max_reach = walks.iter().map(|w| w.reach).fold(0.0, f64::max);
+        let mut stationary = Vec::new();
+        for (i, l) in lanes.iter().enumerate().filter(|(i, _)| specs[*i].is_none() && max_reach > 0.0) {
+            let span = if l.turned { [l.chain - rel_hi, l.chain - rel_lo] } else { [l.chain + rel_lo, l.chain + rel_hi] };
+            for (side, from) in span.into_iter().enumerate() {
+                let way = self.way_out(l.piece, l.slot, from, side == 1, max_reach);
+                let stop = self.room_out(&way.main.legs, way.main.ended, nodes, None, k, built_only, planned, (0.0, side == 1));
+                stationary.push((i, side, way, stop, None));
+            }
+        }
+        let mut claims = Vec::with_capacity(lanes.len() * 2);
+        for lane in &mut walks {
+            let dp = if lanes[lane.i].turned { -lane.d } else { lane.d };
+            for (side, a) in lane.initial.iter_mut().enumerate() {
+                claims.push(parting::WayClaim { lane: lane.i, side, dp, way: &mut a.way, stop: &mut a.stop, joint_cap: &mut a.joint_cap });
+            }
+        }
+        for (i, side, way, stop, joint_cap) in &mut stationary {
+            claims.push(parting::WayClaim { lane: *i, side: *side, dp: 0.0, way, stop, joint_cap });
+        }
+        self.resolve_joint_claims(&mut claims, &mut leaving);
+        for lane in &mut walks {
+            for (side, a) in lane.initial.iter_mut().enumerate() {
+                a.cap = self.finish_branches(&mut a.way, &mut a.stop, allowed, |w| (lane.room)(side, w));
+            }
         }
 
         let dir = |i: usize, side| if lanes[i].turned { 1 - side } else { side };
         let mut seams = [0, 1].map(|_| parting::Seams::new(&shift));
         for lane in &mut walks {
             for (side, a) in lane.initial.iter_mut().enumerate() {
-                a.even = leaving.first_even(self, &a.way.main, a.stop, lane.full);
-                let ahead = if a.even.is_some() { (parting::Ahead::Separate, false) } else { (lane.choice)(side, &a.way.main, a.stop) };
+                a.even = if a.joint_cap.is_some() { None } else { leaving.first_even(self, &a.way.main, a.stop, lane.full) };
+                let ahead = if a.joint_cap.is_some() || a.even.is_some() { (parting::Ahead::Separate, false) } else { (lane.choice)(side, &a.way.main, a.stop) };
                 seams[dir(lane.i, side)].record(lane.i, ahead, lane.reach);
             }
         }
         // Only a neighbour that needs to stay open can extend a short walk. Keep Leaving
         // and the original way unchanged unless the longer walk joins an open run.
         for lane in &mut walks {
+            let l = lanes[lane.i];
             for (side, a) in lane.initial.iter_mut().enumerate() {
-                if a.even.is_none() && matches!(a.stop, Stop::Hard(f64::INFINITY)) {
+                if a.joint_cap.is_none() && a.even.is_none() && matches!(a.stop, Stop::Hard(f64::INFINITY)) {
                     a.extra = seams[dir(lane.i, side)].extend(lane.i, lane.reach, |limit| {
-                        let (way, stop, _) = (lane.walk)(side, limit);
+                        let (way, stop, _) = self.spread_walk(l.piece, l.slot, lane.span[side], side == 1, limit, allowed, |w| (lane.room)(side, w));
                         let ahead = (lane.choice)(side, &way.main, stop);
                         (way, stop, ahead)
                     });
@@ -1330,10 +1339,10 @@ impl Network {
 
         for LaneWalk { i, d, vt, full, least, span, initial, .. } in walks {
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
-            let (mut returns, mut hold) = ([Return::Curve; 2], [0.0; 2]);
+            let (mut returns, mut hold, mut joint_clamped) = ([Return::Curve; 2], [0.0; 2], [false; 2]);
             let mut ways: [WayOut; 2] = Default::default();
-            for (side, Approach { way, stop, cap, even, extra }) in initial.into_iter().enumerate() {
-                let open = seams[dir(i, side)].open(i);
+            for (side, Approach { way, stop, cap, even, extra, joint_cap }) in initial.into_iter().enumerate() {
+                let open = joint_cap.is_none() && seams[dir(i, side)].open(i);
                 let (mut way, stop) = extra.filter(|_| open).unwrap_or((way, stop));
                 let fit_room = |room: f64| parting::fit_room(room, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
                 if let Some(first) = even {
@@ -1361,9 +1370,14 @@ impl Network {
                         } else { stop.dist() };
                     }
                 }
+                if let Some(len) = joint_cap.filter(|&at| at < ls[side]) {
+                    ls[side] = len;
+                    vs[side] = if len > 0.0 { geom::s_speed(len, d.abs()).min(vt) } else { vt };
+                    joint_clamped[side] = true;
+                }
                 ways[side] = way;
             }
-            moved[i] = Some(Moved { d, vt, least, span, ls, vs, returns, hold, ways });
+            moved[i] = Some(Moved { d, vt, least, span, ls, vs, returns, hold, ways, joint_clamped });
         }
         // T-5088: an inner track pushed the same way as an outer neighbour must return at least as soon as the outer
         // track, so a shortened S on the outer track (e.g. for another station ahead) never lets the inner track cross it
@@ -1386,23 +1400,26 @@ impl Network {
                     }
                     held = held.max(start + m.hold[side]);
                 }
-                let mut cap = f64::INFINITY;
+                let (mut cap, mut cap_soft) = (f64::INFINITY, false);
                 for (i, side) in order {
                     let m = moved[i].as_mut().unwrap();
                     if matches!(m.returns[side], Return::Open) { continue; }
                     let ext = base(m, i, side) + m.hold[side];
                     if ext + m.ls[side] > cap {
                         let need = cap - ext;
-                        if need < m.least - 1e-9 && !clamp_room { return Err(none); }
+                        if need < m.least - 1e-9 && !clamp_room && !cap_soft { return Err(none); }
                         let length = need.max(0.0);
                         m.ls[side] = length;
                         m.vs[side] = if length > 0.0 { geom::s_speed(length, m.d.abs()).min(m.vt) } else { m.vt };
+                    } else {
+                        cap_soft = m.joint_clamped[side];
                     }
                     cap = ext + m.ls[side];
                 }
             }
         }
         let mut out = vec![];
+        let mut written = std::collections::HashSet::new();
         for (l, m) in lanes.iter().zip(&moved) {
             let Some(m) = m.as_ref() else { continue };
             let d = if l.turned { -m.d } else { m.d };
@@ -1417,7 +1434,9 @@ impl Network {
                     p.l[side] = length;
                     p.v[side] = speed;
                     for g in self.pushed_legs(&arm.legs, hold + length, skip) {
-                        out.push(self.on_leg(p, g, side, m.span[side]));
+                        if written.insert((g.piece, g.slot, g.fwd)) {
+                            out.push(self.on_leg(p, g, side, m.span[side]));
+                        }
                     }
                 }
             }
