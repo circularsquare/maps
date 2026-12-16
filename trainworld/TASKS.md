@@ -797,7 +797,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
   - Other: notes/picks-as-hints-2026-12-14.md
-- T-6486 [P2] {L:track-rework} {goal:T6} Picked platforms survive closing or opening a loop
+- T-6486 [P2] {L:track-rework} {goal:T6} Picked platforms survive closing or opening a loop (taking, 2026-12-16, agent t6486)
   - Context: Survey 12-14 (row 2): on a line with exact stops, closing or opening a loop, or adding passed stops, wipes every platform picked by hand and chooses again by cost. About 50 lines. Read from code; the first test must show it on master.
   - Goal: Exact platforms stay as picked through every change to the stop list that keeps those stops
   - Other: notes/picks-as-hints-2026-12-14.md
@@ -829,10 +829,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
   - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
   - Other: notes/loose-ends-design-2026-12-14.md
-- T-6534 [P2] {L:track-rework} {goal:T4} Ramps can start while a station's tracks are still spread (taking, 2026-12-16, agent t6534)
-  - Context: Her 12-14: 'i think we should probably allow ramping on tracks that ahve not come together.' The check is a leftover: room_out counts a ramp as an obstacle, so a straight stroke up is refused until about 313 m. About 40 min, Neon.
-  - Goal: Track drawn up or down from a station's end, or a station placed beside a ramp, is built from 120 m of ramp on
-  - Other: artifacts/trainworld/claude-reviews/ramp-near-station.md; beside T-6501
 - T-6574 [P2] {L:track-rework} Passing loops run straight along their whole platform
   - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
   - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
@@ -1181,9 +1177,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Qinbei (qie) failed China's build on 12-16 and on 10-25: its plan names asia/sea (3.7 GB) for its corner by Vietnam, and that read runs past the 30-minute step limit. parts_run.py already swaps asia/sea for asia/vietnam; the plan's extract chooser should do the same so every step reads the small one.
   - Goal: China's rebuild finishes with Qinbei built
 - T-6730 [P3] {L:world-rebuild} {after:T-6716} One long-trip factor per border, fitted to real figures
-  - Context: Her 12-16: 'i'd like to make per-border trips for longer trips, rather than being set by home coutnry's income'. After T-6716's levels land, every border gets its own long-trip factor, fitted to trips-abroad figures (research/trips-abroad-by-border.md, in progress), replacing the income rule and the open area's floor.
+  - Context: Her 12-16: one long-trip factor per border in place of the income rule, fitted after T-6716's levels land. Base GTMD 2.0 (licence fine, her 12-16), air pairs as a floor, Eurostat; overnight trips only where a source splits them, since same-day border counts are mostly short hops and commutes (her worry). Plan: notes/T-6730.md
   - Goal: Trips abroad from each country near its real figure, one factor per border
-- T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach (taking, 2026-12-16, agent t6731)
+- T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Her 12-16: the board's 'before' for Mexico read 10 km though it was measured on the with-cut game. The board prints the country's configured reach (borders.json) instead of the measured packs' own: with-cut packs have none (packs_reach null), so they show the default 10 km.
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
 Also T-1114's pipeline G (the nocar layer), in Code health.

@@ -1,56 +1,16 @@
 [
   {
-    "id": "a-2026-12-16-7",
-    "title": "T-6705 rule wording: lines turn back within 450 m of their last stop",
-    "text": "The count on your 17 held saves (679 running lines): 13 lines on 6 saves reverse 1.1 to 87 km past their last stop today (longest: game-day-324 line 16, 86.6 km past Hama-Sarooma); one more, line 84 at Otoineppu, is borderline at 0.91 km. No line uses a lent turn point. 24 ordinary turnbacks right by the station keep running. After T-6705 those 13 get a crossover near the station where one fits, else v0.4 turning there, else show broken. R27 now: 'A train turns back only at a stop, a track end, a turn point an end stop lends, or a train length plus 40 m past a branch.' R27 new: 'A train turns back only at a stop, at a track end, or a train length plus 40 m past a branch. At a line's end, the crossover or track end it turns at is within 450 m of its last stop's platform.' D6 new: 'In a save from an older version, a line with no room for a crossover within 450 m of its end station uses v0.4 turning there, and its panel shows an alert. Each new update tries once more to fit a crossover.' (T-6668, which you already approved, later drops D6's second sentence and then D6.) OK? T-6705 builds after T-5951 lands, on your yes.",
-    "since": "2026-12-16",
-    "by": "orch 22",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-16-8",
-    "title": "ack: T-6669 platform taps on other nodes and staggered pairs",
-    "text": "T-6669 (tapping another platform of the station moves the stop). Two things you didn't name that I decided from your rule 'an ordinary platform click that keeps other picks': (a) on a line without exact stops, a platform button on another node of the same station now moves the stop there instead of adding a second stop (exact lines still add one, as you said in a-40); (b) tapping the other side of a staggered tram pair the line already uses now takes the stop out, like tapping a platform the line stops at (today it does nothing). Both build; say if either should not.",
-    "since": "2026-12-16",
-    "by": "trainworld orchestrator 1",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-16-14",
-    "title": "T-6618: old saves' fake diagonals, goal Track 1 or Track 3",
-    "text": "Three of your held old saves (Helsinki day 95 and 97, boblovespi New York day 511) still load with 12 joins whose rails end 1.5-6 m apart, so a train runs over a short diagonal with no track under it (lines 36, 23, 91 and 1). Fixing it breaks one goal either way. Option A: on load, ease the 4 rail ends 1.5-6 m onto the rail they join (Track 3 true; Track 1 broken for those 4 ends, a placed track moving without you editing it). Option B: leave them as saved (Track 1 true; Track 3 untrue on those old saves only). Option C: drop those joins (both true, but those 4 lines stop running). Your 12-15 yes to old saves loading their station track exactly as saved (a-2026-12-15-13) leans to B, which closes T-6618 with nothing built. I'd pick B for the same reason: new saves never get these joins. A or B?",
-    "since": "2026-12-16",
-    "by": "trainworld orchestrator 4b",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-16-15",
-    "title": "T-6612/T-6718 rule R66: drawing onto a track end, both ways",
-    "text": "T-6612 (Add a track beside a single takes away the old track's join to a double's other track) gets fixed in one landing, about 60 min: only the track ends you act on get joins, and every other end keeps the joins it had. T-6718 (drawing a single onto the end of a triple joins one track, while drawing a triple onto a single fans to all three) closes with no code change: your 12-11 call that a narrower track draws from the closest tracks and to keep it that way already decides it. Rule R66 now: 'Fewer tracks drawn off a station end continue one to one around the clicked track, the rest ending, without a split or refusal.' New: 'Fewer tracks drawn off a track end continue one to one around the clicked track, leaving the rest free, with no split or refusal; more fan onto every track there.' Rows stay at 106. OK?",
-    "since": "2026-12-16",
-    "by": "trainworld orchestrator 4b",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-16-17",
-    "title": "two planned (blueprint) lines side by side keep",
-    "text": "Ask Anita: two planned (blueprint) lines side by side keep today's width. Should they widen like built ones? (Not in the build.) (from r-54d3e77a T-6176, report)",
-    "since": "2026-12-16",
-    "by": "Plan T-6176 two-line width",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-16-20",
-    "title": "T-6486 rule R48: picked platforms stay through stop edits",
-    "text": "T-6486 (goal Track 6): on a line with exact stops, closing or opening a loop or adding passed stops today throws away every platform you picked and picks again by cost. The fix deletes the branch that does that. Rule R48 now: 'Running an exact line pins all stops except ends open to any platform, and opening or turning its loop keeps the return picks.' Proposed: 'Running an exact line pins all stops except ends open to any platform, and every stop edit keeps the pick of each stop it keeps.' What a player sees: picks stay through every stop-list edit; if a kept pick leaves no route for the new stop list, closing the loop is refused and its marker isn't offered. Side question, not in the build: when that happens, should the message name the station whose pick is in the way instead of the general 'no route'? Plan notes/T-6486-plan.md, check PASS WITH FIXES, about 50 min Astra.",
+    "id": "a-2026-12-16-24",
+    "title": "T-6724: passing tracks become Add a track, refused where it can't fit",
+    "text": "Your 12-16 ask: passing tracks should be a wrapper for Add a track, refusals are fine. Plan notes/T-6724-plan.md (check PASS WITH FIXES), about 60 min. Add passing tracks runs Add a track once per side over the platform and on until the new track has parted from the line; anything in the way refuses the button with the existing text 'Passing tracks can't be laid at this station.' Paulstrasse is laid exactly as now. Newly refused (laid shorter today): a branch, crossover or change of track count, kind or sides within that stretch; another platform within it; a cut on a slope, ramp or bridge. Rules: R97 was 'Add a track at a station lays along the platform to R74's reach, stopping at a branch, crossover, track end, change of count, kind or ways, another platform or slope.' R97 new: 'Passing tracks are Add a track along the platform and on until they have parted from the line, at least R74's reach, or the track ends; where they can't, they are refused.' R98 was 'Obstructions shorten each passing track approach independently to the turnback or curve minimum or the last plain joint at least 20 m out, preserving legacy cuts.' R98 new: deleted. R101 was 'Passing tracks stay a full track away beside platforms without moving the line, with only the straight continuation carrying the station's push through each merge.' R101 new: 'Past a joint where several of a station's tracks run into one, only the one carrying straight on passes the station's push on.' Rows 92 -> 91 in that part, 81 -> 55 words. Tests that flip from laid to refused (become rows of one new test): passing tracks with a branch nearby, a branch or crossover 30 m out, a count or kind change, a station on a slope, a close neighbouring platform, a neighbour half a metre away, T-6570's search-before-fallback. OK?",
     "since": "2026-12-16",
     "by": "trainworld orchestrator 7",
     "role": "main"
   },
   {
-    "id": "a-2026-12-16-23",
-    "title": "ack: T-6570 track rules R98 changed, R101 added",
-    "text": "T-6570 (passing tracks run straight beside the platforms) landed 0d990a204 and changed two track rules its plan didn't list. R98 was: 'Neighbouring platforms (1 m clearance above minimum), unsplittable slopes or obstructions beyond crossed joints shorten both sides to the turnback/curve minimum, blocking placement if insufficient, while old saves retain cuts.' R98 now: 'Obstructions shorten each passing track approach independently to the turnback or curve minimum or the last plain joint at least 20 m out, preserving legacy cuts.' New R101: 'Passing tracks stay a full track away beside platforms without moving the line, with only the straight continuation carrying the station's push through each merge.' Rows 106 -> 107, words 5332 -> 5374. OK as worded, or reword / fold R101 into R98?",
+    "id": "a-2026-12-16-26",
+    "title": "T-6726: no fake hops anywhere; rule R9 and one conflict with T-6612",
+    "text": "Your 12-16 direction: remove fake hops entirely, let things break, fix them; mend old saves on load. Plan notes/T-6726-plan.md (about 100 min plus fixes, Astra). One check every edit passes: two joined pieces of 2+ tracks must meet on their rails within 0.5 m, or the edit is refused with: 'These tracks wouldn't line up here. Try joining them at another spot'. Loading a save eases a far rail end onto the rail it joins, or drops the join where no ease fits; the places that fail silently today become loud. Rule rows stay at 108. R9 now: 'Tracks meet end to end at nodes (or blueprint nodes), and a train may take only the moves stored at a node, such as either track at a branch.' R9 new: 'Tracks meet end to end at nodes or blueprint nodes, rails of joined 2+ track pieces within 0.5 m, and trains take only the moves stored at a node.' The conflict: after T-6718/T-6612 (your rule 'adding a track changes no other track's joins'), Add a track beside a single that branches onto a double keeps the single's two joins, and one of them joins tracks a full track apart, which is a fake hop the new check would refuse. Option A: the added track takes over that far join (no fake hop; breaks 'adding a track changes no other track's joins' for that one join, and lines using it move onto the new track). Option B: keep the join and let this one case stay a diagonal (breaks 'no fake hops'). I'd pick A: the new track is the one that actually meets there. OK to build, and A or B?",
     "since": "2026-12-16",
     "by": "trainworld orchestrator 7",
     "role": "main"
