@@ -287,6 +287,7 @@ impl Network {
             for b in o.tracks.blueprint_nodes() {
                 if self.dedges.bp_hosts.get(&b.node) == Some(&id) {
                     self.dedges.bp_hosts.remove(&b.node);
+                    self.touch_node(b.node);
                 }
             }
             was = [(o.a, self.node_ports[o.a as usize].remove(id << 1)), (o.b, self.node_ports[o.b as usize].remove(id << 1 | 1))];

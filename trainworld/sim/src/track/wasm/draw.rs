@@ -15,10 +15,14 @@ pub(super) use super::stations::{
 impl TrackApi {
     pub(super) fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
         use crate::track::{lateral::q64, tracks::BlueprintNode};
-        let net = &mut self.w.net;
-        let (nd, _, _) = net.split_plan(e, s).unwrap();
-        let mut host = net.edge_data(e).unwrap();
+        let (nd, _, _) = self.w.net.split_plan(e, s).unwrap();
+        let mut host = self.w.net.edge_data(e).unwrap();
         assert!(host.built);
+        let ends = [2.0, e as f64, nd.x, nd.y, 0.0, 0.0, 0.0, tip.0, tip.1, nd.level.levels()];
+        let (_, verts, nn, ne) = self.route_op_placed(&ends, &[], host.tracks.n(), false).unwrap();
+        self.release(&nn, &ne);
+        let pis = verts[1..verts.len() - 1].to_vec();
+        let net = &mut self.w.net;
         let (node, far, branch) = (net.alloc_node(), net.alloc_node(), net.alloc_edge());
         let mut ids = net.next_end..;
         let mut tracks = Tracks::new(host.tracks.n());
@@ -34,7 +38,7 @@ impl TrackApi {
         nodes.push(BlueprintNode { s: q64(s), node, ends });
         host.tracks.set_blueprint_nodes(nodes);
         let end = NodeData { x: tip.0, y: tip.1, level: nd.level, flying: false };
-        let data = EdgeData { a: node, b: far, tracks, pis: vec![], built: false, off: false, thru: vec![], kind: host.kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+        let data = EdgeData { a: node, b: far, tracks, pis, built: false, off: false, thru: vec![], kind: host.kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
         let mut ops = vec![
             Op::Node { id: node, data: Some(nd) },
             Op::Node { id: far, data: Some(end) },

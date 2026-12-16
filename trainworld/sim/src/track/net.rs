@@ -1520,10 +1520,10 @@ impl PathEntry {
     /// A key ordering entries by their app entry (`app_entry`), then as entries (part, then key): the route search's
     /// tie order, so equal-time routes come out as when entries named only a piece. `from_app_order` takes it back.
     pub fn app_order(self) -> u64 {
-        (path_edge(self) as u64) << 21 | (path_dir(self) as u64) << 20 | (path_part(self) as u64) << 4 | path_key(self) as u64
+        (path_edge(self) as u64) << 21 | (path_dir(self) as u64) << 20 | (part_field(self) as u64) << 4 | path_key(self) as u64
     }
     pub fn from_app_order(k: u64) -> PathEntry {
-        entry_part((k >> 21) as u32, (k & 15) as u8, (k >> 4 & (MAX_PARTS as u64 - 1)) as u32, (k >> 20 & 1) as u32)
+        entry_field((k >> 21) as u32, (k & 15) as u8, (k >> 4 & (MAX_PARTS as u64 - 1)) as u32, (k >> 20 & 1) as u32)
     }
 }
 
@@ -1532,6 +1532,11 @@ pub fn entry(piece: u32, key: u8, dir: u32) -> PathEntry {
 }
 
 pub fn entry_part(piece: u32, key: u8, part: u32, dir: u32) -> PathEntry {
+    assert!(part < 256);
+    entry_field(piece, key, part, dir)
+}
+
+pub(super) fn entry_field(piece: u32, key: u8, part: u32, dir: u32) -> PathEntry {
     if cfg!(test) {
         assert!(piece < 1 << 26 && key < 16 && part < MAX_PARTS && dir < 2, "entry_part({piece}, {key}, {part}, {dir})");
     }
@@ -1550,17 +1555,36 @@ pub fn path_key(p: PathEntry) -> u8 {
 }
 /// The part of its track a path entry runs over (0 on a piece no anchor cuts).
 pub fn path_part(p: PathEntry) -> u32 {
+    part_field(p) & 255
+}
+
+pub(super) fn part_field(p: PathEntry) -> u32 {
     (p.0 >> 5 & (MAX_PARTS as u64 - 1)) as u32
+}
+
+/// In piece order, independent of travel direction. Zero keeps the anchor part's own end.
+pub(super) fn path_span(p: PathEntry) -> [u32; 2] {
+    let span = part_field(p) >> 8;
+    [span >> 4, span & 15]
+}
+
+pub(super) fn with_span(p: PathEntry, [a, b]: [u32; 2]) -> PathEntry {
+    assert!(a.max(b) <= super::tracks::MAX_BLUEPRINT_NODES as u32);
+    entry_field(path_edge(p), path_key(p), path_part(p) | (a << 12) | (b << 8), path_dir(p))
+}
+
+pub(super) fn with_field(p: PathEntry, field: u32) -> PathEntry {
+    entry_field(path_edge(p), path_key(p), field, path_dir(p))
 }
 
 /// The same track, part and direction on piece `e` (a piece renumbered).
 pub fn with_piece(p: PathEntry, e: u32) -> PathEntry {
-    entry_part(e, path_key(p), path_part(p), path_dir(p))
+    entry_field(e, path_key(p), part_field(p), path_dir(p))
 }
 
 /// The same piece, part and direction on the track keyed `key` (a rekey: part k is the same window on every track).
 pub fn with_key(p: PathEntry, key: u8) -> PathEntry {
-    entry_part(path_edge(p), key, path_part(p), path_dir(p))
+    entry_field(path_edge(p), key, part_field(p), path_dir(p))
 }
 
 /// The same piece, track and direction on part `part`.

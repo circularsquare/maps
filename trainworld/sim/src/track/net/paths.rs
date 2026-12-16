@@ -137,10 +137,11 @@ impl Network {
                 continue;
             }
             let ends = self.node_ports[n as usize].ends().iter().map(|c| c >> 1);
-            for e in ends.chain(self.anchor_of(n).map(|x| x.0)) {
+            for e in ends.chain(self.anchor_of(n).map(|x| x.0)).chain(self.dedges.bp_hosts.get(&n).copied()) {
                 if self.edge_ok(e) && pieces.insert(e) {
                     todo.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
                     todo.extend(self.stops_cut_on(e));
+                    todo.extend(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node));
                 }
             }
         }
@@ -705,8 +706,17 @@ impl Network {
             }
         }
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
-        let a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
-        let b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        if let Some(bp) = tracks.blueprint_nodes().iter().find(|x| x.s == crate::track::lateral::q64(s)) {
+            a.b = bp.node;
+            b.a = bp.node;
+            for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {
+                let ids = bp.ends.iter().find(|r| r.0 == left.key).unwrap().1;
+                left.end[1] = ids[0];
+                right.end[0] = ids[1];
+            }
+        }
         Ok((node, a, b))
     }
 }

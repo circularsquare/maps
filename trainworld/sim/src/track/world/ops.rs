@@ -746,13 +746,14 @@ impl TrackWorld {
             Op::Extra { id, x } => Op::Extra { id, x: n.set_extra(id, x)? },
             Op::Hours { line, cuts } => Op::Hours { line, cuts: n.set_hours(line, cuts)? },
             Op::Split { edge, s, node, new_edge } => {
-                if n.node_ok(node) {
+                let (nd, mut first, mut second) = n.split_plan(edge, s)?;
+                if first.b != if n.node_ok(node) { node } else { u32::MAX } {
                     return Err(Issue::NoSuchNode { node });
                 }
                 if n.edge_ok(new_edge) {
                     return Err(Issue::NoSuchEdge { edge: new_edge });
                 }
-                let (nd, mut first, mut second) = n.split_plan(edge, s)?;
+                let bp = n.blueprint_host(first.b);
                 first.b = node;
                 second.a = node;
                 // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
@@ -764,23 +765,31 @@ impl TrackWorld {
                 // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join
                 // or an earlier split in the same batch, the stored pieces are the old ones or empty)
                 // (and its length from that fit too: `edge_len` is the old one's until the batch is derived, T-6179)
-                let (len1, orig_len) = if anchors.is_empty() && !has_spread && !has_ease && !n.edge_pieces(edge).is_empty() {
+                let (len1, orig_len) = if bp.is_none() && anchors.is_empty() && !has_spread && !has_ease && !n.edge_pieces(edge).is_empty() {
                     (n.project(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
                 } else {
                     let f = super::geom::with_ramps(n.edge_ramps(edge), || n.fit(&n.edge_vertices(edge)));
                     let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);
                     (super::geom::project(&f.pieces, nx, nd.y).0, f.len)
                 };
+                let (bp, len1, junction) = match bp {
+                    Some((_, ix, b)) => {
+                        let mut conns = n.conns_at(node).to_vec();
+                        conns.extend(b.ends.iter().map(|&(_, [a, z])| (a, z)));
+                        (ix, b.chainage(), Op::Conns { node, conns })
+                    }
+                    None => (0, len1, Op::Node { id: node, data: Some(nd) }),
+                };
                 // T-5401, T-5418b: the drawn profile and the stations' pushes sliced onto both halves, no rail moving
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
                 first_eases.apply(&mut first.tracks);
                 second_eases.apply(&mut second.tracks);
-                let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
+                let inv = self.apply_raw(Op::Batch(vec![junction, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
                 // follow: the c-th part, cut by the split, is the first half's last and the second's first
                 let c = anchors.iter().filter(|a| a.1 < len1).count() as u32;
-                let remap = TrackRemap::Split { edge, new_edge, len1, c };
+                let remap = TrackRemap::Split { edge, new_edge, len1, c, bp };
                 let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0).chain(ends));
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
@@ -796,7 +805,7 @@ impl TrackWorld {
                 if !n.edge_ok(id) {
                     return Err(Issue::NoSuchEdge { edge: id });
                 }
-                let hands: Vec<TrackRemap> = n.homed_ends(id).map(|m| TrackRemap::hand(n, m, id)).collect();
+                let mut hands: Vec<TrackRemap> = n.homed_ends(id).map(|m| TrackRemap::hand(n, m, id)).collect();
                 let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = n
                     .stations
                     .iter()
@@ -815,7 +824,8 @@ impl TrackWorld {
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
                 for node in ends {
                     if n.node_ports[node as usize].n != 0 { continue; }
-                    let Some(&host) = n.dedges.bp_hosts.get(&node) else { continue };
+                    let Some((host, i, _)) = n.blueprint_host(node) else { continue };
+                    hands.push(TrackRemap::Unplan { edge: host, i });
                     let mut data = n.edge_data(host).unwrap();
                     data.tracks.set_blueprint_nodes(data.tracks.blueprint_nodes().iter().filter(|b| b.node != node).cloned().collect());
                     inv.push(Op::Edge { id: host, data: n.set_edge(host, Some(data))? });

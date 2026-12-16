@@ -401,6 +401,26 @@ impl TrackApi {
                 }
             }
         }
+        // Split the updated records so the host and its stations keep their new halves.
+        if !net.dedges.bp_hosts.is_empty() {
+            let mut splits = std::collections::BTreeSet::new();
+            for &e in &edges {
+                if net.edge_ok(e) && !net.edge_built[e as usize] {
+                    for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+                        if let Some((host, _, b)) = net.blueprint_host(n) {
+                            splits.insert((host, std::cmp::Reverse(b.s), n));
+                        }
+                    }
+                }
+            }
+            // Later cuts leave the earlier ones on the original piece at their original chainage.
+            if !splits.is_empty() {
+                for ((edge, _, node), new_edge) in splits.into_iter().zip(net.spare_edge_ids()) {
+                    let s = net.blueprint_host(node).unwrap().2.chainage();
+                    ops.push(Op::Split { edge, s, node, new_edge });
+                }
+            }
+        }
         if !applying.is_empty() {
             ops.push(Op::MovePlan(remaining));
         }

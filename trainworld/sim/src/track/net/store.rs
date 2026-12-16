@@ -418,6 +418,12 @@ impl Network {
             self.edge_alive.len() as u32 - 1
         })
     }
+
+    pub(crate) fn spare_edge_ids(&self) -> impl Iterator<Item = u32> {
+        let mut free = self.edge_free.clone();
+        let mut next = self.edge_count() as u32..;
+        std::iter::from_fn(move || lowest_free(&mut free).or_else(|| next.next()))
+    }
     pub fn alloc_line(&mut self) -> u32 {
         self.line_free.pop().unwrap_or_else(|| {
             self.grow_lines();
@@ -1031,7 +1037,11 @@ impl Network {
     /// Entry and exit node of a path entry: its part's (`part_nodes`), an anchor where it is cut.
     #[inline]
     pub fn path_nodes(&self, p: PathEntry) -> (u32, u32) {
-        let (a, b) = self.part_nodes(path_edge(p), path_part(p));
+        let (a, b) = if part_field(p) >= 256 {
+            self.window_nodes(p).unwrap_or_else(|| self.part_nodes(path_edge(p), path_part(p)))
+        } else {
+            self.part_nodes(path_edge(p), path_part(p))
+        };
         if path_dir(p) == 0 { (a, b) } else { (b, a) }
     }
     /// Side (0 = A, 1 = B) of an edge end at its node.

@@ -213,7 +213,7 @@ impl Network {
         if self.at_cut(p) {
             return Some(path_dir(p) as u8);
         }
-        self.port_side(path_edge(p), 1 - path_dir(p))
+        self.path_side(self.path_nodes(p).1, path_edge(p), 1 - path_dir(p))
     }
 
     /// The port side of the node a path's entry `p` leaves, by which it leaves; at a cut, the side a train arriving
@@ -222,7 +222,7 @@ impl Network {
         if self.from_cut(p) {
             return Some(1 - path_dir(p) as u8);
         }
-        self.port_side(path_edge(p), path_dir(p))
+        self.path_side(self.path_nodes(p).0, path_edge(p), path_dir(p))
     }
 
     /// Whether a run on `path` stops at stop `s` a line serves once (`legs`): its path passes the

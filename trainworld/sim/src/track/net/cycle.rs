@@ -551,18 +551,28 @@ impl Network {
             if to.contains(&n) {
                 return Some(time);
             }
-            let mut step = |e, k| {
-                let (a, b) = self.part_nodes(e, k);
-                let Some(d) = self.piece_tracks(e).next().and_then(|t| self.d_of(t, k)) else { return };
-                push(&mut open, &mut best, if n == a { b } else { a }, time + self.d_time(d));
+            let mut step = |e, k, dir, start| {
+                let Some(t) = self.piece_tracks(e).next() else { return };
+                let mut span = [0; 2];
+                span[dir as usize] = start;
+                for p in self.windows_ahead(with_span(with_part(self.track_entry(t, dir), k), span)) {
+                    if let Some(d) = self.d_of(t, part_field(p)) {
+                        push(&mut open, &mut best, self.path_nodes(p).1, time + self.d_time(d));
+                    }
+                }
             };
             for &port in self.node_ports[n as usize].ends() {
                 let e = port >> 1;
-                step(e, self.enter_part(e, port & 1));
+                step(e, self.enter_part(e, port & 1), port & 1, 0);
             }
             if let Some((e, k)) = self.cut_at(n) {
-                step(e, k);
-                step(e, k + 1);
+                step(e, k, 1, 0);
+                step(e, k + 1, 0, 0);
+            }
+            if let Some((e, ix, b)) = self.blueprint_host(n) {
+                let k = self.blueprint_part(e, b.chainage());
+                step(e, k, 0, ix);
+                step(e, k, 1, ix);
             }
         }
         None
@@ -1320,8 +1330,8 @@ impl Network {
     /// along its piece, and every stub turn's first leg turning there.
     fn cycle_starts(&self, n: u32) -> Vec<PathEntry> {
         let mut out: Vec<PathEntry> = match self.cut_at(n) {
-            Some((e, k)) => self.piece_tracks(e).flat_map(|t| (0..2).map(move |dir| (t, dir))).map(|(t, dir)| with_part(self.track_entry(t, dir), if dir == 0 { k + 1 } else { k })).filter(|&p| self.track_of(p).is_some()).collect(),
-            None => self.node_ports[n as usize].ends().iter().flat_map(|&c| self.port_entries(c)).collect(),
+            Some((e, k)) => self.piece_tracks(e).flat_map(|t| (0..2).map(move |dir| (t, dir))).map(|(t, dir)| with_part(self.track_entry(t, dir), if dir == 0 { k + 1 } else { k })).filter(|&p| self.track_of(p).is_some()).flat_map(|p| self.windows_ahead(p)).collect(),
+            None => self.node_ports[n as usize].ends().iter().flat_map(|&c| self.port_entries(c)).flat_map(|p| self.windows_ahead(p)).collect(),
         };
         out.extend(self.stubs_turning_at(n));
         out.sort_unstable();

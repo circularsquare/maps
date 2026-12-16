@@ -149,6 +149,10 @@ pub struct BlueprintNode {
 }
 
 impl BlueprintNode {
+    pub(super) fn chainage(&self) -> f64 {
+        self.s as f64 / EASE_SCALE
+    }
+
     pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
         self.ends.iter().flat_map(|&(_, ids)| ids)
     }

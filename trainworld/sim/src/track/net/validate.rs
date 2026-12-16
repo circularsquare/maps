@@ -635,7 +635,7 @@ impl Network {
     /// building on from a loose end to a station so never leaves a line with nowhere to turn.
     pub fn turn_end(&self, n: u32) -> bool {
         let p = &self.node_ports[n as usize];
-        p.n == 1 || (p.n > 1 && self.built_ports(n) == 1)
+        !self.dedges.bp_hosts.contains_key(&n) && (p.n == 1 || (p.n > 1 && self.built_ports(n) == 1))
     }
 
     /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
@@ -656,7 +656,7 @@ impl Network {
             Some((e, k)) => vec![(e, k), (e, k + 1)],
             None => self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1, self.enter_part(c >> 1, c & 1))).collect(),
         };
-        let mut arrive = ends.into_iter().flat_map(|(e, k)| self.piece_tracks(e).flat_map(move |t| (0..2).map(move |dir| with_part(self.track_entry(t, dir), k))));
+        let mut arrive = ends.into_iter().flat_map(|(e, k)| self.piece_tracks(e).flat_map(move |t| (0..2).map(move |dir| with_part(self.track_entry(t, dir), k)))).flat_map(|p| self.windows_into(p));
         arrive.all(|p| {
             let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.turn_point(p);
             !on || (self.edge_tracks[path_edge(p) as usize] < 2 && self.turns_from(p).next().is_none() && !self.stub_from(p).any(|q| self.turns_back(p, q)))

@@ -147,6 +147,7 @@ impl Network {
             nodes.push(self.edge_a[e as usize]);
             nodes.push(self.edge_b[e as usize]);
             nodes.extend(self.stops_cut_on(e));
+            nodes.extend(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node));
         }
         for &e in &recut {
             nodes.extend(self.stops_cut_on(e));
@@ -179,7 +180,7 @@ impl Network {
         runs.extend(recut.iter().filter(|e| edges.binary_search(e).is_err()));
         d.ways = self.derive_ways(&runs, &seeds);
         for &e in &d.ways {
-            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]].into_iter().chain(self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node)) {
                 see(self, n);
                 nodes.push(n);
             }
@@ -395,13 +396,23 @@ impl Network {
         {
             assert_eq!(self.stubs, self.compile_stub_turns());
             self.check_line_views();
+            self.check_blueprint_nodes();
         }
         d
     }
 
     pub(super) fn derive_node(&mut self, n: u32) {
         let i = n as usize;
-        let ports = self.node_ports[i];
+        let mut ports = self.node_ports[i];
+        let real = ports.n;
+        let host = self.blueprint_host(n);
+        if let Some((e, _, _)) = host {
+            assert!(real as usize <= MAX_PORTS - 2);
+            for w in [1, 0] {
+                ports.end[ports.n as usize] = e << 1 | w;
+                ports.n += 1;
+            }
+        }
         if ports.n == 0 {
             // T-3378: a BRT station's platform lies along its road; T-4035: an anchor's along its piece a to b
             self.node_heading[i] = match self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
@@ -413,7 +424,8 @@ impl Network {
         let (nx, ny) = (self.node_x[i], self.node_y[i]);
         let mut out = [None; MAX_PORTS];
         for (k, &c) in ports.ends().iter().enumerate() {
-            out[k] = self.end_bearing(c);
+            let mid = host.filter(|_| k >= real as usize).map(|(_, _, b)| b.chainage());
+            out[k] = self.port_bearing(c, mid);
         }
         let mut h = node_axis(out.iter().flatten().copied());
         if let Some(d) = self.home_end_heading(n) {
@@ -421,7 +433,6 @@ impl Network {
                 h = geom::wrap(h + PI);
             }
         }
-        self.node_heading[i] = h;
         let mut lat = [0.0f64; MAX_PORTS];
         let (hc, hs) = (h.cos(), h.sin());
         let mut p = ports;
@@ -434,7 +445,13 @@ impl Network {
                 continue;
             }
             let d = len.min(RANK_D);
-            let (px, py, _) = if which == 0 { geom::pos_at(pcs, d) } else { geom::pos_at(pcs, len - d) };
+            let s = if k < real as usize {
+                if which == 0 { d } else { len - d }
+            } else {
+                let mid = host.unwrap().2.chainage();
+                if which == 0 { (mid + d).min(len) } else { (mid - d).max(0.0) }
+            };
+            let (px, py, _) = geom::pos_at(pcs, s);
             lat[k] = hc * (py - ny) - hs * frame::wrap_dx(px - nx);
         }
         for side in 0..2u8 {
@@ -444,6 +461,9 @@ impl Network {
                 p.rank[k] = r as u8;
             }
         }
+        // Only the compiled table sees the two host ends after the real ports.
+        p.n = real;
+        self.node_heading[i] = h;
         self.node_ports[i] = p;
     }
 
@@ -462,12 +482,17 @@ impl Network {
 
     /// The bearing leaving its node along node-side end `c` (`edge << 1 | end`), None while its piece has no shape.
     pub(crate) fn end_bearing(&self, c: u32) -> Option<f64> {
+        self.port_bearing(c, None)
+    }
+
+    fn port_bearing(&self, c: u32, mid: Option<f64>) -> Option<f64> {
         let (e, which) = (c >> 1, c & 1);
         let pcs = self.edge_pieces(e);
         if pcs.is_empty() {
             return None;
         }
-        Some(if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, self.edge_len[e as usize]).2 + PI })
+        let s = mid.unwrap_or(if which == 0 { 0.0 } else { self.edge_len[e as usize] });
+        Some(geom::pos_at(pcs, s).2 + which as f64 * PI)
     }
 
     /// T-5121 / T-5261: true when `(e, f)` is a crossover or tail-merge single against one of its host pieces,

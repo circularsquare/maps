@@ -2,7 +2,7 @@
 //! a join or an anchor cut (T-5532, R3/R22/R25/R32).
 
 use super::*;
-use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, with_part, with_piece, LineData, Network, PathEntry, PlatformAt, PlatformsAt, Where};
+use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, path_span, with_part, with_piece, with_span, LineData, Network, PathEntry, PlatformAt, PlatformsAt, Where};
 use crate::track::runs::RunStop;
 use crate::track::tracks::{Tracks, MAX_TRACKS};
 use crate::track::vias::Via;
@@ -48,7 +48,8 @@ impl JoinPart {
 /// How one structural edit renames pieces, track keys, parts and chainage.
 #[derive(Clone, Debug)]
 pub(crate) enum TrackRemap {
-    Split { edge: u32, new_edge: u32, len1: f64, c: u32 },
+    Split { edge: u32, new_edge: u32, len1: f64, c: u32, bp: u32 },
+    Unplan { edge: u32, i: u32 },
     Cut { edge: u32, k: u32 },
     Uncut { edge: u32, k: u32 },
     Join { onto: u32, parts: Vec<JoinPart> },
@@ -146,7 +147,7 @@ impl TrackRemap {
 
     fn has_piece(&self, piece: u32) -> bool {
         match self {
-            Self::Split { edge, .. } | Self::Cut { edge, .. } | Self::Uncut { edge, .. } => piece == *edge,
+            Self::Split { edge, .. } | Self::Cut { edge, .. } | Self::Uncut { edge, .. } | Self::Unplan { edge, .. } => piece == *edge,
             Self::Join { parts, .. } => parts.iter().any(|p| p.piece == piece),
             Self::Hand { .. } | Self::Home { .. } => false,
         }
@@ -154,23 +155,40 @@ impl TrackRemap {
 
     /// Split and Cut share one part-splitting rule: part `c` becomes two parts in running order, and parts past `c`
     /// shift onto `into` from `base`.
-    fn cut(p: PathEntry, edge: u32, c: u32, into: u32, base: u32) -> (PathEntry, Option<PathEntry>) {
+    fn cut(p: PathEntry, edge: u32, c: u32, into: u32, base: u32, bp: u32) -> (PathEntry, Option<PathEntry>) {
         let j = path_part(p);
-        if path_edge(p) != edge || j < c {
+        let [a, b] = path_span(p);
+        if path_edge(p) != edge || j < c || (j == c && b != 0 && b < bp) {
             (p, None)
-        } else if j > c {
-            (with_part(with_piece(p, into), base + j - c), None)
+        } else if j == c && bp != 0 && b == bp {
+            (with_span(p, [a, 0]), None)
+        } else if j > c || (bp != 0 && a >= bp) {
+            let q = with_part(with_piece(p, into), base + j - c);
+            (with_span(q, [a.saturating_sub(bp), b.saturating_sub(bp)]), None)
         } else {
-            let second = with_part(with_piece(p, into), base);
-            if path_dir(p) == 0 { (p, Some(second)) } else { (second, Some(p)) }
+            let first = with_span(p, [a, 0]);
+            let second = with_span(with_part(with_piece(p, into), base), [0, b.saturating_sub(bp)]);
+            if path_dir(p) == 0 { (first, Some(second)) } else { (second, Some(first)) }
         }
     }
 
     /// One path entry remapped into one entry, or two in running order across a new split or cut.
     pub(crate) fn entry(&self, p: PathEntry) -> (PathEntry, Option<PathEntry>) {
+        #[cfg(test)]
+        if matches!(self, Self::Cut { .. } | Self::Uncut { .. } | Self::Join { .. }) && self.has_piece(path_edge(p)) {
+            assert_eq!(path_span(p), [0, 0]);
+        }
         match self {
-            Self::Split { edge, new_edge, c, .. } => Self::cut(p, *edge, *c, *new_edge, 0),
-            Self::Cut { edge, k } => Self::cut(p, *edge, *k, *edge, k + 1),
+            Self::Split { edge, new_edge, c, bp, .. } => Self::cut(p, *edge, *c, *new_edge, 0, *bp),
+            Self::Cut { edge, k } => Self::cut(p, *edge, *k, *edge, k + 1, 0),
+            Self::Unplan { edge, i } => {
+                let shift = |x: u32| match x.cmp(i) {
+                    std::cmp::Ordering::Less => x,
+                    std::cmp::Ordering::Equal => 0,
+                    std::cmp::Ordering::Greater => x - 1,
+                };
+                (if path_edge(p) == *edge { with_span(p, path_span(p).map(shift)) } else { p }, None)
+            }
             Self::Uncut { edge, k } => {
                 let j = path_part(p);
                 if path_edge(p) == *edge && j > *k { (with_part(p, j - 1), None) } else { (p, None) }

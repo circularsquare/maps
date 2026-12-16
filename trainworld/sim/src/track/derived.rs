@@ -17,7 +17,7 @@
 //! derived entry (`d_entry`, `d_path_entry` back) and every station a path passes, an anchor too, is a node of it.
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
-use super::net::{path_dir, path_edge, path_part, with_part, Network, PathEntry};
+use super::net::{entry_part, part_field, path_dir, path_edge, path_part, path_span, with_field, with_span, Network, PathEntry};
 use super::service::Run;
 
 /// The first id of extra parts (a track cut inside its piece).
@@ -72,6 +72,7 @@ struct Part {
 pub struct DerivedEdges {
     // Deleting the last branch needs its host even inside an uncompiled batch.
     pub(super) bp_hosts: std::collections::HashMap<u32, u32>,
+    windows: std::collections::HashMap<(u32, u32), u32>,
     /// Per track id: its first part where it is cut, else None (the whole track).
     first: Vec<Option<Part>>,
     /// Per track id: where it is cut, its parts' ids in chainage order (a path entry's part to its derived edge).
@@ -86,7 +87,101 @@ pub struct DerivedEdges {
     cuts: Vec<(u32, f64, u32)>,
 }
 
+impl DerivedEdges {
+    fn none(&self) -> bool {
+        self.cuts.is_empty() && self.extra.is_empty() && self.bp_hosts.is_empty()
+    }
+}
+
 impl Network {
+    pub(super) fn blueprint_host(&self, n: u32) -> Option<(u32, u32, &super::tracks::BlueprintNode)> {
+        let &e = self.dedges.bp_hosts.get(&n)?;
+        let (i, b) = self.edge_recs[e as usize].blueprint_nodes().iter().enumerate().find(|(_, b)| b.node == n)?;
+        Some((e, i as u32 + 1, b))
+    }
+
+    /// The far boundary and every earlier branch a train could take, without subdividing the through path.
+    pub(super) fn windows_ahead(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        let dir = path_dir(p) as usize;
+        let mut span = path_span(p);
+        let start = span[dir];
+        let nodes = self.edge_recs[path_edge(p) as usize].blueprint_nodes();
+        std::iter::once(p).chain(nodes.iter().enumerate().filter_map(move |(i, b)| {
+            let end = i as u32 + 1;
+            if start != 0 && (if dir == 0 { end <= start } else { end >= start }) {
+                return None;
+            }
+            if self.blueprint_part(path_edge(p), b.chainage()) != path_part(p) {
+                return None;
+            }
+            span[1 - dir] = end;
+            Some(with_span(p, span))
+        }))
+    }
+
+    pub(super) fn blueprint_part(&self, e: u32, s: f64) -> u32 {
+        self.cuts_of(e).partition_point(|c| c.1 < s) as u32
+    }
+
+    pub(super) fn window_nodes(&self, p: PathEntry) -> Option<(u32, u32)> {
+        let d = self.d_entry(p)?;
+        let w = self.part(d.edge())?;
+        let e = w.piece as usize;
+        Some((if w.a == u32::MAX { self.edge_a[e] } else { w.a }, if w.b == u32::MAX { self.edge_b[e] } else { w.b }))
+    }
+
+    pub(super) fn windows_into(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        let reverse = super::net::entry_field(path_edge(p), super::net::path_key(p), part_field(p), 1 - path_dir(p));
+        self.windows_ahead(reverse).map(move |q| with_field(p, part_field(q)))
+    }
+
+    fn window_parts(&self, e: u32) -> Vec<Part> {
+        let mut out = vec![];
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        let cuts = self.cuts_of(e);
+        for (i, b) in nodes.iter().enumerate() {
+            let s = b.chainage();
+            let k = self.blueprint_part(e, s) as usize;
+            let p = entry_part(e, 0, k as u32, 0);
+            let mut add = |span, (s0, a), (s1, z)| {
+                out.push(Part { track: TrackId(0), piece: e, s0, s1, a, b: z, next: u32::MAX,
+                    index: part_field(with_span(p, span)), time: self.piece_time(e, s0, s1) });
+            };
+            let ix = i as u32 + 1;
+            let left = if k == 0 { (0.0, u32::MAX) } else { (cuts[k - 1].1, cuts[k - 1].2) };
+            let right = cuts.get(k).map_or((self.edge_len[e as usize], u32::MAX), |c| (c.1, c.2));
+            add([0, ix], left, (s, b.node));
+            add([ix, 0], (s, b.node), right);
+            for (j, prev) in nodes[..i].iter().enumerate().rev().take_while(|(_, x)| x.chainage() > left.0) {
+                add([j as u32 + 1, ix], (prev.chainage(), prev.node), (s, b.node));
+            }
+        }
+        out
+    }
+
+    #[cfg(test)]
+    pub(super) fn check_blueprint_nodes(&self) {
+        let mut hosts = std::collections::HashMap::new();
+        let mut count = 0;
+        for (i, tracks) in self.edge_recs.iter().enumerate() {
+            if tracks.blueprint_nodes().is_empty() { continue; }
+            let e = i as u32;
+            for b in tracks.blueprint_nodes() {
+                assert!(hosts.insert(b.node, e).is_none());
+                assert_eq!(self.node_compiled(b.node), &self.build_node_tracks(b.node));
+            }
+            for part in self.window_parts(e) {
+                for track in self.piece_tracks(e) {
+                    let d = self.d_of(track, part.index).unwrap();
+                    assert_eq!(self.part(d), Some(&Part { track, ..part }));
+                    count += 1;
+                }
+            }
+        }
+        assert_eq!(hosts, self.dedges.bp_hosts);
+        assert_eq!(count, self.dedges.windows.len());
+    }
+
     #[inline]
     fn part(&self, d: u32) -> Option<&Part> {
         if d >= EXTRA_BASE {
@@ -98,25 +193,33 @@ impl Network {
 
     /// Piece `e`'s derived edges again, after the compile laid its tracks (`derive`).
     pub(super) fn derive_parts(&mut self, e: u32) {
-        if self.dedges.cuts.is_empty() && self.dedges.extra.is_empty() {
+        if self.dedges.none() {
             return;
         }
         let dd = &mut self.dedges;
-        for (p, c) in dd.first.iter_mut().zip(dd.chains.iter_mut()).filter(|(p, _)| p.is_some_and(|x| x.piece == e)) {
-            *p = None;
-            c.clear();
+        let start = dd.owned.partition_point(|o| o.0 < e);
+        for (_, _, ids) in dd.owned[start..].iter().take_while(|o| o.0 == e) {
+            for &id in ids {
+                let p = &mut dd.extra[(id - EXTRA_BASE) as usize];
+                if p.piece != e { continue; }
+                if p.index >= 256 {
+                    dd.windows.remove(&(p.track.0, p.index));
+                } else {
+                    dd.first[p.track.0 as usize] = None;
+                    dd.chains[p.track.0 as usize].clear();
+                }
+                p.piece = u32::MAX;
+            }
         }
-        for p in dd.extra.iter_mut().filter(|p| p.piece == e) {
-            p.piece = u32::MAX;
-        }
-        let cuts: Vec<(f64, u32)> = dd.cuts.iter().filter(|c| c.0 == e).map(|c| (c.1, c.2)).collect();
-        let tracks: Vec<(TrackId, u8)> = if cuts.is_empty() || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).map(|t| (t, self.track(t).key)).collect() };
+        let cuts: Vec<(f64, u32)> = self.cuts_of(e).iter().map(|c| (c.1, c.2)).collect();
+        let windows = self.window_parts(e);
+        let tracks: Vec<(TrackId, u8)> = if (cuts.is_empty() && windows.is_empty()) || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).map(|t| (t, self.track(t).key)).collect() };
         // every track of the piece is cut alike, so each part's time is the same on each
         let len = self.edge_len[e as usize];
         let times: Vec<f64> = (0..=cuts.len()).map(|k| self.piece_time(e, if k == 0 { 0.0 } else { cuts[k - 1].0 }, cuts.get(k).map_or(len, |c| c.0))).collect();
         let dd = &mut self.dedges;
         for &(t, key) in &tracks {
-            if dd.first.len() <= t.0 as usize {
+            if !cuts.is_empty() && dd.first.len() <= t.0 as usize {
                 dd.first.resize(t.0 as usize + 1, None);
                 dd.chains.resize(t.0 as usize + 1, vec![]);
             }
@@ -128,11 +231,16 @@ impl Network {
                     o
                 }
             };
-            while dd.owned[o].2.len() < cuts.len() {
+            while dd.owned[o].2.len() < cuts.len() + windows.len() {
                 dd.extra.push(Part { track: t, piece: u32::MAX, s0: 0.0, s1: 0.0, a: 0, b: 0, next: u32::MAX, index: 0, time: 0.0 });
                 let id = EXTRA_BASE + dd.extra.len() as u32 - 1;
                 dd.owned[o].2.push(id);
             }
+            for (&id, w) in dd.owned[o].2[cuts.len()..].iter().zip(&windows) {
+                dd.extra[(id - EXTRA_BASE) as usize] = Part { track: t, ..*w };
+                dd.windows.insert((t.0, w.index), id);
+            }
+            if cuts.is_empty() { continue; }
             let ids: Vec<u32> = std::iter::once(t.0).chain(dd.owned[o].2[..cuts.len()].iter().copied()).collect();
             for (k, &id) in ids.iter().enumerate() {
                 let part = Part {
@@ -222,7 +330,7 @@ impl Network {
     /// anchor's platforms; a train runs straight on into the next part, or turns back at a stop there.
     #[inline]
     pub fn at_cut(&self, p: PathEntry) -> bool {
-        if self.dedges.cuts.is_empty() {
+        if self.dedges.cuts.is_empty() || path_span(p)[1 - path_dir(p) as usize] != 0 {
             return false;
         }
         let k = path_part(p);
@@ -232,7 +340,7 @@ impl Network {
     /// Path entry `p` starts at a cut inside its piece.
     #[inline]
     pub fn from_cut(&self, p: PathEntry) -> bool {
-        if self.dedges.cuts.is_empty() {
+        if self.dedges.cuts.is_empty() || path_span(p)[path_dir(p) as usize] != 0 {
             return false;
         }
         let k = path_part(p);
@@ -295,7 +403,7 @@ impl Network {
 
     /// The path entry naming derived entry `x` exactly: its piece, track, part and direction (`d_entry` back).
     pub fn d_path_entry(&self, x: DEntry) -> PathEntry {
-        with_part(self.d_pentry(x), self.part(x.edge()).map_or(0, |p| p.index))
+        with_field(self.d_pentry(x), self.part(x.edge()).map_or(0, |p| p.index))
     }
 
     /// The derived entry path entry `p` names: its track's part (the whole track where it is not cut; a stub turn's leg
@@ -303,12 +411,7 @@ impl Network {
     /// keys always did. None where there is no such track or part.
     pub fn d_entry(&self, p: PathEntry) -> Option<DEntry> {
         let t = self.entry_track(p).or_else(|| self.piece_tracks(path_edge(p)).next())?;
-        let k = path_part(p);
-        let d = match self.dedges.chains.get(t.0 as usize).filter(|c| !c.is_empty()) {
-            Some(c) => *c.get(k as usize)?,
-            None if k == 0 => t.0,
-            None => return None,
-        };
+        let d = self.d_of(t, part_field(p))?;
         Some(DEntry::new(d, path_dir(p)))
     }
 
@@ -323,6 +426,9 @@ impl Network {
     /// The derived edge of part `k` of track `t`: the track itself where it is not cut. None for a part it lacks.
     #[inline]
     pub fn d_of(&self, t: TrackId, k: u32) -> Option<u32> {
+        if k >= 256 {
+            return self.dedges.windows.get(&(t.0, k)).copied();
+        }
         match self.dedges.chains.get(t.0 as usize).filter(|c| !c.is_empty()) {
             Some(c) => c.get(k as usize).copied(),
             None => (k == 0).then_some(t.0),
@@ -332,13 +438,13 @@ impl Network {
     /// The derived edge path entry `p` runs on: its part of the track it names, where that track runs its way or `p` is
     /// a stub turn's leg (`entry_track`).
     pub fn entry_d(&self, p: PathEntry) -> Option<u32> {
-        self.entry_track(p).and_then(|t| self.d_of(t, path_part(p)))
+        self.entry_track(p).and_then(|t| self.d_of(t, part_field(p)))
     }
 
     /// `entry_d` where the track runs `p`'s way (`track_of`): what the node tables lead on from. A stub turn's leg leads
     /// on only by its own moves (`stub_from`).
     pub(super) fn table_d(&self, p: PathEntry) -> Option<u32> {
-        self.track_of(p).and_then(|t| self.d_of(t, path_part(p)))
+        self.track_of(p).and_then(|t| self.d_of(t, part_field(p)))
     }
 
     /// The derived edge of slot `i` of a table of `d_slots` (`d_slot` back).
@@ -371,7 +477,7 @@ impl Network {
 
     /// Path entry `p`'s running time, s: its part's share of its piece's.
     pub fn entry_time(&self, p: PathEntry) -> f64 {
-        if self.dedges.cuts.is_empty() {
+        if self.dedges.none() {
             return self.edge_time[path_edge(p) as usize];
         }
         match self.entry_d(p) {
@@ -382,7 +488,7 @@ impl Network {
 
     /// Path entry `p`'s length, m: its part's.
     pub fn entry_len(&self, p: PathEntry) -> f64 {
-        if self.dedges.cuts.is_empty() {
+        if self.dedges.none() {
             return self.edge_len[path_edge(p) as usize];
         }
         match self.d_entry(p) {
@@ -433,7 +539,11 @@ impl Network {
     /// Entry `x` arrives at a cut inside its piece, not at the piece's end: trains run straight on into the next
     /// part; only an anchor's platform stands there.
     pub fn d_inner_to(&self, x: DEntry) -> bool {
-        self.part(x.edge()).is_some_and(|p| if x.dir() == 0 { p.b != u32::MAX } else { p.a != u32::MAX })
+        // An answered removal can leave a run on a dead track until services settle.
+        self.part(x.edge()).is_some_and(|p| {
+            let n = if x.dir() == 0 { p.b } else { p.a };
+            n != u32::MAX && !self.dedges.bp_hosts.contains_key(&n)
+        })
     }
 
     /// The chainage of piece position `s` as an offset along entry `x` from where it starts, where `x`'s window
@@ -454,7 +564,7 @@ impl Network {
 
     /// The crossing rule's positions of the move from `x` into `y` at node `n` (`move_at` on their pieces).
     pub fn d_move_at(&self, n: u32, x: DEntry, y: DEntry) -> (f64, f64) {
-        self.move_at(n, self.d_pentry(x), self.d_pentry(y))
+        self.move_at(n, self.d_path_entry(x), self.d_path_entry(y))
     }
 
     /// The piece end side `x` arrives by at its node (`port_side`); None at a cut.
@@ -462,8 +572,7 @@ impl Network {
         if self.d_inner_to(x) {
             return None;
         }
-        let p = self.d_pentry(x);
-        self.port_side(path_edge(p), 1 - path_dir(p))
+        self.arrive_side(self.d_path_entry(x))
     }
 
     /// Whether entry `x` runs a to b along its track's way (`WAY_AB`) or b to a.

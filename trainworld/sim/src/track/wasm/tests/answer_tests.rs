@@ -860,11 +860,154 @@ fn blueprint_node_blocks_a_join_until_the_host_goes() {
     assert!(a.w.net.join_across(host, 1, other, 0).is_none());
     assert!(a.w.net.join_across(other, 0, host, 1).is_none());
     let node = a.w.net.edge_a[branch as usize];
+    assert!(a.w.net.node_compiled(node).ends.iter().any(|x| x.port.real(&a.w.net.node_ports[node as usize]).is_none()));
     assert_eq!(a.run_answered(Op::DeleteEdge { id: host }), 0);
     assert!(a.w.net.dedges.bp_hosts.is_empty());
     assert_eq!(a.w.net.node_ports[node as usize].ends(), &[branch << 1]);
+    assert!(a.w.net.node_compiled(node).ends.iter().all(|x| x.port.real(&a.w.net.node_ports[node as usize]).is_some()));
     assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.dedges.bp_hosts.get(&node), Some(&host));
+}
+
+#[test]
+fn t6710_construct_carries_the_host_station_onto_the_second_half() {
+    let (mut a, _) = line_and_blueprint();
+    let host = edge_under(&a, 2000.0, 0.0);
+    assert_eq!(station_at(&mut a, 4000.0, 0.0), 0, "{}", a.issues());
+    a.settle_owed();
+    let station = platform_near(&a, 4000.0, 0.0);
+    let (piece, _) = a.w.net.anchor_of(station).unwrap();
+    assert_eq!(piece, host);
+    assert!(!a.w.net.station_built(station));
+    let s = a.w.net.project(host, 2000.0, 0.0).0;
+    let (branch, ops) = a.blueprint_node_ops(host, s, (3500.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+    let node = a.w.net.edge_a[branch as usize];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let (second, at) = net.anchor_of(station).unwrap();
+    assert_ne!(second, host);
+    assert_eq!((net.edge_b[host as usize], net.edge_a[second as usize]), (node, node));
+    assert_eq!(at, 2000.0);
+    assert!(net.station_built(station));
+    assert!([host, second, branch].iter().all(|&e| net.edge_built[e as usize]));
+    assert!(net.dedges.bp_hosts.is_empty());
+}
+
+#[test]
+fn t6710_construct_keeps_through_trains_and_quote() {
+    use crate::track::net::{path_edge, path_span};
+    let (mut a, _) = line_and_blueprint();
+    let host = edge_under(&a, 2000.0, 0.0);
+    let (s, _) = a.w.net.project(host, 2000.0, 0.0);
+    let before = a.w.net.line_path(0).to_vec();
+    let summary = a.line_summary(0);
+    let (branch, ops) = a.blueprint_node_ops(host, s, (3500.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+    let node = a.w.net.edge_a[branch as usize];
+    let split_id = |a: &TrackApi| a.construct_ops(&[branch], &[], &[]).into_iter().find_map(|op| match op {
+        Op::Split { new_edge, .. } => Some(new_edge),
+        _ => None,
+    }).unwrap();
+    let id = split_id(&a);
+    let quote = a.construct_cost(&[branch], &[], &[]);
+    assert!(quote > 0.0);
+    assert_eq!(split_id(&a), id);
+    assert_eq!(a.construct_cost(&[branch], &[], &[]), quote);
+    assert_eq!(split_id(&a), id);
+    assert_eq!(a.w.net.line_path(0), before);
+    assert_eq!(a.construct(&[branch], &[]), 0, "{}", a.issues());
+    assert!((a.last_charge() - quote).abs() < EditResult::CHARGE_EPSILON);
+    a.settle_owed();
+    let net = &a.w.net;
+    assert_eq!((net.edge_b[host as usize], net.edge_a[id as usize]), (node, node));
+    assert!(net.dedges.bp_hosts.is_empty());
+    assert!(net.line_path(0).iter().all(|&p| path_span(p) == [0, 0]));
+    let expected: Vec<_> = before.iter().flat_map(|&p| {
+        let e = path_edge(p);
+        std::iter::once(e).chain((e == host).then_some(id))
+    }).collect();
+    assert_eq!(net.line_path(0).iter().copied().map(path_edge).collect::<Vec<_>>(), expected);
+    assert_eq!(a.line_summary(0), summary);
+}
+
+fn t6710_branch_line(a: &mut TrackApi) -> u32 {
+    let far = crate::track::wasm::test_util::node_near(a, 3500.0, 1500.0);
+    assert_eq!(a.add_station(1, far, 0.0, 0.0, 200, "North".into()), 0, "{}", a.issues());
+    crate::track::tests::terminals_at_dead_ends(&mut a.w);
+    let stops = [a.w.net.line_stops(0)[0], far];
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0x1f77b4, "Planned".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(!a.line_broken(l));
+    l
+}
+
+#[test]
+fn t6710_planned_branch_matches_split() {
+    use crate::track::net::{path_key, path_span, path_dir};
+    let (mut a, _) = line_and_blueprint();
+    let (mut twin, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let s = a.w.net.project(e, 2000.0, 0.0).0;
+    let (_, ops) = a.blueprint_node_ops(e, s, (3500.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+    let path = [2.0, e as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    assert_eq!(twin.add_route(&path, &[], 2, false), 0, "{}", twin.issues());
+    twin.settle_owed();
+    let l = t6710_branch_line(&mut a);
+    assert_eq!(t6710_branch_line(&mut twin), l);
+    let paths = |a: &TrackApi, line| {
+        let net = &a.w.net;
+        let path = net.line_path(line);
+        [path.to_vec(), net.return_path(net.line_stops(line), path, net.back_path(line).as_deref())]
+    };
+    let routes = |a: &TrackApi, line| paths(a, line).map(|v| v.into_iter().map(|p| {
+        let net = &a.w.net;
+        let (x, y) = net.path_nodes(p);
+        let pos = |n: u32| (net.node_x[n as usize], net.node_y[n as usize]);
+        (pos(x), pos(y), path_key(p), path_dir(p), net.entry_time(p))
+    }).collect::<Vec<_>>());
+    for path in paths(&a, l) {
+        assert_eq!(path.iter().filter(|&&p| path_span(p) != [0, 0]).count(), 1);
+    }
+    assert_eq!(routes(&a, l), routes(&twin, l));
+    for api in [&mut a, &mut twin] {
+        assert_eq!(api.construct_all(), 0, "{}", api.issues());
+        api.settle_owed();
+        assert!(api.w.svc.lines[l as usize].running);
+    }
+    assert_eq!(a.cash, twin.cash);
+    for line in [0, l] {
+        assert_eq!(routes(&a, line), routes(&twin, line));
+        assert_eq!(a.line_summary(line), twin.line_summary(line));
+        for (run, other) in a.w.svc.lines[line as usize].runs.iter().zip(&twin.w.svc.lines[line as usize].runs) {
+            assert_eq!((&run.node_s, &run.stop_s, &run.turn), (&other.node_s, &other.stop_s, &other.turn));
+        }
+    }
+}
+
+#[test]
+fn t6710_unplan_keeps_the_other_branch() {
+    use crate::track::net::path_span;
+    let (mut a, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let add = |a: &mut TrackApi, x, tip| {
+        let s = a.w.net.project(e, x, 0.0).0;
+        let (branch, ops) = a.blueprint_node_ops(e, s, tip);
+        assert_eq!(a.run_answered(Op::Batch(ops)), 0, "{}", a.issues());
+        branch
+    };
+    let first = add(&mut a, 1200.0, (2700.0, -1500.0));
+    add(&mut a, 2000.0, (3500.0, 1500.0));
+    let l = t6710_branch_line(&mut a);
+    let route = |a: &TrackApi| a.w.net.line_path(l).iter().map(|&p| (a.w.net.path_nodes(p), a.w.net.entry_time(p))).collect::<Vec<_>>();
+    let before = route(&a);
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_span(p) == [0, 2]));
+    assert_eq!(a.run_answered(Op::DeleteEdge { id: first }), 0, "{}", a.issues());
+    assert!(a.w.net.line_path(l).iter().any(|&p| path_span(p) == [0, 1]));
+    assert_eq!(route(&a), before);
+    assert!(!a.line_broken(l));
 }
 
 #[test]
