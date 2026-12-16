@@ -1,5 +1,7 @@
 # T-6705 plan: no line runs past its last stop to turn back, and no end station lends its turn
 
+**Call made mid-build, 12-16 11:28 (orchestrator, to t6705b):** Orchestrator call on your T-3595 stop, from the approved plan (her yes): the far station is 4,000 m past T, over 450 m, so built_past_a_headshunt_to_a_station_leaves_the_line_running's expectation changes to 'turns within 450 m of its end stop, or broken', as the plan's What the player will see says: building track on from a line's end to a station far beyond no longer moves the line's turn out there. It is not a partway reversal: the line does not stop at that station, so a train going there only to turn is the run-past this task removes. Change that expectation, name it in your report, then build the plan and run the full Rust suite. General rule: fix your own code and carry on; stop and ask only before you change any other test's expected result, loosen or skip a check, or change a rule.
+
 Her calls: a-2026-12-15-45 (12-15 21:50, "yes sure we can do this as a fallback": when the 450 m turnback search finds
 nothing, a line never runs on past its last stop to reverse; game-day-324 L41 ran 27.7 km) and 12-15 23:55 on the lent
 turn point ("lets fold it in and measure how many cases get messed up"). Written 12-16 against master 1370a8fbe
