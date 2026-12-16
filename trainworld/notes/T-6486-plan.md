@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 10:10 (orchestrator, to t6486):** Your test's setup is yours to fix (a setup change, not an expectation): the double_ring line doesn't pass B between A and C, so the 'add passed stops' step has nothing to add. Lay the line so it really runs through B without stopping (route it through B's platform track, the way a player draws past a station), assert as setup that B is reported passed, then run the three edits. If it still doesn't reproduce on master in 2 tries, stop and report the shape you need. Once it fails on master at the platform-loss assertion, apply the planned fix, then the full Rust suite and check, and report.
 
+**Call made mid-build, 12-16 10:31 (orchestrator, to t6486):** Orchestrator call on your stop: keep the test's expected result (A pinned side 0). By R22 the arriving run holds the player's pick and the leaving run copies it; that holds for A when a loop opens too. So opening the loop takes A's end pick from the stored pick on the arriving copy, never from the circle's departing copy's side. Fix the code so both copies agree with the stored pick (the leaving copy copies it), then run the regression and the full Rust suite (agent_cargo.py test --full). General rule for the full run: fix your own code and carry on; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. If the stored pick itself is on the departing copy in this fixture, stop and report that shape instead of guessing.
+
 Written 12-16 against master f347bc603. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or
 `docs/`. Read from code; nothing here was run. Survey row 2 of notes/picks-as-hints-2026-12-14.md.
 
