@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-16 09:47 (orchestrator, to t6661):** Review findings: artifacts/trainworld/gemini/t6661-review.md (no PLAN CHANGE). Fix finding 1: spread_delta's lane_corridors call starts from 0.0 instead of ls.rel, so before.plats on inline-joined pieces can drop and shifts can be added twice. Add a test that shows it (an island over an inline joint, then an edit that changes the spread). Then the full Rust suite (agent_cargo.py test --full) and check, and report. Ask with question.py before changing any existing test's expected result.
 
+**Call made mid-build, 12-16 10:00 (orchestrator, to t6661):** t5787_station_stays_where_clicked_near_a_joint: don't change its expectation. That station must still be refused for the count change at the joint, and the refusal must name the count change (R42: 'naming what changes at the joint'), not report PlatformRoom/NoRoomToSpread. Your L1a gap measurement now reaches across the count-change joint and fails first. Make the joint check come before the room check, or keep L1a's measurement to pieces the platform may run across, so the reported reason is Count again. L3 removes that refusal later. Then rerun that test by name and the full suite, and report.
+
 Revised 12-16 after Neon's check (notes/T-6661-check.md, item 5) and Fable's review (notes/T-6661-fable.md). Written
 against master 17ea52724, from the code only (nothing built or run). Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`, `docs/` or `checks/`. Her 12-15: the four "changes partway along the platform" refusals "should
