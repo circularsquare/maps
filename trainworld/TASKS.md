@@ -139,9 +139,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
   - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
   - Other: notes/city-load-scale-2026-12-14.md
-- T-6751 [P2] {L:loading} {goal:P2} Corridors pass works each fact out once at load (taking, 2026-12-16, agent t6751)
-  - Context: L5 of T-6269's load work, filed as its own landing (T-6269 has landed in four pieces). The corridors pass works out each pair's carry-on, settle marks and sums once instead of per sample. About 0.2-0.35 s off NYC's first map; Astra, 50-70 min. Plan: notes/T-6269-plan.md Plan: notes/T-6269-check.md
-  - Goal: NYC's first map loads about 0.2-0.35 s sooner, with nothing drawn differently
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -202,8 +199,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6703 [P2] {L:edit-speed} {goal:P1} Drawing a branch off built track makes a planned cut (taking, 2026-12-16, agent t6703)
-  - Context: Plan: notes/T-6564-plan.md, landing 9c (Astra, about 90 min). The drawing tool and its preview make a planned cut instead of splitting built track; selection treats a planned cut as a part end; host edits needing the node split first. branch_splitting_built_track_owes_trains then expects nothing owed.
+- T-6703 [P2] {L:edit-speed} {goal:P1} Drawing a branch off built track makes a planned cut
+  - Context: Timing only: the plan's North America branch-click pair (master before vs after this landing, a branch off running track vs open ground) and one NYC perf_bench; a bench builder runs them on master.
   - Goal: Branching off a running line is as fast as drawing in open ground (319 ms against 211 on her North America save today)
 - T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
@@ -212,6 +209,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click
   - Context: Left: a quiet-machine Asia clickrun pair, master after this landing vs master before (edit_bench has sLineRails only from this landing), to confirm later clicks wait less; 12-16's pair ran on a busy machine (tree 403-628 ms, master 5.8 s behind page long tasks).
   - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
+- T-6757 [P2] {L:edit-speed} {goal:P1} Settle timing splits into three pieces a click can interrupt (taking, 2026-12-16, agent t6757)
+  - Context: Next landing of T-4442, its own task. After T-6750 the settle timing piece (106-152 ms) is the biggest wait behind later clicks on running track; this splits it into gap pass, fit and end stands, each a point a click can commit on. Step 1 measures on her Asia save first. Astra, about 75 min. Plan: notes/T-4442-plan.md Plan: notes/T-4442-check.md
+  - Goal: Later clicks on running track wait about 50-70 ms less behind the settle timing
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -740,10 +740,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
   - Context: T-6723 landed 12-16 (8744572a0): World Sandbox day-73 load settle now 11 rounds, 3.34 s in its paired native run, a different measure from T-6603's 8.11 s full load before T-6551. Left: one native load of that save on master against a pre-T-6551 build, same method; close if no slower.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
-- T-6612 [P2] {L:track-simplify} {goal:T2} Adding a track beside a single keeps every other join
-  - Context: Add a track beside a single that ends at a double takes away the old track's join to the double's other track, so lines there can stop or reroute. Her rule: adding a track changes no other track's joins. Same on master.
-  - Goal: Adding a track changes no other track's joins, and lines through that joint keep running.
-  - Other: artifacts/trainworld/claude-reviews/t6551-code.md finding 4
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
@@ -795,7 +791,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
   - Other: notes/picks-as-hints-2026-12-14.md; T-6689 found vias.rs via_hits accepts the partner track on an exact hop (requested 0/2 became 3/1)
 - T-6491 [P2] {L:track-rework} An added track connects by itself
-  - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Landing 1 of notes/T-6491-plan.md, about 75 min, Neon.
+  - Context: Her 12-14: 'i guess we ned to have add a track connect a new track by itself, yes ... just reverse the 11-21 calll completely.' Found in gloomilktea's Seoul save, where added express tracks lined up but weren't joined. Plan rewritten 12-16 after T-6718: notes/T-6491-plan.md, one landing, about 60 min, Astra; adds rule R102 (her ask a-2026-12-16-38).
   - Goal: An added track joins whatever a single drawn by hand to that spot would join, and nothing placed moves
   - Other: notes/discord-2026-12-14-crossovers.md
 - T-6492 [P2] {L:track-rework} {goal:T4} A platform follows each of its tracks on its own
@@ -839,15 +835,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
-- T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track (taking, 2026-12-16, agent t6718)
-  - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
-  - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
-- T-6729 [P2] {L:track-rework} Stations across a change in track count (taking, 2026-12-16, agent t6729)
-  - Context: Plan: notes/T-6661-plan.md, landing L3, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
-  - Goal: A station whose platform crosses a change in the number of tracks is built, each track followed on its own
-- T-6737 [P2] {L:track-rework} Station platforms drawn clear of tracks narrowing beside them
-  - Context: Found by T-6727 (artifacts/trainworld/review/t6727/built.png): an island built across a spacing change draws its platform from the home piece's slot offsets (stationSpans), so on the narrow side the tracks run through the grey platform. App only, named as a possible follow-up in notes/T-6661-plan.md L1 Left. Needs a plan.
-  - Goal: A station across a spacing change draws its platform between its tracks along the whole length
+- T-6752 [P3] {L:track-rework} Add a track runs through platforms across count changes
+  - Context: From T-6729: Add a track's station stretch (R97, station_stretch) stops where the track count or kind changes, so an added track ends partway along a platform that now crosses such a change. Needs a design round first (orchestrator's call at T-6729).
+  - Goal: An added track continues to the platform's end across a change in track count or kind
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1014,6 +1004,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
   - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
   - Goal: Landing a two-task tree checks each task's own latest report.
+- T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines
+  - Context: Found at T-6751's landing 12-16: node trainworld/checks/t2405-diagram-hidden.mjs nyc prints PASS on master with 0 complexes and 0 lines (NaN% covered), so it checks nothing. Its input comes through checks/diagram-saves.mjs openSave. Not looked into.
+  - Goal: The check loads NYC's lines and fails when it loads none
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1182,7 +1175,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Labels landed; left: CY, MT, IS, BN, MY, SG, TL measured before packs_reach was stored show 'reach not recorded' until measured again
   - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
-- T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance (taking, 2026-12-16, agent t6732)
+- T-6732 [P2] {L:world-rebuild} {after:T-6716} Long-trip rate as one smooth curve over distance
   - Context: Her 12-16 calls: an S-curve handover over 300-700 km, short and long multipliers per country (US, Japan, Europe, Brazil, a blend for the rest), the big-city pull and Poland's pull dropped, the beach and resort boost kept as its own factor. Domestic trips only.
   - Goal: Long-trip rate falls smoothly with distance and fits the US, Japan and France surveys
   - Other: Plan: notes/T-6732-plan.md
@@ -1193,10 +1186,18 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-16: one page with every in-game city on a map, model dials with near-live results, a city's pairs and trips by distance, all our real data marked by kind and as floor or estimate, and disagreements highlighted by severity. Details in notes/T-6741.md.
   - Goal: She can see the model and the real data side by side and spot where they disagree
   - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
-- T-6742 [P3] {L:world-rebuild} Long trips split by purpose (taking, 2026-12-16, agent t6742)
-  - Context: Her 12-16: replace ground and far trips with purposes, like short trips: business, tourism, shopping, visiting home. Visiting home could keep the same trips per person and reach farther as a country's people spread out; shopping should depend on what is nearby. Would also answer T-6740 (Yakutsk). Her words in notes/T-6742.md.
+- T-6742 [P3] {L:world-rebuild} Long trips split by purpose
+  - Context: Stage 2, the build: purposes replace the ground and far parts in Rust, TypeScript and Python, with one market pass, once T-6753 and T-6754 report and she decides.
   - Goal: Long trips follow why people travel, each purpose fitted to surveys
   - Other: notes/T-6742.md
+- T-6753 [P3] {L:world-rebuild} Fit long trips by purpose, read-only, three curve shapes (taking, 2026-12-16, agent t6753)
+  - Context: Stage 1a of T-6742's design: the purposes rule in Python on the market Field, fitted to stage 0's purpose rows with power, exponential and power-with-cutoff curves side by side, both stay-home forms. Its own module: T-6732 holds longtrip_fit.py. Nothing in the game changes. About 120 minutes, one Opus agent.
+  - Goal: Each purpose's rate and curve fitted, the three shapes and the slope order reported with how sure
+  - Other: notes/T-6742.md; Plan: notes/T-6742-design.md
+- T-6754 [P3] {L:world-rebuild} {after:T-6753} Report whether purposes fit without per-country multipliers
+  - Context: Stage 1b of T-6742's design: the design's six tests on T-6753's fit, three against four purposes, plus Carbon's adds (trips abroad, Hakone and Atami, Brazil's pairs, floors at 1.0x). Her call: a report, not a gate. About 120 minutes.
+  - Goal: She sees how far one world set of purpose numbers gets without per-country multipliers
+  - Other: notes/T-6742.md; Plan: notes/T-6742-design.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
