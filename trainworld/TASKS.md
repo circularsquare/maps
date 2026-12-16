@@ -918,6 +918,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Tapping another platform of the station moves the stop and keeps your other picks; repeat visits still work.
 - T-6671 [P2] {L:track-rework} {goal:T8} Turnback crossover spot picked by the quickest round trip (taking, 2026-12-15, agent t6671)
   - Context: Candidate 11 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'seems fine'. Removes R80 and R83 for one rule: turnbacks may go up to 450 m either side of the platform and the quickest round trip picks. Past the station should be very rare, only where the spot before is very tight. About 90 min. Needs a plan.
+- T-6705 [P2] {L:track-rework} {after:T-6671} No line runs past its last stop to turn back
+  - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Changes R27 and D6, wording to her with the plan.
+  - Goal: No line runs past its last stop to reverse; held saves lose the 14-172 km run-past detours
   - Goal: Turnbacks go before the platform nearly always, past it only where the spot before is very tight.
 - T-6674 [P2] {L:track-rework} {goal:T8} The Passing tracks button runs the station's Add a track
   - Context: Landing 2 of notes/T-6672-plan.md (her 12-15: a thin wrapper over adding tracks). After T-6672's one laying function, the station walk moves into Add a track and the button only picks sides, adds platforms and moves lines out. Nothing changes for players. About 90 min, Astra.
