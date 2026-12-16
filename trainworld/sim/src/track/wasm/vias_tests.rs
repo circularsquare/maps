@@ -119,6 +119,8 @@ fn a_stop_in_its_hop_keeps_the_waypoint() {
 fn on_a_pair_the_run_the_other_way_takes_the_waypoint_s_track() {
     let (mut a, quads, lines) = super::trackdraw_tests::four_tracks();
     let l = lines[0];
+    // Only the westbound waypoint should choose the pair in this test.
+    assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
     assert_eq!(a.add_line_via(l, quads[0], 3, 0.5), 0, "{}", a.issues());
     let keys = |p: &[crate::track::net::PathEntry]| p.iter().filter(|&&p| path_edge(p) == quads[0]).map(|&p| path_key(p)).collect::<Vec<u8>>();
     assert_eq!(keys(a.w.net.line_path(l)), vec![2], "east on slot 3's partner");

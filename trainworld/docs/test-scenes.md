@@ -16,8 +16,8 @@ its own setup.
   never move) and I4 (preview equals edit) noted; when the scene is finished each scene line must run (not broken) and
   pass I1 (its cycle closes) and I2 (its stops are where its trains stand), with nothing noted (I0, I3, I4). The rules: `track/invariants.rs`. A scene the tools refuse, or that
   breaks a rule, fails naming the step.
-- **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on. `straight` alone is left as a
-  blueprint, for the test to finish (lines, crossovers, construct).
+- **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on. `straight` and `chain` leave
+  blueprints for the test to finish. `straight_on` and `chain` keep the API settings supplied by the caller.
 - **Named handles**: each scene returns a struct with the api (`a`) and its stations, lines, joint nodes and pieces.
   Piece handles are looked up after building (a Terminal's scissors split the piece it lays on); a test that edits
   the scene looks pieces up again (`piece_near`, `station_named`, `node_near`).
@@ -37,6 +37,7 @@ its own setup.
 | `teardrop_tail()` / `teardrop_tail_len(stem_len)` / `teardrop(TeardropShape)` | A single tail 0..400 meets a double drawn on from it at `tail_joint`; the double runs `stem_len` (default 3600 m, `junction` at 4000) to `junction`, where two straight legs of `loop_tracks` (default 2) leave east by (+1000, ±400), joined by an arc around through K (`junction + 2000`, 0), all three scaled by `loop_scale` (default 1, about 5.3 km round). First (700), Mid (2400), K, 120 m (one platform on a single loop), no Terminal. No line pre-built; tests add the line they need (e.g. `First, Mid, K` or a balloon lap) | `first`, `mid`, `k`, `tail_end`, `tail_joint`, `junction`, `stem` (double under Mid), `loop_out`, `loop_back` (the legs) | Balloon loops: a lap turning on track behind its first stop, laps going around both ways, long-stem reversal at Mid, loop marker parity |
 | `straight(tracks, len, stations)` / `straight_on(api, ..)` (another running side) | `tracks` west to east 0..`len`; a 120 m station at each `(x, name)`, side platforms on 1 or 2 tracks, islands across more. Not built, no line | `stations` (in the order given) | A plain corridor with the test's own stations, lines and crossovers |
 | `double_ring()` | A plain closed double-track oval: four curved pieces meeting tangentially at west (-2000, 0), north (0, 1500), east (2000, 0) and south (0, -1500). A (-800, 1500), B (800, 1500), C (800, -1500) and D (-800, -1500), 120 m, side platforms placed partway along each piece. Built, no line | `a` (the api), `st_a`, `st_b`, `st_c`, `st_d` | Closed rings, loops that close at either end, stations in the middle of a piece |
+| `chain(api, bypass_y)` / `chain_with_tracks(api, widths, bypass_y)` | W to X to M to Y to E in 2 km pieces, 200 m stations at W and E. Each piece starts with two tracks by default. `widths` sets the four counts from west to east before station placement. `Some(y)` adds a single X to Y via (4000, y) | `nodes` in order, `xm`, `my` | Track directions, fans and platform choices |
 
 A crossover on a straight double is drawn as the player draws it, `draw_xo` (`tests/util.rs`).
 

@@ -33,6 +33,26 @@ impl Build {
         self.ok(r, &format!("{tracks}-track route to ({}, {})", to[2], to[3]));
     }
 
+    fn chain_routes(&mut self, widths: [u8; 4], bypass_y: Option<f64>) -> [u32; 5] {
+        let [wx, xm, my, ye] = widths;
+        let joint = |a: &TrackApi, x| at_node(a, node_near(a, x, 0.0));
+        self.route(free(0.0, 0.0), free(2000.0, 0.0), &[], wx);
+        self.route(joint(&self.a, 2000.0), free(4000.0, 0.0), &[], xm);
+        // Only new rails can fan onto an existing approach. Drawing the narrow end last picks a subset.
+        if my > ye {
+            self.route(free(6000.0, 0.0), free(8000.0, 0.0), &[], ye);
+            self.route(joint(&self.a, 4000.0), joint(&self.a, 6000.0), &[], my);
+        } else {
+            self.route(joint(&self.a, 4000.0), free(6000.0, 0.0), &[], my);
+            self.route(joint(&self.a, 6000.0), free(8000.0, 0.0), &[], ye);
+        }
+        let nodes = [0, 1, 2, 3, 4].map(|k| node_near(&self.a, 2000.0 * k as f64, 0.0));
+        if let Some(y) = bypass_y {
+            self.route(at_node(&self.a, nodes[1]), at_node(&self.a, nodes[3]), &[4000.0, y, 0.0, 0.0], 1);
+        }
+        nodes
+    }
+
     /// A station placed with the station tool on the piece under (x, y), the pointer at (x, y + py); its node.
     #[allow(clippy::too_many_arguments)]
     fn station(&mut self, name: &str, x: f64, y: f64, platform: u16, template: u8, count: u8, py: f64) -> u32 {
@@ -306,13 +326,7 @@ pub(crate) struct NodeStation {
 
 pub(crate) fn node_station() -> NodeStation {
     let mut b = Build::new("node_station");
-    b.route(free(0.0, 0.0), free(2000.0, 0.0), &[], 2);
-    for k in 1..4 {
-        let from = node_near(&b.a, 2000.0 * k as f64, 0.0);
-        b.route(at_node(&b.a, from), free(2000.0 * (k + 1) as f64, 0.0), &[], 2);
-    }
-    let [w, x, m, y, e] = [0, 1, 2, 3, 4].map(|k| node_near(&b.a, 2000.0 * k as f64, 0.0));
-    b.route(at_node(&b.a, x), at_node(&b.a, y), &[4000.0, 400.0, 0.0, 0.0], 1);
+    let [w, x, m, y, e] = b.chain_routes([2; 4], Some(400.0));
     let [west, mid, east] = [(w, "West"), (m, "Mid"), (e, "East")].map(|(n, name)| b.node_station(name, n, 200));
     let line = b.line("L", &[west, mid, east]);
     b.construct_all();
@@ -452,6 +466,30 @@ pub(crate) fn straight_on(a: TrackApi, tracks: u8, len: f64, stations: &[(f64, &
     Straight { a: b.finish(&[]), stations }
 }
 
+/// Scene 11 keeps the plain joints of W - X - M - Y - E available for track edits before construction.
+pub(crate) struct Chain {
+    pub a: TrackApi,
+    pub nodes: [u32; 5],
+    pub xm: u32,
+    pub my: u32,
+}
+
+pub(crate) fn chain(a: TrackApi, bypass_y: Option<f64>) -> Chain {
+    chain_with_tracks(a, [2; 4], bypass_y)
+}
+
+pub(crate) fn chain_with_tracks(a: TrackApi, widths: [u8; 4], bypass_y: Option<f64>) -> Chain {
+    let mut b = Build::on(a, "chain");
+    let nodes = b.chain_routes(widths, bypass_y);
+    let [w, x, m, y, e] = nodes;
+    for n in [w, e] {
+        b.node_station("S", n, 200);
+    }
+    let a = b.finish(&[]);
+    let (xm, my) = (piece_between(&a, x, m), piece_between(&a, m, y));
+    Chain { a, nodes, xm, my }
+}
+
 /// Each scene builds with the player's tools and passes the rule checks (`Build::finish`); the asserts here pin the
 /// handles docs/test-scenes.md promises.
 mod scene_tests {
@@ -550,6 +588,24 @@ mod scene_tests {
         assert_eq!(net.edge_tracks[e as usize], 4);
         assert!(!net.edge_built[e as usize] && net.lines_on_edge(e).is_empty(), "a blueprint with no line");
         assert_eq!(s.stations, [station_named(&s.a, "A"), station_named(&s.a, "B")]);
+    }
+
+    #[test]
+    fn scene_chain() {
+        for bow in [None, Some(400.0), Some(-400.0)] {
+            let Chain { a, nodes: [w, x, m, y, e], xm, my } = chain(api_rich(), bow);
+            let net = &a.w.net;
+            assert_eq!([w, e].map(|n| platform(&a, n)), [200; 2]);
+            assert_eq!([xm, my], [piece_between(&a, x, m), piece_between(&a, m, y)]);
+            assert_eq!([xm, my].map(|p| net.edge_tracks[p as usize]), [2; 2]);
+            assert_eq!(net.node_ports[m as usize].n, 2);
+            assert_eq!([x, y].map(|n| net.node_ports[n as usize].n), [if bow.is_some() { 3 } else { 2 }; 2]);
+            if let Some(offset) = bow {
+                let p = piece_between(&a, x, y);
+                assert_eq!(net.edge_tracks[p as usize], 1);
+                assert_eq!(piece_near(&a, 4000.0, offset), p);
+            }
+        }
     }
 
     #[test]
