@@ -1,5 +1,7 @@
 # T-6668 plan: old saves load as they are (R76, then D6, go)
 
+**Call made mid-build, 12-16 01:01 (orchestrator, to t6668):** Review findings: artifacts/trainworld/gemini/t6668-review.md (Neon). The failing test is a fixture fault, not the code: the saved ring still carried a return path, so it never ran under the old rules. Fix the setup as the review says (clear line_back for the line before a.save() in loop_way_tests.rs), keep the expectation [0]/[l] as planned, fix any other findings, then run your full tests (agent_cargo.py test --full) and report. A failing test: fix your own code or setup; ask before changing an expected result, loosening a check or changing a rule.
+
 Candidate 7 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "yes, this sounds
 great", which overrides her 12-12 yes on D6. Written against master fb25b7ccb. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. This is a removal: no rule is
