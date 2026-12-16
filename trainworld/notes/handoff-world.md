@@ -52,7 +52,10 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   1.149/3.899; window kept 300-700 (shorter ones tested, worse). Ack a-2026-12-16-29 filed. Neon recheck: PASS, no gaps. Ready to build once t5960l lands.
   T-6740 filed (trip counts by what's nearby; her "leave as is for now"). T-6741 (demand explorer, her 12-16): Opus
   plan done (notes/T-6741-plan.md: tools/demandview as twdemand, longtrip_fit's scenario engine via a serve.py
-  helper route, stages 1-2 Astra after T-6716 lands, 3a Opus after T-6732, 3b Astra); Neon check running. Asked
+  helper route, stages 1-2 Astra after T-6716 lands, 3a Opus after T-6732, 3b Astra). Neon check: PASS WITH FIXES
+  (drop prep.py/real.json, match airports at helper start; serve.py and served.json are the orchestrator's to land
+  and wire; helper spawned windowless, exits on stdin EOF; gates in each done-when; Market.directed needs a
+  ground/far split; seconds limits as measured, not gates). Put them in stage 1's brief. Asked
   her: flights / GTMD judging rules, and the exact one-city mode later.
   She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
