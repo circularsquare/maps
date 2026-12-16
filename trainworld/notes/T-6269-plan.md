@@ -82,7 +82,10 @@ Run the laps and digests here (2 each, packing off; 1 each, packing on).
 - `besideSamples`' result type drops `pair`; `steadyBeside` takes that type and still returns `Beside` with `pair`.
 - `made` holds samples only: `remakeSamples` builds no `sums`.
 - `besideSamples` and `besideChanged` make no `putPair`/`unpair` calls and no `oldSums`.
-- `diagramGraph` takes the result type without `pair`.
+- `diagramGraph` takes the result type without `pair`, and so does the test helper `seeing` in corridors.test.ts. It
+  is called on `besideSamples`' raw result (`seeing(raw, 53, 52)`), so typecheck fails until it is widened. Nothing in
+  the test's checks or expected values changes.
+- Step 3 leaves `KEY_M` unused: delete it (`noUnusedLocals`).
 - `lineBands.ts#bands`' empty fallback keeps `pair` (it stands in for `steadyBeside`'s output).
 - `putPair`/`unpair` stay; steady uses them.
 
@@ -120,6 +123,8 @@ None added. One copy removed: the raw pair sums. The pairs exist once, on `stead
 - `besideSamples` callers: lineBands.ts:809; clockPost.ts:91 and checks/diagram-saves.mjs:78 (both into
   `diagramGraph`, graph.ts:134, which reads `.edges` at :209, :239).
 - `steadyBeside` caller lineBands.ts:811 (its fallback object there has `pair`); tests corridors.test.ts:51 on.
+- Test helper `seeing(b: Beside, ...)` corridors.test.ts:53, called on the raw result at :72 (`raw` from :49).
+- `KEY_M` corridors.ts:786, read only in `settle` :934, :943, :944.
 - `carriesOn` :247; callers :543, :584 (recordsOf), :918 (`sameTrack`). `sameTrack` read :950, :956.
 - `settle` :928, callers :1053, :1071. `fate`/`fateOf` :912-917, read :930, :938, :967.
 - The `carry` lookup and distance test: recordsOf :583-590.
@@ -127,7 +132,7 @@ None added. One copy removed: the raw pair sums. The pairs exist once, on `stead
 ## Deletes
 - `remakeSamples`' pair `sums`, the raw `made.sums`, the raw `out.pair` and its `putPair`/`unpair`/`oldSums` in
   `besideSamples` and `besideChanged`.
-- `settle`'s two per-call `Set`s with boxed keys; `carriesOn`'s per-call arrays.
+- `settle`'s two per-call `Set`s with boxed keys, and `KEY_M` with them; `carriesOn`'s per-call arrays.
 - The `carry` lookup for segments out of range.
 - No switch, tool or file goes. The step-0 scripts stay in the worker's scratch.
 
@@ -135,6 +140,7 @@ None added. One copy removed: the raw pair sums. The pairs exist once, on `stead
 - `trainworld/app/src/map/corridors.ts#Beside#besideSamples#besideChanged#recordsOf#remakeSamples#carriesOn#steadyBeside#BesideState`
 - `trainworld/app/src/map/lineBands.ts#bands` (only the result type at the call, if the compiler asks)
 - `trainworld/app/src/diagram/graph.ts#diagramGraph` (parameter type)
+- `trainworld/app/src/map/corridors.test.ts#seeing` (parameter type only)
 - `trainworld/notes/T-6269.md` (L5 before and after: laps, digests, profile table)
 - No docs: no rule changes. No new unit test: the digests on two real saves, packing on and off, check "identical"
   better than a made-up shape.
@@ -147,7 +153,9 @@ None added. One copy removed: the raw pair sums. The pairs exist once, on `stead
 - `npm run test:ts --prefix trainworld/app -- src/map/corridors.test.ts`: every case passes unchanged. That covers
   edits against a whole pass, deletes, the hold and reach.
 - `node trainworld/checks/t4153-net.mjs 2 12 nyc` (edits against whole, `?patch=check`).
-- `node trainworld/checks/diagram-saves.mjs` if it runs without a browser; else name it as not run.
+- `node trainworld/checks/t2405-diagram-hidden.mjs nyc` (Node, no browser). It feeds `besideSamples`' raw result
+  through `diagramGraph` via checks/diagram-saves.mjs, which only exports helpers. It must report the same as on
+  master.
 - `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change refactor`.
 - Budget row: Loading, memory. No benchmark runs in the tree.
 
