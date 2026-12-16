@@ -30,7 +30,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   03:20, notes/T-6716.md; released from the board). National totals give kR 0.86, kT 1.86; pairs say kT ~1.0 (shape);
   eps stays 0.7; one border value can't hold trips abroad (US -29%, GB +34%). Her asks a-2026-12-16-9 (totals or pairs)
   and -10 (accept spread or a home-only level). Review's 4 fixes done (04:xx; both pairs reported, neither applied:
-  median 0.80/1.86, totals 0.86/1.86; border 0.092 leaves US -29%, BR -64%, GB +49%). Ready to land after China's queue (pipeline landing refused while a job runs) with
+  median 0.80/1.86, totals 0.86/1.86; border 0.092 leaves US -29%, BR -64%, GB +49%). Her 12-16 calls: national totals (0.86/1.86), levels at home only, trips abroad
+  separate (T-6730). Ready to land after China's queue (pipeline landing refused while a job runs) with
   `--left T-6716` for her calls and the 2.3 h pass; then rerun `longtrip_fit.py --check` once China's market files are
   back. Australian PDFs deleted. Still to do:
   pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.

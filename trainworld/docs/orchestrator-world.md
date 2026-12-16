@@ -114,7 +114,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   (2) Preview the command with `--dry` and check that every solve unit belongs to the region.
   (3) Measure the country's fit before starting if it isn't on the
   board (`fit_board.py measure <cc> --label "..."`).
-  After: the three fit numbers' change, told to her. A result that is as expected (small, or the size and direction the
+  After: the three fit numbers' change, told to her as now (the new reach) against the with-cut game the country had
+  before, labelled that way, never as against "10 km" (her 12-16: "i dont care about 10km because we are not using
+  that in any actual game version"); if no with-cut measure exists, say so. A result that is as expected (small, or the size and direction the
   change predicts) ships without her: `fit_board.py yes <cc>` and carry on (her 12-15: "please dont wait for my approval
   if something is as expected. you can just keep going"). Only a surprise waits for her look, and a held result never
   holds up work in other places ("theres no reason for run results to block future work in other places").

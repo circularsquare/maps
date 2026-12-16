@@ -146,5 +146,9 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
 - **Mid-build call (12-16, orchestrator, on T-6716's review PLAN CHANGE):** the fit reports both pairs side by side,
   the plan's world median (`world_level`) and the national totals (`national_level`, US and JP from their bands), and
   applies neither; which lands is her call (a-2026-12-16-9). Every output uses one measure (`as_total`) throughout.
+- **Her calls (12-16 morning):** the national totals, kR 0.86 and kT 1.86 ("we can take the national totals it
+  seems"). Trips abroad come out of this fit ("i dont think this necessarily has to be part of the long trip fit"):
+  the levels apply to trips at home only and the border values stay at live; fitting trips abroad against surveys is
+  T-6730. Whether home-only still needs the 2.3 h market-only pass is the builder's to work out.
 
 VERDICT: simplest
