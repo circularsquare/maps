@@ -45,7 +45,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   Plan revised (~11:40): her calls in (S curve yes, resort boost its own factor, domestic only; her "yes S curve"
   = build without waiting once the check passes). Neon recheck: PASS WITH FIXES (5: dep vs leaving_by "elsewhere"
   scaling, t4632.rs reads .b, corridor_file TripPrep domestic factors, domestic default [1,1] + t1148 override
-  compare, wiki pull_w). Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
+  compare, wiki pull_w). Her ~12:00 calls: drop Poland's pull; per-country levels OK, Europe higher; world kT ~2.2;
+  rethink the 300-700 window (shorter/lower?). Fresh Opus planner (t6732q, background) revising the plan; then a
+  light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
   (sim-heavy; Opus review), brief = the plan + notes/T-6732-check.md's fixes; then the one 2.3 h pass. Asked her: Poland's near pull (Warsaw -
   Kraków falls to 4.4k, under 7.2k by rail alone), and France's 300-700 km shortfall as a follow-up. Asked her: build without
   waiting if the done-when passes? France (home 0.65x EMP, abroad 2.6x): ask filed, my pick a follow-up. T-6733 landed 554519a4d: the GTMD

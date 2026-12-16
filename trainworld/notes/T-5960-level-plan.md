@@ -159,6 +159,12 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
   its own thing and we are just droppign big city pulls"; "we should not be thinking about international trips
   here. those are separate": France is judged on domestic trips only. She found the talk unclear: say "domestic",
   name the two numbers and the four survey rows they fit.
+- **Her calls (12-16 ~12:00) on T-6732:** "we should get rid of poland pull, it's the same thing as big city";
+  "i do think we can have separate multipliers per country. i think if we trust france and our intecity actual travel
+  pairs we should probably have higher multipliers for europe"; the world long multiplier "something like 2.2
+  instead of 1.92. it seems like the us and japan might just be a bit low?" (their rows are floors); and on the
+  300-700 km handover: "we picked 300km and 700km kinda arbitrarily right? do we think something lower might make
+  sense? i also feel like the handover is quite long which makes it clunky to work with."
 - **Km travelled (12-16, orchestrator, from t5960l's curve.json; domestic trips 25 km+, km a person a day):** US
   14.5 -> 17.0 (+17%), Japan 7.7 -> 8.4 (+8%), France 8.1 -> 7.3 (-10%; no pull 7.0, -14%), Brazil at half 7.4 -> 5.6
   (-24%). kT works only where the far part has taken over, past about 700 km; 300-700 km is mostly the ground part,
