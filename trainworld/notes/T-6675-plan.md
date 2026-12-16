@@ -1,5 +1,7 @@
 # T-6675 plan: clicks on running track skip the early full page update
 
+**Call made mid-build, 12-15 19:31 (orchestrator, answering t6675b's question 1):** t6673 hasn't landed (its bench is still running), so don't wait for it: rebase onto master now (node trainworld/checks/agent-tree.mjs rebase t6675b), rerun the gates and report. Whichever of the two lands second, I settle the one-line edit_bench overlap at its landing. Question: "T-6675 plan 2 code, NYC and gates passed. edit_bench change is one line in clickRunOf. Is t6673 landed and ready for the requested agent-tree rebase, or should I keep waiting for your signal? I would rebase when ready and rerun gates."
+
 Read-only planner, 12-15, master fac4e8718. Nothing was built or run. Paths are under `trainworld/` unless they start
 with `app/` (= `trainworld/app/`) or `sim/` (= `trainworld/sim/src/track/`). Source of the fault:
 notes/T-4442-regression-2026-12-15.md, confirmed by the orchestrator's 12-15 pair: on her Asia save, later clicks wait
