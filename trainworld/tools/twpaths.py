@@ -55,7 +55,6 @@ class Refused(RuntimeError):
 
 
 def _real_tree():
-    # realpath: a queue job's frozen code copy reaches tools/ through a junction, and its own parent is a cache
     return Path(os.path.realpath(__file__)).parents[1]
 
 

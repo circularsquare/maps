@@ -13,7 +13,6 @@ import faulthandler
 import json
 import os
 import re
-import runpy
 import shutil
 import signal
 import socket
@@ -28,12 +27,6 @@ from pathlib import Path
 import requests
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
-CODE = Path(os.environ.get("TW_CODE_DIR") or HERE.parent)
-if __name__ == "__main__" and sys.argv[1:2] == ["step"] and CODE != HERE.parent:
-    # An explicit queue step (including light_pass) still enters through the live runner.
-    runpy.run_path(str(CODE / "pipeline/world_run.py"), run_name="__main__")
-    sys.exit(0)
-
 sys.path.insert(0, str(HERE))
 import checkout  # noqa: E402  (shared_lock puts its TOOLS on the path)
 import built_dirs  # noqa: E402
@@ -55,7 +48,7 @@ from run_redirect import Redirect, run_main  # noqa: E402
 from run_report import STOPPED  # noqa: E402
 
 # A step imports its own payload after Redirect. Importing inbox there would put live pipeline/ first.
-if HERE.parent == checkout.TOOLS.parent and sys.argv[1:2] != ["step"]:
+if sys.argv[1:2] != ["step"]:
     import build_city  # noqa: F401
     import inbox
     import intercity
@@ -435,7 +428,7 @@ class Run(Rebuild):
         if self.frozen_sim and "TW_SIM_DIR" not in e:
             e["TW_SIM_DIR"] = str(self.frozen_sim / "sim")
             e.setdefault("TW_CARGO_TARGET_DIR", str(self.frozen_sim / "target"))
-        if (self.scratch or CODE != REAL) and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
+        if self.scratch and not (env or {}).get("TW_RUN_ROOT"):  # a solve runs in its stage
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
         e.update(TW_STEP_LOG=str(log), TW_BATCH_STOP=str(self.logs / "STOP"), TW_WORLD_STOP=str(self.stop_file))
@@ -446,7 +439,7 @@ class Run(Rebuild):
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"### {datetime.datetime.now().isoformat(timespec='seconds')} {name} {' '.join(args)}\n")
             f.flush()
-            p = subprocess.Popen([sys.executable, "-I", "-u", str(CODE / "pipeline/world_run.py"), "step", name, *args],
+            p = subprocess.Popen([sys.executable, "-I", "-u", str(HERE / "world_run.py"), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
             limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
             alarm = int(e.get("TW_STEP_ALARM_S", STEP_ALARM_S))
@@ -613,6 +606,7 @@ class Run(Rebuild):
             return self.end(asked, want)
         self.may_start()
         with self.start():
+            shared().wait_landing(self.root)
             rows = self.select()
             reset = [r["id"] for r in rows if self.resets(r)]
             if self.o.get("kind") != "solve":

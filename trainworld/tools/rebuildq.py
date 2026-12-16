@@ -2,6 +2,7 @@
 started one at a time when the core ledger has room, so free compute does queued work.
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py busy              refuse a landing while job code is in use (one path per stdin line)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
@@ -363,6 +364,24 @@ def overlaps(a, b):
 
 def pid_alive(pid):
     return bool(pid) and ledger.alive(int(pid))
+
+
+def busy(files):
+    paths_in_tree = (f.replace("\\", "/").removeprefix("trainworld/") for f in files)
+    if not any(p.startswith(("pipeline/", "checks/")) and not p.endswith((".mjs", ".md"))
+               and p not in run_commit.OUTPUTS for p in paths_in_tree):
+        return None
+    live = {jid: rec for jid, rec in load_state()["jobs"].items()
+            if rec.get("status") == "running" and pid_alive(rec.get("pid"))}
+    reasons = [f"{jid} started {rec.get('started')} (log {rec.get('log')})" for jid, rec in live.items()]
+    root = paths().TW
+    for batch in freeze.live_runs(root):
+        owner = shared_lock.who(batch, root) or {}
+        if run_report.batch_job(owner) not in live:
+            reasons.append(f"{batch} held by pid {owner.get('pid')} ({owner.get('what')}) since {owner.get('since')}")
+    if reasons:
+        return "; ".join(reasons) + ". Pipeline code can't land while it runs: rebuildq.py pause, then finish again once it has ended"
+    return None
 
 
 def run_owns_packs():
@@ -822,18 +841,6 @@ def stop_job(jid, who, force):
     print(f"{jid}: stop requested by {who}")
 
 
-def code_command(cmd, code):
-    """Route Python entry points through Redirect."""
-    script, args = command(cmd)
-    if not script or script == "world_run.py":
-        return cmd
-    i = len(cmd) - len(args) - 1
-    path = Path(cmd[i])
-    if path.suffix == ".py" and path.parent.name in ("pipeline", "checks") and path.parent.parent.name == "trainworld":
-        return [*cmd[:i], str(code / "pipeline/world_run.py"), "step", path.stem, *args]
-    return cmd
-
-
 def exec_job(jid, spawn=None):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
@@ -886,11 +893,8 @@ def exec_job(jid, spawn=None):
             def say(s):
                 out.write(f"{stamp()} {s.strip()}\n")
 
-            code = hold.enter_context(simbin.frozen_code(q.TW, say=say))
-            env.update(TW_CODE_DIR=str(code), TW_RUN_ROOT=str(q.TW))
-            # Chrome's core registry and pinning tool are located relative to the checkout.
-            env.setdefault("TW_BROWSER_SCRIPT", str(q.TW / "checks/city-browser.mjs"))
-            say(f"pipeline/ and checks/ frozen at {code}")
+            # A landing can take the lock after tick but before begin records this job.
+            shared_lock.wait_landing(q.TW, say=say)
             if not env.get("TW_SIM_DIR"):
                 sim = hold.enter_context(simbin.frozen_sim(q.TW, say=say))
                 if sim is not None:
@@ -911,9 +915,8 @@ def exec_job(jid, spawn=None):
             if has_backup(job):
                 dest, what = backup(job)
                 out.write(f"{stamp()} backup {dest}: {what}\n")
-            command = code_command(list(map(str, job["cmd"])), code)
-            cmd = [a.replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
-                   for a in command]
+            cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
+                   for a in job["cmd"]]
             on = simbin.ran_on(q.TW, *job_entries(job, cmd))
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
@@ -1015,8 +1018,8 @@ def run_logged(cmd, out, env):
 
 
 def data_step(out, env, *args):
-    code = Path(env["TW_CODE_DIR"])
-    cmd = [str(paths().PY), "-I", str(code / "pipeline/world_run.py"), "step", *args]
+    q = paths()
+    cmd = [str(q.PY), "-I", str(q.TW / "pipeline/world_run.py"), "step", *args]
     if rc := run_logged(cmd, out, env):
         if rc != run_report.STOPPED and args[0] == "fit_board":
             out.write(f"{stamp()} fit {args[1]} failed, exit {rc}\n")
@@ -1453,6 +1456,11 @@ def main(argv):
         return 0
     if cmd == "status":
         return status("--json" in argv)
+    if cmd == "busy":
+        if reason := busy(sys.stdin.read().splitlines()):
+            print(reason)
+            return 1
+        return 0
     if cmd == "tick":
         print(tick())
         return 0

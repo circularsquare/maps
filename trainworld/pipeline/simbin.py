@@ -47,18 +47,6 @@ def _shared_lock():
     return shared_lock
 
 
-def _wait_landing(root, say=None):
-    """Wait while a landing is merging in `root` (data/work/landing.lock), so sim/ is not copied mid-merge."""
-    shared_lock = _shared_lock()
-    lock = Path(root) / "data/work/landing.lock"
-    said = False
-    while shared_lock.lock_file_live(lock):
-        if not said:
-            (say or (lambda m: print(m, flush=True)))("    a landing is under way: waiting before copying sources")
-            said = True
-        time.sleep(5)
-
-
 def beside(root, *copied):
     """Every top-level folder of `root` but the `copied` ones, to link beside a frozen copy: sim/ and app/ sources
     reach outside themselves (include_str! of app/ files, pipeline/longhaul.json, ../data), and a hand-kept list
@@ -247,7 +235,7 @@ def _stage(root, cache_dir, folders, links, ignore, say):
     lock = Path(root).resolve() / "data/work/landing.lock"
     cache_dir.mkdir(parents=True, exist_ok=True)
     while True:
-        _wait_landing(root, say=say)
+        sl.wait_landing(root, say=say)
         with _LEASE_GUARD:
             _LEASE_SEQ += 1
             seq = _LEASE_SEQ
@@ -313,32 +301,6 @@ def _freeze(root, cache_dir, folders, marker, ignore, digest, say, keep_old=SIM_
             drop_linked(stage)
         raise
     return entry
-
-
-@contextlib.contextmanager
-def frozen_code(root, say=None):
-    from run_commit import OUTPUTS
-
-    root = Path(root).resolve()
-    folders = ("pipeline", "checks")
-    outputs = {root / name for name in OUTPUTS}
-
-    def ignore(directory, names):
-        return [n for n in names if n == "__pycache__" or Path(directory) / n in outputs]
-
-    def digest(stage):
-        h = hashlib.sha256()
-        for folder in folders:
-            for p in sorted((stage / folder).rglob("*")):
-                if p.is_file():
-                    h.update(p.relative_to(stage).as_posix().encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
-        return h.hexdigest()[:16]
-
-    entry = _freeze(root, _cache_dir(root, "code"), folders, "pipeline/world_run.py", ignore, digest, say)
-    try:
-        yield entry
-    finally:
-        _release_lease(entry)
 
 
 def freeze_app(root):

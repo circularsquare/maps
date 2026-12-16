@@ -14,16 +14,6 @@ import testroot  # noqa: E402
 from testroot import rebuildq  # noqa: E402
 
 
-def queue_tree(test):
-    import contextlib
-    from unittest import mock
-    root = testroot.make(test)
-    lease = mock.patch.object(rebuildq.simbin, "frozen_code", side_effect=lambda *a, **kw: contextlib.nullcontext(root.parent / "code"))
-    lease.start()
-    test.addCleanup(lease.stop)
-    return root
-
-
 def make_backup(task, age):
     d = rebuildq.WORK / f"pre-{task.replace('-', '')}"
     (d / "packs").mkdir(parents=True)
@@ -97,7 +87,7 @@ class Rules(unittest.TestCase):
 
     def setUp(self):
         from unittest import mock
-        self.root = queue_tree(self)
+        self.root = testroot.make(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         for name, val in (("load_waiting", []), ("load", (16, [])), ("prune", ([], []))):
             p = mock.patch.object(rebuildq.ledger, name, return_value=val)
@@ -284,7 +274,7 @@ class WorldAllowance(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = queue_tree(self)
+        self.root = testroot.make(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         usage = collections.namedtuple("usage", "total used free")
         for obj, name, val in ((rebuildq.ledger, "load_waiting", []),
@@ -358,7 +348,7 @@ class WorldCores(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = queue_tree(self)
+        self.root = testroot.make(self)
         rebuildq.STATE_DIR.mkdir(parents=True)
         self.script = self.root / "x.py"
         self.script.write_text("", encoding="utf-8")
@@ -553,22 +543,11 @@ class RealTreeRefused(unittest.TestCase):
 
 
 class DirectMessages(unittest.TestCase):
-    def test_routes_only_script_positions_through_copy(self):
-        code = self.root.parent / "code"
-        py = ["{py}", "-I"]
-        live = [*py, "trainworld/pipeline/world_run.py", "build", "T-1", "seo"]
-        self.assertEqual(rebuildq.code_command(live, code), live)
-        args = ["seo", "--out", "trainworld/pipeline/arg.py"]
-        step = [*py, str(code / "pipeline/world_run.py"), "step"]
-        for folder, name in (("pipeline", "build_city"), ("checks", "pack_gate")):
-            cmd = [*py, f"trainworld/{folder}/{name}.py", *args]
-            self.assertEqual(rebuildq.code_command(cmd, code), [*step, name, *args])
-
     """T-6002: every queue end sends one direct message via inbox.send, plus spawn-token, write-on-change, and .err cleanup."""
 
     def setUp(self):
         from unittest import mock
-        self.root = queue_tree(self)
+        self.root = testroot.make(self)
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         self.jobs = [
             {"id": "j1", "task": "T-1", "what": "one", "cmd": ["{py}", "x.py"], "cores": 1},
@@ -685,6 +664,40 @@ class DirectMessages(unittest.TestCase):
             self._run_exec(job, "ok", 0, freeze_err="refused")
             prune.assert_not_called()
 
+    def test_busy_refuses_only_job_code_for_live_jobs(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        self.write_state({"jobs": {"j1": dict(status="running", pid=123, started="yesterday", log="j1.log")}})
+        with mock.patch.object(rebuildq, "pid_alive", return_value=True) as alive, \
+                mock.patch.object(rebuildq.freeze, "live_runs", return_value=["batch-a"]) as runs, \
+                mock.patch.object(rebuildq.shared_lock, "who", return_value={"what": "world_run a: the run job j1"}):
+            self.assertIsNone(rebuildq.busy(["app/foo", "tools/a.py", "checks/a.mjs", "docs/a.md", "pipeline/a.md",
+                                             "pipeline/world_plan.json", r"trainworld\pipeline\borders.json"]))
+            for path in ("pipeline/x.py", r"trainworld\checks\pack_gate_fleet.json"):
+                reason = rebuildq.busy([path])
+                self.assertIn("j1 started yesterday", reason)
+                self.assertIn("j1.log", reason)
+                self.assertNotIn("batch-a", reason)
+            runs.return_value = []
+            for live in (True, False):
+                alive.return_value = live
+                with mock.patch.object(sys, "stdin", io.StringIO("trainworld/pipeline/world_run.py\n")), \
+                        contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(rebuildq.main(["busy"]), int(live))
+                if live:
+                    self.assertIn("rebuildq.py pause", out.getvalue())
+                else:
+                    self.assertEqual(out.getvalue(), "")
+
+    def test_busy_names_a_hand_run(self):
+        from unittest import mock
+
+        with mock.patch.object(rebuildq.freeze, "live_runs", return_value=["batch-a"]), \
+                mock.patch.object(rebuildq.shared_lock, "who", return_value={"pid": 123, "what": "the run"}):
+            self.assertIn("batch-a held by pid 123", rebuildq.busy(["checks/pack_gate_fleet.json"]))
+
     def test_job_leases_one_sim_across_settle_and_freeze_outside_landing_waits(self):
         import contextlib
         from unittest import mock
@@ -705,11 +718,15 @@ class DirectMessages(unittest.TestCase):
             if name == "packs":
                 events.append("unlock")
 
+        def wait(root, say):
+            self.assertEqual(root, self.root)
+            events.append((rebuildq.load_state()["jobs"]["j1"]["status"], "wait"))
+
         def run(cmd, out, env):
-            self.assertEqual(env["TW_RUN_ROOT"], str(self.root))
-            self.assertEqual(env["TW_CODE_DIR"], str(self.root.parent / "code"))
+            self.assertNotIn("TW_RUN_ROOT", env)
+            self.assertNotIn("TW_CODE_DIR", env)
             if "step" in cmd:
-                self.assertEqual(cmd[2], str(self.root.parent / "code/pipeline/world_run.py"))
+                self.assertEqual(cmd[2], str(self.root / "pipeline/world_run.py"))
                 self.assertEqual((env["TW_SIM_DIR"], env["TW_CARGO_TARGET_DIR"]), (str(top / "sim"), str(top / "target")))
             if "stamps" in cmd:
                 self.assertEqual(cmd[4:6], ["fit_board", "stamps"])
@@ -744,13 +761,14 @@ class DirectMessages(unittest.TestCase):
                     mock.patch.object(rebuildq, "run_logged", side_effect=run), \
                     mock.patch.object(rebuildq.shared_lock, "held", side_effect=trace_lock), \
                     mock.patch.object(sb, "sim_cache_dir", return_value=cache), mock.patch.object(sb, "link_into"), \
-                    mock.patch.object(sb, "_wait_landing", side_effect=lambda *a, **k: events.append("wait")), \
+                    mock.patch.object(rebuildq.shared_lock, "wait_landing", side_effect=wait), \
                     mock.patch.object(sb, "build", return_value=("program", None)) as build, \
                     mock.patch.object(board, "measure", side_effect=ValueError("no survey")) as measure, \
                     mock.patch.object(rebuildq.freeze, "_freeze", side_effect=freeze), \
                     mock.patch.object(rebuildq.run_commit, "commit", side_effect=lambda *a, **k: events.append("sync") or ("ok", None)):
                 rebuildq.exec_job(job["id"])
-                self.assertEqual(events, ["wait", "lock", "write", "settle", ("freeze", True), "unlock", "sync"])
+                self.assertEqual(events, [("running", "wait"), ("running", "wait"), "lock", "write", "settle",
+                                          ("freeze", True), "unlock", "sync"])
                 self.assertFalse(sb._key_in_use(cache, top.name))
                 self.assertEqual(paths, [(str(top / "sim"), str(top / "target"))] * 2)
                 build.assert_called_once_with(self.root, "trip_bands", sim=paths[0][0], target=paths[0][1],
@@ -979,7 +997,7 @@ class RowOverlap(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         import collections
-        self.root = queue_tree(self)
+        self.root = testroot.make(self)
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         self.wr = self.root / "world_run.py"
         self.wr.write_text("", encoding="utf-8")

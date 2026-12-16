@@ -107,13 +107,11 @@ old keys and deletes older unused ones). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_D
 the run prints, and reports as a note, every file where an external copy is not HEAD's `sim/`, saying which match the
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
-**One Python copy per queue job.** At job start `rebuildq.py` leases a separate content-keyed copy of
-`pipeline/` and `checks/` in `%TEMP%/tw-code-cache`. Python steps use that copy (`TW_CODE_DIR`) through the
-fit settle, so a landing between the before stamps and the settle cannot change how the steps compare packs.
-The parent `world_run.py` starts in the checkout and loads its modules at startup. Steps use `TW_RUN_ROOT`
-for live data and tracked outputs, or the scratch or solve tree when one is selected. Hand runs without
-`TW_CODE_DIR` use the checkout. Scripts in `tools/` are not copied. Browser JavaScript runs from the
-checkout so Chrome uses the shared core registry and pinning tool.
+**Code stands still while a job runs.** Jobs run from the checkout, and landings that touch
+`pipeline/` or `checks/` are refused while a job runs, except for `.mjs`, `.md` and the files runs
+write (`run_commit.OUTPUTS`). A queue job with a live running process or a world run holding a
+`batch-*` lock waits out any landing already in progress before running steps.
+If a landing is refused, run `rebuildq.py pause` and finish again once the named work ends.
 
 **Backups and retries** (T-4659). Build and rebuild refuse held rows, rows claimed by a live
 batch, and shipped rows missing from the registry when they need a fresh build. They back up

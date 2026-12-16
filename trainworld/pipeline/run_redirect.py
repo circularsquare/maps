@@ -9,7 +9,6 @@ import sys
 from pathlib import Path, PurePath
 
 import built_dirs
-import checkout
 from run_commit import OUTPUTS
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
@@ -49,21 +48,16 @@ class Redirect:
         self.prefixes = [(_norm(os.path.join(r, *p.split("/"))), os.path.join(self.root, *p.split("/")))
                          for p in ("data/packs", "data/work", built_dirs.RES9, built_dirs.PAIRS,
                                    "app", *OUTPUTS)]
-        self.maps = checkout.MAPS
-        self.parent = _norm(REAL.parent)
-        self.artifacts = _norm(REAL.parent / "artifacts")
         self.code = [_norm(HERE), _norm(REAL / "checks")]
 
     def value(self, v):
-        if isinstance(v, (str, PurePath)) and len(str(v)) >= len(self.parent):
+        if isinstance(v, (str, PurePath)) and len(str(v)) >= len(self.real):
             o = os.path.normpath(str(v))
             s = os.path.normcase(o)
             new = None
             if s == self.rootn or s.startswith(self.rootn + os.sep):
                 return v  # already in the scratch tree (a scratch tree inside data/work, say)
-            if s in (self.parent, self.artifacts) or s.startswith(self.artifacts + os.sep):
-                new = str(self.maps) + o[len(self.parent):]
-            elif s == self.real:
+            if s == self.real:
                 new = self.root
             else:
                 for src, dst in self.prefixes:

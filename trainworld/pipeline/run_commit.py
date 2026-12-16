@@ -38,7 +38,7 @@ import shared_lock  # noqa: E402
 GAME_DIR = "app/src/game"
 GAME_OUTPUTS = tuple(f"{GAME_DIR}/{g}" for g in freeze.GAME)
 PIPELINE_OUTPUTS = ("pipeline/world_plan.json", freeze.SHIPPED, fit_board.BOARD.as_posix())
-# Frozen jobs read or write these files in the run root instead of their code copy.
+# Runs write these files, so changes to them don't count as code changes.
 OUTPUTS = (*GAME_OUTPUTS, *PIPELINE_OUTPUTS, "pipeline/borders.json")
 WAIT_S = 30 * 60
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

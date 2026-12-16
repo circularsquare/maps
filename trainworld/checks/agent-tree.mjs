@@ -1001,6 +1001,17 @@ export function trackRulesNotice(dir, base, tip, finish, main = maps) {
 }
 
 const LAND_ATTEMPTS = 4;
+function jobRefusal(files) {
+  const r = spawnSync(pythonExe(), ['trainworld/tools/rebuildq.py', 'busy'], {
+    cwd: maps, input: files.join('\n'), encoding: 'utf8', windowsHide: true, timeout: 30e3,
+  });
+  if (!r.error) {
+    if (r.status === 0) return null;
+    if (r.status === 1 && r.stdout?.trim()) return r.stdout.trim();
+  }
+  return `rebuildq.py busy check failed (${r.error || r.stderr?.trim() || r.signal || r.status}), refusing to land`;
+}
+
 function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mine = [], simOwed = false, gate = null, finish } = {}) {
   const treeName = path.basename(dir);
   // Recheck ownership, blockers and dirty work after the wait, even for a tree tested earlier.
@@ -1012,6 +1023,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
   // refuses, and the landing rebases onto the new master and goes again.
   let checks;
   for (let attempt = 1; ;) {
+    const refusal = jobRefusal(tw);
+    if (refusal) fail(`${treeName}: ${refusal}`);
     const base = git(maps, 'rev-parse', 'master');
     tell(`${treeName}: landing.lock held, rebasing onto ${base.slice(0, 9)}`);
     rebaseOnto(dir, base);
@@ -1595,6 +1608,8 @@ function finishRound(specs) {
         if (pre.error) throw new Error(pre.error);
         for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
         if (dry) {
+          const refusal = jobRefusal(pre.tw);
+          if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
           const wikiTrig = wikiTriggers(s.dir, pre.tw);
           const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
           line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
@@ -1865,6 +1880,8 @@ if (cmd === 'new') {
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw, dir)) console.log(`WARNING overlap: ${w}`);
+    const refusal = jobRefusal(pre.tw);
+    if (refusal) console.log(`WARNING ${refusal}`);
     const wikiTrig = wikiTriggers(dir, pre.tw);
     const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
     console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work${wikiDry}`);

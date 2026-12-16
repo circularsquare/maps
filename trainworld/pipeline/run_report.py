@@ -59,6 +59,10 @@ def batch_folder(root, real, batch):
     return logs / batch
 
 
+def batch_job(owner):
+    return owner.get("what", "").partition(" job ")[2]
+
+
 def stop(argv, real):
     parser = argparse.ArgumentParser(prog="world_run.py stop")
     parser.add_argument("target")
@@ -73,7 +77,8 @@ def stop(argv, real):
         owner = shared_lock.who(lock, root=root)
         if not owner:
             raise SystemExit(f"cannot read owner of {lock}")
-        if " job " not in owner["what"]:
+        job = batch_job(owner)
+        if not job:
             folder = batch_folder(root, real, name)
             shared_lock.write_atomic(folder / "STOP", who)
             if args.now and shared_lock.is_held(lock, root=root) and shared_lock.who(lock, root=root) == owner:
@@ -81,7 +86,7 @@ def stop(argv, real):
                 shared_lock.write_atomic(folder / "report.txt", f"{name}: {stop_message(who)} (--now)\n")
             print(f"{name}: stop requested by {who}")
             return
-        name = owner["what"].split(" job ")[1]
+        name = job
     elif root != real:
         raise SystemExit(f"no live batch named {name} at {root}")
     import rebuildq

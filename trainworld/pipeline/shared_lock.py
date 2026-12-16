@@ -309,6 +309,16 @@ def lock_file_live(path, limit_s=45 * 60):
     return age <= limit_s and pid_alive(pid)
 
 
+def wait_landing(root, say=None):
+    lock = Path(root) / "data/work/landing.lock"
+    said = False
+    while lock_file_live(lock):
+        if not said:
+            (say or (lambda m: print(m, flush=True)))("    a landing is under way: waiting")
+            said = True
+        time.sleep(5)
+
+
 def app_busy(root):
     """T-4571, T-4881: why root's app/ is not fit to read now, or None. checks/agent-tree.mjs holds data/work/landing.lock from
     before a landing's merge until its commit is in, and a process whose landing changed sim/ keeps
