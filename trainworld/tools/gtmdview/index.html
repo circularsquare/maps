@@ -1,0 +1,140 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trips abroad, 2019</title>
+<link rel="icon" href="data:,">
+<style>
+* {box-sizing:border-box}
+body {margin:auto; max-width:1700px; padding:24px 3vw; font:15px/1.4 "Segoe UI",sans-serif; color:#19343d; background:#fafbf9}
+header,nav,.key,.scale,li,.heading {display:flex; align-items:center}
+header,.heading,li,.scale {justify-content:space-between}
+h1 {font:normal 36px Georgia,serif; letter-spacing:-1px; margin:0}
+header {padding-bottom:20px; border-bottom:1px solid #d9e2e0; gap:12px; flex-wrap:wrap}
+nav {background:#e9efee; padding:4px; border-radius:10px}
+button,select {font:inherit; color:inherit; cursor:pointer; background:none; border:none}
+button {padding:8px 15px; border-radius:7px; font-weight:600}
+button[aria-pressed=true] {background:#155c65; color:white}
+main {display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:2vw; margin:20px 0}
+section {display:flex; flex-direction:column; justify-content:space-between; min-width:0}
+.heading {gap:12px; flex-wrap:wrap}
+select {font-size:21px; font-weight:600; max-width:100%; width:265px; text-overflow:ellipsis; padding:5px 0}
+#hint,footer,.key,p {color:#51686e; font-size:14px}
+svg {width:100%; display:block; margin:14px 0}
+path {stroke:#fafbf9; stroke-width:.65; fill-rule:evenodd}
+path[data-code] {cursor:pointer}
+path[data-code]:hover {stroke:#183640; stroke-width:1.3}
+.key {flex-wrap:wrap; gap:14px 24px; margin:10px 0}
+.key i {display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:6px}
+.scale {width:min(380px,100%); font-variant-numeric:tabular-nums; position:relative; padding-top:14px}
+.scale:before {content:""; position:absolute; inset:0 0 auto; height:10px; background:var(--gradient); border-radius:4px}
+aside {padding:18px 20px; background:white; border:1px solid #d9e2e0; border-radius:14px}
+h2 {font-size:19px; margin:0}
+p {margin:3px 0 12px}
+ol {margin:0; padding:0; font-size:14px; font-variant-numeric:tabular-nums}
+li {gap:7px; height:clamp(25px,3.25vh,36px); background:linear-gradient(to right,#ebf6f4 var(--bar),transparent var(--bar)); border-bottom:2px solid white}
+li span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1}
+li small {width:20px; text-align:center; color:#657d82}
+li b {font-weight:600}
+footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
+#tip {position:fixed; pointer-events:none; padding:8px 12px; border-radius:7px; background:#183640; color:white; max-width:260px}
+@media(max-width:850px){main{grid-template-columns:1fr} body{padding:14px} button{font-size:14px} select{width:100%}}
+</style>
+<header>
+<h1>Trips abroad, 2019</h1>
+<nav><button aria-pressed="true">From this country</button><button aria-pressed="false">To this country</button></nav>
+</header>
+<main>
+<section>
+<div class="heading"><select aria-label="Country"></select><span id="hint"></span></div>
+<svg viewBox="0 0 1080 500" aria-label="World map"></svg>
+<div>
+<strong>One-way trips a day per million residents of the origin country</strong>
+<div class="key">
+<div class="scale"><span>0.1</span><span>1</span><span>10</span><span>100</span><span>1,000</span><span>10,000+</span></div>
+<span><i style="background:#ed794c"></i>Selected</span><span><i style="background:#d9dedd"></i>No data</span>
+</div>
+<p>Each visit counts twice, once each way.</p>
+</div>
+</section>
+<aside><h2></h2><p>A day per million people</p><ol></ol></aside>
+</main>
+<footer>GTMD 2.0 (EUI), CC BY 4.0, from UN Tourism arrivals. Population from Natural Earth.<br>
+Some pairs are measured, others estimated by GTMD; the data doesn't say which.</footer>
+<div id="tip" hidden></div>
+<script type="module">
+const $ = s => document.querySelector(s)
+const picker = $('select'), tip = $('#tip'), buttons = document.querySelectorAll('button')
+const {names, shapes, pops, flows} = await fetch('./data.json').then(r => r.json())
+Object.assign(names, {USA:'United States', GBR:'United Kingdom', KOR:'South Korea', PRK:'North Korea',
+  HKG:'Hong Kong', MAC:'Macao', TWN:'Taiwan', NLD:'Netherlands', IRN:'Iran', BOL:'Bolivia',
+  TZA:'Tanzania', LAO:'Laos', VEN:'Venezuela', COD:'DR Congo'})
+const countries = Object.keys(names).sort((a,b) => names[a].localeCompare(names[b]))
+const paths = new Map()
+let active = 'USA', incoming = false, pinned = false
+const palette = ['#e1f4ed','#a3dfcc','#53bdb3','#218e9c','#155a7e','#132d58']
+$('.scale').style.setProperty('--gradient','linear-gradient(to right,' + palette + ')')
+function color(rate) {
+  if (rate == null) return '#d9dedd'
+  const t = Math.max(0,Math.min(5,1+Math.log10(rate)))
+  const i = Math.min(4,Math.floor(t))
+  return 'color-mix(in srgb,' + palette[i] + ' ' + (i+1-t)*100 + '%,' + palette[i+1] + ')'
+}
+function figure(rate) {
+  if (rate == null) return 'No data'
+  if (rate > 0 && rate < 0.01) return '<0.01'
+  return rate.toLocaleString('en-US',{maximumFractionDigits:rate < 1 ? 2 : rate < 10 ? 1 : 0})
+}
+function rateFor(code) {
+  return incoming ? flows[code]?.[active] : flows[active]?.[code]
+}
+function render() {
+  tip.hidden = true
+  picker.value = active
+  $('#hint').textContent = pinned ? 'Pinned. Click again or press Escape to unpin.' : 'Hover a country. Click to pin.'
+  buttons.forEach((button,i) => button.setAttribute('aria-pressed', Boolean(i) === incoming))
+  for (const [code,path] of paths) path.style.fill = code === active ? '#ed794c' : color(rateFor(code))
+  $('h2').textContent = incoming ? 'Top 20 origins' : 'Top 20 destinations'
+  const ranked = countries.filter(code => rateFor(code) != null)
+    .sort((a,b) => rateFor(b)-rateFor(a)).slice(0,20)
+  $('ol').replaceChildren()
+  if (!ranked.length) $('ol').textContent = !incoming && !pops[active] ? 'No population data' : 'No data'
+  ranked.forEach((code,i) => {
+    const row = document.createElement('li')
+    row.innerHTML = '<small></small><span></span><b></b>'
+    row.children[0].textContent = i+1
+    row.children[1].textContent = row.title = names[code]
+    row.children[2].textContent = figure(rateFor(code))
+    row.style.setProperty('--bar',100*rateFor(code)/(rateFor(ranked[0]) || 1)+'%')
+    $('ol').append(row)
+  })
+}
+for (const code of countries) picker.add(new Option(names[code],code))
+for (const [code,d] of Object.entries(shapes)) {
+  if (code === 'ATA') continue
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path')
+  path.setAttribute('d',d)
+  $('svg').append(path)
+  paths.set(code,path)
+  if (!names[code]) continue
+  path.dataset.code = code
+  path.onpointerenter = () => {
+    if (!pinned && active !== code) { active = code; render() }
+  }
+  path.onpointermove = e => {
+    if (!pinned || code === active) return
+    const rate = rateFor(code)
+    tip.textContent = names[code] + ' · ' + figure(rate) + (rate == null ? '' : ' a day per million people')
+    tip.hidden = false
+    tip.style.left = Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px'
+    tip.style.top = Math.max(0,e.clientY-tip.offsetHeight-10)+'px'
+  }
+  path.onpointerleave = () => tip.hidden = true
+  path.onclick = () => { if (!pinned) active = code; pinned = !pinned; render() }
+}
+picker.onchange = () => { active = picker.value; pinned = true; render() }
+buttons.forEach((button,i) => button.onclick = () => { incoming = Boolean(i); render() })
+document.onkeydown = e => { if (e.key === 'Escape') { pinned = false; render() } }
+render()
+</script>
+</html>
