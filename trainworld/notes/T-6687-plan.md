@@ -1,5 +1,7 @@
 # T-6687 plan: Rust test runs take less time
 
+**Call made mid-build, 12-15 19:04 (orchestrator, answering t6687's question 1):** Try master's command once, as the plan says. If it is refused, don't look for another spelling: finish everything else, then report with the refusal's exact text and the timing pair left for a builder. Question: "L1 requires master agent_cargo.py --tree t6687 test t5674_resplit_invariant_across_leg_flips after the second blank line. Only my tree command can reach the ledger per the brief. Should I try the master command here and stop on refusal, or have your builder run it as planned? I recommend the builder if the master command cannot claim cores. My first test is underway now."
+
 Written 12-15 against master 82567a62a, from notes/T-6687-measure.md (b6687), notes/T-5738.md (the profile A/B: opt-level
 0 rebuilds in 112-132 s where opt-level 1 takes 275 s, and runs the track suite in 1489 s instead of 245 s; 256 code
 units bought nothing) and notes/rust-test-trim-2026-12-03.md. Nothing here was built or run. Tooling only.
