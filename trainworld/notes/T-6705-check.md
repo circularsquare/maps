@@ -1,0 +1,27 @@
+VERDICT: simplest
+Deleting `Lends`, `Turn::Lent`, `turnless`, `match_lent`, and the `lent` arrays collapses run-end turns into one bounded rule in `TurnState` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L54-L110)) shared by `net/cycle.rs`, `check_route_with`, and `service/build.rs`. Pruning `FRESH` states outside reach would break balloon/oval ends that carry on without reversing (R95), and bounding only `Turn::RunEnd` would let run-past slip back as `Turn::Bare`.
+
+2. edit time ok
+`end_reach` is a small bounded Dijkstra (`platform_reach + 450 m`), run at most twice per `Pass::new` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L617-L663), skippable for circles) and lazily in `run_turns` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L742-L774)) only when reversing off a stop while `FRESH` is set. No whole-world scan or whole-save work per edit.
+
+3. derived state: none
+`end_reach` is computed on demand from built track; `Lends`/`lent` state is deleted and nothing new is stored on `Network` or `LineData`.
+
+4. visible: as asked
+Matches her 12-15 a-2026-12-15-45 (450 m fallback, no run-past, old saves mend/v0.4 turning, edits refused) and 12-15 23:55 (fold in lent turn points, measure on held saves first). Three unrequested ideas stay parked in "Not asked for" ([T-6705-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6705-plan.md#L128-L132)).
+
+4b. limits: ok
+No fixed speed or memory stop numbers (only a 20-min wall-clock cap on step 0's resumable probe). Every test whose expectation changes (`balloon_tests.rs` lent-turn tests, and `built_past_a_headshunt_to_a_station_leaves_the_line_running` at [route_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/route_tests.rs#L311-L344) where the station is 4 km out) is explicitly named with what it held up.
+
+5. gaps: five small fixes needed before build
+- **`reversals_ok` vs `cycle_lenient` on old saves**: `check_route_with` gates `Far` on `!self.cycle_lenient` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L552-L557)), but the plan has `reversals_ok` ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L170-L174), called from [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L235)) refuse `far` unconditionally. On an `OLD_CYCLES` save during `TrackWorld::loaded` ([saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L181-L189)), a run-past line would have `line_broken == false` AND `svc.lines[l].running == false`, so `running_before_repairs()` ([mend.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L98-L105)) drops it and `record_stopped` misses it if the mend fails (or after T-6668). Fix: gate the `far` refusal in `reversals_ok` on `!net.cycle_lenient`.
+- **Anchor stations in `end_reach`**: anchor nodes have empty `node_ports` and connect via `cut_at(n)` parts ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L655-L657)); `end_reach` must walk piece parts/cuts, not just `node_ports`, or anchor end stations will have an empty reach.
+- **`Pass::new` `reach[1]` on complexes**: compute `reach[r]` from `c.runs[r].first()` (empty when `circle` or `c.runs[r]` is empty) rather than `k0`, so it matches `run_turns`'s `stops[0]` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L751)) when run 0's last stop and run 1's first stop are different nodes in a complex.
+- **`TurnState::reverse` (`own == true`) & `TurnCosts::of`**: check `self.0 & FRESH != 0 && !near` before `if !own` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L92-L97)) so an out-of-reach owed turn at another stop on the line cannot fall through to `Turn::Bare`; add a `Turn::Far` arm to `TurnCosts::of` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L313-L319)), which `cycle_cost`/`lap_price` call on stored paths.
+- **Readers table**: `check_route_with` also has callers at [mend.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L178), [onetrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L223), [onetrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L270), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L71), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L78), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L106), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L251), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L281), and 3 test files (signature unchanged). Done command, fixture, no off-by-default setting, and edit pricing are all clean.
+
+6. No `{goal:...}` tag on T-6705 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L903)).
+goals: none further away
+R27 trades the lent-turn clause for the 450 m end-turn bound (net 0 rules for T8), D6 is reworded only, T3 becomes more true, and P1–P2 are unaffected.
+
+CHECK: PASS WITH FIXES
