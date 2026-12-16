@@ -31,8 +31,9 @@ from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 # her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
-TEST_LINE = ("Get the code compiling with python trainworld/tools/agent_cargo.py check first, then build and run tests: "
-             "agent_cargo.py test for sim/, a tools/ test on its own root from testroot.make().")
+TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while you work (it checks what it builds first). "
+             "Run agent_cargo.py check once before reporting a sim/ change (the report is held until it passes). "
+             "Run a tools/ test on its own root from testroot.make().")
 EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
 PLAN_CHECK_DOC = "docs/orchestrator/agents.md"
 # the plan check's edit-time question in PLAN_CHECK_DOC, read so the wording has one copy
@@ -404,8 +405,8 @@ def build(a, root):
     L += line_limit_warning(root, [block, text(os.path.join(live, notes_file)), *(a.decisions or []),
                                    todo_item(live, a.todo) if a.todo else ""])
     if kind in (KINDS["sim"], KINDS["loading"]):   # the rows with Rust tests: the review lands before the full test loop
-        L.append("Code written first: once your change compiles (agent_cargo.py check) and one filtered test of your own case "
-                 "passes, stop before agent_cargo.py test and end your run with a short report whose first line is \"Code written\" "
+        L.append("Code written first: once one filtered test of your own case passes and agent_cargo.py check is clean, "
+                 "stop before agent_cargo.py test and end your run with a short report whose first line is \"Code written\" "
                  "(what you changed, the test you ran), ending with the usual last line. A test your plan names keeps the "
                  "expected results the plan gives it: if one fails, leave its expected results as they are; "
                  "stop and report \"Code written\" with the failure. The orchestrator reviews your tree's "

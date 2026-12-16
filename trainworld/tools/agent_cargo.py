@@ -3,8 +3,8 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
 Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
-                                                   `check` first (T-5755: a compile error stops it in seconds, before any
-                                                   core claim), then cargo test --profile agent --lib; also --features demand --lib when
+                                                   check the selected suites before claiming cores (all checks for full runs),
+                                                   then cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output).
@@ -30,10 +30,10 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
     python trainworld/tools/agent_cargo.py [--tree <name>] check
                                                    cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
-                                                   minutes, T-5738); `test` runs it first; landing runs it when sim/ changed.
+                                                   minutes, T-5738); run once before reporting a sim/ change.
                                                    It claims no cores and so never waits for them (T-5753): CHECK_JOBS jobs at
                                                    the below-normal priority of every agent build. A pass with no extra
-                                                   arguments stamps tw-sim-checked
+                                                   arguments stamps tw-sim-checked; tests and checks reuse it for unchanged sim/
     python trainworld/tools/agent_cargo.py [--tree <name>] checked
                                                    whether sim/ is as on the merge-base with master or as the last passing
                                                    `check` saw it; a worker's runner asks it before taking a report (T-5755)
@@ -630,18 +630,20 @@ def claim(name):
         return 1
 
 
-def compile_check(extra_args=()):
-    """`check`: cargo check of CHECKS on CHECK_JOBS jobs with no core claim; a whole pass (no extra arguments) stamps
-    CHECKED with the sim/ hash taken before it, so sim/ edited during the run leaves a stamp that no longer matches."""
-    env = _cargo_env(CHECK_JOBS)
+def compile_check(extra_args=(), *, checks=CHECKS):
+    """Only a complete pass certifies the sim/ hash taken before the checks started."""
     checked_on = None if extra_args else sim_tree()
-    with progress.Progress("cargo check", len(CHECKS)) as status:
-        for extra in CHECKS:
+    if checked_on and stamp_matches(CHECKED, checked_on):
+        print("compile check already passed on this sim/")
+        return 0
+    env = _cargo_env(CHECK_JOBS)
+    with progress.Progress("cargo check", len(checks)) as status:
+        for extra in checks:
             status.step(" ".join(extra))
             rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
             if rc:
                 return rc
-    if checked_on:
+    if checked_on and checks == CHECKS:
         write_stamp(CHECKED, checked_on)
     return 0
 
@@ -703,11 +705,28 @@ def _is_corrupt_incremental(output):
     return ("rust-lld" in output or "lld-link" in output) and ("undefined symbol:" in output or ".rcgu.o" in output)
 
 
-def cargo_progress():
+class TestTiming:
+    def __init__(self):
+        self.compile_s = self.run_s = 0.0
+
+    def start(self):
+        self.started = time.monotonic()
+        self.running = None
+
+    def finish(self):
+        end = time.monotonic()
+        split = end if self.running is None else self.running
+        self.compile_s += split - self.started
+        self.run_s += end - split
+
+
+def cargo_progress(timing=None):
     crates = total = tests = failed = 0
 
     def parse(line):
         nonlocal crates, total, tests, failed
+        if timing is not None and timing.running is None and line.lstrip().startswith("Running "):
+            timing.running = time.monotonic()
         if line.lstrip().startswith("Compiling "):
             crates += 1
             return f"compiling, {crates} crate{'s' if crates != 1 else ''}"
@@ -726,10 +745,10 @@ def cargo_progress():
 # A worker killed mid-link leaves target[/<target>]/<profile>/incremental half-written and the next link dies with
 # LNK1120 (link.exe) or rust-lld/lld-link undefined-symbol / .rcgu.o errors. Clearing just that folder fixes it;
 # one retry, so a real unresolved external still fails.
-def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent", log=None, echo=False):
+def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent", log=None, echo=False, timing=None):
     run_cwd = SIM if cwd is None else cwd
     def once():
-        return progress.run_child(cmd, cwd=run_cwd, env=env, shell=sh, log=log, echo=echo, parse=cargo_progress())
+        return progress.run_child(cmd, cwd=run_cwd, env=env, shell=sh, log=log, echo=echo, parse=cargo_progress(timing))
     proc = once()
     inc = incremental_dir(target=target, profile=profile, env=env)
     out = proc.stdout or ""
@@ -1025,9 +1044,13 @@ def read_runs(path):
     return out
 
 
-def log_run(path, key, rc, seconds, failed=None, refused=False):
+def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None):
     rec = {"at": _iso_now(), "t": round(time.time()), "key": key, "exit": rc, "duration_s": round(seconds, 1),
            "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", "")}
+    if compile_s is not None:
+        rec["compile_s"] = compile_s
+    if run_s is not None:
+        rec["run_s"] = run_s
     if refused:
         rec["refused"] = True
     if twpaths.worker_diagnosis():
@@ -1530,8 +1553,9 @@ def _run(cmd, rest, diagnosis=False):
             opts = [a for a in rest if a not in ("--force", "--full")]
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
             full = "--full" in rest
+            changed = sim_changed_files()
             if not diagnosis:
-                key, harness, full = test_plan(full, cargo_args, harness, sim_changed_files())
+                key, harness, full = test_plan(full, cargo_args, harness, changed)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
@@ -1573,7 +1597,12 @@ def _run(cmd, rest, diagnosis=False):
     with progress.Progress("preparing build folder"):
         seed_target(wasm=cmd == "wasm")
     if cmd in ("check", "test"):
-        rc = compile_check(rest if cmd == "check" else ())
+        if cmd == "test":
+            suites, skip_note = test_suites(force_demand, changed)
+            # CHECKS begins with the test suites in order, followed by demand-only WASM.
+            rc = compile_check(checks=CHECKS if full else CHECKS[:len(suites)])
+        else:
+            rc = compile_check(rest)
         if rc and cmd == "test":
             print("compile errors (above): no test was built or run", file=sys.stderr)
         if rc or cmd == "check":
@@ -1591,16 +1620,18 @@ def _run(cmd, rest, diagnosis=False):
     try:
         if cmd == "test":
             env.update(test_env)
-            suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
-            t0, failed = time.time(), None
+            timing = TestTiming()
             chunks = []
             log_path = os.path.join(SIM, "target", "agent-test.log")
             os.makedirs(os.path.dirname(log_path), exist_ok=True)
             with open(log_path, "w", encoding="utf-8", newline="\n") as log:
                 for extra in suites:
-                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh, log=log, echo=verbose)
+                    timing.start()
+                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh, log=log, echo=verbose,
+                                              timing=timing)
+                    timing.finish()
                     chunks.append(proc.stdout or "")
                     rc = proc.returncode
                     if rc:
@@ -1613,10 +1644,11 @@ def _run(cmd, rest, diagnosis=False):
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
-            log_run(runs_log(), key, rc, time.time() - t0, failed)
+            times = {"compile_s": round(timing.compile_s, 2), "run_s": round(timing.run_s, 2)}
+            log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, **times)
             if record:
                 rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
-                       "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", "")}
+                       "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", ""), **times}
                 text = notes_text()
                 if text is not None:
                     rec["notes_reruns"] = len(rerun_sections(text))   # the next run asks for a section beyond these

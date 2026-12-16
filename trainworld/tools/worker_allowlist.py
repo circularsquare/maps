@@ -570,7 +570,7 @@ def prompt_lines(tree=None):
     out = [
         f"{py} trainworld/tools/agent_cargo.py test | wasm | check | figures"
         + "   (filtered run: test <name> [--ignored] [--nocapture] [--save <path>] [--secs N], never a bare --)"
-        + "   (never raw cargo; test runs check first, then the tests of the modules you changed (the landing runs them all); "
+        + "   (never raw cargo; test checks its suites first, then runs the tests of the modules you changed (the landing runs them all); "
         + "wasm only when app/ or game checks need it)",
         f"{py} trainworld/tools/agent_cargo.py cargo " + " | ".join(agent_cargo.WORKER_VERBS)
         + " ...   (compile only: test needs --no-run before --; no --release, other --profile or --target-dir)",

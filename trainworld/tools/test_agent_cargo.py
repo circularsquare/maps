@@ -129,7 +129,8 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
-                     mock.patch.object(agent_cargo, "compile_check", return_value=0) as m_check, \
+                     mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                     mock.patch.object(agent_cargo.subprocess, "call", return_value=0) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
                      mock.patch.object(agent_cargo.subprocess, "run", return_value=done), \
                      mock.patch.object(agent_cargo.progress, "run_child", return_value=done) as m_run, \
@@ -139,7 +140,7 @@ class TestPlanTests(unittest.TestCase):
             finally:
                 agent_cargo.SIM = orig_sim
         self.assertEqual(ex.exception.code, 0)
-        self.assertEqual(m_check.call_count, checks)
+        self.assertEqual([c.args[0][4:] for c in m_check.call_args_list], list(agent_cargo.CHECKS[:checks]))
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
     def test_save_only_reaches_cargo_from_tree_own_scratch_or_shared_fetched(self):
@@ -170,8 +171,9 @@ class TestPlanTests(unittest.TestCase):
         for argv, changed in ((["test", "--full"], ()), (["test"], ["trainworld/sim/src/lib.rs"]),
                               (["test"], ["trainworld/sim/build.rs"])):
             with self.subTest(argv=argv, changed=changed):
-                m_write, cmds = self._run_main(argv, changed)
-                m_write.assert_called_once_with(agent_cargo.TESTED, "abc123")
+                m_write, cmds = self._run_main(argv, changed, checks=3)
+                self.assertEqual(m_write.call_args_list, [mock.call(agent_cargo.CHECKED, "abc123"),
+                                                          mock.call(agent_cargo.TESTED, "abc123")])
                 self.assertEqual(cmds, full)
         # T-5781: the landing's --full on a sim/ the full suite already passed on runs nothing, the check included
         m_write, cmds = self._run_main(["test", "--full"], stamped=True, checks=0)
@@ -252,6 +254,10 @@ class TestPlanTests(unittest.TestCase):
                 self.assertEqual(stamp.exists(), stamped, argv)
             claim.assert_not_called()
             self.assertTrue(agent_cargo.stamp_matches(agent_cargo.CHECKED, "abc123"))
+            with mock.patch.object(agent_cargo.subprocess, "call") as call:
+                self.assertEqual(agent_cargo.compile_check(), 0)
+                self.assertEqual(agent_cargo.compile_check(checks=agent_cargo.CHECKS[:1]), 0)
+                call.assert_not_called()
             for changed, want in (([], 0), (["trainworld/sim/src/lib.rs"], 0)):
                 with mock.patch.object(agent_cargo, "sim_changed_files", return_value=changed):
                     self.assertEqual(agent_cargo.checked(), want)
@@ -269,6 +275,24 @@ class TestPlanTests(unittest.TestCase):
                 m_write, cmds = self._run_main(argv)
                 m_write.assert_not_called()
                 self.assertEqual(cmds, [want])
+
+    def test_filtered_demand_checks_both_suites_without_stamping(self):
+        write, cmds = self._run_main(["test", "--demand", "t5418_"], checks=2)
+        write.assert_not_called()
+        self.assertEqual(len(cmds), 2)
+
+    def test_suite_times_split_at_first_running_per_suite(self):
+        timing = agent_cargo.TestTiming()
+        with mock.patch.object(agent_cargo.time, "monotonic", side_effect=[0, 10, 12, 13, 20, 23, 25, 30]):
+            for _ in range(2):
+                timing.start()
+                parse = agent_cargo.cargo_progress(timing)
+                parse("     Running unittests src/lib.rs")
+                parse("Running another binary")
+                timing.finish()
+            timing.start()
+            timing.finish()  # compile failure
+        self.assertEqual((timing.compile_s, timing.run_s), (22, 5))
 
     def test_summarize_test_output_pass(self):
         raw = "\n".join([
