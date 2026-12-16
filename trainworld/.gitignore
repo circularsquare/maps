@@ -1,5 +1,6 @@
 node_modules/
 sim/target/
+sim/target-demand/
 app/src/wasm/
 # T-4199: made by tools/corridor_file.mjs with each demand WASM build
 app/src/game/market-corridors.bin
