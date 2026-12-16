@@ -1,6 +1,6 @@
 // Save conversions and repairs must keep every held save's running lines on their old routes.
 // node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
-// pin --wasm <dir> --why "<answer>" (--all | --lines <file.save>:<id,id,...> | [--add <file.save>] [--add-list <json> --from <folder>])
+// pin --wasm <dir> --why "<answer>" (--all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 import { execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -237,7 +237,7 @@ export function checkPinSource(wasm) {
   const file = join(wasm, 'sim_bg.wasm');
   for (const path of [realpathSync(wasm), realpathSync(file)]) {
     if (path.toLowerCase().split(sep).includes('.tw-trees')) {
-      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... --pin "<save>:<ids>" --why "<decision and reason>"');
+      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... --pin|--stopped "<save>:<ids>" --why "<decision and reason>"');
     }
   }
 }
@@ -253,34 +253,47 @@ function publish(root, wasm, hash, ref, approvals) {
   write(join(root, 'reference.json'), ref);
 }
 
-export function parseLines(value) {
+export function parseLines(value, flag = '--pin') {
   const match = /^([^:]+):(\d+(?:,\d+)*)$/.exec(value);
   if (!match) throw new Error('Expected <held save>:<id,id,...>');
-  return { saves: [match[1]], lines: match[2].split(',') };
+  const lines = match[2].split(',');
+  if (new Set(lines).size !== lines.length) throw new Error('Duplicate line id in ' + value);
+  return { saves: [match[1]], [flag === '--stopped' ? 'stopped' : 'lines']: lines };
 }
 
 export function approveFailures(saves, failures, pins, finish) {
-  const routes = new Map();
-  for (const { save, id, route } of failures) {
-    if (!route) continue;
-    if (!routes.has(save)) routes.set(save, {});
-    routes.get(save)[id] = route;
+  const pending = new Map();
+  for (const { save, id, route, reasons } of failures) {
+    const stopped = !route && reasons?.length === 1 && reasons[0] === 'stopped';
+    const rerouted = route && !reasons?.includes('stopped');
+    if (id == null || (!stopped && !rerouted)) {
+      throw new Error('Only stopped lines or running lines with unchanged stop counts can be approved.');
+    }
+    if (!pending.has(save)) pending.set(save, { '--pin': {}, '--stopped': {} });
+    pending.get(save)[stopped ? '--stopped' : '--pin'][id] = route ?? true;
   }
-  for (const { saves: [save], lines } of pins) {
-    const after = routes.get(save);
-    if (!after) throw new Error('No route changes to pin for ' + save);
-    saves[save].lines = acceptedRoutes(saves[save].lines, after, lines);
-    for (const id of lines) delete after[id];
+  for (const { saves: [save], lines, stopped } of pins) {
+    const ids = stopped ?? lines;
+    const flag = stopped ? '--stopped' : '--pin';
+    const remaining = pending.get(save)?.[flag];
+    const before = saves[save]?.lines;
+    for (const id of ids) {
+      if (!remaining?.[id] || !before?.[id]) throw new Error('No matching failure for ' + flag + ' ' + save + ':' + id);
+    }
+    if (stopped) for (const id of stopped) delete before[id];
+    else saves[save].lines = acceptedRoutes(before, remaining, lines);
+    for (const id of ids) delete remaining[id];
   }
   const quote = s => /^[\w-]+$/.test(s) ? s : "'" + s.replaceAll("'", "''") + "'";
   const flags = [];
-  for (const [save, after] of routes) {
+  for (const [save, changes] of pending) for (const [flag, after] of Object.entries(changes)) {
     const ids = Object.keys(after);
-    if (ids.length) flags.push('--pin', save + ':' + ids.join(','), '--why', '<decision and reason>');
+    if (ids.length) flags.push(flag, save + ':' + ids.join(','), '--why', '<decision and reason>');
   }
-  if (flags.length) throw new Error('Only with approval for those routes:\nnode trainworld/checks/agent-tree.mjs finish ' +
+  if (flags.length && !finish) throw new Error('Other held line failures remain unapproved.');
+  if (flags.length) throw new Error('Only with approval for those lines:\nnode trainworld/checks/agent-tree.mjs finish ' +
     [...finish, ...flags].map(quote).join(' '));
-  if (!failures.length || failures.some(f => !f.route)) throw new Error('Only running lines with unchanged stop counts can be pinned.');
+  if (!failures.length) throw new Error('No held line failures to approve.');
 }
 
 // The verdict belongs to the rebased tree. Keep approvals in memory until its fast-forward succeeds.
@@ -304,13 +317,13 @@ export function preparePins(dir, pins, finish, output, requireLanding) {
 async function main() {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals } = parseArgs({ allowPositionals: true, options: {
-    root: string, new: string, wasm: string, why: string, lines: string, all: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
+    root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
-  const modes = [args.all, args.lines != null, args.add.length || args['add-list'].length].filter(Boolean);
+  const modes = [args.all, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
   if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
-    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --all, --lines or additions');
+    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --all, --lines, --stopped or additions');
   }
   const root = resolve(args.root ?? heldRoot());
   const folder = join(root, 'saves'), reference = join(root, 'reference.json');
@@ -322,17 +335,23 @@ async function main() {
   const { saves } = ref;
   if (args['add-list'].length !== args.from.length) throw new Error('Each --add-list needs a --from folder');
   const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
-  let names = Object.keys(saves), ids;
-  if (args.lines != null) {
-    ({ saves: names, lines: ids } = parseLines(args.lines));
+  let names = Object.keys(saves), approval;
+  if (args.lines != null || args.stopped != null) {
+    approval = parseLines(args.lines ?? args.stopped, args.stopped != null ? '--stopped' : '--pin');
+    names = approval.saves;
     if (!Object.hasOwn(saves, names[0])) throw new Error('Unknown held save: ' + names[0]);
   } else if (pin && !args.all) names = add(files, folder, saves);
   if (!names.length) throw new Error('No saves to check or add');
   const memo = pin ? null : verdict(root, hash, bytes, script);
   const cached = memo && existsSync(memo);
-  const failures = cached ? JSON.parse(readFileSync(memo)) : await run(names, saves, folder, wasm, pin, ids);
+  const failures = cached ? JSON.parse(readFileSync(memo))
+    : await run(names, saves, folder, wasm, pin && !approval?.stopped, approval?.lines);
+  if (approval?.stopped) {
+    approveFailures(saves, failures, [approval]);
+    failures.length = 0;
+  }
   if (pin && !failures.length) {
-    publish(root, wasm, hash, ref, [{ saves: names, lines: ids, why: args.why }]);
+    publish(root, wasm, hash, ref, [{ saves: names, ...approval, why: args.why }]);
   }
   if (memo && !cached) write(memo, failures);
   const lines = names.reduce((sum, name) => sum + Object.keys(saves[name].lines ?? {}).length, 0);

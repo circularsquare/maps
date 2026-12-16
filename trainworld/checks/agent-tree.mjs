@@ -4,7 +4,7 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>"]
-//        [--pin "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
+//        [--pin|--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"] (repeat per save)
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
@@ -677,7 +677,7 @@ function previewHeldSaves(dir) {
 
 function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
   const reason = saveLoadReason(dir, base);
-  if (!reason && pins.length) throw new Error('--pin needs a change that triggers the held-saves check');
+  if (!reason && pins.length) throw new Error('Held line approvals need a change that triggers the held-saves check');
   if (!reason) return '';
   tell(`${path.basename(dir)}: checking held saves (${reason})`);
   if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
@@ -685,7 +685,7 @@ function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same la
   let publish;
   const review = output => { publish = preparePins(dir, pins, args, output, requireLanding); };
   const [result] = runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs')], root, review]], dir, [], base);
-  if (pins.length && !publish) throw new Error('No held route changes to pin. Drop --pin and --why.');
+  if (pins.length && !publish) throw new Error('No held line changes to approve. Drop --pin or --stopped and its --why.');
   return { result, publish };
 }
 
@@ -732,7 +732,7 @@ function runSteps(steps, dir, tw, into) {
       if (!r.error && r.status === 1 && review) {
         try { review(out); }
         catch (e) { throw new Error(`the ${label} check failed:\n${out}\n${e.message}`); }
-        done.push(`${label} with approved routes ${secs} s`);
+        done.push(`${label} with approved line changes ${secs} s`);
         continue;
       }
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
@@ -1483,11 +1483,11 @@ function parseFinish(args) {
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--keep-tree') o.keep = true;
-    else if (a === '--pin') {
+    else if (a === '--pin' || a === '--stopped') {
       const why = rest[i + 3]?.trim();
-      if (rest[i + 2] !== '--why' || !why || why.startsWith('--')) bad('--pin "<held.save>:<ids>" needs --why "<decision and reason>"');
-      try { o.pins.push({ ...parseLines(rest[i + 1]), why }); }
-      catch (e) { bad('--pin: ' + e.message); }
+      if (rest[i + 2] !== '--why' || !why || why.startsWith('--')) bad(a + ' "<held.save>:<ids>" needs --why "<decision and reason>"');
+      try { o.pins.push({ ...parseLines(rest[i + 1], a), why }); }
+      catch (e) { bad(a + ': ' + e.message); }
       i += 3;
     }
     else if (a === '--skip-checks') o.skipChecks = true;
@@ -1517,7 +1517,7 @@ function parseFinish(args) {
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
   }
-  if (o.pins.length && o.skipChecks) bad('--pin requires checks');
+  if (o.pins.length && o.skipChecks) bad('Held line approvals require checks');
   const problem = gateProblem(gate);
   if (problem) bad(`finish ${name}: ${problem}`);
   const { dir } = treeOf(name);
@@ -1569,7 +1569,7 @@ function finishRound(specs) {
     const p = inProgress(s.dir);
     if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); }
     s.sim = touchesSim(treeFiles(s.dir));
-    if (s.pins.length && !s.sim) { console.error('--pin requires a sim change'); process.exit(2); }
+    if (s.pins.length && !s.sim) { console.error('Held line approvals require a sim change'); process.exit(2); }
     s.state = { moved: [], landed: false, removed: false, doneTasks: [], leftDone: [] };
   }
   const order = [...specs.filter((s) => !s.sim), ...specs.filter((s) => s.sim)];
@@ -1631,7 +1631,7 @@ function finishRound(specs) {
         s.state.landed = true;
         if (res.publish) {
           res.publish();
-          tell(`${s.name}: pinned approved held routes on master`);
+          tell(`${s.name}: updated the held reference on master for approved line changes`);
         }
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {

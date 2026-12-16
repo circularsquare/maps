@@ -55,9 +55,11 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
   from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes,
   retry the printed `finish` command with `--pin "<held.save>:<id,id,...>" --why "<decision and reason>"` per save.
-  Only running lines with unchanged stop counts qualify. Other failures still block landing. The landing writes
-  the approved routes after master fast-forwards, while it still holds the lock. Standalone `held-saves.mjs pin`
-  accepts main or archived WASM. Use `--all` only when Anita approves replacing the entire reference.
+  Only running lines with unchanged stop counts qualify for `--pin`. For approved lines whose sole failure is
+  `stopped`, use `--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"` to remove them from the
+  reference. Other failures still block landing. The landing writes approvals after master fast-forwards, while
+  it still holds the lock. Standalone `held-saves.mjs pin` accepts main or archived WASM with `--lines` for routes
+  or `--stopped` for removals. Use `--all` only when Anita approves replacing the entire reference.
 - If `docs/track-rules.md` gains rule rows or words, tell Anita directly in the message reporting that landing.
   Include the before and after counts for both rule rows and words for that tree, even in a round.
   Growth alone never blocks a landing.

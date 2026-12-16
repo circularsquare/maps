@@ -54,6 +54,16 @@ test('preparing a pin leaves the reference alone until publication under the loc
   const ref = JSON.parse(readFileSync(file));
   assert.equal(ref.saves[save].lines[93].length, 700);
   assert.equal(ref.pins[0].why, pin.why);
+  const stopped = { ...parseLines(save + ':93', '--stopped'), why: 'approved stop' };
+  const next = verdict(held, ref.pins[0].wasm, readFileSync(file), check);
+  writeFileSync(next, JSON.stringify([{ save, id: '93', reasons: ['stopped'] }]));
+  const remove = preparePins(tree, [stopped], ['t6544'], next, () => assert.ok(locked));
+  assert.deepEqual(JSON.parse(readFileSync(file)), ref);
+  remove();
+  const updated = JSON.parse(readFileSync(file));
+  assert.deepEqual(updated.saves[save].lines, {});
+  assert.deepEqual(updated.pins[1].stopped, ['93']);
+  assert.equal(updated.pins[1].why, stopped.why);
 });
 
 test('finish needs every affected save approved and cannot approve a load or stop failure', () => {
@@ -70,6 +80,27 @@ test('finish needs every affected save approved and cannot approve a load or sto
   approveFailures(saves, failures, pins, args);
   assert.equal(saves[save].lines[93].length, 700);
   assert.equal(saves['B.save'].lines[1].length, 700);
+});
+
+test('only an explicit stopped approval removes the named lines from the running reference', () => {
+  const save = 'korea-1737', args = ['t6668'];
+  const ids = ['125', '151', '152'];
+  const failures = ids.map(id => ({ save, id, reasons: ['stopped'] }));
+  const saves = { [save]: { lines: Object.fromEntries(['93', ...ids].map(id => [id, { stops: 3 }])) } };
+  const stopped = parseLines(save + ':' + ids.join(','), '--stopped');
+  const review = (pins, verdict = failures) => approveFailures(structuredClone(saves), verdict, pins, args);
+  assert.throws(() => review([]), /--stopped 'korea-1737:125,151,152' --why/);
+  assert.throws(() => review([parseLines(save + ':125', '--stopped')]), /--stopped 'korea-1737:151,152'/);
+  assert.throws(() => review([parseLines(save + ':125')]), /No matching failure/);
+  assert.throws(() => review([stopped, stopped]), /No matching failure/);
+  assert.throws(() => review([stopped], [{ save, id: '125', reasons: ['stopped', 'other'] }]), /unchanged stop counts/);
+  const moved = { save, id: '93', route: { stops: 3, length: 700, runs: [[], []] } };
+  assert.throws(() => review([parseLines(save + ':93', '--stopped')], [moved]), /No matching failure/);
+  const mixed = structuredClone(saves);
+  approveFailures(mixed, [...failures, moved], [stopped, parseLines(save + ':93')], args);
+  assert.deepEqual(mixed[save].lines, { 93: moved.route });
+  approveFailures(saves, failures, [stopped]);
+  assert.deepEqual(saves[save].lines, { 93: { stops: 3 } });
 });
 
 test('a route approval keeps the other lines and cannot approve changed stops or stopped lines', () => {
