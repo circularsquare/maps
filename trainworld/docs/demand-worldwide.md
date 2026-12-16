@@ -198,12 +198,16 @@ Tier 0 with district totals; notes/T-291.md has the tables.
   units or as the province's remainder. geoBoundaries' China ADM2 is too coarse (1:4M, 2017).
 - **Population**: the 2020 census by township (T-1150): helper1m's China table, the ASPECT 100 m
   grid (built on 40,718 townships' 2020 counts) summed over 2018 township outlines and scaled to
-  the census counties, copied to `data/raw/tier0/china_townships/townships.fgb`. Each township's
+  the census counties, copied to `data/raw/tier0/china_townships/townships.fgb`, then scaled
+  (T-4044) so each province, prefecture and district in `pipeline/china_totals.csv` sums to its
+  newest year-end resident total: a township takes the factor of the longest row holding its county
+  code, a row's factor being its total minus its child rows' over the 2020 count of the townships
+  no child covers (`china.newest_factors`; `china.py totals` checks the table). Each township's
   count is spread inside it by GHSL's residential volume (total less NRES; tier 0's bounded GHSL
   where a township has none); a township the outline cuts brings the share
   of its GHSL people inside; cells in no township keep GHSL's people at the pack's census-to-GHSL
-  ratio. Shanghai's result is then held to its bulletin's district totals. Every planned mainland
-  metro row takes the townships (`china.plan_hooks`); the countryside zones stay on GHSL alone.
+  ratio. Shanghai and every planned mainland metro row take the townships (`china.township_population`,
+  `china.plan_hooks`); the countryside zones stay on GHSL alone.
   GHSL has about a quarter too many people in Shanghai and puts them in blocks by its own older
   units, which district totals cannot fix. Packs built before T-1150 keep the district or GHSL
   figures until rebuilt (notes/T-1150.md "Rebuild").

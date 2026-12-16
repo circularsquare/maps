@@ -7,16 +7,19 @@
 - **Population** (T-1150): the 7th national census (2020-11-01) by township, from helper1m's China
   table (the ASPECT 100 m grid, Ju et al. 2025, built on 40,718 townships' counts, summed over each
   2018 township outline and scaled to the census counties), spread inside each township by tier 0's
-  bounded GHSL. Shanghai's result is then held to its bulletin's district totals (SHANGHAI below);
-  every planned mainland metro and zone row (T-1185: the zone rule's module) takes the townships
-  through plan_hooks.
+  bounded GHSL. The counts are scaled so each province, prefecture and district in china_totals.csv
+  (T-4044) sums to its newest year-end total (newest_factors); every planned mainland metro and
+  zone row (T-1185: the zone rule's module) and Shanghai takes the townships through
+  township_population.
 - **Jobs**: the 5th economic census (end of 2023), persons employed in legal-person units by
   district (JOBS below), spread inside each district by tier 0's proxy.
 
     python pipeline/china.py sha      (writes the districts file and prints what it holds)
     python pipeline/china.py townships <helper1m/countries/china/adm4>   (writes TOWNSHIPS from it)
+    python pipeline/china.py totals   (each china_totals.csv row against its townships' scaled sum)
 """
 import json
+import math
 import os
 import sys
 
@@ -30,15 +33,12 @@ import build_city as b
 import england
 import tier0
 
-# Shanghai's 16 districts: OSM name -> (pinyin, 2020 census resident population). Source: Shanghai
-# Statistics Bureau, 7th census bulletin no. 2 (https://tjj.sh.gov.cn/tjnj/2020rktjnj/fu02.pdf).
+# Shanghai's 16 districts: OSM name -> pinyin. People come from the townships (china_totals.csv has only a Shanghai row).
 SHANGHAI = {
-    "黄浦区": ("Huangpu", 662030), "徐汇区": ("Xuhui", 1113078), "长宁区": ("Changning", 693051),
-    "静安区": ("Jing'an", 975707), "普陀区": ("Putuo", 1239800), "虹口区": ("Hongkou", 757498),
-    "杨浦区": ("Yangpu", 1242548), "闵行区": ("Minhang", 2653489), "宝山区": ("Baoshan", 2235218),
-    "嘉定区": ("Jiading", 1834258), "浦东新区": ("Pudong", 5681512), "金山区": ("Jinshan", 822776),
-    "松江区": ("Songjiang", 1909713), "青浦区": ("Qingpu", 1271424), "奉贤区": ("Fengxian", 1140872),
-    "崇明区": ("Chongming", 637921),
+    "黄浦区": "Huangpu", "徐汇区": "Xuhui", "长宁区": "Changning", "静安区": "Jing'an", "普陀区": "Putuo",
+    "虹口区": "Hongkou", "杨浦区": "Yangpu", "闵行区": "Minhang", "宝山区": "Baoshan", "嘉定区": "Jiading",
+    "浦东新区": "Pudong", "金山区": "Jinshan", "松江区": "Songjiang", "青浦区": "Qingpu", "奉贤区": "Fengxian",
+    "崇明区": "Chongming",
 }
 DISTRICTS = {"sha": SHANGHAI}
 # Jing'an's relation is broken in OSM (2026-10: its box reaches 33.4 N): its 13 subdistricts and
@@ -46,7 +46,6 @@ DISTRICTS = {"sha": SHANGHAI}
 SUBDISTRICTS = {"sha": {"静安区": ["静安寺街道", "南京西路街道", "江宁路街道", "石门二路街道", "曹家渡街道", "天目西路街道",
                                  "北站街道", "宝山路街道", "芷江西路街道", "共和新路街道", "大宁路街道", "彭浦新村街道",
                                  "临汾路街道", "彭浦镇"]}}
-CENSUS_URL = "https://tjj.sh.gov.cn/tjnj/2020rktjnj/fu02.pdf"
 # Persons employed in legal-person units by district, end of 2023, in 10,000s: Shanghai's 5th
 # economic census bulletin no. 1 (2025-04-24), table 1-5; JOBS_URL.
 _JOBS_SH = {"浦东新区": 287.9, "黄浦区": 71.3, "徐汇区": 102.8, "长宁区": 60.2, "静安区": 97.4, "普陀区": 52.5,
@@ -56,7 +55,120 @@ JOBS = {"sha": {k: v * 1e4 for k, v in _JOBS_SH.items()}}
 JOBS_URL = "https://tjj.sh.gov.cn/cmsres/b3/b36d6d16841e4ac0a64a2e6664c69833/85fdf28606c6847035976a586d8d028d.pdf"
 TOWNSHIPS = os.path.join(b.RAW, "tier0", "china_townships", "townships.fgb")
 TOWNSHIPS_NAME = ("7th national census 2020 by township (ASPECT 100 m grid, Ju et al. 2025, figshare 27323106, "
-                  "summed over 2018 township outlines and scaled to the census counties)")
+                  "summed over 2018 township outlines and scaled to the census counties), scaled so each province, "
+                  "prefecture and district sums to its newest year-end resident total (pipeline/china_totals.csv)")
+TOTALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "china_totals.csv")
+_FACTORS = None
+COVERED_TOLERANCE = 0.002  # sources round each child to 100 or 10,000 people; the real table's worst gap is Jiangxi's 100
+FACTOR_RANGE = (0.5, 2.0)  # a remainder this far from its 2020 count is a typo or a wrong join, not growth
+
+
+def derive_factors(rows, county_pop):
+    """({county code: factor}, [(row, its total, what its townships sum to)]) from the totals rows and
+    the 2020 count of each county (6 digits). A row's `codes` are codes of the townships file's `county`
+    column (helper1m's numbering, not GB/T 2260) of one length (2 a province, 4 a prefecture, 6 a county),
+    joined by + where merged or redrawn since 2018. A county takes the factor of
+    the longest row holding its code: that row's total minus its child rows' totals, over the 2020 count
+    of the counties no child row covers; a county in no row keeps factor 1. Refuses, naming the row."""
+    if not rows:
+        raise SystemExit("china_totals: no rows (an empty table would leave every county on its 2020 count)")
+    parsed, owner = [], {2: {}, 4: {}, 6: {}}
+    for r in rows:
+        if any(not str(r.get(k) or "").strip() for k in ("codes", "name", "year", "total")):
+            raise SystemExit(f"china_totals: row {r.get('name') or r.get('codes')!r}: codes, name, year and total must all be filled")
+        try:
+            total = float(r["total"])
+        except ValueError:
+            total = float("nan")
+        if not math.isfinite(total) or total <= 0:
+            raise SystemExit(f"china_totals: {r['name']}: total {r['total']!r} must be a positive number")
+        codes = tuple(c.strip() for c in r["codes"].split("+"))
+        n = len(codes[0])
+        if n not in owner or any(len(c) != n or not c.isdigit() for c in codes):
+            raise SystemExit(f"china_totals: {r['name']}: codes {r['codes']!r} must be 2, 4 or 6 digits each, all one length")
+        for c in codes:
+            if not any(k.startswith(c) for k in county_pop):
+                raise SystemExit(f"china_totals: {r['name']}: code {c} is in no township's county")
+            if c in owner[n]:
+                raise SystemExit(f"china_totals: {r['name']}: code {c} is also in {owner[n][c]['name']}")
+            owner[n][c] = r
+        r["_codes"], r["_level"], r["total"] = codes, n, total
+        parsed.append(r)
+    years = {}
+    for r in parsed:
+        for c in r["_codes"]:
+            if years.setdefault(c[:2], r) is not r and years[c[:2]]["year"] != r["year"]:
+                raise SystemExit(f"china_totals: {r['name']}: year {r['year']} but {years[c[:2]]['name']} has {years[c[:2]]['year']} in province {c[:2]}")
+
+    def longest(code, below=7):
+        for n in (6, 4, 2):
+            if n < below and code[:n] in owner[n]:
+                return owner[n][code[:n]]
+        return None
+
+    kids = {id(r): [] for r in parsed}
+    for r in parsed:
+        parents = {id(p) if (p := longest(c, r["_level"])) else None: p for c in r["_codes"]}
+        if len(parents) > 1:
+            raise SystemExit(f"china_totals: {r['name']}: its codes lie in more than one parent row")
+        if (p := next(iter(parents.values()))):
+            kids[id(p)].append(r)
+    base = {id(r): 0.0 for r in parsed}
+    for k, pop in county_pop.items():
+        if (r := longest(k)):
+            base[id(r)] += pop
+    factor = {}
+    for r in parsed:
+        rest = r["total"] - sum(c["total"] for c in kids[id(r)])
+        if base[id(r)] <= 0:  # its children cover it whole: a check row, to the sources' rounding
+            if abs(rest) > COVERED_TOLERANCE * r["total"]:
+                raise SystemExit(f"china_totals: {r['name']}: its total {r['total']:,.0f} but its child rows sum to "
+                                 f"{r['total'] - rest:,.0f}, more than {COVERED_TOLERANCE:.1%} apart")
+            continue
+        if rest <= 0:
+            raise SystemExit(f"china_totals: {r['name']}: its total {r['total']:,.0f} is not above its child rows' {r['total'] - rest:,.0f}, "
+                             f"with townships left under it")
+        factor[id(r)] = rest / base[id(r)]
+        if not FACTOR_RANGE[0] <= factor[id(r)] <= FACTOR_RANGE[1]:
+            raise SystemExit(f"china_totals: {r['name']}: factor {factor[id(r)]:.3f} on the townships no child row covers, "
+                             f"outside {FACTOR_RANGE[0]}-{FACTOR_RANGE[1]} of their 2020 counts")
+    out = {k: factor.get(id(r), 1.0) if (r := longest(k)) else 1.0 for k in county_pop}
+    report = [(r, r["total"], sum(pop * out[k] for k, pop in county_pop.items() if k[:r["_level"]] in r["_codes"]))
+              for r in parsed]
+    return out, report
+
+
+def read_rows(path):
+    """The totals table's rows; refuses a missing file, a missing column or a short row."""
+    import csv
+    if not os.path.exists(path):
+        raise SystemExit(f"no {path}: the newest year-end totals are entered there (notes/T-4044.md)")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rd = csv.DictReader(f)
+        missing = [c for c in ("codes", "name", "year", "total") if c not in (rd.fieldnames or [])]
+        if missing:
+            raise SystemExit(f"china_totals: {path} has no column {', '.join(missing)}")
+        rows = list(rd)
+    for i, r in enumerate(rows, 2):
+        if None in r or None in r.values():
+            raise SystemExit(f"china_totals: line {i} ({r.get('name') or r.get('codes')!r}) has a different number of columns than the header")
+    return rows
+
+
+def _read_totals():
+    import pyogrio
+    rows = read_rows(TOTALS)
+    df = pyogrio.read_dataframe(TOWNSHIPS, columns=["county", "pop"], read_geometry=False)
+    return rows, df.groupby(df["county"].astype(str).str.strip())["pop"].sum().to_dict()
+
+
+def newest_factors():
+    """{county code: factor of its townships' 2020 counts}, read once per process; over the whole
+    townships table, so a township an outline cuts scales like a whole one."""
+    global _FACTORS
+    if _FACTORS is None:
+        _FACTORS = derive_factors(*_read_totals())[0]
+    return _FACTORS
 
 
 def raw(name):
@@ -86,9 +198,10 @@ def write_townships(src):
 
 
 def townships(boundary):
-    """[(code, polygon, 2020 people, share inside)] of the townships meeting the boundary. A township
-    the outline cuts has the share of its GHSL people inside (of its area where GHSL has none), so a
-    coastal township whose outline reaches out to sea stays whole."""
+    """[(code, polygon, people, share inside)] of the townships meeting the boundary, their 2020 counts
+    scaled to the newest totals (newest_factors). A township the outline cuts has the share of its GHSL
+    people inside (of its area where GHSL has none), so a coastal township whose outline reaches out to
+    sea stays whole."""
     import pyogrio
     import osm_units
     if not os.path.exists(TOWNSHIPS):
@@ -97,7 +210,9 @@ def townships(boundary):
     shapely.prepare(boundary)
     g = df.geometry.values
     ok = shapely.intersects(boundary, g)
-    g, codes, pops = g[ok], df["code"].values[ok], df["pop"].values[ok]
+    factors = newest_factors()
+    pops = df["pop"].values * np.array([factors.get(str(c).strip(), 1.0) for c in df["county"].values])
+    g, codes, pops = g[ok], df["code"].values[ok], pops[ok]
     share = np.ones(len(g))
     cut = np.flatnonzero(~shapely.contains(boundary, g))
     if len(cut):
@@ -112,12 +227,11 @@ def townships(boundary):
     return list(zip(codes, g, pops, share))
 
 
-def township_population(city, boundary, sig, held=None):
-    """2020 census population by township spread inside each by GHSL's residential volume
-    (sig["res_v"]; a township with none, by the bounded GHSL); a township the outline cuts brings its
-    share inside (townships), cells in no township keep the bounded GHSL's people at the townships'
-    census-to-GHSL ratio. `held` [(name, polygon, total)]: the result then held to those units'
-    totals. Tier 0's `population` hook."""
+def township_population(city, boundary, sig):
+    """Population by township (2020 census scaled to the newest year-end totals) spread inside each by
+    GHSL's residential volume (sig["res_v"]; a township with none, by the bounded GHSL); a township the
+    outline cuts brings its share inside (townships), cells in no township keep the bounded GHSL's
+    people at the townships' census-to-GHSL ratio. Tier 0's `population` hook."""
     if "res_v" not in sig:
         raise SystemExit("tier 0 signal cache from before T-1150 (no res_v): move it aside first "
                          "(notes/t1150/clear_signals.py)")
@@ -133,20 +247,18 @@ def township_population(city, boundary, sig, held=None):
     out = england.spread_totals(lat, lon, units, totals, np.where(novol, w, sig["res_v"]))
     ratio = sum(totals.values()) / max(float(w[~lone].sum()), 1.0)
     out[lone] = w[lone] * ratio
-    print(f"  census 2020 by township: {len(units):,} townships ({sum(t[3] < 1 for t in ts)} cut by the outline, "
+    print(f"  newest totals by township: {len(units):,} townships ({sum(t[3] < 1 for t in ts)} cut by the outline, "
           f"{sum(t[2] * (1 - t[3]) for t in ts):,.0f} people of theirs outside), "
           f"{sum(totals.values()):,.0f} people, census / GHSL {ratio:.3f}; {int(lone.sum()):,} cells in no township "
           f"with {out[lone].sum():,.0f}; {int((rv <= 0).sum())} townships without residential volume", flush=True)
     name = (f"{TOWNSHIPS_NAME}, spread inside each by GHSL GHS-BUILT-V E2020 residential volume (total less NRES); "
             f"outside them {tier0.ghsl_pop_name(sig)}")
-    if held:
-        out = england.spread_totals(lat, lon, [(h[0], h[1]) for h in held], {h[0]: h[2] for h in held}, out)
     return out, name
 
 
 def districts_file(city):
-    """The districts (OSM admin_level 6, by name) clipped to land, as a GeoJSON with name, pinyin,
-    population; its path. Read from the extract's .pbf once. A district whose relation GDAL cannot
+    """The districts (OSM admin_level 6, by name) clipped to land, as a GeoJSON with name and pinyin;
+    its path. Read from the extract's .pbf once. A district whose relation GDAL cannot
     assemble (broken in OSM) is the union of its admin_level 8 units in SUBDISTRICTS, or, if it is
     the only one left, the province (admin_level 4) less every other district."""
     extract, wanted = b.CITIES[city]["extract"], DISTRICTS[city]
@@ -183,11 +295,11 @@ def districts_file(city):
     w, s, e, n = unite(list(geoms.values())).bounds
     sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     feats = []
-    for name, (pinyin, pop) in wanted.items():
+    for name, pinyin in wanted.items():
         g = overlay(geoms[name], "difference", sea).buffer(0)
         if g.geom_type == "MultiPolygon":  # slivers left along the clipped shore
             g = shapely.MultiPolygon([p for p in g.geoms if p.area > 1e-6])
-        feats.append({"type": "Feature", "properties": {"name": name, "pinyin": pinyin, "pop": pop, "source": how[name]},
+        feats.append({"type": "Feature", "properties": {"name": name, "pinyin": pinyin, "source": how[name]},
                       "geometry": mapping(g)})
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out + ".part", "w", encoding="utf-8") as f:
@@ -198,7 +310,7 @@ def districts_file(city):
 
 def districts(city):
     with open(districts_file(city), encoding="utf-8") as f:
-        return [(ft["properties"]["name"], shape(ft["geometry"]), ft["properties"]["pop"]) for ft in json.load(f)["features"]]
+        return [(ft["properties"]["name"], shape(ft["geometry"])) for ft in json.load(f)["features"]]
 
 
 def boundary_file(city):
@@ -213,34 +325,29 @@ def boundary_file(city):
     return out
 
 
-def census_population(city, boundary, sig):
-    """2020 census population by township, held to the city bulletin's district totals; tier0's
-    `population` hook."""
-    wanted = DISTRICTS[city]
-    ds = districts(city)
-    out, name = township_population(city, boundary, sig, held=ds)
-    idx, _ = england.cell_units(sig["lat"], sig["lon"], [(d[0], d[1]) for d in ds])
-    for i, (dn, _, pop) in enumerate(ds):
-        have = sig["pop_ghsl"][idx == i].sum()
-        print(f"  census 2020 {wanted[dn][0]}: GHSL {have:,.0f} -> {pop:,} ({pop / max(have, 1) - 1:+.1%})", flush=True)
-    print(f"  census 2020 by district: {len(ds)} districts, {out.sum():,.0f} people", flush=True)
-    return out, f"{name}; held to the resident population by district (Shanghai Statistics Bureau)"
-
-
 def census_jobs(city, boundary, sig, weight):
     """Persons employed in legal-person units by district (5th economic census, end of 2023), spread
     inside each district by the tier 0 proxy; tier0's `jobs` hook."""
     wanted, jobs = DISTRICTS[city], JOBS[city]
     ds = districts(city)
-    units = [(d[0], d[1]) for d in ds]
-    out = england.spread_totals(sig["lat"], sig["lon"], units, jobs, weight)
-    idx, _ = england.cell_units(sig["lat"], sig["lon"], units)
+    out = england.spread_totals(sig["lat"], sig["lon"], ds, jobs, weight)
+    idx, _ = england.cell_units(sig["lat"], sig["lon"], ds)
     w, J = float(weight.sum()), sum(jobs.values())
-    for i, (name, _, _) in enumerate(ds):
-        print(f"  economic census 2023 {wanted[name][0]}: proxy share {weight[idx == i].sum() / w:.1%}, census {jobs[name] / J:.1%}", flush=True)
+    for i, (name, _) in enumerate(ds):
+        print(f"  economic census 2023 {wanted[name]}: proxy share {weight[idx == i].sum() / w:.1%}, census {jobs[name] / J:.1%}", flush=True)
     print(f"  economic census 2023 by district: {out.sum():,.0f} jobs", flush=True)
     return out, ("5th national economic census, persons employed in legal-person units at the end of 2023 by district "
                  "(Shanghai Statistics Bureau bulletin no. 1, table 1-5; individual businesses not included)")
+
+
+def print_totals():
+    """Each row against what its townships sum to after scaling (a row its children cover whole is
+    checked by them), then the largest factors; refuses what derive_factors refuses."""
+    factors, report = derive_factors(*_read_totals())
+    for r, total, got in sorted(report, key=lambda x: x[0]["codes"]):
+        print(f"  {r['codes']} {r['name']} {r['year']}: {total:,.0f}, townships sum {got:,.0f} ({got / total - 1:+.2%})")
+    top = sorted(factors.items(), key=lambda kv: -abs(kv[1] - 1))[:20]
+    print("largest factors: " + ", ".join(f"{k} {v:.3f}" for k, v in top))
 
 
 def plan_hooks(row):
@@ -256,13 +363,16 @@ if __name__ == "__main__":
     if sys.argv[1] == "townships":
         write_townships(sys.argv[2])
         sys.exit()
+    if sys.argv[1] == "totals":
+        print_totals()
+        sys.exit()
     city = sys.argv[1]
     ds = districts(city)
     g = unite([d[1] for d in ds])
     km2 = 111.32 * 110.57 * 0.855  # degrees squared to km2 near 31 N
-    print(f"{city}: {len(ds)} districts, {sum(d[2] for d in ds):,} people, outline {g.geom_type}, "
+    print(f"{city}: {len(ds)} districts, outline {g.geom_type}, "
           f"{len(getattr(g, 'geoms', [g]))} parts, about {g.area * km2:,.0f} km2, bounds {tuple(round(v, 3) for v in g.bounds)}")
     for d in ds:
         parts = list(getattr(d[1], "geoms", [d[1]]))
-        print(f"  {DISTRICTS[city][d[0]][0]}: {len(parts)} parts, {sum(len(p.interiors) for p in parts)} holes, "
+        print(f"  {DISTRICTS[city][d[0]]}: {len(parts)} parts, {sum(len(p.interiors) for p in parts)} holes, "
               f"about {d[1].area * km2:,.1f} km2")

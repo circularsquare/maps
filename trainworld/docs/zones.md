@@ -182,7 +182,7 @@ within the cap, else makes it a zone of its own. `checks/split_zones.py` lists w
 A replan of the metros keeps zone rows as
 they are. Countryside zones use the zone curve (section 4) and global sources only, unless their
 country's zone rule names its module (the US, below; China's zones take the `china` module, so their
-people are the 2020 census by township as its metros', T-1185). Which countries are covered, and with how many zones:
+people are the 2020 census by township, scaled to the newest published totals (`china_totals.csv`, T-4044), as its metros', T-1185). Which countries are covered, and with how many zones:
 docs/data-register.md.
 **Korea and Canada** (T-1191, `ZONE_RULES`) take the US's floor, cap and no-exclaves rule with no
 density floor, and one rule each. Korea's plan units are eup, myeon and dong (its metro rows' grain),

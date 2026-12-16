@@ -423,9 +423,9 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
   from memory.
 - **Shanghai** (`sha`, T-291, `pipeline/china.py`): districts are the extract's OSM admin_level 6
   relations clipped to land; relations GDAL cannot assemble (Jing'an, Baoshan) are rebuilt from
-  admin_level 8 units or as the province's remainder. Population and jobs scaled to district tables
-  from the statistics bureau's census bulletins (the economic census's bulletin no. 1 has employment
-  by district): look for both before the first build. Places show `name:en` or pinyin
+  admin_level 8 units or as the province's remainder. Population comes from the township census scaled
+  to `china_totals.csv` (T-4044); jobs are scaled to district tables from the economic census's
+  bulletin no. 1: look for both before the first build. Places show `name:en` or pinyin
   (`"latin_names"`).
 - **Mumbai** (`mum`, T-292, `pipeline/india.py`): units are OSM district and taluka relations by
   name; the census tables (Primary Census Abstract per district, A-2, B-28) are on

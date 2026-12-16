@@ -314,18 +314,15 @@ CITIES = {
         "origin": (121.4737, 31.2304),  # People's Square
         "water": {"cell_m": 25.0, "min_width_px": 2},
         "boundary_notes": "notes/T-291.md",
-        # the 16 districts, whole, Chongming included; their 2020 census totals in china.SHANGHAI
+        # the 16 districts, whole, Chongming included; people from the townships, scaled by china_totals.csv's Shanghai row
         "boundary_file": lambda: __import__("china").boundary_file("sha"),
-        "population": lambda city, boundary, sig: __import__("china").census_population(city, boundary, sig),
+        "population": lambda city, boundary, sig: __import__("china").township_population(city, boundary, sig),
         "jobs": lambda city, boundary, sig, w: __import__("china").census_jobs(city, boundary, sig, w),
         "jobs_url": "https://tjj.sh.gov.cn/cmsres/b3/b36d6d16841e4ac0a64a2e6664c69833/85fdf28606c6847035976a586d8d028d.pdf",
         # the Shanghai extract only: Jiangsu and Zhejiang lie outside the outline, dead space (T-291)
         "water_source": lambda bbox: __import__("osm_water").source(["asia/china/shanghai"])(bbox),
         "extract": "asia/china/shanghai",
         "iso2": "CN",
-        # mean commute 10.2 km a trip, Shanghai's 7th comprehensive transport survey (2024-2025),
-        # taken as straight-line: CAUPD-Baidu's 2024 home-work figure is 9.8 km (notes/T-291.md)
-        "curve": {"mean_km": 10.2},
         "od_share": {"ZSPD": 0.85},  # Pudong's transfer passengers, judgement (notes/T-291.md)
         # passengers: CAAC's 2025 bulletin through pipeline/airport_passengers.csv (T-2896)
         "region_name": "Shanghai",
