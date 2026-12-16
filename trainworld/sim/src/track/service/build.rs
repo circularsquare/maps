@@ -451,7 +451,7 @@ fn end_short(net: &Network, entry: Option<PathEntry>, other: Option<PathEntry>, 
     (train_len / 2.0 - built).max(0.0)
 }
 
-fn build_line(net: &Network, l: u32) -> LineSvc {
+pub(crate) fn build_line(net: &Network, l: u32) -> LineSvc {
     if !net.line_ok(l) || net.line_broken[l as usize] {
         return LineSvc::default();
     }

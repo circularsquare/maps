@@ -181,7 +181,7 @@ impl TrackApi {
                 net.cycle_lenient = level <= save::OLD_CYCLES;
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
-                self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
+                self.w = TrackWorld::opened(net, level <= save::OLD_NODE_STATIONS);
                 let ran = if level < save::LOOPS_LEVEL || self.w.net.conns_old {
                     self.running_before_repairs()
                 } else {
@@ -231,7 +231,7 @@ impl TrackApi {
                 reroute_against_ways(&mut self.w.net, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
-                    self.w.resettle();
+                    self.w.settle_net();
                     changed.sort_unstable();
                     changed.dedup();
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
@@ -242,12 +242,12 @@ impl TrackApi {
                         joined |= self.write_cycle_runs(l, false, None, None);
                     }
                     if joined {
-                        self.w.resettle();
+                        self.w.settle_net();
                     }
                     let restored = self.undo_worse(&was, &changed);
                     if !restored.is_empty() {
                         changed.retain(|l| restored.binary_search(l).is_err());
-                        self.w.resettle();
+                        self.w.settle_net();
                     }
                 }
                 let mut routed = std::mem::take(&mut self.w.load_routed);
@@ -263,6 +263,7 @@ impl TrackApi {
                         link_broken.dedup();
                     }
                 }
+                self.w.rebuild_service();
                 crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();

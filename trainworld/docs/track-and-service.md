@@ -1564,7 +1564,8 @@ go. A bus or ferry line shares no track, so it is stepped exactly when its own
 counts or headways change (T-3704). The step's 1% probe reads each round trip's rise
 from the capacity solve alone, as the change in the line's hold delays, so the run profiles are
 worked out once a round instead of twice. A save carries the settled rates to the bit, so a load
-settles from them with an edit's settle and changes nothing; a save without them (older ones, or
+without repairs settles from them with an edit's settle and changes nothing. A load that repairs
+lines settles once, after the last repair, from the saved counts and rates. A save without rates (older ones, or
 one changed to another frame) settles in full, every line of an unsettled level stepped. A line a save loads at a frequency
 rather than trains takes the whole trains that frequency needs first (architecture.md 11).
 The underlying capacity pass is incremental: an edit

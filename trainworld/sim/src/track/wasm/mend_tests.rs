@@ -103,6 +103,68 @@ fn old_partway_turn() -> TrackApi {
 }
 
 #[test]
+fn t6603_join_mend_builds_service_once() {
+    use crate::track::wasm::test_util::{at_node, edge_at, ends};
+    let mut a = api();
+    let mut from = free(0.0, 0.0);
+    for x in [2000.0, 4000.0, 6000.0] {
+        assert_eq!(a.add_route(&ends(from, free(x, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        from = at_node(&a, node_near(&a, x, 0.0));
+    }
+    let stops = [0.0, 6000.0].map(|x| {
+        let n = node_near(&a, x, 0.0);
+        assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+        n
+    });
+    assert_eq!(a.set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    let mid = edge_at(&a, 3000.0);
+    // The old 2-4-2 fan let the saved line use the outer tracks. Settling leaves only the inner pair.
+    let net = &mut a.w.net;
+    let mut d = net.edge_data(mid).unwrap();
+    for node in [d.a, d.b] {
+        for end in net.node_ends(node) {
+            net.edge_recs[end.edge as usize].recs_mut()[end.slot].end[end.w as usize] = 0;
+        }
+        net.set_conns(node, vec![]);
+    }
+    d.tracks = Tracks::new(4);
+    for (r, key) in d.tracks.recs_mut().iter_mut().zip([0, 2, 3, 1]) {
+        r.key = key;
+    }
+    net.set_edge(mid, Some(d)).unwrap();
+    let bytes = a.save();
+    let level = crate::track::save::STORED_JOINS_LEVEL - 1;
+    let before = load_fill(&bytes, level);
+    assert!(before.svc.lines[0].running);
+    let mut b = api();
+    b.set_load_level(level);
+    assert!(b.load(&bytes));
+    assert_eq!(b.load_mended(), [0]);
+    assert!(b.w.svc.lines[0].running);
+    let log = crate::progress::take_log();
+    assert_eq!(log.iter().filter(|(step, _)| step == "service").count(), 1, "{log:?}");
+}
+
+#[test]
+#[ignore]
+fn t6722_world_sandbox_day73_line_22() {
+    let path = std::env::var("T6179_SAVE").expect("pass World Sandbox day 73 with --save");
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(move || {
+            TrackApi::disable_reuse_check_for_timing();
+            let a = load_real(&path).expect("loads");
+            // Settling before the join repairs cuts the saved 9/10/11 to 2/2/2.
+            assert_eq!(a.w.net.line_trains[22], Some([8, 8, 9]));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn t6305_partway_turn_that_loses_service_is_reported() {
     let mut a = old_partway_turn();
     let mut b = api();
@@ -117,6 +179,7 @@ fn t6305_partway_turn_that_loses_service_is_reported() {
     a.w.net.set_line(0, Some(d)).unwrap();
     b.w = load_fill(&a.save(), OLD_CYCLES);
     b.mend_old_cycles(true, &[], &[]);
+    b.w.rebuild_service();
     b.record_stopped(ran, &[]);
     assert!(b.line_broken(0) && b.load_mended().is_empty());
     assert_eq!(b.load_changes(), [0, 0, 0]);

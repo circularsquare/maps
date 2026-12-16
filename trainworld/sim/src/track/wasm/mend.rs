@@ -96,10 +96,10 @@ impl TrackApi {
 
     pub(super) fn running_before_repairs(&self) -> Vec<u32> {
         let net = &self.w.net;
-        self.w.svc.lines.iter().enumerate().filter_map(|(i, line)| {
-            let l = i as u32;
-            (line.running || ((net.cycle_lenient || net.conns_old) && net.line_ok(l) && net.line_broken[i]
-                && !net.is_bus(l) && !net.is_ferry(l) && self.ran_under_saved_rules(l))).then_some(l)
+        (0..net.line_count() as u32).filter(|&l| {
+            crate::track::service::build_line(net, l).running
+                || ((net.cycle_lenient || net.conns_old) && net.line_ok(l) && net.line_broken[l as usize]
+                    && !net.is_bus(l) && !net.is_ferry(l) && self.ran_under_saved_rules(l))
         }).collect()
     }
 
@@ -145,17 +145,15 @@ impl TrackApi {
         self.mend.laid.sort_unstable();
         self.mend.laid.dedup();
         fleet.restore(&mut self.w.net);
-        self.reload_as_saved(&m);
+        self.settle_mended(&m);
         let net = &self.w.net;
         self.mend.legacy = self.mend.mended.iter().copied().filter(|&l| !net.line_legacy_ends(l).is_empty()).collect();
     }
 
-    fn reload_as_saved(&mut self, lines: &[u32]) {
+    fn settle_mended(&mut self, lines: &[u32]) {
         // Closing the lenient window can stop even a line whose mend made no edit.
         self.w.net.touch_lines(lines);
-        let settled = self.w.net.rates_settled;
-        (self.w.net.rates_from_save, self.w.net.pace_from_save, self.w.net.phases_placed) = (settled, settled, true);
-        self.w.resettle();
+        self.w.settle_net();
     }
 
     /// Mend `lines` in id order (a crossover laid for one is existing track for the next): each line's cycle crossovers
@@ -208,7 +206,7 @@ impl TrackApi {
             }).collect();
             fleet.restore(&mut self.w.net);
             if !kept.is_empty() {
-                self.reload_as_saved(&kept);
+                self.settle_mended(&kept);
             }
         }
     }

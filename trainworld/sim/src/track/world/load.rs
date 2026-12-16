@@ -11,6 +11,13 @@ impl TrackWorld {
     /// `new`, and with `merge` the station nodes an old save has joined into anchors on the way (T-3961,
     /// `merge_old_stations`), before the service is worked out from the network.
     pub fn loaded(net: Network, merge: bool) -> TrackWorld {
+        let mut w = Self::opened(net, merge);
+        w.rebuild_service();
+        w
+    }
+
+    /// Load repairs need the network first. Build service only after the last repair.
+    pub(crate) fn opened(net: Network, merge: bool) -> TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
@@ -22,6 +29,7 @@ impl TrackWorld {
     /// Derive everything from the inputs (after a load or a bulk build).
     pub fn reload(&mut self) {
         self.reload_with(false, false);
+        self.rebuild_service();
     }
 
     pub(crate) fn reload_with(&mut self, merge: bool, load: bool) {
@@ -126,7 +134,7 @@ impl TrackWorld {
                 self.net.mark_legacy_stations();
             }
         }
-        self.resettle();
+        self.settle_net();
     }
 
     fn derive_pending(&mut self) {
@@ -136,14 +144,15 @@ impl TrackWorld {
         }
     }
 
-    /// Load repairs already searched for returns on the lines they changed.
     pub(crate) fn resettle(&mut self) {
+        self.settle_net();
+        self.rebuild_service();
+    }
+
+    /// Load repairs already searched for returns on the lines they changed.
+    pub(crate) fn settle_net(&mut self) {
         use crate::progress::step;
         step("settling lines");
-        self.owed = None;
-        self.owed_done = None;
-        self.svc.note_all();
-        self.svc_rest = None;
         self.derive_pending();
         self.settle_lines();
         self.derive_pending();
@@ -158,6 +167,15 @@ impl TrackWorld {
         if self.net.links_old {
             self.net.store_linked_ends();
         }
+    }
+
+    pub(crate) fn rebuild_service(&mut self) {
+        use crate::progress::step;
+        self.lowered.clear();
+        self.owed = None;
+        self.owed_done = None;
+        self.svc.note_all();
+        self.svc_rest = None;
         step("service");
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;

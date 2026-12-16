@@ -27,7 +27,7 @@ mod lattice;
 pub use eras::{Before, Era, InFlight};
 pub use lattice::{Cal, Hours, Lattice, TimingKey, CAL_DAYS, CAL_WEEK, HANDOVER_MAX_S, NO_PLACE};
 
-pub(crate) use build::{hold_plan, profile_with_plan};
+pub(crate) use build::{build_line, hold_plan, profile_with_plan};
 #[cfg(test)]
 pub(crate) use build::{laid_afresh, PROFILES_TAKEN};
 #[cfg(test)]
