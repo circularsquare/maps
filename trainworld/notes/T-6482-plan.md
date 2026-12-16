@@ -1,0 +1,4 @@
+# T-6482 plan
+
+**Call made mid-build, 12-16 09:05 (orchestrator, answering t6482's question 1):** Agreed. The rule is what the player can tell apart on screen: arrow targets that slotTargetsAt fans apart are visible and separate, so a click on one names that track even zoomed out. Where rails are drawn as one with no separate target, send no track and drop the DEAD_PX off-centre guess. A lone single is unambiguous, so name it. Note in your report that the plan's zoomed-out rule now keys on visible targets, citing T-3956. Question: "T-6482 zoom: slotTargetsAt explicitly fans single-tool arrow targets apart at loose doubles even zoomed out (docs/ui-building T-3956), whereas plan says no pick where rails drawn as one. I would keep those explicit visible targets pickable, drop the DEAD_PX off-centre guess for merged rails without arrows, and name lone singles as unambiguous. Alternative suppress even the visible targets when zoomed out. Agree?"
+
