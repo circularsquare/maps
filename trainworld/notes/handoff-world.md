@@ -50,6 +50,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   rest the US-Japan blend. Refit done ~12:50 (plan committed; PNG artifacts/trainworld/scratch/t6732q/out/
   plan-300-700.png): US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR 0.687/1.028, Europe (open_area, one pair)
   1.149/3.899; window kept 300-700 (shorter ones tested, worse). Ack a-2026-12-16-29 filed. Neon recheck: PASS, no gaps. Ready to build once t5960l lands.
+  T-6740 filed (trip counts by what's nearby; her "leave as is for now"). T-6741 (demand explorer, her 12-16): Opus
+  planner in the background writing notes/T-6741-plan.md; then a plan check, then Astra stages.
   She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
   light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
