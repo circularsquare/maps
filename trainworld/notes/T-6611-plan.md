@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-15 21:42 (orchestrator, to t6611):** Design round (after Neon's FAIL, artifacts/trainworld/review/T-6611-neon-review.md): build the rewritten notes/T-6611-plan.md, with the three gap fixes in notes/T-6611-check.md section 5 (two missed BODY_LEVEL readers, the decoder's unknown-bit detail). Keep unfit's match with d.tracks.is_crossover() in place of crossover_shape; drop the compile.rs diff and the market-rows.json and registry.json hunks (git checkout them to master's). Then agent_cargo.py test --full, held-saves.mjs, agent_cargo.py check, gates, and report with Fate: done. A failing test: fix your own code; ask before you change any expected result.
 
+**Call made mid-build, 12-15 21:46 (orchestrator, to t6611):** The orchestrator restored market-rows.json, registry.json and compile.rs in your tree to master's. Now build the rewritten notes/T-6611-plan.md with the three gap fixes in notes/T-6611-check.md section 5, then agent_cargo.py test --full, held-saves.mjs, agent_cargo.py check, gates, and report with Fate: done. If another command is refused, stop and name it.
+
 **Design round 12-15 (after Neon's FAIL, artifacts/trainworld/review/T-6611-neon-review.md):** the crossover is now a
 mark stored once on the piece's track record, set when it is laid, saved, and read by the rebuild. The previous
 version guessed it from shape (`beside_host(e, 1)`: a single with both ends `Link` beside a piece between the same two
