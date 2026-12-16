@@ -1,5 +1,7 @@
 # T-6732 plan: the long-trip rate as one smooth curve over distance, with levels per country
 
+**Call made mid-build, 12-16 15:24 (orchestrator, to t6732):** review findings: artifacts/trainworld/claude-reviews/t6732-code-written.md (Opus, 3 small fixes, no plan changes); fix them, run your full tests (agent_cargo.py test --full, the wasm build, t1148 parity, the pipeline unit tests, typecheck, wiki_build --check, gates) and report. Ask before changing a test's expected result, loosening a check or changing a rule; everything else, fix and carry on.
+
 Her 12-16 calls (all in notes/T-5960-level-plan.md, bottom): "yes S curve"; resort boosts "its own thing", big-city
 pulls dropped, Poland's too ("it's the same thing as big city"); domestic trips only (trips abroad are T-6730); "separate
 multipliers per country", higher for Europe; the US and Japan "keep their figures as is"; every other country the
