@@ -544,7 +544,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   for following a road. Ctrl held draws by hand, free to the pointer (ui-building.md "Ctrl", T-3608). A pointer
   with no road within 100 m draws an ordinary segment. Quad track on roads carries both pairs on from a loose quad
   end and ends them apart, as quad drawn through points does (T-3261, below).
-- **Add a track** (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
+- **Add a track** also lays the station stretch for Passing tracks, one side per running direction. The bar (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
   count and kind, stopping at a junction, a crossover's end, a track end or another count or kind). No limit of the
   game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
@@ -1027,13 +1027,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     through station turn alike, and "terminal = 30 trains an hour" is all a player needs). The
     map draws no sidings and no train past the platform (T-3053); it draws the box's two ends as thick dark bars
     reaching a little past its sides, like buffer stops (T-1416).
-  - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): real track, not a
-    saved bit. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
-    a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), the button cuts the
+  - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): the button runs Add a track at the station
+    on each running direction’s side. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
+    a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
     plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part around an outward-facing platform. Passing tracks
     cross plain joints and keep that full distance beyond the last joint. A loose end, branch, crossover or change
-    in track count or kind within the reach measured from the platform ends the passing tracks on that side alone,
+    in track count, kind or compatible sides for the new tracks within the reach measured from the platform ends the passing tracks on that side alone,
     even below the turnback distance. An obstruction reached only by extending beyond
     a joint, another station's platform or a slope at the cut can shorten the reach in whole meters down to the
     longer of the turnback and curve requirements. The search keeps 1 m clear of other platforms except at that

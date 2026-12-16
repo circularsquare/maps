@@ -1,6 +1,9 @@
+use super::loops::{run_out, snap_window, LoopPlan};
 use super::net::{EdgeData, Issue, Network};
-use super::tracks::{Join, TrackRec, MAX_TRACKS};
+use super::params::{TrackKind, SPREAD_CLEAR_M};
+use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::world::join::vertices_of;
+use super::world::{Op, TrackWorld};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Laying {
@@ -148,5 +151,445 @@ impl Network {
             }
         }
         Ok(())
+    }
+}
+
+pub(super) type Windows = Vec<(u32, Vec<(f64, f64)>)>;
+pub(super) type LaidTracks = Vec<(u32, Vec<(u8, usize)>)>;
+type Sides = fn(&Tracks, bool) -> Vec<(u8, bool)>;
+
+fn spread_reach(spread: &[super::net::Push]) -> f64 {
+    spread.iter().map(|p| p.l[0].max(p.l[1])).fold(0.0, f64::max)
+}
+
+pub(super) fn station_run(news: Sides, net: &Network, e: u32) -> f64 {
+    let tracks = &net.edge_recs[e as usize];
+    let here = tracks.n() + news(tracks, net.right_hand).len() as u8;
+    run_out(net, e, net.edge_kind[e as usize], here, tracks.n())
+}
+
+/// Whole-metre wanted parting length when station `n`'s passing track sits 10 m out beside a faced outward platform
+/// edge; 0 when the new track keeps the piece's own spacing (so 4 m and unfaced stations keep master's `run_out`
+/// exactly).
+fn station_parting(news: Sides, net: &Network, n: u32, e: u32) -> f64 {
+    let Some((_, d, keys, strip)) = station_layout(news, net, n, e) else { return 0.0 };
+    let old = &net.edge_recs[e as usize];
+    if !strip[0] && !strip[1] {
+        return 0.0;
+    }
+    let old_n = old.n() as usize;
+    let jump = keys
+        .iter()
+        .map(|&(_, slot)| (d.tracks.slot_off_m(slot) - old.slot_off_m(if slot == 0 { 0 } else { old_n - 1 })).abs())
+        .fold(0.0_f64, f64::max);
+    if jump > 0.0 { super::lateral::ramp_lens([jump, 0.0], f64::INFINITY, |_| false)[0].ceil() } else { 0.0 }
+}
+
+fn piece_reach(news: Sides, net: &Network, n: u32, e: u32, l: f64) -> (f64, f64) {
+    let spread = if l > 0.0 { l + SPREAD_CLEAR_M + 1.0 } else { 0.0 };
+    let base = station_run(news, net, e).max(spread);
+    (base, base.max(station_parting(news, net, n, e)))
+}
+
+/// Piece `e` takes passing tracks: two tracks or more, room for two more, not a busway or street track.
+fn fits(net: &Network, e: u32) -> bool {
+    let k = net.edge_kind[e as usize];
+    net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
+}
+
+/// T-3972, T-5722: passing tracks run on across node `j` (a joint station's node, or a joint an anchor's platform runs
+/// on over): a plain joint of two pieces, each taking passing tracks, as many tracks on both, whose new tracks go on
+/// the same physical sides of the node's axis, so every platform slot and line pick maps identically across it. (A
+/// junction, a track-count change or a crossover's end is none.)
+pub(super) fn station_joint(news: Sides, net: &Network, j: u32) -> bool {
+    let p = &net.node_ports[j as usize];
+    let layout = |k: usize| -> Option<(usize, usize, usize, Vec<u8>)> {
+        let e = p.end[k] >> 1;
+        if !fits(net, e) {
+            return None;
+        }
+        let old = net.edge_tracks[e as usize] as usize;
+        let (_, d, keys, _) = station_layout(news, net, j, e)?;
+        let left = keys.iter().any(|&(_, slot)| slot == 0);
+        let count = d.tracks.n() as usize;
+        let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
+        let axis_left = if as_is { left as usize } else { count - old - left as usize };
+        let mut new_axis: Vec<u8> = keys.iter().map(|&(_, s)| if as_is { s } else { count - 1 - s } as u8).collect();
+        new_axis.sort_unstable();
+        Some((old, count, axis_left, new_axis))
+    };
+    p.n == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1 && matches!((layout(0), layout(1)), (Some(a), Some(b)) if a == b)
+}
+
+fn station_addition<'a>(sides: Sides, net: &Network, edge: u32, spans: &'a [(f64, f64)]) -> Result<Addition<'a>, Issue> {
+    let data = net.edge_data(edge).ok_or(Issue::NoSuchEdge { edge })?;
+    let news = sides(&data.tracks, net.right_hand).into_iter().map(|(way, left)| NewTrack { left, way }).collect();
+    Ok(Addition { edge, data, news, join: [Join::Auto; 2], spans })
+}
+
+fn station_layout(news: Sides, net: &Network, n: u32, e: u32) -> Option<Added> {
+    // Reach and joint compatibility are needed before the cut windows are known, including on load.
+    net.add_tracks_on([station_addition(news, net, e, &[])], Laying::Station(n), false, false).ok()?.pop()
+}
+
+pub(super) fn best_windows(n: u32, (base, want): (f64, f64), trial: impl Fn(f64, f64) -> Option<Windows>) -> Result<Windows, Issue> {
+    let here = Issue::PassingHere { node: n };
+    let try_run = |r| trial(r, if r == base { 0.0 } else { Network::platform_clear(0) });
+    if let Some(wins) = try_run(want) {
+        return Ok(wins);
+    }
+    if want == base {
+        return Err(here);
+    }
+    let mut best = try_run(base).ok_or(here)?;
+    let (mut lo, mut hi) = (base.floor() as u32 + 1, want.ceil() as u32);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if let Some(wins) = try_run(f64::from(mid)) {
+            best = wins;
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(best)
+}
+
+impl Network {
+    pub(super) fn trim_fans(&self, mut windows: Windows) -> Windows {
+        // Widening right up to a fan can make the pieces equal in width, invalidating the
+        // placed fork. Merge the passing rails on the approach while the fan still has its throat.
+        for (e, (a, b)) in windows.iter_mut().flat_map(|(e, spans)| spans.iter_mut().map(move |w| (*e, w))) {
+            let len = self.edge_len[e as usize];
+            for w in 0..2 {
+                if (w == 0 && *a > 0.0) || (w == 1 && *b < len) {
+                    continue;
+                }
+                let fan = (0..self.edge_tracks[e as usize] as usize).any(|slot| {
+                    let links = self.linked_ends(e << 1 | w, slot);
+                    links.windows(2).any(|p| p[0].0 == p[1].0)
+                });
+                if !fan || *b - *a <= 2.0 * super::loops::CUT_ROOM_M {
+                    continue;
+                }
+                let s = if w == 0 { super::loops::CUT_ROOM_M } else { len - super::loops::CUT_ROOM_M };
+                if self.split_plan(e, s).is_ok() {
+                    if w == 0 { *a = s; } else { *b = s; }
+                }
+            }
+        }
+        windows
+    }
+
+    pub(super) fn crowded(&self, n: u32, e: u32, a: f64, b: f64, clear: f64, end_clear: f64) -> bool {
+        let len = self.edge_len[e as usize];
+        let hit_anchor = self.anchors_near(&[e]).into_iter().filter(|&m| m != n).any(|m| {
+            self.anchor_stretch(m, self.platform_reach(m) + clear, &|_| true).into_iter().any(|(p, (pa, pb))| p == e && pb > a && pa < b)
+        });
+        let hit_end = (0..2u32).any(|w| {
+            let m = self.end_node(e, w);
+            if m == n || self.platform_len(m) == 0 {
+                return false;
+            }
+            let r = self.platform_reach(m) + end_clear;
+            let (ea, eb) = if w == 0 { (0.0, r) } else { (len - r, len) };
+            eb > a && ea < b
+        });
+        hit_anchor || hit_end
+    }
+
+    pub(super) fn station_joint_pieces(&self, n: u32, news: Sides) -> Result<impl Iterator<Item = u32> + '_, Issue> {
+        if station_joint(news, self, n) && self.axis_platform_slots(n).iter().all(Option::is_some) {
+            Ok(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
+        } else {
+            Err(Issue::PassingHere { node: n })
+        }
+    }
+
+    pub(super) fn station_reach(&self, n: u32, news: Sides) -> Result<(f64, f64), Issue> {
+        let net = self;
+        Ok(match net.anchor_of(n) {
+            Some((e, _)) if fits(net, e) => {
+                let l = if net.station_faced(n) { spread_reach(&net.station_spread(n)?) } else { 0.0 };
+                piece_reach(news, net, n, e, l)
+            }
+            None => {
+                self.station_joint_pieces(n, news)?.map(|e| piece_reach(news, net, n, e, 0.0))
+                    .fold((0.0_f64, 0.0_f64), |(b, w), (x, y)| (b.max(x), w.max(y)))
+            }
+            _ => return Err(Issue::PassingHere { node: n }),
+        })
+    }
+
+    pub(super) fn station_segment(&self, n: u32, news: Sides) -> Result<Windows, Issue> {
+        best_windows(n, self.station_reach(n, news)?, |reach, clear| {
+            let wins = self.station_stretch(n, news, reach)?;
+                let blocked = wins.iter().any(|&(e, ref spans)| spans.iter().any(|&(a, b)| {
+                    self.crowded(n, e, a, b, clear, clear) || [a, b].into_iter().any(|s| s > 0.0 && s < self.edge_len[e as usize] && self.split_plan(e, s).is_err())
+                }));
+                (!blocked).then_some(wins)
+        }).map(|wins| self.trim_fans(wins))
+    }
+
+    fn station_stretch(&self, n: u32, news: Sides, reach: f64) -> Option<Windows> {
+        let net = self;
+        let mut wins = std::collections::BTreeMap::new();
+        let mut sides = Vec::new();
+        if let Some((e, mid)) = net.anchor_of(n) {
+            let len = net.edge_len[e as usize];
+            let out = net.platform_len(n) as f64 / 2.0 + reach;
+            wins.insert(e, vec![snap_window(len, ((mid - out).max(0.0), (mid + out).min(len)))]);
+            sides.extend([(e, 0, out - mid), (e, 1, out - (len - mid))]);
+        } else {
+            for &c in net.node_ports[n as usize].ends() {
+                let e = c >> 1;
+                wins.insert(e, super::loops::station_windows(net, e, reach, &|m| m == n));
+                sides.push((e, 1 - (c & 1), net.platform_reach(n) + reach - net.edge_len[e as usize]));
+            }
+        }
+        for (mut e, mut end, mut left) in sides {
+            let mut direct = left;
+            while left > 0.0 {
+                let j = net.end_node(e, end);
+                let ports = &net.node_ports[j as usize];
+                if ports.n == 1 {
+                    break;
+                }
+                let Some(c) = net.segment_step(j, e).filter(|_| station_joint(news, net, j)) else {
+                    // Only an obstruction in the extra room beyond a joint needs a shorter trial.
+                    if direct <= 0.0 {
+                        return None;
+                    }
+                    break;
+                };
+                e = c >> 1;
+                end = 1 - (c & 1);
+                let len = net.edge_len[e as usize];
+                // A ramp is capped to its piece, so even the last piece needs the entire reach.
+                left = left.max(reach);
+                let span = snap_window(len, if end == 1 { (0.0, left.min(len)) } else { ((len - left).max(0.0), len) });
+                let spans = wins.entry(e).or_default();
+                spans.push(span);
+                if spans.len() > 1 {
+                    // On a ring each cut can fit alone even when the gap between them cannot be split.
+                    *spans = super::loops::merge_windows(len, std::mem::take(spans));
+                    break;
+                }
+                left -= len;
+                direct -= len;
+            }
+        }
+        Some(wins.into_iter().collect())
+    }
+
+    pub(super) fn station_add_quote(&self, n: u32, news: Sides) -> f64 {
+        let Ok(wins) = self.station_segment(n, news) else { return f64::NAN };
+        let mut total = 0.0;
+        let mut widened: Vec<(u32, Tracks)> = Vec::with_capacity(wins.len());
+        let run = wins.iter().map(|(e, spans)| station_addition(news, self, *e, spans));
+        let Ok(items) = self.add_tracks_on(run, Laying::Station(n), true, true) else { return f64::NAN };
+        for ((e, d, _, _), (_, spans)) in items.into_iter().zip(wins) {
+            let tracks = d.tracks;
+            let delta = (super::cost::tracks_share(tracks.n()) - self.edge_share(e)).max(0.0);
+            let i = e as usize;
+            for (a, b) in spans {
+                total += super::cost::track_cost_span(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), a, b, delta, self.edge_kind[i]);
+            }
+            widened.push((e, tracks));
+        }
+        // T-6554: new passing tracks copy their neighbour's stored pushes, so include the push price delta.
+        let pieces: Vec<_> = widened.iter().map(|&(e, _)| e).collect();
+        let ends = pieces.iter().flat_map(|&e| [self.end_node(e, 0), self.end_node(e, 1)]);
+        let mut stations: Vec<_> = self.anchors_near(&pieces).into_iter().chain(ends)
+            .filter_map(|m| self.station_of(m).map(|s| s.0)).collect();
+        stations.sort_unstable();
+        stations.dedup();
+        for st in stations.into_iter().filter_map(|s| self.stations[s as usize].as_ref()) {
+            if !st.spread.iter().any(|p| widened.iter().any(|&(e, _)| p.piece == e)) {
+                continue;
+            }
+            let mut after = st.spread.clone();
+            for (e, tracks) in &widened {
+                after = Network::pushes_for_tracks(&after, *e, Some(&self.edge_recs[*e as usize]), tracks);
+            }
+            total += (self.pushes_price(&after).0 - self.pushes_price(&st.spread).0).max(0.0);
+        }
+        total
+    }
+}
+
+impl TrackWorld {
+    pub(super) fn station_add_ops(
+        &mut self, n: u32, news: Sides, wins: Windows, free: bool,
+        finish: impl FnOnce(&Network, &LaidTracks, bool, &mut Vec<Op>) -> Result<(), Issue>,
+    ) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
+        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
+        for (e, spans) in wins {
+            let (s, q, f) = self.loop_splits(&LoopPlan::new(e, spans));
+            splits.extend(s);
+            fresh.0.extend(f.0);
+            fresh.1.extend(f.1);
+            // (no cut: the whole piece)
+            parts.extend(if q.is_empty() { vec![e] } else { q });
+        }
+        let give_back = |w: &mut TrackWorld, fresh: &(Vec<u32>, Vec<u32>)| {
+            fresh.0.iter().for_each(|&x| w.net.release_node(x));
+            fresh.1.iter().for_each(|&x| w.net.release_edge(x));
+        };
+        let inv = match splits.is_empty() {
+            true => None,
+            false => match self.apply_and_derive(Op::Batch(splits.clone())) {
+                Ok((inv, _, _)) => Some(inv),
+                Err(v) => {
+                    give_back(self, &fresh);
+                    return Err(v.into_iter().next().unwrap_or(Issue::PassingHere { node: n }));
+                }
+            },
+        };
+        let built_planned = !free && parts.iter().any(|&e| self.net.edge_built[e as usize]);
+        // Platforms need the cut pieces' ids and keys before the temporary splits are undone.
+        let net = &self.net;
+        let run = parts.iter().map(|&e| station_addition(news, net, e, &[]));
+        let more = net.add_tracks_on(run, Laying::Station(n), !free, !free).and_then(|built| {
+            let (mut ops, laid) = net.meet_across(&parts, built, free);
+            finish(net, &laid, built_planned, &mut ops)?;
+            Ok(ops)
+        });
+        if let Some(inv) = inv {
+            let _ = self.apply_and_derive(inv);
+        }
+        match more {
+            Ok(more) => {
+                splits.extend(more);
+                Ok((splits, fresh))
+            }
+            Err(i) => {
+                give_back(self, &fresh);
+                Err(i)
+            }
+        }
+    }
+}
+
+impl Network {
+    fn meet_across(&self, parts: &[u32], mut built_parts: Vec<Added>, free: bool) -> (Vec<Op>, LaidTracks) {
+        let net = self;
+        let mut ops = vec![];
+        // Passing tracks end loose at a branch. With one piece across, preserve the running tracks:
+        // - existing joint with stored joins: pair each new passing track with the track across that its adjacent
+        //   placed track joins;
+        // - fresh cut (ids 0 on both sides): pair original tracks by track key (never shifting the line on one-way
+        //   double track) and pair each new passing track with its adjacent placed track's partner on the outer piece.
+        let mut next_end = net.next_end;
+        let mut node_conns: std::collections::BTreeMap<u32, Vec<(u32, u32)>> = std::collections::BTreeMap::new();
+        let mut outer_edits: std::collections::BTreeMap<u32, EdgeData> = std::collections::BTreeMap::new();
+        // Legacy passing stations are laid in a single batch. Auto must see the final widths
+        // on both sides before the load stores their joins.
+        for (e, d, keys, _) in built_parts.iter_mut().filter(|_| !(free && net.conns_old)) {
+            let m = d.tracks.n() as usize;
+            let new_slots: Vec<usize> = keys.iter().map(|&(_, s)| s).collect();
+            for w in 0..2usize {
+                let node = if w == 0 { d.a } else { d.b };
+                if !net.node_ok(node) || net.node_ports[node as usize].n < 2 {
+                    continue;
+                }
+                let p = &net.node_ports[node as usize];
+                let Some(mine) = p.find(*e, w as u32) else { continue };
+                let opp_outside: Vec<usize> = (0..p.n as usize)
+                    .filter(|&j| p.side[j] != p.side[mine] && (p.end[j] >> 1) != *e && !parts.contains(&(p.end[j] >> 1)))
+                    .collect();
+                let &[opposite] = opp_outside.as_slice() else { continue };
+                let ends = net.node_ends(node);
+                let across = ends.iter().filter(|x| x.at.port as usize == opposite && x.at.id != 0);
+                let cur_conns = net.conns_at(node);
+                if across.clone().next().is_some() {
+                    for &(_, slot) in keys.iter() {
+                        let beside_slot = if slot == 0 { 1 } else if slot + 1 == m { m - 2 } else { continue };
+                        let beside_id = d.tracks.recs()[beside_slot].end[w];
+                        if beside_id == 0 {
+                            continue;
+                        }
+                        // The neighbour can fan out. A passing rail meets only the outermost partner on
+                        // its side, since the fan's rails can carry different platform pushes.
+                        let partners = across.clone().filter(|x| {
+                            let id = x.at.id;
+                            cur_conns.contains(&(beside_id.min(id), beside_id.max(id)))
+                        });
+                        let reversed = w == (p.end[opposite] & 1) as usize;
+                        let target = if (slot == 0) != reversed { partners.min_by_key(|x| x.slot) } else { partners.max_by_key(|x| x.slot) };
+                        let Some(tid) = target.map(|x| x.at.id) else { continue };
+                        let new_id = next_end;
+                        next_end += 1;
+                        d.tracks.recs_mut()[slot].end[w] = new_id;
+                        let entry = node_conns.entry(node).or_insert_with(|| cur_conns.to_vec());
+                        entry.push((new_id.min(tid), new_id.max(tid)));
+                    }
+                } else {
+                    let (oe, ow) = (p.end[opposite] >> 1, (p.end[opposite] & 1) as usize);
+                    if !net.edge_ok(oe) {
+                        continue;
+                    }
+                    let od = match outer_edits.entry(oe) {
+                        std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
+                        std::collections::btree_map::Entry::Vacant(v) => {
+                            let Some(ed) = net.edge_data(oe) else { continue };
+                            v.insert(ed)
+                        }
+                    };
+                    if !od.tracks.recs().iter().all(|r| r.end[ow] == 0) || !d.tracks.recs().iter().all(|r| r.end[w] == 0) {
+                        continue;
+                    }
+                    // Verify every original track key on `e` exists on `oe` (fresh split halves share keys).
+                    let orig_match = (0..m)
+                        .filter(|s| !new_slots.contains(s))
+                        .all(|s| od.tracks.slot_of(d.tracks.recs()[s].key).is_some());
+                    if !orig_match {
+                        continue;
+                    }
+                    let mut opp_key_id: Vec<(u8, u32)> = Vec::with_capacity(od.tracks.n() as usize);
+                    for r in od.tracks.recs_mut() {
+                        r.end[ow] = next_end;
+                        opp_key_id.push((r.key, next_end));
+                        next_end += 1;
+                    }
+                    for r in d.tracks.recs_mut() {
+                        r.end[w] = next_end;
+                        next_end += 1;
+                    }
+                    let entry = node_conns.entry(node).or_insert_with(|| cur_conns.to_vec());
+                    for s in 0..m {
+                        let my_id = d.tracks.recs()[s].end[w];
+                        let match_key = if new_slots.contains(&s) {
+                            let beside = if s == 0 { 1 } else if s + 1 == m { m - 2 } else { continue };
+                            d.tracks.recs()[beside].key
+                        } else {
+                            d.tracks.recs()[s].key
+                        };
+                        if let Some(&(_, oid)) = opp_key_id.iter().find(|&&(k, _)| k == match_key) {
+                            entry.push((my_id.min(oid), my_id.max(oid)));
+                        }
+                    }
+                }
+            }
+        }
+        let mut laid: LaidTracks = Vec::with_capacity(built_parts.len());
+        for (e, d, keys, _) in built_parts {
+            laid.push((e, keys));
+            ops.push(Op::Edge { id: e, data: Some(d) });
+        }
+        for (oe, od) in outer_edits {
+            ops.push(Op::Edge { id: oe, data: Some(od) });
+        }
+        for (node, mut conns) in node_conns {
+            conns.sort_unstable();
+            conns.dedup();
+            ops.push(Op::Conns { node, conns });
+        }
+        let laid_tracks: Vec<(u32, u8)> = laid
+            .iter()
+            .flat_map(|(e, ks)| ks.iter().flat_map(move |&(k, _)| [(e << 1, k), (e << 1 | 1, k)]))
+            .collect();
+        ops.push(Op::Laid(crate::track::ends::LaidEnds { tracks: laid_tracks, ..Default::default() }));
+        (ops, laid)
     }
 }
