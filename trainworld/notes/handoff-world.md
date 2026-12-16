@@ -42,7 +42,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   fails (ground overfills 300 km+), so keep both parts with a smoothstep handover in log km over 300-700; kR 0.856,
   kT 1.917; pull off; one 2.3 h pass. Neon check (notes/T-6732-check.md): simplest, FAIL on gaps (levels must
   multiply after the normalisers; many pull readers; done command; goal D3: the pull carries the beach/resort boost).
-  Planner resumed ~11:05 to revise; default keeps the resort boost as its own factor, drops only the big-city pull. Asked her: build without
+  Plan revised (~11:40): her calls in (S curve yes, resort boost its own factor, domestic only; her "yes S curve"
+  = build without waiting once the check passes). Neon recheck running. Asked her: Poland's near pull (Warsaw -
+  Kraków falls to 4.4k, under 7.2k by rail alone), and France's 300-700 km shortfall as a follow-up. Asked her: build without
   waiting if the done-when passes? France (home 0.65x EMP, abroad 2.6x): ask filed, my pick a follow-up. T-6733 landed 554519a4d: the GTMD
   viewer, http://localhost:8800/twtrips/ (GTMD CSV in data/raw/gtmd2/, 278 MB, kept for T-6730). T-6731 (Sonnet t6731): fit board labels with cut
   or the packs' km: **built, ready to land** after China's queue (fit_board.py is pipeline); US before set to with
