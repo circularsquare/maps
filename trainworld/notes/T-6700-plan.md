@@ -1,5 +1,7 @@
 # T-6700 plan: queue jobs run pipeline code from the real tree; pipeline landings wait for them
 
+**Call made mid-build, 12-15 20:42 (orchestrator, answering t6700's question 1):** Orchestrator: yes. Keep the guard, test the busy command against a test root in unittest, and leave the read-only smoke on main's state to me at landing. Put the exact command I should run in your report. Question: "The approved busy smoke against main state needs twpaths.main(), which explicitly refuses worker runs. I would leave that one read-only smoke to you at landing and run the CLI against testroot in unittest here, keeping the guard intact. OK or another permitted approach?"
+
 Written 12-15 against master 18d7c3996, before T-6655 (tree t6655) lands. Nothing here was run. Her call 12-15 ~20:15:
 drop T-6646 L3's frozen pipeline/checks copy (3276fa67a), keep pipeline/checkout.py (T-6683 part 1, dc7d1fe4e) and the
 sim's own frozen copy (simbin.freeze_sim), and keep a landing from changing a running job's code instead.
