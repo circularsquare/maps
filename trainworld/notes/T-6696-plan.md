@@ -1,0 +1,4 @@
+# T-6696 plan
+
+**Call made mid-build, 12-15 23:11 (orchestrator, answering t6696's question 1):** Yes, as proposed: tools/worker_copy.py SOURCE NEW_DEST, no overwrite or merge, destinations resolved and checked against your tree, scratch folder and temp before any write, existing py_runs, no new regex or Codex exemption. Overwrites are not needed. Question: "T-6696: py_runs already covers every top-level tools script, and Codex can run those sandboxed. I propose tools/worker_copy.py SOURCE NEW_DEST, no overwrite or merge, require worker and guard, reuse protected_path and check resolved destinations against tree/scratch/temp before mkdir or exclusive file creation, advertise via prompt_lines and test existing py_runs, no new regex or Codex exemption. Is that right, or do you need overwrites or an explicit permission?"
+
