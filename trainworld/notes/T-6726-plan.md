@@ -57,9 +57,11 @@ From code no edit path on master is known to leave one (fake-hops note). Candida
 How often otherwise: expected never; landing 1's full run counts them. New string, `issues.joinApart`
 (Rust `Issue::JoinApart`, app/src/game/issues.ts): "These tracks wouldn't line up here. Try joining them at another spot"
 
-**Ask Anita:** adding a track beside a single track that branches onto a double now keeps the single's two joins
-(T-6718). One of them then joins tracks a full track apart, a diagonal link. Should the added track take over that
-far join, so each joins the track it lines up with (I'd do this), or should that one diagonal stay?
+**Settled (her 12-16, a-2026-12-16-26):** no conflict: "adding a track shoudl change no other track's joins ... adding a
+track should justadd another track beside. there should be no fake hops added." So Add a track beside a single that
+fans onto a double keeps the old track's joins exactly and gives the new track only joins it lines up with. First check
+with the real geometry whether the old fan join really ends up a track apart (the plan's claim above was not drawn): if
+it does not, nothing to do; if some layout truly can't keep both rules, stop and report that layout with a screenshot.
 
 ## "Have everything break, then fix": how the builder sorts failures
 Run, in the tree, with both halves in: `agent_cargo.py test --full`; the ignored real-save tests under Tests;
@@ -80,8 +82,9 @@ Nothing lands with a failure.
 - **R9, reworded** (29 words; the branch example goes, R69 and R84 cover branches).
   Old: "Tracks meet end to end at nodes (or blueprint nodes), and a train may take only the moves stored at a node,
   such as either track at a branch."
-  New: "Tracks meet end to end at nodes or blueprint nodes, rails of joined 2+ track pieces within 0.5 m, and trains
-  take only the moves stored at a node."
+  New (orch 10, 12-16, pending her OK in a-2026-12-16-28; she found the 0.5 m clause obvious): "Tracks meet end to
+  end at nodes, and trains take only the moves stored there." Meeting end to end already rules out a fake hop; the
+  0.5 m tolerance (`LEAD_M`) goes in docs/track-and-service.md, not the rule.
   Code adds `net/conns.rs` `apart_joins`, `net/validate.rs` `check_node_with`, `ends.rs` `end_eases`. Check adds
   `wasm/offset_tests.rs` `t6726_full_ramps_refuse`. R9, not R13: R13 is at 28 words and needs the "2+ track pieces"
   condition too (singles' leads are drawn on purpose), which can't fit; R9 already owns "meet end to end" and `leads_at`.

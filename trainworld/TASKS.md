@@ -209,9 +209,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
-- T-6710 [P2] {L:edit-speed} {goal:P1} Trains and Construct route through stored blueprint nodes (taking, 2026-12-16, agent t6710)
-  - Context: Plan: notes/T-6564-plan.md, landing 9a2 (Astra, about 110 min), after T-6562 and T-6564. Path entries name windows ending at a blueprint node, derived as their own parts. The node's table lists the host as two virtual ports. Construct splits the host at the node. Shares derive_with and track_part with T-6562.
-  - Goal: A planned line can route onto a blueprint branch off running track, and Construct makes the real split, while running lines' routes and figures stay unchanged.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -734,8 +731,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before (taking, 2026-12-16, agent t6603)
-  - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
+- T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
+  - Context: After T-6722 the old World Sandbox day-73 save loads in 418 settle rounds, 8.72 s native (master before it: 465 rounds, 8.15 s). Left: judge whether the load is now as fast as before the stored-joins change once T-6723 lands; close if it is.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
 - T-6612 [P2] {L:track-simplify} {goal:T2} Adding a track beside a single keeps every other join
   - Context: Add a track beside a single that ends at a double takes away the old track's join to the double's other track, so lines there can stop or reroute. Her rule: adding a track changes no other track's joins. Same on master.
@@ -760,19 +757,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-6722 [P1] {L:track-simplify} Train counts settle the same however many passes ran (taking, 2026-12-16, agent t6603)
-  - Context: T-6603's diagnosis 12-16: on World Sandbox day 73, line 22 settles at 2/2/2 trains after master's four load passes but 8/8/9 after one, so a later station removal takes 1,459 settle rounds instead of 407 (16 s vs 5.5 s). T-6603's faster loads land on top. Design round first.
-  - Goal: Settling a save's train counts gives the same counts whether one or four service passes ran before it, and T-6603 then lands with World Sandbox's edit no slower than master's
-  - Other: notes/T-6603.md, notes/T-6603-diagnosis.md in tree t6603
 - T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723)
   - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
   - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
-- T-6724 [P1] {L:track-simplify} Passing tracks are Add a track beside the platform (taking, 2026-12-16, agent s6724)
-  - Context: Her 12-16, on T-6570's new rules R98 and R101: 'i want passing track to basically be a wrapper for add track next to ... im actualyl ok with additional refusals for passing track because i dont think it makes sense to always have them work.' T-6570 fixed the Paulstrasse shape with passing-only code. Design round first.
-  - Goal: Add passing tracks runs Add a track on each side of the platform and refuses where that can't fit; its own rules and code are gone
 - T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
   - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
+- T-6736 [P2] {L:track-simplify} A tram gets the room crossing trains actually leave
+  - Context: Plan: notes/T-6723-design.md, landing A (about 40 min, Astra). Capacity::fill charges a train at a tram's crossing its wanted rate (60 tph on World Sandbox line 4, which runs 5.1), so tram line 24 gets none and settling loops: 465 load rounds on master, 653 with T-6723. Master bug; lands before T-6723.
+  - Goal: Trams run in the gaps the trains really leave, as the docs say, and T-6723 can land without a slower load
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -801,7 +794,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Survey 12-14 (row 2): on a line with exact stops, closing or opening a loop, or adding passed stops, wipes every platform picked by hand and chooses again by cost. About 50 lines. Read from code; the first test must show it on master.
   - Goal: Exact platforms stay as picked through every change to the stop list that keeps those stops
   - Other: notes/picks-as-hints-2026-12-14.md
-- T-6487 [P2] {L:track-rework} {goal:T6} Reversing a track never moves what it joins
+- T-6487 [P2] {L:track-rework} {goal:T6} Reversing a track never moves what it joins (taking, 2026-12-16, agent t6487)
   - Context: Survey 12-14 (row 3): reversing a single that was linked to one track of a double or quad can move the link, and the drawn end, to another track. Proposed: reversing changes only the direction, and the question names any line it breaks. Mostly deletes code. Check T-4914 and T-6146 for why the move was added.
   - Goal: Reversing a track changes its direction and nothing else
   - Other: notes/picks-as-hints-2026-12-14.md
@@ -845,9 +838,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
-- T-6661 [P2] {L:track-rework} {goal:T9} Stations allowed where the track changes along the platform (taking, 2026-12-16, agent t6661)
-  - Context: Her 12-15: the four 'changes partway along the platform' refusals (track type, number of tracks, track spacing, a joint between pieces) 'should all nott block stations ideally'. They come from how track is stored, not from anything a player sees. Needs an Opus plan; likely more than one landing.
-  - Goal: A station is never refused because the track type, track count, spacing or a joint changes along its platform
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
@@ -860,6 +850,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track
   - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
   - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
+- T-6727 [P2] {L:track-rework} A platform runs across track type and spacing changes (taking, 2026-12-16, agent t6727)
+  - Context: Plan: notes/T-6661-plan.md, landing L1 (her 12-16: 'this is not a question', rule changes approved). continues_across compares track family instead of kind; the spacing comparison goes; a platform track with no partner is a Junction if it has any move, End only if loose. About 85 min, Astra. Closes T-6497 and shrinks T-6647.
+  - Goal: A station placed across a change of track kind or spacing is built, and the refusal names only what can't be crossed
+- T-6728 [P2] {L:track-rework} {after:T-6727} End stations move along their track across joints
+  - Context: Landing L2 of notes/T-6661-plan.md. end_kept_op walks along the track to put the station's middle on the next piece instead of unjoining; anchor_clear_of drops the unjoin first try. About 50 min, Astra.
+  - Goal: An end station placed or lengthened across a joint moves along its own track, and no joint is unjoined to make room
+- T-6729 [P2] {L:track-rework} {after:T-6728} Stations across a change in track count
+  - Context: Landing L3 of notes/T-6661-plan.md, after L2 and T-6610 (landed). Meets::Count and anchor_continues_across go; each lane steps on by its own track through inline joints. Add a track at that station carries on to the platform's end (orchestrator's call on a-2026-12-16-13). About 90 min, Astra.
+  - Goal: A station whose platform crosses a change in the number of tracks is built, each track followed on its own
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

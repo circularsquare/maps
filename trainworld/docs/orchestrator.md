@@ -119,7 +119,9 @@ its slot: stop that one, and it goes back to Up next.
   wait. Never re-ask what a plan she approved or her own words settle: answer a worker's `Ask Anita:` on such a point yourself.
   Tell her what you chose afterwards; file an `ack: ...` ask when `trainworld/CLAUDE.md` "Decided, then acknowledged" applies
   (the work doesn't wait).
-- **A rule is never decided alone**: tell her the change in its wording, and make it only after her OK.
+- **A rule is never decided alone**: tell her the change in its wording, and make it only after her OK. Before asking, check
+  whether the new wording is the only sane reading of rules already there; if so, drop it instead of asking (her 12-16:
+  one of her most common answers is "you are adding something that is the only sane reading of what is already there").
 - **When a call is hers, ask and wait**: `trainworld/CLAUDE.md` "What waits for her word", plus your role's own waits.
 - **Unasked visible extras wait**: anything a player would see that her words didn't ask for (a new control, box or shortcut, a
   side effect on something else the player owns, such as another line's train count) is cut from the plan, put to her as a plain
@@ -147,6 +149,8 @@ its slot: stop that one, and it goes back to Up next.
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
   you start on a task, its model (Neon, Opus, Sonnet, Fable) and, when it isn't the default above, why.
+- **World data stays out of your messages** (her 12-16: "dont messae me about world data stuff"): its asks, findings and
+  status are its own orchestrator's to raise; leave them out of your messages and For you block, even when they show in `asks.py list`.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish, always.
 - **Text goes through Neon before she sees it**: any player string, changelog item or other text she is to review
   (style guide: `docs/text-style.md`).

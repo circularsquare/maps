@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-16 (Anita, after T-6724's picture sheet, ask a-2026-12-16-24): Add passing tracks keeps today's behaviour, laid shorter where a branch, a change of track count or a ramp is near rather than refused: "i think these faetures we hve for passing tracks are helpful and desirable. lets keep them." This replaces her earlier 12-16 wish for passing tracks to be a thin wrapper over Add a track; T-6724 closed.
 - 2026-12-15 (her 12-15: "the only decision we should change for now is that landing may add a rule the page already needed. and i should still ofc be made aware", ask a-2026-12-15-36, goal T8): a landing may add a track rule row the page already needed, and she is told each time; anything broader waits for her look.
 - 2026-12-15 (her 12-15: "ok yeah tahts not an exception... leave and reword", T-6664): route choice keeps charging every line end one turnaround, reversing or looping, since trains stand at the end of a run either way; charging loops nothing would bring back T-5233's Tallinn far-loop bug.
 - 2026-12-15 (her 12-15: "someone also needs to check that it actually still completely describes the track system", goal T8, T-6616): the close check asks every landing that touches docs/track-rules.md, track code or a file its Code column names whether the page still states every behaviour; a finding refuses the landing, since a word count alone can't show the rules are complete.
