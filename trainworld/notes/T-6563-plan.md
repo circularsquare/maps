@@ -1,5 +1,7 @@
 # T-6563 plan: the map redraws from the change set (edit speed, landing 8 of 12)
 
+**Call made mid-build, 12-15 21:45 (orchestrator, to t6563):** The bench pair ran (b6563, tree then master, one session, 3 runs each). Her North America save, track piece, medians tree vs master: plans+slots 0.5 vs 11.8 ms, arrays 0.5 vs 0.7, sSamples 4.3 vs 36.2, pSame 3.0 vs 14.8, built 462 vs 525 (master's highest 3254; spread 2773 ms, wider than the laps, so judged on laps: met). Stop click: only one paired sample with a state lap (plans+slots 1487 vs 1530, sSamples 4.4 vs 21.0, pSame 65.5 vs 21.8 on one noisy 5.9 s click); can't tell. NYC track piece built 186 vs 197, all laps lower; one NYC remove-click sample slower (built 696 vs master's highest 476), the other 5 match or beat master. The orchestrator accepts it on the track-piece laps. Add these figures to notes/T-6563.md in place of 'speed unverified', change nothing else, and report with Fate: done.
+
 Read only, 12-15, against master 485ff10b6 (T-6559, T-6561, T-6562 plan and T-6515 landed). App paths are under
 `trainworld/app/src/`. Design: notes/edit-independent-of-save-size-2026-12-14.md section 4, row 8. Nothing was run.
 **T-6515's app half has landed** (ARCHIVE.md, 2026-12-15, commit 253d00db7): the dependency is met.
