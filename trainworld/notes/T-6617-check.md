@@ -1,30 +1,24 @@
 VERDICT: simplest
-Extracting `TrackWorld::loop_ops` from `with_loops` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L903-L953)) and calling it once for the save in `lay_old_loops` ([loops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/loops.rs#L504-L567)) removes the half-laid loop state by construction, shares one builder between placement and load, and deletes `laid_parts` and `pub(crate)` on `loop_edges`. No simpler model avoids half-laid node stations without breaking R13 or `loop_tracks`.
+The plan fixes the fault at its source: `rekeyed_on(p, widened)` in [compile.rs:378-394](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L378-L394) skips the `entry_track` stub-leg refusal only for pieces widened from 1 track (which can hold no prior stub leg, per [stubturn.rs:186](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L186)), using the pre-edit `op_info` walk already in [impact.rs:88-113](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L88-L113). No batching, no shared loop builder, and no post-edit repair are added.
 
-2.
-edit time ok
-`lay_old_loops` runs on load only ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L122)) and replaces one `apply_rerouted` per piece with one edit for the save; `with_loops` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L822), [onetrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L141)) runs the exact same ops through `loop_ops`. No new scans, no per-edit/preview work, no cache skipped.
+2. edit time ok
+`op_info` ([impact.rs:88-113](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L88-L113)) already walks every `Op::Edge` and `Op::Split` and inspects `net.edge_recs[*id]`; `rekey_edges` ([reroute.rs:302-331](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L302-L331)) already visits each entry of affected lines. No whole-world scan, no skipped cache, and no per-preview work.
 
-3.
-derived state: none
-Loop tracks, end ids, and `Op::Conns` pairs are stored once in the edit that lays them ([loops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/loops.rs#L356-L435)).
+3. derived state: none
+`widened` lives only inside a single edit's transient `OpInfo` ([impact.rs:85](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L85)) and is discarded after `apply_rerouted_inner`.
 
-4.
-visible: as asked
-Matches `T-6617`'s goal in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L760-L763): old saves get back their drawn passing loops at all 14 Polska stations with valid joins and running lines; no new UI or player text.
+4. visible: as asked
+Old saves recover their drawn passing loops (14 stations / 1,242.7 m on Polska) with no new UI or player text. In new games, widening a single under a running line keeps its path valid on the right track instead of breaking and rerouting it (`Why::Broken` in [impact.rs:232-233](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L232-L233)), matching Anita's rule that existing routes stay put.
 
-4b.
-limits: ok
-Step 1's stop rule and the default-suite reproduction stop rule use no fixed speed or memory numbers, and no penalty, track rule, or test limit is removed.
+4b. limits: ok
+No stop rule uses a fixed speed or memory number (step 1b checks `track_of`/`entry_track`/`path_runs`; the unit test requires failing on master first), and no penalty, rule, or test limit is removed.
 
-5.
-gaps: two batching details in `lay_old_loops` need fixing before launch:
-- **One un-splittable plan (e.g. a cut on a ramp) poisons the whole batch:** `loop_ops` sketches all plans' `splits` in one `Op::Batch` (as [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L918) does), returning empty ops if any single split fails with `Issue::SplitPoint` ([paths.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L559-L572), allowed for drawn loops per [track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L858-L860)). Step 5 does not say what "One try" returns when `loop_ops` returns empty ops or `apply_rerouted` returns `Err`: treating empty ops as `Ok` silently drops every other loop on the save, while treating it as "all plans are suspects" falls back to per-piece laying and reintroduces the half-laid-loop bug on every other node station in that save. Fix: filter out plans whose splits fail before batching (as `passing_batch` skips refused stations at [passing.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/passing.rs#L310-L321)) and treat `apply_rerouted` `Err` as all-suspects (as [passing.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/passing.rs#L269)).
-- **Eager `store_joins_ops` on outer split pieces while `conns_old == true`:** on master, `lay_old_loops` applies `splits` without `Op::Laid` ([loops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/loops.rs#L520)) and `edges` with `Op::Laid` ([loops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/loops.rs#L531)) in two calls, so [reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L101-L108) only stores joins at the loop pieces' ends. Combining `splits` + `edges` + `Op::Laid` in one `apply_rerouted` puts the outer remaining single-track pieces in `der.edges`, so `store_joins_ops` will also store joins at their far ends during `conns_old == true` before T-6604's cycle mend and `relay_load_lines`. Flag this for the worker to watch in `held-saves.mjs` (the `loop_ops` batch already runs `loop_link_ops` on all loop end nodes).
-- Readers table verified against `git grep` (`with_loops`, `loop_edges`, `loop_link_ops`, `loop_splits`, `lay_old_loops` all match). Done command (`agent_cargo.py test`, ignored Polska test, `agent_cargo.py wasm`, `held-saves.mjs`, `gates.mjs --change fix`) and fixtures are complete; no new off-by-default setting; no edit pricing path changes.
+5. gaps: two minor fixes before launch (readers table, done command, fixture, tests that could move, off-by-default settings, and edit pricing are otherwise clean):
+- **Step 1b must check both `line_path` and `line_back`** ([T-6617-plan.md:54-60](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6617-plan.md#L54-L60)): `check_line` validates both forward and stored return paths ([validate.rs:438](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L438)), and `rekey_edges` rekeys both ([reroute.rs:313-320](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L313-L320)). If the wrong-way entry is in `line_back`, logging only `line_path` would miss it and falsely trip the stop rule. (Minor label nit: piece 3588 is line 12's last lost plan and 2338 is line 53's 5th in [T-6617.md:14,34,62](file:///C:/Users/anita/projects/maps/.tw-trees/t6617/trainworld/notes/T-6617.md#L14), though both are valid single-cut lost plans.)
+- **`op_info` chained splits** ([T-6617-plan.md:61-63](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6617-plan.md#L61-L63)): in `walk` ([impact.rs:89-113](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L89-L113)), track pieces cut from 1-track pieces in a local `singles` list and check `net.edge_ok(*edge) && net.edge_recs[*edge as usize].n() == 1 || singles.contains(edge)` on `Op::Split` so chained splits of a `new_edge` in the same batch are also caught.
+- **Verified clean:** `git grep` confirms every reader of `rekeyed` (4 call sites), `rekey_edges` (2 call sites), `entry_track` (all untouched), and `OpInfo` matches the plan's readers table. The list of tests that could move (`passloop_tests`, `lanes_tests`, `offset_tests`, `rebuild_tests`, `addtrack_tests`, `conns_tests`, `edit_table_tests`) is accurate because lines on widened singles now stay valid (`Why::Bridged`/`Settle`) instead of hitting `Why::Broken` ([impact.rs:232-267](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L232-L267)). Done command (`--full`, `--ignored`, `wasm`, `held-saves.mjs`, `gates.mjs`), fixture, and no-pricing/no-new-setting checks are clean.
 
-6.
-No `{goal:...}` tag on `T-6617` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L760)).
-goals: none further away
+6. goals: none further away
+`T-6617` has no `{goal:...}` tag in [TASKS.md:757](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L757). Nothing in the plan moves any goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md) further away.
 
 CHECK: PASS WITH FIXES
