@@ -2924,6 +2924,129 @@ fn t6579_platform_on_short_piece() {
     passing_shape(false, 200, super::stations::TEMPLATE_ISLAND, &[1580.0, 1610.0]);
 }
 
+#[test]
+fn t6752_passing_tracks_run_the_whole_platform_across_a_kind_change() {
+    use super::test_util::edge_at;
+    use crate::track::params::TrackKind;
+    for (template, joint) in [(super::stations::TEMPLATE_SIDE, 1560.0), (super::stations::TEMPLATE_ISLAND, 1560.0),
+                              (super::stations::TEMPLATE_SIDE, 1600.5)] {
+        let mut a = passing_line(false, &[joint]);
+        let east = edge_at(&a, 1700.0);
+        assert_eq!(a.set_edges_kind(&[east], 2), 0, "{}", a.issues());
+        let st = passing_station(&mut a, 200, template);
+        lay_passing(&mut a, st);
+        assert_passing_spacing(&a, 200, template);
+        let net = &a.w.net;
+        let (west, east) = (edge_at(&a, 1395.0), edge_at(&a, 1605.0));
+        for (piece, kind) in [(west, TrackKind::Regular), (east, TrackKind::HighSpeed)] {
+            assert_eq!(net.edge_kind[piece as usize], kind);
+            assert_eq!(net.edge_tracks[piece as usize], 4);
+        }
+        let keys = net.anchor_keys(st, west);
+        assert_eq!(keys.len(), 4);
+        let walk = net.platform_walk(st).unwrap();
+        let hop = &walk[1].hops[0];
+        assert_eq!(hop.piece, east);
+        assert_eq!(hop.keys.len(), keys.len());
+        assert!(hop.keys.iter().all(|&key| net.edge_recs[east as usize].slot_of(key).is_some()));
+    }
+}
+
+fn passing_count_joint(one_way: bool) -> (TrackApi, u32) {
+    use super::test_util::edge_at;
+    use crate::track::compile::WAY_AB;
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+    let mut a = api_rich();
+    // Leave room for the island without pushing a through rail into the loose third rail.
+    a.set_track_spacing(TRACK_PITCH_M + PLATFORM_STRIP_M);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    assert_eq!(a.add_point(e, 1500.0, 0.0), 0, "{}", a.issues());
+    let west = edge_at(&a, 1450.0);
+    let east = edge_at(&a, 1550.0);
+    // Limit the third track to the east piece, on the left of the through tracks.
+    assert_eq!(a.set_edges_kind(&[east], 2), 0, "{}", a.issues());
+    assert_eq!(a.add_track(&[east], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[east], 1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[east as usize], 3);
+    assert!(a.w.net.tracks_into(east, 0, 0).is_empty());
+    if one_way {
+        assert_eq!(a.set_tracks_way(&[west, west, east, east, east], &[0, 1, 0, 1, 2], &[WAY_AB; 5]), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station_as(3, west, 1450.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_ISLAND, 2, 1450.0, 0.0), 0, "{}", a.issues());
+    let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) == 200).unwrap();
+    (a, st)
+}
+
+#[test]
+fn t6752_passing_tracks_cross_a_count_change_on_their_far_side() {
+    use super::test_util::edge_at;
+    let (mut a, st) = passing_count_joint(true);
+    lay_passing(&mut a, st);
+    let net = &a.w.net;
+    let (west, east) = (edge_at(&a, 1345.0), edge_at(&a, 1555.0));
+    assert_eq!(net.edge_tracks[west as usize], 3);
+    assert_eq!(net.edge_tracks[east as usize], 4);
+    assert_eq!(net.track_on(west, 1, 2), Some((east, 0, 3)));
+    assert_eq!(net.platform_walk(st).unwrap()[1].hops[0].keys.len(), 3);
+}
+
+#[test]
+fn t6752_passing_tracks_continue_past_an_earlier_single_port() {
+    use crate::track::compile::WAY_AB;
+    use super::test_util::scenes::station_named;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
+    let west = a.route_pieces[0];
+    let j = node_near(&a, 1500.0, 0.0);
+    // Lay the single first so it can claim a free rail before the through pair in port order.
+    let k = a.w.net.k_at(0.0);
+    a.set_route_join(&[1500.0, 4.0 * k, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+    let single = a.route_pieces[0];
+    a.set_route_join(&[1500.0, -2.0 * k, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, -2.0 * k)), &[], 2, false), 0, "{}", a.issues());
+    let east = a.route_pieces[0];
+    assert_eq!(a.set_tracks_way(&[west, west, west, single, east, east], &[0, 1, 2, 0, 0, 1], &[WAY_AB; 6]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.track_on(west, 1, 0), Some((single, 0, 0)));
+    assert_eq!(a.w.net.track_on(west, 1, 1), Some((east, 0, 0)));
+    assert_eq!(a.w.net.track_on(west, 1, 2), Some((east, 0, 1)));
+    assert_eq!(a.add_station_as(3, west, 1450.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_ISLAND, 2, 1450.0, -2.0 * k), 0, "{}", a.issues());
+    let st = station_named(&a, "S");
+    lay_passing(&mut a, st);
+    let net = &a.w.net;
+    let (west, _) = net.anchor_of(st).unwrap();
+    let east = net.platform_walk(st).unwrap()[1].hops[0].piece;
+    assert!(single < east);
+    assert_eq!(net.track_on(west, 1, 3), Some((east, 0, 2)));
+    assert_eq!(net.track_on(west, 1, 0), Some((single, 0, 0)));
+}
+
+fn assert_passing_refused(mut a: TrackApi, st: u32) {
+    let before = a.save();
+    assert!(a.w.net.passing_quote(st).is_nan());
+    assert_ne!(a.add_passing_tracks(&[st]), 0);
+    assert_eq!(a.issue_kinds().trim(), "PassingHere");
+    assert!(a.save() == before);
+}
+
+#[test]
+fn t6752_passing_tracks_refused_where_a_track_starts_beside_the_platform() {
+    let (a, st) = passing_count_joint(false);
+    assert_passing_refused(a, st);
+}
+
+#[test]
+fn t6752_passing_tracks_refused_where_their_ways_meet_head_on() {
+    use super::test_util::edge_at;
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    let mut a = passing_line(false, &[1560.0]);
+    let (west, east) = (edge_at(&a, 1450.0), edge_at(&a, 1650.0));
+    assert_eq!(a.set_tracks_way(&[west, west, east, east], &[0, 1, 0, 1], &[WAY_AB, WAY_BA, 3, 3]), 0, "{}", a.issues());
+    let st = passing_station(&mut a, 200, super::stations::TEMPLATE_ISLAND);
+    assert_passing_refused(a, st);
+}
+
 fn check_passing_obstacle(dist: f64, crossover: bool) {
     let x = 1600.0 + dist;
     let mut a = if crossover {

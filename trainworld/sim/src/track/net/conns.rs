@@ -648,75 +648,74 @@ impl Network {
                 (neg_a, neg_f, pos_a, pos_f)
             };
 
-            for pa in 0..p.n as usize {
-                for pb in pa + 1..p.n as usize {
-                    if p.side[pa] == p.side[pb] || (p.end[pa] >> 1) == (p.end[pb] >> 1) || (!any_fresh[pa] && !any_fresh[pb]) {
-                        continue;
-                    }
-                    let (na, nb) = (ranks.port_count[pa], ranks.port_count[pb]);
-                    let cut = all_fresh[pa] && all_fresh[pb] && na >= 2 && nb >= 2 && na != nb;
-                    if !cut && (all_fresh[pa] || all_fresh[pb]) {
-                        // Only new rails can bend into a fan. Keep the window and leave extra placed rails alone.
-                        let narrow = na.min(nb) >= 2 && (all_fresh[pa] && na < nb || all_fresh[pb] && nb < na);
-                        let window = if narrow { self.pair_window(p, &at, &ranks, pa, pb) } else { None };
-                        for a in (0..ids.len()).filter(|&i| at[i].port as usize == pa) {
-                            for b in (0..ids.len()).filter(|&i| at[i].port as usize == pb) {
-                                if !auto(a, b) {
-                                    continue;
-                                }
-                                if let Some(win) = &window {
-                                    let (wide, thin) = if pa == win.pw { (a, b) } else { (b, a) };
-                                    if !win.on_window(ranks.non_loose[wide], ranks.non_loose[thin], win.auto_w0) {
-                                        continue;
-                                    }
-                                }
-                                conns.push(pair(ids[a], ids[b]));
-                            }
-                        }
-                        continue;
-                    }
-                    if !cut && any_fresh[pa] && any_fresh[pb] {
-                        let (na_neg, fa_neg, na_pos, fa_pos) = side_fresh(pa);
-                        let (nb_neg, fb_neg, nb_pos, fb_pos) = side_fresh(pb);
-                        if let (Some(aa), Some(ab)) = (na_neg, nb_neg) {
-                            if has_pair(&conns, ids[aa], ids[ab]) {
-                                for (&a, &b) in fa_neg.iter().zip(&fb_neg) {
-                                    conns.push(pair(ids[a], ids[b]));
-                                }
-                            }
-                        }
-                        if let (Some(aa), Some(ab)) = (na_pos, nb_pos) {
-                            if has_pair(&conns, ids[aa], ids[ab]) {
-                                for (&a, &b) in fa_pos.iter().zip(&fb_pos) {
-                                    conns.push(pair(ids[a], ids[b]));
-                                }
-                            }
+            let pairs = (0..p.n as usize).flat_map(|pa| (pa + 1..p.n as usize).map(move |pb| (pa, pb)))
+                .filter(|&(pa, pb)| p.side[pa] != p.side[pb] && p.end[pa] >> 1 != p.end[pb] >> 1 && (any_fresh[pa] || any_fresh[pb]));
+            // Through rails take priority over a free join to any other port, regardless of port order.
+            for (pa, pb) in pairs.clone().filter(|&(a, b)| any_fresh[a] && any_fresh[b] && !all_fresh[a] && !all_fresh[b]) {
+                let (na_neg, fa_neg, na_pos, fa_pos) = side_fresh(pa);
+                let (nb_neg, fb_neg, nb_pos, fb_pos) = side_fresh(pb);
+                if let (Some(aa), Some(ab)) = (na_neg, nb_neg) {
+                    if has_pair(&conns, ids[aa], ids[ab]) {
+                        for (&a, &b) in fa_neg.iter().zip(&fb_neg) {
+                            conns.push(pair(ids[a], ids[b]));
                         }
                     }
-                    // 2) Remaining fresh non-loose tracks join only a free rail across within `LEAD_M`, or a non-branch single.
-                    for (p_src, p_dst) in [(pa, pb), (pb, pa)] {
-                        if !any_fresh[p_src] {
-                            continue;
+                }
+                if let (Some(aa), Some(ab)) = (na_pos, nb_pos) {
+                    if has_pair(&conns, ids[aa], ids[ab]) {
+                        for (&a, &b) in fa_pos.iter().zip(&fb_pos) {
+                            conns.push(pair(ids[a], ids[b]));
                         }
-                        for a in (0..ids.len()).filter(|&i| at[i].port as usize == p_src && fresh[i] && !at[i].loose && !at[i].linked) {
-                            if !is_free(a, &conns) {
+                    }
+                }
+            }
+
+            for (pa, pb) in pairs {
+                let (na, nb) = (ranks.port_count[pa], ranks.port_count[pb]);
+                let cut = all_fresh[pa] && all_fresh[pb] && na >= 2 && nb >= 2 && na != nb;
+                if !cut && (all_fresh[pa] || all_fresh[pb]) {
+                    // Only new rails can bend into a fan. Keep the window and leave extra placed rails alone.
+                    let narrow = na.min(nb) >= 2 && (all_fresh[pa] && na < nb || all_fresh[pb] && nb < na);
+                    let window = if narrow { self.pair_window(p, &at, &ranks, pa, pb) } else { None };
+                    for a in (0..ids.len()).filter(|&i| at[i].port as usize == pa) {
+                        for b in (0..ids.len()).filter(|&i| at[i].port as usize == pb) {
+                            if !auto(a, b) {
                                 continue;
                             }
-                            if ranks.port_count[p_dst] == 1 {
-                                if let Some(b) = (0..ids.len()).find(|&i| at[i].port as usize == p_dst) {
-                                    if !at[b].loose && !at[b].linked && self.pair_window(p, &at, &ranks, p_src, p_dst).is_some_and(|w| !w.branch) {
-                                        conns.push(pair(ids[a], ids[b]));
-                                    }
+                            if let Some(win) = &window {
+                                let (wide, thin) = if pa == win.pw { (a, b) } else { (b, a) };
+                                if !win.on_window(ranks.non_loose[wide], ranks.non_loose[thin], win.auto_w0) {
+                                    continue;
                                 }
-                            } else {
-                                let best = (0..ids.len())
-                                    .filter(|&b| at[b].port as usize == p_dst && is_free(b, &conns))
-                                    .map(|b| (b, (pos_m[a] - pos_m[b]).abs()))
-                                    .filter(|&(_, d)| d <= crate::track::ends::LEAD_M)
-                                    .min_by(|x, y| x.1.total_cmp(&y.1));
-                                if let Some((b, _)) = best {
+                            }
+                            conns.push(pair(ids[a], ids[b]));
+                        }
+                    }
+                    continue;
+                }
+                // 2) Remaining fresh non-loose tracks join only a free rail across within `LEAD_M`, or a non-branch single.
+                for (p_src, p_dst) in [(pa, pb), (pb, pa)] {
+                    if !any_fresh[p_src] {
+                        continue;
+                    }
+                    for a in (0..ids.len()).filter(|&i| at[i].port as usize == p_src && fresh[i] && !at[i].loose && !at[i].linked) {
+                        if !is_free(a, &conns) {
+                            continue;
+                        }
+                        if ranks.port_count[p_dst] == 1 {
+                            if let Some(b) = (0..ids.len()).find(|&i| at[i].port as usize == p_dst) {
+                                if !at[b].loose && !at[b].linked && self.pair_window(p, &at, &ranks, p_src, p_dst).is_some_and(|w| !w.branch) {
                                     conns.push(pair(ids[a], ids[b]));
                                 }
+                            }
+                        } else {
+                            let best = (0..ids.len())
+                                .filter(|&b| at[b].port as usize == p_dst && is_free(b, &conns))
+                                .map(|b| (b, (pos_m[a] - pos_m[b]).abs()))
+                                .filter(|&(_, d)| d <= crate::track::ends::LEAD_M)
+                                .min_by(|x, y| x.1.total_cmp(&y.1));
+                            if let Some((b, _)) = best {
+                                conns.push(pair(ids[a], ids[b]));
                             }
                         }
                     }

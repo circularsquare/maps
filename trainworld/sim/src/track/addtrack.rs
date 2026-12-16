@@ -189,27 +189,40 @@ fn fits(net: &Network, e: u32) -> bool {
     net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
 }
 
-/// T-3972, T-5722: passing tracks run on across node `j` (a joint station's node, or a joint an anchor's platform runs
-/// on over): a plain joint of two pieces, each taking passing tracks, as many tracks on both, whose new tracks go on
-/// the same physical sides of the node's axis, so every platform slot and line pick maps identically across it. (A
-/// junction, a track-count change or a crossover's end is none.)
+// Compare sides and running directions along the node's axis, but keep local slots for track_on.
+fn joint_layout(news: Sides, net: &Network, j: u32, p: &super::net::Ports, k: usize) -> Option<(usize, [Option<(usize, bool)>; 2])> {
+    let e = p.end[k] >> 1;
+    if !fits(net, e) {
+        return None;
+    }
+    let (_, d, keys, _) = station_layout(news, net, j, e)?;
+    let old = net.edge_tracks[e as usize] as usize;
+    let flip = (p.side[k] == 1) != (p.end[k] & 1 == 0);
+    let mut sides = [(0, 0), (d.tracks.n() as usize - 1, old - 1)].map(|(new, beside)| {
+        let along = (d.tracks.recs()[new].way == super::compile::WAY_AB) != flip;
+        keys.iter().any(|&(_, slot)| slot == new).then_some((beside, along))
+    });
+    if flip {
+        sides.reverse();
+    }
+    Some((old, sides))
+}
+
+fn keeps_neighbours(news: Sides, net: &Network, j: u32, end: u32, next: u32) -> bool {
+    let p = &net.ports_at(j);
+    let layout = |c: u32| joint_layout(news, net, j, p, p.find(c >> 1, c & 1)?);
+    let (Some((_, a)), Some((_, b))) = (layout(end), layout(next)) else { return false };
+    a.into_iter().zip(b).all(|pair| match pair {
+        (None, None) => true,
+        (Some((s, from)), Some((t, to))) => from == to && net.track_on(end >> 1, (end & 1) as usize, s) == Some((next >> 1, (next & 1) as usize, t)),
+        _ => false,
+    })
+}
+
+/// A node station needs identical layouts so every platform slot and line pick maps across the joint.
 pub(super) fn station_joint(news: Sides, net: &Network, j: u32) -> bool {
     let p = &net.ports_at(j);
-    let layout = |k: usize| -> Option<(usize, usize, usize, Vec<u8>)> {
-        let e = p.end[k] >> 1;
-        if !fits(net, e) {
-            return None;
-        }
-        let old = net.edge_tracks[e as usize] as usize;
-        let (_, d, keys, _) = station_layout(news, net, j, e)?;
-        let left = keys.iter().any(|&(_, slot)| slot == 0);
-        let count = d.tracks.n() as usize;
-        let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-        let axis_left = if as_is { left as usize } else { count - old - left as usize };
-        let mut new_axis: Vec<u8> = keys.iter().map(|&(_, s)| if as_is { s } else { count - 1 - s } as u8).collect();
-        new_axis.sort_unstable();
-        Some((old, count, axis_left, new_axis))
-    };
+    let layout = |k| joint_layout(news, net, j, p, k).map(|(old, sides)| (old, sides.map(|s| s.is_some())));
     p.n == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1 && matches!((layout(0), layout(1)), (Some(a), Some(b)) if a == b)
 }
 
@@ -316,14 +329,16 @@ impl Network {
     pub(super) fn station_segment(&self, n: u32, news: Sides) -> Result<Windows, Issue> {
         let (base, want) = self.station_reach(n, news)?;
         let pitch = super::lateral::ramp_lens([super::params::TRACK_PITCH_M, 0.0], f64::INFINITY, |_| false)[0].ceil();
-        let sides = match self.anchor_of(n) {
+        let walk = self.platform_walk(n);
+        let sides: Vec<_> = match self.anchor_of(n) {
             Some((e, _)) => vec![e << 1, e << 1 | 1],
             None => self.node_ports[n as usize].ends().iter().map(|c| c ^ 1).collect(),
         };
         let mut wins = std::collections::BTreeMap::new();
-        for end in sides {
+        for (side, end) in sides.into_iter().enumerate() {
+            let hops = walk.iter().flat_map(|w| &w[side].hops).map(|h| h.piece << 1 | h.end);
             let mut partial = None;
-            let mut trial = |reach, clear| self.station_stretch(n, news, end, reach, clear, &mut partial);
+            let mut trial = |reach, clear| self.station_stretch(n, news, end, hops.clone(), reach, clear, &mut partial);
             // A partial stretch must not preempt a shorter cut that still fits the turnback.
             let side = if want < pitch {
                 trial(pitch, Self::platform_clear(0)).or_else(|| trial(base, 0.0))
@@ -340,19 +355,22 @@ impl Network {
         }).collect()))
     }
 
-    fn station_stretch(&self, n: u32, news: Sides, mut end: u32, reach: f64, clear: f64, partial: &mut Option<Windows>) -> Option<Windows> {
+    fn station_stretch(&self, n: u32, news: Sides, mut end: u32, mut hops: impl Iterator<Item = u32>, reach: f64, clear: f64, partial: &mut Option<Windows>) -> Option<Windows> {
         let mut wins = Windows::new();
         let mut last_plain = None;
-        let mut direct = self.platform_reach(n) + reach;
-        let mut left = direct;
+        let anchor = self.anchor_of(n);
+        let platform = self.platform_reach(n);
+        let walk_to = Self::platform_clear(self.platform_len(n));
+        let mut covered = 0.0;
+        let mut left = platform + reach;
         loop {
             let e = end >> 1;
             let len = self.edge_len[e as usize];
             let forward = end & 1 == 1;
             let start = if forward { 0.0 } else { len };
-            let from = if wins.is_empty() { self.anchor_of(n).map_or(start, |(_, mid)| mid) } else { start };
+            let from = if wins.is_empty() { anchor.map_or(start, |(_, mid)| mid) } else { start };
             let available = if forward { len - from } else { from };
-            let spans = if wins.is_empty() && self.anchor_of(n).is_none() {
+            let spans = if wins.is_empty() && anchor.is_none() {
                 super::loops::station_windows(self, e, reach, &|m| m == n)
             } else {
                 let span = if forward { (from, (from + left).min(len)) } else { ((from - left).max(0.0), from) };
@@ -366,19 +384,24 @@ impl Network {
             }
             wins.push((e, spans));
             left -= available;
-            direct -= available;
+            covered += available;
             if left <= 0.0 { return Some(wins); }
             let j = self.end_node(e, end & 1);
-            // A loose end needs no room to merge back onto the line.
-            if self.port_count(j) == 1 { return Some(wins); }
-            let Some(c) = self.segment_step(j, e).filter(|_| station_joint(news, self, j)) else {
-                if direct > 0.0 { return Some(wins); }
-                break;
+            let c = if anchor.is_some() && covered < walk_to {
+                hops.next().filter(|&c| keeps_neighbours(news, self, j, end, c))?
+            } else {
+                // A loose end needs no room to merge back onto the line.
+                if self.port_count(j) == 1 { return Some(wins); }
+                let Some(c) = self.segment_step(j, e).filter(|_| station_joint(news, self, j)) else {
+                    if covered < platform + reach { return Some(wins); }
+                    break;
+                };
+                if wins.iter().any(|&(piece, _)| piece == c >> 1) { return Some(wins); }
+                if covered - platform >= super::loops::RUN_OUT_M {
+                    last_plain = Some(wins.len());
+                }
+                c
             };
-            if wins.iter().any(|&(piece, _)| piece == c >> 1) { return Some(wins); }
-            if reach - direct >= super::loops::RUN_OUT_M {
-                last_plain = Some(wins.len());
-            }
             end = c ^ 1;
             // The ease cannot span a joint, even if only a few metres were left.
             left = left.max(reach);
