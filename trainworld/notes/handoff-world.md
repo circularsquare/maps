@@ -60,7 +60,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   Her ~14:00 calls: China takes the blend (DECISIONS 12-09 line updated); trips abroad fixed in shape per border
   but generous overall (T-6730). T-6742 filed: long trips by purpose (her idea); Fable design round running (her yes ~14:10;
   claude_audit.py, brief artifacts/trainworld/scratch/orchestrator/brief-t6742-fable.md, out notes/T-6742-design.md);
-  then a Carbon check, then to her.
+  then a Carbon check, then to her. Design done (notes/T-6742-design.md: four purposes on one formula with a
+  stay-home term; stage 0 purpose rows, stage 1 read-only fit as the go/no-go gate, stage 2 build). Carbon: simplest,
+  PASS WITH FIXES (notes/T-6742-check.md: gate must add trips abroad, Hakone/Atami, Brazil pairs, floors at 1.0x;
+  stayed-home trips must not leak into "elsewhere"; keep a mode-choice eps; survey_targets needs a purpose filter;
+  full reader list). Sent to her with her decisions ~15:00.
   She left ~12:20 for the day; her Poland and France asks are answered by these calls
   (Poland's pull goes; France via Europe's own pair). Fresh Opus planner (t6732q, background) revising the plan; then a
   light recheck. Build after t5960l lands (both touch longtrip_fit): a Neon builder per the model split
