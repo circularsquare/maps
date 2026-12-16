@@ -333,11 +333,11 @@ fn t5545_pin_with_twin_moves_both_copies_of_shared_end() {
         vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0))],
         vec![RunStop::pinned(b, 1, Some(1)), RunStop::pinned(a, 1, Some(1))],
     ];
-    super::platforms::pin_with_twin(&mut split, 0, 1, 0, Some(2), false);
+    super::platforms::pin_with_twin(&mut split, 0, 1, b, 0, Some(2), false);
     assert_eq!(split[0][1], RunStop::pinned(b, 0, Some(2)));
     assert_eq!(split[1][0], RunStop::pinned(b, 0, Some(2)), "shared end's twin moves with it even when pinned elsewhere");
 
     let mut shared: Runs = [vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0))], vec![RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))]];
-    super::platforms::pin_with_twin(&mut shared, 0, 1, 0, Some(2), false);
+    super::platforms::pin_with_twin(&mut shared, 0, 1, b, 0, Some(2), false);
     assert_eq!(shared[1][0], RunStop::pinned(b, 0, Some(2)), "a shared end's twin moves with it");
 }

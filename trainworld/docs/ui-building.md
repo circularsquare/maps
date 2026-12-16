@@ -1327,8 +1327,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. T-4773: a station with
   several platforms a way has a button for each, laid across in the order the tracks lie (the first to the left looking
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
-  along it. The one the line stops at is in its colour; a click on another moves the line there, except where the line's
-  stored route already passes that platform that way without stopping, where the click adds a stop at that pass (R67).
+  along it. The one the line stops at is in its colour. Clicking another platform of the station or a linked
+  platform the stop can use moves that visit and keeps the other picks. A different pass through that platform
+  adds a stop, as does a different node with Exact stops (R67).
   At a turning end with extra room and multiple platform buttons for the arrival side, **A** lets trains use any platform.
   The same choice appears with Exact stops. A lit A has a dashed ring and the exact list shows a dashed number.
   Clicking a platform pins the end again. Clicking the lit A removes the stop. A hides while adding a waypoint or inserting a stop.

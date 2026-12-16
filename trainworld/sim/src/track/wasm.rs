@@ -559,7 +559,6 @@ pub use snapshot::LINE_INFO_STRIDE;
 mod runrows;
 mod demand;
 mod stopchip;
-mod standin;
 mod platpic;
 mod joins;
 mod service;

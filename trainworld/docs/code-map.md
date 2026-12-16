@@ -127,7 +127,6 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `schedule.rs`: trains, headways, weekends, periods, nudges, moves
 - `service.rs`: service status and timetable exports
 - `snapshot.rs`: packed edge/node/station/line exports
-- `standin.rs`: stand-in stop nodes in a station
 - `stations.rs`: station placement, templates, naming, removal
 - `stopchip.rs`: stop-list track chip data
 - `stroke.rs`: stroke cutting, tram splits, quad offsets

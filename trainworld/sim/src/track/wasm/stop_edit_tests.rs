@@ -560,7 +560,7 @@ fn t5685_click_path_is_the_commit() {
         assert!(check_click(&mut a, l, east, "stand-in Out"), "stand-in Out: non-empty hover");
         assert_eq!(a.w.net.line_stops(l), &[term[0], term[1]]);
 
-        // Pick, then Out, and Swap (via quad + 3-track Span3)
+        // Moves in either direction and removal (via quad + 3-track Span3)
         let (mut a, pieces, term, k) = quad();
         for t in term {
             assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issues());
@@ -578,11 +578,11 @@ fn t5685_click_path_is_the_commit() {
         assert!(check_click(&mut a, lp, east_only, "stand-in Pick"), "stand-in Pick: non-empty hover");
         assert_eq!(a.click_path(lp, east_only)[0], -1.0, "stand-in Out after Pick keeps bulk tier");
         assert!(check_click(&mut a, lp, east_only, "stand-in Out after Pick"), "stand-in Out after Pick: non-empty hover");
-        // Swap (eastbound line)
+        // Eastbound line
         let ls = line(&mut a, &[term[0], both, term[1]]);
-        assert_eq!(a.click_path(ls, east_only)[0], 2.0, "stand-in Swap gives reroute tier");
-        assert!(check_click(&mut a, ls, east_only, "stand-in Swap"), "stand-in Swap: non-empty hover");
-        assert_eq!(a.w.net.line_stops(ls), &[term[0], east_only, term[1]]);
+        assert_eq!(a.click_path(ls, east_only)[0], -1.0, "move keeps bulk tier");
+        assert!(check_click(&mut a, ls, east_only, "eastbound move"), "eastbound move: non-empty hover");
+        assert_eq!(a.w.net.line_stops(ls), &[term[0], both, term[1]]);
     }
 }
 

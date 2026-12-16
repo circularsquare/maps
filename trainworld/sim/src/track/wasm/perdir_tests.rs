@@ -343,8 +343,9 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
                 assert_eq!(a.add_stop(l, order[0]), 0, "{tag} tap 1: {}", a.issues());
                 assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap 1 stops");
                 assert_eq!(stand_in_of(&a.w.net, l), &[(order[0], order[1])], "{tag} tap 1 picks");
-                // Tapping the partner does not refuse OneTrackStop and keeps one stop with its pick.
-                assert_eq!(a.add_stop(l, order[1]), 0, "{tag} tap partner: {}", a.issues());
+                assert_eq!(a.toggle_stop(l, order[1]), 0, "{tag} tap partner: {}", a.issues());
+                assert_eq!(a.w.net.line_stops(l), &[p, q], "{tag} tap partner removes stop");
+                assert_eq!(a.undo(), 0);
                 assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap partner stops");
                 assert_eq!(stand_in_of(&a.w.net, l), &[(order[0], order[1])], "{tag} tap partner picks");
                 assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "{tag}: no forward reversal");
@@ -380,7 +381,10 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
         assert_eq!(a.add_stop(l, s_out), 0, "right_hand={right_hand}: {}", a.issues());
-        assert_eq!(a.add_stop(l, s_in), 0, "right_hand={right_hand}: {}", a.issues());
+        assert_eq!(stand_in_of(&a.w.net, l), &[(s_out, s_in)]);
+        assert_eq!(a.toggle_stop(l, s_in), 0, "right_hand={right_hand}: {}", a.issues());
+        assert_eq!(a.w.net.line_stops(l), &[p, q]);
+        assert_eq!(a.undo(), 0);
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: no ping-pong");
         assert_eq!(stand_in_of(&a.w.net, l), &[(s_out, s_in)], "right_hand={right_hand}");
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");

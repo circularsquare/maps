@@ -1660,11 +1660,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
   T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
   none is left. The line still lists one stop; the run its station doesn't serve goes round by the other station; ends and stops where
-  trains turn back keep their own. A tap on another stop
-  node of the stop's own station (T-4909, `Network::stand_in`; a station beside it is a stop of
-  its own) adds no stop: a node a run stops at already takes the stop out, as a tap on the stop does; where it serves only run 1's way (unless the stop is a player-set one-way stop), it is that run's pick even when the stop's own node also serves that way (T-4938: the tap pins it, so it holds even where the stop's own node also serves that way); where it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
-  stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it
-  serves that way). The markers' tiers read the same. A save from before stored picks gets its stand-ins from the load's settle (R44), including run 0's stand-ins at stations whose listed platform serves only the return direction. Capacity, boarding, money and the stop ways read each run's own
+  trains turn back keep their own. A plain tap takes out the stop at its listed node or where it stands
+  at another node of its station or a staggered partner. A separate one-way leg remains a stop of its own.
+  These nodes show as stops. Other nodes use the ordinary route tiers. A tap on a free node applies the platform
+  click rule (R67) to each side in one edit, keeping the listed stop, boarding restrictions and one-way setting. A save from before stored picks gets its stand-ins from the load's settle (R44), including run 0's stand-ins at stations whose listed platform serves only the return direction. Capacity, boarding, money and the stop ways read each run's own
   stations; a stop served both ways this way has no half dot. A click adding a one-track station also
   tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
@@ -1723,9 +1722,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through station's two are one stop (it is served as any stop there) and either click takes it out. T-4773: where a
   side has two or more platforms (a station on 4 tracks, or 3 or more with platforms by track) it has a button for each,
   `line_platforms` giving each its key (`place`) and where it lies across the station (`across`); the one the line's pick
-  (`RunStop::place`) names is on. A click on another moves the pick (`move_target`) — except where the line's stored
-  route already passes that platform arriving that way without stopping, in which case the click adds a stop at that
-  pass (R67): the line is routed with its other picks as they
+  (`RunStop::place`) names is on. A click on another platform of that station or one R44 allows moves the visit
+  going that way (`move_target`). A platform passed that way without stopping on another pass adds a stop there.
+  On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
   other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its

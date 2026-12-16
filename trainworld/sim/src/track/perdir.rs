@@ -27,17 +27,6 @@ pub struct StopWay {
     pub choices: [Vec<u32>; 2],
 }
 
-/// T-4909: what a tap on another stop node of a stop's station does (`Network::stand_in`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum StandIn {
-    /// A run stops at the node already (the stop's pick in use): the tap takes the stop `s` out.
-    Out(u32),
-    /// Run 1's way through stop `stop` (`heading`, radians, world frame) stops at the node from now on.
-    Pick { stop: u32, heading: f64 },
-    /// The node takes stop `s`'s place in the line's stops, run 0's path routed through it.
-    Swap(u32),
-}
-
 impl Network {
     /// Station `n`'s platform serves one way only: on one-way single track, or a one-track station
     /// on double track (T-3332). T-4770: on track that all runs one way, or by slot with a side trains arrive by and no
@@ -518,77 +507,29 @@ impl Network {
         out
     }
 
-    /// T-4909: what a tap on station node `m`, no stop of line `l`, does where `m` is another stop node of the station one
-    /// of the line's stops is at: the stand-in the stop's runs may use. T-4715: also where `m` is a staggered one-platform
-    /// partner (not a one-way leg station, T-3605) of an interior one-track stop of the line, switching that direction's
-    /// stored pick to `m`. None where it is neither (the tap adds a stop as ever) or serves neither way the stop's run 0 goes.
-    pub fn stand_in(&self, l: u32, m: u32, cx: &ComplexesOnce) -> Option<StandIn> {
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || !self.node_ok(m) || !self.is_station(m) {
-            return None;
-        }
+    pub(crate) fn run_heading(&self, l: u32, j: usize) -> Option<f64> {
         let (stops, path, rules, runs) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_runs(l));
-        if stops.contains(&m) {
-            return None;
-        }
         let n = stops.len();
-        let interior_heading = |j: usize| -> Option<f64> {
-            if j == 0 || j + 1 >= n || path.is_empty() {
-                return None;
-            }
-            let fwd = crate::track::runs::run_nodes(runs, stops, 0);
-            let sn = self.stop_nodes_for(path, &fwd);
-            let (at, stopped) = self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), rules, &sn.arr)?;
-            if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
-                return None;
-            }
-            let side = self.arrive_side(sn.arr[at[j] - 1])?;
-            Some(self.node_heading[fwd[j] as usize] + if side == 0 { 0.0 } else { PI })
-        };
-        if let Some(j) = self.station_of(m).and_then(|st| stops.iter().position(|&s| self.station_of(s) == Some(st))) {
-            let s = stops[j];
-            // a stand-in a run stops at: the tap takes the stop out, as a tap on the stop does
-            if runs.iter().flatten().any(|rs| rs.serves == s && rs.node == m) {
-                return Some(StandIn::Out(s));
-            }
-            // an end, a stop trains turn back at or a stop this run passes has no way through it: `m` takes its place
-            let Some(th) = interior_heading(j) else { return Some(StandIn::Swap(s)) };
-            let (along, against) = (self.serves_heading(m, th), self.serves_heading(m, th + PI));
-            return match (along, against) {
-                (false, false) => None,
-                // run 1 alone: its pick (T-4938: a sister-node pick overrides `s` even when `s` serves that way too;
-                // a player-set one-way stop keeps no stand-in picks)
-                (false, true) if !rules.ones.iter().any(|x| x.0 == s) => Some(StandIn::Pick { stop: s, heading: th + PI }),
-                (false, true) => None,
-                _ => Some(StandIn::Swap(s)),
-            };
-        }
-        // T-4715: staggered one-platform pair on double track (separate stations; one-way leg stations stay two stops, T-3605)
-        if self.leg_stop(m) || !self.way_limited(m) || n < 3 || path.is_empty() {
+        if j == 0 || j + 1 >= n || path.is_empty() {
             return None;
         }
-        let picks = crate::track::runs::picks_of(runs);
-        let pick_for_stop = |j: usize| -> Option<StandIn> {
-            let s = stops[j];
-            if self.leg_stop(s) || !self.way_limited(s) {
-                return None;
-            }
-            let th = interior_heading(j)?;
-            match (self.serves_heading(m, th), self.serves_heading(m, th + PI)) {
-                (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
-                (true, false) if !self.serves_heading(s, th) => Some(StandIn::Pick { stop: s, heading: th }),
-                _ => None,
-            }
-        };
-        if let Some(p) = (1..n - 1).find(|&j| picks.iter().any(|&(a, b)| a == stops[j] && b == m)).and_then(&pick_for_stop) {
-            return Some(p);
+        let fwd = crate::track::runs::run_nodes(runs, stops, 0);
+        let sn = self.stop_nodes_for(path, &fwd);
+        let (at, stopped) = self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
+            return None;
         }
-        let mi = m as usize;
-        let dist = |s: u32| crate::track::frame::wrap_dx(self.node_x[s as usize] - self.node_x[mi]).hypot(self.node_y[s as usize] - self.node_y[mi]);
-        (1..n - 1)
-            .filter(|&j| !self.leg_stop(stops[j]) && self.way_limited(stops[j]) && self.way_group(stops[j], false, cx).contains(&m))
-            .filter_map(|j| pick_for_stop(j).map(|p| (dist(stops[j]), p)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|x| x.1)
+        let side = self.arrive_side(sn.arr[at[j] - 1])?;
+        Some(self.node_heading[fwd[j] as usize] + if side == 0 { 0.0 } else { PI })
+    }
+
+    pub(crate) fn stand_nodes(&self, s: u32, cx: &ComplexesOnce) -> Vec<u32> {
+        let mut nodes = self.station_of(s).map_or_else(Vec::new, |st| self.station_nodes(st).to_vec());
+        nodes.retain(|&m| m != s);
+        if self.way_limited(s) {
+            nodes.extend(self.way_group(s, false, cx));
+        }
+        nodes
     }
 
     /// T-3960: of `picks`, the station stop `s` has for a run heading `th` (radians, world frame): one serving that way.

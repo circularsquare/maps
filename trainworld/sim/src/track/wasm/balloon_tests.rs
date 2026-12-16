@@ -519,7 +519,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
 
     // `pin_with_twin` on a balloon lap pins First and its closing stop together (not index 0 alone).
     let mut tw = s.a.w.net.line_runs(id).clone();
-    super::platforms::pin_with_twin(&mut tw, 0, 0, arr_side, Some(1), true);
+    super::platforms::pin_with_twin(&mut tw, 0, 0, s.first, arr_side, Some(1), true);
     let last_i = tw[0].len() - 1;
     assert_eq!(tw[0][0], RunStop::pinned(s.first, arr_side, Some(1)));
     assert_eq!(tw[0][last_i], RunStop::pinned(s.first, arr_side, Some(1)), "closing stop moves with First on a balloon");
