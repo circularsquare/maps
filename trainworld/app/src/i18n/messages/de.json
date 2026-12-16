@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Abbrechen",
   "toolNotes.changesCrossovers": "{count, plural, one {# Linie erhielt kostenlose Gleisverbindungen} other {# Linien erhielten kostenlose Gleisverbindungen}}",
   "toolNotes.changesLead": "Dein Spielstand wurde für v0.5 aktualisiert. Züge brauchen zum Wenden jetzt echte Gleise.",
-  "toolNotes.changesOneWay": "{count, plural, one {# Ringlinie fährt jetzt nur in eine Richtung} other {# Ringlinien fahren jetzt nur in eine Richtung}}",
   "toolNotes.changesStopped": "{count, plural, one {# Linie fährt nicht mehr} other {# Linien fahren nicht mehr}}",
   "toolNotes.changesTurning": "{count, plural, one {# Linie nutzt noch v0.4-Wenden} other {# Linien nutzen noch v0.4-Wenden}}",
   "toolNotes.confirm": "Bestätigen?",

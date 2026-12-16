@@ -251,7 +251,6 @@ function changeRows(changes: number[]): AskRow[] {
     switch (kind) {
       case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines }); break;
       case 2: rows.push({ icon: "uturn", text: t("toolNotes.changesTurning", { count }), tip: t("lineInspector.legacyTurnTip"), lines }); break;
-      case 3: rows.push({ icon: "chevron", text: t("toolNotes.changesOneWay", { count }), tip: t("issues.noLapBack"), lines }); break;
       case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines }); break;
     }
   }

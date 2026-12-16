@@ -2712,7 +2712,6 @@
   "toolNotes.cancel": "Annulla",
   "toolNotes.changesCrossovers": "{count, plural, one {# linea ha ricevuto comunicazioni gratuite} other {# linee hanno ricevuto comunicazioni gratuite}}",
   "toolNotes.changesLead": "Il salvataggio è stato aggiornato alla v0.5. Ora i treni hanno bisogno di binari reali per invertire la marcia.",
-  "toolNotes.changesOneWay": "{count, plural, one {# anello ora circola in un solo senso} other {# anelli ora circolano in un solo senso}}",
   "toolNotes.changesStopped": "{count, plural, one {# linea ha smesso di circolare} other {# linee hanno smesso di circolare}}",
   "toolNotes.changesTurning": "{count, plural, one {# linea usa l’inversione della v0.4} other {# linee usano l’inversione della v0.4}}",
   "toolNotes.confirm": "Confermare?",

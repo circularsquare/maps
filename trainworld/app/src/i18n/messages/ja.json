@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "キャンセル",
   "toolNotes.changesCrossovers": "{count, plural, other {#路線に無料の渡り線を追加}}",
   "toolNotes.changesLead": "セーブデータをv0.5向けに更新しました。列車が折り返すには実際の線路が必要です。",
-  "toolNotes.changesOneWay": "{count, plural, other {#環状線が片方向運行に変更}}",
   "toolNotes.changesStopped": "{count, plural, other {#路線が運行停止}}",
   "toolNotes.changesTurning": "{count, plural, other {#路線がv0.4の折り返しを使用中}}",
   "toolNotes.confirm": "よろしいですか？",

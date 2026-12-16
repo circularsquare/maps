@@ -881,7 +881,8 @@ fn t6332_korea_old_lines() {
         assert!(crate::track::net::CycleInput::line(&a.w.net, l).is_some(), "line {l}");
     }
     for l in [125, 151, 152] {
-        assert!(a.line_one_way(l) && !a.line_broken(l), "ring {l}");
+        assert!(!a.line_one_way(l) && a.line_broken(l), "ring {l}");
+        assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
     }
 }
 

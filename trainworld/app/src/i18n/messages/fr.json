@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Annuler",
   "toolNotes.changesCrossovers": "{count, plural, one {# ligne a reçu des communications gratuites} other {# lignes ont reçu des communications gratuites}}",
   "toolNotes.changesLead": "Votre sauvegarde a été mise à jour pour v0.5. Les trains ont maintenant besoin d’une vraie voie pour faire demi-tour.",
-  "toolNotes.changesOneWay": "{count, plural, one {# boucle circule désormais à sens unique} other {# boucles circulent désormais à sens unique}}",
   "toolNotes.changesStopped": "{count, plural, one {# ligne ne circule plus} other {# lignes ne circulent plus}}",
   "toolNotes.changesTurning": "{count, plural, one {# ligne utilise le demi-tour v0.4} other {# lignes utilisent le demi-tour v0.4}}",
   "toolNotes.confirm": "Confirmer ?",

@@ -26,39 +26,39 @@ fn back_nodes(a: &TrackApi, l: u32) -> Vec<u32> {
 }
 
 #[test]
-fn t6332_old_ring_on_one_way_track_loads_one_way() {
+fn t6668_old_ring_on_one_way_track_loads_broken() {
     use crate::track::save::{LEVEL, OLD_CYCLES};
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    // A stale return against one-way track would already have failed under the saved rules.
+    a.w.net.line_back[l as usize] = None;
     let bytes = a.save();
     let load = |level, older| {
         let mut b = api();
         b.set_load_level(level);
         b.set_load_older_update(older);
         assert!(b.load(&bytes));
+        assert!(!b.line_one_way(l) && b.line_broken(l));
+        assert_eq!(b.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+        assert!(!b.w.svc.lines[l as usize].running);
+        assert!(b.load_mended().is_empty());
         b
     };
     let current = load(LEVEL, false);
-    assert!(!current.line_one_way(l) && current.line_broken(l));
-    assert_eq!(current.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    assert!(current.load_changes().is_empty());
     let retry = load(LEVEL, true);
-    assert!(!retry.line_one_way(l) && retry.line_broken(l));
-    assert_eq!(retry.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    assert!(retry.load_changes().is_empty());
     assert!(retry.load_stopped().is_empty());
 
     let overlap = load(crate::track::save::LOOPS_LEVEL - 1, true);
-    assert_eq!(overlap.load_mended(), vec![l]);
-    assert!(overlap.line_one_way(l) && !overlap.line_broken(l));
+    assert!(overlap.load_changes().is_empty());
     assert!(overlap.load_stopped().is_empty());
 
     let old = load(OLD_CYCLES, true);
-    assert_eq!(old.load_mended(), vec![l]);
-    assert!(old.load_stopped().is_empty());
-    assert!(old.line_one_way(l) && !old.line_broken(l) && old.w.svc.lines[l as usize].running);
-    assert!(old.w.net.line_back[l as usize].is_none());
-    assert!(old.w.net.line_runs(l)[1].is_empty());
+    assert_eq!(old.load_stopped(), vec![l]);
+    assert_eq!(old.load_changes(), [0, l, 0]);
 }
 
 #[test]

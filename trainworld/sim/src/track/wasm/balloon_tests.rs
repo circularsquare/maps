@@ -705,10 +705,11 @@ fn t6544_end_loop_one_way_track() {
     assert_eq!(a.issue_kinds(), "NoLapBack");
     assert!(a.line_one_way(id) && a.w.svc.lines[id as usize].running);
     let b = load_loop(&bytes, crate::track::save::LEGACY_04_LEVEL);
-    assert!(b.line_one_way(id) && b.w.svc.lines[id as usize].running);
+    assert!(!b.line_one_way(id) && b.line_broken(id));
+    assert_eq!(b.w.net.check_line(id), Err(crate::track::net::Issue::NoLapBack { line: id }));
     assert_eq!(b.w.net.line_path(id), saved);
-    assert!(b.load_changes().chunks_exact(3).any(|row| row == [3, id, 0]));
-    assert!(b.load_stopped().is_empty());
+    assert_eq!(b.load_changes(), [0, id, 0]);
+    assert_eq!(b.load_stopped(), [id]);
 }
 
 /// T-5667: cutting a piece of a settled ring (`LoopKind::Circle`, both ways or one way) keeps its stored kind

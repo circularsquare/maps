@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Cancel·la",
   "toolNotes.changesCrossovers": "{count, plural, one {# línia ha rebut escapaments gratuïts} other {# línies han rebut escapaments gratuïts}}",
   "toolNotes.changesLead": "La partida s’ha actualitzat per a v0.5. Ara els trens necessiten via real per girar cua.",
-  "toolNotes.changesOneWay": "{count, plural, one {# bucle ara circula en un sol sentit} other {# bucles ara circulen en un sol sentit}}",
   "toolNotes.changesStopped": "{count, plural, one {# línia ha deixat de circular} other {# línies han deixat de circular}}",
   "toolNotes.changesTurning": "{count, plural, one {# línia fa servir el gir de v0.4} other {# línies fan servir el gir de v0.4}}",
   "toolNotes.confirm": "Ho confirmes?",

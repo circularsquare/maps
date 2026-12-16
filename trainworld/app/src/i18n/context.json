@@ -2668,7 +2668,6 @@
   "toolNotes.changesLead": "Introduction to the save update card. Turn back means reverse at the end of a line.",
   "toolNotes.changesStopped": "Heading above lines that stopped running when the save opened.",
   "toolNotes.changesTurning": "Heading above lines where trains still turn back without a crossover at one or both ends.",
-  "toolNotes.changesOneWay": "Heading above loops converted to run in just one direction.",
   "toolNotes.changesCrossovers": "Heading above lines given new track for free when the save opened.",
   "toolNotes.passage": "What the map click does now while the player links two stations by a passage. name: the first station's name, or toolNotes.aStation.",
   "toolNotes.joining": "What the map click does now after Join to station: the next station clicked takes this one. station: the station's name, or toolNotes.aStation.",

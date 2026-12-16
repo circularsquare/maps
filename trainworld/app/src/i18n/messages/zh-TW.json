@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "取消",
   "toolNotes.changesCrossovers": "{count, plural, other {#條路線獲得免費渡線}}",
   "toolNotes.changesLead": "你的存檔已更新至v0.5。列車現在需要實際軌道才能折返。",
-  "toolNotes.changesOneWay": "{count, plural, other {#條環線現改為單向行駛}}",
   "toolNotes.changesStopped": "{count, plural, other {#條路線停止營運}}",
   "toolNotes.changesTurning": "{count, plural, other {#條路線仍使用v0.4折返方式}}",
   "toolNotes.confirm": "確定嗎？",

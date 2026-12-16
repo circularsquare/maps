@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Cancela",
   "toolNotes.changesCrossovers": "{count, plural, one {# línea recibió cruces de vías gratis} other {# líneas recibieron cruces de vías gratis}}",
   "toolNotes.changesLead": "Tu partida se actualizó a v0.5. Ahora los trenes necesitan vía real para dar la vuelta.",
-  "toolNotes.changesOneWay": "{count, plural, one {# anillo ahora circula en un solo sentido} other {# anillos ahora circulan en un solo sentido}}",
   "toolNotes.changesStopped": "{count, plural, one {# línea dejó de circular} other {# líneas dejaron de circular}}",
   "toolNotes.changesTurning": "{count, plural, one {# línea usa el giro de v0.4} other {# líneas usan el giro de v0.4}}",
   "toolNotes.confirm": "¿Confirmas?",

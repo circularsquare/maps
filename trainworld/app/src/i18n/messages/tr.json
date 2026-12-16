@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "İptal",
   "toolNotes.changesCrossovers": "{count, plural, one {# hat ücretsiz geçiş makası aldı} other {# hat ücretsiz geçiş makası aldı}}",
   "toolNotes.changesLead": "Kaydın v0.5 için güncellendi. Trenlerin geri dönebilmesi için artık gerçek ray gerekiyor.",
-  "toolNotes.changesOneWay": "{count, plural, one {# ring artık tek yönlü çalışıyor} other {# ring artık tek yönlü çalışıyor}}",
   "toolNotes.changesStopped": "{count, plural, one {# hat çalışmayı durdurdu} other {# hat çalışmayı durdurdu}}",
   "toolNotes.changesTurning": "{count, plural, one {# hat v0.4 dönüşünü kullanıyor} other {# hat v0.4 dönüşünü kullanıyor}}",
   "toolNotes.confirm": "Emin misin?",

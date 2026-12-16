@@ -403,8 +403,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   gets the same crossover choice as an edit, unless the mend already laid it. With Auto-build crossovers
   off, this final pass routes the line on existing track.
   An open two-way line keeps its return stops even when no return path works,
-  so the old-save mend can search for a turnback. After that search, an old ring still missing
-  its return lap switches to One way if a single lap works on existing track (R76).
+  so the old-save mend can search for a turnback.
   A stored return is judged as stored
   by `check_line`; an edit that breaks it routes the line again in `rederive_ops`, while new track elsewhere never moves
   it, as for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every

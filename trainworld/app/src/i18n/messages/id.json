@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Batal",
   "toolNotes.changesCrossovers": "{count, plural, other {# lini mendapat crossover gratis}}",
   "toolNotes.changesLead": "Simpananmu diperbarui untuk v0.5. Kereta sekarang butuh rel asli untuk berbalik arah.",
-  "toolNotes.changesOneWay": "{count, plural, other {# lingkar kini berjalan satu arah}}",
   "toolNotes.changesStopped": "{count, plural, other {# lini berhenti beroperasi}}",
   "toolNotes.changesTurning": "{count, plural, other {# lini memakai putar balik v0.4}}",
   "toolNotes.confirm": "Yakin?",

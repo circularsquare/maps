@@ -315,7 +315,7 @@ impl TrackApi {
         for &(line, _) in &m.stopped {
             out.extend([0, line, 0]);
         }
-        for (kind, lines) in [(2, &m.legacy), (3, &m.one_way), (4, &m.laid)] {
+        for (kind, lines) in [(2, &m.legacy), (4, &m.laid)] {
             for &line in lines {
                 out.extend([kind, line, 0]);
             }

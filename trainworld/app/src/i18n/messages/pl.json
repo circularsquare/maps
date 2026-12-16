@@ -2714,7 +2714,6 @@
   "toolNotes.cancel": "Anuluj",
   "toolNotes.changesCrossovers": "{count, plural, one {# linia otrzymała darmowe przejścia rozjazdowe} few {# linie otrzymały darmowe przejścia rozjazdowe} many {# linii otrzymało darmowe przejścia rozjazdowe} other {# linii otrzymało darmowe przejścia rozjazdowe}}",
   "toolNotes.changesLead": "Twój zapis został zaktualizowany do v0.5. Pociągi potrzebują teraz prawdziwego toru, aby zawracać.",
-  "toolNotes.changesOneWay": "{count, plural, one {# pętla kursuje teraz w jednym kierunku} few {# pętle kursują teraz w jednym kierunku} many {# pętli kursuje teraz w jednym kierunku} other {# pętli kursuje teraz w jednym kierunku}}",
   "toolNotes.changesStopped": "{count, plural, one {# linia przestała kursować} few {# linie przestały kursować} many {# linii przestało kursować} other {# linii przestało kursować}}",
   "toolNotes.changesTurning": "{count, plural, one {# linia używa zawracania z v0.4} few {# linie używają zawracania z v0.4} many {# linii używa zawracania z v0.4} other {# linii używa zawracania z v0.4}}",
   "toolNotes.confirm": "Potwierdzić?",

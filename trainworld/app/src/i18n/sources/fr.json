@@ -2561,7 +2561,6 @@
   "toolNotes.cancel": "Cancel",
   "toolNotes.changesCrossovers": "{count, plural, one {# line got free crossovers} other {# lines got free crossovers}}",
   "toolNotes.changesLead": "Your save was updated for v0.5. Trains need real track to turn back now.",
-  "toolNotes.changesOneWay": "{count, plural, one {# loop now runs one way} other {# loops now run one way}}",
   "toolNotes.changesStopped": "{count, plural, one {# line stopped running} other {# lines stopped running}}",
   "toolNotes.changesTurning": "{count, plural, one {# line uses v0.4 turning} other {# lines use v0.4 turning}}",
   "toolNotes.confirm": "Confirm?",

@@ -12,7 +12,6 @@ pub(crate) struct MendOut {
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
     pub laid: Vec<u32>,
-    pub one_way: Vec<u32>,
     pub legacy: Vec<u32>,
     pub stopped: Vec<(u32, Option<Issue>)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
@@ -122,18 +121,12 @@ impl TrackApi {
         let net = &self.w.net;
         let open_lap = |l: u32| mend_loops && crate::track::net::stops_closed(net.line_stops(l))
             && self.no_return(l) && !self.runs_join(l);
-        // A wider repair attempt must not switch a ring to One way.
-        let mut old = Vec::new();
         let mut m = Vec::new();
         let mut partway = Vec::new();
         for l in self.rail_lines() {
             let fails = (lenient || retry.binary_search(&l).is_ok()) && net.check_line(l).is_err();
             let dropped = link_broken.binary_search(&l).is_ok();
-            let old_rule = (lenient && fails && (!net.line_broken[l as usize] || self.no_return(l))) || open_lap(l) || dropped;
-            if old_rule {
-                old.push(l);
-            }
-            if old_rule || fails {
+            if fails || open_lap(l) || dropped {
                 m.push(l);
                 if dropped || !self.stored_paths_run(l) {
                     partway.push(l);
@@ -145,49 +138,16 @@ impl TrackApi {
         }
         let fleet = SavedFleet::of(net);
         let mended = self.mend_cycles(&m, &partway);
-        // Try One way only after the mend has had its chance to save both laps.
-        let one_way = self.one_way_old_rings(&old);
         // A line that loses a join after its first mend keeps only the final result.
         self.mend.mended.retain(|l| m.binary_search(l).is_err());
         self.mend.mended.extend(mended);
-        self.mend.mended.extend_from_slice(&one_way);
         self.mend.mended.sort_unstable();
-        self.mend.one_way.extend(one_way);
-        self.mend.one_way.sort_unstable();
         self.mend.laid.sort_unstable();
         self.mend.laid.dedup();
         fleet.restore(&mut self.w.net);
         self.reload_as_saved(&m);
         let net = &self.w.net;
         self.mend.legacy = self.mend.mended.iter().copied().filter(|&l| !net.line_legacy_ends(l).is_empty()).collect();
-    }
-
-    fn one_way_old_rings(&mut self, lines: &[u32]) -> Vec<u32> {
-        let mut changed = Vec::new();
-        for &id in lines {
-            let net = &self.w.net;
-            if !crate::track::net::stops_closed(net.line_stops(id)) || !matches!(net.check_line(id), Err(Issue::NoLapBack { .. })) {
-                continue;
-            }
-            let Some(mut d) = net.line_data(id) else { continue };
-            if !super::lines::single_lap(net, &mut d) {
-                continue;
-            }
-            let saved = {
-                let rr = d.run_rules(net);
-                net.check_route_with(id, &d.stops, &d.path, true, None, d.rules(&rr, id), &d.runs).is_ok()
-            };
-            if saved || crate::track::net::CycleInput::on_track(net, id, &mut d) {
-                if let Ok(undo) = self.w.sketch(Op::Line { id, data: Some(d) }, false) {
-                    if self.w.net.check_line(id).is_ok() {
-                        changed.push(id);
-                    } else {
-                        self.w.unsketch(undo);
-                    }
-                }
-            }
-        }
-        changed
     }
 
     fn reload_as_saved(&mut self, lines: &[u32]) {
