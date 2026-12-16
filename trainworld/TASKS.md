@@ -219,7 +219,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6710 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Trains and Construct route through stored blueprint nodes
   - Context: Plan: notes/T-6564-plan.md, landing 9a2 (Astra, about 110 min), after T-6562 and T-6564. Path entries name windows ending at a blueprint node, derived as their own parts. The node's table lists the host as two virtual ports. Construct splits the host at the node. Shares derive_with and track_part with T-6562.
   - Goal: A planned line can route onto a blueprint branch off running track, and Construct makes the real split, while running lines' routes and figures stay unchanged.
-- T-6713 [P2] {L:edit-speed} {goal:P1} Station hover check goes behind the click sent after it (taking, 2026-12-16, agent b6713)
+- T-6713 [P2] {L:edit-speed} {goal:P1} Station hover check goes behind the click sent after it (taking, 2026-12-16, agent dg6713)
   - Context: Plan notes/T-4442-plan-next2.md. Asia clickrun after T-6701 (r-7d26c57f): every later click waits 39-53 ms behind the station tool's hover check, which is a dry run of that same click. The worker moves such a check behind the waiting edit, sharing loopTiers' yield-then-look. About 20 min plus a 35 min bench pair.
   - Goal: Later station clicks on her Asia save no longer wait behind a hover check (2 of 3 later clicks near 90 ms).
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -745,7 +745,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6580 [P2] {L:track-simplify} {goal:T1,T2} A single joined onto one track keeps its shape (taking, 2026-12-16, agent dg6580)
+- T-6580 [P2] {L:track-simplify} {goal:T1,T2} A single joined onto one track keeps its shape (taking, 2026-12-16, agent dg6580b)
   - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
   - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
   - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
@@ -783,7 +783,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-5951 [P2] {L:track-rework} A junction past a crossover leaves room to turn back (taking, 2026-12-16, agent dg5951)
+- T-5951 [P2] {L:track-rework} A junction past a crossover leaves room to turn back (taking, 2026-12-16, agent dg5951b)
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch. T-6706's survey (notes/T-6706.md): 20 failing line ends have a junction 8-20 m past the platform; 10 of them need the crossover laid beyond the junction, within 450 m.
   - Goal: A train turns back past a crossover even with a junction close beyond it, or beyond the junction when none fits before it
 - T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
@@ -1068,7 +1068,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-- T-6714 [P1] {L:checks} Held saves accept an approved line that now stops
+- T-6714 [P1] {L:checks} Held saves accept an approved line that now stops (taking, 2026-12-16, agent t6714)
   - Context: T-6668 (her 12-15 yes: old rings load broken) could not land: korea-1737 L125, L151, L152 now stop, and --pin accepts only running lines with the same stop count. Add --stopped '<save>:<ids>' --why to agent-tree.mjs finish and held-saves.mjs pin: it accepts only failures whose one reason is 'stopped' and drops those lines from the reference. About 20 min, Astra.
   - Goal: T-6668 lands with --stopped for its three Korea lines; a stopped line without approval still refuses
 
@@ -1222,10 +1222,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-5960 [P2] {L:world-rebuild} Long-trip pull fitted to the stored all-mode pairs
-  - Context: Code and rule landed 12-12. Left: the values (market_pull.json, longhaul.json, the pinned Python and two Rust tests, docs and wiki values) land with one world market pass after Europe's re-solve (notes/T-5960-plan.md); the Rust tests need the trainworld orchestrator's OK.
-  - Goal: More long trips on 300-700 km big-city pairs where all-mode counts show the game low, shown to her as a before and after table.
-  - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
+- T-5960 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
+  - Context: The per-country pull fit landed 12-16 (a2cf6b675); her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
+  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
+  - Other: Plan: notes/T-5960-level-plan.md; artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
+- T-6712 [P3] {L:world-rebuild} {after:T-5960} US long trips go to the right places
+  - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning T-5960's level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-5960 sets only how many long trips there are; this sets where they go.
+  - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
+  - Other: notes/T-5960-level-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

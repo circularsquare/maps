@@ -8,24 +8,22 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 
 ## Now (Anita asleep from about 00:55; she said hand over)
 
-- **Running in the queue: Mexico at 5 km** (job t6293-mx, started 00:24, joint solve at 00:50, est 90 min; runner pid
-  39756, log artifacts/trainworld/rebuildq/t6293-mx-20261216-002419.log). Board before: MX live between 2.52. Ship if as
-  expected (`fit_board.py yes MX`, plain python) and tell her the three numbers. MX 5 is in borders.json (1b47f1df8).
-- **China's "with cut" before-measure: done** (00:30-01:15, about 45 min, well under job 5's fit_board 7,200 s limit):
-  CN live trips 1.0, far 0.96, between 1.0.
-- **China next (T-6709, plan notes/T-6709-plan.md, checked twice; reach notes/T-6709-reach.md):** T-4044 landed
-  (1370a8fbe: pipeline/china_totals.csv, 202 rows, newest totals; T-4044 stays open until China ships on it). Her OK on
-  8 km (12-16). When Mexico's job has ended: borders.json `"CN": 8`, commit; `rebuildq.py drop` the 21 old China jobs
-  (plan section 3 lists them); `rebuildq.py add artifacts/trainworld/scratch/orchestrator/rq-t6709-a.json` (jobs 1-4,
-  previews clean: job 3 four regions, job 4 711 rows in 7 regions, all China, extracts to download); add
-  rq-t6709-solve.json (job 5) only after jobs 3-4 end clean. Queue 12-17 h. Nothing else writes packs from job 2 to 5.
-  After: plan section 4's checks, fit numbers to her.
+- **Mexico at 5 km: shipped** 02:06 (`fit_board.py yes MX`, freeze 20261216-020638). Trips 2.59 -> 2.58, far 0.172 ->
+  0.143, between 2.52 -> 1.80: shorter reach, fewer crossings, as expected. Told her.
+- **China running (T-6709, plan notes/T-6709-plan.md):** CN 8 in borders.json (d218455b8); 21 old China jobs dropped;
+  jobs 1-4 added (rq-t6709-a.json, `"locks": "own"` added to jobs 3-4, which add required); runner started 02:12
+  (pid 9424 tree), job 1 t6709-cn-hfe-plan first. Before-measure done (CN live trips 1.0, far 0.96, between 1.0; 45 min,
+  well under the 7,200 s settle limit). Add rq-t6709-solve.json (job 5) only after jobs 3-4 end clean. Nothing else
+  writes packs from job 2 to 5 (the T-5960 2.3 h market pass included). Look at job 4 about 5 min and 2 h in. After job
+  5: plan section 4's checks, fit numbers to her. T-4044 stays open until China ships on it.
 - **Long trips (T-5960):** pull refit HELD by her (12-15). Per-country pull fit built, read-only, in tree t5960p
   (Opus builder done, Neon review fixes in, Fate: left): Europe 0.68, Japan 0.40 (she: Japan none), US a level gap
   (game about a quarter of NextGen 2022's long trips). Her 12-16: the pull has no real evidence; **fit trip rates and the
-  income power instead**. LAND t5960p after Mexico's job (a pipeline landing is refused while a job runs):
-  `agent-tree.mjs finish t5960p "<sentence>" --left T-5960 "her pick after the level fit" --change tooling`; the
-  survey_pairs JSONs are generated (I ran pair_counts.py jp/us; last us run 00:45 lists 3 left-out zones). Then
+  income power instead**. t5960p landed 02:08 (a2cf6b675; T-5960 left open on the level fit). **Ready to launch when
+  an agent slot frees** (board full at 7, 02:20): tree t5960l made, brief
+  artifacts/trainworld/scratch/orchestrator/brief-t5960l.md; `tasks.py launch t5960l --task T-5960 --tree t5960l
+  --model opus --files 'trainworld/pipeline/longtrip_fit.py#*,trainworld/pipeline/survey_targets.json,trainworld/pipeline/survey_targets.py#tiling,trainworld/pipeline/fit_board.py#*,trainworld/pipeline/test_survey_targets.py#*,trainworld/pipeline/test_longtrip_fit.py#*,trainworld/docs/data-register.md'`,
+  then `builder.py new t5960l --brief <that brief> --task T-5960 --tree t5960l --model opus` and its Agent call. Still to do:
   pair_counts.py jp/us into worker_allowlist PIPELINE_READS, after a Neon or Opus look at the rule.
   Level plan committed (98aa5b3b9, notes/T-5960-level-plan.md, VERDICT simplest): kR (ground) and kT (far) per group
   on live shapes; plan check passed with 3 fixes (notes/T-5960-level-check.md). Her answers 12-16 (in the plan's last
