@@ -1,0 +1,4 @@
+# T-6686 plan
+
+**Call made mid-build, 12-16 04:06 (orchestrator, answering t6686's question 1):** Yes, use that equivalent fault: it breaks the behaviour a_balloon_still_turns_at_its_end checks. If a_balloon_turns_back_at_its_first_stop fails with it, delete the duplicate. If it doesn't, keep the duplicate. Restore the line afterwards either way, and note the fault and the result in notes/T-6686.md. Question: "T-6686 survey balloon fault is already current code in net/cycle.rs line_runs_once (exact_closed and d.one_way), and the fixture now sets one_way for balloons. May I instead temporarily change d.one_way to (d.one_way && !d.balloon()) there to suppress one-lap running for balloons and require a_balloon_turns_back_at_its_first_stop to fail, or keep the duplicate? I recommend the equivalent fault."
+
