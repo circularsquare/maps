@@ -69,11 +69,14 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    start with a guess of 8km since its not that high income of a coutnry". Plan rewritten (p6709b) and checked twice:
    every China row built once on the newest totals, 8 km first, queue 12-17 h; the solve job is added only after the
    build jobs end clean. T-4044 prep running 23:45: Opus helpers cnpop-a/-b/-c gather totals (scratch/cnpop-*/part_*.csv,
-   15 web searches each: the session's pool is shared), Sonnet builder t4044 (tree t4044) codes on a fixture, to be
-   resumed with the merged CSV. Was: T-4044
+   15 web searches each: the session's pool is shared), Sonnet builder t4044 (tree t4044): code and fixture tests
+   done 00:15 (notes/T-4044.md in its tree); found townships.fgb's county codes are helper1m's, not GB/T, so the
+   helpers keep GB/T codes plus Chinese names and the builder, resumed with the three part CSVs, maps them by name.
+   Done command uses `-m unittest discover -s trainworld/pipeline -p test_china_totals.py`. Was: T-4044
    (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
 2. Mexico and Brazil at 5 km (above).
-3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up.
+3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up. India's scales its 2011
+   census to the official state projections, the China way (her 12-16 ~00:10, a-2026-12-15-59).
 4. Before Europe's no-cut data publishes: check the BA data licence (Germany's census). After it ships: T-5549
    (Luxembourg and Geneva cross-border against published figures), T-6294 (Italy's reading), T-5960's values with the
    world light pass (notes/T-5960-plan.md).
