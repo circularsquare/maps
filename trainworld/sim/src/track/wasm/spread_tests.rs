@@ -1805,17 +1805,22 @@ fn t5127_dead_end_double_track_island_station_spreads_tracks() {
     assert_eq!(pb.len(), 2, "{pb:?}");
     assert!(pb.iter().all(|p| near(p.s[0], 0.0) && near(p.l[0], 0.0) && near(p.d.abs(), 3.0)), "{pb:?}");
 
-    // 3. Dead end with a plain joint inside the platform length (80 m + 1000 m): unjoins and spreads to dead end
+    // 3. The same spread reaches the dead end on both sides of a plain joint (80 m + 1000 m).
     let mut c = api();
     assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 80.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
     let e0 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
     let (end_a, mid_j) = (c.w.net.edge_a[e0 as usize], c.w.net.edge_b[e0 as usize]);
     assert_eq!(c.add_route(&[1.0, mid_j as f64, 80.0, 0.0, 0.0, 0.0, 0.0, 1080.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let e1 = c.route_pieces[0];
     assert_eq!(c.add_station_as(1, end_a, 0.0, 0.0, 200, "Joined".into(), TEMPLATE_ISLAND, 2, 0.0, 0.0), 0, "{}", c.issues());
     let sc = c.last_stations()[0];
     let pc = c.w.net.station_spread(sc).unwrap();
-    assert_eq!(pc.len(), 2, "{pc:?}");
-    assert!(pc.iter().all(|p| near(p.s[0], 0.0) && near(p.l[0], 0.0) && near(p.d.abs(), 3.0)), "{pc:?}");
+    assert_eq!(pc.len(), 4, "{pc:?}");
+    for (piece, start) in [(e0, 0.0), (e1, 80.0)] {
+        let mut pushes = pc.iter().filter(|p| p.piece == piece);
+        assert_eq!(pushes.clone().count(), 2, "{pc:?}");
+        assert!(pushes.all(|p| near(start + p.s[0], 0.0) && near(p.l[0], 0.0) && near(p.d.abs(), 3.0)), "{pc:?}");
+    }
 
     // 4. Dead-end island refused when a parallel track blocks the spread
     let mut d = api();

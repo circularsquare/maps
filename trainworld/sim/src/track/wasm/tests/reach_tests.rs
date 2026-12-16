@@ -442,6 +442,99 @@ fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {
 }
 
 #[test]
+fn t6728_end_station_follows_its_tracks_across_joints() {
+    let (mut a, drawn) = terminus_track(80.0);
+    assert_eq!(a.set_edges_kind(&drawn[1..], 2), 0, "{}", a.issues());
+    assert_eq!(a.add_point(drawn[1], 130.0, 0.0), 0, "{}", a.issues());
+    let pieces = live_edges(&a);
+    let middle = edge_under(&a, 103.0, 0.0);
+    let far = edge_under(&a, 153.0, 0.0);
+    assert_ne!(middle, far);
+    assert_eq!(a.add_station_as(3, drawn[0], 10.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 10.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_eq!(a.w.net.anchor_of(n).unwrap().0, drawn[0]);
+    for (size, home) in [(200, middle), (300, far), (100, drawn[0]), (300, far)] {
+        assert_eq!(a.set_station_props(n, size, "End".into()), 0, "{}", a.issues());
+        assert_eq!(a.w.net.anchor_of(n).unwrap().0, home);
+        assert!((a.w.net.node_x[n as usize] - size as f64 / 2.0 - 3.0).abs() < 0.5);
+        assert_eq!(live_edges(&a), pieces);
+    }
+}
+
+#[test]
+fn t6728_short_end_placement_keeps_the_plain_joint() {
+    let (mut a, drawn) = terminus_track(30.0);
+    let end = a.w.net.edge_a[drawn[0] as usize];
+    let pieces = live_edges(&a);
+    assert_eq!(a.add_station_as(1, end, 0.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_eq!(a.w.net.anchor_of(n).unwrap().0, drawn[1]);
+    assert!((a.w.net.node_x[n as usize] - 103.0).abs() < 0.5);
+    assert_eq!(live_edges(&a), pieces);
+}
+
+#[test]
+fn t6728_end_station_reports_the_first_obstruction() {
+    let (mut a, drawn) = terminus_track(300.0);
+    assert_eq!(a.set_edges_kind(&drawn[1..], 3), 0, "{}", a.issues());
+    let joint = a.w.net.edge_b[drawn[0] as usize];
+    assert_eq!(a.add_point(drawn[0], 120.0, 0.0), 0, "{}", a.issues());
+    let end = edge_under(&a, 10.0, 0.0);
+    assert_eq!(a.add_station_as(3, end, 10.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 10.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let refuse = |a: &mut TrackApi, reason: &str, at: u32| {
+        assert_ne!(a.set_station_props(n, 800, "End".into()), 0);
+        let (kind, hit, _) = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
+        assert_eq!((kind.as_str(), hit), (reason, at as i64));
+    };
+    refuse(&mut a, "Family", joint);
+    let middle = edge_under(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, middle, 200.0, 0.0, 100, "Near".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    let near = a.last_stations()[0];
+    refuse(&mut a, "Station", near);
+}
+
+#[test]
+fn t6728_reversed_joint_keeps_the_exact_lines_platform() {
+    use crate::track::net::{spread_face_swap, PlatformAt};
+    let mut a = api_rich();
+    auto_off(&mut a);
+    let mut ends = free_at(0.0, 0.0, 0);
+    ends.extend(free_at(80.0, 0.0, 0));
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let first = a.route_pieces[0];
+    let mut next = free_at(3000.0, 0.0, 0);
+    next.extend([1.0, a.route_end() as f64, 0.0, 0.0, 0.0]);
+    assert_eq!(a.add_route(&next, &[], 2, false), 0, "{}", a.issues());
+    let second = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, first, 10.0, 0.0, 100, "End".into(), scenes::TEMPLATE_SIDE, 2, 10.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    assert_eq!(a.add_station_as(3, second, 2000.0, 0.0, 100, "Other".into(), scenes::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let other = a.last_stations()[0];
+    draw_xo(&mut a, 400.0, 2.0, 550.0, -2.0);
+    draw_xo(&mut a, 1800.0, -2.0, 1650.0, 2.0);
+    let second = edge_under(&a, 153.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[other, n], 4, 2, 1, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let pick = |a: &TrackApi| {
+        let stop = a.w.net.line_runs(l).iter().flatten().find(|s| s.node == n && s.is_pinned()).unwrap();
+        let key = stop.place.unwrap();
+        let (piece, slot, _) = a.w.net.place_track(n, stop.side, key).unwrap();
+        let face = a.w.net.station_data(n).unwrap().at.all().find_map(|&PlatformAt::On { key: k, face, .. }| (k == key).then_some(face)).unwrap();
+        (piece, slot, stop.side, face)
+    };
+    let before = pick(&a);
+    assert_eq!(before.0, first);
+    assert_eq!(a.set_station_props(n, 300, "End".into()), 0, "{}", a.issues());
+    assert_eq!(pick(&a), (second, 1 - before.1, 1 - before.2, spread_face_swap(before.3)));
+    assert!(!a.line_broken(l));
+    assert_eq!(a.undo(), 0);
+    assert_eq!(pick(&a), before);
+    assert!(!a.line_broken(l));
+}
+
+#[test]
 fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
     let (mut a, n, other, l) = terminus_line(false);
     let spots = |a: &TrackApi| crossover_spots(a, l);
@@ -454,9 +547,12 @@ fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
     for size in [300, 100] {
         assert_eq!(a.set_station_props(n, size, "End".into()), 0, "{}", a.issues());
         let (piece, mid) = a.w.net.anchor_of(n).unwrap();
-        assert_eq!(piece, edge_under(&a, 40.0, 0.0));
-        assert!((mid - size as f64 / 2.0 - 3.0).abs() < 0.001);
-        assert!((a.w.net.node_x[n as usize] - mid).abs() < 0.001);
+        let x = geom::pos_at(a.w.net.edge_pieces(piece), mid).0;
+        let west = edge_under(&a, 40.0, 0.0);
+        let at = a.w.net.project(west, 40.0, 0.0).0;
+        assert!(a.w.net.platform_cover(n).iter().any(|c| c.piece == west && (c.from..=c.to).contains(&at)));
+        assert!((x - size as f64 / 2.0 - 3.0).abs() < 0.001);
+        assert!((a.w.net.node_x[n as usize] - x).abs() < 0.001);
         assert!((length(&a) - before).abs() < 1.0);
         assert_eq!(a.line_stops(l), vec![other, n]);
         assert!(!a.line_broken(l));

@@ -283,6 +283,18 @@ impl TrackApi {
         let (p, q) = (all[i], all[(i + 1) % all.len()]);
         let net = &self.w.net;
         let station = net.path_nodes(p).1;
+        let near = |i: usize, back: bool| {
+            let mut k = i;
+            for _ in 0..all.len() {
+                k = if back { (k + all.len() - 1) % all.len() } else { (k + 1) % all.len() };
+                let n = net.path_nodes(all[k]).1;
+                if net.platform_len(n) > 0 {
+                    return n;
+                }
+            }
+            station
+        };
+        let stops = || (near(i + 1, true), near(i, false));
         let recs = &net.edge_recs[path_edge(p) as usize];
         let (Some(sp), Some(sq)) = (recs.slot_of(path_key(p)), recs.slot_of(path_key(q))) else { return Err((station, station)) };
         let (sp, sq) = (sp as usize, sq as usize);
@@ -303,22 +315,11 @@ impl TrackApi {
                 let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
                 (self.arrival_start(&need), facing, half, None)
             };
+            let ends = if net.platform_len(station) > 0 { (station, station) } else { stops() };
             return self.lay_turn(&need, start, facing, built, cap, turn, &walks, out)
-                .then_some(()).ok_or((station, station));
+                .then_some(()).ok_or(ends);
         }
-        let stops: Vec<u32> = all.iter().map(|&x| net.path_nodes(x).1).filter(|&n| net.platform_len(n) > 0).collect();
-        let near = |i: usize, back: bool| {
-            let mut k = i;
-            for _ in 0..all.len() {
-                k = if back { (k + all.len() - 1) % all.len() } else { (k + 1) % all.len() };
-                let n = net.path_nodes(all[k]).1;
-                if stops.contains(&n) {
-                    return n;
-                }
-            }
-            station
-        };
-        let (from, to) = (near(i + 1, true), near(i, false));
+        let (from, to) = stops();
         let Some((w0, w1, _)) = net.entry_d(p).map(|d| net.d_window(d)) else { return Err((from, to)) };
         let dir = path_dir(p);
         let spot = [false, true].into_iter().find_map(|agg| self.spot_on_piece_ex(c.piece, (w0, w1), [sp, sq], dir == 1, None, None, None, agg).map(|s| (s, agg)));
