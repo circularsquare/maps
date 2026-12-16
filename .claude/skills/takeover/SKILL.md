@@ -47,6 +47,13 @@ and both talk to Anita.
    trainworld: then run `venv\Scripts\python.exe trainworld/tools/handoff.py status` once more: it records your inbox
    only once the Orchestrator line names you, and until then every board report goes to world data
    (notes/board-routing-2026-12-12.md).
+3b. **Replace the standby you were** (trainworld, both roles; her 12-16: "please ensure that whatever information you
+   need to start handovers is read by all new orchestrators"). Every takeover uses up a standby. Read
+   `trainworld/docs/orchestrator/handover.md` "Two standbys always" now. On her first turn after the takeover, check
+   `list_sessions` and, if there are fewer than two for your role, start the replacement yourself with the call
+   `venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py trainworld [--role world] --standby` prints. A turn
+   begun by a message or an automatic event can't start one, so wait for her turn. Never propose a card for it, and
+   never ask her to start or click one.
 4. **Tell the old session.** `SendMessage` to the name on the old Orchestrator line, something like:
    "I've taken over $ARGUMENTS as <your name>. No rush: wind down per /handoff (no new work, land
    what's in flight), then message me when you're done." If the old line has no name (an
