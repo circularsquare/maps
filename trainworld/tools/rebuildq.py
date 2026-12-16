@@ -31,7 +31,7 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "kind": "rebuild",                 rebuild | check | country (runs like rebuild)
       "after": ["other-id"],             jobs that must have ended clean first
       "folded_into": "other-id",         never runs: its rows ride along other-id and it ends done when other-id does
-      "again_after": "other-id",         builds the same rows again after other-id (in after chain, different --rebuild tag)
+      "again_after": "other-id",         builds the same rows again after other-id (in after chain, different task id)
       "rows": ["abc", "def"],            required on unreadable packs writers (build_city.py, .ps1/.cmd); refused on readable commands
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
@@ -120,7 +120,6 @@ sys.path.insert(0, str(_maps))
 import cores as ledger  # noqa: E402
 
 sys.path.insert(0, str(HERE))
-import chain  # noqa: E402
 import inbox  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -228,7 +227,18 @@ class InvalidPlaces(ValueError):
     """A job's selection can become invalid between queue validation and launch."""
 
 
+def command(cmd):
+    """The queue's executable script and its arguments, ignoring Python interpreter options."""
+    if cmd and Path(cmd[0]).name.lower() in ("{py}", "python", "python3", "python.exe", "python3.exe"):
+        cmd = cmd[1:]
+        while cmd and cmd[0] in ("-I", "-u", "-B"):
+            cmd = cmd[1:]
+    return (Path(cmd[0]).name.lower(), cmd[1:]) if cmd else ("", [])
+
+
 def named_job(args):
+    if not args or args[0] not in world_run.KINDS:
+        raise InvalidPlaces(f"bad world_run args: expected one of {', '.join(world_run.KINDS)}")
     try:
         opts = world_run.parse_kind(args[0], args[1:])
         root = Path(opts["root"].replace("{maps}", str(paths().MAPS))) if opts["root"] else paths().TW
@@ -237,23 +247,18 @@ def named_job(args):
         raise InvalidPlaces(f"bad world_run args: {e}") from e
 
 
-def job_entries(job, command=None):
+def job_entries(job, launch=None):
     """Stamp the queue entry and selected inputs. Pin a launching command to those same ids."""
     cmd = [str(a) for a in job.get("cmd", [])]
-    script, args = chain.command(cmd)
-    if script == "world_run.py" and args and args[0] in world_run.KINDS:
+    script, args = command(cmd)
+    if script == "world_run.py":
         opts, selected = named_job(args)
-        if command is not None:
+        if launch is not None:
             pos = next(i for i in range(len(cmd) - len(args) + 1, len(cmd))
                        if cmd[i] == opts["names"] and cmd[i - 1] not in ("--root", "--jobs", "--why"))
-            command[pos] = ",".join(selected)
+            launch[pos] = ",".join(selected)
         return [job, *selected.values()]
-    ids = set(cmd[cmd.index("--rows") + 1].split(",")) if "--rows" in cmd[:-1] else set()
-    try:
-        rows = [r for r in shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")["metros"] if r.get("id") in ids]
-    except (FileNotFoundError, ValueError, KeyError):
-        rows = []
-    return [job, *rows]
+    return [job]
 
 
 def unchanged(job, rec):
@@ -731,18 +736,11 @@ def stop_job(jid, who, force):
 
 
 def code_command(cmd, code):
-    """Route Python entry points through Redirect, including each command in a chain."""
-    script, args = chain.command(cmd)
+    """Route Python entry points through Redirect."""
+    script, args = command(cmd)
     if not script or script == "world_run.py":
         return cmd
     i = len(cmd) - len(args) - 1
-    if script == "chain.py":
-        result = cmd[:i + 1]
-        for n, step in enumerate(chain.steps(args)):
-            if n:
-                result.append("--then")
-            result.extend(code_command(step, code))
-        return result
     path = Path(cmd[i])
     if path.suffix == ".py" and path.parent.name in ("pipeline", "checks") and path.parent.parent.name == "trainworld":
         return [*cmd[:i], str(code / "pipeline/world_run.py"), "step", path.stem, *args]
@@ -1071,66 +1069,38 @@ def check_command(jid, cmd):
     return bad
 
 
-def job_rows(job, plan_rows=None, zone_counts=None):
-    """(row_ids, rebuild_tags, fold_rows, unreadable, errors) for one queue job, read from its command.
-    `fold_rows` is the subset guaranteed to build (explicit --rows --rebuild steps, or an unreadable job's `rows`).
-    `plan_rows` is a zero-arg callable returning the world plan's metros (loaded only for --countries or bare --limit)."""
+def job_rows(job, zone_counts=None):
+    """Only builds and kits with declared rows guarantee coverage for a folded job."""
     if not isinstance(job.get("cmd"), list):
-        return set(), set(), set(), False, []
+        return set(), None, set(), False, []
     cmd = [str(a) for a in job["cmd"]]
-    script, args = chain.command(cmd)
-    steps = chain.steps(args) if script == "chain.py" else [cmd]
-    rows, tags, fold_rows, unreadable, errs = set(), set(), set(), False, []
+    script, args = command(cmd)
+    rows, task, fold_rows, errs = set(), None, set(), []
     jid = job.get("id", "?")
-    for step in steps:
-        script, args = chain.command(step)
-        if script == "world_run.py":
-            if args and args[0] in world_run.KINDS:
-                try:
-                    opts, selected = named_job(args)
-                except InvalidPlaces as e:
-                    errs.append(f"{jid}: {e}")
-                    continue
-                if script != chain.command(cmd)[0]:
-                    errs.append(f"{jid}: a named run is a standalone job")
-                if writes_packs(job) and job.get("locks") != "own":
-                    errs.append(f"{jid}: world_run takes its own locks, set locks to own")
-                if zone_counts is not None:
-                    zone_counts[jid] = len(selected)
-                rows.update(selected)
-                tags.add(opts["task"])
-                if args[0] != "solve":
-                    fold_rows.update(selected)
-            elif args[:1] == ["run"]:
-                try:
-                    opts = world_run.parse(args[1:])
-                except (SystemExit, IndexError) as e:
-                    msg = (str(e).splitlines() or [type(e).__name__])[0]
-                    errs.append(f"{jid}: bad world_run args: {msg}")
-                    continue
-                if opts.get("rows"):
-                    named = world_run.named_rows(opts)
-                    rows.update(named)
-                    if opts.get("rebuild"):
-                        fold_rows.update(named)
-                else:
-                    rows.update(world_run.named_rows(opts, plan_rows() if plan_rows else ()))
-                if opts.get("rebuild"):
-                    tags.add(opts["rebuild"])
-            continue
-        for a in step:
-            if a.startswith("-") or a.startswith("{"):
-                continue
-            p = Path(a)
-            if p.name.lower() == "build_city.py" or p.suffix.lower() in (".ps1", ".cmd"):
-                unreadable = True
-                break
+    unreadable = False
+    if script == "world_run.py":
+        try:
+            opts, selected = named_job(args)
+        except InvalidPlaces as e:
+            errs.append(f"{jid}: {e}")
+        else:
+            if writes_packs(job) and job.get("locks") != "own":
+                errs.append(f"{jid}: world_run takes its own locks, set locks to own")
+            if zone_counts is not None:
+                zone_counts[jid] = len(selected)
+            rows.update(selected)
+            task = opts["task"]
+            if opts["kind"] != "solve":
+                fold_rows.update(selected)
+    else:
+        unreadable = any(Path(a).name.lower() == "build_city.py" or Path(a).suffix.lower() in (".ps1", ".cmd")
+                         for a in cmd if not a.startswith(("-", "{")))
     if isinstance(job.get("rows"), list):
         explicit = [r for r in job["rows"] if isinstance(r, str) and r]
         rows.update(explicit)
         if unreadable:
             fold_rows.update(explicit)
-    return rows, tags, fold_rows, unreadable, errs
+    return rows, task, fold_rows, unreadable, errs
 
 
 def problems(zone_counts=None):
@@ -1160,17 +1130,6 @@ def problems(zone_counts=None):
 
     by_id = {j["id"]: (j, s) for j, s, _ in snap_rows if "id" in j}
     unfinished = [(j, s) for j, s, _ in snap_rows if "id" in j and s not in FINISHED]
-    plan_cache = [None]
-
-    def plan_rows():
-        if plan_cache[0] is None:
-            try:
-                doc = shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")
-                plan_cache[0] = world_run.build_rows(doc)
-            except (FileNotFoundError, ValueError, KeyError) as e:
-                bad.append(f"world_plan.json could not be read for --countries/--limit check: {e}")
-                plan_cache[0] = []
-        return plan_cache[0]
 
     def after_chain(jid):
         out, stack = set(), list((by_id.get(jid, ({}, ""))[0]).get("after", []))
@@ -1220,8 +1179,8 @@ def problems(zone_counts=None):
             bad.append(f"{jid}: cannot set both folded_into and again_after")
         if "rows" in j and not (isinstance(j["rows"], list) and all(isinstance(r, str) and r for r in j["rows"])):
             bad.append(f"{jid}: rows must be a list of row ids")
-        rset, tags, frows, unreadable, errs = job_rows(j, plan_rows, zone_counts)
-        info[jid] = (rset, tags, frows)
+        rset, task, frows, unreadable, errs = job_rows(j, zone_counts)
+        info[jid] = (rset, task, frows)
         bad.extend(errs)
         if unreadable and writes_packs(j) and "rows" not in j:
             bad.append(f"{jid}: unreadable packs writer needs a rows list")
@@ -1247,9 +1206,9 @@ def problems(zone_counts=None):
                 if target in info:
                     t_frows = info[target][2]
                     if not t_frows and info[jid][0]:
-                        bad.append(f"{jid}: folded_into {target}, which is not a --rows --rebuild job or an unreadable job with rows")
+                        bad.append(f"{jid}: folded_into {target}, which is not a build, rebuild or kit with declared rows")
                     elif (missing := sorted(info[jid][0] - t_frows)):
-                        bad.append(f"{jid}: folded_into {target}, which does not build {', '.join(missing)} (add them to {target}'s --rows)")
+                        bad.append(f"{jid}: folded_into {target}, which does not build {', '.join(missing)}")
                 t_after = after_chain(target)
                 for a in j.get("after", []):
                     if a != target and by_id.get(a, (None, None))[1] != "done" and a not in t_after:
@@ -1263,11 +1222,11 @@ def problems(zone_counts=None):
             else:
                 if again not in after_chain(jid):
                     bad.append(f"{jid}: again_after {again}, which is not in {jid}'s after chain")
-                t_tags = info[again][1] if again in info else job_rows(by_id[again][0], plan_rows)[1]
+                previous_task = info[again][1] if again in info else job_rows(by_id[again][0])[1]
                 if not info[jid][1]:
-                    bad.append(f"{jid}: again_after {again} needs a --rebuild tag")
-                elif info[jid][1] & t_tags:
-                    bad.append(f"{jid}: again_after {again} has the same --rebuild tag (use a different --rebuild tag)")
+                    bad.append(f"{jid}: again_after {again} needs a task id")
+                elif info[jid][1] == previous_task:
+                    bad.append(f"{jid}: again_after {again} has the same task id (use a different task id)")
 
     for i, (ja, sa) in enumerate(unfinished):
         if sa == "running" or ja.get("folded_into"):
@@ -1282,7 +1241,7 @@ def problems(zone_counts=None):
             shared = sorted(info[aid][0] & info[bid][0])
             if shared:
                 head = ", ".join(shared[:10]) + (f", ... ({len(shared)} total)" if len(shared) > 10 else f" ({len(shared)})")
-                bad.append(f"{aid} and {bid} both build {head}; set folded_into on one or again_after with a different --rebuild tag")
+                bad.append(f"{aid} and {bid} both build {head}; set folded_into on one or again_after with a different task id")
     return bad
 
 

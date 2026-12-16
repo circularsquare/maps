@@ -452,7 +452,7 @@ def _freeze(root, label, force, forced_live, fit_held):
         if not force:
             shutil.rmtree(tmp, ignore_errors=True)
             sys.exit(f"not frozen: game json does not fit its packs ({fit.short()}):\n" + "\n".join(fit.lines()) +
-                     "\nFinish the join or run world_run.py join --market-only (--force freezes anyway)")
+                     "\nRetry the same solve or rebuild to finish the market step (--force freezes anyway)")
         print(f"forced: pack integrity mismatch: {'; '.join(fit.lines())}", flush=True)
     cities = json.loads((tmp / "game/registry.json").read_text(encoding="utf-8"))["cities"]
     why = publishable(man, cities)

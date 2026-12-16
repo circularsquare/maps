@@ -15,9 +15,8 @@ Reuse requires matching hand inputs. The states are "staged" (linked, snapshot a
 "passed" (the re-gate passed, swap under way) and "swapped" (the tree gone, `packs` the packs it left). A
 "solved" stage whose live inputs are unchanged and a "passed" one whose fixed packs are (its members may be half
 swapped) are taken up by the next solve of the same unit, so a fault or a kill after a solve costs its re-gate, not the
-solve; one whose swap meets a conflict is dropped and solved afresh. A "swapped" one lets a join's rerun skip the unit
-while its packs are the ones it left (T-5890). A solve starting drops every stage naming one of its members, and a
-join or reseam drops its members' stages when it ends. `root`: the trainworld tree (or a scratch root)."""
+solve. A swap conflict means solving afresh. The same job skips a swapped unit while its packs still match.
+A successful job without a fit hold drops its stages. `root` is the trainworld tree or a scratch root."""
 import hashlib
 import json
 import os
@@ -208,8 +207,7 @@ def _drop_dir(d):
 
 
 def drop(root, ids, name=None, job=None):
-    """Every stage with a member among `ids` (and the one called `name`) gone: a solve of them starting, or their join
-    ending. By member, not name, so a unit renamed since (its first pack parked) goes too."""
+    """Match by member too so a renamed unit (its first pack parked) goes with the others."""
     base = Path(root) / "data/built/solve"
     if not base.is_dir():
         return

@@ -1,20 +1,23 @@
 """Deletes the OSM build downloads (the .osm.pbf and the caches read from it) of every Geofabrik extract whose
-world plan rows are all shipped. The country outline (.admin.fgb) stays. world_run.py runs it after a run and
-as `world_run.py sweep-osm [--dry-run]`.
+world plan rows are all shipped. The country outline (.admin.fgb) stays. Runs automatically after a batch
+or separately as python -I pipeline/osm_sweep.py [--dry-run].
 
 An extract is kept while any of these holds:
   - a plan row using it is not shipped (planned, parked, held, built, gated, claimed),
-  - a queued rebuild-queue job that has not ended clean names a row using it (by row id or country code
-    anywhere in its command), or runs world_run.py with no row named (then it could be any),
+  - an unfinished job names that row or its selection cannot be resolved,
   - a run holds the extract's lock now.
 A download that is missing is fetched again by world_run.py's downloads() (and routes.py's download()), so a
 later rebuild of a row costs a download, nothing else."""
+import argparse
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
-import rebuild
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rebuild  # noqa: E402
+import shared_lock  # noqa: E402
 
 CACHES = (".points.fgb", ".stations.fgb", ".areas.fgb", ".water.fgb", ".piers.fgb", ".ways2.npz")
 DOWNLOADS = (".osm.pbf",) + CACHES
@@ -55,8 +58,8 @@ def over_cap(osm, mine, theirs, pbf_size):
     return (f"the OSM downloads kept on disk would come to {total / 1e9:.1f} GB, over the {KEEP_MAX / 1e9:.0f} GB cap: "
             f"this run's extracts {', '.join(f'{e} {gb(est[e])}' for e in sorted(mine))}"
             + (f"; other live runs' {', '.join(f'{e} {gb(est[e])}' for e in sorted(set(theirs) - set(mine)))}" if set(theirs) - set(mine) else "")
-            + f"; other extracts already on disk {rest / 1e9:.2f} GB (world_run.py sweep-osm deletes fully shipped ones). "
-            "Split the run by region (--rows of fewer extracts).")
+            + f"; other extracts already on disk {rest / 1e9:.2f} GB (osm_sweep.py deletes fully shipped ones). "
+            "Split the run by region to use fewer extracts.")
 
 
 def stem(osm, extract):
@@ -88,9 +91,6 @@ def queued_rows(rows, jobs, state):
         for t in toks:
             if t.isupper() and t in iso:
                 named |= iso[t]
-        runs = any(c.endswith("world_run.py") and cmd[i + 1:i + 2] == ["run"] for i, c in enumerate(cmd))
-        if runs and not any(t in ("--rows", "--countries") for t in toks):
-            anything = True
     return named, anything
 
 
@@ -202,7 +202,15 @@ def remove(osm, extracts, made):
 
 def run(rows, tw, osm, go):
     """`sweep` for the trainworld folder `tw` (a worktree's queue is the main tree's), skipping extracts a run holds."""
-    import shared_lock
     main = main_tree(tw)
     print(f"OSM downloads of fully shipped extracts{'' if go else ' (dry run)'}:", flush=True)
     return sweep(rows, main, osm, lambda e: shared_lock.is_held("extract-" + e.replace("/", "_"), root=tw), go)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    tw = rebuild.REAL
+    rows = rebuild.build_rows(shared_lock.read_json(tw / "pipeline/world_plan.json"))
+    run(rows, tw, tw / "data/raw/osm", go=not args.dry_run)

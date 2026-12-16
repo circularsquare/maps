@@ -1,7 +1,7 @@
 # The world run: runner, plan and planned rows
 
 What `pipeline/world_run.py` does for a world plan row with no agent per city: its flags, locks, gate,
-join, faults and scratch tree ("Running the pipeline"); the rule that makes the plan ("The world plan");
+solve, faults and scratch tree ("Running the pipeline"); the rule that makes the plan ("The world plan");
 and how a plan row becomes a build config, with each country module's keys ("A planned city"). Moved
 from `docs/adding-a-city.md` when that was split (T-1987). The procedure for a country is
 `docs/adding-a-country.md`; a hand-made pack or a country module is `docs/adding-a-city-by-hand.md`.
@@ -12,8 +12,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
 ## Named runs
 
 From trainworld, use `python -I pipeline/world_run.py rebuild T-5548 JP,seo`.
-The queue gives these commands `locks: own`. The old forms below remain available
-during the queue transition.
+The queue gives these commands `locks: own` and `backup: false`.
 
 - `build TASK PLACES` builds planned and shipped rows, gates built rows and intact
   parked packs, and leaves gated rows ready for a later solve. Shipped rows reset
@@ -42,7 +41,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   log path, liveness check and restart command into the task's notes before waiting. Before it, check the
   copy's `data`/`app` junctions and the paths it will write; after it, report `status`'s shipped and parked
   counts with causes (T-613).
-- While a join runs, nothing else writes `data/packs`, any country's included (the packs lock). A unit's solve and
+- While a solve runs, nothing else writes `data/packs`, any country's included (the packs lock). A unit's solve and
   re-gate run in its stage, so its re-gate's check of every other registered pack against its snapshot sees only the
   stage's packs: it catches a solve that wrote a pack it should not, not another writer. Another writer is caught
   only on a file the solve also changed, by the swap's conflict check (nothing goes live, the unit is solved again); a
@@ -83,24 +82,22 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
 A world plan row ("The world plan", below) needs no agent: `pipeline/world_run.py` (T-540) does sections 3
 to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its section 8) deciding ship or park. From the maps root:
 
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py plan --limit 20    what a run would do
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --limit 20     the next 20 rows
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status             rows by status, locks held
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join               the joint solve for gated rows
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --market-only the market and trips step of a failed join, again
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam --ids a,b   solve the units holding these packs again
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py build T-123 ES --dry
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py build T-123 ES --jobs 6
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py solve T-123 ES --jobs 6
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status
 
-A parked or failed row is skipped while nothing changed since it failed (code or its plan row), unless `--retry-unchanged "<why>"` (T-5719).
-`--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
-up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
-each step of a build on one thread, since a build step keeps about 0.9 of a core busy whatever
-threads it is given (T-966). The workers are the run's slots: a gate chunk takes 2 of them and an
-extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); a GDAL read of an extract
-waits, under the `osm-open` lock, until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080); the join's steps,
-which run with no build, take all N. `--port` its own Vite
-for the browser check (default 6360); a run stops at its start, and before each gate, when
-something already answers on that port (T-1079, T-1986). Unless `TW_SIM_DIR` is already set, a run (and every
+Use `rebuild T-123 ES` to build and solve in one batch. See [Named runs](#named-runs) for place
+selection and retries. To change origins, apply the `{id: [lon, lat]}` values from
+`checks/zone_new_origins.py --out` to the plan under the plan lock before rebuilding.
+
+`--jobs N` gives the run N slots (default 2, up to 12 on an overnight run Anita approves).
+Each build takes one slot and runs each step on one thread. A gate chunk uses up to two
+slots and an extract read uses one while builds go on. A GDAL read waits under the `osm-open`
+lock until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080).
+Joint solves use all N slots. The browser gate checks its chosen port before starting Vite.
+
+Unless `TW_SIM_DIR` is already set, a run (and every
 `tools/rebuildq.py` job) freezes `sim/` into a content-keyed cache outside `trainworld/`
 (`%TEMP%/tw-sim-cache/<tree-id>/<key>`, keyed on the staged `sim/` copy and files its `.rs` sources include via
 `include_str!`/`include_bytes!`) with its own `target/` and junctions to every other folder of `trainworld/`,
@@ -118,32 +115,21 @@ for live data and tracked outputs, or the scratch or solve tree when one is sele
 `TW_CODE_DIR` use the checkout. Scripts in `tools/` are not copied. Browser JavaScript runs from the
 checkout so Chrome uses the shared core registry and pinning tool.
 
-**Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
-nothing). It refuses the whole call if any row is gated, held, claimed by a live run, or shipped but missing
-from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve
-touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
-the rows planned and claims them in one plan write, so no other run or replan takes them in between. A retry of the
-same task resets only what the last try did not rebuild (T-5889, T-5931): every row the claim takes is marked
-`source.rebuilt_for` (a row planned already too), and a row built, gated, shipped, or parked with its pack and inputs
-intact since keeps its status (shipped ones are left out, built and parked ones gated, gated ones joined) and is never
-refused as gated. The backup covers only the
-rows the claim sets planned (none: no backup and no undo). The code is `pipeline/rebuild.py`. The build replaces
-the old pack in data/packs; the newest freeze keeps it, unpublished, until the new one gates ("Freeze" below); the run
-joins and freezes as any run does. It exits 3 (not 1, "Done means shipped" below) when
-a row ends unshipped, printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
-(`{id: [lon, lat]}`, as `checks/zone_new_origins.py --out` writes) gives rows a new origin in that same plan write, the
-old one kept as `source.origin_was` (T-1765). A queue job
-for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
+**Backups and retries** (T-4659). Build and rebuild refuse held rows, rows claimed by a live
+batch, and shipped rows missing from the registry when they need a fresh build. They back up
+the shared files and packs of each country touched by the rows being reset, including fixed
+neighbours (`tools/country/backup.py T123 <batch>`). No reset means no backup. One plan write
+claims the rows, stamps `source.rebuilt_for` and sets rows needing a fresh build to `planned`.
+Retries of the same task skip rows already shipped for it. Built and gated rows keep their status.
+An intact parked pack can go straight to the gate once the failure has been addressed.
+The newest freeze carries the old shipped pack until its replacement passes. Only use the printed
+`restore.py` command while nothing else has written since the backup.
 
 ### Several countries and zone rows
 
-- **Several countries at once** (T-786): a run's builds use about 0.9 cores each (so about 0.9 x
-  `--jobs` while it builds, and 1 to 1.5 cores during its region's gate) and its joint solve all
-  of them, so start one run per country or region with `--no-join` and its own `--port`, `--jobs` summed
-  within the cores allowed; each ends with its gated rows registered, status `gated` (as any run stopped before
-  its join does). When all
-  have ended, one `join` (every gated row, or `--countries`) solves their groups on every core of
-  its `--jobs`. A run claims its rows (a row another live run claimed is left out) and holds its
+- **Several countries at once** (T-786). Start one `build` per country or region, keeping the sum of
+  `--jobs` within the cores allowed. Once they finish, use one `solve` naming all the countries
+  or ids ready to ship. Each batch claims its rows and holds its
   region's extracts (a run needing the same extract waits). Every read-modify-write of the plan,
   the registry, the market rows and `made.json` takes a lock (`pipeline/shared_lock.py`, files in
   `data/work/world_run/locks/`, released when the process dies), and so do register.py,
@@ -159,7 +145,7 @@ for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
 
 - **Zone rows** (whole-country cover, T-723, docs/zones.md 2): `world_plan.py zones --countries ES`
   (run through `world_run.py step world_plan zones ...`, which puts the pipeline on the path) writes
-  a country's zone rows into the plan; then `run --countries ES --limit 100`. A zone row builds as
+  a country's zone rows into the plan; then `build T-123 ES`. A zone row builds as
   a metro row does, with `kind` "zone" and the zone curve. The free units are grouped by the merge
   rule (T-1140, docs/zones.md 2): a zone under the floor (0.5M, or 100,000 over 100,000 km²; 1M in
   China and Taiwan) joins a neighbour that is its biggest travel partner or gets half as much
@@ -174,7 +160,7 @@ for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
 state's units, not geoBoundaries read afresh, T-1239); give a new country one when its plan units
   are not county-sized or its land is mostly empty. A
   pack built by hand in the country (Seoul, Toronto) stays as it is: the units with half their
-  people in it are its, no zone may wrap it, and the join solves it with the new rows as one of the
+  people in it are its, no zone may wrap it, and the solve includes it with the new rows as one of the
   country's members (the registry's `country`). Add `--out <scratch.json>` for a dry run, and read
   its merge log in the plan's `zones.<ISO>.merges` before running the rows.
 - **Zoned land stays zoned** (T-4743, her 11-29): a replan never leaves land a shipped zone holds in no zone, since
@@ -204,7 +190,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   hand leaves commutes to its place in its group's other market packs, which `market_pack` refuses
   ("invalid commute between zones"): `market_zones.py <the group's other ids>` rewrites them without
   it (T-1113). The old units' joint and everyday files stay in `data/built/pairs/`, read by nothing; once the
-  join is done, `pipeline\pair_files.py unused` lists them and `--move` puts them in
+  solve is done, `pipeline\pair_files.py unused` lists them and `--move` puts them in
   `data/built/pairs/retired/` (T-1976).
 
 ### Inputs, rows and the gate
@@ -228,7 +214,6 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `data/raw/tier0/osm_jobs_<id>`, `osm_education_<id>`, `lsoa2021_bgc_<id>.json`, `data/raw/<id>/<id>_plan_setores.gpkg`, `osm_*_<id>.json.gz` (older ones `.json`) in
   `data/raw/t142b` and `t196`, `osm_places_<id>.json`, `data/work/<id>`'s outline, units and tier 0 signals. Then
   `build_city`, `pack_gate stations` (the gate's station and water-points files, `docs/adding-a-city-by-hand.md` 8, T-5931), `places`,
-  with `--coarse T` `coarse_zones` (4 km blocks in thin country, T-852; off by default),
   `routes --keep-pbf`, `merge_cells` (which runs `read_pack`'s checks on its output before it
   replaces the pack, and fails the step otherwise; over several ids it keeps going past a failing pack and names every failed id), `everyday_rates`, each its own process
   and log; a failed step runs once more after a minute (a timed-out one does not), then records
@@ -237,13 +222,13 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   every thread's stack into its log, again after each further 20 silent minutes, and the runner
   prints a line saying so. At an hour (`STEP_ALARM_S`) a running step dumps its stacks once and the
   runner messages the active orchestrator via `inbox.send`, as it also does on a run's first parked
-  or failed row and on a run's or join's end (skipped under `REBUILDQ_JOB`, `--dry`, or `--root`). A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
+  or failed row and on a batch's end (skipped under `REBUILDQ_JOB`, `--dry`, or `--root`). A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
   name them from) older than its own start records `run.failed`, naming the files: it read an earlier row's
   (`reused_caches`, T-2437). Status `built`, with `run.built_sha` (the sha256 of its `.json` and `.bin`) and
   `run.built_on` (the stamp of its own build inputs, less `gate_relax`, `order` and `hold_reason`). A parked row keeps
-  its pack, `built_sha` and `built_on` (T-5931), so after a relax, threshold change or gate fix, `run --rows` re-gates
-  that pack without rebuilding or downloading; it rebuilds only when its pack is missing, `built_sha` is missing, its
-  build inputs changed, or `--rebuild` is given.
+  its pack, `built_sha` and `built_on` (T-5931), so after a relax, threshold change or gate fix, `build` re-gates
+  that pack without rebuilding or downloading; it rebuilds only when its pack is missing, `built_sha` is missing, or its
+  build inputs changed.
 - **Gate**. The runner builds `trip_bands` from the frozen sim at startup, sharing Cargo's release
   target with the other pipeline binaries. It passes the program to the gate as `TW_TRIP_BANDS_EXE`.
   A standalone gate builds it when needed. Weekday outings per resident come from the pack alone,
@@ -280,7 +265,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   time (a rerun of 100 already-built rows therefore pays about 10 Vite starts and snapshots instead of 1, roughly 2
   minutes each, buying the bounded fault). A pack that ships stays registered and its row is `gated` from that moment
   (T-5883), with its verdict's time (`run.gated`) and the sha256 of its `.json` and `.bin` (`run.gate_sha`, as merge_cells
-  stamps them): whatever ends the run after (a stop, ctrl-c, a run fault, a join fault), it is not gated again unless
+  stamps them): whatever ends the run after (a stop, ctrl-c, a run fault, a solve fault), it is not gated again unless
   those files change. Because `pack_gate` writes verdict files only at the end (after the `other_packs_changed` check), a
   gate fault costs its chunk (at most `GATE_CHUNK` rows); earlier chunks stay `gated`, and if a process dies during the
   verdict write loop any complete verdict file already written is still applied while the rest stay `built` (T-5932). A
@@ -315,15 +300,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 
 ### Joint gravity, freeze and clean up
 
-- **Joint gravity**, once for the batch after its last region (T-723; a run stopped or faulted before it,
-  or a join that faulted, leaves the gated rows registered and `gated`, as `--no-join` does; `join`, or a run
-  whose `--rows` or `--countries` take them, joins them with no gate. A gated row whose `.json` or `.bin` no longer
-  has its `gate_sha` (or that has none) goes out of the registry and back to `built` first, and is gated again; one the
-  registry lost since is registered again with its market pack, as its gate did (a register failure there is
+- **Joint gravity** runs once after the last region of a rebuild, or on its own with `solve`.
+  A stop or fault leaves gated rows registered. A retry skips their gate while `gate_sha` matches
+  the pack's `.json` and `.bin`. Otherwise the row leaves the registry and goes back to `built`.
+  Use `build` or `rebuild` to gate it again. A rebuild restores a missing registry entry for a
+  gated row along with its market pack (a register failure there is
   a run fault, the rows staying gated; so is a solve whose max column error is still over `intercity.SETTLED` at its
   step cap or out of time, the stage dropped before anything merges, T-5913; intercity itself writes no pack,
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
-  member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
+  member. A pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined is solved once. A unit covers one country's part
   of a group, or one solve region in countries such as China, India and Indonesia. Neighbours
   within 150 km take part with their factors held fixed (docs/zones.md 4). Before the snapshot,
@@ -343,11 +328,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
   its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
   the program the run built, before the solve too: a rate already outside its range then is a WARN, only a
-  rate the solve pushed out FAILs (`TW_TRIP_BANDS_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
+  rate the solve pushed out FAILs (`TW_TRIP_BANDS_EXE`; `solve` and `rebuild` build it before taking the packs lock, a failed build leaves
   them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A non-zero exit of
   `merge_cells` or `intercity` (or the snapshot or pre-solve `pack_gate rates`) is a run fault (the stage dropped, every new pack left gated). A re-gate FAIL drops
-  the stage. When only new packs FAIL their own checks,
-  only those park and the group is solved once more without them (if the second solve still fails on some new packs, only those park and the passing ones stay gated with a report problem); when an older member FAILs, a report problem leaves every new pack gated without stopping other units or the queue (T-5930). A unit's fixed list is
+  the stage. If only new members fail, those park and the others stay gated. If an older member fails,
+  every new member stays gated and the report records a problem. Other units can proceed. A unit's fixed list is
   cut to the packs registered when that unit runs, so a unit that parked earlier takes no later
   unit with it, and the market step leaves out commutes naming packs that left (T-997). Then `register.py
   <shipped and changed> --market --trips` (its zone files over `--jobs` processes when market_zones pools, and the local trips in chunks over `--jobs` processes) (or `market_zones.py --rows`
@@ -391,22 +376,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **A unit solved before a fault is kept** (T-5890, T-5933). The stage records its members, fixed packs, progress and
   SHA-256 hashes of the packs and three hand inputs (`borders.json`, `border_pairs.json`, `net_commuting.json`).
   Reuse requires unchanged hand inputs. A retry re-gates a solved stage if its live packs still match. Once the
-  stage passes, only fixed packs must match because the swap may have started. A later join skips a swapped unit
-  while its packs match what it left and includes it in the market step. Any solve starting drops
-  the stages naming its members, and a join or `--reseam` (which never skips) drops its members' stages when it ends. The solve's code isn't recorded,
+  stage passes, only fixed packs must match because the swap may have started. A retry of the same job
+  skips a swapped unit while its packs match and includes it in the market step. The job drops its
+  stages after success without a fit hold. The solve's code isn't recorded,
   so a fix landed between a fault and the rerun keeps the units solved before it; deleting `data/built/solve/` solves them all.
-- **A join costs its groups** (T-2702): a join solves each affected unit in full,
+- **Solve cost** (T-2702): a batch solves each affected unit in full,
   so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
-  join). Batch small fixes in a big country with its next rebuild.
-- **The market step again** (T-2777): a join whose market step failed leaves the solves done and the packs shipped.
-  `join --market-only` redoes just that step and the routed drives after it, with the id list of the failed join's own `register ... --market
-  --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,
-  `--ids a,b` names them; ids no longer registered are left out), under the `packs` lock after waiting for gates,
-  then the freeze the failed join skipped. Outlines, realms and aliases are not rerun (they ran in the failed
-  join, or `world_run.py step zone_outlines` etc.). It exits 1 on a failed step (2 on a run fault). Don't write the list by hand
-  from the rows: it also holds the fixed neighbours the join rewrote (T-2702's first retry missed tug).
-- **Start tiers** (T-3619): the join does not rescore starts, and a start missing from `app/src/game/start-difficulty.json`
-  shows as hard. After a join, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
+  solve). Batch small fixes in a big country with its next rebuild.
+- **Start tiers** (T-3619): the solve does not rescore starts, and a start missing from `app/src/game/start-difficulty.json`
+  shows as hard. After a solve, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
   (claim N cores; docs/zones.md "Start tiers"). Both `start_difficulty.py` and `zone_successors.py` write working game
   files (`freeze.GAME`); their output reaches master at the next freeze + sync (or run them as a rebuild-queue job that
   freezes).
@@ -425,15 +403,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   cherry-pick or revert is in progress), writes `pipeline/zones_shipped.json` in the same commit, and refuses forced
   freezes (`dropped`, `missing`, `unchecked`, `forced_live`, `pack_mismatch`), lost zones, or freezes whose manifest
   `pack_fit` is false unless `--force`.
-  A run, join, market step or reseam freezes first, then syncs; at report end (`write_report`), and at the end of a
+  A solve or rebuild freezes first, then syncs. At report end (`write_report`), and at the end of a
   clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen`), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
   `pipeline/world_plan.json`, `pipeline/zones_shipped.json`, `tools/fitboard/fit.json`) from working copies and runs
   `sync` (which does nothing if no new passing freeze exists). A run that stops, faults, parks out, skips its freeze, or
-  runs `--no-join` or `--build-only` commits only pipeline files, never game json; the working tree keeps its live game
+  only runs the build phase commits pipeline files alone. The working tree keeps its live game
   json as scratch for the next run. A merge window or skipped freeze records a report note. Landings (`agent-tree.mjs`)
   refuse direct edits to `freeze.GAME` files, naming the pipeline / rebuild-queue route; any stray hand commit is
   overwritten by the next sync. A `--root` scratch run never commits. A failed rebuild-queue job commits nothing.
-- **Freeze** (T-928, T-5897): a join with no market failure and no other run live ends with
+- **Freeze** (T-928, T-5897): a solve with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) and copies every `freeze.GAME` file into
   `data/frozen/<stamp>/` (hard links), checks that the frozen game json fits its own packs and `market-drives.bin`
@@ -484,11 +462,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   by default and marks `frozen.json` with `"check": true`. Deploy refuses every such build.
 - **Clean up** (T-5888): a run's downloads stay until its rows are done, so a run stopped or faulted, and the next
   run, read them again instead of downloading (Russia's extracts take about 25 minutes). At the end of
-  a run or a `join`, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract whose rows asked
+  a batch, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract whose rows asked
   of it all ended shipped or parked with `built_sha` (no longer needing a build, T-5931) go (`osm_sweep.finished`), unless a rebuild-queue job yet to end clean names a row
   using it, a row using it is claimed by another live run, or a run holds it; each is judged again holding its extract
   lock, so no run starts reading it meanwhile. A `--root` scratch run never deletes an extract a row of the real plan
-  uses. Caches on disk before any run, and the small `.admin.fgb`, stay. `--keep-downloads` keeps them all.
+  uses. Caches on disk before any run, and the small `.admin.fgb`, stay.
 - **The 15 GB cap** (Anita 12-08 at 10 GB, raised 12-10): the OSM downloads kept in `data/raw/osm` (every extract's
   `.osm.pbf` and caches together) never come to more than `osm_sweep.KEEP_MAX`, 15 GB; there is no flag past it. Before anything is
   downloaded, reset or backed up, a run adds up what is on disk now and, for each extract it reads (its rows to build)
@@ -496,13 +474,12 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   else its `.osm.pbf` (on disk, else Geofabrik's size from a HEAD, nothing downloaded) times 2.2 (`CACHE_RATIO`: the
   caches are 1.2 times the `.osm.pbf`, Russia's measured 1.18). Over the cap, or a size Geofabrik did not give, it
   exits `refused, nothing changed`, naming each extract and its size and the other extracts' total, and says to split
-  the run by region (`--rows` of fewer extracts); `plan` prints the same line. Russia's ten extracts come to 9.3 GB,
+  the run into regions with fewer extracts. Russia's ten extracts come to 9.3 GB,
   so a whole Russia run fits only with under 5.7 GB of other extracts on disk.
-  Then, `pipeline/osm_sweep.py` (also `world_run.py sweep-osm [--dry-run]`) deletes the downloads
+  Then `python -I pipeline/osm_sweep.py` (add `--dry-run` to preview) deletes the downloads
   that were there before too (`.osm.pbf` and every cache) of each extract whose plan rows are all shipped, unless a
-  rebuild-queue job that has not ended clean names one of those rows (a row id or country code in its command; a
-  `world_run.py run` with no `--rows`/`--countries` keeps everything; the job the run is itself, `REBUILDQ_JOB`, does not
-  count) or a run holds the extract. `.admin.fgb` stays.
+  queued job still needs the extract or a run holds it. An unresolved selection keeps all downloads.
+  The current `REBUILDQ_JOB` does not count. `.admin.fgb` stays.
   A later rebuild downloads the extract again (`downloads()`).
 
 ### Commute fit board
@@ -549,7 +526,7 @@ A game point can appear without a survey. Hover over a point for the country and
 A missing income figure only excludes it from the income plot. A single-zone country
 stays out of the cross-zone plot.
 
-Under the packs lock, each join, light pass or queue writer records the registered packs
+Under the packs lock, each solve, light pass or queue writer records the registered packs
 in every registered country's measured area, including countries new to the board.
 Before releasing the lock it measures countries where
 a pack appeared or disappeared or a header, binary or market file changed size or modification
@@ -588,7 +565,7 @@ root, overnight (its gate's rates program builds from sim/ once at its start; no
 
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py step light_pass run --jobs 10
 
-Detached, as any data run. It holds the `packs` lock throughout (no world_run gate or join starts), claims
+Detached, as any data run. It holds the `packs` lock throughout (no world_run gate or solve starts), claims
 its cores in cores.py, and runs in order: a hard-link backup of data/packs and data/built/res9 into
 `data/work/pre-T3244/`; `campus_outlines.py split` (each pack's universities and colleges with outlines,
 from the world bands `campus_outlines.py fetch` fetched beforehand, so a cache made before T-3214 gets
@@ -626,37 +603,24 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   Rows a gate shipped stay
   `gated` and registered (T-5883); the next run takes up `built` rows without rebuilding them (first taking out
   of the registry any registered with no ship verdict: a run that died mid-gate) and gated ones straight to its
-  join. The run ends by printing `status`.
-- **Marking rows gated from an earlier batch** (T-5883): `world_run.py mark-gated --batch <batch> [--rows a,b]
-  [--dry]` sets `gated` each `built` row a ship verdict of that batch's gate judged
-  (`../artifacts/trainworld/world_run/<batch>/gate/<id>.json`, its `verdict` and `gated` time) when no live run claims
-  it and the pack is the one judged: a result with `pack_sha` (pack_gate records the sha256 of the `.json` and `.bin` it
-  judged) must match the files; an older one holds while the `.json`, `.bin`, `.boundary.geojson` and `.places.json`
-  all exist with times between the row's build start (`run.built` less its steps' seconds) and the verdict, so a pack
-  put back from a backup (which keeps file times) or written since is left. The rows are judged again under the plan
-  lock before it writes; it records the verdict's time, warnings and the files' hash as a gate would. For rows a run
-  stopped or faulted on before this rule; `--dry` lists what it would do.
+  solve. The run ends by printing `status`.
 - **Run faults** stop the run and park nothing for them (T-764, T-773, T-5050, T-5930): a `TW_SIM_DIR` (or frozen) copy whose
   `data/packs` or `app/src/game/registry.json` beside it is not this tree's (a missing `data` or
   `app` junction is made again to this tree's and named in the report's notes, T-779; checked
   at the start, before and after each gate, and before each joint solve), a Cargo/rustc compile error in any step
   (`build_everyday`, a row build, `register`, a joint solve or the market step; T-5050), a gate snapshot or `register`
-  failure, `@groups` failure, a non-zero exit of `merge_cells`, `intercity` or pre-solve `pack_gate rates` during a join,
+  failure, `@groups` failure, a non-zero exit of `merge_cells`, `intercity` or pre-solve `pack_gate rates` during a solve,
   a registered pack outside the gate changing since its snapshot (`other_packs_unchanged`, checked once for the
   gate), a gate or re-gate that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
   result), and a browser check that failed the same way on 3 or more rows of a chunk. The rows of the chunk at fault
   stay `built`, rows gated before it stay `gated` and registered, the run's downloads stay on disk and a joint group's
   live packs are as they were (a solve that finished is kept in its stage); fix the fault and run again. The
   runner exits with code 2 and the report's `fault` says what happened.
-- **Done means shipped** (T-5736): `run`, `join`, `join --market-only` and `join --reseam` exit 0 only when they did what
-  they were asked, so a queue job (`tools/rebuildq.py`) or a script that runs them is never told done when it isn't.
-  A shipped run with a fit hold exits 0 and reports the held countries. A chain stops at the first nonzero exit.
-  Failures take precedence. After `status`, they print `not done: ...` and exit 1, or 3 when a `--rebuild` row ended unshipped (with
-  its undo): a row asked for (every `--rows` row, a skipped or claimed one too; else the rows the run selected and,
-  with `--countries`, those another live run claims; for `join`, every gated row, claimed or not) ended short of shipped
-  (`gated` with `--no-join`, `built` with `--build-only`), or the report has a problem: a step the run was asked to run
-  that did not do its part (the market step, routed drives, the corridor file, the commit, the freeze, a solve again
-  not kept, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
+- **Completion** (T-5736). Every selected place counts, including skipped rows. A `build` succeeds
+  at `gated` or `shipped`. A `solve` or `rebuild` requires `shipped`. A fit hold alone exits 0 and
+  names the held countries. A short row or a report problem exits 1, except that a short row with a
+  backup exits 3 and prints the undo command. Problems include failed market updates, routed drives,
+  corridor files, commits, freezes, discarded solves and three rows parking for the same reason. What does not
   leave the asked work undone is a note (`note:` lines: a sim copy unlike HEAD, a junction made again, country inputs
   not fetched, and a freeze carrying zones being rebuilt,
   parked or planned: "frozen, carried N (oldest D days)"; a row of the run's own left unshipped is caught as a row

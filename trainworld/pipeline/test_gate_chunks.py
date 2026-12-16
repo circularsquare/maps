@@ -102,7 +102,7 @@ class GateChunksTests(unittest.TestCase):
         rows = self.setup_built_rows(3)
         rows[1]["status"], rows[2]["status"] = "parked", "gated"
         self.plan.write_text(json.dumps(dict(metros=rows)))
-        run = world_run.Run(dict(kind="build", root=self.root, rebuild="T-6646", rows="r00,r01,r02"))
+        run = world_run.Run(dict(kind="build", root=self.root, task="T-6646"))
         run.places = {r["id"]: r for r in rows}
         kept = run.claim(run.select())
         self.assertEqual([r["status"] for r in kept], ["built", "parked", "gated"])
@@ -110,7 +110,7 @@ class GateChunksTests(unittest.TestCase):
 
     def test_c1_already_built_region_gates_in_fixed_chunks(self):
         self.setup_built_rows(12)
-        run = world_run.Run({"jobs": 1, "root": str(self.root), "no_join": True})
+        run = world_run.Run({"jobs": 1, "root": str(self.root), "kind": "build", "task": "T-1"})
         chunks = []
 
         def fake_gate(ids, L):
@@ -130,8 +130,9 @@ class GateChunksTests(unittest.TestCase):
         all_ids = [f"r{k:02d}" for k in range(12)]
         gated_chunks_run1 = []
 
-        def make_run(no_join=True):
-            r = world_run.Run({"jobs": 1, "root": str(self.root), "countries": "ZZ", "limit": 100, "no_join": no_join})
+        def make_run():
+            r = world_run.Run(dict(kind="build", task="T-1", jobs=1, root=self.root))
+            r.places = {row["id"]: row for row in r.rows()}
             r.code = "code-v1"
             return r
 
@@ -199,7 +200,7 @@ class GateChunksTests(unittest.TestCase):
 
         with mock.patch.object(world_run, "GATE_CHUNK", 5), \
                 mock.patch.object(world_run, "REAL", self.root), \
-                mock.patch.object(world_run, "simbin_mod") as sbm, \
+                mock.patch.object(world_run.simbin, "code_on", return_value="code-v1"), \
                 mock.patch.object(r2, "freeze_sim"), \
                 mock.patch.object(r2, "build_everyday", return_value=None), \
                 mock.patch.object(r2, "country_inputs"), \
@@ -208,7 +209,6 @@ class GateChunksTests(unittest.TestCase):
                 mock.patch.object(r2, "unregister", side_effect=self._unregister_ids), \
                 mock.patch.object(r2, "write_report"), \
                 contextlib.redirect_stdout(io.StringIO()):
-            sbm.return_value.code_on.return_value = "code-v1"
             picked = r2.select()
             r2.run_rows(picked)
 
@@ -288,11 +288,9 @@ class GateChunksTests(unittest.TestCase):
         srv.listen()
         port = srv.getsockname()[1]
         try:
-            run = world_run.Run({"jobs": 1, "root": str(self.root), "port": port})
+            run = world_run.Run(dict(kind="build", task="T-1", jobs=1, root=self.root))
             run.browser = True
-            # Startup check_port() still raises SystemExit
-            with self.assertRaises(SystemExit):
-                run.check_port()
+            run.gate_port = lambda: port
 
             def fake_step(name, args, log, **kw):
                 if name == "register":
@@ -310,7 +308,7 @@ class GateChunksTests(unittest.TestCase):
             self.assertEqual(self.registered(), [])
 
             # 2) Any other start_vite RunFault also unregisters the chunk and lets run_rows write a report
-            run2 = world_run.Run({"jobs": 1, "root": str(self.root), "port": port, "no_join": True})
+            run2 = world_run.Run(dict(kind="build", task="T-1", jobs=1, root=self.root))
             run2.browser = True
             with mock.patch.object(world_run, "REAL", self.root), \
                     mock.patch.object(run2, "freeze_sim"), \

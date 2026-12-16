@@ -6,7 +6,7 @@
 # Needs first: PR 45's code landed (pipeline/turkey.py, ZONE_RULES TUR module) for -All; a sim copy of HEAD's sim/
 #   (python trainworld\tools\country\setup_sim.py <folder> make); nothing else holding data/packs.
 # Stop: create trainworld\data\work\world_run\STOP, then kill this script's PID only (first line of ankara.state).
-# -From <step> skips the steps before it; steps: start edits run join after
+# -From <step> skips the steps before it; steps: start edits build solve after
 param([int]$Want = 6, [int]$Min = 3, [string]$From = "start", [int]$FloorGB = 10, [switch]$All, [switch]$Dry,
       [string]$SimDir = "")
 $ErrorActionPreference = "Continue"
@@ -24,13 +24,12 @@ $Log = "$Art\$Pre-run.log"
 $State = "$Kit\ankara.state"
 $StopFile = "$TW\data\work\world_run\STOP"
 $Downloads = "$Art\$Pre-downloads.txt"
-$Port = 6379
 $Name = "t4562"
 $Tag = "T4562"
 $Bk = "TR,GR,BG,GE,AM,AZ,IR,IQ,SY,CY"
 $SpecName = if ($All) { "t4562-tur-all" } else { "t4562-tur-ankara" }
 $Rows = if ($All) { "aay,adm,adp,afy,agm,akd,aks,ank,anl,ate,atk,ato,bdm,bfr,blm,bnz,btm,bur,cnk,cnm,cok,dir,duz,dve,edi,efe,elz,erg,gai,ilk,ino,ipe,isn,isr,ist,izm,kce,kik,kmn,kon,kpk,ksa,kse,kuy,kys,kzl,msm,nix,odu,ons,orh,osi,pld,plt,pmu,sey,slh,slr,sly,spx,srz,sva,sve,syi,tba,tom,tsu,usa,yae,yes,yum,yun" } else { "ank" }
-$Order = @("start", "edits", "run", "join", "after")
+$Order = @("start", "edits", "build", "solve", "after")
 if (-not ($Order -contains $From)) { "unknown -From $From; steps: $($Order -join ' ')"; exit 2 }
 function Reached($s) { return $Order.IndexOf($From) -le $Order.IndexOf($s) }
 Set-Location $Maps
@@ -85,7 +84,6 @@ if ($Dry) {
   & $Py -I "$K3688\plan_edit.py" "$tmp\$SpecName.json" 2>&1 | Select-Object -Last 6
   & $Py -I "$K3688\plan_edit.py" "$tmp\$SpecName.json" retire 2>&1 | Select-Object -Last 6
   & $Py -I "$K4364\prefetch.py" $Rows --list "$tmp\downloads.txt" --dry 2>&1 | Select-Object -Last 3
-  if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { "port $Port IN USE" } else { "port $Port free" }
   if ($SimDir) { & $Py -I "$TW\tools\country\setup_sim.py" $SimDir check 2>&1 | Select-Object -Last 2 }
   "DRY DONE"
   return
@@ -113,25 +111,24 @@ if (Reached "edits") {
   if ((Run "edit" "-I $K3688\plan_edit.py $(Spec) --go" "$Art\$Pre-edit.log") -ne 0) { Quit 4 "plan edit failed; $undo" }
   if ((Run "retire" "-I $K3688\plan_edit.py $(Spec) retire --go" "$Art\$Pre-retire.log") -ne 0) { Quit 4 "retire failed; $undo" }
 }
-if (Reached "run") {
-  $script:Stage = "run"
+if (Reached "build") {
+  $script:Stage = "build"
   Stopped
-  $rc = Run "run" "-I $WR run --rows $Rows --jobs $script:J --port $Port --no-join --keep-downloads" "$Art\$Pre-run-rows.log"
+  $rc = Run "build" "-I $WR build T-4562 $Rows --jobs $script:J" "$Art\$Pre-run-rows.log"
   $gr = Run "gated" "-I $K3688\gated.py $Rows" "$Art\$Pre-gated.log"
-  if ($rc -ne 0) { Quit 4 "run exit $rc ($Pre-run-rows.log); no join. $undo" }
-  if ($gr -ne 0) { Quit 4 "a row is not gated ($Pre-gated.log); no join. $undo" }
+  if ($rc -ne 0) { Quit 4 "build exit $rc ($Pre-run-rows.log); no solve. $undo" }
+  if ($gr -ne 0) { Quit 4 "a row is not gated ($Pre-gated.log); no solve. $undo" }
 }
-if (Reached "join") {
-  $script:Stage = "join"
+if (Reached "solve") {
+  $script:Stage = "solve"
   Stopped
   Floor "backup prejoin"
-  if ((Run "backup prejoin" "-I $TW\tools\country\backup.py $Tag prejoin $Bk" "$Art\$Pre-backup-prejoin.log") -ne 0) { Quit 6 "prejoin backup failed; no join" }
-  if ((Run "seams" "-I $TW\pipeline\seams.py" "$Art\$Pre-seams.log") -ne 0) { Say "warning: seams.py failed ($Pre-seams.log); borders.json as it was" }
-  Floor "join"
-  $rc = Run "join" "-I $WR join --countries TR --jobs $script:J --port $Port" "$Art\$Pre-join.log"
+  if ((Run "backup prejoin" "-I $TW\tools\country\backup.py $Tag prejoin $Bk" "$Art\$Pre-backup-prejoin.log") -ne 0) { Quit 6 "prejoin backup failed; no solve" }
+  Floor "solve"
+  $rc = Run "solve" "-I $WR solve T-4562 TR --jobs $script:J" "$Art\$Pre-join.log"
   Run "status" "-I $WR status" "$Art\$Pre-status.log" | Out-Null
-  if ($rc -ne 0) { Quit 5 "join exit $rc ($Pre-join.log); undo: restore.py $Tag prejoin --go, then $Tag pre" }
-  if ((Run "shipped" "-I $K4364\shipped.py $Rows" "$Art\$Pre-shipped.log") -ne 0) { Quit 5 "a row is not shipped after the join ($Pre-shipped.log); undo: restore.py $Tag prejoin --go, then $Tag pre" }
+  if ($rc -ne 0) { Quit 5 "solve exit $rc ($Pre-join.log); undo: restore.py $Tag prejoin --go, then $Tag pre" }
+  if ((Run "shipped" "-I $K4364\shipped.py $Rows" "$Art\$Pre-shipped.log") -ne 0) { Quit 5 "a row is not shipped after the solve ($Pre-shipped.log); undo: restore.py $Tag prejoin --go, then $Tag pre" }
   $pj = "$TW\data\work\pre-$Tag\prejoin"
   if (Test-Path $pj) { Remove-Item -LiteralPath $pj -Recurse -Force; Say "prejoin backup deleted (joined clean)" }
 }

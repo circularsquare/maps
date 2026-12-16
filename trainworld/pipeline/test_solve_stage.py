@@ -159,7 +159,9 @@ class StagedSolve(Tree, unittest.TestCase):
         (self.root / built_dirs.RES9 / "a.json").write_text("{}", encoding="utf-8")
         plan = [{"id": i, "status": "gated", "units": {"u": [1]}, "run": {"gate_sha": pack_sha(self.root / "data/packs", i)}} for i in "ab"]
         (self.root / "pipeline/world_plan.json").write_text(json.dumps({"metros": plan}), encoding="utf-8")
-        self.r = world_run.Run({"jobs": 1, "root": str(self.root)})
+        self.r = world_run.Run(dict(kind="solve", task="T-5933", names="a", jobs=1, root=self.root))
+        self.r.places = {"a": plan[0]}
+        self.r.job = "test-solve"
         self.ran = []
         self.off = []  # members the share check finds off their country's work-from-home share
 
@@ -190,12 +192,13 @@ class StagedSolve(Tree, unittest.TestCase):
         self.assertEqual(self.ran, ["snapshot", "merge_cells", "intercity", "merge_cells", "--joint"])
         self.ran.clear()
         with mock.patch.object(self.r, "step", side_effect=self.step(crash=False)), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(self.r.solve(U, ["a"], self.root / "L"), ([], [], []))
+            self.assertTrue(self.r.solve(U, ["a"], self.root / "L"))
         self.assertEqual(self.ran, ["--joint"])  # the re-gate only
         self.assertEqual(self.live("data/packs/a.bin"), "solved")
         row = next(r for r in json.loads(self.live("pipeline/world_plan.json"))["metros"] if r["id"] == "a")
         self.assertEqual(row["run"]["gate_sha"], pack_sha(self.root / "data/packs", "a"))
-        self.assertTrue(solve_stage.done(self.root, U))
+        self.assertTrue(solve_stage.done(self.root, dict(U, job=self.r.job)))
+        self.assertFalse(solve_stage.done(self.root, dict(U, job="other-solve")))
 
     def test_a_kept_stage_meeting_a_live_change_is_solved_again(self):
         with mock.patch.object(self.r, "step", side_effect=self.step(crash=True)), contextlib.redirect_stdout(io.StringIO()):
@@ -205,7 +208,7 @@ class StagedSolve(Tree, unittest.TestCase):
         replace(self.root / built_dirs.RES9 / "a.merged.json", "another writer")
         self.ran.clear()
         with mock.patch.object(self.r, "step", side_effect=self.step(crash=False)), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(self.r.solve(U, ["a"], self.root / "L"), ([], [], []))
+            self.assertTrue(self.r.solve(U, ["a"], self.root / "L"))
         self.assertEqual(self.ran, ["--joint", "snapshot", "merge_cells", "intercity", "merge_cells", "--joint"])
         self.assertEqual(self.live("data/packs/a.bin"), "solved")
 

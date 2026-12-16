@@ -518,7 +518,7 @@ def vs_head(sim, tree):
 
 
 CODE = ("pipeline", "sim", "app", "checks", "tools")
-WHY_MIN = 40  # a retry of an unchanged failure names its diagnosis or task (rebuildq --why, world_run --retry-unchanged)
+WHY_MIN = 40  # a retry of an unchanged failure names its diagnosis or task (rebuildq --why, world_run --why)
 
 
 def code_on(root):

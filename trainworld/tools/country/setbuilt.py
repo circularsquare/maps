@@ -10,7 +10,7 @@
 <ids> is a comma list, or @file (ids separated by commas or white space). With <check> and <reason>,
 sets each row's `gate_relax[<check>]` to the reason (that check's FAIL then counts as a WARN), leaving
 its status unchanged: parked rows keep their pack and built_sha (T-5931) and re-gate directly on
-`world_run.py run --rows <ids> --no-join`. With no <check>, stamps `built_sha` and `built_on` onto
+`world_run.py build T-123 <ids>`. With no <check>, stamps `built_sha` and `built_on` onto
 parked rows whose pack is on disk (for legacy rows parked before T-5931), still keeping status parked.
 Rows not in the plan are listed. The plan is written under the `plan` lock, atomically. --dry prints
 the same lines and writes nothing (no lock taken).

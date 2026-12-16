@@ -942,7 +942,7 @@ def write_cells(city, cfg, cells, totals, sources, mask=None, mask_info=None, co
     return stem + ".json"
 
 
-# T-1083: `--coarse-next` (world_run --coarse): coarse_zones re-solves the gravity straight after the
+# T-1083: `--coarse-next`: coarse_zones re-solves the gravity straight after the
 # build, and nothing before it reads the factors (only the zones), so the build's solve stops at once
 GRAVITY_ONCE = False
 

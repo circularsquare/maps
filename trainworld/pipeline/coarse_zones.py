@@ -5,7 +5,7 @@ under UNDER trip ends a weekday (merge_cells.trip_ends, summed per square); town
     python pipeline/coarse_zones.py <id> [<id> ...] [--under 1000] [--packs DIR]
 
 Runs on the res-9 pack after the build and before routes.py (the routes and the merge are made for
-the zones it leaves; world_run.py --coarse puts it there). The pack's own curve and border factor
+the zones it leaves). The pack's own curve and border factor
 are kept; the gravity is the pack's alone until the joint solve redoes it. A pack already merged
 is refused: `merge_cells.py --undo` first.
 """

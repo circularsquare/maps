@@ -121,10 +121,10 @@ if __name__ == '__main__':
     def test_hand_step_keeps_its_runner_and_scratch_root(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
             os.environ.pop("TW_CODE_DIR", None)
-            run = world_run.Run(world_run.parse(["--root", tmp, "--dry"]))
-            with mock.patch.object(run, "select", return_value=[]), mock.patch.object(world_run.subprocess, "Popen") as spawn:
+            run = world_run.Run(world_run.parse_kind("build", ["T-1", "a", "--root", tmp]))
+            with mock.patch.object(world_run.subprocess, "Popen") as spawn:
                 spawn.return_value.wait.return_value = 0
-                run.dry()
+                run.step("@groups", ["a"], run.work / "groups.log", quiet=True)
             self.assertEqual(Path(spawn.call_args.args[0][3]), HERE / "world_run.py")
             self.assertEqual(Path(spawn.call_args.kwargs["env"]["TW_RUN_ROOT"]), run.root)
 
@@ -158,7 +158,7 @@ if __name__ == '__main__':
                 vite.poll.return_value = None
                 with mock.patch.object(world_run.subprocess, "Popen", return_value=vite) as popen, \
                         mock.patch("urllib.request.urlopen"), mock.patch.object(world_run.time, "sleep"), \
-                        mock.patch.object(run, "check_port"):
+                        mock.patch.object(run, "check_port", return_value=6360):
                     run.start_vite(root / "region1")
                 popen.call_args.kwargs["stdout"].close()
                 self.assertEqual(popen.call_args.kwargs["env"]["TW_APP_DIR"], str(frozen_app))

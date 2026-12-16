@@ -4,7 +4,7 @@ The procedure for a country new to the game: whole-country cover from the world 
 first pass on global sources, run by `pipeline/world_run.py` (T-1975, notes/T-1975.md has the pitfalls
 it is built from). Fix this file wherever the next country finds it wrong.
 
-Reference, read only the section you need: what the runner does, its flags, locks, gate, join and faults,
+Reference, read only the section you need: what the runner does, its flags, locks, gate, solve and faults,
 the world plan's rule and what a plan row's config is, `docs/world-run.md`; the zone rules, `docs/zones.md` 2;
 a hand-made pack or a country module, the inputs table and the worked examples,
 `docs/adding-a-city-by-hand.md`; gate thresholds, notes/T-538.md. Rules that apply: CLAUDE.md "Working
@@ -20,9 +20,9 @@ output go in `artifacts/trainworld/`. `<kit>` is your own scratchpad folder; `<t
 | `setup_sim.py <kit> [make\|check\|refresh\|remove]` | HEAD's `sim/` in `<kit>\simroot\sim`, with `data` and `app` junctions to this tree's |
 | `backup.py <task> <stage> <CC,CC\|all> [--dry]` | the shared files and the countries' packs, to `data/work/pre-<task>/<stage>/` |
 | `restore.py <task> <stage> [--go]` | puts a backup back (lists without `--go`) |
-| `setbuilt.py <ids> [<check> "<reason>"] [--dry]` | relaxes one gate check on plan rows, or (with no check) stamps `built_sha`/`built_on` onto legacy parked rows whose pack is on disk (parked rows keep their pack and re-gate directly on `run --rows`, T-5931); `--hold "<reason>"` / `--unhold` holds or unholds planned/parked rows |
+| `setbuilt.py <ids> [<check> "<reason>"] [--dry]` | relaxes one gate check on plan rows, or (with no check) stamps `built_sha`/`built_on` onto legacy parked rows whose pack is on disk (parked rows keep their pack and re-gate directly on `build T-### <ids>`, T-5931); `--hold "<reason>"` / `--unhold` holds or unholds planned/parked rows |
 | `stale.py [--cmd <file>]` | market packs naming a place with no pack; writes the .cmd that rewrites them |
-| `<tw>\checks\market_check.py [--save f] [--against f] [--cells]` (in `checks`, not `<tc>`) | every registered market pack read: array lengths, commute and outing indexes, zones against the file's own sites (and cells); run before and after a join, about 2 minutes, exit 1 on any problem |
+| `<tw>\checks\market_check.py [--save f] [--against f] [--cells]` (in `checks`, not `<tc>`) | every registered market pack read: array lengths, commute and outing indexes, zones against the file's own sites (and cells); run before and after a solve, about 2 minutes, exit 1 on any problem |
 | `start_hidden.ps1 <cmd>` | starts a .cmd detached, no window; prints its PID and its children |
 | `waitany.ps1 <pid,pid>` | waits for any of the PIDs to exit |
 
@@ -31,7 +31,7 @@ output go in `artifacts/trainworld/`. `<kit>` is your own scratchpad folder; `<t
 - Take the task line (`taking, <date>`), start `notes/T-###.md` from the template at the end.
 - Read: this file, then the country's row in data-register.md (grep the country's name in every table;
   never read the register whole). Not other countries' notes: their lessons are in this file.
-- `git status`; `world_run.py status` (no run claims your country's rows; no join holds `packs`).
+- `git status`; `world_run.py status` (no run claims your country's rows; no solve holds `packs`).
 
 Done when: the task is taken and the notes file exists.
 
@@ -115,7 +115,7 @@ Rule keys a new country may need (T-2294, T-2295):
   for builds, `plan_zones` for zones) take those units from the file again (`world_plan.state_lost`, T-3660), so a
   `plan_units` country needs no state patch; a unit mostly on another country's land stays out. A built zone
   does not take them on its own: `checks/state_gaps.py <ISO3>` lists geoBoundaries units no row names and the zones
-  did not leave dead, with their people outside every pack. Run it on the dry plan and again after the join. Any found
+  did not leave dead, with their people outside every pack. Run it on the dry plan and again after the solve. Any found
   with 10,000+ go to the row holding their longest border within their first-level unit, under the plan lock, as
   notes/T-2702.md did; smaller ones join a row rebuilt anyway.
 
@@ -132,7 +132,7 @@ district (1 km pixels of 20,000-48,000 in villages; Colombia's Tiquisio 192,229 
 with a task, the rest of the country built. GHSL can be as wrong the other way (Muslim Mindanao, 0.1-0.55x the
 census): a row under about a third of its census is held too, the rest shipped low with a task. Compare by zone where
 the census has small areas (the Philippines' barangays, T-1738 13), else by province. Hold them on the live plan before
-the run: a row held after its gate is still registered, the join solves it with its group, and the market step then
+the run: a row held after its gate is still registered, its group still includes it, and the market step then
 fails on it (Indonesia's yai). Where the wrong units share a zone with right ones, holding the row holds those too: give
 the country census totals instead (section 1.3), which the plan zones on as well. A census
 with a permanent (de jure) and an existing (de facto) column takes the existing one: Azerbaijan's permanent column
@@ -189,8 +189,8 @@ packs in grey); exit 1 when anything is flagged. Open the picture, fix every FLA
    (`pipeline/borders.json`); a dense crossing (Singapore and Johor Bahru) needs a pair factor, a border closed to
    crossings (Ukraine with Russia and Belarus) a pair factor of 0.
 6. **Machine**: smoke 20 of 20 on your own Vite (`checks/smoke.mjs`; a FAIL here is a stale WASM or
-   another agent's edit, and every browser check would park); your Vite's and the run's ports free; disk
-   free at least 15 GB plus twice the biggest extract; nobody else's run or join writing
+   another agent's edit, and every browser check would park); your Vite's port free; disk
+   free at least 15 GB plus twice the biggest extract; nobody else's run or solve writing
    `data/packs`; cores claimed (`cores.py claim`).
 7. **Sim copy**: `<tc>\setup_sim.py <kit>` (HEAD's sim/ in `<kit>\simroot\sim`, with `data` and `app`
    junctions); `setup_sim.py <kit> check` OK. It prints `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR`: both go in
@@ -216,11 +216,11 @@ Done when: all ten ticked.
 The live rows must match the dry run's (ids may differ if another country took some). Several countries go in one call
 (`--countries MA,DZ,TN,EG`): dry runs made one country at a time each pick the same free ids (T-2897), so patches and
 names drafted on them are keyed by unit or name, not id. Apply item 1-4
-patches if they were made on the dry plan. `world_run.py plan --countries XX --limit 300` lists the
+patches if they were made on the dry plan. `world_run.py build T-### XX --dry` lists the
 runner's regions and extracts. A row given a whole continent (`europe`) lies a little outside its country's extract
 (Georgia's covered 99.1-99.4% of two rows, border slivers): set its extracts to the country's by hand under the plan
 lock (T-3764). Then `<tc>\backup.py T### pre XX,<neighbours>` (`--dry` counts first; it refuses a country with no packs, so with no
-built neighbour either there is nothing to back up before the join).
+built neighbour either there is nothing to back up before the solve).
 
 Done when: the plan holds the rows and the backup exists.
 
@@ -234,7 +234,7 @@ Write `<kit>\run.cmd`:
     set TW_SIM_DIR=<kit>\simroot\sim
     set TW_CARGO_TARGET_DIR=<kit>\simroot\sim\target
     set PATH=%USERPROFILE%\.cargo\bin;%PATH%
-    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --countries XX --limit 300 --jobs N --port 63xx --no-join > artifacts\trainworld\t###-run.log 2>&1
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py build T-### XX --jobs N > artifacts\trainworld\t###-run.log 2>&1
 
 with N the cores granted. Regions over 100 rows: `set TW_QUIET_S=3600` in the .cmd. One run takes the whole
 country, a metro over 20M included: the gate checks such a zone in a browser session of its own, and stops a
@@ -244,8 +244,8 @@ later, its children (the cmd's own python.exe child is venv's launcher, alive as
 ... --pid` and the wait take that one).
 
 **Before waiting**, write in the notes: batch id (the log's first lines), log path, cmd and python PIDs,
-liveness (`Get-Process -Id <pid>`, `world_run.py status`), restart (the same command: built rows are taken
-up, not rebuilt; a `--countries` run takes planned and built rows only, so after parks restart with `--rows`), stop
+liveness (`Get-Process -Id <pid>`, `world_run.py status`), restart (repeat the same command to reuse built
+and gated rows, or name individual ids for a smaller retry), stop
 (`world_run.py stop <batch>`). Run `setup_sim.py <kit> check` before every start: the kit's junctions once vanished
 minutes after a start, and every build then failed compiling the sim (T-3764).
 
@@ -254,12 +254,11 @@ minutes after a start, and every build then failed compiling the sim (T-3764).
 draft). Never poll: no reading the log, no `status`, no foreground sleeps while it runs. Each wake reloads
 your whole context.
 
-Several countries at once: one run each with `--no-join`, its own port and log; one join for all.
+For several countries, use one `build` and log per country, then one `solve` for all.
 
-The gate's browser check serves a copy of app/ frozen at each gate chunk's start (T-2298, after a mid-gate WASM
-rebuild parked 72 of Russia's rows), so app/ and WASM landings need no hold; writes to data/packs
-do, from the first register or retire to the join's end (world-run.md's rules). While
-another run or join holds the packs, `--build-only` builds the rows without registering them; a later run gates them.
+The browser check serves one frozen copy of app/ per batch (T-2298), so app/ and WASM landings
+need no hold. Coordinate writes to data/packs from the first register or retire through the solve
+as described in [world-run.md](world-run.md).
 
 ## 6. Parks: one relax run
 
@@ -284,24 +283,24 @@ Read the batch report and `world_run.py status`. For each parked row:
 | anything else | leave parked, file a task with the reason |
 
 Relax with `<tc>\setbuilt.py <ids> <check> "<reason>"` (`--dry` first shows
-what it would change; parked rows keep their pack and re-gate without rebuilding, T-5931), all at once, then one rerun (`run --rows <ids> --no-join`, detached, one wait as in
+what it would change; parked rows keep their pack and re-gate without rebuilding, T-5931), all at once, then one rerun (`build T-### <ids>`, detached, one wait as in
 5). A row that parks again stays parked with a task.
 
 Done when: every row is gated, dead space, or parked with a filed task.
 
-## 7. Join (once)
+## 7. Solve (once)
 
-Only while no other run or join writes `data/packs`. Claim at least 6
-cores (a join on 2 timed out). A country whose built packs sum over 400,000 gravity zones (each pack's `zones` in
-`data/packs/<id>.json`; Brazil's 177 rows held 934,191) is refused by the solve and every row parks: before the join,
+Only while no other run or solve writes `data/packs`. Claim at least 6
+cores (a solve on 2 timed out). A country whose built packs sum over 400,000 gravity zones (each pack's `zones` in
+`data/packs/<id>.json`; Brazil's 177 rows held 934,191) is refused by the solve and every row parks: before the solve,
 give it `country_rules.SOLVE_REGIONS` (first-level units to regions of at most about 300,000, twin cities inside one),
-a hand-built pack its entry in `intercity.SOLVE_REGION_PACKS`, and each row its `solve_region` under the plan lock. `<tc>\backup.py T### prejoin XX,<neighbours>`, then a `join.cmd` as the
+a hand-built pack its entry in `intercity.SOLVE_REGION_PACKS`, and each row its `solve_region` under the plan lock. `<tc>\backup.py T### prejoin XX,<neighbours>`, then a `solve.cmd` as the
 .cmd in 5:
 
-    <tw>\pipeline\world_run.py join --countries XX[,YY] --jobs N > artifacts\trainworld\t###-join.log 2>&1
+    <tw>\pipeline\world_run.py solve T-### XX[,YY] --jobs N > artifacts\trainworld\t###-join.log 2>&1
 
-Liveness, restart (the same command) and the wait as in 5. The join writes outlines, realms, aliases and a
-freeze itself. A unit that fails restores itself; `<tc>\restore.py T### prejoin --go` undoes the whole join.
+Liveness, restart (the same command) and the wait as in 5. The solve writes outlines, realms, aliases and a
+freeze itself. A unit that fails restores itself; `<tc>\restore.py T### prejoin --go` undoes the whole solve.
 
 Done when: `world_run.py status` shows the country's gated rows shipped.
 
@@ -316,10 +315,10 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
   (rows from `world_run/<batch>/gate/<id>.row.json`) on your Vite: PASS, and the `-line.png` opened: the
   line runs through the town.
 - `<tw>\checks\build_inputs.py`: no FLAG (the files a production build copies, and a routed-drive place for every
-  zone). The join routes the new zones' drives itself (`join.drives.log`); terrain needs no step (the world's blocks,
-  T-2901). After a "routed drives not rebuilt" problem in the join's report: `<tw>\pipeline\world_run.py step
+  zone). The solve routes the new zones' drives itself (`join.drives.log`); terrain needs no step (the world's blocks,
+  T-2901). After a "routed drives not rebuilt" problem in the solve's report: `<tw>\pipeline\world_run.py step
   market_drives build --jobs N`.
-- Start tiers: a start missing from `app/src/game/start-difficulty.json` shows as hard, so after the join run
+- Start tiers: a start missing from `app/src/game/start-difficulty.json` shows as hard, so after the solve run
   `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N` (claim N cores; about 20 minutes)
   and check the country's big cities are not all hard (docs/zones.md "Start tiers").
 - Smoke 22 of 22 on your Vite; the real save's rail trips within 0.1% of the figure in your brief, or the
@@ -344,7 +343,7 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
   (batch, PIDs, log, restart, next step) and hand back; a fresh agent takes the next stage.
 - A fault in shared pipeline code needing more than a small fix, or a third of the rows parked on one
   reason: stop the run with `world_run.py stop <batch>`, file the task, hand back.
-- A join unit's solve passing two hours, or a choice reaching past this country (a new kind of data, a rule other
+- A solve unit's solve passing two hours, or a choice reaching past this country (a new kind of data, a rule other
   countries would follow): hand back with the question. Rail facts, zone shapes and names are yours to decide.
 
 ## Notes template

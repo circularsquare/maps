@@ -56,7 +56,10 @@ class RunNoPark(unittest.TestCase):
                 cities.append({"id": cid})
         self.plan.write_text(json.dumps({"metros": rows}), encoding="utf-8")
         self.reg.write_text(json.dumps({"cities": cities}), encoding="utf-8")
-        return world_run.Run({"jobs": 1, "root": str(self.root)})
+        run = world_run.Run(dict(kind="rebuild", task="T-1", jobs=1, root=self.root))
+        run.job = "test"
+        run.places = {r["id"]: r for r in rows}
+        return run
 
     def statuses(self):
         return {r["id"]: r["status"] for r in json.loads(self.plan.read_text(encoding="utf-8"))["metros"]}
@@ -98,12 +101,11 @@ class RunNoPark(unittest.TestCase):
                         }), encoding="utf-8")
                 return True, 0, "ok"
             return fake_step
-
-        # Only b fails its own re-gate check -> only b parks, a and c returned as retry
+        # Only b fails its own re-gate check -> only b parks, a and c stay gated
         with mock.patch.object(r, "step", side_effect=regate_step({"b"})), \
                 mock.patch.object(r, "unregister") as unreg, contextlib.redirect_stdout(io.StringIO()):
-            parked, retry, held = r.solve({"name": "u1", "members": ["a", "b", "c"], "fixed": []}, ["a", "b", "c"], self.root / "L")
-        self.assertEqual((parked, retry, held), (["b"], ["a", "c"], []))
+            passed = r.solve({"name": "u1", "members": ["a", "b", "c"], "fixed": []}, ["a", "b", "c"], self.root / "L")
+        self.assertFalse(passed)
         unreg.assert_called_once_with(["b"])
         self.assertEqual(self.statuses()["b"], "parked")
         self.assertEqual((self.statuses()["a"], self.statuses()["c"]), ("gated", "gated"))
@@ -111,28 +113,19 @@ class RunNoPark(unittest.TestCase):
         # Older member fails -> held (not RunFault, not parked), problem recorded
         with mock.patch.object(r, "step", side_effect=regate_step({"old"})), \
                 mock.patch.object(r, "unregister") as unreg, contextlib.redirect_stdout(io.StringIO()):
-            parked, retry, held = r.solve({"name": "u1", "members": ["a", "c", "old"], "fixed": []}, ["a", "c"], self.root / "L")
-        self.assertEqual((parked, retry, held), ([], [], ["a", "c"]))
+            passed = r.solve({"name": "u1", "members": ["a", "c", "old"], "fixed": []}, ["a", "c"], self.root / "L")
+        self.assertFalse(passed)
         unreg.assert_not_called()
         self.assertEqual((self.statuses()["a"], self.statuses()["c"]), ("gated", "gated"))
         self.assertEqual(len(r.report.get("problems", [])), 1)
 
-        # Second solve fails on a -> only a parks, c held (not RunFault, not parked)
-        with mock.patch.object(r, "step", side_effect=regate_step({"a"})), \
-                mock.patch.object(r, "unregister") as unreg, contextlib.redirect_stdout(io.StringIO()):
-            parked, retry, held = r.solve({"name": "u1", "members": ["a", "c"], "fixed": []}, ["a", "c"], self.root / "L", again=True)
-        self.assertEqual((parked, retry, held), (["a"], [], ["c"]))
-        unreg.assert_called_once_with(["a"])
-        self.assertEqual((self.statuses()["a"], self.statuses()["c"]), ("parked", "gated"))
-        self.assertEqual(len(r.report.get("problems", [])), 2)
-
-    def test_f1_missing_vite_file_at_join_unregisters_and_reverts_to_built(self):
+    def test_f1_missing_vite_file_at_publish_unregisters_and_reverts_to_built(self):
         r = self.setup_rows([("t9a", "gated")])
         (self.packs / "t9a.market.json").unlink()
         with mock.patch.object(r, "step", return_value=(True, 0, [])), \
                 mock.patch.object(r, "market_step"), \
                 mock.patch.object(r, "unregister") as unreg, contextlib.redirect_stdout(io.StringIO()):
-            r.join(["t9a"], self.root / "L")
+            r.solve_places(["t9a"], self.root / "L")
         unreg.assert_called_once_with(["t9a"])
         self.assertEqual(self.statuses()["t9a"], "built")
         self.assertEqual(self.row_of("t9a")["run"]["failed"]["stage"], "join")
@@ -158,7 +151,8 @@ class RunNoPark(unittest.TestCase):
         with mock.patch.object(r, "step", return_value=(False, 1, "boom")), \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(world_run.RunFault):
-                r.join(["a"], self.root / "L")
+                r.places = {"a": r.places["a"]}
+                r.solve_places(["a"], self.root / "L")
         self.assertEqual(self.statuses()["a"], "gated")
 
         # A5 snapshot fail
@@ -188,7 +182,6 @@ class RunNoPark(unittest.TestCase):
 
     def test_a7_build_failure_records_run_failed_keeps_status_and_triggers_streak_and_skip_unchanged(self):
         r = self.setup_rows([("t9a", "planned"), ("t9b", "planned"), ("t9c", "planned")])
-        r.o["rows"] = "t9a,t9b,t9c"
         with mock.patch.object(r, "step", return_value=(False, 1, "KeyError: 42")), \
                 mock.patch.object(world_run.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
             for row in r.rows():
@@ -197,14 +190,7 @@ class RunNoPark(unittest.TestCase):
         self.assertEqual(self.row_of("t9a")["run"]["failed"]["stage"], "build:build")
         self.assertIn("ran_on", self.row_of("t9a")["run"]["failed"])
         self.assertTrue(r.stopping)  # T-775 three in a row still stops
-        # T-5719: unchanged failed rows are skipped in --rows, --countries and --limit until --retry-unchanged
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(r.select(), [])
-            r.o.pop("rows")
-            r.o["countries"] = "ZZ"
-            self.assertEqual(r.select(), [])
-            r.o.pop("countries")
-            r.o["limit"] = 10
             self.assertEqual(r.select(), [])
 
     def test_merge_cells_run_many_keeps_going_and_names_all_failed(self):

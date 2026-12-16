@@ -1,4 +1,4 @@
-"""world_run.py's text for people: a batch's report.txt (text), `world_run.py status` (status), dry-run plan/preview,
+"""world_run.py's text for people: a batch's report.txt (text), `world_run.py status` (status), dry-run selection,
 step help, and orchestrator inbox message bodies."""
 import argparse
 import ast
@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 import shared_lock
-from rebuild import build_rows
+from rebuild import KINDS, build_rows
 
 MSG_REASON_MAX = 300
 STOPPED = 4
@@ -48,7 +48,7 @@ def kill_tree(pid, since, job=None):
         args.pop(0)
     script = Path(args[0]).name.lower() if args else ""
     matches = (script == "rebuildq.py" and args[1:3] == ["exec", job] if job else
-               script == "world_run.py" and args[1:2] in (["run"], ["join"]))
+               script == "world_run.py" and len(args) > 1 and args[1] in KINDS)
     if proc.get("Name", "").lower() != "python.exe" or not proc.get("started") or proc["started"] > since or not matches:
         raise SystemExit(f"refused --now: pid {pid} does not match the recorded run")
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], creationflags=subprocess.CREATE_NO_WINDOW, check=True)
@@ -99,7 +99,7 @@ def results(lines):
             try:
                 yield json.loads(line[7:])
             except ValueError:
-                pass  # steps sharing preview.log can interleave a line
+                pass
 
 
 def step_result(text):
@@ -111,7 +111,6 @@ def fit_line(countries):
 
 
 def fit_countries(log):
-    # A chain forwards one result per held join in the same job log.
     with log.open(encoding="utf-8", errors="replace") as lines:
         return {cc for result in results(lines) if isinstance(result, dict)
                 for cc in result.get("fit_held_job", [])}
@@ -122,7 +121,7 @@ def fit_message(countries):
 
 
 def end_body(report, logs, code=0, err=None):
-    """One-line summary for a run's or join's end message (done, not done, refused, run fault, or crash)."""
+    """One-line summary for a batch's end message (done, not done, refused, run fault, or crash)."""
     if isinstance(code, BaseException):
         err, code = code, None
     rows = report.get("rows") or {}
@@ -156,7 +155,7 @@ def step_help(name, here, real):
     or running it. Whatever flags the step parses itself, it never gets to see the help flag."""
     print(f"world_run.py step {name} [args...]")
     if name.startswith("@"):
-        print("a runner piece (@read_extract, @groups, @preview, @corridors); see its function in world_run.py")
+        print("a runner piece (@read_extract, @groups, @corridors); see its function in world_run.py")
         return
     path = next((p for d in (here, real / "checks") for p in [d / (name + ".py")] if p.exists()), None)
     if path is None:
@@ -166,42 +165,12 @@ def step_help(name, here, real):
     print("\nThe step was not run. Its own flags are in its source; --help is never passed on.")
 
 
-def preview(ids):
-    """For a dry run: each id's planned extent against the registered packs and the other ids,
-    within GAP_KM (the groups it would join)."""
-    import intercity
-    import osm_units
-    root = intercity.ROOT
-    reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
-    doc = json.loads((root / "pipeline/world_plan.json").read_text(encoding="utf-8"))
-    want = set(ids)
-    rows = [r for r in doc["metros"] if r["id"] in want and r.get("units")]
-    plan = osm_units.row_extents(rows, doc["unit_sources"])
-    packs = {c["id"]: intercity.outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]
-             if (root / f"data/packs/{c['id']}.boundary.geojson").exists()}
-    out = {}
-    for i in ids:
-        g = plan.get(i)
-        if g is None:
-            out[i] = {"error": "no units in pipeline/world_plan.json"}
-            continue
-        near = {}
-        for j, s in [(k, v) for k, v in packs.items() if k != i] + [(k, plan[k]) for k in ids if k != i and k in plan]:
-            gb, sb = g.bounds, s.bounds
-            if sb[0] - 2 < gb[2] and gb[0] - 2 < sb[2] and sb[1] - 2 < gb[3] and gb[1] - 2 < sb[3]:
-                d = intercity.gap_km(g, s)
-                if d <= intercity.GROUP_GAP_KM:
-                    near[j] = round(d, 1)
-        out[i] = {"near": near}
-    return out
-
-
 def row_size(r):
     return f"{r.get('iso2')}, {r['people'] / 1e6:.2f}M" if "people" in r else f"{r.get('iso2')}, hand-built"
 
 
-def dry_plan(regs, prev, osm, caches):
-    """Print each region's extracts/cache state and rows for `world_run.py plan`."""
+def dry_plan(regs, osm, caches):
+    """Print each region's extracts/cache state and rows for `--dry`."""
     for k, reg in enumerate(regs, 1):
         exs = sorted({e for r in reg for e in r["extracts"]})
         print(f"region {k}: {', '.join(exs)}")
@@ -212,11 +181,9 @@ def dry_plan(regs, prev, osm, caches):
             print(f"  {e}: {'cached' if len(have) == len(caches) else ('pbf on disk' if pbf else 'to download')}"
                   f"{'; caches ' + ' '.join(have) if have and len(have) < len(caches) else ''}")
         for r in reg:
-            p = prev.get(r["id"], {})
-            near = ", ".join(f"{j} {d:g} km" for j, d in sorted(p.get("near", {}).items(), key=lambda x: x[1]))
             detail = f", {sum(len(v) for v in r['units'].values())} units, {r['archetype']}" if r.get("units") else ""
             print(f"  {r['order']:>4} {r['id']} {r['name']} ({row_size(r)}{detail}{', ' + r['module'] if r.get('module') else ''})"
-                  f" status {r['status']}{'; joins ' + near if near else ''}")
+                  f" status {r['status']}")
 
 
 def text(report, rows, jobs):
@@ -243,7 +210,7 @@ def text(report, rows, jobs):
         lines.append(f"region {rr['n']} ({', '.join(rr['extracts'])}): " + ", ".join(f"{k} {v / 60:.1f} min" for k, v in rr["seconds"].items()))
     if "join_seconds" in report:
         lines.append(f"joint solve and market, once for the batch: {report['join_seconds'] / 60:.1f} min")
-    lines += [f"skipped, unchanged since failure (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
+    lines += [f"skipped, unchanged since failure (--why \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
     if report.get("fit_held"):
         lines.append(fit_message(report["fit_held"]))
     lines += ["note: " + p for p in report.get("notes", [])]

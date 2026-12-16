@@ -1,9 +1,11 @@
 """An extract's OSM downloads go only when all its rows are shipped and no queued job needs them."""
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import osm_sweep as sw
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import osm_sweep as sw  # noqa: E402
 
 PY = ["{py}", "-I", "trainworld/pipeline/world_run.py"]
 
@@ -36,23 +38,23 @@ class Sweep(unittest.TestCase):
         self.assertIn("a", self.got([dict(id="job", cmd=PY + ["rebuild", "T-1", "r3"])]))
 
     def test_queued_job_names_row_or_country(self):
-        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--rows", "x,r1"]}]), {})
-        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--countries", "GB"]}]), {})
-        self.assertEqual(list(self.got([{"id": "j", "cmd": PY + ["run", "--rows", "zzz"]}])), ["a"])
+        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["build", "T-1", "r2,r1"]}]), {})
+        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["rebuild", "T-1", "GB"]}]), {})
+        self.assertEqual(list(self.got([{"id": "j", "cmd": PY + ["build", "T-1", "r2"]}])), ["a"])
 
     def test_job_that_ended_clean_or_runs_nothing_does_not_hold(self):
-        job = {"id": "j", "cmd": PY + ["run", "--rows", "r1"]}
+        job = {"id": "j", "cmd": PY + ["build", "T-1", "r1"]}
         self.assertEqual(list(self.got([job], {"j": {"status": "done"}})), ["a"])
-        self.assertEqual(list(self.got([{"id": "k", "cmd": PY + ["join"]}])), ["a"])
+        self.assertEqual(list(self.got([{"id": "k", "cmd": ["{py}", "check.py"]}])), ["a"])
 
     def test_folded_job_skipped_and_explicit_rows_kept(self):
-        folded = {"id": "b", "cmd": PY + ["run", "--rows", "r1"], "folded_into": "a"}
+        folded = {"id": "b", "cmd": PY + ["build", "T-1", "r1"], "folded_into": "a"}
         self.assertEqual(list(self.got([folded])), ["a"])
         kit = {"id": "k", "cmd": ["powershell", "-File", "kit.ps1"], "rows": ["r1"]}
         self.assertEqual(self.got([kit]), {})
 
-    def test_run_with_no_rows_named_keeps_everything(self):
-        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--limit", "5"]}]), {})
+    def test_unresolvable_place_keeps_everything(self):
+        self.assertEqual(self.got([{"id": "j", "cmd": PY + ["build", "T-1", "zzz"]}]), {})
 
     def test_held_extract_stays(self):
         self.assertEqual(self.got(held=lambda e: e == "a"), {})

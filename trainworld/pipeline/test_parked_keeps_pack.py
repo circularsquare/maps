@@ -1,5 +1,5 @@
 """T-5931: a parked row keeps its pack, built_sha and built_on; after a relax or gate/code fix it re-gates without
-rebuilding or downloading, and rebuilds only when its pack or build inputs changed (or --rebuild).
+rebuilding or downloading, and rebuilds only when its pack or build inputs changed.
 
     venv\\Scripts\\python.exe -m unittest trainworld/pipeline/test_parked_keeps_pack.py
 """
@@ -51,6 +51,11 @@ class ParkedKeepsPack(unittest.TestCase):
     def write_plan(self, rows):
         self.plan.write_text(json.dumps({"metros": rows}), encoding="utf-8")
 
+    def named(self, names, task):
+        run = world_run.Run(dict(kind="rebuild", task=task, jobs=1, root=self.root))
+        run.places = world_run.places("rebuild", names, self.root)
+        return run
+
     def make_row(self, cid, status="planned", order=1, **extra):
         r = {"id": cid, "name": cid.upper(), "iso2": "ZZ", "status": status, "order": order,
              "units": {"u": [1]}, "origin": [0, 0], "people": 1e5, "archetype": "x",
@@ -98,7 +103,7 @@ class ParkedKeepsPack(unittest.TestCase):
 
     def test_parked_then_relaxed_regates_without_build_or_download(self):
         self.write_plan([self.make_row("a", "planned")])
-        r1 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r1 = self.named("a", "T-1")
         r1.code = "code-v1"
         shipped, calls1, dl1, cleared1 = self._run_region_once(r1, r1.rows(), gate_verdict="park")
         self.assertEqual(shipped, [])
@@ -111,7 +116,7 @@ class ParkedKeepsPack(unittest.TestCase):
         self.assertTrue(r1.built_ok("a"))
 
         # Unchanged parked row is skipped (T-5719)
-        r2 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r2 = self.named("a", "T-1")
         with mock.patch.object(simbin, "code_on", return_value="code-v1"), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(r2.select(), [])
 
@@ -124,7 +129,7 @@ class ParkedKeepsPack(unittest.TestCase):
         self.assertEqual(self.row_of("a")["gate_relax"]["pop_vs_fua"], "whole district")
 
         # Next run selects it, needs no build / disk_cap / country_inputs / download, and re-gates directly
-        r3 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r3 = self.named("a", "T-1")
         with mock.patch.object(simbin, "code_on", return_value="code-v1"), contextlib.redirect_stdout(io.StringIO()):
             picked = r3.select()
         self.assertEqual([r["id"] for r in picked], ["a"])
@@ -153,12 +158,12 @@ class ParkedKeepsPack(unittest.TestCase):
         make_pack(self.packs, "a")
         row = self.make_row("a", "built")
         self.write_plan([row])
-        r1 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r1 = self.named("a", "T-1")
         r1.code = "code-v1"
         with contextlib.redirect_stdout(io.StringIO()):
             r1.park("a", "gate: pop_vs_fua 2.0", streak=False)
 
-        r2 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r2 = self.named("a", "T-1")
         with mock.patch.object(simbin, "code_on", return_value="code-v2"), contextlib.redirect_stdout(io.StringIO()):
             picked = r2.select()
         self.assertEqual([r["id"] for r in picked], ["a"])
@@ -168,7 +173,7 @@ class ParkedKeepsPack(unittest.TestCase):
         make_pack(self.packs, "a")
         row = self.make_row("a", "built")
         self.write_plan([row])
-        r1 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r1 = self.named("a", "T-1")
         r1.code = "code-v1"
         with contextlib.redirect_stdout(io.StringIO()):
             r1.park("a", "gate: pop_vs_fua 2.0", streak=False)
@@ -178,7 +183,7 @@ class ParkedKeepsPack(unittest.TestCase):
         doc["metros"][0]["origin"] = [1.5, 2.5]
         self.plan.write_text(json.dumps(doc), encoding="utf-8")
 
-        r2 = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a"})
+        r2 = self.named("a", "T-1")
         with mock.patch.object(simbin, "code_on", return_value="code-v1"), contextlib.redirect_stdout(io.StringIO()):
             picked = r2.select()
         self.assertEqual([r["id"] for r in picked], ["a"])
@@ -205,19 +210,19 @@ class ParkedKeepsPack(unittest.TestCase):
         self.write_plan([row])
 
         # Same task retry: kept parked, not reset, not backed up
-        r = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a", "rebuild": "T-5931"})
+        r = self.named("a", "T-5931")
         with mock.patch.object(r, "registry", return_value={"cities": []}), contextlib.redirect_stdout(io.StringIO()):
             picked = r.rebuild_rows(r.rows(), {})
         self.assertEqual([x["id"] for x in picked], ["a"])
         self.assertTrue(r.rebuilt_already(picked[0]))
         self.assertFalse(r.resets(picked[0]))
 
-        # Different task --rebuild: resets to planned
-        r_new = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a", "rebuild": "T-9999"})
+        # An intact pack survives a change of task.
+        r_new = self.named("a", "T-9999")
         with mock.patch.object(r_new, "registry", return_value={"cities": []}), contextlib.redirect_stdout(io.StringIO()):
             picked2 = r_new.rebuild_rows(r_new.rows(), {})
         self.assertFalse(r_new.rebuilt_already(picked2[0]))
-        self.assertTrue(r_new.resets(picked2[0]))
+        self.assertFalse(r_new.resets(picked2[0]))
 
     def test_mixed_region_only_downloads_and_reads_todo_extracts(self):
         make_pack(self.packs, "b")
@@ -225,7 +230,7 @@ class ParkedKeepsPack(unittest.TestCase):
         rb = self.make_row("b", "parked", order=2, extracts=["e2", "e3"])
         rb["run"] = gate_record.built_record(self.packs, rb)
         self.write_plan([ra, rb])
-        r = world_run.Run({"jobs": 1, "root": str(self.root), "rows": "a,b"})
+        r = self.named("a,b", "T-1")
         shipped, calls, dl, _ = self._run_region_once(r, r.rows(), gate_verdict="ship")
         self.assertEqual(shipped, ["a", "b"])
         self.assertEqual(dl, [["e1", "e2"]])  # e3 (only used by no-build parked row b) never downloaded
@@ -275,7 +280,7 @@ class ParkedKeepsPack(unittest.TestCase):
         with mock.patch.object(osm_sweep, "queue", return_value=([], {})):
             self.assertEqual(osm_sweep.finished(rows, rows, None, packs=self.packs), ["e_intact"])
 
-    def test_setbuilt_bare_stamps_legacy_parked_and_marks_accepts_parked(self):
+    def test_setbuilt_bare_stamps_legacy_parked(self):
         make_pack(self.packs, "a")
         row = self.make_row("a", "parked")
         self.write_plan([row])
@@ -286,17 +291,6 @@ class ParkedKeepsPack(unittest.TestCase):
         self.assertEqual(doc["metros"][0]["status"], "parked")
         self.assertEqual(doc["metros"][0]["run"]["built_sha"], pack_sha(self.packs, "a"))
         self.assertFalse(gate_record.needs_build(doc["metros"][0], self.packs))
-
-        # mark-gated accepts parked rows too
-        gd = self.root / "gate"
-        gd.mkdir()
-        (gd / "a.json").write_text(json.dumps({
-            "city": "a", "verdict": "ship", "gated": "2026-12-09T00:00:00",
-            "pack_sha": pack_sha(self.packs, "a"), "checks": [],
-        }), encoding="utf-8")
-        found, why = gate_record.marks(gd, {"a": doc["metros"][0]}, self.packs, lambda r: None)
-        self.assertIn("a", found)
-        self.assertEqual(why, {})
 
     def test_needs_build_does_not_rehash_pack_and_ignores_order_and_hold_reason(self):
         make_pack(self.packs, "a")

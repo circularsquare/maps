@@ -12,7 +12,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   freeze. Each lands only its own area (`agent-tree.mjs finish`, `tasks.py done`).
 
 ## What you own
-- `pipeline/`, `data/`, the rebuild queue (`tools/rebuildq.py`, `notes/rebuildq.json`), world runs and joins, freezes,
+- `pipeline/`, `data/`, the rebuild queue (`tools/rebuildq.py`, `notes/rebuildq.json`), world runs, freezes,
   `tools/country/`, the world-tooling, world-rebuild, new-countries and borders lines (`tasks.py` WORLD_LINES), and any task
   whose files are all in those places.
 - Game json reaches master only through `run_commit.py sync` (docs/orchestrator/landing.md "Commits"). Neither you nor
@@ -61,9 +61,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 - Test small before hours (her 12-08: "please try to fix things before starting runs that go for hours. test small."):
   a run over about an hour starts only after its riskiest step has passed on the smallest case that shows it (the
   failed rows, one country, one solve), and runs only what the next decision needs.
-- Before a rerun, "Diagnosis before rerun" (docs/orchestrator.md), and `world_run.py plan <flags>` to see what its
-  flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
-- A queue job that ended failed but whose rows shipped some other way (a re-gate, a later join) leaves the queue
+- Before a rerun, follow "Diagnosis before rerun" (docs/orchestrator.md) and preview the same named
+  command with `--dry`. Check the selected places and the task id used for retries.
+- A queue job that ended failed but whose rows shipped some other way (a re-gate, a later solve) leaves the queue
   file (her 12-10): its failed record blocks every job `after` it and keeps its OSM downloads against the cap. A
   follow-up for a row parked in a run is queued without `after` on that run, which ends failed.
 - Look at every run about 5 minutes and 2 hours in (her 12-08: "if you see something weird u should act"; her 12-10:
@@ -97,10 +97,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   12-07, after Spain sat blocked two weeks: a failed run of an ask of hers reaches her); a job she asks for gets an
   `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`).
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
-- **Before a region's run** (her 12-15, after Indonesia's join swept in Mexico and two zones parked mid-group): (1) read
-  each of its queue jobs again (age, row ids still in the plan, no flag
-  its mode ignores: `join --reseam` takes `--ids`, never `--countries`, until T-6681 deletes it; queue new work as `build`, `solve` or `rebuild`); (2) a `--dry` of the run or join,
-  and check its solve units are the region's only; (3) the country's fit-board "before" measured if it isn't on the
+- **Before a region's run** (her 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group): (1) read
+  each queue job again and check its age, task, kind and selected places against the plan or registry.
+  (2) Preview the command with `--dry` and check that every solve unit belongs to the region.
+  (3) Measure the country's fit before starting if it isn't on the
   board (`fit_board.py measure <cc> --label "..."`).
   After: the three fit numbers' change, to her before it ships.
 

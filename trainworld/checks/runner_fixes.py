@@ -9,7 +9,7 @@
    old plain ones still read, hashed alike (T-2554).
 3. heal_market picks a registered pack naming a gone place over 400 km away (a copy of the
    registry, the market step recorded, not run; the live market packs only read).
-4. A run stops at its start when its gate port is taken (a dummy server), before anything runs.
+4. A gate rejects a port another server took before Vite could bind it.
 5. T-2040: pack_gate.browser_run with a stand-in for city-browser.mjs: a zone over 20M people gets
    a session of its own; a session that stops printing is stopped, its stuck zone tried once alone
    (and failed when it hangs alone too), the zones after it checked in a fresh session.
@@ -164,19 +164,16 @@ def port_check():
     s.bind(("127.0.0.1", 0))
     s.listen()
     port = s.getsockname()[1]
-    run = world_run.Run({"jobs": 1, "port": port})
-    ran = []
-    run.select = lambda: [{"id": "zzq"}]
-    run.check_sim = lambda: ran.append("check_sim")
-    run.start = lambda: ran.append("start")
+    run = world_run.Run({"jobs": 1})
+    run.gate_port = lambda: port
     try:
-        run.go()
-        msg = "go() went on"
-    except SystemExit as x:
+        run.check_port()
+        msg = "busy port accepted"
+    except world_run.RunFault as x:
         msg = str(x)
     finally:
         s.close()
-    report("a run refuses a busy port at its start", "already taken" in msg and not ran, f"{msg[:80]}; ran {ran}")
+    report("a gate refuses a busy port", "already taken" in msg, msg[:80])
 
 
 FAKE_BROWSER = r"""
@@ -298,7 +295,7 @@ def pipeline_check():
 
     def make(regions, fault_region=None):
         with tempfile.TemporaryDirectory() as d:
-            run = world_run.Run({"jobs": 4, "root": d, "no_join": True})
+            run = world_run.Run({"jobs": 4, "root": d, "kind": "build", "task": "T-1"})
             rows, order = [], 0
             for k, n in enumerate(regions, 1):
                 for j in range(n):

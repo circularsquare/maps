@@ -1,5 +1,4 @@
-"""--rebuild takes a row a failed run left built and builds it afresh; a gated or claimed row stays refused (T-5711:
-Spain's retry refused on "mad: built; bar: built").
+"""Place selection, reuse of intact packs and safe retries for named jobs.
 
     venv/Scripts/python.exe -m unittest trainworld/pipeline/test_rebuild_rows.py
 """
@@ -70,7 +69,7 @@ class NamedRuns(unittest.TestCase):
             run.solve(dict(name="b", members=["b"], fixed=["a"]), [], "L")
         unit = dict(name="a", members=["a"])
         with mock.patch.object(world_run.solve_stage, "done", return_value=True) as done:
-            self.assertEqual(run.solve(unit, [], "L"), ([], [], []))
+            self.assertTrue(run.solve(unit, [], "L"))
             done.assert_called_once_with(run.root, dict(unit, job="job"))
 
     def test_stage_belongs_to_one_job_until_done(self):
@@ -108,7 +107,7 @@ class NamedRuns(unittest.TestCase):
                 mock.patch.object(run, "go"), mock.patch.object(run, "rows", return_value=[]), \
                 mock.patch.object(run, "registry", return_value=reg), \
                 mock.patch.object(run, "groups", return_value=[dict(name="a", members=["a"], fixed=["b"])]), \
-                mock.patch.object(run, "solve", return_value=([], [], [])) as solve, \
+                mock.patch.object(run, "solve", return_value=True) as solve, \
                 mock.patch.object(run, "publish") as publish:
             run.named()
             run.solve_places([], "L")
@@ -136,31 +135,32 @@ class RebuildRows(unittest.TestCase):
         (root / "pipeline").mkdir()
         self.rows = [row("mad", "built", 1), row("bar", "parked", 2), row("vlc", "shipped", 3), row("sev", "gated", 4)]
         (root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": self.rows}), encoding="utf-8")
-        self.run = world_run.Run({"jobs": 1, "root": str(root), "rebuild": "T-5711"})
+        self.run = world_run.Run(dict(kind="rebuild", task="T-5711", jobs=1, root=root))
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(self.run, "registry", return_value={"cities": [{"id": "vlc"}]}).start()
 
     def take(self, ids, busy=None):
-        self.run.o["rows"] = ids
+        self.run.places = dict.fromkeys(ids.split(","))
         return self.run.rebuild_rows(self.run.rows(), busy or {})
 
-    def test_built_rows_are_taken_and_set_planned_at_the_claim(self):
+    def test_built_rows_are_kept_when_other_rows_need_fresh_builds(self):
         rows = self.take("mad,bar,vlc")
         self.assertEqual([r["id"] for r in rows], ["mad", "bar", "vlc"])
         kept = self.run.claim(rows)
-        self.assertEqual([r["status"] for r in kept], ["planned"] * 3)  # build_row clears their caches
+        self.assertEqual([r["status"] for r in kept], ["built", "planned", "planned"])
         plan = {r["id"]: r for r in self.run.rows()}
-        self.assertEqual({i: (plan[i]["status"], plan[i]["run"]["rebuilt_from"]) for i in ("mad", "bar", "vlc")},
-                         {"mad": ("planned", "built"), "bar": ("planned", "parked"), "vlc": ("planned", "shipped")})
+        self.assertNotIn("rebuilt_from", plan["mad"]["run"])
+        self.assertEqual({i: plan[i]["run"]["rebuilt_from"] for i in ("bar", "vlc")},
+                         {"bar": "parked", "vlc": "shipped"})
 
-    def test_gated_and_claimed_rows_are_still_refused(self):
+    def test_claimed_row_refused_and_gated_row_kept(self):
         with self.assertRaises(SystemExit) as e:
             self.take("mad,sev", busy={"mad": "20261207-1"})
         self.assertIn("mad: claimed by live run 20261207-1", str(e.exception))
-        self.assertIn("sev: gated (join it first)", str(e.exception))
+        self.assertEqual([r["id"] for r in self.take("sev")], ["sev"])
 
     def test_a_retry_keeps_rows_already_rebuilt_for_the_task(self):
-        """T-5889: the 12-08 retry of --rebuild T-5657 set 174 rows planned again, 5 h of builds."""
+        """T-5889: the 12-08 retry of rebuild T-5657 set 174 rows planned again, 5 h of builds."""
         with self.run.held("plan", "test"):
             doc = self.run.plan_doc()
             for r in doc["metros"]:
@@ -204,11 +204,12 @@ class GatedRows(unittest.TestCase):
         for r in rows:
             r["run"] = {"gate_sha": world_run.pack_sha(root / "data/packs", r["id"])}
         (root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": rows}), encoding="utf-8")
-        self.root, self.run = root, world_run.Run({"jobs": 1, "root": str(root), "rows": "a,b"})
+        self.root, self.run = root, world_run.Run(dict(kind="solve", jobs=1, root=root))
+        self.run.places = dict.fromkeys(("a", "b"))
 
     def test_only_a_changed_pack_goes_back_to_built_and_out_of_the_registry(self):
         (self.root / "data/packs/b.bin").write_bytes(b"y")
-        self.assertEqual([r["id"] for r in self.run.select()], ["a", "b"])  # --rows takes gated rows to the join
+        self.assertEqual([r["id"] for r in self.run.select()], ["a", "b"])
         gone = []
         with mock.patch.object(self.run, "unregister", side_effect=gone.extend):
             self.assertEqual(self.run.regate_changed(["a", "b"]), ["b"])
@@ -260,7 +261,9 @@ class UnchangedParks(unittest.TestCase):
         (root / "pipeline").mkdir()
         (root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": [row("mpn", "built", 1), row("ang", "built", 2)]}),
                                                            encoding="utf-8")
-        self.run = world_run.Run({"jobs": 1, "root": str(root), "rows": "mpn,ang"})
+        self.run = world_run.Run(dict(kind="build", task="T-1", jobs=1, root=root))
+        self.run.places = dict.fromkeys(("mpn", "ang"))
+        self.run.registry = lambda: {"cities": []}
         self.run.park("mpn", "routes failed: IndexError", streak=False)
 
     def picked(self, **o):
