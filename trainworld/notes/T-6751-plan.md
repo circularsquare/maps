@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-16 15:08 (orchestrator, to t6751):** Review (Neon): artifacts/trainworld/gemini/t6751-review.md, VERDICT: land, no findings to fix. Run the plan's remaining done checks (the network and diagram checks it names), the gates, and report. Leave perf_bench to the bench builder I start after your report.
 
+**Call made mid-build, 12-16 15:09 (orchestrator, answering t6751's question 1):** From the orchestrator: Use TAG=t6751. The check already writes artifacts/trainworld/t2405/hidden-t6751.json when TAG is set, so the shared hidden.json stays untouched and no local edit is needed. Name that file in your report. Question: "The named t2405-diagram-hidden.mjs nyc check writes artifacts/trainworld/t2405/hidden.json, which exists through a shared junction and is read-only under worker rules. Should I use an explicit TAG=t6751 for a separate report there, run the exact command as authorized, or point the output at scratch in a temporary local edit? I prefer scratch to keep the shared artifact untouched."
+
