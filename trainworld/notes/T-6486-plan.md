@@ -1,5 +1,7 @@
 # T-6486 plan: picked platforms survive closing or opening a loop
 
+**Call made mid-build, 12-16 10:10 (orchestrator, to t6486):** Your test's setup is yours to fix (a setup change, not an expectation): the double_ring line doesn't pass B between A and C, so the 'add passed stops' step has nothing to add. Lay the line so it really runs through B without stopping (route it through B's platform track, the way a player draws past a station), assert as setup that B is reported passed, then run the three edits. If it still doesn't reproduce on master in 2 tries, stop and report the shape you need. Once it fails on master at the platform-loss assertion, apply the planned fix, then the full Rust suite and check, and report.
+
 Written 12-16 against master f347bc603. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or
 `docs/`. Read from code; nothing here was run. Survey row 2 of notes/picks-as-hints-2026-12-14.md.
 
