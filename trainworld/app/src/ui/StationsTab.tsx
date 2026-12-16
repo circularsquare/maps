@@ -1,5 +1,6 @@
 // The Stations tab: station ridership setting and the list of stations and complexes.
 
+import { memo } from "preact/compat";
 import { signal, untracked } from "@preact/signals";
 import { demandView } from "../game/demand";
 import { stationUse, useFigure } from "../game/stationUse";
@@ -12,7 +13,7 @@ import { complexTitle, leadOf } from "../game/complexLead";
 import type { EditOp } from "../workers/protocol";
 import { edit, stationsById } from "../game/world";
 import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode } from "../game/ui";
-import { listWorld, scopedLists } from "../game/listScope";
+import { listStats, listWorld, scopedLists } from "../game/listScope";
 import { accountVersion } from "../game/boarding";
 import { stationsToday, today, todayLoaded, useToday } from "../game/today";
 import { Chip, Icon, SortHead } from "./widgets";
@@ -47,8 +48,7 @@ function stationRiders(ids: string[], mode: StationUseMode): number | null {
 function stationRidersTip(n: number, mode: StationUseMode): string {
   return t("stationsTab.ridersTip", { mode, count: count(n), when: shownDayPhrase.value });
 }
-function StationToday({ ids }: { ids: string[] }) {
-  const mode = display.value.stationUse, n = stationRiders(ids, mode);
+function StationToday({ n, mode }: { n: number | null; mode: StationUseMode }) {
   return <span class="val w-num" data-tip={n !== null ? stationRidersTip(n, mode) : undefined}>{n !== null ? count(n) : ""}</span>;
 }
 
@@ -211,7 +211,54 @@ const apart = signal(false);
 /** T-4411: collapse each top-level line group's lines at a station into the group's one bullet */
 const collapseGroups = signal(false);
 
+interface StationProps {
+  r: StationRow;
+  cls: string;
+  near: boolean;
+  renaming: boolean;
+  setRenamingStation: (id: string | null) => void;
+  down: { current: (e: PointerEvent, id: string) => void };
+  dragged: { current: boolean };
+  mode: StationUseMode;
+  n: number | null;
+  bullets: StationBullet[];
+}
+
+const sameItems = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const StationItem = memo(function StationItem({ r, cls, near, renaming, setRenamingStation, down, dragged, mode, n, bullets }: StationProps) {
+  if (import.meta.env.DEV) listStats.stationRows++;
+  return (
+    <li class={cls} data-drop={r.members[0]} onPointerDown={(e) => down.current(e, r.members[0])}
+      onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: r.lead.id }; }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
+      {renaming ? (
+        <input class="name-edit grow" value={r.name} aria-label={t("stationsTab.stationName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
+          onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
+          onBlur={(e) => { const n = e.currentTarget.value.trim(); setRenamingStation(null); if (n && n !== r.name) void edit(rowName(r, n)); }}
+          onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenamingStation(null); }} />
+      ) : (
+        // T-2786: a triple click renames (a double click snaps the camera)
+        <span class={"grow" + (r.built ? "" : " muted")}><span onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); setRenamingStation(r.lead.id); } }}>{r.name}</span></span>
+      )}
+      <Chips bullets={bullets} name={r.name} />
+      {r.built ? <StationToday n={n} mode={mode} /> : <span class="val w-num">{t("stationsTab.plan")}</span>}
+      {near && <Near m={r.dist} />}
+    </li>
+  );
+}, (a, b) => {
+  const x = a.r, y = b.r;
+  return a.cls === b.cls && a.near === b.near && a.renaming === b.renaming && a.mode === b.mode && a.n === b.n &&
+    x.lead === y.lead && x.name === y.name && x.apart === y.apart && x.built === y.built && x.dist === y.dist &&
+    sameItems(x.members, y.members) && sameItems(x.lines, y.lines) &&
+    a.bullets.length === b.bullets.length && a.bullets.every((p, i) => {
+      const q = b.bullets[i];
+      return p.kind === "line" ? q.kind === "line" && p.line === q.line :
+        q.kind === "group" && p.g === q.g && sameItems(p.here, q.here) && sameItems(p.ls, q.ls);
+    });
+});
+
 export function StationsTab() {
+  if (import.meta.env.DEV) listStats.stations++;
+  const down = useRef<(e: PointerEvent, id: string) => void>(pointerDown);
   useToday(); // T-293
   const [limit, setLimit] = useState(ROWS_FIRST);
   const [renamingStation, setRenamingStation] = useState<string | null>(null);
@@ -227,7 +274,8 @@ export function StationsTab() {
   const hand = handOrder.value.stations;
   const key = hand.length ? null : stationSort.value.key, dir = stationSort.value.dir;
   const d = display.value;
-  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "station" && sel?.kind === "station" && sel.station === id);
+  const near = key === "near";
+  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "station" && sel?.kind === "station" && sel.station === id, near);
   // re-sorted each game hour (the past 24 hours), or as the split for the map's mode arrives
   const riders = (r: StationRow) => untracked(() => stationRiders(r.members, d.stationUse)) ?? 0;
   const split = d.stationUse === "origins" || d.stationUse === "transfers";
@@ -238,7 +286,7 @@ export function StationsTab() {
     || natural(a.name, b.name) * (key === "name" ? dir : 1);
   const inOrder = (rows: StationRow[]) => (hand.length ? byHand(rows.sort(order), (r) => r.members, hand) : rows.sort(order));
   const tod = today.value;
-  const lineOrder = stationLineOrder(w, sc.lineDist);
+  const lineOrder = stationLineOrder(w, near ? sc.lineDist : undefined);
   const sortRowLines = (ls: readonly LineInput[]) => lineOrder.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0);
   const scoped = stationRows(sc.stations, w.save.stations, w.save.lines, sc.stationDist, apart.value, sortRowLines);
   // the name filter: a row whose name or a member station's holds what is typed, and the selected one, as the scope keeps it
@@ -258,7 +306,7 @@ export function StationsTab() {
     const next = [...rest.slice(0, i), ...from.members, ...rest.slice(i)];
     if (next.join() !== all.join()) setHandOrder("stations", next);
   };
-  const pointerDown = (e: PointerEvent, id: string) => {
+  function pointerDown(e: PointerEvent, id: string) {
     if (e.button !== 0 || e.pointerType === "touch") return;
     const d: Drag = { id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, over: null, after: false };
     const move = (m: PointerEvent) => {
@@ -285,7 +333,8 @@ export function StationsTab() {
     addEventListener("pointermove", move);
     addEventListener("pointerup", end);
     addEventListener("keydown", key);
-  };
+  }
+  down.current = pointerDown;
   const mark = (r: StationRow) => (drag?.on && drag.over === r.members[0] && drag.id !== drag.over ? (drag.after ? " drop-after" : " drop-before") : "")
     + (drag?.on && drag.id === r.members[0] ? " dragged" : "");
   const ghost = drag?.on ? st.find((r) => r.members[0] === drag.id) : undefined;
@@ -311,21 +360,10 @@ export function StationsTab() {
       ]} />}
       <ul class={"rows pick stations" + (drag?.on ? " dragging" : "")}>
         {st.slice(0, limit).map((r) => (
-          <li key={r.members[0]} class={(sel?.kind === "station" && r.members.includes(sel.station) ? "on" : "") + mark(r)} data-drop={r.members[0]} onPointerDown={(e) => pointerDown(e, r.members[0])}
-            onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: r.lead.id }; }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
-            {renamingStation === r.lead.id ? (
-              <input class="name-edit grow" value={r.name} aria-label={t("stationsTab.stationName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-                onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
-                onBlur={(e) => { const n = e.currentTarget.value.trim(); setRenamingStation(null); if (n && n !== r.name) void edit(rowName(r, n)); }}
-                onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenamingStation(null); }} />
-            ) : (
-              // T-2786: a triple click renames (a double click snaps the camera)
-              <span class={"grow" + (r.built ? "" : " muted")}><span onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); setRenamingStation(r.lead.id); } }}>{r.name}</span></span>
-            )}
-            <Chips bullets={rowBullets(r.lines, lineOrder, collapseGroups.value)} name={r.name} />
-            {r.built ? <StationToday ids={r.members} /> : <span class="val w-num">{t("stationsTab.plan")}</span>}
-            {key === "near" && <Near m={r.dist} />}
-          </li>
+          <StationItem key={r.members[0]} r={r} cls={(sel?.kind === "station" && r.members.includes(sel.station) ? "on" : "") + mark(r)}
+            near={near} renaming={renamingStation === r.lead.id} setRenamingStation={setRenamingStation}
+            down={down} dragged={dragged} mode={d.stationUse} n={r.built ? stationRiders(r.members, d.stationUse) : null}
+            bullets={rowBullets(r.lines, lineOrder, collapseGroups.value)} />
         ))}
         {st.length > limit && <MoreRows key={limit} more={() => setLimit((n) => n + ROWS_MORE)} />}
       </ul>

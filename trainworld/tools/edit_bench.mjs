@@ -4,7 +4,7 @@
 // before and after. How to read it: notes/T-4139.md.
 //
 //   node trainworld/tools/edit_bench.mjs [--url http://localhost:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
-//        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4]
+//        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4] [--list lines|stations]
 //        [--baseline] [--dist <perf build folder>] [--steps]
 //   --only stop,burst   single stops then running-clock bursts with a step split (also for singles with --steps)
 //   --dist serves a perf build instead of starting Vite. --build overrides its label and commit.
@@ -493,7 +493,7 @@ async function paced(n, fn) {
 // ------------------------------------------------------------------------------------------ one game, all actions
 
 /** Plays every action on `g` (an open game), pushing samples into `acc` as `acc[name] = [ms, ...]`. */
-async function play(g, runs, only, acc, note, records) {
+async function play(g, runs, only, acc, note, records, list) {
   const page = g.page;
   const add = (name, v) => { if (typeof v === 'number') (acc[name] ??= []).push(v); };
   const want = (a) => !only || only.includes(a);
@@ -577,6 +577,7 @@ async function play(g, runs, only, acc, note, records) {
     await g.act.camera(site.pts[1], 14.5);
     if (want('track') || want('station') || want('construct') || want('delete')) {
       await setTrack();
+      if (list) await g.act.tab(list);
       await sample(() => g.act.drawTrack([a, b]), ['route'], { standIn: 'track piece: stand-in', built: 'track piece: built' }, 'track piece ' + (k + 1));
       await quiet(20000, 1000);
       await mark('track piece ' + (k + 1) + 'b');
@@ -708,6 +709,7 @@ async function play(g, runs, only, acc, note, records) {
   if (want('stop') || wantUndo) {
     await mark('open stops ' + C.line.name);
     const editing = await openStops(C.line);
+    if (editing && list) await g.act.tab(list);
     if (!editing) note('  stop: Edit stops is not on line ' + C.line.name + ' (' + JSON.stringify(await page.evaluate(STOP_WHY, [0, 0, C.mid.id])) + '): its stop clicks are not sampled');
     await g.act.camera([C.mid.lng, C.mid.lat], 15);
     await sleep(1500);
@@ -1111,6 +1113,8 @@ async function main() {
   refuseReferenceInTree(opt('baseline', false) && '--baseline');
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
+  const list = opt('list', null);
+  if (list !== null && !['lines', 'stations'].includes(list)) throw new Error('--list wants lines or stations');
   const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
   const dist = opt('dist', null);
   if (dist && url) throw new Error('choose --url or --dist');
@@ -1191,7 +1195,7 @@ async function main() {
             finalWatch = setInterval(() => { if (finalAtS === null) loading(g).then((l) => { if (!l && finalAtS === null) finalAtS = Math.round((Date.now() - t0) / 1000); }, () => {}); }, 2000);
           }
           const records = [];
-          await play(g, runs, only, acc, log, records);
+          await play(g, runs, only, acc, log, records, list);
           if (records.length) {
             splits.push({ save: sn, pass, records });
             const folder = join(HOME, 'splits');

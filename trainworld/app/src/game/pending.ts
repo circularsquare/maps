@@ -9,7 +9,7 @@
 // networks), joined with what the caller drew at the click with `ahead()` (a ghost's box, a quoted price).
 // T-4214: the same messages say which edits the map the tools pick on lacks (`editsOut`), which map clicks wait for.
 
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import type { EdgeLook, EditOp, EditWord, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
 import type { NetworkBuffers, Strokes } from "../map/networkTypes";
@@ -532,11 +532,23 @@ export function outDrop(): number {
 
 // ---------------------------------------------------------------- what panels read
 
+// Group names in both lists read these. Map and cash changes alone must leave those readers still.
+const panelFields = computed(() => {
+  void pendingVersion.value;
+  const fields = [];
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.panel && e.show.fields?.size) fields.push(e.show.fields);
+  }
+  return fields.length ? fields : null;
+});
+
 /** The value an edit not yet in the world gives `record`'s `field` (the newest), else `value`. */
 export function shown<T>(record: string, field: string, value: T): T {
-  void pendingVersion.value;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const e = entries[i], f = e.panel ? e.show.fields?.get(record) : undefined;
+  const fields = panelFields.value;
+  if (!fields) return value;
+  for (const row of fields) {
+    const f = row.get(record);
     if (f && field in f) return f[field] as T;
   }
   return value;

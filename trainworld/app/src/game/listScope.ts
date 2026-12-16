@@ -10,6 +10,7 @@ import { stationZone } from "./zonePlace";
 export { stationZone };
 import { busStopsById, stopsById, world } from "./world";
 import type { LineInput, StationInput } from "./types";
+import { sideOf, worldDiff } from "./worldDiff";
 import { metresBetween } from "./frame";
 
 export type ListScope = "here" | "world";
@@ -17,9 +18,18 @@ export type ListScope = "here" | "world";
 /** T-1021: the world as the Lines and Stations tabs list it, a task after `world`: a big save's
  * first state and the tab's rows were one 700 ms task; apart, neither passes 300 ms. */
 export const listWorld = signal(world.peek());
+export const listStats = { lines: 0, lineRows: 0, stations: 0, stationRows: 0 };
+if (import.meta.env?.DEV && typeof window !== "undefined") (window as unknown as { twListStats: typeof listStats }).twListStats = listStats;
+
+let lastMain = listWorld.peek();
 let listSoon = false;
 effect(() => {
-  void world.value;
+  const w = world.value;
+  const side = w && sideOf(w);
+  const diff = w && worldDiff(side ?? lastMain, w);
+  // A click has no step serial. The next state can look up changed ids only from the previous state.
+  if (!side) lastMain = w;
+  if (diff && !diff.lines.size && !diff.stations.size) return;
   if (listSoon) return;
   listSoon = true;
   setTimeout(() => { listSoon = false; listWorld.value = world.peek(); }, 0);
@@ -45,7 +55,7 @@ export function scopeEmpty(): boolean {
 /** Does any line stop in the place? A line with no stops yet is in none. */
 function placeHasLines(zone: CityId): boolean {
   void zonesLoaded.value;
-  const w = world.value;
+  const w = listWorld.value;
   if (!w) return false;
   const at = stopsById(w);
   return w.save.lines.some((l) => l.stops.some((id) => { const s = at.get(id); return !!s && stationZone(s) === zone; }));

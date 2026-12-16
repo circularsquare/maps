@@ -220,7 +220,8 @@ export function actions(d) {
      * of the hover or the ghost); `settleMs` is the rest after the ghost lands.
      */
     async drawTrack(points, { settleMs = 400, timeout = 30000, before: probe = null } = {}) {
-      if ((await see('toolbar')).tool !== 'Track') throw new Error('drawTrack wants the track tool in hand: act.tool("track", ...) first');
+      const { tool, bar } = await see('toolbar');
+      if (tool !== 'Track' && bar !== 'Track') throw new Error('drawTrack wants the track tool in hand: act.tool("track", ...) first');
       if (points.length < 2) throw new Error('drawTrack wants two points or more');
       const segments = [];
       const center = points.every(Array.isArray) ? mean(points) : undefined;

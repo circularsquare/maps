@@ -190,8 +190,10 @@ purpose filter the purpose drawn is ringed in the bar.
   orange and red colour the count (`crowdClass`). The hover is the line panel's dot hover for the same level on
   the line's own kind of day without the level's hours [T-1672, T-1677, T-2334]: "Peak load 132%", the bar of
   intervals (west to east, as the dot's), then one line per period of the level; one function (`crowdLevel` in `game/today.ts`) builds both,
-  from the `line_periods` numbers the tab asks for every running train line in one clock query per kind of day
-  (`linesPeriods`, each line's numbers after their count). A bus line's hover is its bus count.
+  from the `line_periods` numbers for running lines. The tab asks once per kind of day
+  (`linesPeriods`, each line's numbers after their count), only for lines whose row, figures, kind of day,
+  pending status or boarding account changed since the last answer. Compatible numbers stay visible
+  while the account refreshes. A bus line's hover is its bus count.
 - **Scope and Near** [T-332; `game/listScope.ts`, `ScopeToggle` in `ui/listParts.tsx`]: beside New line
   (and above the Stations list) a toggle between the viewed place (a pin and its name, hover "Only
   <name>") and the whole world (a globe); one setting for both tabs, kept while the page is open, the

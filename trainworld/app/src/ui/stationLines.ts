@@ -1,13 +1,14 @@
 // T-4411: a station's lines on the Default order (game/placeLineOrder.ts): by top-level line group (in the Lines
 // tab's order), ungrouped lines after them, and within a group by riders (most first).
 
+import { untracked } from "@preact/signals";
 import { cityById } from "../game/cities";
 import { byHand, handOrder } from "../game/handOrder";
 import { groupChain, groupName, groupTree, lineGroups } from "../game/lineGroups";
 import { trainsNowAt } from "../game/lineRunning";
 import { linesView } from "../game/linesView";
 import { distFromCentre, stationZone, viewCentre } from "../game/listScope";
-import { profitKnown, runningToday, today, upkeepToday, type LineToday } from "../game/today";
+import { profitKnown, runningToday, today, todayService, upkeepToday, type LineToday } from "../game/today";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import { lineSort } from "../game/ui";
 import { lineTypeRank, natural, sortLines as inPickedOrder } from "../game/placeLineOrder";
@@ -51,6 +52,7 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     const key = hand.length ? null : sortOff ? "name" : lineSort.value.key;
     const dir = sortOff ? 1 : lineSort.value.dir;
     const tod = today.value;
+    if (key === "money") void todayService.value;
     const lsOf = (g: number) => groups.get(g) ?? tree.get(g)!.lines;
 
     const stAt = key === "city" ? stationsById(w) : null;
@@ -61,8 +63,8 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     };
     const sum = (ls: LineInput[], f: (l: LineInput) => number) => ls.reduce((n, l) => n + f(l), 0);
     const riders = (ls: LineInput[]) => sum(ls, (l) => tod.get(l.id)?.riders ?? 0);
-    const net = (ls: LineInput[]) => sum(ls, (l) => lineNet(tod.get(l.id), l, w.lineStats[l.id]));
-    const trains = (ls: LineInput[]) => sum(ls, (l) => (w.lineStats[l.id]?.status === "running" ? trainsNowAt(l.id) : 0));
+    const net = (ls: LineInput[]) => untracked(() => sum(ls, (l) => lineNet(tod.get(l.id), l, w.lineStats[l.id])));
+    const trains = (ls: LineInput[]) => untracked(() => sum(ls, (l) => (w.lineStats[l.id]?.status === "running" ? trainsNowAt(l.id) : 0)));
     const typeOf = (ls: LineInput[]) => {
       const n = [0, 0, 0, 0, 0];
       for (const l of ls) n[lineTypeRank(w.lineStats[l.id])]++;

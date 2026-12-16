@@ -51,12 +51,14 @@ export function dayProfit(inc: Income, m: MoneyState): number {
   return fares - runningADay(m) - (m.upkeep.track + m.upkeep.stations + m.upkeep.buses) * 1e6;
 }
 
-/** A running line's running cost over a whole day at its trains now, US$ (as `runningToday`, game/today.ts). */
-export function lineRunningADay(l: LineInput, st: LineStats, m: MoneyState): number {
+/** A full 24 hours always includes each period exactly once. Splitting at the current time makes
+ * rounding drift as the clock runs, invalidating otherwise unchanged list rows. */
+export function lineRunningADay(l: LineInput, st: LineStats, m: MoneyState, service?: { tph: number[]; cars: number }): number {
+  const tph = service?.tph ?? l.tphP, cars = service?.cars ?? st.cars;
   const k = trainKind(m, st.fast, st.tram);
-  const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? busRunKm(m, busSizeOf(st.bus)) : k.runCostTrainKm + st.cars * k.runCostCarKm;
+  const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? busRunKm(m, busSizeOf(st.bus)) : k.runCostTrainKm + cars * k.runCostCarKm;
   let run = 0;
-  PERIODS.forEach((_, i) => { run += l.tphP[i] * st.lapKm * perKm * m.economy * PERIOD_HOURS[i]; });
+  PERIODS.forEach((_, i) => { run += tph[i] * st.lapKm * perKm * m.economy * PERIOD_HOURS[i]; });
   return run * lineRunFactor(l.num); // T-2669
 }
 

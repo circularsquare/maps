@@ -16,11 +16,9 @@ import { accountVersion, type CrowdedStretch } from "./boarding";
 import { demandView } from "./demand";
 import { linesPending, type PendingKind } from "./lineFigures";
 import { moneyState } from "./money";
-import { lineRunFactor } from "./regionMoney";
-import { clockTime, trainKind } from "./format";
-import { boatOf, boatRunKm } from "./boats";
-import { busRunKm, busSizeOf } from "./buses";
-import { hourSpan, hourText, PERIODS, periodAt } from "./periods";
+import { lineRunningADay } from "./profitEstimate";
+import { clockTime } from "./format";
+import { hourSpan, hourText, PERIODS } from "./periods";
 import { CROWD_STOPS, crowdColour, crowdRgb } from "./palette";
 import { tipBars, tipEnds, tipStrip } from "../ui/tip";
 import { holidayOn, kindIn, lineCountry } from "./holidays";
@@ -219,28 +217,11 @@ export function dayNote(l: LineInput, st: LineStats): string | null {
   return t("today.travelDay");
 }
 
-/** US$ of running cost over the past 24 hours (T-446): each hour's trains in its period (T-3542), the
- * hours at either end in part, as the worker drains the cash (T-284). T-1492: at the trains and cars
- * the fares beside it were worked out for (`todayService`), so a train count change moves both
- * when its demand lands. */
+/** US$ of running cost over the past 24 hours at the service behind the fares beside it,
+ * so a train count change moves both when its demand lands (T-1492). */
 export function runningToday(l: LineInput, st: LineStats): number {
   const m = moneyState.value;
-  if (!m) return 0;
-  // T-309: in the line's own local time
-  const t = (clock.now() + st.shift) / 3600, t0 = t - 24;
-  const held = todayService.value.get(l.id);
-  const tph = held ? held.tph : l.tphP;
-  const cars = held?.cars ?? st.cars;
-  const k = trainKind(m, st.fast, st.tram);
-  let cost = 0;
-  for (let h = Math.floor(t0); h < t; h++) {
-    const p = periodAt(h * 3600);
-    // T-1464: a bus line's buses cost a bus-km each
-    const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? busRunKm(m, busSizeOf(st.bus)) : k.runCostTrainKm + cars * k.runCostCarKm;
-    cost += tph[p] * st.lapKm * perKm * m.economy *(Math.min(h + 1, t) - Math.max(h, t0));
-  }
-  // T-2669: at its countries' prices, as the clock worker drains it (l.tphP / todayService already sum shares, T-5002)
-  return cost * lineRunFactor(l.num);
+  return m ? lineRunningADay(l, st, m, todayService.value.get(l.id)) : 0;
 }
 
 /** A line's share of upkeep a day, US$: a line run on parallel tracks has its shares' in (the sim adds it). */
@@ -353,6 +334,17 @@ export const stationsToday = computed(() => {
   return out;
 });
 
+function sameToday(a: LineToday, b: LineToday): boolean {
+  if (a === b) return true;
+  if (a.riders !== b.riders || a.fares !== b.fares || a.dayFares !== b.dayFares || a.came !== b.came ||
+      a.fullTrains !== b.fullTrains || a.trains !== b.trains || a.leftBehind !== b.leftBehind ||
+      a.trainsNow !== b.trainsNow || a.fullNow !== b.fullNow || a.crowdLoad !== b.crowdLoad ||
+      a.stops.length !== b.stops.length || a.stops.some((v, i) => v !== b.stops[i]) ||
+      a.byStation?.size !== b.byStation?.size) return false;
+  if (a.byStation) for (const [id, n] of a.byStation) if (b.byStation?.get(id) !== n) return false;
+  return true;
+}
+
 const ASK_MS = 250;
 let users = 0, timer = 0, busy = false, askedAt = NaN, askedVersion = -1;
 let askedDv: unknown = null;
@@ -398,11 +390,21 @@ function ask(force = false, soon = force) {
       else settled.set(id, x);
     }
     for (const id of settled.keys()) if (!next.has(id) && !pend.has(id)) settled.delete(id);
-    todayService.value = service;
+    const held = todayService.peek();
+    if (held.size !== service.size || [...service].some(([id, s]) => {
+      const old = held.get(id);
+      return !old || s.cars !== old.cars || s.tph.length !== old.tph.length || s.tph.some((v, i) => v !== old.tph[i]);
+    })) todayService.value = service;
     // T-2678: each line's last count, kept while the line exists (it may stop and be built again)
     for (const [id, x] of next) if (x.riders >= 1) lastRiders.set(id, x.riders);
     if (lastRiders.size > next.size) { const ids = new Set((w?.save.lines ?? []).map((l) => l.id)); for (const id of lastRiders.keys()) if (!ids.has(id)) lastRiders.delete(id); }
-    today.value = next;
+    let changed = next.size !== prev.size;
+    for (const [id, x] of next) {
+      const old = prev.get(id);
+      if (old && sameToday(old, x)) next.set(id, old);
+      else changed = true;
+    }
+    if (changed) today.value = next;
   });
 }
 
