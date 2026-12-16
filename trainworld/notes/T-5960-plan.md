@@ -1,5 +1,15 @@
 # T-5960 plan: the long-trip pull and the open-area border floor refitted on all-mode counts
 
+**Held by her, 12-15 ~22:48** (a-2026-12-15-49): "i'd rather hold off on landing 0.72 ... itd be good to have the
+starting reference point be what's on live ... we might actually want to effectively lower intercity travel in some
+places." Nothing lands; more pairs first (research/intercity-pair-counts.md), and a fit rule that can lower trips too.
+
+**Mid-build call, world data orch 22, 12-15 ~22:40 (t5960v):** write what `longtrip_fit.py --fit` gives on today's
+code, gamma 0.72 and open_area_border 0.55. Her 12-12 yes (a-2026-12-12-80) approved the fit's rule and its result,
+which was 0.74 on 12-12's code; the same rule now gives 0.72 (pass 2), a slightly smaller shift. Her 12-15 ~22:45:
+"i think we can do 0.72." (then held, above) Only the two named
+Rust tests' expected values change in sim/ (trainworld orch 20's OK); any other sim/ test that moves is reported.
+
 Planner plan-t5960, 2026-12-11, read-only, against master 3d80e02b2. Nothing was run except log reads and six web
 searches. World-data demand fitting: config values and target rows. No new controls. Revised the same day after
 Neon's check (notes/T-5960-check.md, PASS WITH FIXES): all five fixes are taken, none disputed.

@@ -59,9 +59,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   (`folded_into`); `rebuildq.py check` and the runner refuse every other overlap between unstarted jobs (overlaps with
   a job already running are let through, T-6161).
 - **No piecemeal rebuilds** (her 12-13 for airports, 12-15 for all: "can we stop doing airport rebuilds? ... we're
-  going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure"): an
-  airport move, a zone's unit move, a census refresh or a zone fix in a country whose no-cut rebuild hasn't run is held
-  and folded into that country's no-cut rebuild, never run on its own. The rebuild order follows player priority below.
+  going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure"; 12-15
+  ~22:40: "in general *all rebuilds* should be no cut"): any rebuild (an airport move, a zone's unit move, a census
+  refresh, a zone fix) in a country whose no-cut rebuild at its fitted reach hasn't run is held and folded into that
+  country's no-cut rebuild, never run on its own. The rebuild order follows player priority below.
 - Rebuild work across several countries is one task per country (her 12-10, splitting T-3033), so each lands and
   closes on its own and the launch retry limit counts real retries.
 

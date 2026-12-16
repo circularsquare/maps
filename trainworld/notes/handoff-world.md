@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 264efabb-d235-48f4-8e67-f8f3d1e13ad1, name world data orch 16, account 1, since 2026-12-15 16:49
-Updated: 2026-12-15 22:40
+Orchestrator: session ebc9b922-19df-4091-948c-b6ef7f79cd60, name world data orch 22, account 1, since 2026-12-15 22:24
+Updated: 2026-12-15 22:24
 
 Rules live in docs/orchestrator-world.md (and docs/orchestrator.md with its per-moment files); this file is only what
 is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`, `tools/rebuildq.py status`.
@@ -40,12 +40,28 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
    second half has ended (jobs read borders.json mid-run): borders.json `commute_reach_km` add "MX": 5, commit it;
    `world_run.py solve T-6293 MX --dry` (about 9 min; check its units are Mexico's only); queue it with
    `rebuildq.py add`; the board's before is MX live (between 2.52). Ship if as expected. Brazil the same after.
+   `--dry` done 22:37 (before the borders.json edit; units come from the registry, not the reach): one unit, gud-mx,
+   Mexico's packs only. Job file ready: artifacts/trainworld/scratch/orchestrator/rq-t6293-mx.json. Left: the
+   borders.json edit and `rebuildq.py add` once Bolivia's job ends (it was in its joint solve at 22:49).
    **Her idea: keep a backlog of fitted countries** (reach decided ahead by the T-6293 method on spare cores), so each
-   country's full solve runs once at the right reach. Next to fit: Korea, the US, the rest of East and Southeast Asia.
-1. **China's no-cut rebuild (T-6709).** Planner p6709 (Opus helper of orch 16) is writing notes/T-6709-plan.md; orch 16
-   forwards its report. Then Neon plan check, then queue. Plan covers: China's reach (T-5548 measured China; use the T-6293 method if it needs a
-   census figure), its solve units, and one rebuild per region or one country job, folding in every China queue job
-   (t3033-cn-*, t1765-cn, t4876-*-cn-*, t5571-cn-hfe-*). Then the Before-a-region checklist.
+   country's full solve runs once at the right reach. Stage 1 (census between per pack) done by two Opus helpers:
+   Philippines takes 5 km (only ceilings exist; orch 22's call; PSA microdata ask a-2026-12-15-51, optional); Korea's OD
+   table KOSIS DT_1PA2021 waits on her browser download (a-2026-12-15-50), join ready, stage 2 about 30-60 min
+   (notes/T-6293-asia.md); US national 3.31 per 100 against live 4.21, stage 2 on California's 17 packs at 7 km first,
+   1-3 h on one core, after China (notes/T-6293-us.md). Stage 2 sweeps wait for free world cores.
+0a. **T-5960, the long-trip refit: HELD by her** (12-15 ~22:48, a-2026-12-15-49): "i'd rather hold off on landing 0.72
+   ... itd be good to have the starting reference point be what's on live ... we might actually want to effectively
+   lower intercity travel in some places." Today's fit gives 0.72/0.55 (the 12-12 table said 0.74); builder t5960v
+   stopped and its tree removed (its edits were for the held values; nothing landed). The venv has no pytest: the
+   plan's pytest done command runs as unittest. pairs-research done (research/intercity-pair-counts.md): Japan MLIT 2015
+   932 prefecture pairs in hand (Japan exempt: checks), a few CA, AU, BR, VN pairs; Spain MITMA phone OD and Germany
+   VP2040 could give many; almost nothing all-mode for lower-income countries. Waiting on her: NHTS OD export
+   (a-2026-12-15-52), Australia HSR PDF (-53), the fit rule "typical pair matches, one vote per country" (-54).
+1. **China's no-cut rebuild (T-6709).** Plan in: notes/T-6709-plan.md (p6709). China has no commuting census figure
+   (T-5548 never measured it); reach guess 9-10 km from CAUPD-Baidu's Shanghai mean commute, decided by a Jiangsu-unit
+   sweep at 10 km. Folds in 86 rows plus fii retired (T-6052, T-1765, 19 airport-staff rows to retask to T-6709,
+   Hefei airport); about 10-13 h of 6-core queue. Neon plan check started; asked her whether to fold in T-4044
+   (China's newest populations: all 717 rows, about a day of work first) under her all-rebuilds-together rule.
 2. Mexico and Brazil at 5 km (above).
 3. The held area jobs fold into their countries' no-cut rebuilds as each country comes up.
 4. Before Europe's no-cut data publishes: check the BA data licence (Germany's census). After it ships: T-5549
@@ -90,5 +106,6 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - Persistent, don't kill: the queue runner and serve.py on 8800 (restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
 - Edits under .claude: the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
-- Standbys: world data B (local_400d2207) and local_d561b0c0. Replace a used one on her next turn, yourself.
+- Standbys: world data B (local_400d2207) and local_d561b0c0; the A standby was used at the 22:24 takeover. Replace a
+  used one on her next turn, yourself (a turn a message began can't start a session).
 - t4876-ahw-ir (failed, Isfahan airport staff) names 84 zones after the conversion: check before any `again`.
