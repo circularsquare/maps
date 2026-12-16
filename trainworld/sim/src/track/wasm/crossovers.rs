@@ -93,10 +93,8 @@ pub(super) fn crossover_single_data(
     kind: TrackKind,
     ramp: u16,
 ) -> EdgeData {
-    let mut tracks = Tracks::new(1);
-    tracks.set_join(0, Join::Link);
-    tracks.set_join(1, Join::Link);
-    tracks.recs_mut()[0].way = way;
+    let mut tracks = Tracks::single(way, [Join::Link; 2]);
+    tracks.mark_crossover();
     tracks.recs_mut()[0].end = [single_id, single_id + 1];
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
     tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);

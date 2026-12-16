@@ -77,6 +77,7 @@ const TEXT: Record<string, () => string> = {
   "AddTrack:NoFit": () => t("blueprintPick.addNone"),
   // T-5439: what keeps a piece from a new track count (`unfit` in sim/src/track/wasm/rebuild.rs)
   "AddTrack:OneWay": () => t("issues.addTrackOneWay"),
+  "AddTrack:Crossover": () => t("issues.addTrackCrossover"),
   "AddTrack:Planned": () => t("issues.addTrackPlanned"),
   // T-3321: what keeps double track from being rebuilt as single (`single_refusal` in sim/src/track/wasm/rebuild.rs)
   "NoSingle:OneWay": () => t("issues.singleOneWay"),

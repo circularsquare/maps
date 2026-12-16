@@ -1461,6 +1461,8 @@ pub struct Network {
     pub conns_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
+    /// Older saves need the restored joins to identify crossovers once on load. Never saved.
+    pub(crate) unmarked_crossovers: bool,
 }
 
 /// Only saves from before stored track ends need a first pass in the drawn frame.

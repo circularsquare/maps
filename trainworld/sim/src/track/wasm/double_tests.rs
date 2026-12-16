@@ -371,17 +371,61 @@ fn high_speed_and_tram_track_go_single_and_back() {
         let (mut a, _, _) = run_stations(2, kind, [true, true]);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let edges = live(&a);
+        let crossovers: Vec<_> = edges.iter().copied().filter(|&e| a.w.net.is_crossover_single(e))
+            .map(|e| (e, a.w.net.edge_recs[e as usize].clone())).collect();
+        assert!(!crossovers.is_empty());
         assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == which));
         assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_kind[e as usize] == which));
-        assert_eq!(a.moves_placed_rails("T-6611", |a| a.rebuild_pieces(&edges, &[], 99.0, 0, 2)), 0, "{}", a.issue_kinds());
-        assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_kind[e as usize] == which));
+        for &(e, ref tracks) in &crossovers {
+            assert_eq!(&a.w.net.edge_recs[e as usize], tracks);
+        }
+        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
+        assert_eq!(a.last_skipped() as usize, crossovers.len());
+        for &e in &edges {
+            assert_eq!(a.w.net.edge_kind[e as usize], which);
+            if let Some((_, tracks)) = crossovers.iter().find(|&&(x, _)| x == e) {
+                assert_eq!(a.w.net.edge_tracks[e as usize], 1);
+                assert_eq!(&a.w.net.edge_recs[e as usize], tracks);
+            } else {
+                assert_eq!(a.w.net.edge_tracks[e as usize], 2);
+            }
+        }
     }
     let (mut a, _, _) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 2, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_kind[e as usize].is_hsr()));
+}
+
+#[test]
+fn t6611_a_crossover_alone_stays_single() {
+    let (mut a, _, _) = run_stations(2, 1, [true, true]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e = live(&a).into_iter().find(|&e| a.w.net.is_crossover_single(e)).unwrap();
+    let before = a.w.net.edge_recs.clone();
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&[e], &[], 99.0, 0, 2), 1);
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "AddTrack:Crossover".to_string()));
+    assert_eq!(a.w.net.edge_recs, before);
+    assert_eq!(a.cash(), cash);
+}
+
+#[test]
+fn t6611_a_crossover_mark_survives_a_save() {
+    use crate::track::save::{encode_at, OPEN_BODY_LEVEL};
+    let (mut a, _, _) = run_stations(2, 1, [true, true]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let marks = |api: &TrackApi| live(api).into_iter().map(|e| api.w.net.edge_recs[e as usize].is_crossover()).collect::<Vec<_>>();
+    let expected: Vec<_> = live(&a).into_iter().map(|e| a.w.net.is_crossover_single(e)).collect();
+    assert!(expected.contains(&true) && expected.contains(&false));
+    assert_eq!(marks(&a), expected);
+    for bytes in [a.save(), encode_at(&a.w.net, OPEN_BODY_LEVEL as u32)] {
+        let mut b = api();
+        assert!(b.load(&bytes));
+        assert_eq!(marks(&b), expected);
+    }
 }
 
 /// The y of edge `e`'s middle.

@@ -12,6 +12,9 @@ impl EdgeData {
             t.end = [0; 2];
             t
         }).collect());
+        if self.tracks.is_crossover() {
+            laid.mark_crossover();
+        }
         laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
         Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, thru: vec![], ..self })
     }

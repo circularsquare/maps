@@ -11,7 +11,7 @@ use super::blocks::{self, DecodeCtx};
 use super::{
     file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL,
     CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL,
-    OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL,
+    OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
 /// Decode into a fresh network (dense ids). Derive with `TrackWorld::new`.
@@ -340,6 +340,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     let fifths = level >= FIFTHS_BODY as u64;
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
+    net.unmarked_crossovers = level < XO_BODY_LEVEL;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
     let (mut px, mut py) = (0.0, 0.0);
@@ -527,9 +528,10 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         if n == 1 && read != file_tracks(&tracks, net.right_hand) {
             *unknown += 1;
         }
+        let crossover = level >= XO_BODY_LEVEL && n == 1 && fl >> 10 & 1 != 0;
         if level < 4 && n == 1 {
             joins = vec![[join_in(fl >> 8 & 3, unknown), join_in(fl >> 10 & 3, unknown)]];
-        } else if level >= 4 && fl >> 10 & 3 != 0 {
+        } else if level >= 4 && fl >> 10 & 3 != crossover as u64 {
             *unknown += 1;
         }
         for (s, ((((((t, j), &p), &h), i), &st), &op)) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets).zip(&opens).enumerate() {
@@ -559,6 +561,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's
             *unknown += 1;
             tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::new(n) };
+        }
+        if crossover {
+            tracks.mark_crossover();
         }
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());

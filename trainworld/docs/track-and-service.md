@@ -385,7 +385,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   from body level 14 (`LAID_BODY_LEVEL`) 3+ tracks keep their stored ways directly, and saves at body levels 11-13 run
   `Network::store_old_votes` (`bundle_ways.rs`) once on load to store what their unset 3+ tracks ran and pin any
   single-track group whose Pass-1 way would change; from body level 15 (`OPEN_BODY_LEVEL`) a track's joins carry
-  `OPEN_BIT..OPEN_BIT + 2` for `TrackRec::opened`.
+  `OPEN_BIT..OPEN_BIT + 2` for `TrackRec::opened`. From body level 16, bit 10 of a piece's flags marks a crossover.
+  Older saves mark recognizable crossovers once on load (`mark_laid_crossovers`). A host already made single
+  in an older save cannot be distinguished from its crossover.
   Route searches
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
@@ -2475,7 +2477,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   stations and lines; its stored way and joins are cleared). T-5439 (Anita 2026-12-04): a piece set to run one way
   goes plain double too, its way dropped, unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
   wider track, a flyover's leg or a lane beside double track; `Issue::AddTrack` "OneWay"). That leg, high-speed track
-  (single only as a flyover's leg), a crossover, a built piece with a track still in the blueprint (Add a track,
+  (single only as a flyover's leg), a crossover (a piece laid as one, `Tracks::is_crossover`, even while its host
+  is single, `Issue::AddTrack` "Crossover"), a built piece with a track still in the blueprint (Add a track,
   "Planned") and a piece the track model refuses (a new flat crossing, `Issue::FlatCrossing`; a curve too tight) stay
   single and are refused as in any rebuild, each with its reason. Stations on the doubled track become
   double-track stations (platforms both sides, priced as such, `node_tracks`), and the quote charges every built station

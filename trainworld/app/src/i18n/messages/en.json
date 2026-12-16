@@ -3974,6 +3974,7 @@
   "crossovers.keepThisWay": "Keep this way",
   "issues.addTrackTight": "The curve is too tight for another track here.",
   "issues.addTrackOneWay": "This one-way track is a flyover's leg or a lane beside double track, so it stays single.",
+  "issues.addTrackCrossover": "A crossover stays single track.",
   "issues.addTrackPlanned": "A track added here is still in the blueprint. Construct it or remove it first.",
   "schedule.weekdays": "Weekdays",
   "schedule.weekends": "Weekends",

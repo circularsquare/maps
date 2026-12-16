@@ -260,7 +260,8 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// a load stores what unset 3+ tracks ran (`store_old_votes`).
 /// Level 15 (T-6119): a track's joins hold `OPEN_BIT..OPEN_BIT + 2`, the WAY bits an exact stop opened on an automatic
 /// 2+ track (`TrackRec::opened`).
-pub const BODY_LEVEL: u32 = OPEN_BODY_LEVEL as u32;
+/// Level 16 (T-6611): bit 10 of a piece's flags records that it was laid as a crossover.
+pub const BODY_LEVEL: u32 = XO_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -291,9 +292,11 @@ const _: () = assert!(BODY_LEVEL as u64 >= WAYS_BODY_LEVEL);
 const LAID_BODY_LEVEL: u64 = 14;
 const _: () = assert!(BODY_LEVEL as u64 >= LAID_BODY_LEVEL);
 /// The body level that holds exact-stop openings (`TrackRec::opened`, D5, T-6119) and their two bits in a track's joins.
-const OPEN_BODY_LEVEL: u64 = 15;
+pub(crate) const OPEN_BODY_LEVEL: u64 = 15;
 const OPEN_BIT: u32 = SET_BIT + 1;
 const _: () = assert!(BODY_LEVEL as u64 >= OPEN_BODY_LEVEL);
+const XO_BODY_LEVEL: u64 = 16;
+const _: () = assert!(BODY_LEVEL as u64 >= XO_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {

@@ -139,7 +139,7 @@ pub use super::lateral::{TrackEase, EASE_SCALE};
 
 /// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>);
+pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>, bool);
 
 impl Default for Tracks {
     fn default() -> Self {
@@ -167,7 +167,7 @@ impl Tracks {
             }
             _ => Some(k ^ 1),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }).collect(), vec![])
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }).collect(), vec![], false)
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -317,7 +317,16 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }], vec![])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }], vec![], false)
+    }
+
+    /// A crossover stays single even when its host narrows and the two look alike.
+    pub(crate) fn is_crossover(&self) -> bool {
+        self.2
+    }
+
+    pub(crate) fn mark_crossover(&mut self) {
+        self.2 = self.0.len() == 1;
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -327,7 +336,7 @@ impl Tracks {
 
     /// T-4085: the same tracks with none still in the blueprint (Construct built them), so none held either.
     pub fn all_built(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone())
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone(), self.2)
     }
 
     /// T-4520: whether the track in `slot` runs both ways until Construct (`TrackRec::held`).
@@ -342,11 +351,11 @@ impl Tracks {
 
     /// T-4520: the same tracks with each held one running its own way now, as Construct leaves them.
     pub fn released(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone())
+        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone(), self.2)
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
-        Tracks(recs, vec![])
+        Tracks(recs, vec![], false)
     }
 
     /// T-5401: stored end-tapers/eases on this piece.
@@ -455,7 +464,8 @@ impl Tracks {
         for (r, off) in recs.iter_mut().zip(offs) {
             r.off = off;
         }
-        Tracks(recs, self.1.clone())
+        let crossover = self.2 && recs.len() == 1;
+        Tracks(recs, self.1.clone(), crossover)
     }
 
     /// T-5220, T-5229: these tracks widened by `left` new ones outside slot 0 and `right` outside the last, laid
@@ -575,6 +585,7 @@ impl Tracks {
                 })
                 .collect(),
             vec![],
+            self.2,
         )
     }
 
@@ -587,7 +598,7 @@ impl Tracks {
         let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
         let off = (cm != 0).then_some(cm);
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, opened: 0, off, ..*t }], eases))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, opened: 0, off, ..*t }], eases, self.2))
     }
 
     /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
@@ -619,6 +630,7 @@ impl Tracks {
                 })
                 .collect(),
             eases,
+            self.2 && m == 1,
         );
         t.repair(right_hand);
         t

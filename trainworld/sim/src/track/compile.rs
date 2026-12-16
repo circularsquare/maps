@@ -813,6 +813,14 @@ impl Network {
         })
     }
 
+    pub(crate) fn mark_laid_crossovers(&mut self) {
+        for e in 0..self.edge_count() as u32 {
+            if self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && (self.is_crossover_single(e) || self.orphan_host(e).is_some()) {
+                self.edge_recs[e as usize].mark_crossover();
+            }
+        }
+    }
+
     pub(crate) fn is_crossover_single(&self, e: u32) -> bool {
         self.crossover(e).is_some()
     }

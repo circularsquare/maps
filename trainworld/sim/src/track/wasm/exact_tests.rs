@@ -3446,7 +3446,7 @@ fn t6119_cut_corridor_closes_the_unused_side() {
 #[test]
 fn t6119_opened_track_saves_and_loads() {
     use crate::track::compile::{WAY_AB, WAY_BA};
-    use crate::track::save::{BODY_LEVEL, decode, encode_at};
+    use crate::track::save::{OPEN_BODY_LEVEL, decode, encode_at};
 
     let mut s = crate::track::wasm::test_util::scenes::double_line();
     assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
@@ -3474,7 +3474,7 @@ fn t6119_opened_track_saves_and_loads() {
     assert_eq!(loaded.w.net.slot_ways(main_id)[0], WAY_AB | WAY_BA, "runs both ways after load");
 
     // A save at the body level below loads with opened == 0.
-    let old_bytes = encode_at(&s.a.w.net, BODY_LEVEL - 1);
+    let old_bytes = encode_at(&s.a.w.net, OPEN_BODY_LEVEL as u32 - 1);
     let old_net = decode(&old_bytes).expect("decodes level below");
     assert!(
         (0..old_net.edge_count() as u32)

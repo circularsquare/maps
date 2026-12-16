@@ -435,10 +435,14 @@ fn unfit(net: &Network, d: &EdgeData, w: Want, e: u32) -> Option<Issue> {
     if w.level.is_none() && !kind_ok(d, w) {
         return Some(Issue::BuswayTrack { edge: e });
     }
-    // T-4085: a piece with a track still in the blueprint (Add a track) keeps its count until Construct
-    let planned = d.tracks.any_planned();
-    let fit = w.tracks.map_or(true, |t| t == d.tracks.n() || !planned && (wider_ok(net, d, w, e) || fewer_ok(d, w)));
-    (!fit).then(|| Issue::AddTrack { edge: e, why: if planned { "Planned" } else { "OneWay" } })
+    let why = match w.tracks? {
+        t if t == d.tracks.n() => return None,
+        _ if d.tracks.is_crossover() => "Crossover",
+        _ if d.tracks.any_planned() => "Planned",
+        _ if wider_ok(net, d, w, e) || fewer_ok(d, w) => return None,
+        _ => "OneWay",
+    };
+    Some(Issue::AddTrack { edge: e, why })
 }
 
 /// T-5009, T-5220: the slots removed when reducing piece `e` (of `n > target >= 2` tracks) to `w.tracks` (`target`):
@@ -542,7 +546,7 @@ fn fewer_gone(net: &Network, w: Want, e: u32) -> Vec<u8> {
 
 /// T-3321: what keeps picked double piece `e` from becoming single track, as `Issue::NoSingle`'s `why`; None when it
 /// can. `kind` is the track type it would have. Anything that cannot work on single track is refused, never taken
-/// away: high-speed and tram track, a crossover at either end, a one-way single piece joined to one of its two
+/// away: a one-way single piece joined to one of its two
 /// tracks (a flyover's leg, a lane beside double track), and a flying junction. A two-way single piece joined to it
 /// is no reason: its join is kept and counts again if the track is made double again (`Network::join_applies`).
 /// T-3339: quad track is two doubles, each of which may go single; a station with passing tracks keeps its double
