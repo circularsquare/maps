@@ -1,0 +1,4 @@
+# T-6719 plan
+
+**Call made mid-build, 12-16 06:49 (orchestrator, answering t6719's question 1):** Yes to pin --rail that only fills missing totals from master's WASM; I'll run it once on master right after your landing, so give me the exact command in your report. One change: a save with no stored total warns (naming it) instead of failing, so no landing breaks in the window before the pin; a stored total that drops by more than 1 m fails. Test both paths on your own scratch copy of the reference, not the shared file. Question: "T-6719 shared held-saves/reference.json is read-only for workers and has no rail pin path. I propose adding pin --rail to fill missing totals only from master, failing checks on missing totals, and handing you the one-time command to run on master before checks. Can you run that pin at landing or do you want a different rollout?"
+
