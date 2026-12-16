@@ -1,5 +1,7 @@
 # T-6647 plan: lengthening onto track drawn off the curve is built
 
+**Call made mid-build, 12-16 18:53 (orchestrator, to t6647):** Orchestrator: Neon's review is VERDICT ok (artifacts/trainworld/review/T-6647-code-review.md); its two risks are known limits I file as a follow-up, not for you to fix here. Now run t5230, the module tests, the edit-table tests and agent_cargo.py test --full, then the source gates, and report. A failing test: CLAUDE.md 'A failing test'. A rebase conflict: agent-tree.mjs continue t6647, never git add.
+
 Read-only plan, 12-16, on master 157650394 (T-6727 082dbfb4c and T-6728 a616b40b5 in; T-6625 in tree t6625, not
 landed). Paths under `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run.
 **One landing, Astra, about 75 min, after T-6625 lands.**
