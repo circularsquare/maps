@@ -17,7 +17,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   writes packs from job 2 to 5 (the T-5960 2.3 h market pass included). Look at job 4 about 5 min and 2 h in. After job
   5: plan section 4's checks, fit numbers to her. T-4044 stays open until China ships on it.
   Jobs 1-3 done; job 4 t6709-cn-build (711 rows, batch 20261216-025359, started 02:53, backup
-  data/work/pre-T6709/20261216-025359) running. **qie (Qinbei) failed** 06:18 on its asia/sea read (30 min limit;
+  data/work/pre-T6709/20261216-025359) running: 393 rows started by 10:30 (7.6 h), so it ends about 16:30-17:00.
+  Parked so far: hag (pop_vs_plan 1.52), dot (0.70): look at each after the build (a known reason: relax with it, as
+  T-1185 did; else a fix), rebuild with qie before job 5. **qie (Qinbei) failed** 06:18 on its asia/sea read (30 min limit;
   same as 10-25, T-1185). T-6720 **built, ready to land** (tree t6720, Fate: done, gates ok): plan_sources.extracts()
   owns the asia/sea -> asia/vietnam swap, order kept; parts_run imports it. Cause: asia/sea and asia/vietnam tie on
   share and the group came first. When job 4 ends: land t6720, set qie's extracts by hand to guangxi + vietnam in
