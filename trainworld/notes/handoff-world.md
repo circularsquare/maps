@@ -54,8 +54,7 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   conversion: check before any `again`).
 - **Open with the main orchestrator:** T-6694 (seamless list in the Rust solver) is theirs; T-6700 done but `tasks.py
   done` refuses it (report r-4730fe43): ask them how it closes.
-- **Standby:** standby world data A was used at this takeover; on her next turn, start its replacement
-  (`next_orchestrator.py trainworld --role world --standby`). B is local_4749b0b7.
+- **Standbys:** B is local_4749b0b7; A's replacement started 17:40 (local_0f8fc555).
 - **Tooling note for her (told 12-16):** the launch retry counter counts a run stopped at her hold as failed.
 
 ## Which countries have had their no-cut solve
