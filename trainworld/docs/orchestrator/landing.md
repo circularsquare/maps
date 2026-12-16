@@ -42,7 +42,6 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
   `agent-tree.mjs` refuses direct edits to `freeze.GAME` files, and the next sync overwrites any stray commit.
 - **Shared files** (`notes/handoff.md`, `notes/handoff-world.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`): stage only your own lines
   (`checks/keep_hunks.py`); the other orchestrator may have uncommitted lines there.
-- **No commits while a landing runs**: each move of master restarts its checks (4 attempts at most).
 - **Taking back a rule or doc change**: retype the lines by hand; revert a file only when it is many lines.
 
 ## Land and archive a tree

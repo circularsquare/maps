@@ -34,7 +34,8 @@
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
-// only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
+// only the main tree's WASM readers wait for (T-4881). If master moves, rebase again. Notes and docs alone keep the checks valid and cost no attempt.
+// A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
 // holds the other. Track rules merge by id. For conflicts left over, decide in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
@@ -1001,6 +1002,14 @@ export function trackRulesNotice(dir, base, tip, finish, main = maps) {
 }
 
 const LAND_ATTEMPTS = 4;
+export function notesOnly(paths) {
+  return paths.every(p => p.endsWith('.md') || /^trainworld\/(notes|docs|wiki)\//.test(p));
+}
+// A net diff can hide a revert, and rename detection can hide a move out of code.
+function notesOnlyMove(from, to) {
+  return git(maps, 'merge-base', from, to) === from &&
+    notesOnly(gitRaw(maps, 'log', '-m', '--format=', '--name-only', '-z', '--no-renames', `${from}..${to}`).split('\0').filter(Boolean));
+}
 function jobRefusal(files) {
   const r = spawnSync(pythonExe(), ['trainworld/tools/rebuildq.py', 'busy'], {
     cwd: maps, input: files.join('\n'), encoding: 'utf8', windowsHide: true, timeout: 30e3,
@@ -1017,15 +1026,14 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
   // Recheck ownership, blockers and dirty work after the wait, even for a tree tested earlier.
   const tw = stageLanding(dir);
   const mainWasm = wantsMainWasm(tw, skipChecks);
-  // T-4880: the commit is built on the master it was rebased onto and checked against (base), never on whatever master is by
-  // then. A commit landing on master in between (the orchestrator's, while the checks ran: 2026-11-30, 214f80b0b) would otherwise
-  // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
-  // refuses, and the landing rebases onto the new master and goes again.
-  let checks;
-  for (let attempt = 1; ;) {
+  // Pin the same base for the retry decision, rebase and squash so a racing commit can't be overwritten.
+  let previous, checks = 'quick checks skipped (--skip-checks)', held;
+  for (let attempt = 0; ;) {
     const refusal = jobRefusal(tw);
     if (refusal) fail(`${treeName}: ${refusal}`);
     const base = git(maps, 'rev-parse', 'master');
+    const reuse = previous && notesOnlyMove(previous, base);
+    if (!reuse && attempt === LAND_ATTEMPTS) fail(`master kept moving for ${LAND_ATTEMPTS} attempts (now ${base.slice(0, 9)}): the commit waits on the branch, nothing of master was changed; land again`);
     tell(`${treeName}: landing.lock held, rebasing onto ${base.slice(0, 9)}`);
     rebaseOnto(dir, base);
     if (mainWasm && !simOwed && othersRebuilding()) {
@@ -1035,12 +1043,13 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
       holdLanding(mine);
       continue;
     }
-    const wasmNote = refreshWasm(dir, base, simOwed);
+    if (!reuse) attempt++;
+    if (previous) say(`master moved from ${previous.slice(0, 9)} to ${base.slice(0, 9)}: ${reuse ? 'only notes or docs, keeping checks' : `attempt ${attempt} of ${LAND_ATTEMPTS}`}`);
+    const wasmNote = reuse ? 'unchanged' : refreshWasm(dir, base, simOwed);
     say(`wasm before the checks: ${wasmNote}`);
-    checks = 'quick checks skipped (--skip-checks)';
-    let wiki = { changed: [], note: '' }, held;
+    let wiki;
     try {
-      if (!skipChecks) {
+      if (!skipChecks && !reuse) {
         tell(`${treeName}: running landing checks${touchesSim(tw) ? ' (full Rust tests if sim/ has no matching pass)' : ''}`);
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
         checks = quickChecks(dir, base, gate);
@@ -1052,8 +1061,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
       gitLoud(dir, 'reset', '-q', base);
       fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
     }
-    if (wiki.note) checks = `${checks}; ${wiki.note}`;
-    say(checks);
+    const summary = wiki.note ? `${checks}; ${wiki.note}` : checks;
+    say(summary);
     gitLoud(dir, 'reset', '-q', '--soft', base);
     if (wiki.changed.length) gitLoud(dir, 'add', '--all', '--', 'trainworld/wiki/read');
     if (!git(dir, 'diff', '--cached', '--name-only')) fail('nothing to commit after rebuilding wiki/read/ (the tree only had stale wiki/read/ changes)');
@@ -1064,18 +1073,14 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     { const busy = busyRefusal(treeName, liveTreeNames(STARTED)); if (busy) fail(`${treeName}: ${busy}; the commit waits on the branch, nothing of master was changed`); }
     if (held?.publish) requireLanding();
     try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
-      const now = git(maps, 'rev-parse', 'master');
-      if (now !== base && attempt < LAND_ATTEMPTS) {
-        attempt++;
-        say(`master moved from ${base.slice(0, 9)} to ${now.slice(0, 9)} while the checks ran (${git(maps, 'log', '-1', '--format=%h %s', now).slice(0, 100)}): rebasing onto it and going again (attempt ${attempt} of ${LAND_ATTEMPTS})`);
+      if (git(maps, 'rev-parse', 'master') !== base) {
+        previous = base;
         continue;
       }
-      const name = path.basename(dir);
-      if (now !== base) fail(`master kept moving for ${LAND_ATTEMPTS} attempts (now ${now.slice(0, 9)}): the commit waits on the branch, nothing of master was changed; land again`);
       // the main tree was clean of these at preflight: they were written while the checks ran
       const blockers = mainBlockers(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean), maps);
       if (blockers.length) {
-        fail(`master did not fast-forward to ${branch}; the commit waits on the branch: ${blockerMessage(blockers, maps)}: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${name} <the same arguments as before>`);
+        fail(`master did not fast-forward to ${branch}; the commit waits on the branch: ${blockerMessage(blockers, maps)}: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${treeName} <the same arguments as before>`);
       }
       fail(`master did not fast-forward to ${branch} (git refused for another reason; see the log): the commit waits on the branch; land again`);
     }
@@ -1087,7 +1092,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
       }
     }
     say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
-    return { tw: landedTw, checks, simChanged: touchesSim(landedTw), publish: held?.publish };
+    return { tw: landedTw, checks: summary, simChanged: touchesSim(landedTw), publish: held?.publish };
   }
 }
 

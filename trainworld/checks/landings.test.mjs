@@ -6,8 +6,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { notesOnly, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
+
+test('landing checks survive only documentation and notes across the entire move', () => {
+  const docs = ['trainworld/notes/asks.json', 'trainworld/docs/map.svg', 'trainworld/wiki/read/index.html',
+    'trainworld/TASKS.md', 'trainworld/GOALS.md', 'README.md'];
+  assert.ok(notesOnly(docs));
+  for (const file of ['trainworld/app/src/game/registry.json', 'trainworld/changelog/next.json',
+    'trainworld/checks/gates.mjs', 'trainworld/docs-old/map.svg', 'other/notes/data', 'README.md.js']) {
+    assert.equal(notesOnly([...docs, file, ...docs]), false, file);
+  }
+});
 
 test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-round-'));
