@@ -1,5 +1,7 @@
 # T-6667 plan: a removed Terminal scissors leg stays removed like any other crossover (E28 goes)
 
+**Call made mid-build, 12-16 04:15 (orchestrator, to t6667):** Neon review PASS (artifacts/trainworld/gemini/t6667-review.md). Now the full suite once (agent_cargo.py test --full), agent_cargo.py check, wasm, node trainworld/checks/held-saves.mjs --new <your tree WASM directory>, gates, and report. A failing test: fix your own code; ask before you change any expected result.
+
 Candidate 6 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "6: yes". Written
 against master fb25b7ccb. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing
 here was run. This is a removal: no rule is added, and R63's wording stays as it is.
