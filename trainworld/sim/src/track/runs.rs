@@ -1246,19 +1246,51 @@ impl Network {
             .collect()
     }
 
-    /// Sole writer of the `line_plats` and `line_ones` read caches from `line_runs`.
+    fn rail_line(&self, i: usize) -> bool {
+        self.line_ok(i as u32) && self.line_bus[i].is_none() && self.line_ferry[i].is_none()
+    }
+
+    pub(super) fn update_line_views(&mut self, touched: &[u32], nodes: &[u32], stations: &[u32]) {
+        let mut lines = touched.to_vec();
+        // Removed stations can still occur in runs until the edit finishes.
+        if !stations.is_empty() || nodes.iter().any(|&n| self.is_station(n)) {
+            let reached = |n: u32| nodes.binary_search(&n).is_ok();
+            for i in 0..self.line_count() {
+                if self.rail_line(i) && (self.line_stops(i as u32).iter().copied().any(reached)
+                    || self.line_runs[i].iter().flatten().any(|s| reached(s.node) || reached(s.serves))) {
+                    lines.push(i as u32);
+                }
+            }
+            lines.sort_unstable();
+            lines.dedup();
+        }
+        for l in lines {
+            if self.rail_line(l as usize) {
+                self.write_line_views(l as usize, false);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn check_line_views(&self) {
+        for i in 0..self.line_count() {
+            if self.rail_line(i) {
+                assert_eq!(self.line_plats[i], self.runs_plats(&self.line_runs[i], false), "platforms on line {i}");
+                assert_eq!(self.line_ones[i], ones_of(self, &self.line_runs[i]), "one-way stops on line {i}");
+                assert_eq!(self.line_beside[i], self.way_beside(i as u32), "one-way platforms on line {i}");
+            }
+        }
+    }
+
     pub(crate) fn write_line_views(&mut self, i: usize, mid_batch: bool) {
         self.line_plats[i] = self.runs_plats(&self.line_runs[i], mid_batch);
         self.line_ones[i] = ones_of(self, &self.line_runs[i]);
+        self.line_beside[i] = self.way_beside(i as u32);
     }
 
-    /// Re-derive the `line_plats` and `line_ones` read caches for every live non-share rail line at the end of every
-    /// `derive` (real or trial), so batch edits, sketches and undos never keep them worked out from mid-batch track
-    /// and stations.
     pub(crate) fn refresh_line_views(&mut self) {
         for i in 0..self.line_count() {
-            let l = i as u32;
-            if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
+            if !self.rail_line(i) {
                 continue;
             }
             self.write_line_views(i, false);

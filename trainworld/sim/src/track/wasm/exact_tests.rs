@@ -1305,7 +1305,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
 }
 
 /// T-5202: exact-stop protection is scoped to lines affected by the edit and newly broken stop points.
-/// An unrelated exact line with pre-existing stale `line_plats` must never block a track split
+/// An exact line with an unreachable pinned platform must never block a track split
 /// or crossover on another corridor, while real exact-stop lines on the edited track remain protected.
 #[test]
 fn t5202_exact_stop_check_scoped_to_affected_lines() {
@@ -1346,9 +1346,15 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     assert_eq!(t.set_line_with_trains(l2, &[a2, b2, c2], 6, 4, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
 
-    // Inject pre-existing stale/mismatched exact stop data on unrelated Line l1:
-    // a bogus platform key at B1.
-    t.w.net.line_plats[l1 as usize].push((b1, 0, 99));
+    let eastbound = |api: &TrackApi, line, station| {
+        let place = plat_of(&api.w.net, line).iter().find(|x| x.0 == station && x.1 == 0).expect("eastbound platform").2;
+        let edge = api.w.net.anchor_of(station).unwrap().0;
+        let slot = api.w.net.edge_recs[edge as usize].slot_of(place).unwrap();
+        (edge, slot)
+    };
+    let (host, slot) = eastbound(&t, l1, b1);
+    assert_eq!(t.set_tracks_way(&[host], &[slot], &[2]), 0, "{}", t.issues());
+    assert!(t.line_broken(l1));
 
     // 1. Placing a crossover on Corridor 2 (between B2 and C2) MUST succeed despite l1's stale stop points.
     let edge_near = |api: &TrackApi, x: f64, y: f64| {
@@ -1377,10 +1383,13 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     let plan1 = t.plan_crossover(e1_cor, [s_xo1 - 40.0, s_xo1 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 1");
     assert_eq!(t.run(Op::Batch(plan1.ops)), 0, "bare-track crossover on l1 must not be blocked by pre-existing stale plat: {}", t.issues());
 
+    assert!(t.line_broken(l1));
+    // Direction changes stop at junctions, so restore the original track across both crossover splits.
+    assert_eq!(t.set_tracks_way(&plan1.halves, &[slot; 3], &[1; 3]), 0, "{}", t.issues());
+    assert!(!t.line_broken(l1));
+
     // 4. T-5417: Flipping l2's active track at B2 succeeds and reports Broken for l2 (not l1).
-    let e2_b2 = t.w.net.anchor_of(b2).unwrap().0;
-    let picked_place2 = plat_of(&t.w.net,l2).iter().find(|x| x.0 == b2 && x.1 == 0).expect("l2 eastbound plat at B2").2;
-    let picked_slot2 = t.w.net.edge_recs[e2_b2 as usize].slot_of(picked_place2).unwrap();
+    let (e2_b2, picked_slot2) = eastbound(&t, l2, b2);
     let before_refuse = t.save();
     assert_eq!(t.set_tracks_way(&[e2_b2], &[picked_slot2], &[2]), 0, "{}", t.issues());
     assert!(t.line_broken(l2));
@@ -1389,9 +1398,7 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     assert_eq!(t.save(), before_refuse, "state restored after undo");
 
     // 5. T-5417: Flipping l1's valid active platform track at B1 succeeds and reports Broken for l1.
-    let e1_b1 = t.w.net.anchor_of(b1).unwrap().0;
-    let picked_place1 = plat_of(&t.w.net,l1).iter().find(|x| x.0 == b1 && x.1 == 0).expect("l1 eastbound plat at B1").2;
-    let picked_slot1 = t.w.net.edge_recs[e1_b1 as usize].slot_of(picked_place1).unwrap();
+    let (e1_b1, picked_slot1) = eastbound(&t, l1, b1);
     let before_refuse1 = t.save();
     assert_eq!(t.set_tracks_way(&[e1_b1], &[picked_slot1], &[2]), 0, "{}", t.issues());
     assert!(t.line_broken(l1));

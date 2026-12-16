@@ -125,6 +125,30 @@ impl<'a> Search<'a> {
 
 
 impl Network {
+    /// Cuts join their station to both ends of the host piece. Keep dead seeds too
+    /// because a line may still refer to a stop just removed.
+    pub(crate) fn track_part(&self, seeds: impl Iterator<Item = u32>) -> (Vec<u32>, Vec<u32>) {
+        use std::collections::HashSet;
+        let mut nodes = HashSet::new();
+        let mut pieces = HashSet::new();
+        let mut todo: Vec<_> = seeds.collect();
+        while let Some(n) = todo.pop() {
+            if !nodes.insert(n) || !self.node_ok(n) {
+                continue;
+            }
+            let ends = self.node_ports[n as usize].ends().iter().map(|c| c >> 1);
+            for e in ends.chain(self.anchor_of(n).map(|x| x.0)) {
+                if self.edge_ok(e) && pieces.insert(e) {
+                    todo.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
+                    todo.extend(self.stops_cut_on(e));
+                }
+            }
+        }
+        let mut nodes: Vec<_> = nodes.into_iter().collect();
+        nodes.sort_unstable();
+        (nodes, pieces.into_iter().collect())
+    }
+
     pub fn bus_busways(&self, l: u32, ways: impl FnOnce() -> std::sync::Arc<bus::busway::Busways>) -> Vec<u32> {
         let Some(r) = self.line_bus.get(l as usize).and_then(|b| b.as_ref()) else { return vec![] };
         if !r.kinds.iter().any(|k| k & bus::K_BUSWAY != 0) {
@@ -315,7 +339,7 @@ impl Network {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && (over(l) || (any_one_way && self.way_beside(l)))
+                    && (over(l) || (any_one_way && self.line_beside[l as usize]))
             })
             .collect()
     }

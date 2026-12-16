@@ -193,9 +193,7 @@ impl Network {
         // Line-only sketches leave the whole network's stub turns unchanged. Clear them before
         // compile_piece can free TrackIds so nothing in the compile window reads dead ids (I0).
         let recompile_stubs = !nodes.is_empty() || !pieces.is_empty() || !recut.is_empty() || !t.stations.is_empty();
-        if recompile_stubs {
-            self.stubs = Default::default();
-        }
+        let saved = recompile_stubs.then(|| std::mem::take(&mut self.stubs));
         for &e in &pieces {
             self.compile_piece(e);
             self.derive_parts(e);
@@ -226,9 +224,15 @@ impl Network {
                 refit.push(e);
             }
         }
-        if recompile_stubs {
-            self.compile_stub_turns();
-        }
+        let reached = if let Some(saved) = saved {
+            // A removed anchor no longer leads to its former host.
+            let hosts = recut.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]);
+            let (part, reached_edges) = self.track_part(nodes.iter().chain(&t.stations).copied().chain(hosts));
+            self.update_stub_turns(saved, &reached_edges, &edges);
+            part
+        } else {
+            vec![]
+        };
         // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
         let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
         d.built_moved.extend(refit.iter().chain(&d.ways).chain(&recut).chain(&t.built_edges).copied().filter(|&e| self.edge_built[e as usize]));
@@ -327,26 +331,6 @@ impl Network {
         edges.extend_from_slice(&recut);
         edges.sort_unstable();
         edges.dedup();
-        // Broken flags of lines through touched edges and of touched lines.
-        let mut lines: Vec<u32> = t.lines.clone();
-        lines.extend_from_slice(&t.backs);
-        for &e in &edges {
-            lines.extend_from_slice(self.lines_on_edge(e));
-        }
-        for &n in &t.stations {
-            for l in 0..self.line_count() as u32 {
-                if self.line_ok(l) && self.line_stops(l).contains(&n) {
-                    lines.push(l);
-                }
-            }
-        }
-        if check_back_watch {
-            lines.extend(self.back_watch(&edges));
-        } else {
-            lines.extend(self.back_over(&edges));
-        }
-        lines.sort_unstable();
-        lines.dedup();
         // T-5729: an older save below BALLOON_LEVEL has no LBL1 block; fill line_kind once from lap_kind before check_line.
         let infer = std::mem::take(&mut self.balloons_old);
         let single = std::mem::take(&mut self.single_balloons_old);
@@ -369,7 +353,27 @@ impl Network {
                 }
             }
         }
-        self.refresh_line_views();
+        self.update_line_views(&t.lines, &reached, &t.stations);
+        // Broken flags of lines through touched edges and of touched lines.
+        let mut lines: Vec<u32> = t.lines.clone();
+        lines.extend_from_slice(&t.backs);
+        for &e in &edges {
+            lines.extend_from_slice(self.lines_on_edge(e));
+        }
+        for &n in &t.stations {
+            for l in 0..self.line_count() as u32 {
+                if self.line_ok(l) && self.line_stops(l).contains(&n) {
+                    lines.push(l);
+                }
+            }
+        }
+        if check_back_watch {
+            lines.extend(self.back_watch(&edges));
+        } else {
+            lines.extend(self.back_over(&edges));
+        }
+        lines.sort_unstable();
+        lines.dedup();
         for l in lines {
             if self.line_ok(l) {
                 self.line_broken[l as usize] = self.check_line(l).is_err();
@@ -419,6 +423,11 @@ impl Network {
         d.rails = rails;
         d.edges = edges;
         d.nodes = nodes;
+        #[cfg(test)]
+        {
+            assert_eq!(self.stubs, self.compile_stub_turns());
+            self.check_line_views();
+        }
         d
     }
 

@@ -65,6 +65,7 @@ impl Network {
             dg: Default::default(),
             dedges: Default::default(),
             stubs: Default::default(),
+            stub_parts: Default::default(),
             node_heading: vec![],
             node_free: vec![],
             edge_alive: vec![],
@@ -114,6 +115,7 @@ impl Network {
             line_xo_drops: vec![],
             line_legacy_ends: vec![],
             line_ones: vec![],
+            line_beside: vec![],
             line_plats: vec![],
             load_table: LoadTable::default(),
             line_only: vec![],
@@ -513,6 +515,7 @@ impl Network {
         self.line_xo_drops.push(vec![]);
         self.line_legacy_ends.push(vec![]);
         self.line_ones.push(vec![]);
+        self.line_beside.push(false);
         self.line_plats.push(vec![]);
         self.line_only.push(vec![]);
         self.line_back.push(None);

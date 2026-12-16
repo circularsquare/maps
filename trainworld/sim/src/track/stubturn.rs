@@ -24,8 +24,8 @@
 use super::compile::TrackId;
 use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
 
-/// Every stub turn of the network, worked out again at the end of each compile (`compile_stub_turns`).
-#[derive(Clone, Debug, Default)]
+/// One single's contributions, or the sorted, deduplicated network table.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StubTurns {
     /// Each move a stub turn makes that no node table holds (into W, along it, the turn at R, out of it), sorted.
     moves: Vec<(PathEntry, PathEntry)>,
@@ -48,7 +48,7 @@ pub struct StubTurns {
 }
 
 /// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StubW {
     pub slow_s: f64,
     pub r: u32,
@@ -105,18 +105,62 @@ impl Network {
         ends
     }
 
-    pub(crate) fn compile_stub_turns(&mut self) {
+    fn stub_part(&self, s: u32) -> Option<StubTurns> {
+        if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
+            return None;
+        }
         let mut st = StubTurns::default();
-        for s in 0..self.edge_count() as u32 {
-            if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
-                continue;
+        let xo = self.is_crossover_single(s);
+        for w in 0..2 {
+            for (c, slot) in self.stub_links(s, w, xo) {
+                self.stub_at(s, w, c, slot, &mut st);
             }
-            let xo = self.is_crossover_single(s);
-            for w in 0..2 {
-                for (c, slot) in self.stub_links(s, w, xo) {
-                    self.stub_at(s, w, c, slot, &mut st);
+        }
+        (st != StubTurns::default()).then_some(st)
+    }
+
+    pub(super) fn update_stub_turns(&mut self, saved: StubTurns, reached: &[u32], edges: &[u32]) {
+        let mut changed = false;
+        for &e in edges {
+            if !self.edge_ok(e) {
+                changed |= self.stub_parts.remove(&e).is_some();
+            }
+        }
+        for &s in reached {
+            #[cfg(test)]
+            if self.edge_tracks[s as usize] == 1 {
+                super::scans::count("stub_part", 1);
+            }
+            let next = self.stub_part(s);
+            if self.stub_parts.get(&s) != next.as_ref() {
+                changed = true;
+                if let Some(part) = next {
+                    self.stub_parts.insert(s, part);
+                } else {
+                    self.stub_parts.remove(&s);
                 }
             }
+        }
+        // Single id order preserves the old input order for ties in the unstable sorts.
+        self.stubs = if changed { Self::merge_stub_parts(self.stub_parts.values()) } else { saved };
+    }
+
+    #[cfg(test)]
+    pub(super) fn compile_stub_turns(&self) -> StubTurns {
+        let parts: Vec<_> = (0..self.edge_count() as u32).filter_map(|s| self.stub_part(s)).collect();
+        Self::merge_stub_parts(&parts)
+    }
+
+    fn merge_stub_parts<'a>(parts: impl IntoIterator<Item = &'a StubTurns>) -> StubTurns {
+        let mut st = StubTurns::default();
+        for part in parts {
+            st.moves.extend_from_slice(&part.moves);
+            st.shunt_in.extend_from_slice(&part.shunt_in);
+            st.shunt_out.extend_from_slice(&part.shunt_out);
+            st.legs.extend_from_slice(&part.legs);
+            st.slow.extend_from_slice(&part.slow);
+            st.wrong.extend_from_slice(&part.wrong);
+            st.arrivals.extend_from_slice(&part.arrivals);
         }
         st.moves.sort_unstable();
         st.moves.dedup();
@@ -133,7 +177,7 @@ impl Network {
         st.wrong.dedup_by_key(|x| x.0);
         st.arrivals.sort_unstable();
         st.arrivals.dedup();
-        self.stubs = st;
+        st
     }
 
     /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.

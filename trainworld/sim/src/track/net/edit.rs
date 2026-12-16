@@ -486,6 +486,7 @@ impl Network {
                 } else {
                     self.line_ones[i].clear();
                     self.line_plats[i].clear();
+                    self.line_beside[i] = false;
                 }
                 self.line_kind[i] = kind;
                 self.line_limit[i] = d.limit;
@@ -523,6 +524,7 @@ impl Network {
                 self.line_legacy_ends[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();
+                self.line_beside[i] = false;
                 self.line_only[i].clear();
                 if self.line_back[i].take().is_some() {
                     self.touch.backs.push(id);

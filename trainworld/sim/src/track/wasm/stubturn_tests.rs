@@ -90,6 +90,22 @@ fn arrival_pair() -> (TrackApi, u32, u32) {
     (a, w, es)
 }
 
+#[test]
+fn t6562_stub_parts_follow_connected_track() {
+    use crate::track::scans;
+    let (mut a, _, _) = arrival_pair();
+    let end = node_near(&a, 4000.0);
+    let count = || scans::take_steps().iter().filter(|s| s.name == "stub_part").map(|s| s.count).sum::<u64>();
+    assert_ne!(a.w.net.stubs, Default::default());
+    count();
+    assert_eq!(a.add_route(&[0., 0., 0., 2000., 0., 0., 0., 1500., 2000., 0.], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(count(), 0);
+    assert_eq!(a.w.net.stubs, a.w.net.compile_stub_turns());
+    assert_eq!(a.add_route(&[1., end as f64, 0., 0., 0., 0., 0., 5500., 0., 0.], &[], 2, false), 0, "{}", a.issues());
+    assert!(count() >= 2);
+    assert_eq!(a.w.net.stubs, a.w.net.compile_stub_turns());
+}
+
 /// Test 1: reversing through the stub behind the terminus platform: no track's way changes, the line is accepted with
 /// auto crossovers off, and the cycle's return run stands at its first stop rather than passing it.
 #[test]

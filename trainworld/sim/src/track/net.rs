@@ -1149,6 +1149,7 @@ pub struct Network {
     pub dedges: super::derived::DerivedEdges,
     /// Derived: the stub turns, reversing on one-way multi-track down to the next crossover (`stubturn.rs`, T-5415).
     pub stubs: super::stubturn::StubTurns,
+    pub(super) stub_parts: std::collections::BTreeMap<u32, super::stubturn::StubTurns>,
     /// Derived: the track heading through the node.
     pub node_heading: Vec<f64>,
     node_free: Vec<u32>,
@@ -1227,6 +1228,7 @@ pub struct Network {
     pub line_legacy_ends: Vec<Vec<u32>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
+    pub(super) line_beside: Vec<bool>,
     /// Read cache of the runs' platform picks (`write_line_views`), read by `aimed_platform` and run matching.
     pub line_plats: Vec<Vec<(u32, u8, u8)>>,
     pub load_table: LoadTable,
