@@ -1,5 +1,7 @@
 # T-6705 plan: no line runs past its last stop to turn back, and no end station lends its turn
 
+**Call made mid-build, 12-16 12:31 (orchestrator, to t6705b):** The plan has a design round 2 at the top of notes/T-6705-plan.md (from the Neon diagnosis in your tree's notes/T-6705-diagnosis.md), checked in notes/T-6705-check2.md (PASS WITH FIXES). Build the amendment on your tree, with the check's fixes as orchestrator calls: (1) t6283_reverse_search_matches_forward compares fresh = false only for the reverse search; (2) t6283_short_line_stops_at_last_destination uses fresh = false; (3) same_line_every_order starts only from stops a line can turn at; (4) anchor_of clamps through edge_len.get(piece) so a bad piece id can't panic. These three test edits and the 24 in the amendment's table are the only expected results you change. Restore T-3595 (built_past_a_headshunt_to_a_station_leaves_the_line_running) to master's expectation: the amendment overturns my earlier call, it is a partway reversal. R27 goes back to the plan's wording. Then the full Rust suite. General rule: fix your own code and carry on; stop and ask only before you change any other test's expected result, loosen or skip a check, or change a rule.
+
 ## Design round 2 (12-16)
 Read against master ba7972787, tree t6705b's diff and its notes/T-6705-diagnosis.md. **t6705b stays the base**: its
 model is the plan's. This section overrides any later line or mid-build call it contradicts.
