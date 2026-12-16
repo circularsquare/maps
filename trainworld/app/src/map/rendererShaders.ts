@@ -105,6 +105,17 @@ vec3 profitRgb(float pv) {
 }`;
 export const BP_FADE_GLSL = `vec3 bpFadeRgb(vec3 c, bool swOff) { return swOff ? mix(c, u_bp_off_fade, 0.8) : mix(c, vec3(1.0), 0.45); }`;
 export const TRACK_PAINT_GLSL = `${LEVEL_RGB_GLSL}\n${SPEED_RGB_GLSL}\n${DIRECTION_GLSL}\n${PROFIT_GLSL}\n${BP_FADE_GLSL}`;
+// Track strokes resume inside the boxes after platforms draw, so both passes need distinct units.
+export const STROKE_STATION_UNITS = {
+  colours: 2,
+  bends: 3,
+  platformOffsets: 9,
+  stationLine: 11,
+  profit: 12,
+  selectedEdges: 13,
+  aheadLines: 14,
+  aheadEdges: 15,
+} as const;
 export const TRACK_PAINT_UNIFORMS = ["u_paint", "u_level_colours", "u_heading", "u_casing_rgb", "u_profit", "u_profit_n", "u_track", "u_bp_off_rail", "u_bp_off_fade", "u_level_hide"] as const;
 export interface TrackPaint {
   mode: 0 | 1 | 2 | 3 | 4;
@@ -124,9 +135,9 @@ export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebG
   gl.uniform3fv(u.u_heading, p.headingColours);
   gl.uniform3fv(u.u_casing_rgb, p.casingRgb);
   gl.uniform1i(u.u_profit_n, p.profitTex ? p.profitN : 0);
-  gl.activeTexture(gl.TEXTURE12);
+  gl.activeTexture(gl.TEXTURE0 + STROKE_STATION_UNITS.profit);
   gl.bindTexture(gl.TEXTURE_2D, p.profitTex);
-  gl.uniform1i(u.u_profit, 12);
+  gl.uniform1i(u.u_profit, STROKE_STATION_UNITS.profit);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform3fv(u.u_track, p.trackRgb);
   gl.uniform3fv(u.u_bp_off_rail, p.bpOffRail);
@@ -1064,6 +1075,7 @@ uniform highp int u_no_bp;
 uniform float u_pixel;
 uniform vec2 u_track_w; // single-track drawn half width, unspread double-track outer edge (px)
 uniform highp sampler2D u_stline;
+uniform highp sampler2D u_offsets;
 in vec3 a_st;
 in vec2 a_axis;
 in vec4 a_shape;
@@ -1071,12 +1083,40 @@ in vec4 a_plat;         // station index, packed mode (0-4) | (use0 << 3) | (use
 in float a_sel;
 out float v_u;
 out float v_s;
-flat out float v_w;
+out float v_w;
 flat out float v_len;
 flat out float v_dpr;
 flat out float v_alpha;
 flat out int v_mode;
 flat out ivec2 v_use;
+vec2 stripEdges(int mode, vec2 p, float perLoc, float neg, float posSide) {
+  float gap = 0.75 * u_pixel;
+  float rimGap = u_ring + 2.0 * u_pixel;
+  float singleH = u_track_w.x, dblOut = u_track_w.y;
+  float y0 = 0.0, y1 = 0.0;
+  if (mode == 0) {
+    y0 = max(p.x * perLoc + singleH + gap, -neg + rimGap);
+    y1 = min(p.y * perLoc - singleH - gap, posSide - rimGap);
+  } else if (mode == 1) {
+    float a = p.x * perLoc + singleH + gap, b = p.y * perLoc - singleH - gap;
+    y0 = max(a, -neg + rimGap);
+    y1 = min(a + 0.55 * max(0.0, b - a), posSide - rimGap);
+  } else if (mode == 2) {
+    float a = p.x * perLoc + singleH + gap, b = p.y * perLoc - singleH - gap;
+    y1 = min(b, posSide - rimGap);
+    y0 = max(b - 0.55 * max(0.0, b - a), -neg + rimGap);
+  } else if (mode == 3) {
+    if (p.y < 0.0) { y0 = -neg + rimGap; y1 = p.x * perLoc - singleH - gap; }
+    else { y0 = p.x * perLoc + singleH + gap; y1 = posSide - rimGap; }
+  } else {
+    float dir = p.y;
+    float trackEdge = p.x > 0.5 ? singleH : dblOut;
+    float outerEdge = (dir < 0.0 ? neg : posSide) - rimGap;
+    if (dir < 0.0) { y0 = -outerEdge; y1 = -trackEdge - gap; }
+    else { y0 = trackEdge + gap; y1 = outerEdge; }
+  }
+  return vec2(y0, y1);
+}
 ${CENTRE_GLSL}
 ${BOX_HW_GLSL}
 void main() {
@@ -1099,36 +1139,18 @@ void main() {
   float mPx = kAt(mid.y) * perLoc;
   float neg = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_NEG}, true);
   float posSide = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_POS}, true);
-  float gap = 0.75 * u_pixel;
-  float rimGap = u_ring + 2.0 * u_pixel;
-  float singleH = u_track_w.x, dblOut = u_track_w.y;
-  int packed = int(a_plat.y + 0.5);
+  int packed = int(a_plat.y);
   int mode = packed & 7;
-  float y0 = 0.0, y1 = 0.0;
-  if (mode == 0) {
-    y0 = max(a_plat.z * perLoc + singleH + gap, -neg + rimGap);
-    y1 = min(a_plat.w * perLoc - singleH - gap, posSide - rimGap);
-  } else if (mode == 1) {
-    float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
-    y0 = max(a, -neg + rimGap);
-    y1 = min(a + 0.55 * max(0.0, b - a), posSide - rimGap);
-  } else if (mode == 2) {
-    float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
-    y1 = min(b, posSide - rimGap);
-    y0 = max(b - 0.55 * max(0.0, b - a), -neg + rimGap);
-  } else if (mode == 3) {
-    if (a_plat.w < 0.0) { y0 = -neg + rimGap; y1 = a_plat.z * perLoc - singleH - gap; }
-    else { y0 = a_plat.z * perLoc + singleH + gap; y1 = posSide - rimGap; }
-  } else {
-    float dir = a_plat.w;
-    float trackEdge = a_plat.z > 0.5 ? singleH : dblOut;
-    float outerEdge = (dir < 0.0 ? neg : posSide) - rimGap;
-    if (dir < 0.0) { y0 = -outerEdge; y1 = -trackEdge - gap; }
-    else { y0 = trackEdge + gap; y1 = outerEdge; }
-  }
-  float w = y1 - y0;
-  if (w < 0.75 * u_pixel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 edges = stripEdges(mode, a_plat.zw, perLoc, neg, posSide);
+  if (edges.y - edges.x < 0.75 * u_pixel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int idx = gl_VertexID >> 1;
+  int row = packed >> 7;
+  if (row > 0) {
+    int t = (row - 1) * ${PLATFORM_POINTS} + idx;
+    vec2 shift = texelFetch(u_offsets, ivec2(t % ${TEX_W}, t / ${TEX_W}), 0).xy;
+    edges = stripEdges(mode, a_plat.zw + shift, perLoc, neg, posSide);
+    if (edges.y < edges.x) edges = vec2((edges.x + edges.y) * 0.5);
+  }
   int side = gl_VertexID & 1;
   int stIdx = int(a_plat.x + 0.5);
   vec2 qCur = centrePoint(stIdx, idx, a_st.xy, cs, along, across);
@@ -1137,7 +1159,7 @@ void main() {
   vec2 tang = qNext - qPrev;
   tang = length(tang) > 1e-6 ? normalize(tang) : vec2(1.0, 0.0);
   vec2 nrmL = vec2(-tang.y, tang.x);
-  vec2 pos = qCur + nrmL * (side == 0 ? y0 : y1);
+  vec2 pos = qCur + nrmL * edges[side];
   bool terminal = (flags & ${ST_TERMINAL}) != 0 && (flags & ${ST_BUFFER}) != 0;
   if (idx == 0) {
     float seg = length(qNext - qCur);
@@ -1148,7 +1170,7 @@ void main() {
   }
   v_u = float(side);
   v_s = (float(idx) / float(${PLATFORM_POINTS - 1}) * 2.0 - 1.0) * (len / u_pixel);
-  v_w = w;
+  v_w = edges.y - edges.x;
   v_len = len / u_pixel;
   v_dpr = u_pixel;
   v_alpha = (flags & 8) != 0 ? 0.3 : 1.0;
@@ -1164,7 +1186,7 @@ uniform vec3 u_rgb;
 uniform float u_alpha;
 in float v_u;
 in float v_s;
-flat in float v_w;
+in float v_w;
 flat in float v_len;
 flat in float v_dpr;
 flat in float v_alpha;

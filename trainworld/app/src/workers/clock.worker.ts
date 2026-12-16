@@ -1210,7 +1210,7 @@ function platformWayLocal(raw: Float64Array): Float32Array | undefined {
   if (raw.length <= ptBase + 1) return undefined;
   // T-5827: offsets from a point of the way itself, as world positions (millions of m) lose 0.5 m in float32
   const cx = raw[ptBase], cy = raw[ptBase + 1];
-  const wl = platformWayLine(raw, cx, cy, groundK(cy));
+  const wl = platformWayLine(raw, cx, cy, groundK(cy))?.line;
   if (!wl) return undefined;
   const midIdx = ((PLATFORM_POINTS - 1) >> 1) * 2;
   const [mx, my] = packLocal(cx + wl[midIdx], cy + wl[midIdx + 1]);

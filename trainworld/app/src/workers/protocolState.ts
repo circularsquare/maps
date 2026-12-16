@@ -291,6 +291,7 @@ export interface ClockNode {
   heading: number;
   /** a station's platform line (T-1859, `StationInput.line`, workers/platformLines.ts) */
   line?: Float32Array;
+  lineOffs?: Float32Array;
   /** `TrackApi.node_kind` where it is a tram's (2 or 3, T-2926); absent for rail */
   kind?: number;
   /** T-1464: a bus stop that is no station (`ClockBus.stops`), listed so a line's stops all have a

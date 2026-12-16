@@ -331,7 +331,7 @@ const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
 export const groundK = (y: number) => (cs.frame.kind === "merc" ? mercK(y) : 1);
 export type { StationGeo };
 function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
-  const line = platformLineOf(a, ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.platform]);
+  const line = platformLineOf(a, ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.platform])?.line;
   return { id: String(ni[i]), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], heading: ni[i + NODE_COL.heading], length: ni[i + NODE_COL.platform], ...(line ? { line } : {}) };
 }
 /** T-2217: the station buildings as the track model lists them; "" for a name nobody gave (T-3750) */

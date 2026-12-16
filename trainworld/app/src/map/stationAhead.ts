@@ -62,7 +62,7 @@ export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: numb
   // (T-5891: one box where the map draws one, or on the side `changes` holds, from the drawn side where no face says)
   const want = changes.side ?? side, tram = (f & ST_TRAM) !== 0;
   const one = want ? oneBox(changes.side !== undefined ? { ...nd, faces: undefined } : nd, () => want, tram, end) : null;
-  const spans = one ? [one.span] : stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end);
+  const spans = one ? [one.span] : stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end, nd.lineOffs);
   return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: one?.side ?? 0, tram, built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
 }
 

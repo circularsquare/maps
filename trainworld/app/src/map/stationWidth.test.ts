@@ -1,13 +1,38 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxSidePx, ST_OPEN_NEG, ST_OPEN_POS, PLATFORM_HALF_M, SPAN_MIN_EXTRA_PX, type PlatformSpan, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, ONE_FACE_RIM_M, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
-import { anchorSpans, oneBox } from "./trackStrokes";
+import { PLATFORM_POINTS, offAlong, platformWayLine, BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxSidePx, ST_OPEN_NEG, ST_OPEN_POS, PLATFORM_HALF_M, SPAN_MIN_EXTRA_PX, type PlatformSpan, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, ONE_FACE_RIM_M, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
+import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
 import { LINE_PX } from "./rendererParts";
 import { unitPerPxAt } from "./geo";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
+}
+
+{
+  const rail = (side: number, end: number) => [-100, side * 6, 0, 100 / 3, side * 6, 0, 100, side * end, 0];
+  const way = (end: number) => platformWayLine([2, 1, 6, 0, 3, 2, -6, 3, 3, ...rail(1, end), ...rail(-1, end)], 0, 0, 1)!;
+  const { line, lineOffs } = way(3.5);
+  assert(lineOffs, "missing offsets across a spacing change");
+  const last = PLATFORM_POINTS - 1;
+  const length = 400 / 3 + Math.hypot(200 / 3, 2.5);
+  for (let i = 0; i <= last; i++) {
+    const d = length * i / last;
+    const x = d <= 400 / 3 ? d - 100 : 100 / 3 + (d - 400 / 3) * (200 / 3) / (length - 400 / 3);
+    assert(Math.abs(line[2 * i] - x) < 0.01 && line[2 * i + 1] === 0, "box line moved");
+  }
+  for (const side of [-1, 1]) {
+    for (const i of [0, last / 2, last]) {
+      const expected = side * (i === last ? 3.5 : 6);
+      assert(Math.abs(offAlong(lineOffs, i, side * 6) - expected) < 0.01, "platform missed rail");
+    }
+  }
+  const left = offAlong(lineOffs, last, 6) - 1, right = offAlong(lineOffs, last, -6) + 1;
+  assert(-3.5 < right && right < left && left < 3.5, "island crosses its tracks");
+  const [span] = stationSpans([6, -6], [0, 1], false, undefined, lineOffs);
+  assert(span.off - span.half < -6 && span.off + span.half > 6, "wide end outside box");
+  assert(!way(6).lineOffs, "parallel rails need no offsets");
 }
 
 const boxLinePx = interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx = stationRing(BOX_WIDTH_ZOOM);

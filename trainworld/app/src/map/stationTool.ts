@@ -727,7 +727,7 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
   const tram=!!node.kind||!!node.brtStation;
   const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
-  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end);
+  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs);
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
 }
 

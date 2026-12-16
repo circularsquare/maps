@@ -225,6 +225,8 @@ export interface NetworkBuffers {
    * (`p0` track offset, `p1` side +-1), 4 outer side platform on an unspread 1/2-track piece (`p0` 1 single / 0 double,
    * `p1` side +-1); `use0`/`use1` are the `y0`/`y1` edge uses (0 both/none, 1 boarding only, 2 disembarking only). */
   stationPlatforms?: Float32Array;
+  /** Packed strip bits 7 and above select a one-based row of PLATFORM_POINTS edge shifts shared by all boxes. */
+  platformOffsets?: Float32Array;
   /** T-3979: derived tapering wedge polygons connecting diverging anchors of one station */
   stationWedges?: WedgeDraw[];
   stationIds: string[];

@@ -401,6 +401,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationShape: sb.stationShape,
     stationLine: sb.stationLine,
     stationPlatforms: sb.stationPlatforms,
+    platformOffsets: sb.platformOffsets,
     ...(sb.stationWedges.length ? { stationWedges: sb.stationWedges } : {}),
     sampleStroke: lb.sampleStroke.t,
     sampleStrokeBase: lb.sampleStrokeBase,

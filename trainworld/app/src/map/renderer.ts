@@ -39,7 +39,7 @@ import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
-import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
+import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
@@ -116,7 +116,7 @@ export class NetworkRenderer {
   profit: { ratio: Float32Array; edgeN: number } | null = null;
   /** the drawn pieces the texture's cuts were measured on, by edge, and their lengths */
   private profitLens = new Map<number, { pts: Float32Array | undefined; len: number }>();
-  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, curve: null, slevel: null, tail: null };
+  tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, platformOffsets: null, lane: null, curve: null, slevel: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
   crowds = new PlatformCrowds(0);
@@ -430,9 +430,9 @@ export class NetworkRenderer {
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
-    gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
+    gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), STROKE_STATION_UNITS.stationLine);
     this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
-    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
+    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_offsets", "u_rgb", "u_alpha"]);
     this.wedgeFillProg = compile(gl, WEDGE_FILL_VS, WEDGE_FILL_FS);
     this.wedgeFillU = uniforms(gl, this.wedgeFillProg, [...PROJECT_UNIFORMS, "u_rgb", "u_alpha"]);
     this.wedgeRimProg = compile(gl, WEDGE_RIM_VS, WEDGE_RIM_FS);
@@ -802,6 +802,7 @@ export class NetworkRenderer {
       if (n.patch?.stations && this.reachOf.net.serial === n.patch.base) timed("station.reach", () => (this.reachOf = stationReachStep(n, this.reachOf, this.checkPatch || checkPatches())));
       else this.reachOf = null;
     }
+    put("platformOffsets", "platformOffsets", () => [n.platformOffsets ?? new Float32Array(2), "rg32f", TEX_W]);
     put("stationLine", "stationLine", () => [n.stationLine!.length ? n.stationLine! : new Float32Array(2), "rg32f", TEX_W]);
     attrib(this, this.stationProg, "a_shape", this.stationShapeBuf, 4, gl.FLOAT, 1);
     this.stationSelBuf = buffer(this, new Float32Array(Math.max(1, n.stationCount)));

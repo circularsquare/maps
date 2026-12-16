@@ -29,7 +29,7 @@ lines.sync(edges);
 const ni = api.nodes_info(), all = [];
 for (let i = 0; i < ni.length; i += 10) {
   if (!(ni[i + 7] > 0)) continue;
-  const line = lines.of(api, ni[i], ni[i + 1], ni[i + 2], ni[i + 7], kAt(ni[i + 2]));
+  const line = lines.of(api, ni[i], ni[i + 1], ni[i + 2], ni[i + 7], kAt(ni[i + 2]))?.line;
   all.push({ id: String(ni[i]), name: api.node_name(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7], built: ni[i + 8] === 1, ...(line ? { line } : {}) });
 }
 const geo = all.filter((s) => s.built);

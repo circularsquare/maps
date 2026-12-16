@@ -27,7 +27,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
-import { mirrorSpan, platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
+import { LAYOUT_EPS_M, mirrorSpan, platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
  * 2,000 km network, T-063). */
@@ -509,9 +509,9 @@ function centerOfParts(parts: readonly Float32Array[]): Float32Array | undefined
 
 /** Whether a piece's drawn per-slot offsets are a standard unshifted single or symmetric `2 * HALF_GAP_M` double. */
 export function standardLayout(offs: readonly number[]): boolean {
-  if (offs.length === 1) return Math.abs(offs[0]) <= 0.01;
+  if (offs.length === 1) return Math.abs(offs[0]) <= LAYOUT_EPS_M;
   if (offs.length === 2) {
-    return Math.abs(offs[0] + offs[1]) <= 0.01 && Math.abs(Math.abs(offs[0] - offs[1]) - 2 * HALF_GAP_M) <= 0.01;
+    return Math.abs(offs[0] + offs[1]) <= LAYOUT_EPS_M && Math.abs(Math.abs(offs[0] - offs[1]) - 2 * HALF_GAP_M) <= LAYOUT_EPS_M;
   }
   return false;
 }
@@ -523,10 +523,11 @@ export function anchorSpans(
   offs: readonly number[] | undefined,
   slots: readonly number[] | undefined,
   force = false,
+  table?: Float32Array,
 ): PlatformSpan[] {
   if (!offs?.length || !slots?.length) return [];
-  if (!force && standardLayout(offs)) return [];
-  return platformSpans(offs, slots);
+  if (!force && !table && standardLayout(offs)) return [];
+  return platformSpans(offs, slots, table);
 }
 
 /** T-5429: `anchorSpans` of a station's `slots` using its sim per-slot offsets `offs`. `end`, for a station at a track
@@ -537,8 +538,9 @@ export function stationSpans(
   slots: readonly number[] | undefined,
   force: boolean,
   end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean },
+  table?: Float32Array,
 ): PlatformSpan[] {
-  const spans = anchorSpans(offs, slots, force);
+  const spans = anchorSpans(offs, slots, force, table);
   return end && spans.length && runsAgainst(end.first, end.pts, end.atA) ? spans.map(mirrorSpan) : spans;
 }
 
@@ -673,7 +675,7 @@ export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): 
 export interface OneBox { span: PlatformSpan; side: 1 | -1; trackOff: number; use: number }
 
 /** What `oneBox` reads of a station's row (`ClockNode`, `TrackNode`). */
-export interface OneRow { slotOffs?: readonly number[]; slots?: readonly number[]; faces?: readonly number[] }
+export interface OneRow { lineOffs?: Float32Array; slotOffs?: readonly number[]; slots?: readonly number[]; faces?: readonly number[] }
 
 /** T-5891: the one track a station's platforms are on (`OneRow.slots`) and its laid faces there (`OneRow.faces`); null
  * with platforms on more than one track or edges laid both sides of it (an island: a plain box). A track whose way
@@ -702,6 +704,6 @@ export function oneBox(n: OneRow, outside: () => number, tram: boolean, end?: { 
     if (!o) return null;
     sides = o * flip < 0 ? 1 : 2;
   }
-  const s = spanForRun(offs, slot, slot, sides, tram ? TRAM_BOX : 1);
+  const s = spanForRun(offs, slot, slot, sides, tram ? TRAM_BOX : 1, n.lineOffs);
   return { span: back ? mirrorSpan(s) : s, side: (sides === 1 ? -flip : flip) as 1 | -1, trackOff: flip * offs[slot], use };
 }

@@ -181,18 +181,47 @@ export function boxLineShape(way: ArrayLike<number> | undefined, ways: ArrayLike
 /** Packed row stride of `TrackApi::platform_way`: `[key, off_at_s, first_pt, pt_count]`. */
 export const PLATFORM_WAY_STRIDE = 4;
 
+export interface PlatformLine {
+  line: Float32Array;
+  /** Sorted rows of middle offset followed by the sampled offsets, in ground metres left of the line. */
+  lineOffs?: Float32Array;
+}
+
+export const LAYOUT_EPS_M = 0.01;
+const ROW = PLATFORM_POINTS + 1;
+
+export function offAlong(table: Float32Array, point: number, middle: number): number {
+  let r = 0;
+  while (r + ROW < table.length && table[r + ROW] <= middle) r += ROW;
+  const i = r + 1 + point;
+  if (middle <= table[r] || r + ROW === table.length) return table[i] + (middle - table[r]);
+  const t = (middle - table[r]) / (table[r + ROW] - table[r]);
+  return table[i] + t * (table[i + ROW] - table[i]);
+}
+
+function offRange(table: Float32Array, middle: number): [number, number] {
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < PLATFORM_POINTS; j++) {
+    const v = offAlong(table, j, middle);
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  return [lo, hi];
+}
+
 /** Sample `TrackApi::platform_way`'s per-track polylines (world frame, x,y,z triples) at `PLATFORM_POINTS`
  * evenly spaced points along each track, average across tracks, and shift back by `-meanOff` (ground m,
  * `k` world units per ground m) along the world-frame left normal so the line passes through `(cx, cy)` on the
  * piece's centre line. Returns `2 * PLATFORM_POINTS` `(dx, dy)` offsets from `(cx, cy)` in world units, or undefined. */
-export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, k: number): Float32Array | undefined {
+export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, k: number): PlatformLine | undefined {
   if (way.length < 1) return undefined;
   const nTracks = Math.round(way[0]);
   if (nTracks <= 0) return undefined;
   const ptBase = 1 + nTracks * PLATFORM_WAY_STRIDE;
   const P = PLATFORM_POINTS;
   const sumX = new Float64Array(P), sumY = new Float64Array(P);
-  let offSum = 0, used = 0;
+  const tracks: { off: number; pts: Float64Array }[] = [];
+  let offSum = 0;
   for (let t = 0; t < nTracks; t++) {
     const r = 1 + t * PLATFORM_WAY_STRIDE;
     const off = way[r + 1], first = Math.round(way[r + 2]), count = Math.round(way[r + 3]);
@@ -204,6 +233,8 @@ export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, 
       len += Math.hypot(way[o + 3] - way[o], way[o + 4] - way[o + 1]);
     }
     if (len < 1e-9) continue;
+    const pts = new Float64Array(2 * P);
+    tracks.push({ off, pts });
     for (let i = 0; i < P; i++) {
       let left = (len * i) / (P - 1);
       let qx = way[base + (count - 1) * 3], qy = way[base + (count - 1) * 3 + 1];
@@ -214,12 +245,14 @@ export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, 
         if (left <= l) { qx = way[o] + (dx * left) / l; qy = way[o + 1] + (dy * left) / l; break; }
         left -= l;
       }
+      pts[2 * i] = qx - cx;
+      pts[2 * i + 1] = qy - cy;
       sumX[i] += qx;
       sumY[i] += qy;
     }
     offSum += off;
-    used++;
   }
+  const used = tracks.length;
   if (!used) return undefined;
   const meanOff = (offSum / used) * k;
   for (let i = 0; i < P; i++) { sumX[i] /= used; sumY[i] /= used; }
@@ -238,7 +271,21 @@ export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, 
     out[i * 2] = px - cx;
     out[i * 2 + 1] = py - cy;
   }
-  return out;
+  tracks.sort((a, b) => a.off - b.off);
+  const table = new Float32Array(used * ROW);
+  let varies = false;
+  for (let i = 0; i < P; i++) {
+    const a = 2 * Math.max(0, i - 1), b = 2 * Math.min(P - 1, i + 1);
+    const dx = out[b] - out[a], dy = out[b + 1] - out[a + 1], len = Math.hypot(dx, dy);
+    for (let t = 0; t < used; t++) {
+      const { off, pts } = tracks[t], j = 2 * i;
+      const v = len > 1e-9 ? ((pts[j + 1] - out[j + 1]) * dx - (pts[j] - out[j]) * dy) / (len * k) : off;
+      table[t * ROW] = off;
+      table[t * ROW + 1 + i] = v;
+      if (Math.abs(v - off) > LAYOUT_EPS_M) varies = true;
+    }
+  }
+  return varies ? { line: out, lineOffs: table } : { line: out };
 }
 
 /** Convert `2 * PLATFORM_POINTS` world-frame `(dx, dy)` offsets from `(nx, ny)` to local offsets from `(lx, ly)`. */
@@ -282,7 +329,7 @@ export const SPAN_MIN_EXTRA_PX = 1;
 /** A one-platform box can reach further towards another track so facing boxes meet across an island. */
 export const ONE_FACE_RIM_M = 1.7 * SPAN_RIM_M;
 
-export function spanForRun(bySlot: readonly number[], a: number, b: number, face = 0, k = 1): PlatformSpan {
+export function spanForRun(bySlot: readonly number[], a: number, b: number, face = 0, k = 1, table?: Float32Array): PlatformSpan {
   const left = a === 0 && face !== 2, right = b === bySlot.length - 1 && face !== 1;
   const rim = (side: number, slot: number, next: number) => Math.min(
     k * (face === side ? ONE_FACE_RIM_M : SPAN_RIM_M),
@@ -290,11 +337,12 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number, face
   );
   const rimHi = left ? SPAN_RIM_M : rim(1, a, a - 1);
   const rimLo = right ? SPAN_RIM_M : rim(2, b, b + 1);
-  let lo = bySlot[a], hi = lo;
-  for (let s = a + 1; s <= b; s++) {
+  let lo = Infinity, hi = -Infinity;
+  for (let s = a; s <= b; s++) {
     const o = bySlot[s];
-    if (o < lo) lo = o;
-    if (o > hi) hi = o;
+    const range = table && offRange(table, o);
+    lo = Math.min(lo, range ? range[0] : o);
+    hi = Math.max(hi, range ? range[1] : o);
   }
   const top = hi + rimHi, bot = lo - rimLo;
   return { off: (bot + top) / 2, half: (top - bot) / 2, open: (left ? 1 : 0) | (right ? 2 : 0) };
@@ -302,7 +350,7 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number, face
 
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
  * left of its centre line (`station_slot_offs`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
-export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan[] {
+export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined, table?: Float32Array): PlatformSpan[] {
   if (!slots?.length) return [];
   const valid: number[] = [];
   for (const s of slots) if (bySlot[s] !== undefined) valid.push(s);
@@ -314,12 +362,12 @@ export function platformSpans(bySlot: readonly number[], slots: readonly number[
     const s = valid[i];
     if (s === prev) continue;
     if (s !== prev + 1) {
-      out.push(spanForRun(bySlot, start, prev));
+      out.push(spanForRun(bySlot, start, prev, 0, 1, table));
       start = s;
     }
     prev = s;
   }
-  out.push(spanForRun(bySlot, start, prev));
+  out.push(spanForRun(bySlot, start, prev, 0, 1, table));
   return out;
 }
 

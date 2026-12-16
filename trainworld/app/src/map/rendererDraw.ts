@@ -17,7 +17,7 @@ import { FIXED_PITCH, bandGapPx, pitchAt, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
-import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, setTrackPaint, TRAM_WIDTH, type TrackPaint } from "./rendererShaders";
+import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, TRAM_WIDTH, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
@@ -126,19 +126,19 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   setSelLines(gl, u, opt.selLines);
   rnd.selectEdges(opt.selEdges);
   gl.uniform1i(u.u_sel_edge_n, rnd.selEdgesN);
-  gl.activeTexture(gl.TEXTURE13);
+  gl.activeTexture(gl.TEXTURE0 + units.selectedEdges);
   gl.bindTexture(gl.TEXTURE_2D, rnd.selEdgesTex);
-  gl.uniform1i(u.u_sel_edges, 13);
+  gl.uniform1i(u.u_sel_edges, units.selectedEdges);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform2i(u.u_hot, opt.hotLine ?? -1, opt.hotEdge ?? -1);
   // T-4145: what is drawn ahead of the network hides the network's own strokes (map/lineAhead.ts)
   gl.uniform2i(u.u_ahead_n, rnd.aheadLinesTex ? rnd.aheadN[0] : 0, rnd.aheadEdgesTex ? rnd.aheadN[1] : 0);
-  gl.activeTexture(gl.TEXTURE14);
+  gl.activeTexture(gl.TEXTURE0 + units.aheadLines);
   gl.bindTexture(gl.TEXTURE_2D, rnd.aheadLinesTex);
-  gl.uniform1i(u.u_ahead_lines, 14);
-  gl.activeTexture(gl.TEXTURE15);
+  gl.uniform1i(u.u_ahead_lines, units.aheadLines);
+  gl.activeTexture(gl.TEXTURE0 + units.aheadEdges);
   gl.bindTexture(gl.TEXTURE_2D, rnd.aheadEdgesTex);
-  gl.uniform1i(u.u_ahead_edges, 15);
+  gl.uniform1i(u.u_ahead_edges, units.aheadEdges);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_ahead, 0);
   gl.uniform1i(u.u_mode_hide, vis.modes);
@@ -174,7 +174,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform1f(u.u_band, bandOn);
   rnd.bandPitch = rnd.trafficWidths ? FIXED_PITCH : pitchAt(zoom, opt.lineScale);
   gl.uniform1f(u.u_band_pitch, rnd.bandPitch);
-  gl.uniform1i(u.u_stroke_bends, 3);
+  gl.uniform1i(u.u_stroke_bends, units.bends);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
   gl.uniform1f(u.u_band_gap, BAND_GAP ? bandGapPx(BAND_SHARE * wLine / dpr) * dpr : 0);
@@ -202,9 +202,9 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform3fv(u.u_bp_mid, BP_MID_RGB);
   gl.uniform3fv(u.u_bp_rail, BP_RAIL_RGB);
   gl.uniform3fv(u.u_bp_off_mid, rgbf(shades.offMid));
-  gl.activeTexture(gl.TEXTURE2);
+  gl.activeTexture(gl.TEXTURE0 + units.colours);
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
-  gl.uniform1i(u.u_line_colours, 2);
+  gl.uniform1i(u.u_line_colours, units.colours);
   rnd.laneReachPx = lanes.reach;
   const G = lanes.gap * dpr;
   // (track-rules R38) every track lies at its true offset; a double is drawn track by track once its two no longer
@@ -231,7 +231,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all") => {
     if (!s0 || !s0.count) return;
-    gl.activeTexture(gl.TEXTURE3);
+    gl.activeTexture(gl.TEXTURE0 + units.bends);
     gl.bindTexture(gl.TEXTURE_2D, s0.bendTex?.tex ?? null);
     gl.activeTexture(gl.TEXTURE0);
     const { vao: s, ranges } = picked.get(s0) ?? { vao: s0, ranges: null };
@@ -416,7 +416,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
   if (!rnd.placed.length && !rnd.preview?.count && !rnd.marks.previewing) return;
   gl.useProgram(rnd.strokeProg);
   // (the cache's layer was drawn from the profit view's texture unit)
-  gl.activeTexture(gl.TEXTURE12);
+  gl.activeTexture(gl.TEXTURE0 + units.profit);
   gl.bindTexture(gl.TEXTURE_2D, rnd.profitTex);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(u.u_ghost, 1);
@@ -508,9 +508,9 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1iv(su.u_hot_st, rnd.hotList);
     gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
     // each platform's track line (T-254)
-    gl.activeTexture(gl.TEXTURE11);
+    gl.activeTexture(gl.TEXTURE0 + units.stationLine);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
-    gl.uniform1i(su.u_stline, 11);
+    gl.uniform1i(su.u_stline, units.stationLine);
     gl.activeTexture(gl.TEXTURE0);
     // local units per px at BOX_WIDTH_ZOOM (the box's width, T-204)
     const unitAtBox = unitPerPxAt(BOX_WIDTH_ZOOM) / dpr;
@@ -653,7 +653,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.uniform1iv(su.u_hot_st, rnd.hotList);
         }
         gl.uniform1i(su.u_hot_n, hn);
-        gl.activeTexture(gl.TEXTURE11);
+        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
         gl.bindTexture(gl.TEXTURE_2D, rnd.extraLineTex);
         gl.bindVertexArray(rnd.extraVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.extraCount);
@@ -671,7 +671,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       // T-4145: station boxes drawn ahead of the network, their centre lines from their own texture, never hovered
       if (rnd.standCount && rnd.standVao && pass === 0) {
         gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE11);
+        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
         gl.bindTexture(gl.TEXTURE_2D, rnd.standLineTex);
         gl.bindVertexArray(rnd.standVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.standCount);
@@ -683,7 +683,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       // T-4864: planned station boxes under MovePlan, drawn in blueprint blue alongside laid stations
       if (rnd.movePlanStCount && rnd.movePlanStVao && pass === 0) {
         gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE11);
+        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
         gl.bindTexture(gl.TEXTURE_2D, rnd.movePlanStLineTex);
         gl.bindVertexArray(rnd.movePlanStVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.movePlanStCount);
@@ -695,7 +695,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       // T-5066: blueprint boxes for platforms added beside a constructed station
       if (rnd.planCount && rnd.planVao && pass === 0) {
         gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE11);
+        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
         gl.bindTexture(gl.TEXTURE_2D, rnd.planLineTex);
         gl.bindVertexArray(rnd.planVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.planCount);
@@ -707,7 +707,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       // T-5159: blueprint preview boxes for constructed stations with pending held platform-face edits
       if (rnd.heldCount && rnd.heldVao && pass === 0) {
         gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE11);
+        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
         gl.bindTexture(gl.TEXTURE_2D, rnd.heldLineTex);
         gl.bindVertexArray(rnd.heldVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.heldCount);
@@ -810,23 +810,26 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
         gl.uniform1f(pu.u_pixel, dpr);
         gl.uniform2f(pu.u_track_w, singleHalf, doubleOuter);
-        gl.uniform1i(pu.u_stline, 11);
+        gl.activeTexture(gl.TEXTURE0 + units.platformOffsets);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.platformOffsets);
+        gl.uniform1i(pu.u_offsets, units.platformOffsets);
+        gl.uniform1i(pu.u_stline, units.stationLine);
         gl.uniform3f(pu.u_rgb, 0, 0, 0);
         gl.uniform1f(pu.u_alpha, platAlpha);
         if (hasPlats) {
-          gl.activeTexture(gl.TEXTURE11);
+          gl.activeTexture(gl.TEXTURE0 + units.stationLine);
           gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindVertexArray(pVao);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, pCount);
         }
         if (hasExtraPlats) {
-          gl.activeTexture(gl.TEXTURE11);
+          gl.activeTexture(gl.TEXTURE0 + units.stationLine);
           gl.bindTexture(gl.TEXTURE_2D, rnd.extraLineTex);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindVertexArray(rnd.extraPlatVao);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.extraPlatCount);
-          gl.activeTexture(gl.TEXTURE11);
+          gl.activeTexture(gl.TEXTURE0 + units.stationLine);
           gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
           gl.activeTexture(gl.TEXTURE0);
         }
@@ -1000,7 +1003,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     // a pill is never shorter than about 2.9 times its width
     gl.uniform2f(rnd.trainU.u_min_px, tw * 2.2 / 0.75, tw);
     bindTrainTextures(rnd, rnd.trainU);
-    gl.uniform1i(rnd.trainU.u_line_colours, 2);
+    gl.uniform1i(rnd.trainU.u_line_colours, units.colours);
     gl.uniform1i(rnd.trainU.u_sel_line, opt.selLine);
     setSelLines(gl, rnd.trainU, opt.selLines);
     gl.uniform1f(rnd.trainU.u_dim, opt.dimOthers ?? 1);
@@ -1330,6 +1333,6 @@ export function bindTrainTextures(rnd: NetworkRenderer, u: Record<string, WebGLU
   bind(14, rnd.tex.bends, u.u_bends);
   bind(1, rnd.tex.lines, u.u_lines);
   gl.uniform1i(u.u_back_base, rnd.net ? backBaseOf(rnd.net.lineTable, rnd.net.meta) : 0);
-  gl.activeTexture(gl.TEXTURE2);
+  gl.activeTexture(gl.TEXTURE0 + units.colours);
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
 }

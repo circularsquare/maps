@@ -27,6 +27,7 @@ import type { ExtraStationBoxes, NetPatch, Strokes, WedgeDraw } from "./networkT
 import { fault } from "./selfTest";
 import {
   PLATFORM_POINTS,
+  offAlong,
   ST_BUFFER,
   ST_BUILDING,
   ST_ONE,
@@ -263,6 +264,7 @@ export interface StationsBuildResult {
   stationShape: Float32Array;
   stationLine: Float32Array;
   stationPlatforms: Float32Array;
+  platformOffsets?: Float32Array;
   stationWedges: WedgeDraw[];
   plannedStations?: { count: number; st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
   extraBoxes?: ExtraStationBoxes;
@@ -453,7 +455,7 @@ export function buildStations(
     // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
     const split = splits.stations.has(n.id);
     const isOne = slotted && !split && !!oneTrack(n);
-    const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end) : [];
+    const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end, n.lineOffs) : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
@@ -576,16 +578,28 @@ export function buildStations(
     c.extra.forEach((ex, k) => extraList.push({ owner: i, lx, ly, flag: flag | spanFlags(c.spans?.[k + 1]), ...ex }));
   }
   // T-5092: faint platform rectangles matching each station's actual side/island layout (4 floats per strip)
-  const platOut: number[] = [], extraPlatOut: number[] = [];
+  const platOut: number[] = [], extraPlatOut: number[] = [], offsets: number[] = [];
   for (let i = 0; i < st.length; i++) {
     const n = st[i];
     if (n.brtStation || n.port) continue;
     const flags = Math.round(stations[i * 3 + 2]);
-    const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
+    const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+    const strip = (target: number[], box: number, boxOff: number, mode: number, u0: number, u1: number, a: number, b: number) => {
+      const table = n.lineOffs;
+      let row = 0;
+      if (table && mode !== 4) {
+        row = offsets.length / (2 * PLATFORM_POINTS) + 1;
+        for (let j = 0; j < PLATFORM_POINTS; j++) {
+          offsets.push((a - offAlong(table, j, a)) * perM, mode === 3 ? 0 : (b - offAlong(table, j, b)) * perM);
+        }
+      }
+      const packed = mode | (u0 << 3) | (u1 << 5) | (row << 7);
+      target.push(box, packed, mode === 4 ? a : (boxOff - a) * perM, mode >= 3 ? b : (boxOff - b) * perM);
+    };
     // T-5891: a one-platform box's one strip, from its track out to its rim on its platform's side
     const one = stationsSeen.get(n.id)?.one;
     if (one) {
-      platOut.push(i, pack(3, one.side > 0 ? one.use : 0, one.side < 0 ? one.use : 0), -(one.trackOff - one.span.off) / Math.cos(n.lat * Math.PI / 180), one.side);
+      strip(platOut, i, one.span.off, 3, one.side > 0 ? one.use : 0, one.side < 0 ? one.use : 0, one.trackOff, one.side);
       continue;
     }
     const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
@@ -599,21 +613,18 @@ export function buildStations(
           const sl = n.faces[k];
           if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
         }
-        const each = drawnEach(pe0, edgeDraw.get(piece!));
-        const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+        const each = !!n.lineOffs || drawnEach(pe0, edgeDraw.get(piece!));
         const spans = stationsSeen.get(n.id)?.spans;
         const emitRun = (target: number[], boxIdx: number, lo: number, hi: number, boxOff: number) => {
-          const yAt = (sl: number) => -(offs[sl] - boxOff) * perM;
-          if (faceOf[lo] & 1) target.push(boxIdx, pack(each ? 3 : 4, 0, (faceOf[lo] >> 2) & 3), each ? yAt(lo) : nTracks === 1 ? 1 : 0, -1);
+          if (faceOf[lo] & 1) strip(target, boxIdx, boxOff, each ? 3 : 4, 0, (faceOf[lo] >> 2) & 3, each ? offs[lo] : nTracks === 1 ? 1 : 0, -1);
           for (let g = lo + 1; g <= hi; g++) {
             const hasA = (faceOf[g - 1] & 2) !== 0, hasB = (faceOf[g] & 1) !== 0;
             if (!hasA && !hasB) continue;
-            const yA = yAt(g - 1), yB = yAt(g);
             const u0 = hasA ? (faceOf[g - 1] >> 4) & 3 : 0;
             const u1 = hasB ? (faceOf[g] >> 2) & 3 : 0;
-            target.push(boxIdx, pack(hasA && hasB ? 0 : hasA ? 1 : 2, u0, u1), yA, yB);
+            strip(target, boxIdx, boxOff, hasA && hasB ? 0 : hasA ? 1 : 2, u0, u1, offs[g - 1], offs[g]);
           }
-          if (faceOf[hi] & 2) target.push(boxIdx, pack(each ? 3 : 4, (faceOf[hi] >> 4) & 3, 0), each ? yAt(hi) : nTracks === 1 ? 1 : 0, 1);
+          if (faceOf[hi] & 2) strip(target, boxIdx, boxOff, each ? 3 : 4, (faceOf[hi] >> 4) & 3, 0, each ? offs[hi] : nTracks === 1 ? 1 : 0, 1);
         };
         // T-5063, T-5184: emit each span's platform strips over its own covered slot run [lo, hi],
         // so single-run subsets (e.g. slots [1, 2] on 3-track) draw outer faces to their box rim (mode 3)
@@ -713,7 +724,7 @@ export function buildStations(
           : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
     const end = n.anchor === undefined && pts.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
-    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end)) {
+    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
     }
@@ -732,7 +743,7 @@ export function buildStations(
 
   return {
     lined, waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine,
-    stationPlatforms, stationWedges, plannedStations, extraBoxes, turnStrokes, turnbacks, stIndex,
+    stationPlatforms, ...(offsets.length ? { platformOffsets: new Float32Array(offsets) } : {}), stationWedges, plannedStations, extraBoxes, turnStrokes, turnbacks, stIndex,
     stationsSeen, outsideSeen, stArr, stPatch, nodeLocal,
   };
 }
