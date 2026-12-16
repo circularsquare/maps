@@ -33,7 +33,9 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   median 0.80/1.86, totals 0.86/1.86; border 0.092 leaves US -29%, BR -64%, GB +49%). Her 12-16 calls: national totals (0.86/1.86), levels at home only, trips abroad
   separate (T-6730: one factor per border, research helper writing research/trips-abroad-by-border.md); pull dropped
   (her ~09:40). t5960l resumed ~09:45 to plot the rate over distance (today, new levels, no pull) for her smooth-curve
-  question: PNGs in artifacts/trainworld/scratch/t5960l/curve/. T-6731 (Sonnet t6731): fit board labels with cut
+  question: PNGs in artifacts/trainworld/scratch/t5960l/curve/ (done ~10:10, sent her curve-all.png). Proposal
+  to her: one smooth sum R d^-A + Rt d^-G with no 300-700 km crossfade, fitted with the levels, one 2.3 h pass for
+  levels + no pull + the new shape; waits on her yes. t5960l is near 450k tokens: a new builder does it. T-6731 (Sonnet t6731): fit board labels with cut
   or the packs' km: **built, ready to land** after China's queue (fit_board.py is pipeline); US before set to with
   cut by hand; after landing, look at http://localhost:8800/twfit/ (builder had no screenshot). Ready to land after China's queue (pipeline landing refused while a job runs) with
   `--left T-6716` for her calls and the 2.3 h pass; then rerun `longtrip_fit.py --check` once China's market files are
