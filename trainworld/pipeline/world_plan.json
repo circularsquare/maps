@@ -13302,7 +13302,7 @@
    "order": 131,
    "id": "tia",
    "name": "Tianjin",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -13375,18 +13375,17 @@
      "bin_sha256": "b7afc17f6da9fa84755306775e979dfba83db17d0741a9a63fa41da6633bb6a4"
     },
     "built_on": "f406062edf40d6de",
-    "reason": "gate: browser None failed: ['no page errors']",
     "gate": {
-     "fail": [
-      "browser None failed: ['no page errors']"
-     ],
      "warn": [
       "top_school_cell_pupils 5524.31005859375"
      ]
     },
-    "parked": "2026-12-16T12:50:22",
-    "ran_on": "e9ea1f27dd12ebc7",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:39:24",
+    "gate_sha": {
+     "json_sha256": "5f9ad2bda8beb88d1e8cb636e397f12068dd64ababb8e76e254e046983ea85f5",
+     "bin_sha256": "b7afc17f6da9fa84755306775e979dfba83db17d0741a9a63fa41da6633bb6a4"
+    }
    }
   },
   {
@@ -13611,7 +13610,7 @@
    "order": 134,
    "id": "hag",
    "name": "Hangzhou",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -13681,19 +13680,19 @@
      "bin_sha256": "58c84e130fbc8c721ab1598c4dee882f60be993f9457007bf850af99dcf29cf4"
     },
     "built_on": "e45dbabb1fb5095d",
-    "reason": "gate: pop_vs_plan 1.5157870509111242",
     "gate": {
-     "fail": [
-      "pop_vs_plan 1.5157870509111242"
-     ],
      "warn": [
+      "pop_vs_plan 1.5157870509111242",
       "pop_vs_ghsl_other 1.5154793794915629",
       "top_school_cell_pupils 5685.1396484375"
      ]
     },
-    "parked": "2026-12-16T06:42:23",
-    "ran_on": "8e376c1835d7ae6b",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:41:28",
+    "gate_sha": {
+     "json_sha256": "a24aa1e844d407469ca9c9d152a8df0a8c4f1949d521000a87d348da8728b00a",
+     "bin_sha256": "58c84e130fbc8c721ab1598c4dee882f60be993f9457007bf850af99dcf29cf4"
+    }
    }
   },
   {
@@ -25785,7 +25784,7 @@
    "order": 278,
    "id": "bin",
    "name": "Binhai New Area",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -25846,19 +25845,19 @@
      "bin_sha256": "a1d774ff16bbaa437c59d064e240765e06be90779d0538aefd9caf155b1c7c30"
     },
     "built_on": "e9da816b65e8b922",
-    "reason": "gate: pop_vs_plan 0.6987887577677802",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6987887577677802"
-     ],
      "warn": [
+      "pop_vs_plan 0.6987887577677802",
       "pop_vs_ghsl_other 0.6949065306315237",
       "osm_land_share 0.8547"
      ]
     },
-    "parked": "2026-12-16T12:50:23",
-    "ran_on": "b25272c0a6d5da9f",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:39:24",
+    "gate_sha": {
+     "json_sha256": "eafe0e00844a34227897f577058c4e6a4fdc80bad726ea906339e440c8cf1a6e",
+     "bin_sha256": "a1d774ff16bbaa437c59d064e240765e06be90779d0538aefd9caf155b1c7c30"
+    }
    }
   },
   {
@@ -65994,7 +65993,7 @@
    "id": "bln",
    "name": "Beilin",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -66055,21 +66054,21 @@
      "bin_sha256": "062ec47d7a511f639dce4f17a6c8852637e5783b7a919e827e6e7b32ae8b3115"
     },
     "built_on": "2c6a91c2734d4ded",
-    "reason": "gate: pop_vs_plan 0.6592380504708943",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6592380504708943"
-     ],
      "warn": [
+      "pop_vs_plan 0.6592380504708943",
       "pop_vs_ghsl_other 0.6600708747470685",
       "top_school_cell_pupils 5904.9560546875",
       "road_snap_median_m 715.0",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-16T13:41:47",
-    "ran_on": "1283b59ea19f4382",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:43:59",
+    "gate_sha": {
+     "json_sha256": "0a75215ef81f875c0e5708f6763296657da9cfe4b1bc214083d4a32ab14f5e20",
+     "bin_sha256": "062ec47d7a511f639dce4f17a6c8852637e5783b7a919e827e6e7b32ae8b3115"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -72372,7 +72371,7 @@
    "id": "qie",
    "name": "Qinbei",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -72419,35 +72418,35 @@
    },
    "solve_region": "guangxi",
    "run": {
-    "run_batch": "20261025-180952",
-    "steps": {
-     "build": 46.4,
-     "stations": 0.7,
-     "places": 1.2,
-     "coarse": 0.8,
-     "routes": 37.6,
-     "merge": 0.8,
-     "nocar": 1.1,
-     "everyday": 0.7
-    },
-    "built": "2026-10-25T18:35:20",
-    "gate": {
-     "warn": [
-      "pop_vs_plan 1.227639284530917",
-      "top_school_cell_pupils 5152.923828125",
-      "osm_land_share 0.8564"
-     ]
-    },
-    "gated": "2026-10-25T18:38:11",
+    "run_batch": "20261216-143509",
+    "built": "2026-12-16T14:56:10",
     "shipped": "2026-10-25T22:25:57",
     "rebuilt_from": "shipped",
-    "failed": {
-     "stage": "extract",
-     "reason": "extract asia/sea: stopped after 30 minutes (STEP_LIMIT_S); last lines:     took the osm-open lock after 1292 s |     took the osm-open lock after 1293 s |   asia/sea: 3,845,244 points read; 1382 s",
-     "at": "2026-12-16T06:18:39",
-     "ran_on": "0a1eddfb56409a83"
+    "claim": "20261216-143509",
+    "steps": {
+     "build": 77.5,
+     "stations": 26.8,
+     "places": 9.2,
+     "routes": 46.9,
+     "merge": 1.7,
+     "everyday": 1.5
     },
-    "claim": "20261216-143509"
+    "built_sha": {
+     "json_sha256": "d65679067bd2a580e0b0f42c308dad54716668f540f044241bc6a3fa0a0e9a39",
+     "bin_sha256": "684a504ee99ab120e2082fc9af4da51d9b75b8c1d6c5345553a0402ecf7a7a5d"
+    },
+    "built_on": "57cdd8e17ef9d41b",
+    "gated": "2026-12-16T14:58:02",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 1.221947469024529",
+      "top_school_cell_pupils 5444.43359375"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "d65679067bd2a580e0b0f42c308dad54716668f540f044241bc6a3fa0a0e9a39",
+     "bin_sha256": "684a504ee99ab120e2082fc9af4da51d9b75b8c1d6c5345553a0402ecf7a7a5d"
+    }
    }
   },
   {
@@ -85783,7 +85782,7 @@
    "id": "hna",
    "name": "Huanan",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -85850,21 +85849,21 @@
      "bin_sha256": "9d57a2b5823c21e3ed216e7b043a0d8f0589f21dc5b7c691786f0dcf75be59f3"
     },
     "built_on": "58501537c205614e",
-    "reason": "gate: pop_vs_plan 0.6983396625005103",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6983396625005103"
-     ],
      "warn": [
+      "pop_vs_plan 0.6983396625005103",
       "pop_vs_ghsl_other 0.6983504041084807",
       "road_snap_median_m 589.7",
       "osm_land_share 0.8174",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-16T13:31:00",
-    "ran_on": "6337d272734e6f6b",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:43:59",
+    "gate_sha": {
+     "json_sha256": "3b587caca8a40983e5b508b1d9445b579c7aa7ee907b9d98e3cce439a3502f0f",
+     "bin_sha256": "9d57a2b5823c21e3ed216e7b043a0d8f0589f21dc5b7c691786f0dcf75be59f3"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -89768,7 +89767,7 @@
    "id": "dot",
    "name": "Dongtai",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -89823,19 +89822,19 @@
      "bin_sha256": "5e7fdda113f08e9b1711784431af37e0af53004158be08627252d7354946b61d"
     },
     "built_on": "8774b16588cdee4c",
-    "reason": "gate: pop_vs_plan 0.6993632411784176",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6993632411784176"
-     ],
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 0.6993632411784176",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-16T07:40:02",
-    "ran_on": "b4b8e483b3283a0b",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:46:17",
+    "gate_sha": {
+     "json_sha256": "694366c15a11c23d0d6abb9643371d2f2b3fdd08fecbe0613158a5f4fd6a9846",
+     "bin_sha256": "5e7fdda113f08e9b1711784431af37e0af53004158be08627252d7354946b61d"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -90088,7 +90087,7 @@
    "id": "gom",
    "name": "Gaomi",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -90143,19 +90142,19 @@
      "bin_sha256": "8958dc853a457d0f379991e64c0749dbeaf7dcd9e3d5791a9e9753bc5e38baaa"
     },
     "built_on": "b91c98df62b16d4a",
-    "reason": "gate: pop_vs_plan 0.6949187871820772",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6949187871820772"
-     ],
      "warn": [
+      "pop_vs_plan 0.6949187871820772",
       "pop_vs_ghsl_other 0.6948446205507535",
       "osm_land_share 0.8455"
      ]
     },
-    "parked": "2026-12-16T11:28:20",
-    "ran_on": "00eff143881833f7",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T15:00:13",
+    "gate_sha": {
+     "json_sha256": "09b3ee344fa3366d6ea2d891643f653affeeeec82f4f1b0d63c9d1089b307139",
+     "bin_sha256": "8958dc853a457d0f379991e64c0749dbeaf7dcd9e3d5791a9e9753bc5e38baaa"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -93112,7 +93111,7 @@
    "id": "fji",
    "name": "Fujin",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -93173,22 +93172,22 @@
      "bin_sha256": "9b76ff43bdd6628f98b565e61b9651452507a9706b9d54bb87b09ce9373640a2"
     },
     "built_on": "3170b7e2b7cb153a",
-    "reason": "gate: pop_vs_plan 0.6828566102582515",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6828566102582515"
-     ],
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 0.6828566102582515",
       "pop_vs_ghsl_other 0.6826575855388465",
       "drive_factor_median 2.0518667734879767",
       "road_snap_median_m 1074.9",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-16T13:57:59",
-    "ran_on": "2d43a287624d4d4d",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:43:59",
+    "gate_sha": {
+     "json_sha256": "4a8acf68ff906f14e27dd88a5b2dad9469e3a7f51b1b27a1ceff06c0b18d2a00",
+     "bin_sha256": "9b76ff43bdd6628f98b565e61b9651452507a9706b9d54bb87b09ce9373640a2"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -101129,7 +101128,7 @@
    "id": "kes",
    "name": "Keshan",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -101190,21 +101189,21 @@
      "bin_sha256": "0bae7215028106396483c66757f85bbf5497367d767fd8fb034433bd1692013d"
     },
     "built_on": "440e65050c4f5072",
-    "reason": "gate: pop_vs_plan 0.6856283835286695",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6856283835286695"
-     ],
      "warn": [
+      "pop_vs_plan 0.6856283835286695",
       "pop_vs_ghsl_other 0.6945132894214988",
       "top_school_cell_pupils 6047.3974609375",
       "road_snap_median_m 410.5",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-16T13:58:04",
-    "ran_on": "92a6a6f62e3e60f7",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T14:43:59",
+    "gate_sha": {
+     "json_sha256": "ee9376d192335c477af8031bee2466f5951df5294556f3d9cbe4557ad6105177",
+     "bin_sha256": "0bae7215028106396483c66757f85bbf5497367d767fd8fb034433bd1692013d"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -104959,7 +104958,7 @@
    "id": "xir",
    "name": "Xinrong",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -105014,20 +105013,20 @@
      "bin_sha256": "4a416f930e9cdd24bee797e27b806a6220b23bcc4c4d74935f37e6afd724f743"
     },
     "built_on": "0fa0beabae05b98a",
-    "reason": "gate: pop_vs_plan 0.6973183282953793",
     "gate": {
-     "fail": [
-      "pop_vs_plan 0.6973183282953793"
-     ],
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 0.6973183282953793",
       "pop_vs_ghsl_other 0.698328541815514",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-16T12:45:57",
-    "ran_on": "b75420c5d3b3f75d",
-    "claim": "20261216-143509"
+    "claim": "20261216-143509",
+    "gated": "2026-12-16T15:02:20",
+    "gate_sha": {
+     "json_sha256": "f4c1edcc9168826dbd809a38ad3c0e9f6049f310b9704d27bf1773bb1d2c8814",
+     "bin_sha256": "4a416f930e9cdd24bee797e27b806a6220b23bcc4c4d74935f37e6afd724f743"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
