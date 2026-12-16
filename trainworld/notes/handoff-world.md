@@ -16,6 +16,11 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   well under the 7,200 s settle limit). Add rq-t6709-solve.json (job 5) only after jobs 3-4 end clean. Nothing else
   writes packs from job 2 to 5 (the T-5960 2.3 h market pass included). Look at job 4 about 5 min and 2 h in. After job
   5: plan section 4's checks, fit numbers to her. T-4044 stays open until China ships on it.
+  Jobs 1-3 done; job 4 t6709-cn-build (711 rows, batch 20261216-025359, started 02:53, backup
+  data/work/pre-T6709/20261216-025359) running. **qie (Qinbei) failed** 06:18 on its asia/sea read (30 min limit;
+  same as 10-25, T-1185). T-6720: Sonnet builder t6720 moves parts_run's asia/sea -> asia/vietnam swap into
+  plan_sources.extracts(). When job 4 ends: land t6720, set qie's extracts by hand to guangxi + vietnam in
+  world_plan.json, queue a qie-only build, then job 5.
 - **Long trips (T-5960):** pull refit HELD by her (12-15). Per-country pull fit built, read-only, in tree t5960p
   (Opus builder done, Neon review fixes in, Fate: left): Europe 0.68, Japan 0.40 (she: Japan none), US a level gap
   (game about a quarter of NextGen 2022's long trips). Her 12-16: the pull has no real evidence; **fit trip rates and the

@@ -187,7 +187,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6564 [P2] {L:edit-speed} {goal:P1} Built track stores a blueprint node without splitting
+- T-6564 [P2] {L:edit-speed} {goal:P1} Built track stores a blueprint node without splitting (taking, 2026-12-16, agent bm2)
   - Context: Plan: notes/T-6564-plan.md, landing 9a1 (Astra, about 80 min): blueprint nodes stored on the host and saved (level LPN1), nothing routed through them yet, nothing visible; no overlap with T-6562. 9a2 T-6710, then 9b T-6702, 9c T-6703 follow. Step 0 bench 12-15, her North America save: a branch click answers in 319 ms against 211 in open ground, the split being the gap. Her 12-15: R9 ok; call it a blueprint node (a-2026-12-15-44).
   - Goal: A planned cut on built track routes trains the same as today's split, with no running line's path changed
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
@@ -203,9 +203,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12 of 12 (Neon, then Astra, about 120 min; split by tool if the plan says more). These three still work from the whole save, and the guard's list of what grows with the save should be empty after them.
   - Goal: Construct answers at the click and trains follow, and the guard lists nothing growing with the save
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Replaces T-4451
-- T-6657 [P2] {L:edit-speed} {goal:P1} An apply retries only broken lines whose part it touched (taking, 2026-12-16, agent t6657)
-  - Context: Plan: notes/T-6562-plan.md, landing 7b: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
-  - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
 - T-6702 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Track readers see a planned branch as a junction
   - Context: Plan: notes/T-6564-plan.md, landing 9b (Astra, about 120 min). About 65 checks of a node's port count, and the app's snapping, would read a planned branch's node as a dead end; they move to one accessor counting the host as two, and end geometry, crossings, spreads, price and badge follow.
   - Goal: Every reader treats a planned branch's node as the junction today's split makes, with tests unchanged
@@ -219,9 +216,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6710 [P2] {L:edit-speed} {after:T-6564} {goal:P1} Trains and Construct route through stored blueprint nodes
   - Context: Plan: notes/T-6564-plan.md, landing 9a2 (Astra, about 110 min), after T-6562 and T-6564. Path entries name windows ending at a blueprint node, derived as their own parts. The node's table lists the host as two virtual ports. Construct splits the host at the node. Shares derive_with and track_part with T-6562.
   - Goal: A planned line can route onto a blueprint branch off running track, and Construct makes the real split, while running lines' routes and figures stay unchanged.
-- T-6713 [P2] {L:edit-speed} {goal:P1} Station hover check goes behind the click sent after it (taking, 2026-12-16, agent dg6713)
-  - Context: Plan notes/T-4442-plan-next2.md. Asia clickrun after T-6701 (r-7d26c57f): every later click waits 39-53 ms behind the station tool's hover check, which is a dry run of that same click. The worker moves such a check behind the waiting edit, sharing loopTiers' yield-then-look. About 20 min plus a 35 min bench pair.
-  - Goal: Later station clicks on her Asia save no longer wait behind a hover check (2 of 3 later clicks near 90 ms).
+- T-6717 [P2] {L:edit-speed} {goal:P1} A queued click goes between the page's row pieces (taking, 2026-12-16, agent t4442)
+  - Context: Landing 1 of notes/T-4442-plan-next3.md (plan check passed, notes/T-4442-check.md): the page's rows are built in four pieces a queued click can go between, and the demand snapshot waits for a quiet worker. TS only, Astra, about 30 min, then a 40 min Asia click bench pair. Split out of T-4442, which has landed in pieces 4 times.
+  - Goal: On her Asia save a later click no longer waits behind a whole page-rows build; the bench names the next slowest piece
+  - Other: notes/T-4442-plan-next3.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -741,26 +739,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
   - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
   - Other: Plan: notes/T-5456-L3b-plan.md
-- T-6580 [P2] {L:track-simplify} {goal:T1,T2} A single joined onto one track keeps its shape (taking, 2026-12-16, agent dg6580b)
-  - Context: A single track joined onto one track of a double doesn't store where its end lies. It follows that track live, so deleting that track makes the single's end jump sideways. It is the last rail position the game doesn't store. Needs a save change; old saves keep every rail where it is.
-  - Goal: A single joined onto one track keeps its own end, and no edit to other track moves it.
-  - Other: artifacts/trainworld/scratch/orchestrator/simplify-track/rework-plan.md, section 3, task E
-- T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before
+- T-6603 [P1] {L:track-simplify} {goal:P2} Old World Sandbox save loads as fast as before (taking, 2026-12-16, agent t6603)
   - Context: T-6551's conversion of old saves: World Sandbox day-73 loads in 112 s against 65 s on master (Korea 244 vs 235, day-324 134 vs 252). Profiling puts 70 s in rebuilding service and timetables after joins are settled, not in the settling. About 45 min.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
 - T-6612 [P2] {L:track-simplify} {goal:T2} Adding a track beside a single keeps every other join
   - Context: Add a track beside a single that ends at a double takes away the old track's join to the double's other track, so lines there can stop or reroute. Her rule: adding a track changes no other track's joins. Same on master.
   - Goal: Adding a track changes no other track's joins, and lines through that joint keep running.
   - Other: artifacts/trainworld/claude-reviews/t6551-code.md finding 4
-- T-6614 [P3] {L:track-simplify} Delete three refusals the game never raises
-  - Context: CrossoverInUse, ExactStopInUse and OneWayNoWay are never raised any more. Their code, text, tests and doc lines are left over.
-  - Goal: The three refusals and everything that names them are gone; nothing else changes.
-  - Other: notes/refusals-2026-12-14.md
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-6617 [P1] {L:track-simplify} Restore Polska passing tracks during old-save conversion
+- T-6617 [P1] {L:track-simplify} Restore Polska passing tracks during old-save conversion (taking, 2026-12-16, agent t6617)
   - Context: Found by T-6604: between 95c17db60 and T-6551, the Polska day 15922 save loses 1,242.7 m of passing track at 14 stations on load. T-6604 keeps every crossover and every line runs; these passing tracks are still missing. Old-save conversion, lay_old_loops.
   - Goal: An old save loads with the passing tracks it had at all 14 stations, its joins valid and its lines running
   - Other: notes/T-6604.md
@@ -773,15 +763,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
 - T-6625 [P3] {L:track-simplify} {goal:T1} Old saves keep their station-end ramps as saved
-  - Context: Landing 2 of notes/T-6576-plan.md (Astra, about 50 min). Deletes the load's WithPushes step (T-6518's ends_push_free and carry_spread_ops), carried_pushes, opened_spreads, even_hold, EndFrame, Issue::StationCurve and its 32 strings.
+  - Context: Plan: notes/T-6625-plan.md (T-6628 folded in; Astra, about 50 min, after T-6603 lands). Master already loads without moving rails; this deletes EndFrame, even_hold, held_push, Issue::StationCurve and its 32 strings, and makes t6518's repaired stage a 1 mm check.
   - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
   - Other: Plan: notes/T-6576-plan.md, landing 2
 - T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
   - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
   - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-5951 [P2] {L:track-rework} A junction past a crossover leaves room to turn back (taking, 2026-12-16, agent dg5951b)
-  - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch. T-6706's survey (notes/T-6706.md): 20 failing line ends have a junction 8-20 m past the platform; 10 of them need the crossover laid beyond the junction, within 450 m.
-  - Goal: A train turns back past a crossover even with a junction close beyond it, or beyond the junction when none fits before it
 - T-6176 [P2] {L:track-rework} Two lines side by side look wider than one line
   - Context: Her 12-14: two high-speed lines are about 85% of a lone line, 'should be at least 100%. maybe 110%.ish', for every bundle of 2, with '3+ 43% like current'. Then on the first sheet: 'i wanted three lines to look unchanged and two to look thicker!' 43% was true only of high-speed pairs.
   - Goal: Two lines side by side are wider than one line, and one, three or more lines look exactly as they do today
@@ -792,7 +779,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
   - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed. 12-14: 'different types of stations in one bundle? like tram and different length train stations'.
   - Goal: Parallel tracks of different class and speed form one bundle, and its stations can mix kinds (tram, train) and platform lengths
-- T-6334 [P2] {L:track-rework} {goal:T8} {after:T-6580} Track rules: the rows the rework changed, folded
+- T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
   - Other: notes/T-6609-plan.md
@@ -861,7 +848,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6609 [P2] {L:track-rework} {goal:T8} Fewer track rules, so the rules get 30% shorter
   - Context: Her 12-15: 'the goal is to reduce the number of rules', not words with every rule kept (a wording-only pass got 5,698 to 4,794). The game drops special cases so fewer rules describe it. Proposals for her to pick: artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md. Each pick becomes its own task.
   - Goal: docs/track-rules.md lists about 83 rules (30% fewer than 118) and still covers every behaviour, checked by a reviewer predicting the game from the page alone
-- T-6610 [P2] {L:track-rework} {goal:T1} Adding a track back doesn't recompute the whole station
+- T-6610 [P2] {L:track-rework} {goal:T1} Adding a track back doesn't recompute the whole station (taking, 2026-12-16, agent dg6610)
   - Context: Found 12-15 by T-6519's moved-rail check: in t4941_add_and_remove_track_preserve_island_faces_and_spread, adding back the second track at an island station moves placed rail 3 m, because world/ops.rs apply_spread_updates recomputes the doubled station. No rework task (T-6576..T-6580) removes this step. About 45 min; needs a plan.
   - Goal: Adding or removing a track at a station moves no placed rail outside that track and its own platforms; the t4941 test passes without a mark
   - Other: notes/T-6519.md
@@ -871,9 +858,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6628 [P2] {L:track-rework} {goal:T1} An old save's crossing repair moves a rail 7.9 m
   - Context: Found by T-6518's held-save test: loading Helsinki day 105 (level 83), drop_cross_pairs (the old-join repair for saves below level 94) moves piece 531 key 0 by 7.94 m after every ramp and push loaded exactly as saved. Details in notes/T-6518.md.
   - Goal: Helsinki day 105 loads with piece 531 where the save drew it, and the repair moves no other rail in the held saves
-- T-6630 [P1] {L:track-rework} No Tracks the station covers hover on the station bar
-  - Context: Her 12-15 on 0.5.0.3's strings: 'i dont want tracks the station covers, i dont understand why we added that, no one asked for that'. It is the hover and screen reader name of the track count under Outer (toolBar.outerTracksTip and outerTracksLabel, T-4758). Fine in 0.5.0.3, out of later releases.
-  - Goal: The track count under Outer has no hover, and its screen reader name is plain, as in 0.5.0.2
 - T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
@@ -883,18 +867,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6667 [P2] {L:track-rework} {goal:T8} Removed Terminal crossovers stay removed like any other (taking, 2026-12-16, agent t6667)
-  - Context: Candidate 6 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: '6: yes'. Removes E28: Terminal scissors follow the ordinary removed-crossover-stays-removed rule, so removing one leg stops only that leg coming back. About 30 min. Needs a plan.
-  - Goal: Removing one leg of a Terminal scissors blocks only that leg; E28 is gone.
-- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (taking, 2026-12-16, agent t6668)
-  - Context: Candidate 7 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'yes, this sounds great'. Removes R76, D6 and E26's old-save clause: the ring repair and v0.4 turning retries go. Her yes overrides her 12-12 yes on D6. About 60 min. Needs a plan.
+- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
+  - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6669 [P2] {L:track-rework} {goal:T8} Tapping another platform of the station moves the stop
-  - Context: Candidate 8 in artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md; her 12-15: 'i think this is good'. Removes R45, E17, E18: an ordinary platform click that keeps other picks. Her condition: a line must still run through one station several times in the same direction on purpose; a click applies to the visit it was made from. About 90 min. Needs a plan.
-  - Goal: Tapping another platform of the station moves the stop and keeps your other picks; repeat visits still work.
 - T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
   - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
   - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
+- T-6718 [P2] {L:track-rework} A single drawn onto wider track's end joins every track
+  - Context: Found by T-6685 (notes/T-6685.md): drawing three tracks onto a placed single fans onto all three, but drawing a single onto the end of a placed triple links it to one track, one way only, so a line there can't reach. net/conns.rs store_joins also limits a new double meeting a placed quad. Needs a plan.
+  - Goal: The same tracks drawn in either order end up with the same joins, and lines across them run
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1034,14 +1015,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff
   - Context: Landing 2 of notes/T-6679-plan.md (checked): landing rows record when a tree changed sim/, agent_cargo.py figures records each diff it runs, and the watch's idle line names track landings with no figure diff since. Today nothing records that a diff is owed, so it waits in the handoff. About 30 min, Astra.
   - Goal: Owed NYC figure diffs show up in the watch's idle line until one is run.
-- T-6685 [P2] {L:checks} Shared test scenes lay track the game's way (taking, 2026-12-16, agent t6685)
-  - Context: Test survey (notes/test-survey-2026-12-15.md): 66% of existing-test failures that stopped workers were churn, about 300 of 368 from scenes that write network records by hand, read services before they settle, or tie numbers to a default. Rewrite the shared scene helpers to use add_route, set_tracks_way, add_track; expected results unchanged. Opus plan; two or three landings.
-  - Goal: Fewer runs stop on tests that broke only because a scene was built differently from the game.
-- T-6686 [P3] {L:checks} Three duplicate tests deleted, each proven covered
-  - Context: Test survey calls: delete t4914_rebuild_keeps_converted_pairs and a_balloon_still_turns_at_its_end; t6070_old_station_ends_keep_their_ramps_on_load only once a held save below level 73 is checked on load. For each, plant the survey's one-line fault and confirm a remaining test fails; else keep it. About 30 min, Sonnet builder.
-  - Goal: Three fewer tests to keep green, with each behaviour still caught by another test.
-- T-6688 [P2] {L:checks} Chain copies and world kit pieces lay the game's way
-  - Context: Landing 2 of notes/T-6685-plan.md {after:T-6685}. trackpaths chain/lay and bundle_ways quad move onto scenes::chain with add_track and set_tracks_way; the addtrack, connect and trackflip scene copies fold into it; edge_with marks its ends laid; single_platform_terminus uses the station tool. Land T-6686 first. About 80 min, Neon.
+- T-6688 [P2] {L:checks} Chain copies and world kit pieces lay the game's way (taking, 2026-12-16, agent t6688)
+  - Context: Plan: notes/T-6685-plan.md, landing 2 {after:T-6685}. trackpaths chain/lay and bundle_ways quad move onto scenes::chain with add_track and set_tracks_way; the addtrack, connect and trackflip scene copies fold into it; edge_with marks its ends laid; single_platform_terminus uses the station tool. Land T-6686 first. About 80 min, Neon.
   - Goal: Fewer worker runs stop on tests that broke only because these scenes were built by hand.
 - T-6689 [P2] {L:checks} Four-track stations, flat crossing and 16 tracks laid by tools
   - Context: Landing 3 of notes/T-6685-plan.md, after T-6688. quad_stations, the AA loop, the flat crossing test and t4024's 16 tracks are laid with set_tracks_way, add_route, add_track and add_line_via instead of hand records. The raw-write gate also counts TrackRec literals. About 90 min, Neon.
@@ -1052,18 +1027,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6691 [P3] {L:checks} Expected numbers worked out from their constant
   - Context: Landing 5 of notes/T-6685-plan.md, after T-6690; a short plan pass names the constants first. Loop sizes from the reversal cost, merge_waits from the lines' tph, fleet counts through the cap helper, ramp scenes placed from RAMP_FLOOR. About 46 survey failures. About 90 min, Neon.
   - Goal: Changing a default like the reversal cost or the fleet cap doesn't break tests that only rely on it.
-- T-6692 [P2] {L:checks} Landing ignores master moves that touch only notes and docs (taking, 2026-12-16, agent t6692)
-  - Context: Her 12-15 yes. Under landing.lock, agent-tree.mjs landTree reruns held saves and loops (4 attempts, then gives up) whenever master moved, even when the new commits touch only notes, docs or TASKS, which no check reads. Skip the reruns then; drop landing.md's 'no commits while a landing runs'. Worker answers, plan commits and world data commit automatically mid-landing anyway.
-  - Goal: A landing is never delayed or given up by a notes or docs commit.
 - T-6693 [P2] {L:checks} Code and game data reach master only under landing.lock
   - Context: Her 12-15 yes after world data agreed. A commit touching code or game json outside a landing is refused. run_commit.py sync picks its freeze outside the lock, writes an owed-sync file and moves on; the commit goes in under landing.lock from the newest passing freeze, folding owed syncs. Publish refuses while one is owed. world_plan.json, borders.json stay uncommitted.
   - Goal: Master never holds code or data that was not checked together with what landed before it.
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-- T-6714 [P1] {L:checks} Held saves accept an approved line that now stops (taking, 2026-12-16, agent t6714)
-  - Context: T-6668 (her 12-15 yes: old rings load broken) could not land: korea-1737 L125, L151, L152 now stop, and --pin accepts only running lines with the same stop count. Add --stopped '<save>:<ids>' --why to agent-tree.mjs finish and held-saves.mjs pin: it accepts only failures whose one reason is 'stopped' and drops those lines from the reference. About 20 min, Astra.
-  - Goal: T-6668 lands with --stopped for its three Korea lines; a stopped line without approval still refuses
+- T-6719 [P3] {L:checks} Held saves check compares each save's total rail length
+  - Context: T-6617 found Polska day 15922 losing 1,242.7 m of passing track at 14 stations on load, which held-saves.mjs never flagged: it compares routes and running lines, not how much track a save keeps. A total rail length per save beside master's would have caught it. Small tooling change, about 30 min.
+  - Goal: A load that drops track on a held save fails held-saves.mjs, naming the save and the metres lost
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1206,10 +1178,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
   - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
-- T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
-  - Context: Follows T-5960's per-country pull fit (landed 12-16, a2cf6b675). Her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
-  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
-  - Other: Plan: notes/T-5960-level-plan.md; research/long-trips-by-income.md
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
 - T-5865 [P2] {L:world-rebuild} far_km edge cases and tests from the L1 review
@@ -1223,6 +1191,13 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
+- T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
+  - Context: Follows T-5960's per-country pull fit (landed 12-16, a2cf6b675). Her 12-16: the pull has no evidence, fit trip rates and the income power instead, keep trips abroad as they are, Brazil partway. About 125 min (rows 45, fit 80), then the orchestrator's 2.3 h market-only pass after China's queue.
+  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
+  - Other: Plan: notes/T-5960-level-plan.md; research/long-trips-by-income.md
+- T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei (taking, 2026-12-16, agent t6720)
+  - Context: Qinbei (qie) failed China's build on 12-16 and on 10-25: its plan names asia/sea (3.7 GB) for its corner by Vietnam, and that read runs past the 30-minute step limit. parts_run.py already swaps asia/sea for asia/vietnam; the plan's extract chooser should do the same so every step reads the small one.
+  - Goal: China's rebuild finishes with Qinbei built
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
