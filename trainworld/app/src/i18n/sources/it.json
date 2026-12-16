@@ -3913,7 +3913,6 @@
   "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.oneWayReach": "One-way track runs the wrong way between these stations.",
   "issues.pendingMove": "Construct or discard the pending move first.",
-  "issues.platformCount": "{tram, select, true {The number of tracks changes partway along the stop.} other {The number of tracks changes partway along the platform.}}",
   "movePlan.construct": "Construct move",
   "movePlan.constructFor": "Construct move for {price}",
   "movePlan.constructed": "Move constructed for {price}.",

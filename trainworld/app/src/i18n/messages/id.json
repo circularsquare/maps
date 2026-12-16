@@ -3772,7 +3772,6 @@
   "issues.joinFar": "Stasiun dapat digabung dalam jarak {distance}.",
   "issues.passageTooLong": "Lorong menjangkau paling jauh {distance}.",
   "issues.pendingMove": "Bangun atau batalkan pemindahan tertunda terlebih dahulu.",
-  "issues.platformCount": "{tram, select, true {Jumlah rel berubah di tengah perhentian.} other {Jumlah rel berubah di tengah peron.}}",
   "movePlan.construct": "Bangun pemindahan",
   "movePlan.constructFor": "Bangun pemindahan seharga {price}",
   "movePlan.constructed": "Pemindahan dibangun seharga {price}.",

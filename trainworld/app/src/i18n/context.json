@@ -1236,7 +1236,6 @@
   "issues.platformLength": "Refusal of placing a platform. min: \"60 m\"; max: \"400 m\". tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformTooLong": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformJoint": "Refusal of placing a platform whose length would cross a place where the track changes in a way not named by the other platform refusals. tram: true for a tram stop or tram track, otherwise a train's.",
-  "issues.platformCount": "Refusal of placing a platform whose length would cross a place where the number of tracks changes. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformFit": "Second sentence after a platform refusal: no spot nearby fits the chosen platform length, and this is the longest platform that would fit. length: a length such as \"140 m\". tram: true for a tram stop, otherwise a train platform.",
   "issues.platformNoRoom": "Second sentence after a platform refusal: not even the shortest platform fits here. tram: true for a tram stop, otherwise a train platform.",
   "issues.platformStation": "Refusal of placing a platform whose length would reach another station's platform along the same track. tram: true for a tram stop or tram track, otherwise a train's.",

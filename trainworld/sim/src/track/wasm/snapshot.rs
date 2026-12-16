@@ -959,7 +959,6 @@ impl TrackApi {
                 Err(Meets::End | Meets::Station | Meets::Joint) => -1,
                 Err(Meets::Junction) => -2,
                 Err(Meets::Family) => -3,
-                Err(Meets::Count) => -4,
             };
             let (a, b) = (next(0), next(1));
             if a != -1 || b != -1 {

@@ -124,6 +124,11 @@ fn hits_outside(ls: &LaneShifts) -> bool {
 
 /// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
+
+fn parallel(a: f64, b: f64) -> bool {
+    (a - b).sin().abs() <= LANE_SIN
+}
+
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
 /// and the pieces part company (a branch) under the platform.
 const LANE_PARALLEL_M: f64 = 1.0;
@@ -462,7 +467,7 @@ impl Network {
                 continue;
             }
             let (px, py, thf) = geom::pos_at(self.edge_pieces(f), sf);
-            if (thf - th).sin().abs() > LANE_SIN || (geom::height_at(self.edge_vert(f), sf) - h0).abs() > LANE_LEVEL_M {
+            if !parallel(thf, th) || (geom::height_at(self.edge_vert(f), sf) - h0).abs() > LANE_LEVEL_M {
                 continue;
             }
             // parallel over the span: as far to the side of `e` at its ends as at the click, each read square to `e` where it
@@ -878,7 +883,7 @@ impl Network {
 
     /// T-5170: pairwise clearance check between two stations' push lists (used for held-until-Construct validation).
     pub(crate) fn spread_clear_pushes(&self, pushes: &[Push], others: &[Push]) -> bool {
-        self.spread_clear(pushes, others, None)
+        self.spread_clear(&[], pushes, |e| others.iter().filter(move |p| p.piece == e), None)
     }
 
     /// T-4941: the sorted `spread_node`s of the side-by-side spread cluster containing station `n`.
@@ -1168,19 +1173,17 @@ impl Network {
         seamed.sort_unstable();
         seamed.dedup();
         if !matches!(ask.room, Room::Squeeze) {
-            let others: Vec<Push> = match ask.room {
-                Room::Others(skip_clear) => {
-                    let cluster: Vec<u32> = nodes.iter().map(|&m| self.spread_node(m)).collect();
-                    self.spread_all()
-                        .pushes
-                        .iter()
-                        .filter(|&&(owner, _)| !cluster.contains(&owner) && !seamed.contains(&owner) && !skip_clear.contains(&owner))
-                        .map(|&(_, p)| p)
-                        .collect()
-                }
-                Room::Own | Room::Squeeze => vec![],
+            let (all, mut skip) = match ask.room {
+                Room::Others(skip_clear) => (self.spread_all(), skip_clear.to_vec()),
+                Room::Own | Room::Squeeze => Default::default(),
             };
-            if !self.spread_clear(&out, &others, ask.allowed) {
+            skip.extend(nodes.iter().map(|&m| self.spread_node(m)));
+            skip.extend_from_slice(&seamed);
+            let others = |e| all.on(e).iter().filter_map(|&i| {
+                let (owner, p) = &all.pushes[i];
+                (!skip.contains(owner)).then_some(p)
+            });
+            if !self.spread_clear(plats, &out, others, ask.allowed) {
                 return Err(Issue::NoRoomToSpread { node: ask.node });
             }
         }
@@ -1250,9 +1253,9 @@ impl Network {
                     }
                 }
             }
-            // (T-5418: the span may run on across inline nodes, its S then starting on the piece it runs into)
-            let (wins, whole) = self.corridor_span(p, (span[0] + span[1]) / 2.0, (span[1] - span[0]) / 2.0);
-            let ramp = wins.iter().any(|w| geom::on_ramp(self.edge_vert(w.piece), w.from, w.to));
+            // (T-5418: the span follows the moved track, its S then starting on the piece it runs into)
+            let (wins, whole) = self.track_span(p, l.slot, (span[0] + span[1]) / 2.0, (span[1] - span[0]) / 2.0);
+            let ramp = wins.iter().any(|(w, _)| geom::on_ramp(self.edge_vert(w.piece), w.from, w.to));
             if !full.is_finite() || (!clamp_room && (!whole || ramp)) {
                 return Err(none);
             }
@@ -1445,22 +1448,29 @@ impl Network {
         Ok(out)
     }
 
+    fn clearance_neighbor(&self, e: u32, f: u32) -> bool {
+        let (a, b) = (self.edge_a[e as usize], self.edge_b[e as usize]);
+        self.edge_ok(f) && !self.is_crossover_single(f)
+            && (e == f || ![self.edge_a[f as usize], self.edge_b[f as usize]].iter().any(|&n| n == a || n == b))
+    }
+
     /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same
     /// level, with `others` applied as existing spreads), never moving closer into or crossing a neighbour along the
     /// platforms or either S. Crossing tracks on one level are not neighbours (R87): the moved tracks cross them flat,
     /// and only a crossing at the platforms refuses (`PlatformCrossing`). When `allowed` is `Some`, unpushed tracks on
     /// pieces outside `allowed` are skipped (so S-only refreshes do not fail against parallel track drawn after the
     /// spread was stored).
-    fn spread_clear(&self, pushes: &[Push], others: &[Push], allowed: Option<&Covered>) -> bool {
-        if pushes.is_empty() { return true; }
+    fn spread_clear<'a, I: Iterator<Item = &'a Push>>(&self, plats: &[SpreadPlatform], pushes: &'a [Push], others: impl Fn(u32) -> I, allowed: Option<&Covered>) -> bool {
+        if !self.strips_clear(plats, pushes, &others, allowed) { return false; }
         let siblings = self.spread_siblings(pushes);
         let reach = |e: u32| {
-            let shift = pushes.iter().chain(others).filter(|q| q.piece == e).map(|q| q.d.abs()).fold(0.0, f64::max);
+            let shift = pushes.iter().filter(|q| q.piece == e).chain(others(e)).map(|q| q.d.abs()).fold(0.0, f64::max);
             self.edge_recs[e as usize].reach_m() + shift
         };
         // R87: flat crossings of pushed pieces as `(other_piece, s_on_other, 1 / sin(angle))` for per-sample bands.
         let mut flat_cross: Vec<(u32, f64, f64)> = vec![];
-        for c in self.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && c.e1 != c.e2) {
+        let crossings = if pushes.is_empty() { &[][..] } else { &self.crossings[..] };
+        for c in crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && c.e1 != c.e2) {
             let (p1, p2) = (pushes.iter().any(|p| p.piece == c.e1), pushes.iter().any(|p| p.piece == c.e2));
             if !(p1 || p2) { continue; }
             let sin_a = (geom::pos_at(self.edge_pieces(c.e1), c.s1).2 - geom::pos_at(self.edge_pieces(c.e2), c.s2).2).sin().abs();
@@ -1496,7 +1506,7 @@ impl Network {
             let cand = self.grid.in_box(bbox).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
             let near: Vec<(u32, f64, Vec<&Push>, Vec<&Push>)> = cand
                 .into_iter()
-                .filter(|&f| self.edge_ok(f) && !self.is_crossover_single(f) && (f != ep || n_p > 1 || others.iter().any(|q| q.piece == f)))
+                .filter(|&f| self.clearance_neighbor(ep, f) && (f != ep || n_p > 1 || others(f).next().is_some()))
                 .filter(|&f| ep == f || !siblings(ep, f))
                 .filter_map(|f| {
                     let width = reach(f);
@@ -1510,13 +1520,12 @@ impl Network {
                         return None;
                     }
                     let own_f: Vec<&Push> = pushes.iter().filter(|q| q.piece == f).collect();
-                    let oth_f: Vec<&Push> = others.iter().filter(|q| q.piece == f).collect();
+                    let oth_f: Vec<&Push> = others(f).collect();
                     Some((f, width + TRACK_PITCH_M, own_f, oth_f))
                 })
                 .collect();
             if near.is_empty() { continue; }
-            let oth_ep: Vec<&Push> = others.iter().filter(|q| q.piece == ep && q.key == p.key).collect();
-            let (ea, eb) = (self.edge_a[ep as usize], self.edge_b[ep as usize]);
+            let oth_ep: Vec<&Push> = others(ep).filter(|q| q.key == p.key).collect();
             for &(s, px, py, th0, k) in &samples {
                 let dp = push_at(p, s, len);
                 if dp.abs() < 1e-3 { continue; }
@@ -1552,8 +1561,6 @@ impl Network {
                     if dist_mid > (dp.abs() * 0.5 + *max_f + 2.0) * k { continue; }
                     if flat_cross.iter().any(|&(cf, csf, inv_sin)| cf == f && (sf - csf).abs() <= (moved + *max_f) * inv_sin) { continue; }
                     let lf = self.edge_len[f as usize];
-                    let (fa, fb) = (self.edge_a[f as usize], self.edge_b[f as usize]);
-                    if fa == ea || fa == eb || fb == ea || fb == eb { continue; }
                     let z0 = *z0_cache.get_or_insert_with(|| geom::height_at(self.edge_vert(ep), s));
                     let zf = geom::height_at(self.edge_vert(f), sf);
                     if (zf - z0).abs() >= LEVEL_H - 1e-6 { continue; }

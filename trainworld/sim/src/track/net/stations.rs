@@ -1112,7 +1112,7 @@ impl Network {
                     Meets::Junction
                 } else {
                     let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-                    self.anchor_continues_across(e, 1 - which, &keys).err().unwrap_or(Meets::Joint)
+                    self.continues_across(e, 1 - which, &keys).err().unwrap_or(Meets::Joint)
                 };
                 out.push(Issue::PlatformRoom { node: n, meets, at: other, room: room.max(0.0) as f32 });
             }
@@ -1245,7 +1245,7 @@ impl Network {
     }
 
     /// The stretch a platform starting at chainage `s` on `piece` (on tracks `keys`, reaching `reach` m each way) runs
-    /// along (side 0 toward `piece`'s a end): across each joint its tracks continue over (`anchor_continues_across`)
+    /// along (side 0 toward `piece`'s a end): across each joint its tracks continue over (`continues_across`)
     /// while that joint lies nearer than `reach` (plus the platform reach of a station there), and the joint it stops
     /// at nearer than that. None where `piece` is not live.
     pub(crate) fn platform_walk_from(&self, piece: u32, s: f64, keys: &[u8], reach: f64) -> Option<[PlatformSide; 2]> {
@@ -1268,7 +1268,7 @@ impl Network {
                 return PlatformSide { hops, stop: None };
             }
             // a piece met again is a loop of track shorter than the platform
-            match self.anchor_continues_across(cur_e, cur_w, &cur_keys).and_then(|x| if seen.contains(&x.0) { Err(Meets::End) } else { Ok(x) }) {
+            match self.continues_across(cur_e, cur_w, &cur_keys).and_then(|x| if seen.contains(&x.0) { Err(Meets::End) } else { Ok(x) }) {
                 Ok((next_e, end, next_keys)) => {
                     let next_flip = cur_flip ^ (cur_w == end);
                     seen.push(next_e);
@@ -1598,16 +1598,7 @@ impl Network {
             return Err(Meets::End);
         }
         let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
-        self.anchor_continues_across(cur_e, which, &keys).map(|(next_e, _, _)| next_e)
-    }
-
-    /// At a two-piece joint the visible change in track count takes precedence over a failed connection.
-    fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
-        self.continues_across(cur_e, which, cur_keys).map_err(|m| {
-            let p = &self.ports_at(self.end_node(cur_e, which));
-            let count = |c: &u32| self.edge_tracks[(c >> 1) as usize] != self.edge_tracks[cur_e as usize];
-            if m != Meets::Station && p.n == 2 && p.ends().iter().any(count) { Meets::Count } else { m }
-        })
+        self.continues_across(cur_e, which, &keys).map(|(next_e, _, _)| next_e)
     }
 
     fn continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
@@ -1793,11 +1784,9 @@ mod tests {
             .map(|(_, r)| r.key).collect();
         assert_eq!(loose.len(), 1);
         assert_eq!(net.continues_across(e, end, &loose), Err(super::Meets::End));
-        assert_eq!(net.platform_continues_across(e, end), Err(super::Meets::Count));
-        let mut row = [e as i32, -1, -1];
-        row[1 + end as usize] = -4;
-        assert!(a.platform_continues().chunks_exact(3).any(|r| r == row));
-        assert_eq!(a.platform_continues_of(&[e]), row);
+        assert_eq!(net.platform_continues_across(e, end), Err(super::Meets::End));
+        assert!(!a.platform_continues().chunks_exact(3).any(|r| r[0] == e as i32));
+        assert!(a.platform_continues_of(&[e]).is_empty());
     }
 
     #[test]
@@ -1815,6 +1804,9 @@ mod tests {
         for r in net.edge_recs[e as usize].recs() {
             assert_eq!(net.continues_across(e, end, &[r.key]), Err(super::Meets::Junction));
         }
+        let side = crate::track::wasm::test_util::scenes::TEMPLATE_SIDE;
+        assert_ne!(a.add_station_as(3, e, 1040.0, 0.0, 200, "P".into(), side, 2, 1040.0, 0.0), 0);
+        assert!(a.issue_kinds().contains(&format!("PlatformRoom:Junction:{joint}:")), "{}", a.issue_kinds());
     }
 
     /// T-4043: station ids apart from node ids. Two stations whose ids are not their nodes'; one joins the other (as

@@ -151,7 +151,6 @@ const MEETS: Record<string, (tram: boolean) => string> = {
   End: (tram) => t("issues.platformTooLong", { tram }),
   Station: (tram) => t("issues.platformStation", { tram }),
   Junction: (tram) => t("issues.platformJunction", { tram }),
-  Count: (tram) => t("issues.platformCount", { tram }),
   Family: () => t("issues.stationFamily"),
 };
 

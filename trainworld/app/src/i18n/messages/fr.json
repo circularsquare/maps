@@ -3772,7 +3772,6 @@
   "issues.joinFar": "Les stations se joignent jusqu’à {distance}.",
   "issues.passageTooLong": "Un couloir atteint au plus {distance}.",
   "issues.pendingMove": "Construisez ou annulez d’abord le déplacement en attente.",
-  "issues.platformCount": "{tram, select, true {Le nombre de voies change au milieu de l’arrêt.} other {Le nombre de voies change au milieu du quai.}}",
   "movePlan.construct": "Construire le déplacement",
   "movePlan.constructFor": "Construire le déplacement pour {price}",
   "movePlan.constructed": "Déplacement construit pour {price}.",

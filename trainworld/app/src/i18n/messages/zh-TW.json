@@ -3772,7 +3772,6 @@
   "issues.joinFar": "車站需在{distance}以內才能合併。",
   "issues.passageTooLong": "轉乘通道最長為{distance}。",
   "issues.pendingMove": "請先動工或放棄待建的移動。",
-  "issues.platformCount": "{tram, select, true {軌道數量在停靠站中途改變。} other {軌道數量在月台中途改變。}}",
   "movePlan.construct": "動工移動",
   "movePlan.constructFor": "花費{price}動工移動",
   "movePlan.constructed": "已完成移動興建，花費{price}。",

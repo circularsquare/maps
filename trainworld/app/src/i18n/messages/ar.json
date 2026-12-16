@@ -1418,7 +1418,6 @@
   "issues.passageTooLong": "يمتد الممر لمسافة {distance} كحد أقصى.",
   "issues.passingHere": "لا يمكن مدّ سكك تجاوز في هذه المحطة.",
   "issues.pendingMove": "قم ببناء النقل المعلّق أو تجاهله أولاً.",
-  "issues.platformCount": "{tram, select, true {يتغير عدد السكك في منتصف محطة التوقف.} other {يتغير عدد السكك في منتصف الرصيف.}}",
   "issues.platformCrossing": "{tram, select, true {تعبر سكة أخرى هنا على نفس المستوى. حرّك الموقف أو ضع إحدى السكتين على مستوى آخر.} other {تعبر سكة أخرى هنا على نفس المستوى. حرّك الرصيف أو ضع إحدى السكتين على مستوى آخر.}}",
   "issues.platformFit": "{tram, select, true {توجد مساحة هنا لمحطة توقف بطول {length} كحد أقصى.} other {توجد مساحة هنا لرصيف بطول {length} كحد أقصى.}}",
   "issues.platformJoint": "{tram, select, true {تتغير السكة في منتصف محطة التوقف.} other {تتغير السكة في منتصف الرصيف.}}",

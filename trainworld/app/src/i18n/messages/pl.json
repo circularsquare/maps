@@ -3913,7 +3913,6 @@
   "issues.strokeTooShort": "Narysuj dłuższy odcinek, aby sięgnąć tych torów.",
   "issues.oneWayReach": "Tor jednokierunkowy biegnie w złą stronę między tymi stacjami.",
   "issues.pendingMove": "Najpierw zbuduj lub odrzuć oczekujące przeniesienie.",
-  "issues.platformCount": "{tram, select, true {Liczba torów zmienia się w połowie przystanku.} other {Liczba torów zmienia się w połowie peronu.}}",
   "movePlan.construct": "Zbuduj przeniesienie",
   "movePlan.constructFor": "Zbuduj przeniesienie za {price}",
   "movePlan.constructed": "Zbudowano przeniesienie za {price}.",

@@ -3772,7 +3772,6 @@
   "issues.joinFar": "Les estacions s’uneixen dins de {distance}.",
   "issues.passageTooLong": "Un passadís arriba com a màxim a {distance}.",
   "issues.pendingMove": "Primer construeix o descarta el trasllat pendent.",
-  "issues.platformCount": "{tram, select, true {El nombre de vies canvia a mig camí de la parada.} other {El nombre de vies canvia a mig camí de l’andana.}}",
   "movePlan.construct": "Construeix el trasllat",
   "movePlan.constructFor": "Construeix el trasllat per {price}",
   "movePlan.constructed": "Trasllat construït per {price}.",

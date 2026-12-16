@@ -43,6 +43,65 @@ fn s160(d: f64) -> f64 {
 }
 
 #[test]
+fn t6661_count_joint_matches_track_beside() {
+    use super::test_util::{ends, free, scenes::piece_near};
+    use crate::track::params::TRACK_PITCH_M;
+
+    fn scene(bundled: bool) -> TrackApi {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        if bundled {
+            assert_eq!(a.add_point(e, 1500.0, 0.0), 0, "{}", a.issues());
+            let east = piece_near(&a, 2000.0, 0.0);
+            // A temporary change of kind limits Add a track to the eastern segment.
+            assert_eq!(a.set_edges_kind(&[east], 2), 0, "{}", a.issues());
+            assert_eq!(a.add_track(&[east], 1), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_kind(&[east], 1), 0, "{}", a.issues());
+            assert_eq!(a.w.net.edge_tracks[east as usize], 3);
+            assert!(a.w.net.tracks_into(east, 0, 0).is_empty());
+        } else {
+            let y = 1.5 * TRACK_PITCH_M * a.w.net.k_at(0.0);
+            assert_eq!(a.add_route(&ends(free(1500.0, y), free(4000.0, y)), &[], 1, false), 0, "{}", a.issues());
+        }
+        a
+    }
+
+    fn pushes(a: &mut TrackApi, x: f64, template: u8) -> Option<[f64; 2]> {
+        let e = piece_near(a, x, 0.0);
+        if place(a, e, x, template, 2, 0.0) != 0 {
+            return None;
+        }
+        let net = &a.w.net;
+        let rails = net.edge_recs[e as usize].recs();
+        let spread = net.station_spread(station(a)).unwrap();
+        let pair = std::array::from_fn(|i| {
+            let key = rails[rails.len() - 2 + i].key;
+            spread.iter().find(|p| p.piece == e && p.key == key).map_or(0.0, |p| p.d)
+        });
+        assert_eq!(a.undo(), 0);
+        Some(pair)
+    }
+
+    let (mut bundled, mut beside) = (scene(true), scene(false));
+    for template in [TEMPLATE_ISLAND, TEMPLATE_SIDE] {
+        for x in (1300..=1700).step_by(20) {
+            let a = pushes(&mut bundled, x as f64, template);
+            let b = pushes(&mut beside, x as f64, template);
+            assert_eq!(a.is_some(), b.is_some(), "template {template} at {x}: {a:?} vs {b:?}");
+            if template == TEMPLATE_SIDE && (1420..=1580).contains(&x) {
+                assert!(a.is_none(), "north strip covers the loose track at {x}");
+                for scene in [&bundled, &beside] {
+                    assert_eq!(scene.issue_kinds().trim(), "NoRoomToSpread", "at {x}");
+                }
+            }
+            if let (Some(p), Some(q)) = (a, b) {
+                assert!((0..2).all(|i| (p[i] - q[i]).abs() < 0.01), "template {template} at {x}: {p:?} vs {q:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn t6661_island_keeps_room_along_the_whole_taper() {
     use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
     use super::test_util::{at_node, ends, free, node_near};

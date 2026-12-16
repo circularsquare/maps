@@ -818,7 +818,7 @@ switch on, the track tool follows the real network the layer draws.
 - **Where it lands** [T-5793; `docs/track-rules.md` R43, E14, E15]: a station goes at the clicked point of a
   track under the pointer, or is refused there with the reason. Track type, spacing and construction status can change
   along a platform (R1). For a room refusal (R42), the preview and tag name the obstruction on the side
-  short by more. It can be a track end, another station, a junction, a change in track count or tram track
+  short by more. It can be a track end, another station, a junction or tram track
   meeting train track. A red dot marks the node. Where no nearby spot fits, the tag says how long a
   platform fits there. A platform on a ramp is refused too (`PlatformNotLevel`). A click whose platform would reach a loose end,
   or up to 30 m past it, puts the station against that end (E14). Resizing keeps the platform tip there and

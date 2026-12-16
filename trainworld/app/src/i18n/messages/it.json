@@ -3913,7 +3913,6 @@
   "issues.strokeTooShort": "Traccia un segmento più lungo per raggiungere quei binari.",
   "issues.oneWayReach": "Il binario a senso unico va nel verso sbagliato tra queste stazioni.",
   "issues.pendingMove": "Costruisci o scarta prima lo spostamento in sospeso.",
-  "issues.platformCount": "{tram, select, true {Il numero di binari cambia a metà della fermata.} other {Il numero di binari cambia a metà della banchina.}}",
   "movePlan.construct": "Costruisci spostamento",
   "movePlan.constructFor": "Costruisci spostamento per {price}",
   "movePlan.constructed": "Spostamento costruito per {price}.",

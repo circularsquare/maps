@@ -9,7 +9,7 @@
 //!   cargo test --manifest-path sim/Cargo.toml --release station_sweep -- --ignored --nocapture
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
-use crate::track::wasm::test_util::{live, meets_of};
+use crate::track::wasm::test_util::live;
 use std::collections::BTreeMap;
 
 const PLATFORM: u16 = 200;
@@ -312,7 +312,7 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
     }
 
     // 3. Track-count joint (single | double): clicking 1 m from the joint on the double with a 2-track station is
-    // refused for the change in track count and never moved onto the joint or anchor_clear_of
+    // refused where both tracks merge and never moved onto the joint
     {
         let mut a = TrackApi::new(-73.985, 40.758, true);
         a.set_cash(1e9);
@@ -321,7 +321,7 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
         assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
         let dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
         assert_ne!(a.add_station_as(3, dbl, 1001.0, 0.0, 200, "S".into(), TEMPLATE_SIDE, 2, 1001.0, 0.0), 0);
-        assert_eq!(meets_of(&a.issue_kinds()), "Count");
+        assert_eq!(a.issue_kinds(), format!("PlatformRoom:Junction:{j}:-1.0\nNoRoomToSpread"));
         assert!(a.last_stations().is_empty());
     }
 

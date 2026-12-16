@@ -184,6 +184,10 @@ pub(crate) struct EasedJoint {
 }
 
 pub(crate) fn eased_joint() -> EasedJoint {
+    eased_joint_with_pick(false)
+}
+
+pub(crate) fn eased_joint_with_pick(north: bool) -> EasedJoint {
     let mut b = Build::new("eased_joint");
     b.a.set_track_spacing(12.0);
     b.route(free(0.0, 0.0), free(1500.0, 0.0), &[], 2);
@@ -191,6 +195,9 @@ pub(crate) fn eased_joint() -> EasedJoint {
     b.a.set_track_spacing(4.0);
     b.route(at_node(&b.a, taper), free(3000.0, 0.0), &[], 2);
     let single_joint = node_near(&b.a, 3000.0, 0.0);
+    if north {
+        b.a.set_route_join(&[3000.0, 3.0, f64::NAN, f64::NAN]);
+    }
     b.route(at_node(&b.a, single_joint), free(3500.0, 400.0), &[3300.0, 0.0, 150.0, 0.0], 1);
     let wide = b.station("Wide", 600.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     let narrow = b.station("Narrow", 2400.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);

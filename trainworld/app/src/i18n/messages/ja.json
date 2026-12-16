@@ -3772,7 +3772,6 @@
   "issues.joinFar": "駅同士を統合できるのは{distance}以内です。",
   "issues.passageTooLong": "連絡通路の長さは最大{distance}までです。",
   "issues.pendingMove": "先に保留中の移動を着工または破棄してください。",
-  "issues.platformCount": "{tram, select, true {停留場の途中で線路の本数が変わっています。} other {ホームの途中で線路の本数が変わっています。}}",
   "movePlan.construct": "移動を着工",
   "movePlan.constructFor": "{price}で移動を着工",
   "movePlan.constructed": "{price}で移動を着工しました。",

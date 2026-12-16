@@ -222,7 +222,7 @@ fn t6661_type_and_spacing_joints_never_refuse() {
         for (x, k) in joint_scan(&setup, [0; 3], [1, 2]) {
             if x > 1000.0 && x < 1105.0 {
                 let (m, _, room) = room_kind(&k).unwrap_or_else(|| panic!("{x}: {k}"));
-                assert_eq!((m.as_str(), room, k.lines().count()), ("Count", -1.0, 1));
+                assert_eq!((m.as_str(), room, k.lines().count()), ("Junction", -1.0, 1));
             } else {
                 assert!(k.is_empty(), "built {built} at {x}: {k}");
             }
@@ -256,6 +256,24 @@ fn t6661_a_joint_changes_no_answer() {
             }
         }
     }
+}
+
+#[test]
+fn t6661_single_platform_reaches_into_the_double() {
+    use crate::track::wasm::stations::TEMPLATE_SINGLE;
+    use crate::track::wasm::test_util::scenes::{eased_joint, eased_joint_with_pick, piece_near, station_named};
+    let place = |a: &mut TrackApi, y| {
+        let e = piece_near(a, 3040.0, 0.0);
+        a.add_station_as(3, e, 3040.0, 0.0, 200, "P".into(), TEMPLATE_SINGLE, 1, 3040.0, y)
+    };
+    let mut fan = eased_joint();
+    assert_ne!(place(&mut fan.a, 0.0), 0);
+    assert!(fan.a.issue_kinds().contains(&format!("PlatformRoom:Junction:{}:", fan.single_joint)), "{}", fan.a.issues());
+
+    let mut a = eased_joint_with_pick(true).a;
+    assert_eq!(place(&mut a, 3.0), 0, "{}", a.issues());
+    let cover = a.w.net.platform_cover(station_named(&a, "P"));
+    assert!(cover.iter().any(|c| a.w.net.edge_tracks[c.piece as usize] == 2 && c.keys.len() == 1));
 }
 
 #[test]

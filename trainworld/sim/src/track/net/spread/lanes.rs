@@ -76,6 +76,70 @@ impl Network {
         if turned { [chain - rel[1], chain - rel[0]] } else { [chain + rel[0], chain + rel[1]] }
     }
 
+    // A rail starting partway along a strip is too short for lanes_around_in to move.
+    // It still has to clear the strip, even when none of the other rails moved.
+    pub(super) fn strips_clear<'a, I: Iterator<Item = &'a Push>>(&self, plats: &[SpreadPlatform], pushes: &'a [Push], others: impl Fn(u32) -> I, allowed: Option<&Covered>) -> bool {
+        let need = PLATFORM_STRIP_M;
+        let offset = |e: u32, key, s, shifts: &[&Push]| {
+            self.track_laid_at(e, key, s) + shifts.iter().filter(|p| p.key == key)
+                .map(|p| push_at(p, s, self.edge_len[e as usize])).sum::<f64>()
+        };
+        let shifts = |e| pushes.iter().filter(move |p| p.piece == e).chain(others(e)).collect::<Vec<_>>();
+        let reach = |e: u32, ps: &[&Push]| self.edge_recs[e as usize].reach_m() + ps.iter().map(|p| p.d.abs()).sum::<f64>();
+        for &(home, key, mid, half, face) in plats {
+            // The anchor spans all its cover tuples, including those with off-piece midpoints.
+            if face == 0 || !(0.0..=self.edge_len[home as usize]).contains(&mid) { continue; }
+            let Some(slot) = self.edge_recs[home as usize].slot_of(key) else { continue };
+            for (w, key) in self.track_span(home, slot as usize, mid, half).0 {
+                let e = w.piece;
+                let face = if w.rev { swap_face(face.into()) } else { face.into() };
+                let own = shifts(e);
+                let (x, y, _) = geom::pos_at(self.edge_pieces(e), (w.from + w.to) / 2.0);
+                let radius = (w.to - w.from) / 2.0 + reach(e, &own) + need;
+                let pad_for = |width| (radius + width) * self.k_at(y);
+                let pad = pad_for(outer_offset_at(MAX_TRACKS, TRACK_PITCH_MAX_M));
+                let near = self.grid.in_box([x - pad, y - pad, x + pad, y + pad]).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+                let steps = ((w.to - w.from) / CLEAR_STEP_M).ceil() as usize;
+                for f in near {
+                    if !self.clearance_neighbor(e, f) { continue; }
+                    let other = shifts(f);
+                    let width = reach(f, &other);
+                    if f != e && self.project(f, x, y).1 > pad_for(width) { continue; }
+                    let restricted = allowed.is_some_and(|a| !a.has_piece(f)) && !pushes.iter().any(|p| p.piece == f);
+                    for i in 0..=steps {
+                        let s = (w.from + i as f64 * CLEAR_STEP_M).min(w.to);
+                        let base = offset(e, key, s, &own);
+                        let (sf, lateral, sign) = if f == e {
+                            (s, -base, 1.0)
+                        } else {
+                            let (px, py, th) = geom::pos_at(self.edge_pieces(e), s);
+                            let k = self.k_at(py);
+                            let (nx, ny) = (-th.sin(), th.cos());
+                            let (ax, ay) = (px + nx * base * k, py + ny * base * k);
+                            let (sf, d) = self.project(f, ax, ay);
+                            if d > (width + need) * k || sf <= 0.0 || sf >= self.edge_len[f as usize] { continue; }
+                            if (geom::height_at(self.edge_vert(f), sf) - geom::height_at(self.edge_vert(e), s)).abs() >= LEVEL_H - 1e-6 { continue; }
+                            let (fx, fy, ft) = geom::pos_at(self.edge_pieces(f), sf);
+                            if !parallel(ft, th) { continue; }
+                            let sign = (ft - th).cos().signum();
+                            let across = super::super::frame::wrap_dx(fx - ax) * -ft.sin() + (fy - ay) * ft.cos();
+                            (sf, sign * across / k, sign)
+                        };
+                        for r in self.edge_recs[f as usize].recs() {
+                            if f == e && r.key == key { continue; }
+                            let off = offset(f, r.key, sf, &other);
+                            if restricted && (off - self.track_laid_at(f, r.key, sf)).abs() < 1e-6 { continue; }
+                            let gap = lateral + off * sign;
+                            let side = if gap > 0.0 { FACE_LEFT } else { FACE_RIGHT };
+                            if face & side != 0 && gap.abs() < need - 1e-6 { return false; }
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+
     fn deficit(gaps: &[f64], faces: &[Option<u8>], g: usize) -> f64 {
         let strip = faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0);
         let need = TRACK_PITCH_M + if strip { PLATFORM_STRIP_M } else { 0.0 };

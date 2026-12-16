@@ -1418,7 +1418,6 @@
   "issues.passageTooLong": "A passage reaches at most {distance}.",
   "issues.passingHere": "Passing tracks can't be laid at this station.",
   "issues.pendingMove": "Construct or discard the pending move first.",
-  "issues.platformCount": "{tram, select, true {The number of tracks changes partway along the stop.} other {The number of tracks changes partway along the platform.}}",
   "issues.platformCrossing": "{tram, select, true {Another track crosses here on the same level. Move the stop or put one of the tracks on another level.} other {Another track crosses here on the same level. Move the platform or put one of the tracks on another level.}}",
   "issues.platformFit": "{tram, select, true {Only room for a stop up to {length} here.} other {Only room for a platform up to {length} here.}}",
   "issues.platformJoint": "{tram, select, true {The track changes partway along the stop.} other {The track changes partway along the platform.}}",

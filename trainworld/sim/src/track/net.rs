@@ -872,7 +872,6 @@ pub enum Meets {
     End,
     Station,
     Junction,
-    Count,
     Family,
     Joint,
 }
