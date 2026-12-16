@@ -19,6 +19,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   your workers edit `sim/` or `app/`; a world task that needs a change there is filed for the trainworld orchestrator,
   and so is a WASM rebuild. A sync alone owes no 8800 rebuild: she asks when she wants one (her 12-10).
 
+- **notes/handoff-world.md follows the main handoff's practice** (her 12-15; docs/orchestrator.md "Your own context"
+  item 9): its current state is one block of at most 60 lines, rewritten in place, older state deleted (git has it);
+  rules go in this doc, never there.
+
 ## Beside the trainworld orchestrator
 - Hand-overs go through the files: "From world data" in notes/handoff.md, "From trainworld" in notes/handoff-world.md.
   Read your heading at every wakeup and delete a line once acted on. Write only when blocked or needing something (her

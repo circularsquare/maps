@@ -36,7 +36,14 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
 
 ## Next
 
-1. **China's no-cut rebuild.** Plan it first: China's reach (T-5548 measured China; use the T-6293 method if it needs a
+0. **Mexico at 5 km first** (her 12-15 ~22:50: "lets just run mexico switch first since it's ready"). Once Bolivia's
+   second half has ended (jobs read borders.json mid-run): borders.json `commute_reach_km` add "MX": 5, commit it;
+   `world_run.py solve T-6293 MX --dry` (about 9 min; check its units are Mexico's only); queue it with
+   `rebuildq.py add`; the board's before is MX live (between 2.52). Ship if as expected. Brazil the same after.
+   **Her idea: keep a backlog of fitted countries** (reach decided ahead by the T-6293 method on spare cores), so each
+   country's full solve runs once at the right reach. Next to fit: Korea, the US, the rest of East and Southeast Asia.
+1. **China's no-cut rebuild (T-6709).** Planner p6709 (Opus helper of orch 16) is writing notes/T-6709-plan.md; orch 16
+   forwards its report. Then Neon plan check, then queue. Plan covers: China's reach (T-5548 measured China; use the T-6293 method if it needs a
    census figure), its solve units, and one rebuild per region or one country job, folding in every China queue job
    (t3033-cn-*, t1765-cn, t4876-*-cn-*, t5571-cn-hfe-*). Then the Before-a-region checklist.
 2. Mexico and Brazil at 5 km (above).
