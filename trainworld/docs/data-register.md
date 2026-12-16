@@ -362,6 +362,13 @@ km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional f
 table volume, France's EMP 2019 in SDES's five classes, Italy's Audimob 2019 in four), EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
 game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
 by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
+Long trips by purpose (T-6742 stage 0, `by_purpose` and `purpose_shares` in the same file; notes/T-6742.md): U the US
+NHTS 2017 microdata by tour purpose in eight bands from 25 km; U France's EMP 2019 open microdata (media/5052),
+voyage legs by the voyage's purpose, domestic, five bands from 100 km; U England's NTS0407 2019 (purpose by length,
+shares) on NTS0308's trips, 100-300 and 300 km+; U Eurostat tour_dem_ttpur 2019 (overnight trips, shares, 30
+countries); U India NSS report 597 statements 3.2 and 3.4; U IBGE PNAD Turismo 2024 informativo (Brazil, shares); U
+Japan MLIT's 2015 brochure (shares by weekday and holiday only); G Japan by distance band and purpose (MLIT's
+trip data, on request; the published OD tables have modes, not purposes); G TurkStat's 2019 bulletin (needs JavaScript; only the 63.7% visiting relatives, second-hand).
 Trips abroad by border, for T-6730 (research/trips-abroad-by-border.md, 12-16), not yet used: ? GTMD 2.0 (EUI,
 Zenodo, 2019, every country pair, visitors by residence from UN Tourism arrivals with a gravity fill; licence wording
 to check), ? Eurostat tour_dem_ttw (residents' overnight trips by destination), ? StatCan (Canada-US) and INEGI

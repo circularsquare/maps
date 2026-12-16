@@ -6,7 +6,12 @@ the game's trip (one-way legs per resident, all ages, the average day of the yea
 `rows()` refuses a row that doesn't count what its caller counts, naming the row and the field, so no
 caller converts a survey figure where it uses it. `pairs()` (T-5960) does the same for counts between two places,
 hand rows and pair sets' rows alike (`every_pair`), and refuses a row of fewer modes as an anchor. `compare` reads `trip_bands --json` output; it exits 1
-when the game is under a floor."""
+when the game is under a floor.
+
+T-6742: long trips by purpose. `rows(..., purpose=...)` gives the rows of one purpose (`by_purpose`), and without a
+purpose the all-purpose rows (`targets`) as before; `shares()` gives the sources that publish only each purpose's
+share of their trips. A purpose key is one of PURPOSES, or several joined by "+" where a survey's category holds
+them together; a share's key may also name "other" (trips of no long-trip purpose, such as study)."""
 import argparse
 import json
 import sys
@@ -14,6 +19,7 @@ from pathlib import Path
 
 FILE = Path(__file__).with_name("survey_targets.json")
 SCOPES = ("domestic", "international", "both")
+PURPOSES = ("social", "business", "tourism", "outings")
 
 
 class Mismatch(ValueError):
@@ -29,21 +35,33 @@ def label(r):
     return f'{r["id"]} ({r["source"]}, {lo:g}{"+" if hi is None else f"-{hi:g}"} km)'
 
 
-def rows(country, scope, *, edges, modes="all", day="average", region=None, by_dest=False, data=None):
+def purpose_key(key, extra=()):
+    """`key` when it names purposes of PURPOSES (and `extra`) joined by "+" in that order, else ValueError."""
+    names = PURPOSES + tuple(extra)
+    parts = key.split("+")
+    if not all(p in names for p in parts) or parts != sorted(set(parts), key=names.index):
+        raise ValueError(f"purpose {key!r} is not one of {names}, or several of them joined by '+' in that order")
+    return key
+
+
+def rows(country, scope, *, edges, modes="all", day="average", region=None, by_dest=False, purpose=None, data=None):
     """The rows for one country (and region; None is the whole country) in the caller's scope.
 
     `edges` are the caller's band edges, None last for an open top band; a row's band must be a run of
     whole caller bands. A row whose modes differ from the caller's may only be a floor, and only of a
     caller counting all of its modes. A row of one destination (`dest`) needs a caller split by
-    destination (`by_dest`)."""
+    destination (`by_dest`). `purpose` (a key, see purpose_key) picks the rows of that purpose; None,
+    the rows of every purpose together."""
     if day != "average":
         raise Mismatch(f"day: every survey row is the average day of the year, the caller counts {day}")
     if scope not in SCOPES:
         raise ValueError(f"scope {scope!r} is not one of {SCOPES}")
+    key = None if purpose is None else purpose_key(purpose)
     data = data or load()
-    mine = [r for r in data["targets"] if r["country"] == country and r.get("region") == region]
+    pool = data["targets"] if key is None else [r for r in data.get("by_purpose", []) if r["purpose"] == key]
+    mine = [r for r in pool if r["country"] == country and r.get("region") == region]
     out = [r for r in mine if r["scope"] == scope]
-    where = country + (f" region {region}" if region else "")
+    where = country + (f" region {region}" if region else "") + (f" {purpose}" if purpose else "")
     if not out:
         held = "; ".join(f'{label(r)} is {r["scope"]}' for r in mine)
         raise Mismatch(f"scope: no {where} rows in scope {scope}" + (f" ({held})" if held else ""))
@@ -55,6 +73,21 @@ def rows(country, scope, *, edges, modes="all", day="average", region=None, by_d
             raise Mismatch(f'modes: {label(r)} counts {r["modes"]}, the caller {modes}; only a floor of fewer modes may differ')
         if "dest" in r and not by_dest:
             raise Mismatch(f'dest: {label(r)} counts trips to {r["dest"]} only, the caller all destinations')
+    return out
+
+
+def shares(country, scope, *, data=None):
+    """T-6742: one country's share rows in the caller's scope, each a source's trips split by purpose: `shares` maps a
+    purpose key to its share, the shares summing to 1. They have no rate, so they check a split, never a level.
+    Refuses a scope the country has no share rows in, naming the scopes it has, as `rows()` does."""
+    if scope not in SCOPES:
+        raise ValueError(f"scope {scope!r} is not one of {SCOPES}")
+    data = data or load()
+    mine = [r for r in data.get("purpose_shares", []) if r["country"] == country]
+    out = [r for r in mine if r["scope"] == scope]
+    if not out:
+        held = "; ".join(f'{r["id"]} is {r["scope"]}' for r in mine)
+        raise Mismatch(f"scope: no {country} share rows in scope {scope}" + (f" ({held})" if held else ""))
     return out
 
 

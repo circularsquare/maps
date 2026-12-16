@@ -1,6 +1,6 @@
 # T-6742 design: long trips by purpose
 
-Read-only design round, 12-16. Nothing in the game changed. Purpose shares marked "from memory" are not from the repo and are replaced with real table rows in stage 0.
+Read-only design round, 12-16. Nothing in the game changed. Stage 0 replaced the purpose shares this note first gave from memory with survey rows (pipeline/survey_targets.json `by_purpose` and `purpose_shares`; notes/T-6742.md). Her names for the purposes are social, business, tourism and outings; this note's "visits" and "holidays" are social and tourism.
 
 ## Recommendation in short
 
@@ -66,7 +66,7 @@ Trips a day from home place i to place j, for purpose p:
 | Draw at the destination | people living there, no income factor | people times how densely they live (today's far-part weight, standing for jobs; the world field has no jobs) | visitors a day: attraction visits, resort towns, plus a small share of people for city breaks | people plus jobs (today's ground draw) |
 | Distance curve (starting shape, fitted) | slow power, about km^-1.5 | slower, about km^-1 | nearly flat, about km^-0.7 (today's far curve) | halves about every 30-50 km, like everyday trips, so almost none past 300 km |
 | Borders | the border's factor | the border's factor | the border's factor | the border's factor |
-| Share of trips past 100 km (from memory) | 30-35% | 15-20%, more on weekdays | 30-40% | 10-15%; most of 25-100 km |
+| Share of domestic trips past 100 km (stage 0 rows: US, France, Britain) | 31%, 39%, 26% | 9.5%, 10%, 14% | 23%, 41%, 38% | 36%, 11%, 11% (the US figure likely counts stops on the way as outings); Britain's other leisure, 10%, is social or tourism |
 
 **The far purposes' stay-home weight.** It starts at 0. Stage 1 may give visits, business and holidays one shared small weight if Europe's level or Yakutsk's flights need it.
 
@@ -97,7 +97,7 @@ Beaches missing from the attraction list join it once. The same entry then makes
 | Source | Gives | Fits |
 |---|---|---|
 | US NHTS 2017 microdata (on disk, already read by purpose for everyday rates) | legs by purpose at 50-100, 100-300, 300 km+; thin past 300 km for a one-day diary | the four rates and curves |
-| Japan MLIT inter-regional survey FY2015 | work, tourism, private by distance band, weekday and holiday | the four rates and curves |
+| Japan MLIT inter-regional survey FY2015 | work, tourism, private as shares, weekday and holiday; no split by distance band is published (stage 0) | the split only |
 | France EMP 2019 voyages (open microdata) | professional, holiday, visits by distance band | check; Europe's level with no multiplier |
 | Britain NTS, trips of 50 miles and more by purpose | shares | check |
 | Germany INVERMO | purpose by 100 km class, read by eye | loose check |
@@ -171,7 +171,7 @@ VERDICT: PASS - four purposes on one formula is the simplest model I found that 
 - Go ahead with stages 0 and 1 (read-only, about 5.5 hours of one agent in all, nothing in the game changes)? I would.
 - Four purposes with business tested against three, or three from the start (business folded into visits)? I would test.
 - Visits: a fixed count per person as you said, with the fit allowed to add a small stay-home weight if Yakutsk's flights or Europe's level need it?
-- "Shopping" widened to "outings" (shopping, days out, appointments), since shopping alone is about 5% of trips past 100 km (from memory). OK?
+- "Shopping" widened to "outings" (shopping, days out, appointments). Stage 0: shopping alone is 0.5% of France's domestic trips of the four purposes past 100 km and 11% of the US's (NHTS buying goods or services as a tour's longest stay); outings in all 11% and 36%. OK?
 - Where family lives: population alone, no migration data. OK? The Meta friendship index would only check the curve, and its licence needs a look first.
 - Income powers by purpose set manually (visits 0.5, outings 0.7, business 1.0, holidays 1.0-1.2) in place of the single 0.7. OK?
 - Should the city hover show the four purposes (stage 3), or the total only?
