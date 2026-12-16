@@ -789,17 +789,18 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     let e_xo = droppable.iter().copied().find(|&xo| xo_x(&a, xo) > 2000.0).expect("E turnback is droppable");
     let orig_end0 = a.w.net.edge_recs[e_xo as usize].recs()[0].end[0];
     let orig_x = xo_x(&a, e_xo);
-    let e_sp = a.crossover_spot(e_xo);
+    let e_sp = a.drop_spot(e_xo);
     let xo_mid = |a: &TrackApi, xo: u32| {
         let net = &a.w.net;
         let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
         [(net.node_x[na as usize] + net.node_x[nb as usize]) * 0.5, (net.node_y[na as usize] + net.node_y[nb as usize]) * 0.5]
     };
+    let original_mid = xo_mid(&a, e_xo);
     let no_single_near = |a: &TrackApi, spot: [f64; 2]| {
         for s in singles(a) {
             let m = xo_mid(a, s);
             let dist = (m[0] - spot[0]).hypot(m[1] - spot[1]);
-            assert!(dist > 30.0, "single {s} at {m:?} was laid within {dist:.1} m of dropped spot {spot:?}");
+            assert!(dist > 30.0, "single {s} at {m:?} was laid within {dist:.1} m of dropped midpoint {spot:?}");
         }
     };
 
@@ -810,8 +811,8 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     );
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "spot recorded on line");
     let spot = a.w.net.line_xo_drops(l)[0];
-    assert!((spot[0] - orig_x).abs() < 1.0, "stored spot matches dropped crossover x: {spot:?} vs {orig_x}");
-    no_single_near(&a, spot);
+    assert_eq!(spot, e_sp);
+    no_single_near(&a, original_mid);
 
     // One undo gives back the crossover and an empty drop list.
     assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -825,10 +826,26 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
     assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "stop edit keeps the dropped spot");
-    no_single_near(&a, a.w.net.line_xo_drops(l)[0]);
+    no_single_near(&a, original_mid);
 }
 
-/// T-5834 (E28): dropping one leg of a Terminal's blueprint arrival-side scissors leaves the other leg standing,
+#[test]
+fn t6667_a_dropped_scissors_leg_leaves_its_partner_free() {
+    let (mut a, w, es) = double(true);
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = 0;
+    add_line(&mut a, l, w, es);
+    let raw = a.droppable_crossovers(l);
+    let legs: Vec<_> = raw.chunks_exact(3).filter(|c| c[1] > 2000.0).collect();
+    assert_eq!(legs.len(), 2);
+    let keep = legs[1][0] as u32;
+    assert_eq!(a.drop_auto_crossover(l, legs[0][1], legs[0][2]), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(keep));
+    assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
+    assert!(!a.w.net.line_xo_drops(l).iter().any(|&p| a.passes_through(keep, p)));
+}
+
+/// T-5834 (R63): dropping one leg of a Terminal's blueprint arrival-side scissors leaves the other leg standing,
 /// and a later stop edit leaves the dropped leg unlaid.
 #[test]
 fn t5834_a_terminal_scissors_leg_stays_dropped() {
@@ -844,7 +861,7 @@ fn t5834_a_terminal_scissors_leg_stays_dropped() {
     let e_legs: Vec<u32> = a.droppable(l).into_iter().filter(|&xo| xo_x(&a, xo) > 2000.0).collect();
     assert_eq!(e_legs.len(), 2, "Terminal E has two blueprint scissors legs: {e_legs:?}");
     let (drop_leg, keep_leg) = (e_legs[0], e_legs[1]);
-    let drop_sp = a.crossover_spot(drop_leg);
+    let drop_sp = a.drop_spot(drop_leg);
 
     assert_eq!(a.drop_auto_crossover(l, drop_sp[0], drop_sp[1]), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(drop_leg), "dropped leg is gone");
@@ -867,7 +884,7 @@ fn t5834_a_crossover_another_line_uses_is_not_droppable() {
     let xos_before = a.droppable(0);
     assert!(!xos_before.is_empty(), "line 0 alone has droppable turnbacks");
     let shared_xo = xos_before[0];
-    let shared_sp = a.crossover_spot(shared_xo);
+    let shared_sp = a.drop_spot(shared_xo);
 
     add_line(&mut a, 1, w, es);
     assert!(!a.droppable(0).contains(&shared_xo), "shared crossover is not droppable");

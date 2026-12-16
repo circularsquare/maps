@@ -662,7 +662,7 @@ impl Network {
     pub fn line_legacy_ends(&self, l: u32) -> &[u32] {
         self.line_legacy_ends.get(l as usize).map_or(&[], Vec::as_slice)
     }
-    /// T-5834: plane midpoints of auto-laid crossovers the player removed from line `l`.
+    /// T-5834: a point on each auto-laid crossover the player removed from line `l`.
     pub fn line_xo_drops(&self, l: u32) -> &[[f64; 2]] {
         self.line_xo_drops.get(l as usize).map_or(&[], |v| &v[..])
     }

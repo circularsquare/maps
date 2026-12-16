@@ -621,9 +621,8 @@ pub struct LineData {
     /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
     /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
     pub vias: Vec<super::vias::Via>,
-    /// T-5834: plane midpoints of auto-laid crossovers the player removed from this line; the placer never lays a
-    /// crossover for this line through one of these spots again (for an X-scissors, a spot vetoes both diagonals
-    /// sharing that midpoint if re-laid). A rail line's alone; saved in `LXD1`.
+    /// T-5834: a point on each auto-laid crossover the player removed from this line; the placer never lays a
+    /// crossover for this line through one of these spots again. A rail line's alone; saved in `LXD1`.
     pub xo_drops: Vec<[f64; 2]>,
     pub legacy_ends: Vec<u32>,
     /// Kept return run (`Network::line_back`), stored once in the line record so every change and undo goes through `Op::Line`.
@@ -1223,7 +1222,7 @@ pub struct Network {
     pub line_runs: Vec<Runs>,
     /// T-4929: per line, its waypoints (`LineData::vias`).
     pub line_vias: Vec<Vec<super::vias::Via>>,
-    /// T-5834: per line, plane midpoints of removed auto-laid crossovers (`LineData::xo_drops`).
+    /// T-5834: per line, a point on each removed auto-laid crossover (`LineData::xo_drops`).
     pub line_xo_drops: Vec<Vec<[f64; 2]>>,
     pub line_legacy_ends: Vec<Vec<u32>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).

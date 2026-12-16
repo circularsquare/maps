@@ -96,13 +96,23 @@ impl TrackApi {
         answer
     }
 
-    /// T-6127 / T-5834: quantised plane midpoint of crossover single `xo`.
+    #[cfg(test)]
     pub(in crate::track::wasm) fn crossover_spot(&self, xo: u32) -> [f64; 2] {
+        self.spot_along(xo, 0.5)
+    }
+
+    fn drop_spot(&self, xo: u32) -> [f64; 2] {
+        // A tenth along an X leg puts the other leg 0.8 pitch away, beyond the half-pitch match.
+        const DROP_FRACTION: f64 = 0.1;
+        self.spot_along(xo, DROP_FRACTION)
+    }
+
+    fn spot_along(&self, xo: u32, t: f64) -> [f64; 2] {
         let net = &self.w.net;
         let key = net.edge_recs[xo as usize].recs()[0].key;
         let (x0, y0, _) = net.track_pos_at(xo, key, 0.0);
         let (x1, y1, _) = net.track_pos_at(xo, key, net.edge_len[xo as usize]);
-        [quant((x0 + x1) * 0.5), quant((y0 + y1) * 0.5)]
+        [quant(x0 + (x1 - x0) * t), quant(y0 + (y1 - y0) * t)]
     }
 
     /// T-6127 / T-5834 (I-drop): whether single `e` passes through plane point `p`
@@ -802,18 +812,18 @@ impl TrackApi {
 #[wasm_bindgen]
 impl TrackApi {
     /// T-6127 / T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses,
-    /// flat `[edge, x, y]` per crossover (its id and quantised plane midpoint), so the app picks by id and drops by spot.
+    /// flat `[edge, x, y]` per crossover (its id and a spot unique to that leg), so the app picks by id and drops by spot.
     pub fn droppable_crossovers(&self, line: u32) -> Vec<f64> {
         let mut out = vec![];
         for xo in self.droppable(line) {
-            let [x, y] = self.crossover_spot(xo);
+            let [x, y] = self.drop_spot(xo);
             out.extend([xo as f64, x, y]);
         }
         out
     }
 
     /// T-6127 / T-5834: remove whichever proposed blueprint auto crossover of rail line `line` passes through `(x, y)`,
-    /// record its plane midpoint in `line_xo_drops` so the game never lays a crossover through that spot for `line` again,
+    /// record its spot in `line_xo_drops` so the game never lays a crossover through that spot for `line` again,
     /// and re-lay `line` as a single undoable removal edit. Refused when nothing matches (`NoSuchEdge`) or the line
     /// can't be re-laid (`LinePath`).
     pub fn drop_auto_crossover(&mut self, line: u32, x: f64, y: f64) -> u32 {
@@ -822,7 +832,7 @@ impl TrackApi {
         let Some(xo) = self.droppable(line).into_iter().find(|&e| self.passes_through(e, [x, y])) else {
             return self.refuse(Issue::NoSuchEdge { edge: u32::MAX });
         };
-        let spot = self.crossover_spot(xo);
+        let spot = self.drop_spot(xo);
         let mut sketched = vec![];
         let mut pre_ops = vec![];
         self.drop_turnback_ops(xo, &mut sketched, &mut pre_ops);

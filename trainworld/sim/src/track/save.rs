@@ -58,7 +58,7 @@ use encode::body;
 /// index); without it none has any. Return-run (`run == 1`) waypoints follow in `LRW2` (T-5175, after `LEX1`) in the
 /// same format, indexed into the return run's stop list.
 /// A trailing `LXD1` block (T-5834), after `LKU1`, gives each rail line's dropped auto-crossover spots (`LineData::xo_drops`):
-/// count, then per line its index, count, and plane midpoints on the 1 mm grid; without it none has any.
+/// count, then per line its index, count, and a point per removed crossover on the 1 mm grid; without it none has any.
 /// `LLT1` after `LXD1` stores the retired revision, line count and each line index with its count of legacy end station ids.
 /// `LLG1` after `LLT1` stores the count of stations still offered a legacy redraw and each one's first dense stop node id.
 /// At or above `LEGACY_LEVEL`, absence means none. Older saves infer the offer once after station conversion.
