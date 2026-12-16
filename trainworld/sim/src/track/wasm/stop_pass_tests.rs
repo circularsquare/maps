@@ -371,6 +371,17 @@ fn anchored_corridor() -> (TrackApi, u32, u32, u32) {
 }
 
 #[test]
+fn stamped_rows_follow_owed_and_settled_stop() {
+    let (mut a, id, s, _) = anchored_corridor();
+    a.take_changed_lines();
+    assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    assert!(a.w.owed_line(id));
+    super::changed_tests::check_stamped_rows(&mut a, id);
+    a.settle_owed();
+    super::changed_tests::check_stamped_rows(&mut a, id);
+}
+
+#[test]
 fn t6675_owed_stop_fields_follow_each_click() {
     let (mut a, id, s, _) = anchored_corridor();
     let fields = |a: &TrackApi| (a.line_stop_ways(id), a.line_stop_runs(id));

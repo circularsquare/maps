@@ -529,9 +529,23 @@ function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
     for (const id of lineRails.keys()) if (!got.has(id)) lineRails.delete(id);
     for (const [id, buf] of got) put(id, buf);
   } else if (since.size) {
-    const got = linesById(a.line_polylines_of(Uint32Array.from(since)));
-    for (const id of since) put(id, got.get(id));
+    const missing: number[] = [];
+    for (const id of since) {
+      const rows = stateRows.stampedRows.get(id);
+      if (!rows) missing.push(id);
+      else {
+        if (postCfg.patchMode === "check" && !sameBytes(a.line_polylines_of(Uint32Array.of(id)), rows)) {
+          console.error(`T-4442 check: line ${id}'s rows from the take differ from a fresh read`);
+        }
+        put(id, rows);
+      }
+    }
+    if (missing.length) {
+      const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
+      for (const id of missing) put(id, got.get(id));
+    }
   }
+  stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
   if (lineRailsAt !== anchor()) (lineRailsDrawn.clear(), (lineRailsAt = anchor()));
   for (const id of lineRailsDrawn.keys()) if (!lineRails.has(id)) lineRailsDrawn.delete(id);

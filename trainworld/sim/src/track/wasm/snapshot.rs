@@ -36,12 +36,18 @@ impl TrackApi {
         // (T-4299: the kept money first, whose model state the track limits are worked out for once; the state's first read,
         // so with every line's money compared)
         self.kept_with(true);
+        let mut rows = Vec::new();
         let (out, now) = match self.stamps_peeked.take() {
             Some((g, noted, r)) if g == self.kept.gen && noted == v && !self.stamps_off => r,
-            _ => self.stamped_kept(v),
+            _ => self.stamped_kept(v, Some(&mut rows)),
         };
+        self.stamped_rows = rows;
         self.keep_stamps(now);
         out
+    }
+    /// For the read that just took changed lines: [line, length, line_polylines_of(&[line])...] per listed line stamped then.
+    pub fn take_stamped_rows(&mut self) -> Vec<f64> {
+        std::mem::take(&mut self.stamped_rows)
     }
     /// The edit's map patch compares its own fields against the page, so it needs no line stamps.
     pub fn peek_noted_lines(&self) -> Vec<u32> {
@@ -56,15 +62,15 @@ impl TrackApi {
         // (T-4299: with the kept money's track limits, and kept for the take that follows)
         self.kept_now();
         let v = self.w.svc.peek_changed();
-        let r = self.stamped_kept(v.clone());
+        let r = self.stamped_kept(v.clone(), None);
         let out = r.0.clone();
         self.stamps_peeked = Some((self.kept.gen, v, r));
         out
     }
     /// `stamped` with the track limits of the kept money's model state
-    fn stamped_kept(&mut self, v: Vec<u32>) -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
+    fn stamped_kept(&mut self, v: Vec<u32>, rows: Option<&mut Vec<f64>>) -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
         let mut most = self.kept.take_limits();
-        let r = self.stamped(v, &mut most);
+        let r = self.stamped(v, &mut most, rows);
         self.kept.put_limits(most);
         r
     }

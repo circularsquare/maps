@@ -943,7 +943,7 @@ async function play(g, runs, only, acc, note, records, list) {
           at: Math.round(e.t - presses[0]),
           ...Object.fromEntries(Object.entries(e.timing ?? {}).filter(([a]) => !keys || keys.includes(a)).map(([a, b]) => [a, Math.round(b * 10) / 10])),
         });
-        const rows = ['state', 'sTake', 'sEdges', 'sNodes', 'sLines', 'sSync', 'sSamples', 'sMarks', 'sFull', 'sCosts', 'sPhases', 'sBld', 'cxOf', 'bldLL'];
+        const rows = ['state', 'sTake', 'sEdges', 'sNodes', 'sLines', 'sLineRails', 'sEnds', 'sFold', 'sSync', 'sSamples', 'sMarks', 'sFull', 'sCosts', 'sPhases', 'sBld', 'cxOf', 'bldLL'];
         note('  click run ' + (k + 1) + ' trips: ' + JSON.stringify(x.filter((e) => e.k === 'trips').map((e) => laps(e))));
         note('  click run ' + (k + 1) + ' states: ' + JSON.stringify(x.filter((e) => e.k === 'arrive' && e.kind === 'state').map((e) => laps(e, rows))));
         note('  click run ' + (k + 1) + ' (edge ' + sp.id + ', ' + sp.lines + ' lines): ' + JSON.stringify(clicks.map((c) => c && Object.fromEntries(Object.entries(c).map(([a, b]) => [a, typeof b === 'number' ? Math.round(b) : b])))));

@@ -32,6 +32,7 @@ import { buildingMembers } from "../game/buildings";
 import { nameSource } from "../game/complexLead";
 import { Regions, type Focus, type Taken } from "./regions";
 import { RowLog } from "./rowLog";
+import { linesById } from "./railPolylines";
 import {
   ALL,
   edgeOwn,
@@ -94,6 +95,7 @@ export {
 } from "./stateRowsParts";
 
 export class StateRows {
+  readonly stampedRows = new Map<number, Float64Array>();
   private owner: TrackApi | null = null;
   private frameKey: unknown = null;
   private edgeRows = new Map<number, ClockEdge>();
@@ -220,6 +222,7 @@ export class StateRows {
 
   /** Forget every row: the next read is a full one. */
   reset() {
+    this.stampedRows.clear();
     this.owner = null;
     this.edgeRows.clear();
     this.nodeRows.clear();
@@ -323,12 +326,23 @@ export class StateRows {
   /** T-4113: what this read takes again (`edges`, `nodes` and `lines` read it; without it they read everything):
    * the regions an edit dirtied since the last read, or with a focus past `FOCUS_BUDGET` those in it first. */
   begin(a: TrackApi, focus?: Focus) {
+    this.stampedRows.clear();
     this.commit();
     this.patchedSince = false;
     const li = a.lines_info();
     a.set_line_stamps(true);
     const touched = a.take_touched(), takeAt = performance.now();
     const changed = a.take_changed_lines();
+    const packed = a.take_stamped_rows();
+    // A focused rows-only read never draws lines. The next read needs its own stamps.
+    if (!focus) {
+      for (let i = 0; i < packed.length; ) {
+        const id = packed[i++], length = packed[i++];
+        const rows = linesById(packed.subarray(i, i + length)).get(id);
+        if (rows) this.stampedRows.set(id, rows);
+        i += length;
+      }
+    }
     const takeMs = performance.now() - takeAt;
     this.oweFlags(a.take_flag_changes());
     if (this.trackReader === "incremental") {

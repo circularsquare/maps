@@ -92,7 +92,7 @@ impl Touched {
 impl TrackApi {
     /// T-4113: a line's stamp: everything the clock worker reads of its row, phase tables and drawn rows
     /// (workers/stateRows.ts `heavy`, its own calls, `line_phases`, `line_polylines_of` — the worker's kept rows), so equal stamps are equal rows.
-    fn line_stamp(&self, l: u32, most: &mut super::lines::Limits) -> u64 {
+    fn line_stamp(&self, l: u32, most: &mut super::lines::Limits) -> (u64, Vec<f64>) {
         let mut h = StampHash::default();
         macro_rules! s { ($($e:expr),* $(,)?) => { $( $e.stamp(&mut h); )* }; }
         s!(self.line_stops(l), self.line_path(l), self.line_vias(l), self.line_name(l), self.line_symbol(l),
@@ -107,9 +107,11 @@ impl TrackApi {
             self.line_fast(l), self.line_tram(l), self.line_loop(l), self.line_one_way(l), self.line_limit(l),
             self.line_fare_dist(l), self.line_weekend_in(l, most), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
             self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l), self.line_row_trains(l),
-            self.line_row_weekend_in(l, most), self.line_polylines_of(&[l]));
+            self.line_row_weekend_in(l, most));
+        let rows = self.line_polylines_of(&[l]);
+        s!(rows);
         self.stamp_phases(l, &mut h);
-        h.0
+        (h.0, rows)
     }
 
     /// The return rows follow the trains still drawn, even when the edited route has a new way back.
@@ -153,22 +155,28 @@ impl TrackApi {
 
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
-    pub(super) fn stamped(&self, noted: Vec<u32>, most: &mut super::lines::Limits) -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
+    pub(super) fn stamped(&self, noted: Vec<u32>, most: &mut super::lines::Limits, mut packed: Option<&mut Vec<f64>>)
+        -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
         if self.stamps_off {
             return (noted, vec![]);
         }
         // (T-4149: the track limits the weekend reads take, a pass over the whole network, once for every line stamped;
         // T-4299: shared with the kept money's, `Kept::take_limits`)
         if noted.first() == Some(&u32::MAX) {
-            let all = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l, most))).collect();
+            let all = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l, most).map(|x| x.0))).collect();
             return (noted, all);
         }
         let mut out = Vec::with_capacity(noted.len());
         let mut now = Vec::with_capacity(noted.len());
         for l in noted {
-            let s = self.live_stamp(l, most);
+            let live = self.live_stamp(l, most);
+            let s = live.as_ref().map(|x| x.0);
             if s.is_none() || self.stamps.get(l as usize).copied().flatten() != s {
                 out.push(l);
+                if let (Some(buf), Some((_, rows))) = (packed.as_deref_mut(), live) {
+                    buf.extend([l as f64, rows.len() as f64]);
+                    buf.extend(rows);
+                }
             }
             now.push((l, s));
         }
@@ -207,7 +215,7 @@ impl TrackApi {
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone
-    fn live_stamp(&self, l: u32, most: &mut super::lines::Limits) -> Option<u64> {
+    fn live_stamp(&self, l: u32, most: &mut super::lines::Limits) -> Option<(u64, Vec<f64>)> {
         (self.w.net.line_ok(l) && !self.is_bus(l) && !self.is_ferry(l)).then(|| self.line_stamp(l, most))
     }
 }

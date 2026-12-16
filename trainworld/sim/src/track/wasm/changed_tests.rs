@@ -4,6 +4,32 @@ use super::*;
 
 const ALL: u32 = u32::MAX;
 
+pub(super) fn check_stamped_rows(a: &mut TrackApi, line: u32) {
+    assert!(a.take_changed_lines().contains(&line));
+    let rows = a.line_polylines_of(&[line]);
+    let mut expected = vec![line as f64, rows.len() as f64];
+    expected.extend(rows);
+    assert_eq!(a.take_stamped_rows(), expected);
+    assert!(a.take_stamped_rows().is_empty());
+}
+
+#[test]
+fn station_hands_over_drawn_rows_but_rename_does_not() {
+    let mut s = test_util::scenes::double_line();
+    s.a.take_changed_lines();
+    assert_eq!(s.a.add_station(2, s.main, 900.0, 0.0, 120, "Extra".into()), 0, "{}", s.a.issues());
+    check_stamped_rows(&mut s.a, s.line);
+    // A rename would pay the station's owed train work and report its changes too.
+    assert!(s.a.settle_owed());
+    check_stamped_rows(&mut s.a, s.line);
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+    check_stamped_rows(&mut s.a, s.line);
+    let len = s.a.w.net.platform_len(s.mid);
+    assert_eq!(s.a.set_station_props(s.mid, len, "Mid Renamed".into()), 0, "{}", s.a.issues());
+    assert!(s.a.take_changed_lines().is_empty());
+    assert!(s.a.take_stamped_rows().is_empty());
+}
+
 fn route(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
     let ends = [0.0, 0.0, x0, y0, 0.0, 0.0, 0.0, x1, y1, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());

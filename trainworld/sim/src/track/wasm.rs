@@ -54,6 +54,7 @@ pub struct TrackApi {
     trip_memo: std::cell::RefCell<trip_memo::TripMemo>,
     /// T-4113: each line's stamp as `take_changed_lines` last took it (`TrackApi::stamped`)
     stamps: Vec<Option<u64>>,
+    stamped_rows: Vec<f64>,
     stamps_off: bool,
     /// T-4299: the last stamps worked out for the noted lines (`peek_changed_lines`), at the kept money's model state:
     /// `take_changed_lines` takes them again where nothing moved since (the edit's patch peeks, its state takes)
@@ -388,6 +389,7 @@ impl TrackApi {
             service_moved: true,
             trip_memo: Default::default(),
             stamps: vec![],
+            stamped_rows: vec![],
             stamps_off: false,
             stamps_peeked: None,
             issues: vec![],
