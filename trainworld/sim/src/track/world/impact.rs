@@ -81,12 +81,25 @@ fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2
 /// `lines`: the lines the player edits, not those an op only carries along with the track under them (`follows`).
 /// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
 /// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops, routed again as `Why::Kept` so the return follows the run's new places.
-#[derive(Clone)]
-pub(super) struct OpInfo { station_lines: Vec<u32>, pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32>, pub(super) pairs: Vec<u32> }
+#[derive(Clone, Default)]
+pub(super) struct OpInfo {
+    station_lines: Vec<u32>,
+    pub(super) lines: Vec<u32>,
+    pub(super) adds_track: bool,
+    pub(super) track_or_station: bool,
+    pub(super) new_edges: Vec<u32>,
+    pub(super) laid: Vec<u32>,
+    pub(super) widened: Vec<u32>,
+    pub(super) hosts: Vec<u32>,
+    pub(super) unkept: Vec<u32>,
+    pub(super) pairs: Vec<u32>,
+}
 
 /// `op` as it is about to apply to `net`.
 pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
-    fn walk<'a>(net: &Network, op: &'a Op, info: &mut OpInfo, pieces: &mut Vec<u32>, at: &mut Vec<u32>, sets: &mut Vec<(u32, Option<&'a LineData>)>) {
+    fn walk<'a>(net: &Network, op: &'a Op, info: &mut OpInfo, pieces: &mut Vec<u32>, at: &mut Vec<u32>, sets: &mut Vec<(u32, Option<&'a LineData>)>, singles: &mut Vec<u32>) {
+        // A later split can cut a piece created by an earlier split in this batch.
+        let was_single = |e: u32| (net.edge_ok(e) && net.edge_recs[e as usize].n() == 1) || singles.contains(&e);
         match op {
             Op::Line { id, data } => sets.push((*id, data.as_ref())),
             Op::Edge { id, data } => {
@@ -95,6 +108,9 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
                 if let Some(d) = data {
                     info.adds_track = true;
                     let had = net.edge_ok(*id).then(|| &net.edge_recs[*id as usize]);
+                    if d.tracks.n() >= 2 && was_single(*id) {
+                        info.widened.push(*id);
+                    }
                     if had.is_some_and(|h| d.tracks.n() > h.n() || h.recs().iter().zip(d.tracks.recs()).any(|(o, n)| (0..2).any(|w| o.end[w] == 0 && n.end[w] != 0))) {
                         info.laid.push(*id);
                     }
@@ -104,16 +120,24 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             }
             Op::DeleteEdge { id } => { info.track_or_station = true; pieces.push(*id); }
             Op::Station { node, .. } => { info.track_or_station = true; at.push(*node); }
-            Op::Split { edge, new_edge, .. } => { info.track_or_station = true; info.new_edges.push(*new_edge); info.hosts.push(*edge); pieces.extend([*edge, *new_edge]); }
+            Op::Split { edge, new_edge, .. } => {
+                if was_single(*edge) {
+                    singles.push(*new_edge);
+                }
+                info.track_or_station = true;
+                info.new_edges.push(*new_edge);
+                info.hosts.push(*edge);
+                pieces.extend([*edge, *new_edge]);
+            }
             Op::Conns { .. } => { info.track_or_station = true; info.adds_track = true; }
             Op::Link { pair, .. } | Op::Apart { pair, .. } => info.pairs.extend_from_slice(pair),
-            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, info, pieces, at, sets)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, info, pieces, at, sets, singles)),
             _ => {}
         }
     }
-    let mut info = OpInfo { station_lines: vec![], lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![], pairs: vec![] };
+    let mut info = OpInfo::default();
     let (mut pieces, mut at, mut sets) = (vec![], vec![], vec![]);
-    walk(net, op, &mut info, &mut pieces, &mut at, &mut sets);
+    walk(net, op, &mut info, &mut pieces, &mut at, &mut sets, &mut vec![]);
     at.extend(net.anchors_covering(&pieces));
     for (l, d) in sets {
         match d {
@@ -127,7 +151,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             _ => info.lines.push(l),
         }
     }
-    for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.unkept, &mut info.pairs] { v.sort_unstable(); v.dedup(); }
+    for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.widened, &mut info.unkept, &mut info.pairs] { v.sort_unstable(); v.dedup(); }
     info
 }
 

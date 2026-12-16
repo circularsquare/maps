@@ -7,6 +7,94 @@ use crate::track::capacity::ResKind;
 use crate::track::loops::{wants_loop, RUN_OUT_M};
 use crate::track::upgrades;
 
+#[test]
+#[ignore]
+fn t6617_polska_drawn_loops_laid_on_load() {
+    let path = std::env::var("T6179_SAVE").expect("pass Polska day 15922 with --save");
+    let a = super::super::mend::mend_tests::load_real(&path).unwrap();
+    let net = &a.w.net;
+    for (n, expected) in [
+        (539, [120.0, 120.0]), (577, [104.0, 120.0]), (580, [120.0, 120.0]), (581, [120.0, 120.0]),
+        (2305, [60.0, 60.0]), (2317, [58.4, 60.0]), (2375, [60.0, 60.0]), (2377, [53.5, 60.0]),
+        (2391, [60.0, 60.0]), (2392, [60.0, 60.0]), (2393, [60.1, 63.7]), (2394, [51.7, 60.0]),
+        (2423, [58.6, 60.0]), (3542, [120.0, 120.0]),
+    ] {
+        let mut sides: Vec<_> = net.node_ports[n as usize].ends().iter().map(|&c| (c >> 1) as usize)
+            .filter(|&i| net.edge_recs[i].n() == 2).map(|i| net.edge_len[i]).collect();
+        sides.sort_by(f64::total_cmp);
+        assert_eq!(sides.len(), 2, "node {n}: {sides:?}");
+        for (got, want) in sides.into_iter().zip(expected) {
+            assert!((got - want).abs() <= 0.1, "node {n}: {got} m, expected {want} m");
+        }
+        assert!(net.off_track_pairs(n).is_empty(), "off track at {n}");
+        assert!(net.non_meeting_multi_joins(n).is_empty(), "gap at {n}");
+    }
+    let metres: f64 = (0..net.edge_count()).filter(|&i| net.edge_ok(i as u32)).map(|i| net.edge_len[i] * net.edge_recs[i].n() as f64).sum();
+    assert!((metres - (6_549_372.6 + 1_242.7)).abs() <= 0.1, "{metres} m");
+    for l in (0..=2).chain([5]).chain(12..=37).chain(39..=51).chain(53..=69) {
+        assert!(a.w.svc.lines[l].running, "line {l} stopped");
+    }
+}
+
+#[test]
+fn t6617_widened_single_rekeys_off_stub_legs() {
+    use crate::track::loops::{loop_plans, passing_loop_end};
+    use crate::track::net::{path_dir, path_edge, path_part};
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let first = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&first, &[], 1, false), 0, "{}", a.issues());
+    let mid = a.w.net.edge_b[piece_at(&a, 1000.0) as usize];
+    let second = [1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&second, &[], 1, false), 0, "{}", a.issues());
+    a.set_station_one(&[2000.0, -10.0]);
+    assert_eq!(a.add_station(1, mid, 2000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    for x in [400.0, 3600.0] {
+        assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, x.to_string()), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (home, end) = a.w.net.home_of(mid).unwrap();
+    let mut d = a.w.net.station_data(mid).unwrap();
+    d.one = 0;
+    d.at = a.w.net.anchor_laid(home, end, 0, false);
+    assert_eq!(a.run(Op::Station { node: mid, data: Some(d) }), 0, "{}", a.issues());
+    let stops = [station_near(&a, 400.0), mid, station_near(&a, 3600.0)];
+    let l = line(&mut a, &stops);
+    let plan = loop_plans(&a.w.net, &[mid]).into_iter().find(|p| p.edge == home).unwrap();
+    let (splits, parts, _) = a.w.loop_splits(&plan);
+    a.w.apply_rerouted(Op::Batch(splits), true).unwrap();
+    let before = a.w.net.line_data(l).unwrap();
+    let edges = a.w.loop_edges(&parts, &|_, _| true);
+    // Stop at rekeying because routing the line afresh can hide a wrong-way entry.
+    let undo_edges = a.w.sketch(Op::Batch(edges.clone()), false).unwrap();
+    let nodes = [0, 1].map(|w| a.w.net.end_node(parts[0], w));
+    let joins = a.w.store_joins_ops(&nodes);
+    let undo_joins = a.w.sketch(Op::Batch(joins), false).unwrap();
+    let rekey = a.w.rekey_edges(&parts, &parts);
+    let undo_rekey = a.w.sketch(Op::Batch(rekey), false).unwrap();
+    let route = |path: &[PathEntry]| path.iter().map(|&p| (path_edge(p), path_dir(p), path_part(p))).collect::<Vec<_>>();
+    let check = |net: &Network| {
+        assert!(passing_loop_end(net, parts[0]));
+        let after = net.line_data(l).unwrap();
+        for (old, new) in [(&before.path, &after.path), (&before.back.as_ref().unwrap().path, &after.back.unwrap().path)] {
+            assert_eq!(route(old), route(new));
+            let on_part: Vec<_> = new.iter().copied().filter(|&p| parts.contains(&path_edge(p))).collect();
+            assert!(!on_part.is_empty());
+            for p in on_part {
+                assert!(net.track_of(p).is_some(), "{p:?}");
+            }
+        }
+    };
+    check(&a.w.net);
+    for inv in [undo_rekey, undo_joins, undo_edges] {
+        a.w.unsketch(inv);
+    }
+    a.w.apply_rerouted(Op::Batch(edges), true).unwrap();
+    check(&a.w.net);
+}
+
 fn piece_at(a: &TrackApi, x: f64) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).min_by(|&p, &q| net.project(p, x, 0.0).1.total_cmp(&net.project(q, x, 0.0).1)).unwrap()

@@ -376,8 +376,13 @@ impl Network {
     /// Path entry `p` on the track of its piece that runs its way where the track it names no longer does (its key
     /// gone, or the track laid again another way); None where it runs, or no track of its piece runs that way.
     pub fn rekeyed(&self, p: PathEntry) -> Option<PathEntry> {
+        self.rekeyed_on(p, false)
+    }
+
+    pub(crate) fn rekeyed_on(&self, p: PathEntry, widened: bool) -> Option<PathEntry> {
         let e = path_edge(p);
-        if !self.edge_ok(e) || self.entry_track(p).is_some() {
+        // A single could not carry a stub leg. A leg derived from the new tracks cannot justify keeping its old key.
+        if !self.edge_ok(e) || (if widened { self.track_of(p) } else { self.entry_track(p) }).is_some() {
             return None;
         }
         // T-4770 (T-4758 b9): first the partner of the track it names, which runs its way where the side switch turned

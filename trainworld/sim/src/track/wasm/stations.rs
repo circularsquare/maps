@@ -1784,7 +1784,7 @@ impl TrackApi {
             return None;
         };
         let part_ids: Vec<u32> = parts.iter().map(|x| x.0).collect();
-        let rekey = self.w.rekey_edges(&part_ids);
+        let rekey = self.w.rekey_edges(&part_ids, &part_ids);
         let inv3 = if rekey.is_empty() {
             None
         } else {

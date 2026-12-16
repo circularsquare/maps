@@ -162,7 +162,7 @@ impl TrackWorld {
         };
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
-        let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
+        let ops = pre.as_ref().map_or_else(Vec::new, |(_, info)| self.rekey_ops(&der, &info.widened));
         if !ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
@@ -294,13 +294,14 @@ impl TrackWorld {
     }
 
     /// T-4033: ops giving each rail line on a piece `der` laid again its entries' tracks again (`Network::rekeyed`).
-    fn rekey_ops(&self, der: &super::net::Derived) -> Vec<Op> {
-        self.rekey_edges(&der.edges)
+    fn rekey_ops(&self, der: &super::net::Derived, widened: &[u32]) -> Vec<Op> {
+        self.rekey_edges(&der.edges, widened)
     }
 
     /// T-4033: `rekey_ops` for an explicit list of pieces (used when doubling single track inside a batch before joining).
-    pub(crate) fn rekey_edges(&self, edges: &[u32]) -> Vec<Op> {
+    pub(crate) fn rekey_edges(&self, edges: &[u32], widened: &[u32]) -> Vec<Op> {
         let net = &self.net;
+        let rekey = |&p: &PathEntry| net.rekeyed_on(p, widened.contains(&path_edge(p))).unwrap_or(p);
         let mut lines: Vec<u32> = edges.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
         let mut sorted = edges.to_vec();
         sorted.sort_unstable();
@@ -310,14 +311,14 @@ impl TrackWorld {
         let mut ops = vec![];
         for l in lines.into_iter().filter(|&l| net.line_ok(l)) {
             let Some(mut d) = net.line_data(l) else { continue };
-            let new: Vec<PathEntry> = d.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+            let new: Vec<PathEntry> = d.path.iter().map(rekey).collect();
             let fwd_changed = new != d.path;
             if fwd_changed {
                 d.path = new;
             }
             let mut back_changed = false;
             if let Some(b) = &mut d.back {
-                let bnew: Vec<PathEntry> = b.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+                let bnew: Vec<PathEntry> = b.path.iter().map(rekey).collect();
                 if bnew != b.path {
                     b.path = bnew;
                     back_changed = true;
