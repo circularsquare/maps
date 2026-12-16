@@ -143,5 +143,8 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
   fit that once their GDP is taken at 2008. Lb's trend step tests a separate far-rate power against these rows as
   checks (a demand rule change: an ack to her if the table supports it). Brazil PNAD Turismo microdata (free) is the
   best candidate for real fit rows; India's needs her registration.
+- **Mid-build call (12-16, orchestrator, on T-6716's review PLAN CHANGE):** the fit reports both pairs side by side,
+  the plan's world median (`world_level`) and the national totals (`national_level`, US and JP from their bands), and
+  applies neither; which lands is her call (a-2026-12-16-9). Every output uses one measure (`as_total`) throughout.
 
 VERDICT: simplest
