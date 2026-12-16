@@ -17,8 +17,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
   (6.3 + 31.5 GB) are still there if space runs short; deleting them needs her yes. After job 5: plan section 4's checks, fit numbers to her (now against the with-cut game before). T-4044
   stays open until China ships on it.
 - **Long trips:**
-  - T-6732 (smooth S-curve handover, per-country multipliers US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917, BR
-    0.687/1.028, Europe 1.149/3.899; pull dropped; resort boost its own factor; domestic only): Neon `t6732` started
+  - T-6732 (smooth S-curve handover, per-country multipliers US 0.910/2.001, JP 0.802/1.833, blend 0.856/1.917,
+    Europe 1.149/3.899; Brazil takes the blend (her 17:45; Neon t6732 resumed to drop BR's own levels); pull dropped; resort boost its own factor; domestic only): Neon `t6732` started
     14:37 (brief artifacts/trainworld/scratch/orchestrator/brief-t6732.md). Opus review's 3 fixes done, full done command
     green (r-28ad6677, 16:03; Fate left: the market pass and after-check). France's domestic 300 km+ floor kept at the
     plan's 0.0073 (published bands); T-6742 stage 0's EMP microdata says 0.00805 without commuting, so Europe's kT may be
@@ -35,7 +35,8 @@ is true now. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py st
     by_purpose and purpose_shares; Neon review fixes in). Left: stage 2, the build. Stage 1 split: T-6753 (read-only
     fit, purpose_fit.py) done 16:20 with Neon's 7 fixes, tree t6753 parked: land with `finish t6753 --task T-6753`
     once China's solve ends (pipeline landings refused while it runs). Results in notes/T-6753.md in the tree. T-6754
-    (the go or no-go report) waits on her ask a-2026-12-16-36 (a fourth curve shape that flattens far out). Her calls: notes/T-6742.md.
+    (the go or no-go report) launches after T-6753 lands; her yes 17:45 to a fourth shape (steep power near, flatter
+    power far, joined smoothly) goes in its brief first (notes/T-6742.md). Her calls: notes/T-6742.md.
   - T-6741 (demand explorer): brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6741.md, stage 1, Astra,
     check fixes in it); launch refused because t6732 holds pipeline/longtrip_fit.py: launch once T-6732 lands, with
     the tasks.py launch line in the brief's notes (files: longtrip_fit.py, test_longtrip_fit.py, demandview
