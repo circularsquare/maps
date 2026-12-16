@@ -15632,13 +15632,13 @@
    "order": 159,
    "id": "hef",
    "name": "Hefei",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "CHN"
    ],
    "iso2": "CN",
-   "people": 6138069,
+   "people": 6824063,
    "origin": [
     117.2767,
     31.8489
@@ -15656,12 +15656,13 @@
      "62558664B85246273333947",
      "62558664B24921832637754",
      "62558664B77974617839919",
-     "62558664B58288007880162"
+     "62558664B58288007880162",
+     "62558664B97656743079508"
     ]
    },
    "bbox": [
-    116.888,
-    31.562,
+    116.687,
+    31.503,
     117.88,
     32.269
    ],
@@ -15671,7 +15672,11 @@
     ],
     "fua": [
      9459
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Hefei Xinqiao airport (HFE) lies in Feixi County, a county of Hefei prefecture whose own zone (fii, one unit) had it; fii folds into Hefei."
+    }
    },
    "solve_region": "anhui",
    "gate_relax": {
@@ -96826,71 +96831,6 @@
      ]
     },
     "gated": "2026-10-25T14:22:01",
-    "shipped": "2026-10-25T22:27:27"
-   }
-  },
-  {
-   "order": 2915,
-   "id": "fii",
-   "name": "Feixi",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "CHN"
-   ],
-   "iso2": "CN",
-   "people": 669130,
-   "origin": [
-    117.2447,
-    31.5135
-   ],
-   "tz": "Asia/Shanghai",
-   "utc_offset": 8,
-   "extracts": [
-    "asia/china/anhui"
-   ],
-   "archetype": "C",
-   "module": "china",
-   "units": {
-    "CHN": [
-     "62558664B97656743079508"
-    ]
-   },
-   "bbox": [
-    116.687,
-    31.503,
-    117.423,
-    32.004
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Feixi County"
-    ]
-   },
-   "solve_region": "anhui",
-   "run": {
-    "run_batch": "20261025-124019-29608",
-    "steps": {
-     "build": 24.6,
-     "stations": 1.0,
-     "places": 1.6,
-     "coarse": 0.5,
-     "routes": 17.7,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.2
-    },
-    "built": "2026-10-25T13:16:54",
-    "gate": {
-     "warn": [
-      "pop_vs_plan 1.4803116169484198",
-      "pop_vs_ghsl_other 1.451678270258457",
-      "osm_land_share 0.9157"
-     ]
-    },
-    "gated": "2026-10-25T14:21:54",
     "shipped": "2026-10-25T22:27:27"
    }
   },
