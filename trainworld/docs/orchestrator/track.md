@@ -20,17 +20,12 @@ Read before choosing, planning or starting track work, and when a track worker i
 - **No unplanned divergences**: follow standard rail-sim models (NIMBY Rails, Transport Fever 2) and physical reality closely. The only planned
   divergences are the `D` rows in `docs/track-rules.md`; alert Anita before proposing any other.
 
-## The lane: which track tasks run together
+## Which track tasks run together
 
-- **A structural track task runs alone** in `sim/src/track/`: changing fields of `Network`, `Tracks`/`TrackRec`, `LineSvc` or `Cycle`, rewriting
-  the router or cycle writer, or changing shared test helpers or turning an invariant on across tests (today `T-5490`, `T-5472`, `T-5537`,
-  `T-5501`, `T-5486`). No file list yet counts as structural until a read-only survey lists its files.
-- **Otherwise up to 3 localized track fixes** run together when they share no function of a production file (`tasks.py launch --files` checks
-  them against every open tree; `*_tests.rs` never counts). Each landing runs the full Rust tests on the rebased tree itself.
-- **Up to three structural stages** may run together when they share no production files and none depends on another's change (be confident:
-  check the plans' file lists and grep), and at most two that move routes, only when they share no function; each landing's NYC figure
-  diff is run on its own.
-- Re-classify active agents often (test-only work never holds the lane). Never start a writer the lane rule doesn't allow.
+- **No lane rule** (her 12-15: "lets drop the lane rule ... we should be prioritizing this core track work, not putting it behind
+  everything"): structural and small track tasks run together as file overlap (`tasks.py launch --files`; `*_tests.rs` never counts),
+  agent count and cores allow, core track work first. Each landing runs the full Rust tests on the rebased tree itself, and each
+  route-moving landing's NYC figure diff is run on its own.
 
 ## Workers and tests
 

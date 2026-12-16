@@ -200,7 +200,7 @@ def question_msg(a, q, until, runner, q_path=None, replaced=False):
     rep = " (replaces earlier question)" if replaced else ""
     msg = (
         '[question, automatic] %s (%s)%s: "%s" | '
-        'answer: venv\\Scripts\\python.exe trainworld/tools/%s say %s "<answer>" | waits until %s'
+        'answer: venv\\Scripts\\python.exe trainworld/tools/%s say %s "<answer>" | if unanswered by %s, it reports and a resume answers it'
         % (a.name, getattr(a, "task", None) or "-", rep, body, runner, a.name, hhmm)
     )
     if clipped and q_path:

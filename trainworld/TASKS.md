@@ -190,7 +190,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 5 of 12 (Neon, about 70 min). Once a blueprint click does no train work, undoing or redoing it should cost the same. Undo of a click takes 227 ms on her North America save today.
   - Goal: Undo and redo of a blueprint edit are as fast as the click itself
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
-- T-6562 [P2] {L:edit-speed} {goal:P1} Hover and apply work only on touched track
+- T-6562 [P2] {L:edit-speed} {goal:P1} Hover and apply work only on touched track (taking, 2026-12-15, agent t6562)
   - Context: Landing 7 of 12 (Neon, about 120 min). Hovering with a track tool takes 21 ms on her North America save and applying a click about half of 360 ms. Both look at far more of the save than the edit touches. This also helps the slow ghost in T-6479.
   - Goal: The track ghost keeps up with the pointer on big saves, and an apply costs what the edit touches
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4
@@ -217,10 +217,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6657 [P2] {L:edit-speed} {after:T-6562} {goal:P1} An apply retries only broken lines whose part it touched
   - Context: Landing 7b of notes/T-6562-plan.md: 90% of an apply on her North America save is retrying all 22 broken lines, even for clicks 30 km away. Her save has 166 separate track parts; a click retries only broken lines with a stop in the part it touched. About 60 min, Astra.
   - Goal: A click away from every broken line retries none of them; an apply costs what the edit touches
-- T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows (taking, 2026-12-15, agent b6673)
+- T-6673 [P2] {L:edit-speed} {goal:P1} Lines and Stations lists redo only changed rows (taking, 2026-12-15, agent g6673)
   - Context: Page half of T-6563 (its plan, notes/T-6563-plan.md, splits it off). With each state the Lines and Stations lists rebuild from all lines and stations, and the Lines list asks every line's crowding again. Needs its own measured plan, about 30 min plan and 60 min build, Astra.
   - Goal: An edit redraws only the list rows of lines and stations it changed, with no hitch while a list is open
-- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update (taking, 2026-12-15, agent b6675c)
+- T-6675 [P2] {L:edit-speed} {goal:P1} Clicks on running track skip the early full page update (taking, 2026-12-15, agent t6675b)
   - Context: On her Asia save later clicks still wait 120-136 ms behind the name patch (rows wait gone, 874 -> 0 ms; b6675 bench 12-15); find whether the name patch can follow the click instead of preceding it
   - Goal: Later clicks on running track on her Asia save wait behind no rows or name patch, and stop clicks keep their early path preview
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -1073,8 +1073,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6696 [P2] {L:checks} Workers copy files through a guarded helper
   - Context: Her 12-15 yes. Workers may not run cp, which has no guard on where it writes. A small python script under the venv write guard copies a file or folder only into the worker's own tree (never the shared junctions), its scratch folder or temp; listed in worker_allowlist.py py_runs. Neon reviews the new permission before landing. About 25 min, Astra.
   - Goal: A worker copies what it needs into its own tree without asking, and can never write to shared folders.
-- T-6697 [P2] {L:checks} Tests run by name build unoptimised, compiling faster
-  - Context: Landing 2 of notes/T-6687-plan.md, after T-6687. Tests run by name build in a new agent-quick profile at opt-level 0 (compile about 271 s to 115 s); slow tests, --save, --secs and --ignored runs go back to opt-level 1; agent-tree.mjs keeps the agent-quick cache. Stop rules time master's agent_cargo.py beside the tree's in one session. About 60 min, Astra.
+- T-6697 [P2] {L:checks} Tests run by name build unoptimised, compiling faster (taking, 2026-12-15, agent b6697)
+  - Context: Plan: notes/T-6687-plan.md, landing 2. Tests run by name build in a new agent-quick profile at opt-level 0 (compile about 271 s to 115 s); slow tests, --save, --secs and --ignored runs go back to opt-level 1; agent-tree.mjs keeps the agent-quick cache. Stop rules time master's agent_cargo.py beside the tree's in one session. About 60 min, Astra.
   - Goal: A one-test run after an edit takes about 2.3 minutes instead of 5.7.
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.

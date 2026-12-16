@@ -6,7 +6,7 @@ Read before filing or splitting a task, and for tasks, asks and bookkeeping. Bot
 
 1. **One ID = one landing on master that something else can wait for.** No catch-all tasks: each is one bounded piece of work with a
    clear end condition, closed when that scope lands, never reused as a multi-day bucket across unrelated clean-up waves.
-2. **Open a new ID only when** it can run in another lane concurrently, lands separately with another task waiting on it, or needs its
+2. **Open a new ID only when** it can run beside the others, lands separately with another task waiting on it, or needs its
    own decision from Anita or its own save review.
 3. **File fewer, bigger tasks.** A task is one rule of hers or one deletion. Work that serves the same rule and edits the same files is
    one task: one plan, one landing, up to what one worker run holds (about 300 changed lines, a few groups of old tests moved, 120

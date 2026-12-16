@@ -95,9 +95,9 @@ At every report, sweep and free slot, pick in this order:
   copy an open simplification task deletes (track-simplify line: T-5537's landings, T-5862). If so, add it as one line to that
   task's Context, move that task up, and tell her which task it waits on; a separate fix only when it reaches live players.
 - **Keep several tasks running at once**: a task waiting on world data, a review or her is no reason for empty slots. At each
-  report and sweep start what the lane and file rules allow, and plan the next ones while those run.
+  report and sweep start what the file rules allow, and plan the next ones while those run.
 
-Only these hold a task back: the track lane (`track.md`) and agent count, file overlap (`tasks.py launch --files`), cores, the
+Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
 its slot: stop that one, and it goes back to Up next.
 
