@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-16 13:03 (orchestrator, to t6702):** From the orchestrator: tree t6705b (T-6705) also changes sim/src/track/service/build.rs build_run. You keep it and land first; T-6705 rebases onto yours after. Keep your build_run change to what landing 9b needs.
 
+**Call made mid-build, 12-16 13:08 (orchestrator, to t6702):** From the orchestrator: the same holds for sim/src/track/net/validate.rs turn_end, which t6705b also changes: you keep it and land first; T-6705 rebases onto yours.
+
