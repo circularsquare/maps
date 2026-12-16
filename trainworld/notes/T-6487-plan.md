@@ -1,5 +1,7 @@
 # T-6487 plan: reversing a track never moves what it joins
 
+**Call made mid-build, 12-16 10:53 (orchestrator, to t6487):** Review findings: artifacts/trainworld/gemini/t6487-review.md (Neon). Its verdict is your plan's step 2: strip the Bundles loop from way_conns, drop its four non-laying callers in links.rs, platforms.rs and rebuild.rs, update the way_conns and set_way docs, and remove the stale way_conns and join_for_end clauses in docs/track-and-service.md. Check each against the code first, then do step 2, the remaining named tests and the full Rust suite. General rule: fix your own code and carry on; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule.
+
 Read only, written against master 00c998f00. Paths are under `trainworld/sim/src/track/` unless they start with `docs/`.
 Nothing here was run. Source: notes/picks-as-hints-2026-12-14.md row 3; history in notes/T-4914.md, notes/T-6146.md,
 notes/T-6146-design2.md.
