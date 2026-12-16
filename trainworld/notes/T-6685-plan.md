@@ -1,5 +1,7 @@
 # T-6685 plan: shared test scenes lay track the game's way
 
+**Call made mid-build, 12-16 03:58 (orchestrator, to t6685):** Neon review PASS (artifacts/trainworld/gemini/t6685-review.md): F2's runrows prediction in the plan was wrong, and nothing was weakened. Now finish landing 1: the rest of its L1 tests, the full default suite once (agent_cargo.py test), agent_cargo.py check, gates, and report. A failing test: fix your own scene code; ask before you change any expected result.
+
 Written 12-15 against master d7f65f4ae, read-only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Source: notes/test-survey-2026-12-15.md (rows cited as S1, S2 ...). Nothing here was run.
 
