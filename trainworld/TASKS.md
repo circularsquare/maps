@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
 - T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
-  - Context: Next stage is T-6701 (the click's own map patch). Master 12-15 (notes/T-4442.md): Asia later clicks confirm in 318-1300 ms (was 45-199), queued behind page rows (874 ms) and name patch; apply only 41-66 ms. A regression to find first.
+  - Context: Next stage is T-6750 (each line's drawn rows built once per read). Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows; settle timing (106-152 ms) is the stage after.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -209,6 +209,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
+- T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click
+  - Context: Plan: notes/T-6750-plan.md (Astra, about 80 min). A stage of T-4442: each line's drawn rows are built twice per read after a click. Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows.
+  - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
