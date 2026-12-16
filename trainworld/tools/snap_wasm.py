@@ -3,7 +3,7 @@
     python trainworld/tools/snap_wasm.py [--if-light] <track target dir> <demand target dir> [<app dir>]
 
 T-5762: landings build the main tree's WASM light (`npm run wasm:agent`). A full build here writes app/src/wasm/full.json,
-the hashes of the two modules it made; any later build changes them, so the folder counts as full only while they match.
+the hashes of the sim inputs and both modules. The folder counts as full only while they match.
 --if-light builds only when they don't.
 
 The build is of the sim/ beside <app dir> (trainworld/app of the tree to build); with no <app dir> that is the current folder, so run
@@ -18,6 +18,8 @@ CARGO_BUILD_JOBS stays 2 each. Output is printed per module when both are done; 
 import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -44,19 +46,52 @@ DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm"
 MARK = os.path.join("src", "wasm", "full.json")
 
 
+def source_hash(sim):
+    files = [sim / name for name in ("build.rs", "Cargo.toml", "Cargo.lock", ".cargo/config.toml")]
+    for folder in ("src", "save-levels"):
+        files.extend(sorted(p for p in (sim / folder).rglob("*") if p.is_file()))
+    # These inputs are compiled into the modules by include! and include_str!.
+    files.extend(sim.parent / name for name in (
+        "app/src/game/maxVehicles.json", "app/src/game/countryIncome.json", "pipeline/longhaul.json"))
+    h = hashlib.sha256()
+    for path in files:
+        h.update(path.relative_to(sim.parent).as_posix().encode())
+        h.update(hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()
+
+
 def module_hashes(app_dir):
-    try:
-        return {m: hashlib.sha256(open(os.path.join(app_dir, "src", "wasm", m, "sim_bg.wasm"), "rb").read()).hexdigest()
-                for m in ("track", "demand")}
-    except OSError:
-        return None
+    return {m: hashlib.sha256((Path(app_dir) / "src/wasm" / m / "sim_bg.wasm").read_bytes()).hexdigest()
+            for m in ("track", "demand")}
 
 
-def built_full(app_dir):
+def built_full(app_dir, source):
     try:
-        return json.load(open(os.path.join(app_dir, MARK), encoding="utf-8")) == module_hashes(app_dir)
+        mark = json.loads((Path(app_dir) / MARK).read_text(encoding="utf-8"))
+        return mark == dict(source=source, **module_hashes(app_dir))
     except (OSError, ValueError):
         return False
+
+
+def check_track_exports(sim, app_dir):
+    root = sim / "src/track/wasm"
+    expected = set()
+    for path in [root.with_suffix(".rs"), *root.rglob("*.rs")]:
+        rust = path.read_text(encoding="utf-8")
+        expected.update(re.findall(r"(?m)^#\[wasm_bindgen\]\s+pub fn (\w+)", rust))
+        # Only public methods inside a bindgen impl cross the boundary. Other impls
+        # on the same type also expose native and test helpers.
+        for cls, body in re.findall(r"(?ms)^#\[wasm_bindgen\]\s+impl (\w+) \{(.*?)^}", rust):
+            for ctor, name in re.findall(r"(?m)^ +(#\[wasm_bindgen\(constructor\)\]\s+)?pub fn (\w+)", body):
+                expected.add(cls + "." + ("constructor" if ctor else name))
+    path = Path(app_dir) / "src/wasm/track/sim.d.ts"
+    dts = path.read_text(encoding="utf-8")
+    actual = set(re.findall(r"(?m)^export function (\w+)\(", dts))
+    for cls, body in re.findall(r"(?ms)^export class (\w+) \{(.*?)^}", dts):
+        actual.update(cls + "." + name for name in re.findall(r"(?m)^ +(?:static )?(\w+)\(", body))
+    missing = expected - actual
+    if missing:
+        sys.exit(f"{path} missing track exports from {root}: {', '.join(sorted(missing))}")
 
 
 def split_jobs(granted):
@@ -121,7 +156,10 @@ def main():
     app_dir = os.path.abspath(argv[2] if len(argv) == 3 else os.getcwd())
     if not os.path.isfile(os.path.join(app_dir, "..", "sim", "Cargo.toml")):
         sys.exit(f"no sim/Cargo.toml beside {app_dir}: give the tree's trainworld/app folder as the third argument, or run from it")
-    if if_light and built_full(app_dir):
+    sim = Path(app_dir).parent / "sim"
+    source = source_hash(sim)
+    if if_light and built_full(app_dir, source):
+        check_track_exports(sim, app_dir)
         print(f"{app_dir}'s WASM is a full build already")
         return
     os.chdir(app_dir)  # the commands below and ../tools/corridor_file.mjs are relative to it
@@ -142,6 +180,10 @@ def main():
     t0 = time.time()
     ok = True
     try:
+        # Cargo trusts mtimes in a shared target even across trees. Invalidate both
+        # the build script and the library (one crate root for both feature sets).
+        for root in (sim / "build.rs", sim / "src/lib.rs"):
+            os.utime(root)
         if sequential:
             for name, cmd, tgt, j in specs:
                 log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
@@ -169,8 +211,11 @@ def main():
                 ok = ok and rc == 0
         print(f"wasm built in {time.time() - t0:.0f} s ({'ok' if ok else 'FAILED'})", flush=True)
         if ok:
+            check_track_exports(sim, app_dir)
+            if source_hash(sim) != source:
+                sys.exit(f"{sim} inputs changed during the WASM build")
             with open(MARK, "w", encoding="utf-8") as f:
-                json.dump(module_hashes(app_dir), f)
+                json.dump(dict(source=source, **module_hashes(app_dir)), f)
             # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
             subprocess.run(["node", "../tools/corridor_file.mjs"], creationflags=CREATE_NO_WINDOW)
     finally:
