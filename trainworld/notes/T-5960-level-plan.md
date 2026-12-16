@@ -150,5 +150,10 @@ trust, kR and kT with bands, median game / count at live and at the world pair, 
   seems"). Trips abroad come out of this fit ("i dont think this necessarily has to be part of the long trip fit"):
   the levels apply to trips at home only and the border values stay at live; fitting trips abroad against surveys is
   T-6730. Whether home-only still needs the 2.3 h market-only pass is the builder's to work out.
+- **Her later calls (12-16, ~09:40):** drop the long-trip pull entirely ("i'd be down for that"): Japan's pairs show the
+  game already too heavy on busy pairs without it. Trips abroad get one factor per border, fitted to real figures,
+  in place of the income rule (T-6730, research/trips-abroad-by-border.md). She asked whether the rate should be one
+  smooth curve over distance in place of the two parts; t5960l plots today, new levels, and new levels with no pull
+  first, and no game value changes until she has seen it (the read-only fit may land).
 
 VERDICT: simplest

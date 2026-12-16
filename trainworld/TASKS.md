@@ -667,6 +667,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-03: 'ensure that the train path drawn is continuous'. T-6405 closed with about 200 gaps up to 3.3 m left on that save. The check now counts gaps over 1 px; nobody has re-run the save.
   - Goal: The line path drawn on the map has no gaps at joins, on big saves too
   - Other: notes/T-6405.md
+- T-6725 [P3] {L:track-drawing} Lines on blueprint track widen like built ones
+  - Context: Her 12-16 on T-6176's two-line width: 'they should look the same as normal lines, dont want to have two different copies. consistenc would be good.' Two lines side by side on blueprint track keep the old width while built pairs widen.
+  - Goal: Two lines side by side are drawn the same width on blueprint and built track, from one code path
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -764,6 +767,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6723 [P2] {L:track-simplify} Settling on nearly full track reaches rest in fewer rounds (taking, 2026-12-16, agent t6723)
   - Context: T-6722's plan 12-16: once old saves keep their saved train counts, removing a station on World Sandbox day 73 settles in 1,459 rounds against master's 407 (16 s vs 5.5 s). Same lines, same cost per round; on nearly full track the step overshoots and settles hit their 80-round cap. Design round first.
   - Goal: Removing that station on World Sandbox settles no slower than master's 5.5 s, with every save's train counts at rest afterwards
+- T-6724 [P1] {L:track-simplify} Passing tracks are Add a track beside the platform
+  - Context: Her 12-16, on T-6570's new rules R98 and R101: 'i want passing track to basically be a wrapper for add track next to ... im actualyl ok with additional refusals for passing track because i dont think it makes sense to always have them work.' T-6570 fixed the Paulstrasse shape with passing-only code. Design round first.
+  - Goal: Add passing tracks runs Add a track on each side of the platform and refuses where that can't fit; its own rules and code are gone
+- T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
+  - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
+  - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -1171,9 +1180,12 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Qinbei (qie) failed China's build on 12-16 and on 10-25: its plan names asia/sea (3.7 GB) for its corner by Vietnam, and that read runs past the 30-minute step limit. parts_run.py already swaps asia/sea for asia/vietnam; the plan's extract chooser should do the same so every step reads the small one.
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} {after:T-6716} Trips abroad fitted to surveys on their own
-  - Context: Her 12-16: trips abroad needn't be part of the long-trip fit. T-6716 applies its new levels at home only; this fits the long-trip border factors (the general one by income, the open area's floor) to the surveys' trips abroad (Japan's JNTO, the US, Europe and others in survey_targets.json), and says how far one rule misses each country.
-  - Goal: Trips abroad from each country near its survey figure
+- T-6730 [P3] {L:world-rebuild} {after:T-6716} One long-trip factor per border, fitted to real figures
+  - Context: Her 12-16: 'i'd like to make per-border trips for longer trips, rather than being set by home coutnry's income'. After T-6716's levels land, every border gets its own long-trip factor, fitted to trips-abroad figures (research/trips-abroad-by-border.md, in progress), replacing the income rule and the open area's floor.
+  - Goal: Trips abroad from each country near its real figure, one factor per border
+- T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach (taking, 2026-12-16, agent t6731)
+  - Context: Her 12-16: the board's 'before' for Mexico read 10 km though it was measured on the with-cut game. The board prints the country's configured reach (borders.json) instead of the measured packs' own: with-cut packs have none (packs_reach null), so they show the default 10 km.
+  - Goal: Every figure on the fit board is labelled with cut, or with the km its packs were solved at with no cut
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
