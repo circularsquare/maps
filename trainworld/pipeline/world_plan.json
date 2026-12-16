@@ -29625,7 +29625,7 @@
    "order": 327,
    "id": "sac",
    "name": "Santa Cruz de la Sierra",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "BOL"
@@ -29687,29 +29687,40 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Viru Viru airport (VVI) lies in Warnes municipality, 17 km from Santa Cruz, which sat in its own zone (wae)."
-    }
+    },
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261119-003349",
+    "run_batch": "20261215-222125",
+    "built": "2026-12-15T22:40:32",
+    "shipped": "2026-12-15T23:35:48",
+    "claim": "20261215-222125",
     "steps": {
-     "build": 43.5,
-     "stations": 0.8,
-     "places": 2.3,
-     "routes": 135.2,
-     "merge": 3.3,
-     "nocar": 1.8,
-     "everyday": 0.9
+     "build": 277.0,
+     "stations": 12.6,
+     "places": 8.4,
+     "routes": 432.0,
+     "merge": 7.1,
+     "everyday": 2.6
     },
-    "built": "2026-11-19T01:02:02",
+    "built_sha": {
+     "json_sha256": "b3aed1c000185ce37a7678be325eeb4038417940fc67deb7aaa6131656a2502a",
+     "bin_sha256": "b7dad5a11bccb4097a99b6a6ae5588bbeb292d4d41bec8919e8599556fe04d93"
+    },
+    "built_on": "1defe6ccc9c68a7f",
+    "gated": "2026-12-15T22:46:44",
     "gate": {
      "warn": [
-      "area_km2 99289.62763838029",
-      "top_school_cell_pupils 5336.0419921875",
+      "pop_vs_fua 1.3745341143408056",
+      "area_km2 100407.73711734953",
+      "top_school_cell_pupils 5277.23095703125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-19T01:38:28",
-    "shipped": "2026-11-19T02:50:14"
+    "gate_sha": {
+     "json_sha256": "81119f747f4fd5ccd0e34b849f9cd0e3039da0d1b7d9bc704e1f706f9ae0abac",
+     "bin_sha256": "3f257818aa4d8b0c61f29efdc4f218dad59ad0c0aabda8c69057a826e11c2095"
+    }
    }
   },
   {
