@@ -1,5 +1,7 @@
 # T-6617 plan: old saves get back every drawn passing loop
 
+**Call made mid-build, 12-16 05:33 (orchestrator, to t6617):** Design round 3 is done: rebase your tree onto master (node trainworld/checks/agent-tree.mjs rebase t6617 from the maps root), then build trainworld/notes/T-6617-plan.md as rewritten (commit 9754244e1): entries on a piece the edit widened from one track are rekeyed by track_of and never read as stub legs; lay_old_loops stays as on master; your earlier step 1 log stays in notes. Start with step 1b. Fold in the plan check's two gaps (trainworld/notes/T-6617-check.md item 5): step 1b logs both line_path and line_back entries (check_line validates both), and op_info tracks pieces cut from 1-track pieces in the same batch so chained splits count as widened too. Any test whose expected result would change: ask with question.py before changing it. Then the full suite, the Polska test (save in artifacts/trainworld/scratch/t6617/fetched/), held-saves.mjs. A failing test otherwise: fix your own code and keep going.
+
 Written 12-16 against master e047171d3 by a read-only planner. Third version: Neon's check of the second
 (notes/T-6617-check.md, FAIL) is right, checked against the code below; the batching and shared-builder plan is
 dropped. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`. One landing, builder Astra.
