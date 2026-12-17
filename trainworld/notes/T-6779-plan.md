@@ -2,11 +2,12 @@
 
 **Call made mid-build, 12-17 01:28 (orchestrator, to t6779):** Review findings: artifacts/trainworld/gemini/t6779-review.md (2 findings). Finding 1 is settled by the mid-build call at the top of notes/T-6779-plan.md on master: no second record limit; re-easing an end replaces its earlier ramp records (ends.rs flat on a platform-covered end included), so tracks keep within the existing 16; delete MAX_STORED and the 32-record decode checks; if no bound can be shown, stop and report the case. Finding 2: end_ops back to Vec<Op> as the plan says. Fix both, then run agent_cargo.py test --full and report. General rule: fix your own code and carry on; ask before changing a test's expected result, loosening or skipping a check, or changing a rule.
 
-**Mid-build call (orchestrator 1, 12-17 02:00), review finding 1 (artifacts/trainworld/gemini/t6779-review.md):** no
-second record limit. Re-easing an end replaces its earlier ramp records, never adds slivers beside them (ends.rs `flat`
-on a platform-covered end included), so a track keeps within the one existing limit of 16 and saves stay loadable on the
-live build. Delete `MAX_STORED` and the 32-record decode checks; load keeps today's check. If no bound can be shown from
-the code, stop and report the case instead of raising a limit.
+**Mid-build call (orchestrator 1, 12-17 02:10; replaces the 02:00 call, which the worker disproved: a track can hold 16
+interior records and still need an end ramp, case A):** storage has no per-track record limit tied to editing. The save
+decode keeps only a generous guard against corrupt data (a high cap on the count, well above anything editing makes), not
+32; `MAX_STORED` goes. The 16-record merge limit in net/corridor.rs stays as it is (it decides merges, not storage).
+Re-easing an end still replaces its own earlier ramp records instead of adding slivers beside them (ends.rs `flat` on a
+platform-covered end included), so repeated edits can't grow a track without end. Case A's assertion stands.
 
 **Call before build (orchestrator 23, 12-17):** case D, if reachable, bends the branch's last ramp to meet the host's
 moved rails. Her answer: "let it bend yeah ... thatd only really happen as a result of a station edit in which case its
