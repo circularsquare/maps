@@ -1,5 +1,9 @@
 # T-6769 plan: an added track rejoins normal spacing past a side platform
 
+**Mid-build call (orchestrator 23, 12-16 23:40):** the platform width ("Part 2", change 5, its stationWidth test, the
+ui-map.md sentence and the screenshot of equal strips) is T-6770's (notes/T-6770-plan.md), not this task's. This task
+builds changes 1-4 and 6 only; the app files are out of its Production files.
+
 Written against master b68a94fb6. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/` or
 `app/` (= `trainworld/app/src/`). Nothing here was run. Her words and the two cases: notes/T-6769.md. Cause of the 10 m:
 notes/addtrack-side-platform-2026-12-16.md.
@@ -157,15 +161,9 @@ trainworld/sim/src/track/world/ops.rs#apply_spread_updates
 trainworld/sim/src/track/net/beside.rs#beside#needs_platform_strip#carry_platform_strip
 trainworld/sim/src/track/addtrack.rs#add_tracks_on
 trainworld/sim/src/track/wasm/rebuild.rs#edge_ops#edge_ops_strip#widen#groups
-trainworld/app/src/map/stationGeometry.ts#spanForRun#platformSpans
-trainworld/app/src/map/trackStrokes.ts#anchorSpans#stationSpans
-trainworld/app/src/map/networkStations.ts#buildStations
-trainworld/app/src/map/movePlan.ts#buildMovePlanDraw
-trainworld/app/src/map/stationAhead.ts#drawnBox
-trainworld/app/src/map/stationTool.ts#pickSpans#placedBox
-trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-map.md
+trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md
 ```
-Tests: wasm/spread_tests.rs, wasm/offset_tests.rs, app/src/map/stationWidth.test.ts. Launch after T-6705 lands (track-rules.md).
+Tests: wasm/spread_tests.rs, wasm/offset_tests.rs. Launch after T-6705 lands (track-rules.md).
 
 ## Estimate and builder
 Astra (gpt-6.3-astra). About **95 min**: sim changes 1-4 about 40 (3b about 10), app change 5 about 15, tests and repins 25, full
