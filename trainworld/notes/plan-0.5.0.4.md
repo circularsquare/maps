@@ -5,6 +5,8 @@ Kept by the trainworld orchestrator; rewritten in place as things land. Last upd
 
 ## The aim for 0.5.0.4
 
+0.5.0.4 is the next beta, not 0.5 replacing live (her 12-17: "i dont wanna merge until beta has been out for a bit in a state thats good enough where people aren't really complaining much"). Her speed call (12-17): she judges edit speed by feel on 8800 against live; if it feels fine, speed is fine.
+
 Her goals in GOALS.md, track and performance first (her 12-15: "stay focused, finish track rework and edit speed before other
 goals"). Track goes where the player clicks and nothing already placed moves (Track 1-7). Fewer track rules, because the game
 handles more cases the same way (Track 8). A station is refused only in the listed cases (Track 9). The wait after an edit
