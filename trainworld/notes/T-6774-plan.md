@@ -17,7 +17,14 @@ was run. Paths are under `trainworld/app/src/` unless they start with `trainworl
 
 ## Model and invariant
 - **Invariant: no position the network build keeps depends on the draw anchor.**
-  - Positions are world units: web mercator metres from mercator (0, 0) (`toMerc01` times `EARTH_C`), in float64.
+  - Positions are world units, in float64: the local units of one fixed `WORLD_ANCHOR = makeAnchor(0, 0, 0)` in geo.ts,
+    which is `(toMerc01 - 0.5) * EARTH_C`. So y = 0 is the equator, where k = 1.
+  - Check gap 1, kept: with mercator (0, 0) as the origin, y = 0 would be at 85°N with k about 11.6, and `kAtY(y)`
+    measures from the current draw anchor. Every `kAtY` on build points passes the anchor of those points:
+    `WORLD_ANCHOR` for world units, and `at` where clockPost.ts reads local units. Its default becomes `WORLD_ANCHOR`.
+    - The calls: corridors.ts:234, :1008; lineBands.ts:533, :1151; ribbonSlots.ts:306, :411, :509, :548;
+      networkEdges.ts:193, :212, :226; clockPost.ts:91.
+    - The equator-centred tests (corridors.test.ts, ribbonSlots.test.ts) keep working unchanged.
   - The anchor is subtracted, and positions rounded to float32, only where they are posted.
   - So an anchor move changes nothing the build keeps. It is a post of the kept network at the new anchor, exact, with
     no shift, no lie and no exact rebuild every 8th move.
@@ -67,11 +74,16 @@ caches key on anchor-bound points.
 
 **Changes:**
 - **workers/clockMain.ts:**
-  - `edgeMerc`, `railMerc` and the line rail rows are held in world units (float64), and `localOf` subtracts the anchor
-    in metres.
-  - The build's layout inputs are these arrays. Their identity survives an anchor move.
+  - `edgeMerc`, `railMerc` and the line rail rows are held in world units (float64).
+  - A new `worldToLocal(w, stride, width)` subtracts `anchorShift(WORLD_ANCHOR, anchor())`, and makes the float32
+    copies from world arrays.
+  - Check gap 3, kept: `localOf` stays as it is for the run samples (`lineMerc`, `backDrawn.merc`, `readRun`, `bendsOf`),
+    which stay in mercator 0..1 until landing 3. `drawnLine` and `drawnBack` are unchanged.
+  - The build's layout inputs are the world arrays. Their identity survives an anchor move.
   - The float32 copies stay this landing, for the output writers only: `edgeDrawn`, `railDrawn`, `lineRailsDrawn`, still
     re-read at a move.
+- **workers/clockPost.ts** (check gap 2, kept): `diagramFrame` and `diagramGraphs` read `edgeMerc` as world units, through
+  the same conversion back to mercator. `besideSamples`'s call (:91) passes its anchor to `kAtY` (gap 1).
 - **workers/railPolylines.ts `lineRailsOf`:** gives world-unit rows and strokes (check gap 2: `rows[i].pts` and
   `strokes[i].pts` both), and the float32 copy beside them for outputs.
 - **map/network.ts:**
@@ -81,6 +93,11 @@ caches key on anchor-bound points.
     the loop's `edgePts`/`edgeDraw`/`ramps`.
   - Layout caches stay: `side`, splits, `bandIn`, `plans`, `slots`, bands, counts, ways, `edgeLines`/`edgeRows`.
   - Dropping is fail-safe: any cache found holding local units is dropped too.
+  - Check gap 5, kept: an edge piece made again only for the new anchor must not count as changed.
+    - Today `buildEdges` puts every remade edge in `fresh` (networkEdges.ts:603), and `buildLines` marks each line on a
+      `fresh` edge `touched` (networkLines.ts:925-931). That would defeat `lineKept`, `bandIn` and `plans` on every move.
+    - So `buildEdges` returns two sets: edges whose row or world points changed (layout-dirty, which feeds `touched` and
+      the bands' `changed`) and edges remade only because the anchor moved (output only).
 - **map/networkEdges.ts:**
   - `side.input` holds the world arrays, so `edgeDiff` finds nothing after a move.
   - `LoopKept` splits its layout part (splits, split state, `splitEdge`, `trackOrder`) from its output part.
@@ -92,11 +109,24 @@ caches key on anchor-bound points.
   - Stroke laying (`addAlong`, `rowStrokes`) still reads the float32 copies.
 - **map/lineBands.ts `lineBands`, map/corridors.ts, map/ribbonSlots.ts `ribbonSlots`:** take world points; `shiftKept`
   and `shiftBeside` are deleted.
+  - Gap 5's second half, kept: the bands (networkLines.ts:1008, `rails: edgesSeen`) and ribbonSlots' `railOffAt`/
+    `railProfile` read `pts` and `rails` through `SlotRails`. Edge entries carry world `wpts`/`wlpts`/`wrails`: the
+    stable source arrays, or float64 made from them. `SlotRails` hands layout those, and stroke writers keep the
+    float32 `pts`/`lpts`/`rails`.
+  - Check gap 4, kept: point parameters in layout take a `Pts = Float32Array | Float64Array` alias, not
+    `Float64Array` alone. The callers that pass float32 points keep working: clockPost.ts:91, checks/diagram-saves.mjs:78,
+    corridors.test.ts:19, ribbonSlots.test.ts:29, and checks/station-geometry.mjs:122 (`edgeParts` into
+    `networkFromState`). Each still gets a typecheck error where code stores points into a float32 array.
 - **map/networkStations.ts `buildStations`:** `nodeLocal` is its own, keyed with the station arrays.
 - **workers/clock.worker.ts `MESSAGE_HANDLERS.anchor`:**
   - Sets the anchor, then `posted.net = null` and `sendState()`.
   - No shift, so `SHIFTS_EXACT`, `anchorMoves`, the check-mode exclusion, `shiftFrom` and `shiftWas` go.
-  - Check gaps 3 and 4 are moot: nothing is shifted, and `?patch=check` compares exact builds as it does after edits.
+  - Check gap 4, kept: the move's state is built in the anchor message itself, so no shift is ever pending.
+    `goesAheadRule`'s `hasShift` (clockFollowUpOrder.ts:141, :149-150) is deleted, along with its source at
+    clockFollowUp.ts:195 and the `shiftFrom` test at clockFollowUp.ts:96. checks/t5495-clock-msg-table.mjs drops
+    `hasShift` from `baseEnv` (:212) and its two asserts (:220, :239); `!hasPostedNet` already covers the move.
+  - Round 1's gaps 3 and 4 no longer apply: nothing is shifted, and `?patch=check` compares exact builds as it does after
+    edits.
 - **trainworld/docs/world.md** "What follows the anchor": rewritten for the model. Layout is in world units; outputs are
   laid at the anchor until landing 4 [T-6774].
 
@@ -133,17 +163,24 @@ caches key on anchor-bound points.
 The rows still re-read the float32 copies (0.62 s in her file). There is no float32 lie, and no exact rebuild every 8th or
 far move.
 
-**Estimate:** 85-90 min (25 of them step 0); about 25 if step 0 stops it.
+**Estimate:** about 90 min (25 of them step 0); about 25 if step 0 stops it. The check's fixes add about 15 min of
+edits and leave it at the limit. If the run is long, the safe boundary is after the world inputs and `kAtY` anchors,
+before the output anchor key.
 
 ```
-trainworld/app/src/workers/clockMain.ts#localOf#drawnLists#railLists#lineLists#forget#stateSteps#mainState#SHIFTS_EXACT
+trainworld/app/src/map/geo.ts#WORLD_ANCHOR#kAtY
+trainworld/app/src/workers/clockMain.ts#worldToLocal#drawnLists#railLists#lineLists#forget#stateSteps#mainState#SHIFTS_EXACT
+trainworld/app/src/workers/clockPost.ts#diagramFrame#diagramGraphs#besideSamples
+trainworld/app/src/workers/clockFollowUp.ts#goesAhead#followSteps
+trainworld/app/src/workers/clockFollowUpOrder.ts#goesAheadRule
+trainworld/checks/t5495-clock-msg-table.mjs
 trainworld/app/src/workers/railPolylines.ts#lineRailsOf
 trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS
 trainworld/app/src/map/network.ts#NetCache#newNetCache#shiftNetCache#networkStepsFrom
-trainworld/app/src/map/networkEdges.ts#LoopKept#NodeEnds#edgeSide#edgeDiff#buildEdges
+trainworld/app/src/map/networkEdges.ts#LoopKept#NodeEnds#edgeSide#edgeDiff#buildEdges#SlotRails#railOffAt#railProfile
 trainworld/app/src/map/networkLines.ts#buildLines
 trainworld/app/src/map/lineBands.ts#lineBands#shiftKept
-trainworld/app/src/map/corridors.ts#shiftBeside
+trainworld/app/src/map/corridors.ts#shiftBeside#besideSamples
 trainworld/app/src/map/ribbonSlots.ts#ribbonSlots#sameStrokes
 trainworld/app/src/map/networkStations.ts#buildStations
 trainworld/docs/world.md
