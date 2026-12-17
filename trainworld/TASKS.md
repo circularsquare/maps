@@ -872,12 +872,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6881 [P2] {L:track-rework} {goal:T4} No 'Too many tracks meet here' refusal
   - Context: Discord ttcm 12-17 (and Katia): connecting an eight-track station's inlet tracks is refused with 'Too many tracks meet here' (issues.tooManyPorts). That refusal isn't in goal Track 4's list, so it breaks the goal. Board group g335. Needs a diagnosis: what limit it guards and the simplest model without it.
   - Goal: Connecting any number of tracks at a node is never refused for their count.
-  - Goal: The rest built in stages (about 40-60 h before Exact).
-  - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
-  - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
-  - Goal: A headway line never draws more weekend trains than its weekend fleet
-  - Other: notes/T-6088-cousins.md
+  - Plan: notes/T-6881-plan.md
 - T-6889 [P2] {L:track-rework} {after:T-6823} Automatic turnback crossover between two singles past a split
   - Context: Her Berlin case (Friesenstrasse, 12-17): the double ends just past the platform and splits into two singles, so the stop is refused for lack of room. She picked option A, a second way to place the crossover used only there; about 90 min of Neon after T-6823.
   - Goal: Where a double splits into two singles right past an end station, the game lays the turnback crossover between the singles instead of refusing the stop.
@@ -891,6 +886,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
+- T-6893 [P3] {L:track-rework} {goal:T4} No refusal for a 17th track on one piece
+  - Context: Found 12-17 planning T-6881: adding a 17th track to a 16-track piece is refused with the Tracks issue (R2's per-piece limit). That refusal isn't in goal Track 4's list, so the goal is untrue for it. Rare; needs a diagnosis of what the 16 guards first.
+  - Goal: Drawing track beside a piece is never refused for its track count.
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
 ## Held features
