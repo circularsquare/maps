@@ -36,7 +36,8 @@ command; don't copy it in. Open asks are never written here: `trainworld/tools/a
 only editor, and an ask she answers is `asks.py answer <id> --note "..."` in the same turn.
 The Next section says only what is true now. Rewrite it in place: when something is done, delete or rewrite its
 line; never add a dated entry on top of older ones. History lives in git and ARCHIVE.md.
-`notes/handoff.md` (`notes/handoff-world.md` keeps its own sections, world data's call):
+Both files take this shape (her 12-16); `notes/handoff-world.md` has one "From trainworld" section in place of the
+two "From" sections below:
 
     # Orchestrator handoff, <project>
 
