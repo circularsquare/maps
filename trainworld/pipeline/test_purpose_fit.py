@@ -2,7 +2,8 @@
 abroad, are its people x rate x inc^power x stay-home term (none leak), in both stay-home forms; the border factor
 scales trips abroad; a fit to rows the rule made finds the falloff they were made with; shown rows weigh nothing and
 each country's rows weigh the same; jobs fall back to people outside packs country by country; a cell's visitors are
-the larger figure, never a sum."""
+the larger figure, never a sum. T-6754: the bent curve's slope is the near one to 300 km and the far one from 700 km,
+moving smoothly between, and a fit finds it; a folded purpose's rows are its parts' summed band by band."""
 import copy
 import sys
 import unittest
@@ -89,7 +90,42 @@ class Rule(unittest.TestCase):
         self.assertAlmostEqual(r["falloff"], PF.falloff("exp", x), places=2)
 
 
+    def test_the_fit_finds_the_bent_curve_its_rows_were_made_with(self):
+        h = self.h
+        x = {"a_far": 0.8, "a_gap": 1.2, "log10_stay": -0.5}
+        pred = PF.predict(h, "social", "bent", "saturating", x, rate=0.05)[0]
+        rows = [{"id": f"t-{a}", "source": "t", "country": c, "scope": "domestic", "modes": "all", "purpose": "social",
+                 "band": [a, b], "value": float(v), "bound": "within"} for c in ("US", "FR") for (a, b), v in zip(PF.BANDS, pred[c]) if v > 0]
+        r = PF.fit(h, "social", "bent", "saturating", PF.purpose_rows("social", countries=("US", "FR"), data={"targets": [], "by_purpose": rows}))
+        self.assertLess(r["rms"], 1e-3)
+        self.assertAlmostEqual(r["falloff"], PF.falloff("bent", x), places=2)
+
+
+class Bent(unittest.TestCase):
+    def test_its_log_slope_is_the_near_one_to_300_km_the_far_one_from_700_and_smooth_between(self):
+        x = {"a_far": 0.7, "a_gap": 1.5}
+        km = np.geomspace(60, 5000, 4001)
+        slope = -np.gradient(np.log(PF.curve("bent", x, km, on=(0.0, 1e-9))), np.log(km))
+        np.testing.assert_allclose(slope[km < 290], 2.2, atol=1e-6)
+        np.testing.assert_allclose(slope[km > 720], 0.7, atol=1e-6)
+        # flattening all the way, never a step: each step of the slope is as small as the grid's
+        self.assertTrue(np.all(np.diff(slope) <= 1e-9))
+        self.assertLess(np.abs(np.diff(slope)).max(), 0.01)
+
+
 class Rows(unittest.TestCase):
+    def test_a_folded_purpose_sums_its_parts_band_by_band(self):
+        row = lambda p, a, b, v, n: {"id": f"us-t-{p}-{a}", "source": "t", "country": "US", "scope": "domestic", "modes": "all",
+                                     "purpose": p, "band": [a, b], "value": v, "bound": "floor", "steps": f"{n:,} sample trips"}
+        data = {"targets": [], "by_purpose": [row("social", 100, 150, 0.004, 1000), row("business", 100, 150, 0.001, 300),
+                                              row("social", 150, 200, 0.002, 600)]}
+        rs = PF.survey_rows("US", "social+business", data=data)
+        # a band business lacks is left out, not counted as social alone
+        self.assertEqual([r["band"] for r in rs], [[100, 150]])
+        self.assertAlmostEqual(rs[0]["value"], 0.005)
+        self.assertAlmostEqual(PF.sample_noise(rs[0]), 1 / 1300 ** 0.5)
+
+
     def test_shown_rows_weigh_nothing_and_countries_weigh_the_same(self):
         row = lambda c, a, b: {"id": f"{c}-{a}", "source": "t", "country": c, "scope": "domestic", "modes": "all",
                                "purpose": "outings", "band": [a, b], "value": 1e-3, "bound": "floor"}

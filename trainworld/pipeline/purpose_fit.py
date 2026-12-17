@@ -12,7 +12,8 @@ The rule. Trips a day by residents of origin i to destination j for purpose p:
   where reach equals stay), or "power", (reach / typical)^k (hers: no ceiling). `typical` is the people-weighted
   geometric mean reach of the fit countries' origins, a unit only (the rate absorbs it).
 - curve is the rule's 25-50 km start (`onset_km`) times one of SHAPES: "power" km^-a, "exp" exp(-km / L), "cutoff"
-  km^-a exp(-km / L).
+  km^-a exp(-km / L), "bent" (T-6754) km^-(a_far + a_gap) near and km^-a_far far, its log slope moving from one to
+  the other as a smoothstep in log km over BEND_KM.
 - border is Field.normalisers' factor: 1 at home, else the larger of the pair's floor and border x inc^border_eps.
 - draw (DRAWS): social, people; business, jobs; tourism, visitors a day plus `city` x people (city breaks);
   outings, people plus jobs. No income factor at the destination.
@@ -33,6 +34,13 @@ The fit: per purpose, shape and form, least squares on the log gap to the rows f
 exactly), each country's rows together weighing the same (or, to compare, each row; WEIGHS); each shape's falloff
 over 100-1000 km orders the purposes, and refits on rows with their sampling noise (`bootstrap`) and without each
 country (`leave_one_out`) say how sure that order is. It reports; it passes or fails nothing.
+
+Stage 1b (T-6754, results notes/T-6754.md): `tests` reads the best fits against the design's six tests and Carbon's
+adds, for four purposes and for three (FOLDED: business folded into social). Places are the market's
+(market-rows.json) at their centres, as the game has them: a place's residents' trips to another place are its
+people x rate x inc^power x stay / reach (reach from the world field at its centre, as above) x the other place's
+draw x curve x border, its draw summed over the r5 cells its outline holds (`Places`). A test prints its number
+beside its bar and says pass or miss; it is a report, not a gate (her 12-16).
 """
 import json
 import math
@@ -57,15 +65,24 @@ BIN_EDGES = np.concatenate([np.geomspace(a, b, BIN_STEPS + 1)[:-1] for a, b in
                             zip((25, 50, 100, 150, 200, 300, 500, 1000, 2000, 5000), (50, 100, 150, 200, 300, 500, 1000, 2000, 5000, 20100))] + [[20100.0]])
 CENTRES = np.sqrt(BIN_EDGES[:-1] * BIN_EDGES[1:])
 # set by hand from research/long-trips-by-income.md (her 12-16: "these all tunable"); tourism the middle of 1.0-1.2
-INCOME_POWER = {"social": 0.5, "business": 1.0, "tourism": 1.1, "outings": 0.7}
+INCOME_POWER = {"social": 0.5, "business": 1.0, "tourism": 1.1, "outings": 0.7, "social+business": 0.5}
 DRAW_KINDS = ("people", "jobs", "visitors")
 DRAWS = {"social": {"people": 1.0}, "business": {"jobs": 1.0}, "tourism": {"visitors": 1.0, "people": "city"},
-         "outings": {"people": 1.0, "jobs": 1.0}}
-SHAPES = {"power": ("a",), "exp": ("log10_L",), "cutoff": ("a", "log10_L")}
+         "outings": {"people": 1.0, "jobs": 1.0}, "social+business": {"people": 1.0, "jobs": 1.0}}
+# three purposes against four (the design's option c3): business folded into social, its rows summed band by band,
+# drawing on people and jobs at social's income power (folded in, it takes social's rule but the draw)
+FOLDED = {"social+business": ("social", "business")}
+SETS = {"four": PURPOSES, "three": ("social+business", "tourism", "outings")}
+SHAPES = {"power": ("a",), "exp": ("log10_L",), "cutoff": ("a", "log10_L"), "bent": ("a_far", "a_gap")}
+# the bent shape's join, fixed (her 12-16 yes): the 300-700 km smoothstep in log km of T-6732's handover
+BEND_KM = (300.0, 700.0)
 FORMS = {"saturating": "log10_stay", "power": "k"}
-# bounds and starting points of each fitted number; stay is over `typical`, city in people per visitor a day
-BOUNDS = {"a": (0.0, 5.0), "log10_L": (0.5, 5.0), "log10_stay": (-8.0, 4.0), "k": (-1.0, 3.0), "city": (-7.0, 1.0)}
-STARTS = {"a": (0.5, 1.5, 3.0), "log10_L": (1.7, 2.5, 3.3), "log10_stay": (-3.0, 0.0), "k": (0.0, 0.7), "city": (-4.0, -2.0)}
+# bounds and starting points of each fitted number; stay is over `typical`, city in people per visitor a day; the bent
+# shape's near slope is a_far + a_gap, so it is never flatter than the far one
+BOUNDS = {"a": (0.0, 5.0), "log10_L": (0.5, 5.0), "log10_stay": (-8.0, 4.0), "k": (-1.0, 3.0), "city": (-7.0, 1.0),
+          "a_far": (0.0, 5.0), "a_gap": (0.0, 5.0)}
+STARTS = {"a": (0.5, 1.5, 3.0), "log10_L": (1.7, 2.5, 3.3), "log10_stay": (-3.0, 0.0), "k": (0.0, 0.7), "city": (-4.0, -2.0),
+          "a_far": (0.8, 1.6), "a_gap": (0.5, 1.5)}
 FIT = ("US", "FR", "GB")
 CHECK = ("JP",)
 # a row starting under FROM_KM is shown, not fitted: under it the survey's trips include the game's everyday trips
@@ -188,30 +205,39 @@ def cells_around(wf, lon, lat):
     return [(0, i5, W.km(lon, lat, wf.r5.lon[i5], wf.r5.lat[i5])), (1, i4[d4 > W.NEAR_KM], d4[d4 > W.NEAR_KM]), (2, far, d3[far])]
 
 
-class Hist:
-    """Per origin (the field's r4 cells of `codes`): people, income, country, and each draw's sum per distance bin,
-    at home (`home`) and abroad times the border factor (`abroad`), each {kind: (origins, bins)}."""
+def border(F, ci, inc, c):
+    """The border factor from an origin of country `ci` and income `inc` to cells or places of countries `c`."""
+    return np.where(c == ci, 1.0, np.maximum(F.floor[ci, c], F.rule["border"] * inc ** F.rule["border_eps"]))
 
-    def __init__(self, F, draws, codes, log=print):
+
+class Hist:
+    """Per origin (the field's r4 cells of `codes`, or the points `at`: lon, lat, country index, people, income):
+    people, income, country, and each draw's sum per distance bin, at home (`home`) and abroad times the border factor
+    (`abroad`), each {kind: (origins, bins)}."""
+
+    def __init__(self, F, draws, codes=(), log=print, at=None):
         wf, rule = F.wf, F.rule
         iso = [c["iso2"] for c in wf.countries]
         lv = [wf.r5, wf.r4, wf.r3]
         up = {k: F.up(np.asarray(draws[k], float)) for k in DRAW_KINDS}
         self.on = tuple(rule["onset_km"])
-        o = np.concatenate([np.nonzero((wf.r4.country == iso.index(c)) & (wf.r4.pop > 0))[0] for c in codes])
-        self.code = np.array([iso[c] for c in wf.r4.country[o]])
-        self.pop, self.inc = wf.r4.pop[o].astype(float), F.inc[1][o]
-        nb = len(CENTRES)
-        self.home = {k: np.zeros((len(o), nb)) for k in DRAW_KINDS}
-        self.abroad = {k: np.zeros((len(o), nb)) for k in DRAW_KINDS}
-        for n, i in enumerate(o):
+        if at is None:
+            o = np.concatenate([np.nonzero((wf.r4.country == iso.index(c)) & (wf.r4.pop > 0))[0] for c in codes])
+            at = (wf.r4.lon[o], wf.r4.lat[o], wf.r4.country[o], wf.r4.pop[o], F.inc[1][o])
+        self.lon, self.lat, self.ci = (np.asarray(v) for v in at[:3])
+        self.code = np.array([iso[c] for c in self.ci])
+        self.pop, self.inc = (np.asarray(v, float) for v in at[3:])
+        nb, no = len(CENTRES), len(self.lon)
+        self.home = {k: np.zeros((no, nb)) for k in DRAW_KINDS}
+        self.abroad = {k: np.zeros((no, nb)) for k in DRAW_KINDS}
+        for n in range(no):
             if n % 500 == 0:
-                log(f"  origins {n}/{len(o)}")
-            ci = int(wf.r4.country[i])
-            parts = cells_around(wf, wf.r4.lon[i], wf.r4.lat[i])
+                log(f"  origins {n}/{no}")
+            ci = int(self.ci[n])
+            parts = cells_around(wf, self.lon[n], self.lat[n])
             d = np.concatenate([p[2] for p in parts])
             c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
-            b = np.where(c == ci, 1.0, np.maximum(F.floor[ci, c], rule["border"] * self.inc[n] ** rule["border_eps"]))
+            b = border(F, ci, self.inc[n], c)
             k = np.searchsorted(BIN_EDGES, d, side="right") - 1
             ok = (k >= 0) & (k < nb)
             home = ok & (c == ci)
@@ -224,21 +250,32 @@ class Hist:
     def mix(self, purpose, x):
         """(home, abroad) draw per origin and bin for `purpose`, its `city` (log10) from the fit's numbers x."""
         h, a = 0.0, 0.0
-        for kind, w in DRAWS[purpose].items():
-            w = 10.0 ** x["city"] if w == "city" else w
+        for kind, w in weights(purpose, x).items():
             h, a = h + w * self.home[kind], a + w * self.abroad[kind]
         return h, a
+
+
+def weights(purpose, x):
+    """{draw kind: its weight} in `purpose`'s draw, the city share (log10) from the fit's numbers x."""
+    return {k: 10.0 ** x["city"] if w == "city" else w for k, w in DRAWS[purpose].items()}
 
 
 def curve(shape, x, km, on=(25.0, 50.0)):
     """The distance curve at `km`: the 25-50 km start times the shape (x: its numbers by SHAPES' names)."""
     ramp = np.clip((np.asarray(km, float) - on[0]) / (on[1] - on[0]), 0, 1)
-    km = np.asarray(km, float)
+    km = np.maximum(np.asarray(km, float), 1e-9)
     g = np.ones_like(km)
     if "a" in SHAPES[shape]:
         g = g * km ** -x["a"]
     if "log10_L" in SHAPES[shape]:
         g = g * np.exp(-km / 10.0 ** x["log10_L"])
+    if "a_far" in SHAPES[shape]:
+        lo, hi = np.log(BEND_KM)
+        t = (np.log(km) - lo) / (hi - lo)
+        u = np.clip(t, 0.0, 1.0)
+        # the smoothstep 3u^2 - 2u^3's integral, so it is the log slope that moves smoothly from near to far
+        bend = u ** 3 - u ** 4 / 2 + np.maximum(t - 1.0, 0.0)
+        g = g * km ** -(x["a_far"] + x["a_gap"]) * np.exp(x["a_gap"] * (hi - lo) * bend)
     return ramp * g
 
 
@@ -255,22 +292,38 @@ def stay_term(form, x, reach, typical):
     return np.where(reach > 0, (np.maximum(reach, 1e-300) / typical) ** x["k"], 0.0)
 
 
-def predict(h, purpose, shape, form, x, rate=1.0):
-    """({country: trips a resident on the average day to home destinations, per BANDS}, {country: the people-weighted
-    stay-home term}, {country: trips a resident on the average day abroad})."""
+def typical_reach(h, purpose, shape, x):
+    """The people-weighted geometric mean reach of FIT's origins in `h`: the stay-home term's unit."""
+    home, abroad = h.mix(purpose, x)
+    f = curve(shape, x, CENTRES, h.on)
+    reach = (home + abroad) @ f
+    mine = np.isin(h.code, FIT)
+    w = h.pop[mine]
+    return float(np.exp(np.sum(w * np.log(np.maximum(reach[mine], 1e-300))) / w.sum()))
+
+
+def departures(h, purpose, shape, form, x, rate=1.0, typical=None):
+    """Per origin of `h`: (trips a resident a day per unit of draw x curve x border, so a destination's share is
+    that times its own; the stay-home term; the home draw x curve per bin; the abroad draw x curve summed).
+    `typical` defaults to h's own (`typical_reach`); origins that aren't FIT's take the fit's."""
     home, abroad = h.mix(purpose, x)
     f = curve(shape, x, CENTRES, h.on)
     hf = home * f
-    reach = hf.sum(axis=1) + abroad @ f
-    mine = np.isin(h.code, FIT)
-    w = h.pop[mine]
-    typical = float(np.exp(np.sum(w * np.log(np.maximum(reach[mine], 1e-300))) / w.sum()))
-    s = stay_term(form, x, reach, typical)
-    per = rate * h.inc ** INCOME_POWER[purpose] * s / np.where(reach > 0, reach, 1.0)
+    af = abroad @ f
+    reach = hf.sum(axis=1) + af
+    s = stay_term(form, x, reach, typical_reach(h, purpose, shape, x) if typical is None else typical)
+    return rate * h.inc ** INCOME_POWER[purpose] * s / np.where(reach > 0, reach, 1.0), s, hf, af
+
+
+def predict(h, purpose, shape, form, x, rate=1.0, typical=None):
+    """({country: trips a resident on the average day to home destinations, per BANDS}, {country: the people-weighted
+    stay-home term}, {country: trips a resident on the average day abroad})."""
+    per, s, hf, af = departures(h, purpose, shape, form, x, rate, typical)
+    reach = hf.sum(axis=1) + af
     bands = np.zeros((len(reach), len(BANDS)))
     for k in range(len(BANDS)):
         bands[:, k] = hf[:, h.band_of == k].sum(axis=1) * per
-    away = (abroad @ f) * per
+    away = af * per
     out, kept, out_abroad = {}, {}, {}
     for c in np.unique(h.code):
         m = h.code == c
@@ -282,10 +335,34 @@ def predict(h, purpose, shape, form, x, rate=1.0):
 
 # --- the rows and the fit ---
 
+SAMPLES = re.compile(r"([\d,]+) sample (?:trips|legs)")
+
+
 def sample_noise(row):
     """A row's sampling noise in log terms, 1 / sqrt(its sample count), from its steps; NOISE_DEFAULT if none."""
-    m = re.search(r"([\d,]+) sample (?:trips|legs)", row.get("steps", ""))
+    m = SAMPLES.search(row.get("steps", ""))
     return 1.0 / math.sqrt(int(m.group(1).replace(",", ""))) if m else NOISE_DEFAULT
+
+
+def survey_rows(country, purpose, data=None):
+    """One country's domestic rows of `purpose` on EDGES; a FOLDED purpose's are its parts' rows summed band by band
+    (a band some part lacks is left out), their sample counts summed where every part gives one."""
+    parts = FOLDED.get(purpose, (purpose,))
+    each = [survey_targets.rows(country, "domestic", edges=list(EDGES), purpose=p, data=data) for p in parts]
+    if len(each) == 1:
+        return each[0]
+    by = [{tuple(r["band"]): r for r in rs} for rs in each]
+    out = []
+    for band, first in by[0].items():
+        rs = [b.get(band) for b in by]
+        if any(r is None for r in rs):
+            continue
+        counts = [SAMPLES.search(r.get("steps", "")) for r in rs]
+        steps = f"{sum(int(m.group(1).replace(',', '')) for m in counts):,} sample trips" if all(counts) else ""
+        out.append({**first, "id": first["id"].replace(f"-{parts[0]}-", f"-{purpose.replace('+', '-')}-"), "purpose": purpose,
+                    "value": sum(r["value"] for r in rs), "bound": "floor" if any(r["bound"] == "floor" for r in rs) else "within",
+                    "steps": steps})
+    return out
 
 
 def purpose_rows(purpose, countries=FIT, data=None, weigh="countries"):
@@ -297,7 +374,7 @@ def purpose_rows(purpose, countries=FIT, data=None, weigh="countries"):
     out = []
     for c in countries:
         try:
-            rs = survey_targets.rows(c, "domestic", edges=list(EDGES), purpose=purpose, data=data)
+            rs = survey_rows(c, purpose, data=data)
         except survey_targets.Mismatch:
             continue
         for r in rs:
@@ -364,16 +441,21 @@ def aicc(r):
     return n * math.log(max(r["rms"], 1e-12) ** 2) + 2 * k + (2 * k * (k + 1) / (n - k - 1) if n - k - 1 > 0 else math.inf)
 
 
-def fit_all(h, weigh="countries", data=None, log=print):
+def fit_all(h, weigh="countries", data=None, log=print, purposes=PURPOSES):
     """Every purpose x shape x form, on FIT's rows: {(purpose, shape, form): fit}."""
     out = {}
-    for p in PURPOSES:
+    for p in purposes:
         rows = purpose_rows(p, data=data, weigh=weigh)
         for shape in SHAPES:
             for form in FORMS:
                 out[p, shape, form] = r = fit(h, p, shape, form, rows)
                 log(f"{p:9s} {shape:6s} {form:10s} rms {r['rms']:.3f} falloff {r['falloff']:.2f} {r['x']}")
     return out
+
+
+def best_fits(fits, purposes=PURPOSES):
+    """{purpose: its fit of least AICc over every shape and form}."""
+    return {p: min((fits[p, s, f] for s in SHAPES for f in FORMS), key=aicc) for p in purposes}
 
 
 def order(fits, shape, form):
@@ -478,7 +560,7 @@ def report(h, results, data=None):
                      + ", ".join(f"{np.mean(b[x] > b[y]):.0%}" for x, y in zip(o, o[1:])) + f"; {whole:.0%} | "
                      + "; ".join(f"no {c}: " + " > ".join(f"{p} {loo[c][p]:.2f}" for p in sorted(PURPOSES, key=lambda p: -loo[c][p])) for c in FIT) + " |")
         L.append("")
-    best = {p: min((fits[p, s, f] for s in SHAPES for f in FORMS), key=aicc) for p in PURPOSES}
+    best = best_fits(fits)
     pred = {p: predict(h, p, r["shape"], r["form"], r["x"], r["rate"])[0] for p, r in best.items()}
     far = {p: past(v) for p, v in pred.items()}
     cs = sorted(set(h.code))
@@ -515,3 +597,280 @@ def weighed(h, weigh, reps=100, data=None, log=print):
             boots[shape, form] = bootstrap(h, fits, shape, form, weigh=weigh, reps=reps, data=data, log=log)
             loos[shape, form] = leave_one_out(h, fits, shape, form, weigh=weigh, data=data)
     return fits, boots, loos
+
+
+# --- stage 1b (T-6754): places, pairs and the tests ---
+
+# the figures the tests read beyond survey_targets.json (notes/T-6742-design.md section 5 and notes/T-6754.md)
+FR_300_UP = 0.0073  # France's domestic 300 km+, T-6732's plan (EMP's long-distance module)
+FR_300_UP_EMP = 0.00805  # the same from stage 0's EMP microdata without commuting (shown beside it, Neon's check)
+YAKUTSK = ("yak", 2440.0)  # its flights, trips a day both ways after the 1.3 cut for connections (notes/T-6741-plan.md)
+TOWNS = ("Hakone", "Atami", "Kusatsu")
+TOWN_SHARE = 0.8  # a resort town's visitors who come from 25 km or more (Hakone's survey, docs/regional.md)
+TOP = 100
+BAND_ROWS = ("us-nhts-100-300", "us-nextgen-300-up", "jp-ir-100-300", "jp-ir-300-up")
+EUROPE = ("es-cnmc-madrid-barcelona", "es-cnmc-madrid-valencia", "it-fs-milan-rome")
+BRAZIL = ("br-halcrow-rio-sao-paulo", "br-halcrow-rio-campinas")
+FLORIDA = ("us-nextgen-mim-nyc", "us-nextgen-nyc-orl")
+COAST = "us-nextgen-lsn-nyc"
+ABROAD = {"US": ("us-ntto-canada-mexico", "us-ntto-europe", "us-ntto-asia-oceania", "us-ntto-elsewhere"),
+          "GB": ("gb-ons-abroad",), "JP": ("jp-jnto-abroad",)}
+
+
+def place_cells(wf, ids, log=print):
+    """Each r5 cell's place, an index into `ids`: the place whose outline (data/packs/<id>.boundary.geojson) holds
+    the cell's centre (the one listed last where outlines overlap), else -1."""
+    import shapely
+    import shared_lock
+    from shapely.geometry import shape
+    geoms, at = [], []
+    for k, z in enumerate(ids):
+        if k % 500 == 0:
+            log(f"  outlines {k}/{len(ids)}")
+        p = ROOT / f"data/packs/{z}.boundary.geojson"
+        if p.exists():
+            g = shared_lock.read_json(p)
+            for f in (g["features"] if g.get("type") == "FeatureCollection" else [g]):
+                geoms.append(shape(f.get("geometry", f)).buffer(0))
+                at.append(k)
+    out = np.full(len(wf.r5.lon), -1, np.int64)
+    if geoms:
+        tree = shapely.STRtree(shapely.points(wf.r5.lon, wf.r5.lat))
+        q, cell = tree.query(np.array(geoms), predicate="contains")
+        out[cell] = np.array(at)[q]
+    return out
+
+
+class Places:
+    """The market's places (market-rows.json): origins at their centres with their people and income (`h`, a Hist),
+    and each place's draws (`draw`, {kind: per place}) summed over the r5 cells `cell_place` gives it. A place holding
+    no cell centre takes the cell at its own centre if no other place holds it."""
+
+    def __init__(self, F, draws, cell_place, rows=None, log=print):
+        import market_rows
+        rows = market_rows.load(ROOT) if rows is None else rows
+        wf = F.wf
+        iso = {c["iso2"]: n for n, c in enumerate(wf.countries)}
+        self.ids = list(rows)
+        self.at = {z: k for k, z in enumerate(self.ids)}
+        n = len(self.ids)
+        col = lambda k: np.array([float(rows[z][k]) for z in self.ids])
+        lon, lat = col("lon"), col("lat")
+        cp = np.asarray(cell_place).copy()
+        held = np.bincount(cp[cp >= 0], minlength=n) > 0
+        own = r5_index(wf, lon[~held], lat[~held])
+        for k, j in zip(np.nonzero(~held)[0], own):
+            if j >= 0 and cp[j] < 0:
+                cp[j] = k
+        self.cell_place, self.cells = cp, {k: np.asarray(draws[k], float) for k in DRAW_KINDS}
+        ok = cp >= 0
+        self.draw = {k: np.bincount(cp[ok], self.cells[k][ok], n) for k in DRAW_KINDS}
+        self.h = Hist(F, draws, log=log, at=(lon, lat, np.array([iso[rows[z]["country"]] for z in self.ids]), col("pop"), col("inc")))
+
+    def dest(self, ks):
+        """Places `ks` as destinations: (lon, lat, country index, {kind: draw}, own place index)."""
+        ks = np.asarray(list(ks), np.int64)
+        return self.h.lon[ks], self.h.lat[ks], self.h.ci[ks], {k: v[ks] for k, v in self.draw.items()}, ks
+
+    def cell_dest(self, F, lon, lat):
+        """The r5 cells at points as destinations, each its own cell's draws and in no place."""
+        j = r5_index(F.wf, lon, lat)
+        if (j < 0).any():
+            raise ValueError(f"no field cell at {np.asarray(lon)[j < 0]}, {np.asarray(lat)[j < 0]}")
+        return np.asarray(lon, float), np.asarray(lat, float), F.wf.r5.country[j], {k: v[j] for k, v in self.cells.items()}, np.full(len(j), -1)
+
+
+def place_trips(F, P, purpose, r, typical, dest, orig=None):
+    """Trips a day from the residents of places `orig` (indices, default all) to each of `dest` (Places.dest or
+    cell_dest), at one purpose's fit `r`: (origins, destinations), one way. A place's trips to itself are 0."""
+    h = P.h
+    o = np.arange(len(h.lon)) if orig is None else np.asarray(orig, np.int64)
+    per = departures(h, purpose, r["shape"], r["form"], r["x"], r["rate"], typical)[0][o] * h.pop[o]
+    lon, lat, ci, draw, own = dest
+    w = sum(wt * draw[k] for k, wt in weights(purpose, r["x"]).items())
+    out = np.zeros((len(o), len(lon)))
+    for j in range(len(lon)):
+        d = W.km(lon[j], lat[j], h.lon[o], h.lat[o])
+        out[:, j] = per * curve(r["shape"], r["x"], d, h.on) * border(F, h.ci[o], h.inc[o], ci[j]) * w[j]
+        out[o == own[j], j] = 0.0
+    return out
+
+
+def band_sum(v, lo, hi):
+    """A per-BANDS array summed over the bands inside [lo, hi) (hi None: open)."""
+    return float(v[[k for k, (a, b) in enumerate(BANDS) if a >= lo and (hi is None or (b is not None and b <= hi))]].sum())
+
+
+def row_shares(purposes, data=None):
+    """{purpose: (least, most)} share of each FIT country's domestic trips past 100 km, over every purpose row
+    (Britain's other leisure, social+tourism, in the total but in no purpose)."""
+    data = data or survey_targets.load()
+    out = {p: [] for p in purposes}
+    for c in FIT:
+        tot = sum(r["value"] for r in data["by_purpose"] if r["country"] == c and r["scope"] == "domestic" and r["band"][0] >= FROM_KM)
+        for p in purposes:
+            out[p].append(sum(r["value"] for r in survey_rows(c, p, data=data) if r["band"][0] >= FROM_KM) / tot)
+    return {p: (min(v), max(v)) for p, v in out.items()}
+
+
+def numbers(F, h, P, fits, purposes, data=None, log=print):
+    """Every test's numbers for one set of purposes at their best fits (`best_fits`), read at the national origins
+    `h` and the places `P`: a dict `tests_table` reads. Trips are one-way legs on the average day, both ways for a
+    pair or a place's arrivals and departures together."""
+    data = data or survey_targets.load()
+    best = best_fits(fits, purposes)
+    nat = {p: predict(h, p, r["shape"], r["form"], r["x"], r["rate"]) for p, r in best.items()}
+    typ = {p: typical_reach(h, p, r["shape"], r["x"]) for p, r in best.items()}
+    out = {"best": {p: (r["shape"], r["form"], r["x"], r["rate"], aicc(r), r["rms"]) for p, r in best.items()}}
+    targets = {r["id"]: r for r in data["targets"]}
+    band = lambda c, lo, hi: sum(band_sum(nat[p][0][c], lo, hi) for p in purposes)
+    out["bands"] = {i: (band(targets[i]["country"], *targets[i]["band"]), targets[i]["value"]) for i in BAND_ROWS + ("gb-nts-100-up",)}
+    out["bands_rows"] = {i: sum(r["value"] for p in PURPOSES for r in survey_rows(targets[i]["country"], p, data=data)
+                                if r["band"][0] >= targets[i]["band"][0] and (targets[i]["band"][1] is None or (r["band"][1] is not None and r["band"][1] <= targets[i]["band"][1])))
+                         for i in BAND_ROWS[:2]}
+    out["fr"] = band("FR", 300, None)
+    out["abroad"] = {c: (sum(nat[p][2][c] for p in purposes), sum(targets[i]["value"] for i in ids)) for c, ids in ABROAD.items()}
+    ranges = row_shares(purposes, data=data)
+    far = {p: past(nat[p][0]) for p in purposes}
+    out["shares"] = {c: {p: (far[p][c] / sum(far[q][c] for q in purposes), *ranges[p]) for p in purposes} for c in FIT + CHECK}
+    near = [k for k, (a, b) in enumerate(BANDS) if b is not None and b <= 300]
+    out["ru_near"] = sum(band_sum(nat[p][0]["RU"], 25, 300) for p in purposes)
+
+    # the places' trips: every place's residents to the places the tests name, the TOP biggest and Yakutsk
+    pairs = {r["id"]: r for r in survey_targets.every_pair(data)}
+    jp = [r for r in pairs.values() if r.get("set") == "jp_mlit_2015"]
+    named = [pairs[i] for i in EUROPE + BRAZIL + FLORIDA + (COAST,)]
+    top = [int(k) for k in np.argsort(-P.h.pop)[:TOP]]
+    yak = P.at[YAKUTSK[0]]
+    D = sorted(set(top) | {yak} | {P.at[z] for r in named + jp for end in r["places"] for z in end})
+    col = {k: n for n, k in enumerate(D)}
+    log(f"  {len(purposes)} purposes to {len(D)} places")
+    T = {p: place_trips(F, P, p, r, typ[p], P.dest(D)) for p, r in best.items()}
+    tot = sum(T.values())
+    pair = lambda r: float(sum(tot[P.at[x], col[P.at[y]]] + tot[P.at[y], col[P.at[x]]] for x in r["places"][0] for y in r["places"][1]))
+    out["pairs"] = {r["id"]: (pair(r), r["value"]) for r in named}
+    out["jp_pairs"] = [(pair(r), r["value"]) for r in jp]
+    arr = tot.sum(axis=0)
+    out["top"] = [(P.ids[k], P.h.pop[k], arr[col[k]], T["tourism"][:, col[k]].sum()) for k in top]
+
+    # Yakutsk: its trips with places 300 km+ away, both ways; its residents' 25-300 km trips over the whole field
+    d = W.km(P.h.lon[yak], P.h.lat[yak], P.h.lon, P.h.lat)
+    away = sum(place_trips(F, P, p, r, typ[p], P.dest(range(len(P.ids))), orig=[yak])[0] for p, r in best.items())
+    out["yak_far"] = float(away[d >= 300].sum() + tot[d >= 300, col[yak]].sum())
+    out["yak_near"] = 0.0
+    for p, r in best.items():
+        per, _, hf, _ = departures(P.h, p, r["shape"], r["form"], r["x"], r["rate"], typ[p])
+        out["yak_near"] += float(per[yak] * hf[yak, np.isin(P.h.band_of, near)].sum())
+
+    # the resort towns: trips into the r5 cell of each town's point from every place
+    towns = {t["name"]: t for t in json.loads((ROOT / "pipeline/market_tourism.json").read_text(encoding="utf-8"))["towns"]}
+    ts = [towns[n] for n in TOWNS]
+    dt = P.cell_dest(F, [t["lon"] for t in ts], [t["lat"] for t in ts])
+    Tt = {p: place_trips(F, P, p, r, typ[p], dt).sum(axis=0) for p, r in best.items()}
+    out["towns"] = {t["name"]: (float(sum(v[n] for v in Tt.values())), float(Tt["tourism"][n]), t["visitors"] / 365.0 * TOWN_SHARE)
+                    for n, t in enumerate(ts)}
+    return out
+
+
+def tests(F, draws, h=None, P=None, fits=None, log=print):
+    """Stage 1b's whole read-only report on field F with `draws` (master_draws): the shape table and the tests, both
+    sets of purposes, as text lines, and the numbers behind them. A caller may pass the national origins `h` (FIT,
+    CHECK and Russia), the places `P` or the fits (`fit_all` over every purpose of SETS) it kept from a run."""
+    import market_rows
+    purposes = tuple(dict.fromkeys(SETS["four"] + SETS["three"]))
+    h = h or Hist(F, draws, FIT + CHECK + ("RU",), log=log)
+    P = P or Places(F, draws, place_cells(F.wf, list(market_rows.load(ROOT)), log=log), log=log)
+    fits = fits or fit_all(h, purposes=purposes, log=log)
+    nums = {name: numbers(F, h, P, fits, ps, log=log) for name, ps in SETS.items()}
+    return ["## Shapes, rows weighed by country", ""] + shape_table(fits, purposes) + ["", "## Tests", ""] + tests_table(nums), nums
+
+
+def spread(pairs):
+    """(median model / count, typical gap about it: exp(RMS of log(model / count) about its mean) - 1, pairs)."""
+    q = np.log([m / v for m, v in pairs if m > 0 and v > 0])
+    return float(np.exp(np.median(q))), float(np.expm1(np.sqrt(np.mean((q - q.mean()) ** 2)))), len(q)
+
+
+def shape_table(fits, purposes):
+    """Every purpose's shapes and forms, best (least AICc) first, as markdown lines."""
+    L = ["| purpose | shape | form | typical gap | AICc | falloff 100-1000 km | numbers |", "|---|---|---|---|---|---|---|"]
+    for p in purposes:
+        for r in sorted((fits[p, s, f] for s in SHAPES for f in FORMS), key=aicc):
+            x = r["x"]
+            nums = ", ".join(f"{k} {v:.3g}" for k, v in x.items())
+            if r["shape"] == "bent":
+                nums += f" (near {x['a_far'] + x['a_gap']:.2f}, far {x['a_far']:.2f})"
+            if r["at_bound"]:
+                nums += f" (at bound: {', '.join(r['at_bound'])})"
+            L.append(f"| {p} | {r['shape']} | {r['form']} | {math.expm1(r['rms']):.1%} | {aicc(r):.1f} | {r['falloff']:.2f} | {nums} |")
+    return L
+
+
+def tests_table(nums):
+    """The tests as text lines: each number beside its bar, pass or miss, one column per set of purposes (`nums`
+    {set name: numbers(...)}), then the numbers behind them."""
+    sets = list(nums)
+
+    def cell(v, lo=None, hi=None):
+        ok = (lo is None or v >= lo) and (hi is None or v <= hi)
+        return f"{v:.2f} {'pass' if ok else 'miss'}"
+
+    def bar(lo, hi):
+        return f"{lo:.2f}-{hi:.2f}" if lo is not None and hi is not None else (f"at least {lo:.2f}" if lo is not None else f"at most {hi:.2f}")
+
+    L = ["| test | bar | " + " | ".join(f"{s} purposes" for s in sets) + " |", "|---|---|" + "---|" * len(sets)]
+
+    def row(name, lo, hi, get):
+        L.append(f"| {name} | {bar(lo, hi)} | " + " | ".join(cell(get(nums[s]), lo, hi) for s in sets) + " |")
+
+    names = {"us-nhts-100-300": "US 100-300 km", "us-nextgen-300-up": "US 300 km+", "jp-ir-100-300": "Japan 100-300 km", "jp-ir-300-up": "Japan 300 km+"}
+    for i in BAND_ROWS:
+        row(f"1. {names[i]}, model over floor ({i})", 1.0, 1.1, lambda n, i=i: n["bands"][i][0] / n["bands"][i][1])
+    row(f"2. France domestic 300 km+, model over {FR_300_UP}", 0.85, 1.15, lambda n: n["fr"] / FR_300_UP)
+    row("2. Britain 100 km+, model over floor (gb-nts-100-up)", 1.0, None, lambda n: n["bands"]["gb-nts-100-up"][0] / n["bands"]["gb-nts-100-up"][1])
+    psum = lambda n, ids: sum(n["pairs"][i][0] for i in ids) / sum(n["pairs"][i][1] for i in ids)
+    row("2. Madrid - Barcelona, Madrid - Valencia, Milan - Rome summed, over counts (floors)", 1.0, 1.25, lambda n: psum(n, EUROPE))
+    row("3. New York - Miami, over count", 0.6, None, lambda n: psum(n, FLORIDA[:1]))
+    row("3. New York - Orlando, over count", 0.6, None, lambda n: psum(n, FLORIDA[1:]))
+    row("3. Los Angeles - New York, over count", None, 1.5, lambda n: psum(n, (COAST,)))
+    row(f"4. Yakutsk's trips with places 300 km+ away, both ways, over its flights ({YAKUTSK[1]:,.0f} a day)", 0.8, 1.3, lambda n: n["yak_far"] / YAKUTSK[1])
+    row("4. Yakutsk's 25-300 km trips a resident over Russia's", None, 1 / 3, lambda n: n["yak_near"] / n["ru_near"])
+    inside = lambda n: sum(lo <= v <= hi for c in n["shares"].values() for v, lo, hi in c.values()) / sum(len(c) for c in n["shares"].values())
+    row("5. Share of (country, purpose) shares past 100 km inside the rows' range (US, FR, GB, JP)", 1.0, 1.0, inside)
+    odd = lambda n: odd_places(n["top"])[0]
+    row(f"6. Of the {TOP} biggest places, the share with arrivals a resident outside 1/4-4x of their median", 0.0, 0.0, odd)
+    for c in ABROAD:
+        row(f"Carbon: trips abroad, {c}, model over rows", 0.8, 1.25, lambda n, c=c: n["abroad"][c][0] / n["abroad"][c][1])
+    for t in TOWNS:
+        row(f"Carbon: {t}, arrivals over visitors a day x {TOWN_SHARE}", 0.8, 1.25, lambda n, t=t: n["towns"][t][0] / n["towns"][t][2])
+    row("Carbon: Rio - Sao Paulo and Rio - Campinas summed, over counts (floors)", 1.0, 1.25, lambda n: psum(n, BRAZIL))
+    L += ["", "Three purposes against four, Japan's MLIT pairs (model over count; the spread is the typical gap about the median):", ""]
+    for s in sets:
+        m, g, k = spread(nums[s]["jp_pairs"])
+        L.append(f"- {s}: median {m:.2f}, spread {g:.0%}, {k} pairs")
+    for s in sets:
+        n = nums[s]
+        L += ["", f"### The numbers behind, {s} purposes", ""]
+        L.append("Best fits: " + "; ".join(f"{p} {sh} {fo} (AICc {a:.1f}, gap {math.expm1(rms):.0%}; " + ", ".join(f"{k} {v:.3g}" for k, v in x.items()) + f", rate {rate:.4g})"
+                                         for p, (sh, fo, x, rate, a, rms) in n["best"].items()))
+        L.append("Bands, model / row: " + "; ".join(f"{i} {m:.5f} / {v:.5f}" for i, (m, v) in n["bands"].items())
+                 + "; the US rows without commuting (the purpose rows summed): " + ", ".join(f"{i} {v:.5f}" for i, v in n["bands_rows"].items()))
+        L.append(f"France 300 km+: model {n['fr']:.5f}, {n['fr'] / FR_300_UP_EMP:.2f}x stage 0's EMP microdata without commuting ({FR_300_UP_EMP})")
+        L.append("Trips abroad a resident a day, model / rows: " + "; ".join(f"{c} {m:.5f} / {v:.5f}" for c, (m, v) in n["abroad"].items()))
+        L.append("Pairs, model / count: " + "; ".join(f"{i} {m:,.0f} / {v:,.0f}" for i, (m, v) in n["pairs"].items()))
+        L.append(f"Yakutsk: {n['yak_far']:,.0f} trips a day with places 300 km+ away; 25-300 km {n['yak_near']:.5f} a resident against Russia's {n['ru_near']:.5f}")
+        L.append("Towns, arrivals (tourism alone) / visitors a day x 0.8: " + "; ".join(f"{t} {a:,.0f} ({b:,.0f}) / {v:,.0f}" for t, (a, b, v) in n["towns"].items()))
+        L.append("Shares past 100 km, model (rows' range): " + "; ".join(f"{c} " + ", ".join(f"{p} {v:.0%} ({lo:.0%}-{hi:.0%})" for p, (v, lo, hi) in sh.items()) for c, sh in n["shares"].items()))
+        share, med, lows, highs = odd_places(n["top"])
+        fmt = lambda e: f"{e[0]} {e[2] / e[1]:.4f} (tourism {e[3] / e[2]:.0%})"
+        L.append(f"The {TOP} biggest places' arrivals a resident a day: median {med:.4f}; lowest " + ", ".join(map(fmt, lows)) + "; highest " + ", ".join(map(fmt, highs)))
+    return L
+
+
+def odd_places(top, k=5):
+    """(share of places with arrivals a resident outside 1/4-4x of the median, the median, the k lowest, the k
+    highest) for `numbers`' top rows."""
+    per = np.array([a / p for _, p, a, _ in top])
+    med = float(np.median(per))
+    o = np.argsort(per)
+    return float(np.mean((per < med / 4) | (per > med * 4))), med, [top[i] for i in o[:k]], [top[i] for i in o[::-1][:k]]
