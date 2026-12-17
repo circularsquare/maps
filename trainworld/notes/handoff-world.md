@@ -21,12 +21,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    hide floors the model is 5x+ above): landed a8cb40033, checked on 8800 (review/twdemand-lyon-paris.jpg). Stub 26 px
    is the builder's guess. She accepted Korea's between 1.89 ("fine").
    After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
-6. **T-6802** done in tree t6802 (report r-35c63c1f): `fit_board.py refresh` step before the freeze, trip_bands
-   threaded (CN 329 s vs ~20 min). It touches sim/, so handed to trainworld orchestrator 4 to land (12-17 08:40). Neon
-   FIX (2 findings) fixed by the builder 08:45 (r-f88ffbde); sent to orchestrators 4 and 8 to land. HOLD:
-   no world run that reads fit.json until it messages that T-6802 is in.
-   Follow-up if wanted: rebuildq finish_data passes no OMP_NUM_THREADS. **Next to start:** the next no-cut country by her order (the Philippines 5, then the US
-   with California at 7 km first).
+6. **T-6802** landed e00c17774 (trainworld orchestrator 8, 12-17 ~09:00): `fit_board.py refresh` runs before the
+   freeze, trip_bands threaded (CN 329 s vs ~20 min). World-run hold lifted. Follow-up if wanted: rebuildq finish_data
+   passes no OMP_NUM_THREADS. **Next to start:** the next no-cut country by her order (the Philippines 5, with T-6056's
+   2020 census and T-5056's zone fixes folded in; then the US, California at 7 km first): a plan like T-6793's.
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
 - **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
