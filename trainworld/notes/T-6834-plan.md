@@ -1,0 +1,158 @@
+# T-6834 plan: dim stop circle on a track running the other way
+
+Written 12-17 against master a7327bb9f, with T-6827 landed (68fe92368). Read-only; nothing was built or run. Paths are
+under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Source: her 12-17 "yeah i think the dim
+circle thing makes sense. like communicate directly like 'oh you can kinda stop here but it would mess up ur track'".
+Hover only, no click action. One landing.
+
+## Simplest model and invariant
+- **Nothing new is stored.** A track's direction stays stored once (`TrackRec::way`, compiled to `track(t).way`), and
+  the dim circles are read from it on each ask, like the circles themselves.
+- **Invariant:** at an exact line's through station on 2+ tracks, each platform shows, for each side, exactly one of:
+  a circle (`exact_places_for_side`: its track runs that way, or a stub turn reaches it at the line's end), a dim
+  circle (its track reaches the station from that side but runs one way only, the other way), or nothing (no track
+  from that side). The circle and dim sets never share a platform.
+- **Why a separate list, not a flag on `line_platforms` rows:** every `line_platforms` row is a click today, and
+  readers rely on it (`her_cases_tests.rs` clicks every unlit row and expects a stop; `plats_tests.rs` and
+  `exact_tests.rs` count circles). Dims in that list would change a dozen expected results and the row stride. A
+  second list from the same per-side loop keeps that list as it is.
+- **Why not in the app alone:** which platform a track arriving from a side stops at is the sim's (`stop_point`,
+  `arrive_place`, R24); a TS copy would be a second owner of it.
+- **Why only through stations:** at a buffer end a one-way track can't serve a stop either way (trains leave the way
+  they came), so "reverse it" would be wrong. The existing through-and-2+-tracks test in `platform_sides_for` becomes
+  one named helper that both it and the dim rows use.
+- **Rows:** adds 0, removes 0. A dim circle is a hover on R24 ("a train stops only at a platform serving the track and
+  direction it arrives on"), not a new rule. Goal Track 8 unchanged.
+- **Goals:** none less true. No edit is refused that wasn't before: a dim circle sends no edit. Its click shows the
+  hover's words in the red tag, the same path a grey "no route" circle takes today, so a phone player (no hover) learns
+  it too. No goal covers stop clicks.
+
+## What the player will see
+On a line in exact stops mode, at a through station on double or wider track, a track that runs one way against the
+direction of travel now shows a dim grey circle where it showed nothing since T-6827. It is the grey look a circle with
+no route already has, with its chevron pointing the way the stop would face, paired `< >` with the normal circle on the
+same track where there is one. On a quad laid for right-hand running, each track shows one normal and one dim circle.
+Its hover is the station name, the existing track line, and one new line. A click sends no edit and shows the same
+words in the red tag. Lines in Pick platforms mode and buffer-end stations are unchanged.
+- **Hover, new key `stopMarkers.reverseToStop`:** "Stopping here needs this one-way track reversed"
+  - Alternative for Neon and her: "Reverse this one-way track to stop here" (T-6827's draft). I'd keep the first: it
+    says what it costs and doesn't promise that reversing alone is enough (the approach may also run one way).
+- **Example tag:** "Friesenstrasse" / "Track 2, Westbound, level 0" / "Stopping here needs this one-way track reversed".
+- **Changelog** (area lines): "in exact stops mode, a platform whose one-way track runs the other way shows a dim stop
+  circle; its hover says the track needs reversing".
+
+## Not asked for
+- Should a dim circle's hover also say "Used in the opposite direction" (existing string) when other lines run on that
+  track, so the player sees which stops a reverse would break? Today that note is suppressed on grey circles.
+- Should Pick platforms mode (non-exact lines with room to turn at an end) show dim circles too?
+
+## Changes
+- **net/stations.rs:** `side_arriving_tracks` keeps its output, built on one new walk `side_tracks(n, side)` that
+  yields each track reaching `n` from `side` (the anchor piece's tracks, else the tracks of that side's ports) with the
+  way bit a train needs to arrive on it. `side_arriving_tracks` keeps those whose way has the bit.
+- **platgoal.rs:** new `Network::against_places(n, side)`: the places (`arrive_place`) of `side_tracks` whose way is
+  the other bit only. Empty for by-axis stations, like `side_places`.
+- **wasm/platforms.rs:**
+  - New `exact_both_sides(net, s)`: the by_track, through, not `leg_stop`, 2+ tracks test now inside
+    `platform_sides_for`'s exact branch, which calls it.
+  - `station_platforms` gets a third sink, `against: Option<&mut Vec<f64>>`. In the exact by_track branch, when
+    `exact_both_sides` holds, it pushes one row per place of `against_places(s, side)` not in `places`, in the same
+    seven numbers as a `line_platforms` row (`on` 0, `pin` -1, `across` from `place_slot`). This happens before the
+    `places.is_empty()` skip, since a side with no circle can still have dims.
+  - New `#[wasm_bindgen]` `TrackApi::line_platforms_against(line)`: empty unless exact rail; otherwise
+    `station_platforms` with only the `against` sink over every node, as `line_platforms` walks them.
+  - `line_platforms`, `line_platform_visits` and `reach_buttons` pass `None` for the new sink.
+- **app/src/workers:** `clockQueries.ts` gets `linePlatformsAgainst`, `protocolEdits.ts` its query type,
+  `clockClient.ts` adds it to `STOP_READS`.
+- **app/src/map/stopCircleLayout.ts:** `CirclePlat` gets `against?: boolean`. Layout is unchanged: dims are circles,
+  sorted and paired by `across` and side like the others. `platsFit` counts them, so a station with one circle and one
+  dim waits for the circle zoom (rare: only where every track runs the same way).
+- **app/src/map/stopMarkers.ts:**
+  - `askPlats` asks `linePlatformsAgainst` beside the other exact reads and merges its rows into `this.plats`, each
+    with `against: true` (`platsFrom` takes the flag).
+  - `platReachOf` and `platWhy` take the `Plat`: a dim one is unreachable, and its reason is
+    `stopMarkers.reverseToStop`. That single change routes `place` (grey `cut` class), `words` (the tag) and
+    `activate` (the refusal, no edit) through the paths a no-route circle takes.
+  - `askPlatReach` never asks for a dim circle, neither the hovered one nor the rest (no dry click).
+  - `buttonsFor` drops dims while a row's Add stop or waypoint button is armed, as it drops the A.
+- **i18n:** the key in `en.json` and a note in `context.json` ("Hover and refusal line on a dim platform circle in
+  exact stops mode, where the platform's one-way track runs against the stop's direction").
+- **docs/ui-building.md**, exact stops paragraph: after "for each way its track runs", add that a track running one
+  way against a side shows a dim circle there, whose hover and click say it needs reversing.
+
+## Readers, from a search
+- `side_arriving_tracks` (owner net/stations.rs): stations.rs:685 (def), :731 (`platform_ways`); perdir.rs:49;
+  platgoal.rs:47 (`side_places`). Output unchanged for all three.
+- `platform_sides_for` (owner wasm/platforms.rs): platforms.rs:81 (def), :1364 (`station_platforms`).
+- `station_platforms` (owner wasm/platforms.rs): platforms.rs:312 (`line_platforms`), :332 (`line_platform_visits`),
+  :926 (`reach_buttons`), :1353 (def).
+- `platform_reach_at` / `reach_buttons` find rows by side and place among circles only (platforms.rs:341): a dim pair
+  is not there and answers empty, which the app ignores (stopMarkers.ts:538).
+- `CirclePlat` (owner app/src/map/stopCircleLayout.ts): stopCircleLayout.ts:15, :53, :61, :68, :82, :175;
+  stopCircleLayout.test.ts:1, :5; stopMarkers.ts:47, :153.
+- `this.plats` (owner stopMarkers.ts `askPlats`): stopMarkers.ts:312, :335, :344, :450, :461, :525, :605, :1092, :1273.
+- `platReachOf`: stopMarkers.ts:503 (def), :856 (`place`), :1107 (`words`), :1274 (`activate`). `platWhy`: :515,
+  :1114, :1275. `askPlatReach`: :521, :546, :1236.
+- `linePlatforms` query (pattern to copy): clockQueries.ts:23, clockClient.ts:90, protocolEdits.ts:580, stopMarkers.ts:442.
+
+## Deletes
+- Nothing. The through-and-2+-tracks test moves out of `platform_sides_for` into `exact_both_sides`.
+
+## Edit time and derived state
+- **Edit time ok.** `line_platforms_against` is one more pass over the nodes, the cost of `line_platforms`, asked
+  only when a line opens for editing and after a platform click settles, with the exact reads already sent then
+  (`linePlatformUsers` walks every line's path and stays the heaviest). Per station it walks that side's tracks once.
+  No whole-world scan inside a loop over stops, pairs or lines; no cache skipped.
+- **Hover per pointer move:** for a dim circle, `words` finds the platform in its station's list and reads a flag. No
+  worker call: `askPlatReach` skips dims, so hovering a dim circle costs less than a normal one (no dry click).
+- **Derived state: none.** Dims are read from the tracks' ways on each ask, and re-asked when `askPlats` is.
+
+## Tests (each says what it must show)
+- **New `t6834_dim_circles_mark_one_way_platforms`** (wasm/exact_tests.rs, on `scenes::double_line()` with the line
+  set exact, as `t6827_stop_clicks_never_change_ways` does):
+  - at Mid, for each side, `line_platforms_against` lists exactly the platform of the track whose way runs the other
+    way, and `line_platforms` does not list it for that side (the two sets are disjoint and together cover both tracks);
+  - after `set_tracks_way` makes slot 0 two-way, Mid lists no dim circle on slot 0 for either side, and
+    `line_platforms` offers slot 0 both ways (as `t6080_reversed_double_keeps_its_way` already checks);
+  - West and East, the line's ends, list no dim for a platform a stub turn reaches (it is in `line_platforms`).
+- **Unchanged and must pass as they are:** `t6827_stop_clicks_never_change_ways`, `t6080_reversed_double_keeps_its_way`,
+  `t6013_circle_on_ring`, `her_s1_stop_clicks_respected`, all of `plats_tests.rs`. If any fails, the circle list
+  changed; stop and report it.
+- **Game check:** her Berlin save, Line 11 open for editing at Friesenstrasse at about z16: one screenshot showing
+  normal and dim circles on the quad, and the hover tag text read from the page over a dim circle; a click on it leaves
+  the line's stops as on master in the same run.
+
+## Done command and fixtures
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
+- `npm run check --prefix trainworld/app`
+- `node trainworld/checks/i18n.mjs`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then
+  `node trainworld/checks/play.mjs start "C:/Users/anita/Downloads/trainsworld-berlin-day-48 (1).save" --port <tree vite>`
+- `node trainworld/checks/gates.mjs --change feature`
+- **Fixtures:** `scenes::double_line()` (wasm/tests/scenes.rs, docs/test-scenes.md row 1); her Berlin save for the look.
+- **Budget:** "App logic": typecheck plus one game run. No benchmarks; no NYC figure diff (no trip figure moves).
+
+## Production files
+- trainworld/sim/src/track/net/stations.rs#side_arriving_tracks#side_tracks
+- trainworld/sim/src/track/platgoal.rs#against_places
+- trainworld/sim/src/track/wasm/platforms.rs#exact_both_sides#platform_sides_for#station_platforms#line_platforms#line_platforms_against#line_platform_visits#reach_buttons
+- trainworld/sim/src/track/wasm/exact_tests.rs#t6834_dim_circles_mark_one_way_platforms
+- trainworld/app/src/workers/clockQueries.ts#linePlatformsAgainst
+- trainworld/app/src/workers/protocolEdits.ts#(clock query union)
+- trainworld/app/src/workers/clockClient.ts#STOP_READS
+- trainworld/app/src/map/stopCircleLayout.ts#CirclePlat
+- trainworld/app/src/map/stopMarkers.ts#platsFrom#askPlats#buttonsFor#platReachOf#platWhy#askPlatReach#place#words#activate
+- trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json (one key)
+- trainworld/docs/ui-building.md (exact stops paragraph)
+
+## Overlap
+- **T-6825** (building, tree t6825) edits `open_end` and runs.rs in the same file; this plan reads `open_end`'s
+  `places` but doesn't edit it. Launch after T-6825 lands, or rebase onto it (different functions).
+- **T-6826** edits `plan_click` and `move_target`: untouched here.
+
+## Estimate and builder
+- **Similar work:** T-6207 (lit circle numbers: a new sink in `station_platforms`, a WASM read, the `askPlats`
+  merge; +160/-113) took 39 min from launch to landing (launches.jsonl:802, landings.jsonl:596). T-6827 took 47 min.
+- **This one:** about 70 lines of Rust, 40 of TS, one test, one string. **45-60 min**, Astra.
+
+VERDICT: simplest

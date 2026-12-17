@@ -1,7 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 91978cbe-9def-41f8-a6f3-e166d9dd7df8, name trainworld orchestrator 11, account 1, since 2026-12-17 11:07
-Updated: 2026-12-17 13:10
+Orchestrator: session d2a34066-9f6d-4d4c-b726-8fa21ba9cfa8, name trainworld orchestrator 13, account 1, since 2026-12-17 13:09
+Updated: 2026-12-17 13:20
+**Orchestrator 13, 13:20:** T-6825 finish running (log artifacts/trainworld/scratch/orchestrator/finish-t6825.log), then snap8800 on the new master (her ask). Sonnet tw-builder t6837 on T-6837 (probe first). Opus planners p6834 (T-6834 plan) and p6821 (T-6821 design round + plan, lands after T-6483). Start one standby replacement on her next turn. Her 13:0x: wants to SEE T-6820's direct join (no Y fits) before more builds on it ("doesn't make a ton of sense to me"): Sonnet s6820 screenshots it (artifacts/trainworld/review/t6820-*.png), p6821 told to keep the no-Y fallback as an open question; nearer-track pick for a fresh single at a double's end stays (her yes). Orchestrator 11 done winding down.
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap 14.** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live game 0.4.7.4; no hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md (stale since 12-16). Exit list for 0.5 replacing 0.4.7: DECISIONS Track 12-12 entry (memory added 12-17); status write-up artifacts/trainworld/review/v05-status-2026-12-17.md (speed is the only unmet line).
