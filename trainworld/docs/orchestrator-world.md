@@ -100,6 +100,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   "we do europe if we're ready to, we do whatever else is already ready to go if europe is not ready to go and we have
   free cores"): when the world cores are idle, or a job failed and nothing else is running, lift whatever ready job is
   held only for ordering, without waiting for her.
+- **Plan ahead** (her 12-17: "lets try to always have stuff planned ahead of time"): keep the next country's plan
+  written and checked before the current country's run starts, so the cores never wait on a design round. When a
+  country's run is queued, start the plan after next in her order; a plan waiting on the agent cap goes first when a
+  slot frees.
 - Only `rebuildq.py` edits the queue. Use `set <id> <field> <json>` (null removes a field),
   `hold <ids...> --until T-1,a-2026-12-15-3,v0.6 [--why text]` or `hold <ids...> --her "words" [--on YYYY-MM-DD]`.
   Review expired holds before `lift <ids...>`. Before closing a task, `drop <ids...>` or move unfinished jobs to an

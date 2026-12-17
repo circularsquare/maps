@@ -64,6 +64,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6700 [P1] {L:world-tooling} Queue jobs run pipeline code from the real tree
   - Context: Bolivia's airport move rerun from the queue on this code; close with T-6683 when it passes
   - Goal: Every queued job runs pipeline code from the real tree, no pipeline landing goes in while one runs, and Bolivia's airport move passes
+- T-6813 [P3] {L:world-tooling} Status warns when no world plan is ready ahead
+  - Context: Her 12-17: always have work planned ahead. Today the cores sat idle while the Philippines plan was written. handoff.py status and the hourly watchdog say nothing when the queue holds no ready job and no checked country plan waits behind the running one.
+  - Goal: The world orchestrator is told, without looking, when the next country has no checked plan.
+  - Other: docs/orchestrator-world.md Plan ahead
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
