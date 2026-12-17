@@ -1,5 +1,7 @@
 # T-6806 plan: building a station is as quick as on live
 
+**Call made mid-build, 12-17 09:34 (orchestrator, to t6806):** The core hold was busy for 30 min with b6807's browser timing runs (now finished and its tree removed); nothing in your step was wrong. Retry step 1's bench now, same command. If the hold wait times out again, stop and report the wrapper's last lines; don't retry another way. Then carry on with the plan as briefed.
+
 Written 12-17 against master a81b4d295 and live 0.4.7.4 (tag bench/v0.4.7.4, 882d5358c). Read only: code, git and the
 edit ledger. Nothing was built or run. Paths are under `trainworld/` unless they start with `app/` (= `trainworld/app/`).
 
