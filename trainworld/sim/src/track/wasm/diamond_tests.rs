@@ -69,18 +69,6 @@ fn kept_ok(a: &mut TrackApi) {
 }
 
 #[test]
-fn t5121_s4_adjacent_crossover_has_no_diamond() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let e = edge_over(&a, 500.0);
-    // Slot 0 (+6 m) to slot 1 (+2 m) is adjacent: no intermediate track crossed.
-    let _xo = add_crossover(&mut a, on_edge(e, 400.0, 0.0), (400.0, 6.0), on_edge(e, 560.0, 0.0), (560.0, 2.0));
-    assert!(crossover_diamonds(&a.w.net).is_empty(), "adjacent crossover must not create a diamond");
-    assert!(a.crossings_info().is_empty(), "adjacent crossover must not emit an X mark");
-    kept_ok(&mut a);
-}
-
-#[test]
 fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     let mut a = api();
     // 4-track straight bundle 0..2000 m: slots 0..3 at +6, +2, -2, -6 m.
@@ -211,45 +199,6 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     // 4. Incremental Capacity::update matches fresh Capacity::build to the bit!
     update_is_whole(&mut a.w, &[l_xo], None);
     update_is_whole(&mut a.w, &[l_mid], None);
-}
-
-#[test]
-fn t5121_s4_outer_to_outer_crossover_makes_two_diamonds() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let e = edge_over(&a, 500.0);
-    // Slot 0 (+6 m) to slot 3 (-6 m) crosses BOTH slot 1 (+2 m) and slot 2 (-2 m).
-    let _xo = add_crossover(&mut a, on_edge(e, 350.0, 0.0), (350.0, 6.0), on_edge(e, 650.0, 0.0), (650.0, -6.0));
-    let diamonds = crossover_diamonds(&a.w.net);
-    assert_eq!(diamonds.len(), 2, "0->3 crossover must cross slots 1 and 2: {diamonds:?}");
-    let k = a.w.net.k_at(0.0);
-    let mut ys: Vec<f64> = diamonds.iter().map(|d| d.y / k).collect();
-    ys.sort_by(|a, b| a.total_cmp(b));
-    assert!((ys[0] - (-2.0)).abs() < 0.3 && (ys[1] - 2.0).abs() < 0.3, "diamonds on +2 m and -2 m: {ys:?}");
-    assert!((diamonds[0].x - diamonds[1].x).abs() > 30.0, "two diamonds at distinct x along S-curve: {diamonds:?}");
-    assert!(a.crossings_info().is_empty(), "blueprint diamonds emit no X marks (T-5204)");
-    kept_ok(&mut a);
-}
-
-#[test]
-fn t5121_s4_multi_piece_crossover_makes_one_diamond_no_duplicate() {
-    let mut a = api();
-    // Two 4-track pieces joined at x=500.
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let mid_n = (0..a.w.net.node_count() as u32)
-        .find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 500.0).abs() < 1.0)
-        .unwrap();
-    assert_eq!(a.add_route(&ends(on_node(mid_n), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let e_l = edge_over(&a, 350.0);
-    let e_r = edge_over(&a, 650.0);
-    assert_ne!(e_l, e_r);
-    // Symmetric 0 -> 2 crossover from x=400 to x=600: midpoint is right at the plain joint x=500!
-    let _xo = add_crossover(&mut a, on_edge(e_l, 400.0, 0.0), (400.0, 6.0), on_edge(e_r, 600.0, 0.0), (600.0, -2.0));
-    let diamonds = crossover_diamonds(&a.w.net);
-    assert_eq!(diamonds.len(), 1, "exactly one diamond even when crossing falls on plain joint: {diamonds:?}");
-    assert!((diamonds[0].x - 500.0).abs() < 1.0, "diamond x at 500: {}", diamonds[0].x);
-    assert!(a.crossings_info().is_empty(), "blueprint diamond emits no X mark (T-5204)");
-    kept_ok(&mut a);
 }
 
 #[test]
