@@ -33,8 +33,9 @@ A `Station` is a list of stop nodes; each stands on one piece with its own lengt
 `StationFamily` keeps one kind per node). That is already the model; one platform over mixed tracks would need one length and
 kind for tracks that can't share them (train 60-400 m, tram 20-80 m).
 
-**Invariant: whether tracks are side by side depends only on where they lie (and their stored bundle). Kind and length belong
-to each track's own platform, and no code asks two neighbours to match.** Busways stay out: they hold no station and are never
+**Invariant: whether tracks are side by side depends only on where they lie (and their stored bundle), and is the same asked
+from either track. Kind and length belong to each track's own platform, and no code asks two neighbours to match.** The one
+place kind still counts across is the two-pair quad (change 8): the other pair of a quad is a twin of one kind, not a neighbour. Busways stay out: they hold no station and are never
 pushed. Nothing new is stored; the save doesn't change.
 **Why nothing simpler works:** opening the page's snap alone gives a tram line 12 m from a train line whose stations still refuse each other.
 
@@ -45,7 +46,11 @@ follows from platform lengths per kind (Goal 9, R43 "a track under the pointer")
 ## Changes
 **Step 0 (10 min, master's code).** Write the high speed test below first. If it fails, stop and report: the first table row is wrong.
 
-1. **net/spread.rs `lanes_around_in`**: the family comparison becomes "f is not a busway" (`edge_busway`). Every reader below follows.
+1. **net/spread.rs `lanes_around_in`**: the family comparison becomes "neither `e` nor `f` is a busway" (`Network::edge_busway`,
+   net/edit.rs). And side by side becomes symmetric: a neighbour counts only where `e`'s own corridor also covers the whole
+   span (`corridor_span(e, s, half)`'s `whole`, as `f`'s already must); where it doesn't, `e` keeps only its own tracks. Today
+   a short piece (a 40 m tram stop on 100 m between junctions) takes in a long neighbour over 200 m while the neighbour leaves
+   it out, so with change 2 the long piece's tracks would sit in two groups. Every reader below follows.
 2. **net/spread.rs `for_each_group`**: every group is tested over the longest platform in `plats`, not each start's own `half`.
    **net/spread/lanes.rs `station_track_shift`**: its copy of that loop goes; it takes the group holding `(piece, key)` from
    `for_each_group`, so both read the same groups. **net/spread.rs `expand_cluster`**: a partner station joins only where the
@@ -57,9 +62,16 @@ follows from platform lengths per kind (Goal 9, R43 "a track under the pointer")
 5. **wasm/layout.rs `layout_of`**: reads only the station's stop nodes of `n`'s family and their lanes, so Copy layout on a tram stop doesn't count train platforms.
 6. **app/src/map/trackSnap.ts `besideAt`**: the family test goes (`tramOf`, `fam`); any track snaps beside any. Busways get the
    same rule as everything else; lanes keep them out of stations (change 1).
-7. **app/src/map/trackHover.ts `countIcon`**: the bundle sum counts only pieces of the hovered piece's family, so 2 train beside
-   2 tram shows 2 in train colour, not 4.
-8. **Docs.** track-rules.md: Check column of R92 and R16 gets the new test names; R87's Check if `t6447_...` is renamed.
+7. **app/src/map/trackHover.ts `countIcon`**: the bundle sum counts only pieces of the hovered piece's family (page `kind`:
+   0-1 rail, 2-3 tram, 4 busway), so 2 train beside 2 tram shows 2 in train colour, not 4.
+8. **wasm/stroke.rs `bundle_end_beside`, `piece_beside`**: read only bundle pieces of the same family as their own piece. Both
+   mean "the other pair of a two-pair quad" (T-423, T-3949): `bundle_end_beside` makes the 4 tool lay two pairs and carry the
+   other end on (route.rs `route_op_as` `quad`, `carry`) and stops `carry_on` fanning (draw.rs); `piece_beside` via
+   `pair_beside` makes `double_run` refuse `Alongside` (crossings.rs), and `station_beside` and `station_picture` show
+   the pair beside (stations.rs, platpic.rs). Without this, the 4 tool at a train double's end beside a bundled tram double
+   would lay train track on from the tram end, and a train double couldn't take an express pair beside a tram line. `level_set`
+   (platpic.rs) keeps reading `across` unfiltered: level stations of both kinds are one picture.
+9. **Docs.** track-rules.md: Check column of R92 and R16 gets the new test names; R87's Check if `t6447_...` is renamed.
    track-and-service.md "Across pieces" ("of the same kind" -> "rail or tram, busways aside"; the click window keeps the clicked
    kind) and "Routes beside track" (any kind, any count shares the bundle). DECISIONS.md Stations: one entry (mixed bundles,
    her 12-14 and 12-17). Changelog below.
@@ -75,7 +87,9 @@ lanes_around     wasm/across.rs:122 lanes_at  wasm/stations.rs:1204 beside_level
                  :336 :382 :430 (demand tests)  wasm/wedge.rs:472 570 687 832 (skip pieces already side by side)  net/spread/upgrade.rs:88 legacy_cluster_around_spans
 lanes_at         wasm/across.rs:291 resolve_edge_pick, the only caller (owner of the click)
 same_bundle      net/corridor.rs:354 lane_gap_max  net/spread.rs:1218 spread_group
-across (bundle)  wasm/stroke.rs:433 bundle_end_beside  :456 piece_beside  wasm/platpic.rs:355 level_set
+across (bundle)  wasm/stroke.rs:433 bundle_end_beside  :456 piece_beside  wasm/platpic.rs:355 level_set (owner: store.rs `across`)
+bundle_end_beside  wasm/route.rs:1159 :1170 :1172 (quad, carry)  wasm/draw.rs:941 carry_on
+piece_beside     wasm/stations.rs:1122 pair_beside -> crossings.rs:565 double_run, stations.rs:527 station_beside, platpic.rs:109 station_picture
 besideAt         app/src/map/trackSnap.ts:537 besideFor -> tools.ts:543, trackDraw.ts:52 :111 (owner: besideAt)
 tracksAt         app/src/map/trackPick.ts:92 pickAt  app/src/map/trackHover.ts:270 countIcon
 pairedIn         app/src/game/blueprintPick.ts:442  app/src/ui/inspector/TrackInspector.tsx:33 (unchanged: a pick across a mixed bundle is held as more tracks, fewer greyed, as for two train pairs)
@@ -88,7 +102,9 @@ Fixtures: `station_join_tests.rs` `route(a, tracks, y)` and `side(...)`; `spread
 - **Tram beside train:** the same with a 40 m stop level with a 200 m station: one station; the tram node is `tram_stop`, the train one isn't; a train line and a tram line each run and stop there. A train platform and a tram platform facing each other share one strip.
 - **The click stays in its kind:** Side, 2 tracks, pointer on the train track next to the tram: both platforms on train track; the ghost's rows say the same (R36).
 - **Parting tracks:** 40 m and 200 m level, tracks parting 60 m out: no track in the stored spread twice; again with 60 m and 200 m on rail (fails on master).
+- **Short piece beside a long one:** a 40 m tram stop on a 100 m piece between junctions beside a 200 m train station: no track in two groups.
 - **3 tracks drawn beside a double:** one bundle id.
+- **The other kind is no quad twin:** train double drawn beside a tram double, loose ends level: the 4 tool from the train end lays one 4-track piece (no second pair from the tram end), and Express pair on the train double is not refused `Alongside`.
 - **Busway beside a station:** an island is still refused `NoRoomToSpread`.
 - **Expected to change** (her 12-14 yes covers the new result): `t5088_spread_refused_against_unjoined_or_other_family_neighbour` part 2 and `t6447_a_spread_never_runs_into_wide_spaced_track` use tram as "a neighbour that can't move". Each uses a busway there (kind 4) and gains a tram case asserting the tram is now pushed. The 12-14 plan's `t5089`/`t5127` cases are gone from master.
 - **Stop rule:** any other failing test: stop and report it.
@@ -115,6 +131,7 @@ Changelog (track): "Track of any count drawn beside track joins its bundle".
 
 ## Risks
 - **Spreads in places that never had them.** A train station edited beside existing tram track now moves that track; street tram curves tightly, so some former refusals become short S-curves. The NYC and boblovespi figure diff at landing shows any line that moved.
+- The symmetric `whole` test (change 1) is read by every caller. A station's own platform always lies inside its corridor (R42), so same-length cases shouldn't move; a test that does fail on it falls under the stop rule.
 - A joined station can't take Add passing tracks (passing.rs `passing_allowed` refuses stations of several stop nodes): true for two train lines now, after this also for a tram stop joined to a train station.
 
 ## Overlap and order
@@ -124,20 +141,21 @@ Only the rules page is shared with T-6497, T-6609 and T-6334 (Check columns only
 - the family comparison in `lanes_around_in`; the family test in `besideAt` (`tramOf`, `fam`); the duplicate group loop in `station_track_shift`; the `tracks > 2` condition in `route_op_plain` (narrowed to `two_pair_quads`).
 
 ## Production files
-Plus wasm/spread_tests.rs, wasm/station_join_tests.rs, wasm/beside_tests.rs.
+Plus wasm/spread_tests.rs, wasm/station_join_tests.rs, wasm/beside_tests.rs, wasm/bundle_tests.rs (the quad twin test).
 ```
 trainworld/sim/src/track/net/spread.rs#lanes_around_in#for_each_group#expand_cluster
 trainworld/sim/src/track/net/spread/lanes.rs#station_track_shift
 trainworld/sim/src/track/wasm/across.rs#lanes_at
 trainworld/sim/src/track/wasm/route.rs#route_op_plain
 trainworld/sim/src/track/wasm/layout.rs#layout_of
+trainworld/sim/src/track/wasm/stroke.rs#bundle_end_beside#piece_beside
 trainworld/app/src/map/trackSnap.ts#besideAt
 trainworld/app/src/map/trackHover.ts#countIcon
 trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/DECISIONS.md, trainworld/changelog/next.json
 ```
 
 ## Estimate
-About 85 minutes, Gemini Neon (the app part is two small deletions and one filter): code 25 (about 60 lines), tests 40, gates and
+About 90 minutes, Gemini Neon (the app part is two small deletions and one filter): code 30 (about 70 lines), tests 40, gates and
 game run 20. From similar landed track features: T-6661 55 min (+66/-24), T-6727 59 min (+82/-53), T-6729 93 min (+140/-63), launch to landing.
 
 VERDICT: simplest
