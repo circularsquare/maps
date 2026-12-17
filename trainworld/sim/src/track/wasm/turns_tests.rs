@@ -671,3 +671,116 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
     assert!(b.w.net.line_xo_drops(l).contains(&spot), "drop spot recorded (R63)");
     assert_eq!(leg_counts(&b), before, "both legs rejoin to their pre-draw piece counts");
 }
+
+#[test]
+fn t6889_turnback_laid_across_split_singles() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::{station, wrong_way};
+    use crate::track::wasm::test_util::ends;
+
+    let leg_counts = |a: &TrackApi| -> [usize; 2] {
+        let mut counts = [0usize; 2];
+        for e in singles(a) {
+            let (mx, my) = super::super::test_util::mid_of(a, e);
+            if !(200.0..1200.0).contains(&mx) {
+                continue;
+            }
+            counts[usize::from(my > 0.0)] += 1;
+        }
+        counts
+    };
+
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    for (x, y) in [(40.0, 200.0), (1200.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
+    scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+    let (w, es) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let before_counts = leg_counts(&a);
+    let leg_way_of = |a: &TrackApi, e: u32| -> (bool, u8) {
+        (super::super::test_util::mid_of(a, e).1 > 0.0, a.w.net.edge_way(e))
+    };
+    let before_ways: Vec<(bool, u8)> = singles(&a).into_iter().map(|e| leg_way_of(&a, e)).collect();
+
+    a.set_auto_crossovers(true);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+
+    let net = &a.w.net;
+    let between: Vec<u32> = singles(&a)
+        .into_iter()
+        .filter(|&e| {
+            let (na, nb) = (net.edge_a[e as usize], net.edge_b[e as usize]);
+            let (ya, yb) = (net.node_y[na as usize], net.node_y[nb as usize]);
+            ya * yb < 0.0
+        })
+        .collect();
+    assert_eq!(between.len(), 1, "exactly one new single between the two legs: {between:?}");
+    let xo = between[0];
+    assert!(net.stub_crossover(xo, 0), "stub_crossover is true");
+    assert!(!net.is_crossover_single(xo), "is_crossover_single is false");
+    assert!(net.edge_recs[xo as usize].is_crossover(), "carries crossover mark");
+    assert!(a.is_auto_turnback(xo), "registered as automatic turnback");
+    assert_eq!(a.line_plan_info(l)[1], 1.0, "Construct counts only the auto crossovers");
+
+    let back = net.back_path(l).unwrap();
+    let path: Vec<_> = net.line_path(l).iter().chain(&back).copied().collect();
+    assert!(path.iter().any(|&p| path_edge(p) == xo), "line path crosses the new single");
+    assert!(path.iter().any(|&p| net.line_slots(path_edge(p), false).len() == 1 && wrong_way(net, p)), "wrong-way leg on a single");
+    for e in singles(&a) {
+        if e == xo || net.is_crossover_single(e) {
+            continue;
+        }
+        let (upper, way) = leg_way_of(&a, e);
+        assert!(before_ways.contains(&(upper, way)), "leg piece {e} kept its way (R31): ({upper}, {way}) not in {before_ways:?}");
+    }
+
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(xo), "removing the line removes the crossover");
+    assert_eq!(leg_counts(&a), before_counts, "each leg is back to its piece count");
+}
+
+#[test]
+fn t6889_offer_accepted_across_split_singles() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::station;
+    use crate::track::wasm::test_util::ends;
+
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
+    for (x, y) in [(40.0, 200.0), (1200.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
+    scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+    let (w, es) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_ne!(a.toggle_stop(l, es), 0, "offer pending with auto crossovers off");
+    let info = a.crossover_offer_info();
+    assert_eq!(info.len(), 3, "pending crossover offer: {info:?}");
+    assert!(info[1] >= 1.0, "offer has crossovers: {info:?}");
+    assert_eq!(a.accept_crossover_offer(), 0, "accepting offer past split succeeds: {}", a.issues());
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+    let net = &a.w.net;
+    let between: Vec<u32> = singles(&a)
+        .into_iter()
+        .filter(|&e| {
+            let (na, nb) = (net.edge_a[e as usize], net.edge_b[e as usize]);
+            net.node_y[na as usize] * net.node_y[nb as usize] < 0.0
+        })
+        .collect();
+    assert_eq!(between.len(), 1, "accepted offer laid one crossover between the singles: {between:?}");
+    let back = net.back_path(l).unwrap();
+    assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == between[0]));
+}

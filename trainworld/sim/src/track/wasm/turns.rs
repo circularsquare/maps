@@ -416,7 +416,9 @@ impl TrackApi {
         // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
         let Some(spot) = walks.iter().find_map(|&walk| {
             [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, turn, agg, walk))
-        }) else { return false };
+        }) else {
+            return !facing && turn.is_none() && !need.is_terminal && self.lay_past_split(need.station, e, s, fwd, slots, built, out);
+        };
         if spot.parallel_host {
             return self.lay_alongside(spot.edge, spot.slots, facing != spot.toward_hi, built, spot.aggressive, out);
         }
@@ -425,6 +427,17 @@ impl TrackApi {
         let [lo, hi] = spot.span;
         let clicks = if facing == spot.toward_hi { [lo, hi] } else { [hi, lo] };
         let Ok(plan) = self.plan_crossover_ex(spot.edge, clicks, spot.slots, 3, xo_built, spot.aggressive) else { return false };
+        self.lay_plan(plan, keys, true, out)
+    }
+
+    fn lay_past_split(&mut self, station: u32, e: u32, s: f64, fwd: bool, slots: [usize; 2], built: bool, out: &mut Laid) -> bool {
+        let Some(spot) = [false, true].into_iter().find_map(|agg| self.spot_past_split(station, e, s, fwd, slots, agg)) else {
+            return false;
+        };
+        let net = &self.w.net;
+        let keys = [net.edge_recs[spot.a.0 as usize].recs()[0].key, net.edge_recs[spot.b.0 as usize].recs()[0].key];
+        let xo_built = built && net.edge_built[spot.a.0 as usize] && net.edge_built[spot.b.0 as usize];
+        let Ok(plan) = self.plan_crossover_across(spot.a, spot.b, 3, xo_built) else { return false };
         self.lay_plan(plan, keys, true, out)
     }
 

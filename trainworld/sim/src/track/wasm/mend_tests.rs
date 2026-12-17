@@ -56,6 +56,68 @@ fn t6822_her_friesenstrasse_turns_at_her_crossover() {
 }
 
 #[test]
+#[ignore = "Berlin day 48 save in artifacts/trainworld/scratch/t6822/fetched"]
+fn t6889_her_friesenstrasse_gets_an_auto_crossover() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::wrong_way;
+    use super::test_util::scenes::{piece_near, station_named};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    let path = std::env::var("T6822_SAVE")
+        .or_else(|_| std::env::var("T6179_SAVE"))
+        .unwrap_or_else(|_| format!("{root}/artifacts/trainworld/scratch/t6822/fetched/trainsworld-berlin-day-48.save"));
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("no save at {path}"));
+    let mut a = TrackApi::new(13.4, 52.52, true);
+    a.set_load_level(level);
+    assert!(a.load(&raw));
+    let west = station_named(&a, "Friesenstraße");
+    let east = station_named(&a, "Golßener Straße");
+    let pieces = [290, 294, 289, 292, 295];
+    let edges = pieces.map(|e| {
+        let (x, y) = super::test_util::mid_of(&a, e);
+        piece_near(&a, x, y)
+    });
+    assert_eq!(edges, pieces);
+    let stored = edges.map(|e| a.edge_oneway(e));
+    let dirs = [1, 2, 2, 2, 2];
+    let (set, ways): (Vec<_>, Vec<_>) = edges.into_iter().zip(dirs).zip(stored)
+        .filter_map(|(pair, way)| (!matches!(way, 1 | 2)).then_some(pair)).unzip();
+    if !set.is_empty() {
+        assert_eq!(a.set_edges_oneway(&set, &ways), 0, "{}", a.issues());
+    }
+    assert_eq!(edges.map(|e| a.edge_way(e)), dirs);
+    assert_eq!(a.delete_edge(293), 0, "delete her crossover 293: {}", a.issues());
+    let before_singles: std::collections::HashSet<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+        .collect();
+    let leg_ways_before: std::collections::HashMap<u32, u8> = before_singles
+        .iter()
+        .map(|&e| (e, a.edge_way(e)))
+        .collect();
+    a.set_auto_crossovers(true);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!a.line_broken(l));
+    assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let back = net.back_path(l).unwrap();
+    let path: Vec<_> = net.line_path(l).iter().chain(&back).copied().collect();
+    let new_xo: Vec<u32> = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !before_singles.contains(&e) && net.stub_crossover(e, 0) && !net.is_crossover_single(e))
+        .collect();
+    assert_eq!(new_xo.len(), 1, "one new auto crossover joins her two legs: {new_xo:?}");
+    let xo = new_xo[0];
+    assert!(path.iter().any(|&p| path_edge(p) == xo), "line runs over the new crossover");
+    assert!(path.iter().any(|&p| net.line_slots(path_edge(p), false).len() == 1 && wrong_way(net, p)), "wrong-way leg on a single");
+    for (&e, &w) in &leg_ways_before {
+        if net.edge_ok(e) {
+            assert_eq!(a.edge_way(e), w, "leg {e} kept its way");
+        }
+    }
+}
+
+#[test]
 #[ignore]
 fn t6299_old_save_end_without_room_runs() {
     let path = std::env::var("T6179_SAVE").expect("pass the Korea day-1737 save with --save");
