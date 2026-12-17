@@ -68,6 +68,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 12-17: always have work planned ahead. Today the cores sat idle while the Philippines plan was written. handoff.py status and the hourly watchdog say nothing when the queue holds no ready job and no checked country plan waits behind the running one.
   - Goal: The world orchestrator is told, without looking, when the next country has no checked plan.
   - Other: docs/orchestrator-world.md Plan ahead
+- T-6841 [P2] {L:world-tooling} twtrips country totals on hover, Airports tab map fix (taking, 2026-12-17, agent t6841)
+  - Context: Her 12-17: hovering a selected country shows its total today, after and real trips from it to anywhere and to it from anywhere. Also the Airports tab leaves the Before and after map above it. Page: tools/gtmdview (twtrips). About 30 min.
+  - Goal: She reads a country's whole trips abroad at a glance, and each twtrips tab shows only its own map.
+  - Other: notes/T-6730.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.

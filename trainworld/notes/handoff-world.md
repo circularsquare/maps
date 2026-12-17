@@ -17,11 +17,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (three 12-17 sections): level 2.7x OK; trips/day beside the factor in Country view; one visitors rule for Hakone and
    Hurghada (domestic/abroad share per place, visitors at hotels); Africa floor in the fit, lifting open-on-paper
    borders; closed borders median x 0.01; hand guesses for important missing pairs (Egypt-Libya, Iran-Afghanistan);
-   Dubrovnik via a general rule (an airport's own zone always takes a share). Still unanswered: visitors signal
-   (OSM recommended). Show her Serbia/Poland's targets before the pass. Next: brief the build (Opus); it touches sim/
-   and app/, so trainworld orchestrator lands it. Ack filed.
-3. **Explorer (twdemand):** T-6803 and T-6810 landed (stubs, colours). T-6812 briefed, not launched
-   (scratch/orchestrator/brief-t6812.md). twtrips fixes for one small builder: the Airports tab leaves the Before and after map above it; her 12-17 "when hovering over a country that is selected i'd like to see what the overall today/after/real figures are for like total trips from this country to anywhere, and total trips to this country from anywhere".
+   Dubrovnik via a general rule (an airport's own zone always takes a share). Visitors signal: OSM hotel and guest-house
+   counts (her 12-17). Running 11:59: Opus planner helper t6730p (board helper) rewrites the plan with all her
+   answers, sizes/splits it by landing, writes Serbia/Poland targets for her into notes/T-6730.md. Then: Neon plan
+   check, show her Serbia/Poland, file the split, build; sim/ and app/ landings are the trainworld orchestrator's. Ack filed.
+3. **Explorer and twtrips:** T-6812 (twdemand stubs, place colours) Astra t6812 started 11:58. T-6841 (twtrips
+   country totals on hover, Airports tab map fix) Astra t6841 started 11:59. Land both, check on 8800.
    Then T-6813 (status warning), T-6741 stage 3 (dials).
 4. **Done 12-17:** China (T-6709), Korea (T-6793), the Philippines (T-6809, T-6056), T-6802 (freeze refresh step),
    T-6716 (check 1,630 pairs 1.000). Thinking stage, start nothing: T-6818 (far trips from flights), T-6778 (purposes).
