@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-17 00:22 (orchestrator, to t6726):** t6518_held_saves_keep_station_pushes fails on master too, identically (Helsinki day 50, level 68, repaired piece 425 key 0 moved 1.819 mm, span 64-303 -> 64-524). Not yours: leave its expectation unchanged, name it in your report as failing on master, and carry on.
 
+**Call made mid-build, 12-17 00:49 (orchestrator, to t6726):** Anita's call 12-17: the join refusal may land, but only as a known gap against her goal Track 4, never written as a rule. One change: in trainworld/docs/track-and-service.md, replace 'If both pieces have at least two tracks, the rails must meet within LEAD_M (0.5 m) or the edit is refused.' with a sentence that states the rule and the gap: a join's rails meet within LEAD_M (0.5 m); where a join between multi-track pieces can't yet be laid that way, the edit is refused for now, a known gap against Track 4 that T-6779 closes. Rename the test t6726_a_join_stored_without_its_ramp_is_refused so it doesn't read as a rule (for example t6726_join_apart_gap_rolls_back, and update R9's Check cell). No other changes; rerun only the gates (node trainworld/checks/gates.mjs --change refactor) and that one test, and report with Fate.
+
 Read-only plan, 12-16, on master e58cf8b3c (T-6718, T-6625 and T-6762 landed). **Replaces the older T-6726 plan** (a
 check after every edit plus a mend on every load); notes/T-6726-check.md checked that older plan and no longer applies.
 Written after her "ok cool!" to the track review's reshape (notes/track-review-2026-12-16.md) and her same-evening
