@@ -1,5 +1,7 @@
 # T-6762 plan: lengthening onto track drawn off the curve refuses nothing with room, and lays no ramp under the platform
 
+**Call made mid-build, 12-16 21:00 (orchestrator, to t6762):** Neon review: FIX 1, 2, 3 (trainworld/notes/T-6762-review.md); no PLAN CHANGE findings. Check each finding against the code, fix the real ones, then run your remaining planned tests and the full Rust suite (agent_cargo.py test --full). On a failing test, fix your own code and carry on; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule. Report with Fate: done, naming what you did for each finding.
+
 Read-only plan, 12-16, on master 2bc2059d7 (T-6647 landed as 21780b4c8, T-6625 as 63b2ceb0a). Revised after Neon's
 check (notes/T-6762-check.md: three gaps in item 5, goal in item 6). Paths under `trainworld/sim/src/track/` unless
 they start with `trainworld/`. Nothing here was run. **One landing, Astra, about 85 min, after T-6491 lands** (tree
