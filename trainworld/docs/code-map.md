@@ -606,8 +606,8 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `purpose_fit.py`: read-only, long trips by purpose (T-6742 stage 1): the four purposes' rule on the world field with jobs and visitors as draws, fitted to survey_targets' purpose rows with four curve shapes and two stay-home forms (notes/T-6753.md); `tests` reads the best fits on the market's places against stage 1b's tests, four purposes against three (notes/T-6754.md)
 - `country_parts.py`: each pack's zone normalisers split by world field country, the cells with no country in a bin of their own that trip_bands counts as unknown (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)
-- `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market attraction/resort/tourism tables (with `.json`/`.csv`)
-- `longtrip_fit.py`: the long-trip pull's gamma and window and the open area's border floor fitted on survey_targets' pair rows as floors (`--check` the stop rule, `--fit --out` the before/after table, `--write` the values); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)
+- `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market resort-factor and Japanese tourism tables (with `.json`/`.csv`)
+- `longtrip_fit.py`: per-country domestic levels (`[kR, kT]`), US-Japan blend and Europe fit on survey_targets (`--check` the stop rule, `--fit --levels --out` the read-only table); a scenario is master's rows times each place's normaliser ratio (`market_zones.Field.with_rule`)
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes (`freeze.py moved` compares zones with the latest publish), committing tracked game JSONs
 
 ### Real networks, calibration and adapters

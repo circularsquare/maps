@@ -69,12 +69,13 @@ pub(super) struct TripPrep {
     /// dense nc x nc country-pair border floor matrix (`pair_floor`)
     floor: Vec<f64>,
     nc: usize,
-    /// by country (ids name one country each): its residents see no pull
+    /// T-6732: each country's domestic `[kR, kT]` levels
+    dom: Vec<[f64; 2]>,
+    /// by country (ids name one country each): its residents see no resort factor
     off: Vec<bool>,
-    /// T-3240: a place's pull as a destination from its own country and from abroad, and its unfaded local pull
+    /// T-6732: a place's resort factor on far trips from its own country and from abroad
     pull_home: Vec<f64>,
     pull_abroad: Vec<f64>,
-    pull_near_home: Vec<f64>,
     inc_id: Vec<u32>,
     rels: Vec<f64>,
     ni: usize,
@@ -92,13 +93,12 @@ impl TripPrep {
                 }
             }
         }
+        let dom: Vec<[f64; 2]> = m.countries.iter().map(|c| rule.domestic_of(c)).collect();
         let home_gamma: Vec<f64> = m.countries.iter().map(|c| rule.pull_gamma_of(c, c)).collect();
-        let near_gamma: Vec<f64> = m.countries.iter().map(|c| rule.pull_near_gamma_of(c, c)).collect();
         let off: Vec<bool> = m.countries.iter().map(|c| rule.pull_off.contains(c)).collect();
         let pull_of = |q: &Place, gamma: f64| if q.px > 0. { (gamma * q.px).exp_m1() } else { 0. };
         let pull_home: Vec<f64> = m.places.iter().map(|q| if q.has { pull_of(q, home_gamma[q.country as usize]) } else { 0. }).collect();
         let pull_abroad: Vec<f64> = m.places.iter().map(|q| if q.has { pull_of(q, rule.pull_gamma_x) } else { 0. }).collect();
-        let pull_near_home: Vec<f64> = m.places.iter().map(|q| if q.has && near_gamma[q.country as usize] > 0. { pull_of(q, near_gamma[q.country as usize]) } else { 0. }).collect();
         let mut incs: Vec<f64> = m.places.iter().filter(|p| p.has).map(|p| p.inc).collect();
         incs.sort_by(f64::total_cmp);
         incs.dedup_by(|a, b| a.to_bits() == b.to_bits());
@@ -116,24 +116,25 @@ impl TripPrep {
                 }
             })
             .collect();
-        TripPrep { general, floor, nc, off, pull_home, pull_abroad, pull_near_home, inc_id, rels, ni }
+        TripPrep { general, floor, nc, dom, off, pull_home, pull_abroad, inc_id, rels, ni }
     }
-    /// `pair_trip_rule`'s factors from place i to place j: border, income ratio, pull, local pull; `tabled`: the border
+    /// `pair_trip_rule`'s factors from place i to place j: ground, far, income ratio, resort factor; `tabled`: the border
     /// factor with the market's `Borders` (as `pair_trip_rule`'s), else the rule's.
     #[inline(always)]
     fn factors(&self, m: &Market, i: usize, j: usize, tabled: bool) -> (f64, f64, f64, f64) {
         let (p, q) = (&m.places[i], &m.places[j]);
         let same = p.country == q.country;
-        let b = if same {
-            1.
+        let (bg, bt) = if same {
+            let [kr, kt] = self.dom[p.country as usize];
+            (kr, kt)
         } else {
-            self.floor[p.country as usize * self.nc + q.country as usize].max(self.general[i])
+            let b = self.floor[p.country as usize * self.nc + q.country as usize].max(self.general[i]);
+            let b = if tabled { m.borders.long_b(b, p.country, q.country) } else { b };
+            (b, b)
         };
-        let b = if tabled { m.borders.long_b(b, p.country, q.country) } else { b };
         let rel = self.rels[self.inc_id[i] as usize * self.ni + self.inc_id[j] as usize];
         let pull = if q.px > 0. && !self.off[p.country as usize] { if same { self.pull_home[j] } else { self.pull_abroad[j] } } else { 0. };
-        let pull_near = if same { self.pull_near_home[j] } else { 0. };
-        (b, rel, pull, pull_near)
+        (bg, bt, rel, pull)
     }
     /// Places i <= j (both with zones): their longer trips a day each way, as `place_eachway` gives them.
     #[inline(always)]
@@ -158,10 +159,10 @@ impl TripPrep {
             let k = (i as u32, j as u32);
             (if tabled { None } else { m.near_was.get(&k) }).or_else(|| m.near.get(&k)).copied().unwrap_or(0.)
         } else {
-            let ((bi, ri, ui, ni), (bj, rj, uj, nj)) = (self.factors(m, i, j, tabled), self.factors(m, j, i, tabled));
+            let ((bgi, bti, ri, ui), (bgj, btj, rj, uj)) = (self.factors(m, i, j, tabled), self.factors(m, j, i, tabled));
             // the curves at the pair's distance once for both directions (`directed_by`'s, to the bit)
-            let curves = (rule.ground(km), rule.tail(km), rule.pull_on(km));
-            (Market::directed_with(bi, ri, ui, ni, p.g, p.t, q.a, q.ta, curves) + Market::directed_with(bj, rj, uj, nj, q.g, q.t, p.a, p.ta, curves)) * 0.5
+            let curves = (rule.ground(km), rule.tail(km));
+            (Market::directed_with(bgi, bti, ri, ui, p.g, p.t, q.a, q.ta, curves) + Market::directed_with(bgj, btj, rj, uj, q.g, q.t, p.a, p.ta, curves)) * 0.5
         }
     }
 }

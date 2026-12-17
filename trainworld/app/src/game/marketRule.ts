@@ -52,8 +52,8 @@ export interface MarketRow {
 interface Rule {
   R: number; A: number; onset_km: [number, number]; d0_km: number; G: number; D1_km: number; eps: number; eps_t: number;
   tail_onset_km: [number, number]; border_eps: number; border: number; Rt: number; near_km: number;
-  pull_gamma?: number; pull_gamma_x?: number; pull_phase_km?: [number, number]; pull_off?: string[]; pull_country_gamma?: Record<string, number>;
-  pull_near_gamma?: Record<string, number>;
+  pull_gamma?: number; pull_gamma_x?: number; pull_off?: string[];
+  domestic?: [number, number]; domestic_by_country?: Record<string, [number, number]>;
   open_area?: string[]; open_area_border?: number; border_floors?: Record<string, number>;
 }
 const RULE = REGISTRY.market.rule as Rule;
@@ -394,7 +394,13 @@ export function travelWeight(country: string | undefined): number {
   return fareWeight(country) * incomeGroups(country, RULE.eps).reduce((s, g) => s + g.share * g.factor, 0);
 }
 
-const tailOn = (d: number) => Math.min(1, Math.max(0, (d - RULE.tail_onset_km[0]) / (RULE.tail_onset_km[1] - RULE.tail_onset_km[0])));
+const tailOn = (d: number) => {
+  const [t0, t1] = RULE.tail_onset_km;
+  if (d <= t0) return 0;
+  if (d >= t1) return 1;
+  const x = Math.log(d / t0) / Math.log(t1 / t0);
+  return x * x * (3 - 2 * x);
+};
 /** T-1603: the ground fades over the tail's onset window and is 0 from its end. */
 const ground = (d: number) => {
   const on = Math.min(1, Math.max(0, (d - RULE.onset_km[0]) / (RULE.onset_km[1] - RULE.onset_km[0])));
@@ -436,31 +442,30 @@ function border(p: MarketRow, q: MarketRow): number {
   const b = ruleBorder(p, q), x = borderX(p.country, q.country);
   return x === 1 ? b : Math.min(1, b * x);
 }
-/** T-3240: q's pull on trips from p at `d` km, plus T-3254's unfaded local pull (intercity.rs
- * `PairRule::pull`, `pull_near`, `Market::pull_w`). */
-function pullOf(p: MarketRow, q: MarketRow, d: number): number {
+const domesticOf = (c: string): [number, number] => RULE.domestic_by_country?.[c] ?? RULE.domestic ?? [1, 1];
+function pairFactors(p: MarketRow, q: MarketRow, ruleOnly = false): [number, number] {
+  if (p.country === q.country) return domesticOf(p.country);
+  const b = ruleOnly ? ruleBorder(p, q) : border(p, q);
+  return [b, b];
+}
+/** T-6732: q's resort factor on far trips from p (intercity.rs `PairRule::pull`). */
+function pullOf(p: MarketRow, q: MarketRow): number {
   const px = q.px ?? 0;
   if (!(px > 0) || RULE.pull_off?.includes(p.country)) return 1;
-  const home = p.country === q.country;
-  const g = home ? (RULE.pull_gamma ?? 0) * (RULE.pull_country_gamma?.[q.country] ?? 1) : (RULE.pull_gamma_x ?? 0);
-  const full = Math.expm1(g * px);
-  const gn = home ? (RULE.pull_near_gamma?.[q.country] ?? 0) : 0;
-  const near = gn > 0 ? Math.expm1(gn * px) : 0;
-  if (!(full > 0) && !(near > 0)) return 1;
-  const [p0, p1] = RULE.pull_phase_km ?? [50, 150];
-  return 1 + (full > 0 ? full : 0) * Math.min(1, Math.max(0, (d - p0) / (p1 - p0))) + near;
+  const g = p.country === q.country ? (RULE.pull_gamma ?? 0) : (RULE.pull_gamma_x ?? 0);
+  return g > 0 ? 1 + Math.expm1(g * px) : 1;
 }
-/** Trips a day from place p to q's attraction at `d` km (`Market::directed`), at border factor `b`. */
-function directed(p: MarketRow, q: MarketRow, d: number, b = border(p, q)): number {
+/** Trips a day from place p to q's attraction at `d` km (`Market::directed`), at ground/far factors `[bg, bt]`. */
+function directed(p: MarketRow, q: MarketRow, d: number, [bg, bt]: [number, number] = pairFactors(p, q)): number {
   const rel = income(p) > 0 ? Math.min(income(q) / income(p), 1) ** RULE.eps_t : 1;
-  const gr = p.g > 0 ? p.g * ground(d) * q.a : 0;
-  const tl = p.t > 0 ? p.t * tail(d) * q.ta * rel : 0;
-  return b * pullOf(p, q, d) * (gr + tl);
+  const gr = p.g > 0 ? bg * p.g * ground(d) * q.a : 0;
+  const tl = p.t > 0 ? bt * pullOf(p, q) * p.t * tail(d) * q.ta * rel : 0;
+  return gr + tl;
 }
 /** T-4632: what a near pair's trips from the rows (made with the rule's border factor) are multiplied by: both ways at
  * the centres, with the factor now against the rule's (`Market::near_scale`). */
 function nearScale(p: MarketRow, q: MarketRow, km: number): number {
-  const at = (d: number) => [directed(p, q, d) + directed(q, p, d), directed(p, q, d, ruleBorder(p, q)) + directed(q, p, d, ruleBorder(q, p))];
+  const at = (d: number) => [directed(p, q, d) + directed(q, p, d), directed(p, q, d, pairFactors(p, q, true)) + directed(q, p, d, pairFactors(q, p, true))];
   let [now, was] = at(km);
   // (centres nearer than the ground's onset: the curve is common to both ways, so judged where it is on)
   if (!(was > 0)) [now, was] = at(Math.max(km, RULE.onset_km[1]));
@@ -527,7 +532,7 @@ function acrossOf(r: Map<number, MarketRow>): Across {
     inc[i] = income(p);
     ie[i] = inc[i] ** RULE.eps_t;
     gen[i] = RULE.border * inc[i] ** RULE.border_eps;
-    // (`pullOf` across a border: the pull's full excess, faded in over its phase)
+    // (`pullOf` across a border: the resort factor's unfaded excess on the far part)
     const full = (p.px ?? 0) > 0 ? Math.expm1((RULE.pull_gamma_x ?? 0) * p.px!) : 0;
     pullX[i] = full > 0 ? full : 0;
   });
@@ -563,14 +568,14 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
   const cOf = Int32Array.from(all, (r) => ci.get(r.country)!), me = ci.get(a) ?? -1;
   const floorWithMe = Float64Array.from(codes, (c) => (me >= 0 && c !== a ? pairFloor(a, c) : 0));
   const rb = (i: number, other: number) => Math.max(floorWithMe[other], gen[i]);
-  const [p0, p1] = RULE.pull_phase_km ?? [50, 150], off = new Set(RULE.pull_off ?? []);
+  const off = new Set(RULE.pull_off ?? []);
   const pullOff = Uint8Array.from(all, (r) => (off.has(r.country) ? 1 : 0));
   // trips a day from row i to row j's attraction at d km with no border (`directed` at b = 1)
-  const free = (i: number, j: number, d: number, gr: number, tl: number) => {
+  const free = (i: number, j: number, gr: number, tl: number) => {
     const p = all[i], q = all[j];
-    const pull = pullOff[i] || !(pullX[j] > 0) ? 1 : 1 + pullX[j] * Math.min(1, Math.max(0, (d - p0) / (p1 - p0)));
+    const pull = pullOff[i] || !(pullX[j] > 0) ? 1 : 1 + pullX[j];
     const rel = inc[i] > 0 ? (inc[j] >= inc[i] ? 1 : ie[j] / ie[i]) : 1;
-    return pull * ((p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? p.t * tl * q.ta * rel : 0));
+    return (p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? pull * p.t * tl * q.ta * rel : 0);
   };
   const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0, named: new Map<number, number>() }));
   const work = (l: (typeof lists)[number], from: number, to: number, k: number) => {
@@ -591,16 +596,16 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
       if (km < RULE.near_km) {
         const t = nearOf(i).get(all[j].place) ?? nearOf(j).get(all[i].place) ?? 0;
         if (!(t > 0)) continue;
-        let d = km, dpq = free(i, j, d, ground(d), tail(d)), dqp = free(j, i, d, ground(d), tail(d));
+        let d = km, dpq = free(i, j, ground(d), tail(d)), dqp = free(j, i, ground(d), tail(d));
         let w = rb(i, cj) * dpq + rb(j, cj) * dqp;
-        if (!(w > 0)) (d = Math.max(km, RULE.onset_km[1])), (dpq = free(i, j, d, ground(d), tail(d))), (dqp = free(j, i, d, ground(d), tail(d))), (w = rb(i, cj) * dpq + rb(j, cj) * dqp);
+        if (!(w > 0)) (d = Math.max(km, RULE.onset_km[1])), (dpq = free(i, j, ground(d), tail(d))), (dqp = free(j, i, ground(d), tail(d))), (w = rb(i, cj) * dpq + rb(j, cj) * dqp);
         if (!(w > 0)) continue;
         fromHere[cj] += (2 * t * dpq) / w;
         toHere[j] += (2 * t * dqp) / w;
       } else {
         const gr = ground(km), tl = tail(km);
-        fromHere[cj] += free(i, j, km, gr, tl);
-        toHere[j] += free(j, i, km, gr, tl);
+        fromHere[cj] += free(i, j, gr, tl);
+        toHere[j] += free(j, i, gr, tl);
       }
     }
     for (let c = 0; c < codes.length; c++) if (fromHere[c] > 0) lists[c].b.push(rb(i, c)), lists[c].free.push(fromHere[c]);

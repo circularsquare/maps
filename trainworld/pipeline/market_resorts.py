@@ -1,4 +1,4 @@
-"""T-3240 / T-3247: beach and resort towns for the long-trip pull, pipeline/market_resorts.json.
+"""T-3240 / T-3247 / T-6732: beach and resort towns for the far-trip resort factor, pipeline/market_resorts.json.
 
     python pipeline/market_resorts.py
 

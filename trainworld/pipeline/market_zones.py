@@ -121,12 +121,30 @@ def site_tourism(cid, lon, lat, jobs):
     return out
 
 
+def handover(d, rule):
+    """T-6732: the far part's share at distance `d` km: smoothstep 3x^2 - 2x^3 in log distance over `tail_onset_km`."""
+    t0, t1 = rule["tail_onset_km"]
+    x = np.clip(np.log(np.maximum(d, t0) / t0) / math.log(t1 / t0), 0.0, 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def domestic_rule(rule):
+    """Flatten longhaul.json's `domestic` map into registry rule keys `domestic` and `domestic_by_country`."""
+    dom = rule.get("domestic")
+    if not isinstance(dom, dict):
+        return {}
+    by = {c: list(dom["open_area"]) for c in rule.get("open_area", [])} if "open_area" in dom else {}
+    for k, v in dom.items():
+        if k not in ("default", "open_area"):
+            by[k] = list(v)
+    return {"domestic": list(dom["default"]), "domestic_by_country": by}
+
+
 def pull_rule():
-    """The pull's constants as the registry's `market.rule` carries them (intercity.rs `Rule`); none while off."""
+    """The resort factor's constants as the registry's `market.rule` carries them (intercity.rs `Rule`); none while off."""
     if not PULL.get("on"):
         return {}
-    return {"pull_gamma": PULL["gamma"], "pull_gamma_x": PULL["gamma_x"], "pull_phase_km": PULL["phase_km"],
-            "pull_off": PULL["off"], "pull_country_gamma": PULL["country_gamma"], "pull_near_gamma": PULL.get("near_gamma", {})}
+    return {"pull_gamma": PULL["gamma"], "pull_gamma_x": PULL["gamma_x"], "pull_off": PULL["off"]}
 SITE_M, ZONE_M = 600, 6000
 # T-378: a zone's airports are OurAirports' large and medium ones with scheduled service within
 # AIR_RADIUS_KM of its centre carrying AIR_MIN_PAX passengers a year (the biggest AIR_MAX); a route
@@ -262,21 +280,16 @@ class Field:
         return f
 
     def _set_rule(self):
-        """The parts of the weights the border floors and the pull set."""
-        wf, r5, rule, pull = self.wf, self.wf.r5, self.rule, self.pull
+        """The parts of the weights the border floors and the resort factor set."""
+        wf, rule, pull = self.wf, self.rule, self.pull
         self.floor = borders.long_floor_matrix(rule, [c["iso2"] for c in wf.countries])
-        # T-3240: the pull's part of each cell's two weights, at full strength (attraction x (pull - 1)), for a
-        # trip within its country (its country's gamma) and one across a border
+        # T-6732: the resort factor's part of each cell's far weight (attraction x (exp(gamma * ex) - 1)),
+        # for a trip within its country and one across a border
         ex, up = self.ex, self.up
         iso = np.array([c["iso2"] for c in wf.countries])
-        g_home = np.array([pull["gamma"] * pull["country_gamma"].get(c, 1.0) for c in iso])[r5.country]
         self.off = np.array([c in pull["off"] for c in iso])
-        a5, tb5 = self.a[0], self.tb[0]
-        self.pa = [up(a5 * np.expm1(g_home * ex)), up(a5 * np.expm1(pull["gamma_x"] * ex))]
-        self.ptb = [up(tb5 * np.expm1(g_home * ex)), up(tb5 * np.expm1(pull["gamma_x"] * ex))]
-        # T-3254: the unfaded local pull, for trips within a `near_gamma` country (intercity.rs `pull_near`)
-        g_near = np.array([pull.get("near_gamma", {}).get(c, 0.0) for c in iso])[r5.country]
-        self.pn = [up(a5 * np.expm1(g_near * ex)), up(tb5 * np.expm1(g_near * ex))]
+        tb5 = self.tb[0]
+        self.ptb = [up(tb5 * np.expm1(pull["gamma"] * ex)), up(tb5 * np.expm1(pull["gamma_x"] * ex))]
 
     def normalisers(self, lon, lat, country, inc_o, by_country=False):
         """A place's ground and tail normalisers over the field: the sums the two kinds of
@@ -300,16 +313,12 @@ class Field:
         general = rule["border"] * inc_o ** rule["border_eps"]
         b = np.where(c == country, 1.0, np.maximum(self.floor[country, c], general))
         if not self.off[country]:
-            # T-3240: the destinations' pull, faded in over its window (intercity.rs `Rule::pull_on`)
-            p0, p1 = self.pull["phase_km"]
-            ph = np.clip((d - p0) / (p1 - p0), 0, 1)
+            # T-6732: the destinations' resort factor on the far part, unfaded
             home = c == country
-            a = a + ph * np.where(home, cat(self.pa[0]), cat(self.pa[1])) + np.where(home, cat(self.pn[0]), 0.0)
-            tb = tb + ph * np.where(home, cat(self.ptb[0]), cat(self.ptb[1])) + np.where(home, cat(self.pn[1]), 0.0)
+            tb = tb + np.where(home, cat(self.ptb[0]), cat(self.ptb[1]))
         on0, on1 = rule["onset_km"]
         on = np.clip((d - on0) / (on1 - on0), 0, 1)
-        t0, t1 = rule["tail_onset_km"]
-        ont = np.clip((d - t0) / (t1 - t0), 0, 1)
+        ont = handover(d, rule)
         g_terms = b * a * on * np.maximum(d, rule["d0_km"]) ** -rule["A"]
         t_terms = b * tb * np.minimum(inc / inc_o, 1) ** rule["eps_t"] * ont * np.maximum(d, rule["D1_km"]) ** -rule["G"]
         ng, nt = float(g_terms.sum()), float(t_terms.sum())
@@ -607,19 +616,23 @@ def build(cid, reg, F, air):
     place, country, cinfo, road, inc, frame = zc.place, zc.country, zc.cinfo, zc.road, zc.inc, zc.frame
     sites, parks, site_parts, head, keys, zi, to_ll = zc.sites, zc.parks, zc.site_parts, zc.head, zc.keys, zc.zi, zc.to_ll
     ng, nt = np.zeros(len(keys)), np.zeros(len(keys))
+    dg, dt = np.zeros(len(keys)), np.zeros(len(keys))
     for z in range(len(keys)):
-        ng[z], nt[z] = F.normalisers(zc.zlon[z], zc.zlat[z], country, inc)
+        ng[z], nt[z], gp, tp = F.normalisers(zc.zlon[z], zc.zlat[z], country, inc, by_country=True)
+        dg[z] = float(gp[country] / ng[z]) if ng[z] > 0 else 0.0
+        dt[z] = float(tp[country] / nt[z]) if nt[z] > 0 else 0.0
     s = np.array(sites, np.float64)
     slon, slat = to_ll(s[:, 0], s[:, 1])
     cell = F.cell_pop(slon, slat)
     out = {"format": 3, "zone": cid, "place": place, "frame": frame, "zone_m": ZONE_M,
            "country": cinfo["iso2"], "inc": round(inc, 6), "road": road,
            "zones": [list(k) for k in keys], "zone_ng": [float(f"{v:.7g}") for v in ng], "zone_nt": [float(f"{v:.7g}") for v in nt],
+           "zone_dg": [float(f"{v:.7g}") for v in dg], "zone_dt": [float(f"{v:.7g}") for v in dt],
            "sites": [r + [int(z)] for r, z in zip(sites, zi)], "site_park": parks,
            "cell_pop": [round(float(v)) for v in cell],
            "px": PULL["places"].get(cid, [0.0])[0],
            "sources": ["the zone pack's cells (600 m squares)", "the world field (T-375: Kontur 2023, Natural Earth, World Bank GDP per head)",
-                       "pipeline/longhaul.json (T-376)", "pipeline/market_pull.json (T-3240)"]}
+                       "pipeline/longhaul.json (T-376, T-6732)", "pipeline/market_pull.json (T-6732)"]}
     tw = zone_tourism(cid, slon, slat, s[:, 3], zi, len(keys))
     if tw:
         out.update(tw)
@@ -774,7 +787,8 @@ def assign_places(reg):
         if "place" not in c:
             places.append({"name": c["name"], "regionName": c["name"] + " region"})
             c["place"] = len(places) - 1
-    reg["market"]["rule"] = {k: v for k, v in RULE.items() if k not in ("task", "date", "form", "notes")}
+    reg["market"]["rule"] = {k: v for k, v in RULE.items() if k not in ("task", "date", "form", "notes", "domestic")}
+    reg["market"]["rule"].update(domestic_rule(RULE))
     reg["market"]["rule"].update(pull_rule())
     reg["market"]["rule"]["near_km"] = 250.0
     reg["market"]["rule"]["min_trips"] = 0.01

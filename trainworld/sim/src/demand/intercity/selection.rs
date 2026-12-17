@@ -1293,9 +1293,9 @@ impl IntercityApi {
                     }
                     let (q, bk) = (&m.places[j], m.pr(j, i));
                     let (g, t) = (m.rule.ground(r.km), m.rule.tail(r.km));
-                    let w = r.b * m.pull_w(r.pull, r.pull_near, r.km);
-                    let wb = bk.b * m.pull_w(bk.pull, bk.pull_near, r.km);
-                    let s = [w * g * q.a, w * t * q.ta * r.rel, wb * g * q.g, wb * t * q.t * bk.rel];
+                    let (wg, wt) = (r.bg, r.bt * (1. + r.pull));
+                    let (wbg, wbt) = (bk.bg, bk.bt * (1. + bk.pull));
+                    let s = [wg * g * q.a, wt * t * q.ta * r.rel, wbg * g * q.g, wbt * t * q.t * bk.rel];
                     for k in 0..4 {
                         o.sums[k] += s[k];
                         o.sums[4 + k] += s[k] * q.tour as f64;
@@ -1333,8 +1333,8 @@ impl IntercityApi {
             if rush {
                 for (j, r, bk) in &o.far {
                     let q = &m.places[*j];
-                    out += m.directed_by(r.b, r.rel, r.pull, r.pull_near, zz.g, zz.t, q.a, q.ta, r.km) * m.day_weight(day, 0, zz, None, *j);
-                    back += m.directed_by(bk.b, bk.rel, bk.pull, bk.pull_near, q.g, q.t, zz.a, zz.ta, r.km) * m.day_weight(day, 1, zz, None, *j);
+                    out += m.directed_by(r.bg, r.bt, r.rel, r.pull, zz.g, zz.t, q.a, q.ta, r.km) * m.day_weight(day, 0, zz, None, *j);
+                    back += m.directed_by(bk.bg, bk.bt, bk.rel, bk.pull, q.g, q.t, zz.a, zz.ta, r.km) * m.day_weight(day, 1, zz, None, *j);
                 }
             } else {
                 let s = &o.sums;

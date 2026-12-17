@@ -1291,35 +1291,34 @@ notes/T-420.md has the tables.
 
 ## Intercity
 
-- **The world market's long trips** (T-377, rule T-376, docs/regional.md 5.1). Every zone joins one
+- **The world market's long trips** (T-377, rule T-376, T-6732, docs/regional.md 5.1). Every zone joins one
   market whose normalisers run over the world field: the NHTS ground curve (0.107 departures,
-  onset 25-50 km, max(d, 25)^-2.37, fading out over 300-700 km) and a long-haul tail (0.00473, from
-  300-700 km, d^-0.70, toward dense places), both scaled by GDP per head^0.7, a poorer destination damped by its income over
-  the origin's, a border factor `max(floor, 0.26 x origin income^1.5)` where `floor` comes from
-  `pipeline/longhaul.json` (`border_floors` per country pair if set, else `open_area_border` = 0.5
-  between two countries of `open_area`: the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK;
-  T-809), and 0 across a border closed to crossings (those whose commute factor in `pipeline/borders.json`
-  is 0, including Finland-Russia; T-4634).
-  From the world rebuild after 2026-11-11 (T-3240, regional.md 5.1 "The long-trip pull"), a
-  destination's attraction is also times its pull, exp(0.6 x its Natural Earth rank above what its
-  people predict, at most 3), faded in over 300-700 km (the tail's window), 0.25 for trips from abroad,
-  China's at 0.6 of 0.6, within Poland also exp(0.2 x the same) at every distance (its big-city pairs
-  under 300 km, T-3254), none for residents of the US, Japan, the UK, Korea, Russia and Turkey: a local
-  factor (Anita, 2026-11-11), today fitted at or under published figures, the lower where sources disagree
-  (Anita, 2026-11-12: Madrid - Barcelona, Berlin - Munich, Paris - Lyon, Milan - Rome, Beijing - Shanghai
-  and the national 300 km+ rates of France, Spain, Italy, Germany; T-3254), FR24's airport pairs for the
-  border's. The refit (T-5960, its world pass pending) reads published counts as floors for long trips: gamma
-  on the all-mode fast-rail pairs the pull reaches (400 km and more today; Madrid - Valencia at 302 km is a
-  reported floor), the open area's floor as a soft minimum over its cross-border pairs
-  (regional.md 5.1). Fitted on NHTS 2017, US, UK, Japanese and Indian residents' trips abroad and flights pairs
-  (notes/T-376.md); the area's 0.5 checked on London - Paris, Paris - Brussels and Amsterdam -
-  Brussels (notes/T-809.md). Why it may not carry over: one factor for the whole area, island or
-  land pair alike, so the land pairs come out low; every other border, open or not (Mercosur, ASEAN, the US-Canada line), keeps the one
-  general rule; Japan's residents go abroad 6x too often; the ground curve comes from one dense, car-owning
-  region; attraction is people, so a giant metro takes most of a smaller neighbour's 80-300 km trips
-  (New York - Philadelphia about 2.5-6x plausible, notes/T-379.md, T-438). Check: each country's national travel survey by distance band (MiD Germany, ENTD France,
-  NTS England, Japan's Inter-Regional Travel Survey) and its cross-border counts; another open
-  area, or a factor per country pair, where they disagree (with country tailoring).
+  onset 25-50 km, max(d, 25)^-2.37, handing over smoothly via a log-distance smoothstep over 300-700 km)
+  and a long-haul tail (0.00473, rising over 300-700 km, d^-0.70, toward dense places), both scaled by
+  GDP per head^0.7, a poorer destination damped by its income over the origin's, per-country domestic
+  levels `[kR, kT]` multiplying domestic ground and far trips after the normalisers (US `[0.910, 2.001]`,
+  Japan `[0.802, 1.833]`, Europe's 32 open-area countries `[1.149, 3.899]`,
+  US-Japan blend `[0.856, 1.917]` everywhere else; `pipeline/longhaul.json`), a border factor
+  `max(floor, 0.26 x origin income^1.5)` where `floor` comes from `pipeline/longhaul.json`
+  (`border_floors` per country pair if set, else `open_area_border` = 0.5 between two countries of
+  `open_area`: the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809), and 0 across
+  a border closed to crossings (those whose commute factor in `pipeline/borders.json` is 0, including
+  Finland-Russia; T-4634).
+  The big-city scalerank pull (T-3240) and Poland's near pull (T-3254) were dropped in T-6732; the
+  beach and resort factor stays on the far part only, unfaded (`pipeline/market_pull.json`, 319 places
+  from `pipeline/market_resorts.json`, excess `1.5 x min(1, resort share / 0.1)`, `exp(0.6 x px)`
+  domestic and `exp(0.25 x px)` abroad, off for residents of US, JP, GB, KR, RU, TR). Fitted on NHTS
+  2017, NextGen, Japan's Inter-Regional Travel Survey, France's EMP, European all-mode pairs,
+  and FR24 airport pairs (notes/T-376.md, notes/T-6732-plan.md); the area's 0.5 checked on
+  London - Paris, Paris - Brussels and Amsterdam - Brussels (notes/T-809.md). Why it may not carry over:
+  one factor for the whole area, island or land pair alike, so the land pairs come out low; every other
+  border, open or not (Mercosur, ASEAN, the US-Canada line), keeps the one general rule; Japan's
+  residents go abroad 6x too often (T-6730); the ground curve comes from one dense, car-owning region;
+  attraction is people, so a giant metro takes most of a smaller neighbour's 80-300 km trips (New York -
+  Philadelphia about 2.5-6x plausible, notes/T-379.md, T-438). Check: each country's national travel
+  survey by distance band (MiD Germany, ENTD/EMP France, NTS England, Japan's Inter-Regional Travel
+  Survey) and its cross-border counts; another open area, or a factor per country pair, where they
+  disagree (with country tailoring).
 - **Trips within one zone** (T-3509, Anita 2026-11-18: "yes, all trips within should count"). The
   market's trips between two 6 km zones of one zone, its longer trips (25 km and more apart) and the
   long commutes that stay in their own zone (T-1000), count in that zone's Trips within, so in its

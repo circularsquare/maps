@@ -66,7 +66,7 @@ def check(tw, cells=False, only=None):
         if m["place"] != live[cid]["place"]:
             bad.append((cid, f"place {m['place']} in the file, {live[cid]['place']} in the registry"))
         z = len(m["zones"])
-        for k in ("zone_ng", "zone_nt", "zone_parts"):
+        for k in ("zone_ng", "zone_nt", "zone_parts", "zone_dg", "zone_dt"):
             if k in m and len(m[k]) != z:
                 bad.append((cid, f"{k} has {len(m[k])} entries for {z} zones"))
         ns = len(m["sites"])

@@ -27,6 +27,7 @@ from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
 import checkout
+from market_zones import handover
 import survey_targets as ST
 import world_field as W
 
@@ -164,7 +165,7 @@ def site_terms(F, lon, lat, country, landmass, inc_i):
     band = np.clip(np.searchsorted(BANDS, d, side="right") - 1, 0, NB - 1)
     fine = np.clip(np.searchsorted(FINE, d, side="right") - 1, 0, NF - 1)
     g = np.bincount(band * NR + reg, weights=on * np.maximum(d, D0) ** -A_GROUND * a, minlength=NB * NR).reshape(NB, NR)
-    ont = np.clip((d - TAIL_ON[0]) / (TAIL_ON[1] - TAIL_ON[0]), 0, 1)
+    ont = handover(d, {"tail_onset_km": TAIL_ON})
     h = np.stack([np.bincount(fine * NR + reg, weights=ont * x, minlength=NF * NR).reshape(NF, NR) for x in t])
     return g, h.astype(np.float32)
 
@@ -204,7 +205,7 @@ def precompute(F):
         d = 2 * W.R_KM * np.arcsin(np.clip(np.linalg.norm(r5.xyz[oi][:, None, :] - r5.xyz[m][None, :, :], axis=2) / 2, 0, 1))
         on = np.clip((d - ON0) / (ON1 - ON0), 0, 1)
         PG[:, J] = (on * np.maximum(d, D0) ** -A_GROUND * F.a[0][m][None, :]).sum(1)
-        ont = np.clip((d - TAIL_ON[0]) / (TAIL_ON[1] - TAIL_ON[0]), 0, 1)
+        ont = handover(d, {"tail_onset_km": TAIL_ON})
         rel = np.minimum(F.inc[0][m][None, :] / F.inc[0][oi][:, None], 1)
         for q, (th, et) in enumerate(COMBOS):
             PT[q, :, J] = (ont * F.tb[th][0][m][None, :] * rel ** et).sum(1)

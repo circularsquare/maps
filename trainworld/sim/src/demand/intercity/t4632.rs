@@ -97,7 +97,8 @@ fn a_pairs_trips_scale_by_its_ratios() {
     // AA-BB far (places 0 and 3 with 2), AA-CC near (0 and 3 with 1); CC-BB keeps the rule's
     let (_, mut b) = held(&w, &p, Some(r#"{"AA|BB":[2,1],"AA|CC":[0.5,3]}"#));
     let (ma, mb) = (a.m.clone(), b.m.clone());
-    assert!(near(mb.pr(0, 2).b, 2. * ma.pr(0, 2).b, 1e-15) && near(mb.pr(2, 0).b, 2. * ma.pr(2, 0).b, 1e-15));
+    assert!(near(mb.pr(0, 2).bg, 2. * ma.pr(0, 2).bg, 1e-15) && near(mb.pr(2, 0).bg, 2. * ma.pr(2, 0).bg, 1e-15));
+    assert!(near(mb.pr(0, 2).bt, 2. * ma.pr(0, 2).bt, 1e-15) && near(mb.pr(2, 0).bt, 2. * ma.pr(2, 0).bt, 1e-15));
     for (i, j, k) in [(0, 2, 2.), (2, 3, 2.), (0, 1, 0.5), (1, 3, 0.5)] {
         let (x, y) = (ma.place_eachway(i, j), mb.place_eachway(i, j));
         assert!(x > 0. && near(y, k * x, 1e-12), "{i}-{j}: {x} -> {y}");
@@ -135,7 +136,7 @@ fn a_pairs_trips_scale_by_its_ratios() {
     }
     // a huge ratio: the border factor held at 1
     let (_, h) = held(&w, &p, Some(r#"{"AA|BB":[1e6,1]}"#));
-    assert_eq!((h.m.pr(0, 2).b, h.m.pr(2, 0).b), (1., 1.));
+    assert_eq!((h.m.pr(0, 2).bg, h.m.pr(0, 2).bt, h.m.pr(2, 0).bg, h.m.pr(2, 0).bt), (1., 1., 1., 1.));
 }
 
 #[test]
@@ -177,7 +178,7 @@ fn closed_borders_carry_no_long_trips() {
     let (_, open) = held(&world(&rows, "[]"), &p, None);
     let (_, shut) = held(&world(&rows, r#"["AA|BB","AA|CC"]"#), &p, None);
     let (mo, ms) = (&open.m, &shut.m);
-    assert_eq!((ms.pr(0, 2).b, ms.pr(2, 0).b, ms.pr(1, 3).b), (0., 0., 0.));
+    assert_eq!((ms.pr(0, 2).bg, ms.pr(0, 2).bt, ms.pr(2, 0).bg, ms.pr(2, 0).bt, ms.pr(1, 3).bg, ms.pr(1, 3).bt), (0., 0., 0., 0., 0., 0.));
     for (i, j) in [(0, 2), (2, 3), (0, 1), (1, 3)] {
         assert!(mo.place_eachway(i, j) > 0. && ms.place_eachway(i, j) == 0., "{i}-{j}");
     }
@@ -191,7 +192,7 @@ fn closed_borders_carry_no_long_trips() {
     assert_eq!(bits(&mo.cw.leaving_by), bits(&ms.cw.leaving_by));
     // a sandbox's ratio on a closed pair scales the rule's factor
     let (_, again) = held(&world(&rows, r#"["AA|BB"]"#), &p, Some(r#"{"AA|BB":[2,1]}"#));
-    assert!(near(again.m.pr(0, 2).b, 2. * mo.pr(0, 2).b, 1e-15));
+    assert!(near(again.m.pr(0, 2).bg, 2. * mo.pr(0, 2).bg, 1e-15) && near(again.m.pr(0, 2).bt, 2. * mo.pr(0, 2).bt, 1e-15));
     assert!(near(again.m.place_eachway(0, 2), 2. * mo.place_eachway(0, 2), 1e-12));
 }
 

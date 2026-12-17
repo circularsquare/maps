@@ -104,7 +104,7 @@ impl MarketPacks {
         r.add("world attractions", vb(&self.world.attractions));
         let mut z = 0;
         for p in self.zones.values() {
-            z += p.zone.capacity() + p.country.capacity() + vb(&p.zones) + vb(&p.zone_ng) + vb(&p.zone_nt) + vb(&p.sites.x) + vb(&p.sites.y) + col(&p.sites.pop) + col(&p.sites.jobs) + ix(&p.sites.zone) + vb(&p.site_park) + col(&p.cell_pop) + vb(&p.zone_tw)
+            z += p.zone.capacity() + p.country.capacity() + vb(&p.zones) + vb(&p.zone_ng) + vb(&p.zone_nt) + vb(&p.zone_dg) + vb(&p.zone_dt) + vb(&p.sites.x) + vb(&p.sites.y) + col(&p.sites.pop) + col(&p.sites.jobs) + ix(&p.sites.zone) + vb(&p.site_park) + col(&p.cell_pop) + vb(&p.zone_tw)
                 + ix(&p.commute_home) + ix(&p.commute_place) + ix(&p.commute_work) + vb(&p.commute_trips) + ix(&p.everyday_home) + ix(&p.everyday_place) + ix(&p.everyday_zone) + vb(&p.everyday_kind) + vb(&p.everyday_trips) + vb(&p.everyday_walk) + vb(&p.airports) + nested(&p.air_direct);
         }
         r.add("market packs (ZoneIn)", z);

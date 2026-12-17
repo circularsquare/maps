@@ -40,13 +40,12 @@ trips abroad.
 |---|---|---|
 | US | **0.910, 2.001** | own pair: `us-nhts-100-300` 0.0321 and `us-nextgen-300-up` 0.0142 met, 1.000 each |
 | Japan | **0.802, 1.833** | own pair: `jp-ir-100-300` 0.0189 and `jp-ir-300-up` 0.0072 met, 1.000 each |
-| Every other country | **0.856, 1.917** | the US-Japan blend (mean of the two). On it the US would sit at 0.94x and 0.95x, Japan 1.07x and 1.05x |
+| Every other country (incl. Brazil) | **0.856, 1.917** | the US-Japan blend (mean of the two). On it the US would sit at 0.94x and 0.95x, Japan 1.07x and 1.05x |
 | Europe (32 countries) | **1.149, 3.899** | France's EMP domestic 300 km+ (0.0073) and Europe's three all-mode pairs met |
-| Brazil | **0.687, 1.028** | partway: sqrt(blend x its own 0.551 from its 2 pairs); unchanged, since the blend is |
 
 All four US and Japan rows are floors (`"bound": "floor"`, as every row from 100 km is); her 12:15 call keeps them
 as the target, so the 2.2 she floated is not used. **Own pairs (demand settings she approved in principle):** the US,
-Japan, Brazil, and Europe as one group, which is the rule's `open_area` list (the list longtrip_fit's Europe group
+Japan, and Europe as one group (her 12-16 ~17:45 call moved Brazil to the blend), which is the rule's `open_area` list (the list longtrip_fit's Europe group
 already reads): AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK. The
 western Balkans, Ukraine, Belarus and Moldova take the blend, as does everyone else.
 
@@ -95,7 +94,7 @@ distance, at the US's pair; arrivals = the most any of the US's top 100 receiver
   the shortest that still works (turn 0.27, blend misses -9% and +13%, Europe 1.42, 2.99).
 - **What the two multipliers cover:** the short one (kR) is every trip under 300 km, plus the ground part fading out by
   700 km; the long one (kT) is every trip past 700 km, plus the far part from 300 km (1/6 of trips at 370 km, half at
-  460, 5/6 at 570). Trips past 300 km against today: US x1.23, Japan x1.36, France x1.14, Britain x1.36, Brazil x0.70.
+  460, 5/6 at 570). Trips past 300 km against today: US x1.23, Japan x1.36, France x1.14, Britain x1.36 (Brazil now takes the blend, Anita 12-16 ~17:45).
 
 ## Km a person a day (domestic trips 25 km+, each at its centre-to-centre km; 300 km+ in brackets)
 
@@ -105,7 +104,7 @@ distance, at the US's pair; arrivals = the most any of the US's top 100 receiver
 | Japan | 7.8 (2.8) | 8.1 (4.1) | 0.0236 / 0.0053 -> 0.0189 / 0.0072 |
 | France | 8.2 (2.8) | 10.0 (3.4) | 0.0251 / 0.0064 -> 0.0305 / 0.0073 |
 | Britain | 8.1 (1.0) | 9.5 (1.4) | 0.0264 / 0.0025 -> 0.0303 / 0.0034 |
-| Brazil | 7.4 (4.8) | 5.7 (3.7) | 0.0109 / 0.0061 -> 0.0087 / 0.0043 |
+| Brazil | 7.4 (4.8) | blend (0.856, 1.917) | 0.0109 / 0.0061 -> blend (reported, not gated) |
 
 "Today" has the big-city pull on; these sums run above curve.json's (bins to 3,000 km, bin middles). Trips abroad move a
 little from the pull drop and the new far normaliser (US -2%, Japan -2%, France -6%, Brazil 0.0004 to 0.0008); T-6730.
@@ -131,7 +130,7 @@ domestic trips and invert on trips abroad): today's one `b` per pair becomes a g
 `intercity::world_rows`, so they follow. `Field.normalisers`' ground sum still leaves out the handover; the S curve
 changes only the far sum's share (`ont`), which gains the resort factor (unfaded) in place of the faded pull.
 **Stored once:** `pipeline/longhaul.json` gains `domestic` {"default": [0.856, 1.917], "US": [0.910, 2.001], "JP":
-[0.802, 1.833], "BR": [0.687, 1.028], "open_area": [1.149, 3.899]}; `market_zones.assign_places` flattens it into
+[0.802, 1.833], "open_area": [1.149, 3.899]} (Brazil takes the default blend, Anita 12-16 ~17:45); `market_zones.assign_places` flattens it into
 `registry.market.rule` as `domestic` (the default) and `domestic_by_country` (every open-area code listed), so Rust
 and TS read one pair per country with no region logic. `tail_onset_km` stays [300, 700].
 
@@ -185,5 +184,5 @@ about 2.3 h on 4 cores, a world job) -> after-check -> code and pass output land
 **After-check (the pass's output):** `longtrip_fit.py --fit --levels --out DIR` (pairs, the four rows, France's bands,
 Britain's row, the pairs, km, trips abroad); `fit_board.py measure US`, `JP`, `FR`, `GB`, `BR`; the rule-alone test;
 `market_pull.py --dry` (319 places). A row outside the done-when goes to her with the numbers; no second pass planned.
-**Changelog** (one raw item): fewer trips of 100-300 km in the US, Japan and Brazil, more in Europe; more past 300 km in
-the US, Japan and Europe, fewer in Brazil; big cities no longer draw extra long trips; beach and resort towns still do.
+**Changelog** (one raw item): fewer domestic trips of 100-300 km outside Europe and more in Europe; more past 300 km
+everywhere; big cities no longer draw extra long trips; beach and resort towns still do.

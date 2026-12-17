@@ -156,10 +156,16 @@ impl Borders {
 }
 
 impl Market {
-    /// The rule's border factor from place i to place j (`pair_trip_rule`'s before `Borders`).
-    pub(super) fn rule_b(&self, i: usize, j: usize) -> f64 {
+    /// The rule's ground and far factors from place i to place j (`pair_trip_rule`'s before `Borders`).
+    pub(super) fn rule_b(&self, i: usize, j: usize) -> (f64, f64) {
         let (p, q) = (&self.places[i], &self.places[j]);
-        border_factor(&self.rule, &self.countries[p.country as usize], p.inc, &self.countries[q.country as usize])
+        if p.country == q.country {
+            let [kr, kt] = self.rule.domestic_of(&self.countries[p.country as usize]);
+            (kr, kt)
+        } else {
+            let b = border_factor(&self.rule, &self.countries[p.country as usize], p.inc, &self.countries[q.country as usize]);
+            (b, b)
+        }
     }
     /// The rows' near totals were made with the rule's border factors: each near pair across a border `Borders` moves
     /// is multiplied by `near_scale`, the row's own kept in `near_was` for the figures that keep the rule's.
@@ -178,8 +184,8 @@ impl Market {
     fn near_scale(&self, i: usize, j: usize) -> f64 {
         let (r, back) = (self.pr(i, j), self.pr(j, i));
         let (p, q) = (&self.places[i], &self.places[j]);
-        let both = |bi: f64, bj: f64, d: f64| self.directed_by(bi, r.rel, r.pull, r.pull_near, p.g, p.t, q.a, q.ta, d) + self.directed_by(bj, back.rel, back.pull, back.pull_near, q.g, q.t, p.a, p.ta, d);
-        let at = |d: f64| (both(r.b, back.b, d), both(self.rule_b(i, j), self.rule_b(j, i), d));
+        let both = |(igi, iti): (f64, f64), (igj, itj): (f64, f64), d: f64| self.directed_by(igi, iti, r.rel, r.pull, p.g, p.t, q.a, q.ta, d) + self.directed_by(igj, itj, back.rel, back.pull, q.g, q.t, p.a, p.ta, d);
+        let at = |d: f64| (both((r.bg, r.bt), (back.bg, back.bt), d), both(self.rule_b(i, j), self.rule_b(j, i), d));
         let (mut now, mut was) = at(r.km);
         // (centres nearer than the ground's onset: the curve is common to both ways, so judged where it is on)
         if was <= 0. {
@@ -191,7 +197,8 @@ impl Market {
     fn eachway_rule(&self, a: &Zone, b: &Zone) -> f64 {
         let (r, back) = (self.pr(a.place, b.place), self.pr(b.place, a.place));
         let d = if r.near { self.zone_km(a, b) } else { r.km };
-        (self.directed_by(self.rule_b(a.place, b.place), r.rel, r.pull, r.pull_near, a.g, a.t, b.a, b.ta, d) + self.directed_by(self.rule_b(b.place, a.place), back.rel, back.pull, back.pull_near, b.g, b.t, a.a, a.ta, d)) * 0.5
+        let ((bg, bt), (bbg, bbt)) = (self.rule_b(a.place, b.place), self.rule_b(b.place, a.place));
+        (self.directed_by(bg, bt, r.rel, r.pull, a.g, a.t, b.a, b.ta, d) + self.directed_by(bbg, bbt, back.rel, back.pull, b.g, b.t, a.a, a.ta, d)) * 0.5
     }
     /// `place_eachway` with the rule's border factors (and the rows' near totals as they came).
     fn place_eachway_rule(&self, i: usize, j: usize) -> f64 {
@@ -201,7 +208,8 @@ impl Market {
             return self.near_was.get(&k).or_else(|| self.near.get(&k)).copied().unwrap_or(0.);
         }
         let (p, q, back) = (&self.places[i], &self.places[j], self.pr(j, i));
-        (self.directed_by(self.rule_b(i, j), r.rel, r.pull, r.pull_near, p.g, p.t, q.a, q.ta, r.km) + self.directed_by(self.rule_b(j, i), back.rel, back.pull, back.pull_near, q.g, q.t, p.a, p.ta, r.km)) * 0.5
+        let ((bg, bt), (bbg, bbt)) = (self.rule_b(i, j), self.rule_b(j, i));
+        (self.directed_by(bg, bt, r.rel, r.pull, p.g, p.t, q.a, q.ta, r.km) + self.directed_by(bbg, bbt, back.rel, back.pull, q.g, q.t, p.a, p.ta, r.km)) * 0.5
     }
     /// `zone_place_eachway` with the rule's border factors.
     fn zone_place_eachway_rule(&self, z: &Zone, j: usize) -> f64 {
@@ -210,7 +218,8 @@ impl Market {
             return self.place_eachway_rule(z.place, j) * self.place_share(z);
         }
         let (q, back) = (&self.places[j], self.pr(j, z.place));
-        (self.directed_by(self.rule_b(z.place, j), r.rel, r.pull, r.pull_near, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(self.rule_b(j, z.place), back.rel, back.pull, back.pull_near, q.g, q.t, z.a, z.ta, r.km)) * 0.5
+        let ((bg, bt), (bbg, bbt)) = (self.rule_b(z.place, j), self.rule_b(j, z.place));
+        (self.directed_by(bg, bt, r.rel, r.pull, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(bbg, bbt, back.rel, back.pull, q.g, q.t, z.a, z.ta, r.km)) * 0.5
     }
     /// Zone z's trips each way with every other open zone (as `zone_row` counts them, far places' lumps in) and with the places `others` (as
     /// a selection's far list has them) under the rule's border factors, less what they are: what its departures move

@@ -190,6 +190,16 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         if world && (zin.zone_ng.len() != nz || zin.zone_nt.len() != nz || zin.zone_ng.iter().chain(&zin.zone_nt).any(|v| !v.is_finite() || *v < 0.)) {
             return Err(format!("place {place}: normalisers do not match its zones"));
         }
+        let [kr, kt] = rule.domestic_of(&zin.country);
+        if world && (kr != 1. || kt != 1.) && (zin.zone_dg.is_empty() || zin.zone_dt.is_empty()) {
+            return Err(format!("place {place}: missing domestic shares (run pipeline/market_zones.py)"));
+        }
+        if world
+            && ((!zin.zone_dg.is_empty() && (zin.zone_dg.len() != nz || zin.zone_dg.iter().any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))))
+                || (!zin.zone_dt.is_empty() && (zin.zone_dt.len() != nz || zin.zone_dt.iter().any(|v| !v.is_finite() || !(0.0..=1.0).contains(v)))))
+        {
+            return Err(format!("place {place}: domestic shares do not match its zones"));
+        }
         if !zin.site_park.is_empty() && zin.site_park.len() != zin.sites.len() {
             return Err("invalid site parking".into());
         }
@@ -253,7 +263,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             site_u.push(u);
             let (sg, st) = (s_inc, s_inc * u.powf(rule.tho) / rule.u_mean_us);
             site_mult.push((sg, st));
-            zz.dep += pop * (rule.r * sg + rule.rt * st);
+            // T-6732: scale each zone's domestic share of ground and far departures by its country's levels
+            let dg = if closed { 1. } else { zin.zone_dg.get(z).copied().unwrap_or(1.) };
+            let dt = if closed { 1. } else { zin.zone_dt.get(z).copied().unwrap_or(1.) };
+            zz.dep += pop * (rule.r * sg * (1. + dg * (kr - 1.)) + rule.rt * st * (1. + dt * (kt - 1.)));
             if let Some(&p) = zin.site_park.get(si) {
                 if !p.is_finite() || p < 0. {
                     return Err("invalid site parking".into());
@@ -433,6 +446,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 pl.a += z.a;
                 pl.ta += z.ta;
                 pl.pop += z.pop;
+                pl.dep += z.dep;
             }
             for (p, pl) in places.iter_mut().enumerate() {
                 if !pl.has {
@@ -454,16 +468,6 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                     pl.x = (zs.iter().map(|z| z.x as f64 * (z.pop + z.w_attr)).sum::<f64>() / w) as f32;
                     pl.y = (zs.iter().map(|z| z.y as f64 * (z.pop + z.w_attr)).sum::<f64>() / w) as f32;
                 }
-            }
-            // departures: each site's ground and tail rate
-            for (s, &z) in cell_zone.iter().enumerate() {
-                let (sg, st) = site_mult[s];
-                let gr = &groups[match groups.binary_search_by(|g| g.lo.cmp(&s)) {
-                    Ok(i) => i,
-                    Err(i) => i - 1,
-                }];
-                let pop = gr.city.pop[s - gr.lo] as f64;
-                places[mz[z].place].dep += pop * (rule.r * sg + rule.rt * st);
             }
         }
     }

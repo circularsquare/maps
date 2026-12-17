@@ -71,24 +71,22 @@ struct Rule {
     rt: f64,
     near_km: f64,
     min_trips: f64,
-    /// T-3240 (pipeline/market_pull.json): a destination place's attraction, ground and tail alike, times
-    /// `exp(gamma x px)`, `px` its excess (its row's), faded in over `pull_phase_km`; `gamma` is
-    /// `pull_gamma` times `pull_country_gamma`'s factor for the country within it, `pull_gamma_x` across a
-    /// border; none for residents of `pull_off`. Absent: no pull.
+    /// T-6732 (pipeline/market_pull.json): a resort destination place's far-part attraction times
+    /// `exp(gamma x px)`, `px` its resort excess (its row's); `gamma` is `pull_gamma` within its
+    /// country, `pull_gamma_x` across a border; none for residents of `pull_off`. Absent: none.
     #[serde(default)]
     pull_gamma: f64,
     #[serde(default)]
     pull_gamma_x: f64,
-    #[serde(default = "default_pull_phase")]
-    pull_phase_km: [f64; 2],
     #[serde(default)]
     pull_off: Vec<String>,
+    /// T-6732: domestic long-trip levels `[kR, kT]` multiplying ground and far parts of domestic
+    /// trips only (absent: `[1, 1]`, no scaling). Flattened from `pipeline/longhaul.json` by
+    /// `market_zones.assign_places`.
+    #[serde(default = "default_domestic")]
+    domestic: [f64; 2],
     #[serde(default)]
-    pull_country_gamma: BTreeMap<String, f64>,
-    /// T-3254: a local factor: within each listed country, its places' attraction is also times
-    /// `exp(gamma x px)` at every distance (no fade), for trips under the pull's window (Poland's big-city pairs).
-    #[serde(default)]
-    pull_near_gamma: BTreeMap<String, f64>,
+    domestic_by_country: BTreeMap<String, [f64; 2]>,
     /// Countries in the open-border area (pipeline/longhaul.json); pairs of two member countries
     /// take at least `open_area_border`. Defaults from `pipeline/longhaul.json` so an older
     /// `registry.market.rule` that predates these fields keeps the 0.5 open-area floor.
@@ -121,8 +119,8 @@ fn default_open_area_border() -> f64 {
 fn default_border_floors() -> BTreeMap<String, f64> {
     longhaul_defaults().border_floors.clone()
 }
-fn default_pull_phase() -> [f64; 2] {
-    [50., 150.]
+fn default_domestic() -> [f64; 2] {
+    [1., 1.]
 }
 impl Rule {
     /// A closed world's rule (the old single pack): the ground curve at the pack's trip rate, no
@@ -149,10 +147,9 @@ impl Rule {
             min_trips: MIN_TRIPS,
             pull_gamma: 0.,
             pull_gamma_x: 0.,
-            pull_phase_km: default_pull_phase(),
             pull_off: vec![],
-            pull_country_gamma: BTreeMap::new(),
-            pull_near_gamma: BTreeMap::new(),
+            domestic: [1., 1.],
+            domestic_by_country: BTreeMap::new(),
             open_area: vec![],
             open_area_border: 0.,
             border_floors: BTreeMap::new(),
@@ -160,40 +157,46 @@ impl Rule {
     }
     fn ok(&self) -> bool {
         let v = [self.r, self.a, self.d0_km, self.eps, self.g, self.d1_km, self.th, self.eps_t, self.tho, self.border_eps, self.u_mean_us, self.u_ref_people, self.border, self.rt, self.near_km, self.min_trips, self.pull_gamma, self.pull_gamma_x, self.open_area_border];
-        v.iter().chain(&self.onset_km).chain(&self.tail_onset_km).chain(&self.pull_phase_km).chain(self.pull_country_gamma.values()).chain(self.pull_near_gamma.values()).chain(self.border_floors.values()).all(|x| x.is_finite() && *x >= 0.)
+        v.iter()
+            .chain(&self.onset_km)
+            .chain(&self.tail_onset_km)
+            .chain(&self.domestic)
+            .chain(self.domestic_by_country.values().flatten())
+            .chain(self.border_floors.values())
+            .all(|x| x.is_finite() && *x >= 0.)
             && self.onset_km[1] > self.onset_km[0]
+            && self.tail_onset_km[0] > 0.
             && self.tail_onset_km[1] > self.tail_onset_km[0]
-            && self.pull_phase_km[1] > self.pull_phase_km[0]
             && self.u_mean_us > 0.
             && self.u_ref_people > 0.
     }
-    /// T-3240: the pull's fade at `d` km: 0 under its window, 1 from its end.
+    /// T-6732: the domestic `[kR, kT]` levels for a resident of country `c`.
     #[inline(always)]
-    fn pull_on(&self, d: f64) -> f64 {
-        ((d - self.pull_phase_km[0]) / (self.pull_phase_km[1] - self.pull_phase_km[0])).clamp(0., 1.)
+    fn domestic_of(&self, c: &str) -> [f64; 2] {
+        self.domestic_by_country.get(c).copied().unwrap_or(self.domestic)
     }
-    /// T-3240: the gamma of a trip from a resident of country `a` to a place in `b`; 0: no pull.
+    /// T-6732: the resort factor's gamma for a far trip from a resident of country `a` to a place in `b`; 0: none.
     fn pull_gamma_of(&self, a: &str, b: &str) -> f64 {
         if self.pull_off.iter().any(|c| c == a) {
             0.
         } else if a == b {
-            self.pull_gamma * self.pull_country_gamma.get(b).copied().unwrap_or(1.)
+            self.pull_gamma
         } else {
             self.pull_gamma_x
         }
     }
-    /// T-3254: the unfaded local pull's gamma of a trip from a resident of `a` to a place in `b`; 0: none.
-    fn pull_near_gamma_of(&self, a: &str, b: &str) -> f64 {
-        if a != b || self.pull_off.iter().any(|c| c == a) {
-            0.
-        } else {
-            self.pull_near_gamma.get(b).copied().unwrap_or(0.)
-        }
-    }
-    /// The tail's onset at `d` km: 0 under its first bound, 1 from its second.
+    /// T-6732: the tail's share at `d` km: smoothstep `3x^2 - 2x^3` in log distance over `tail_onset_km`.
     #[inline(always)]
     fn tail_on(&self, d: f64) -> f64 {
-        ((d - self.tail_onset_km[0]) / (self.tail_onset_km[1] - self.tail_onset_km[0])).clamp(0., 1.)
+        let [t0, t1] = self.tail_onset_km;
+        if d <= t0 {
+            0.
+        } else if d >= t1 {
+            1.
+        } else {
+            let x = (d / t0).ln() / (t1 / t0).ln();
+            x * x * (3. - 2. * x)
+        }
     }
     /// The ground curve at `d` km: the onset times `max(d, d0)^-A`, 0 under the onset. T-1603: where
     /// a tail runs it takes over across its own onset window, so the ground fades over it and is 0
@@ -328,6 +331,11 @@ struct ZoneRaw {
     zone_ng: Vec<f64>,
     #[serde(default)]
     zone_nt: Vec<f64>,
+    /// T-6732: domestic share of each zone's ground and tail normalisers (absent in pre-pass packs)
+    #[serde(default)]
+    zone_dg: Vec<f64>,
+    #[serde(default)]
+    zone_dt: Vec<f64>,
     /// `[x, y, people, jobs, zone]`, x and y in `frame`
     sites: Vec<[f64; 5]>,
     #[serde(default)]
@@ -520,6 +528,8 @@ struct ZoneIn {
     zones: Vec<[i32; 2]>,
     zone_ng: Vec<f64>,
     zone_nt: Vec<f64>,
+    zone_dg: Vec<f64>,
+    zone_dt: Vec<f64>,
     sites: Sites,
     site_park: Vec<f32>,
     cell_pop: Col,
@@ -577,6 +587,8 @@ impl From<ZoneRaw> for ZoneIn {
             zones: tight(z.zones),
             zone_ng: z.zone_ng,
             zone_nt: z.zone_nt,
+            zone_dg: z.zone_dg,
+            zone_dt: z.zone_dt,
             sites,
             site_park: tight(z.site_park),
             cell_pop: Col::of(z.cell_pop),
@@ -781,12 +793,12 @@ impl Cost {
 /// the best pair of airports (`Cost::NONE` with none).
 #[derive(Clone, Copy, Default)]
 struct PairRule {
-    b: f64,
+    /// Ground and far pair factors: `[kR, kT]` within a country, the border factor `(b, b)` across one.
+    bg: f64,
+    bt: f64,
     rel: f64,
-    /// T-3240: the second place's pull on trips from the first at full strength, less 1 (0: none)
+    /// T-6732: the second place's resort factor on far trips from the first, less 1 (0: none)
     pull: f64,
-    /// T-3254: its unfaded local pull, less 1 (0: none)
-    pull_near: f64,
     near: bool,
     km: f64,
     car: bool,
@@ -914,8 +926,8 @@ impl PairRule {
         if !self.car && self.fl.is_some() { self.fl.at(w) } else { split.at(w) }
     }
 }
-/// The ordered pair (i, j)'s border factor, the tail's income factor, j's pull and unfaded local pull on
-/// i's trips (each less 1), near or not, and the distance between their centres (`pair_rule`'s first part).
+/// The ordered pair (i, j)'s ground and far factors, the tail's income factor, j's resort factor on
+/// i's far trips (less 1), near or not, and the distance between their centres (`pair_rule`'s first part).
 #[inline]
 fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> (f64, f64, f64, f64, bool, f64) {
     let (p, q) = (&places[i], &places[j]);
@@ -927,17 +939,22 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: 
         ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
     };
     let (pc, qc) = (&countries[p.country as usize], &countries[q.country as usize]);
-    let b = borders.long_b(border_factor(rule, pc, p.inc, qc), p.country, q.country);
+    let (bg, bt) = if p.country == q.country {
+        let [kr, kt] = rule.domestic_of(pc);
+        (kr, kt)
+    } else {
+        let b = borders.long_b(border_factor(rule, pc, p.inc, qc), p.country, q.country);
+        (b, b)
+    };
     let rel = if p.inc > 0. { (q.inc / p.inc).min(1.).powf(rule.eps_t) } else { 1. };
     let pull = if q.px > 0. { (rule.pull_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
-    let pull_near = if q.px > 0. { (rule.pull_near_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
-    (b, rel, pull, pull_near, km < rule.near_km, km)
+    (bg, bt, rel, pull, km < rule.near_km, km)
 }
 /// The ordered pair (i, j)'s rule (`PairRule`).
 #[allow(clippy::too_many_arguments)]
 fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, drives: &Drives, i: usize, j: usize) -> PairRule {
-    let (b, rel, pull, pull_near, near, km) = pair_trip_rule(places, countries, rule, borders, ground, i, j);
-    pair_mode_rule(places, countries, drives, i, j, near, km, PairRule { b, rel, pull, pull_near, near, km, ..PairRule::default() })
+    let (bg, bt, rel, pull, near, km) = pair_trip_rule(places, countries, rule, borders, ground, i, j);
+    pair_mode_rule(places, countries, drives, i, j, near, km, PairRule { bg, bt, rel, pull, near, km, ..PairRule::default() })
 }
 /// `pair_rule`'s modes for the ordered pair (i, j), near or not, `km` apart, into `r`: whether a car
 /// can go, the flight, the crossings, the routed drive, and the share of the trips not by rail that

@@ -29,6 +29,12 @@
  ],
  "open_area_border": 0.5,
  "border_floors": {},
+ "domestic": {
+  "default": [0.856, 1.917],
+  "US": [0.910, 2.001],
+  "JP": [0.802, 1.833],
+  "open_area": [1.149, 3.899]
+ },
  "y_us": 76931.3,
  "notes": "notes/T-376.md",
  "Rt": 0.00473

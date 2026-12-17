@@ -31,8 +31,8 @@ FIXTURE = {"day": "average", "bands": ["0-2", "2-5", "5-10", "10-20", "20-50", "
 
 class Refusals(unittest.TestCase):
     def test_scope(self):
-        with self.assertRaisesRegex(ST.Mismatch, r"scope: .*fr-emp-300-up .* is both"):
-            ST.rows("FR", "domestic", edges=GAME_EDGES)
+        with self.assertRaisesRegex(ST.Mismatch, r"scope: .*de-mid-0-2 .* is both"):
+            ST.rows("DE", "domestic", edges=GAME_EDGES)
 
     def test_modes_on_a_non_floor(self):
         with self.assertRaisesRegex(ST.Mismatch, r"modes: jp-pt-0-2"):

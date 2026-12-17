@@ -194,20 +194,23 @@ impl IntercityApi {
             return Err(format!("place {place} ({}): {} zones in its pack, {} and {} in its parts file ({remake})", pl.zone, hi - lo, parts.ng.len(), parts.nt.len()));
         }
         let nc = parts.countries.len();
+        let home = m.countries[pl.country as usize].as_str();
+        let [kr, kt] = m.rule.domestic_of(home);
         let mut dep_c = vec![0f64; nc];
         let mut zones_dep = 0.;
         for (k, zz) in m.zones[lo..hi].iter().enumerate() {
             let mut got = 0.;
-            for (list, per) in [(&parts.ng[k], zz.g), (&parts.nt[k], zz.t)] {
+            for (list, per, dk) in [(&parts.ng[k], zz.g, kr), (&parts.nt[k], zz.t, kt)] {
                 for &(c, v) in list {
                     if !(-1..nc as i32).contains(&c) || !v.is_finite() || v < 0. {
                         return Err(format!("place {place} ({}): zone {k}'s parts hold [{c}, {v}] ({remake})", pl.zone));
                     }
+                    let d = per * v * if c >= 0 && parts.countries[c as usize] == home { dk } else { 1. };
                     // -1, the field's cells with no country: in no country's residual, so in `unknown`
                     if c >= 0 {
-                        dep_c[c as usize] += per * v;
+                        dep_c[c as usize] += d;
                     }
-                    got += per * v;
+                    got += d;
                 }
             }
             // 1e-6: well over what writing `zone_ng` and the parts at 7 digits each can move it
