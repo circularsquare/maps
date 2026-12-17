@@ -24,10 +24,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    report says); L3 = T-6730 itself, the switch (sim/ and app/, trainworld orchestrator lands), after both; L4
    T-6847 explorer catchments, any slot. Serbia/Poland and "why after isn't real" told to her 12:15. Ack a-22 open.
    12:30 her third round (notes/T-6730.md): maybe additive instead of x2.74, border jumps, land borders' 0.16.
-   Design round done (notes/T-6730-level.md): rule A recommended; asks a-35 (rule A), a-36 (land pairs above
-   no-border), a-37 (world-median floor), a-38 (city-pair floors, t6845's) with her. t6845 reported Fate: left,
-   tree kept: on her pick resume it (aef9f8cfa33826704, or a fresh builder) to swap at_level and land_targets, keep
-   ground/far apart, drop floor and tie; rerun border_fit.py after L2's hotels, before the pass. Workers can't run border_fit.py / attractions_osm.py / market_visitors.py (adding them to
+   Design round done (notes/T-6730-level.md). Her 12:50 picks: rule A, land targets overnight x home ratio (GTMD
+   x 0.86 without), keep land jumps, floor goes. Fresh Opus builder on tree t6845 (run t6845-20261217-125142)
+   builds them; city-pair floors as checks only while a-38 is open. I run border_fit.py in its tree when it asks;
+   rerun it after L2's hotels, before the pass. Workers can't run border_fit.py / attractions_osm.py / market_visitors.py (adding them to
    PIPELINE_READS was refused to me): I run those myself in the tree. pyosmium in scratch/t6846/pyosmium
    (OSMIUM_PATH); Egypt test of the OSM pass running (scratchpad osm_egypt.ps1), then the 405-extract sweep (2.5 h,
    2 world cores once the US build frees them). Hotels land in the tree's data/work/osm_hotels: copy to the main
