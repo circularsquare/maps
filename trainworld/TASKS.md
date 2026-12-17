@@ -251,6 +251,20 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6880 [P2] {L:edit-speed} Box-selecting over 200 segments crashes the game
   - Context: Player report bzhc (zh) 12-15: selecting a lot of track is slow to react, and above about 200 segments the game crashes. Reach: some. Needs a diagnosis from the code first.
   - Goal: A box select of 500 segments reacts quickly and doesn't crash.
+- T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything
+  - Context: Her 12-17 playtest on 8800 with ?published=1: the frame rate is a tad slow and drops once everything is drawn; no drawing optimization has been looked at yet. First step: a read-only survey of what is drawn and updated each frame on her North America save, ranked by likely cost.
+  - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
+  - Plan: notes/T-6891-plan.md
+- T-6892 [P2] {L:edit-speed} Panning is laggy while placing a station or track
+  - Context: Her 12-17 playtest on 8800: panning while the station or track tool is armed is really laggy, more than with no tool. Likely work run on every map move in placement mode (ghost, snap or preview recomputed per frame). The T-6891 survey covers it first.
+  - Goal: Panning with the station or track tool armed feels as smooth as with no tool.
+  - Plan: notes/T-6892-plan.md
+- T-6894 [P2] {L:edit-speed} {after:T-6892} Station ghost and tag rebuilt on every map frame
+  - Context: After T-6892, the station tool's ghost box, rings and tag are still rebuilt from nothing on every map frame (toolMarks.ts placeMarks, stationGhost scanning every piece of track and every station). Survey suspect 2, notes/T-6891-survey.md. About 60-90 min, Astra.
+  - Goal: Panning with the station tool picked costs about the same per frame as with no tool, measured with fps_bench --tool station against master.
+- T-6880 [P2] {L:edit-speed} Box-selecting over 200 segments crashes the game
+  - Context: Player report bzhc (zh) 12-15: selecting a lot of track is slow to react, and above about 200 segments the game crashes. Reach: some. Needs a diagnosis from the code first.
+  - Goal: A box select of 500 segments reacts quickly and doesn't crash.
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
   - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
