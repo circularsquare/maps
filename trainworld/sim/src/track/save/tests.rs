@@ -1907,12 +1907,14 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
         ("shape > 1", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 2, 1)),
         ("shape 2^32 (0 on wasm32 as usize)", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 1 << 32, 1)),
         ("shape 2^32 + 1 (1 on wasm32 as usize)", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, (1 << 32) | 1, 1)),
-        ("257 records on a piece", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 0, 257)),
-        ("17 records on a track", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 0, 17)),
+        ("65,537 records on a piece", craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 0, 65_537)),
     ] {
         assert!(decode(&raw).is_err(), "LTE2 must reject {what}");
     }
-    assert_eq!(decode_read(&craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 1, 16)).unwrap().0.edge_recs[0].eases().len(), 16, "16 records on a track load");
+    for count in [16, 17, 257, 65_536] {
+        let bytes = craft(0, 0, [10_000, 0], [0, 0], [400_000, 0], open, 1, count);
+        assert_eq!(decode_read(&bytes).unwrap().0.edge_recs[0].eases().len(), count as usize, "{count} records on a track load");
+    }
     assert_eq!(Shape::of_code(u64::from(u32::MAX) + 1), None);
     let ok_piece = ok(0, 0);
     assert_eq!(decode_read(&ok_piece).unwrap().1, 0);

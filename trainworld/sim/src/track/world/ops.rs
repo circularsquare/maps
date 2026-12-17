@@ -288,13 +288,14 @@ impl TrackWorld {
                 covered.moves.extend(net.covered_shift_ends(m).moves);
             }
         }
-        let moved = match self.end_ops(&covered) {
-            Ok(ends) if ends.is_empty() => None,
-            Ok(ends) => match self.apply_and_derive_with(Op::Batch(ends), true, note) {
+        let ends = self.end_ops(&covered);
+        let moved = if ends.is_empty() {
+            None
+        } else {
+            match self.apply_and_derive_with(Op::Batch(ends), true, note) {
                 Ok(batch) => Some(batch),
                 Err(err) => { spread_issues.extend(err); None }
-            },
-            Err(issue) => { spread_issues.push(issue); None }
+            }
         };
         let net = &self.net;
         for sn in laid.iter().copied().chain(followed.iter().copied()).chain(surviving) {

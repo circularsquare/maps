@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::ends::LaidEnds;
+use crate::track::ends::{LaidEnds, LEAD_M, MEET_M};
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -53,7 +53,7 @@ impl TrackWorld {
         inv: &mut Op, t: &mut super::net::Touch, der: &mut super::net::Derived,
     ) -> Result<(), Vec<Issue>> {
         // The ramp targets depend on the pairs stored by the first batch.
-        let mut apply = |world: &mut Self, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
+        let mut apply = |world: &mut Self, ops: Vec<Op>, t: &mut super::net::Touch| -> Result<(), Vec<Issue>> {
             if !ops.is_empty() {
                 let (undo, touched, derived) = world.apply_and_derive_with(Op::Batch(ops), watch, note)?;
                 merge_derived(t, der, touched, derived);
@@ -62,13 +62,26 @@ impl TrackWorld {
             Ok(())
         };
         let joins = self.store_joins_ops(nodes, &laid.added);
-        apply(self, joins)?;
-        let ends = self.end_ops(laid).map_err(|i| vec![i])?;
-        apply(self, ends)?;
-        if let Some(node) = self.net.apart_join(&t.joined) {
-            return Err(vec![Issue::JoinApart { node }]);
+        apply(self, joins, t)?;
+        let mut ease = std::borrow::Cow::Borrowed(laid);
+        for (_, rails, real) in self.net.unmet_joins(&t.joined, MEET_M) {
+            // A split or a new end id touches placed track too. The producer knows which side was laid.
+            let covered = |i: usize| real[i] && (laid.ends.contains(&rails[i].0) || laid.tracks.contains(&rails[i]));
+            if covered(0) || covered(1) {
+                continue;
+            }
+            let changed = (0..2).find(|&i| real[i] && t.edges.contains(&(rails[i].0 >> 1)));
+            ease.to_mut().tracks.extend((0..2).filter(|&i| real[i] && changed.is_none_or(|j| j == i)).map(|i| rails[i]));
         }
-        Ok(())
+        let ends = self.end_ops(&ease);
+        apply(self, ends, t)?;
+        // One end cannot follow two partners a track apart.
+        let mut kept = std::collections::BTreeMap::new();
+        for ([node, a, b], _, _) in self.net.unmet_joins(&t.joined, LEAD_M) {
+            let pairs = kept.entry(node).or_insert_with(|| self.net.conns_at(node).to_vec());
+            pairs.retain(|&p| p != (a, b));
+        }
+        apply(self, kept.into_iter().map(|(node, conns)| Op::Conns { node, conns }).collect(), t)
     }
 
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
@@ -409,7 +422,7 @@ impl TrackWorld {
 impl TrackWorld {
     /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
     /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
-    pub(super) fn end_ops(&self, laid: &LaidEnds) -> Result<Vec<Op>, Issue> {
+    pub(super) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
         let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
@@ -420,10 +433,7 @@ impl TrackWorld {
             by_edge.push((e, d));
             Some(by_edge.len() - 1)
         };
-        for (e, node, recs) in net.end_eases(laid) {
-            if !crate::track::lateral::fits(&recs) {
-                return Err(Issue::JoinApart { node });
-            }
+        for (e, recs) in net.end_eases(laid) {
             if let Some(k) = get(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }
@@ -467,7 +477,7 @@ impl TrackWorld {
                 }
             }
         }
-        Ok(by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect())
+        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
     }
 
     fn added_ways(&self, laid: &LaidEnds) -> Vec<u8> {

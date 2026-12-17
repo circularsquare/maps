@@ -96,6 +96,66 @@ pub(super) struct MeetingPairs {
     nodes: std::collections::BTreeMap<u32, HashSet<[RailEnd; 2]>>,
 }
 
+fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f64, by: f64) -> f64 {
+    let s = [0.0, len][w];
+    let pos = if w == 0 { cover } else { len - cover };
+    let target = by + ease_sum(recs, key, s);
+    let mut flat = TrackEase::from_m(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
+    let mut old_cut = None;
+    for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
+        // The platform's flat uses both amplitudes for one end. Leaving half creates a sliver on each shrink.
+        if r.win[1 - w] != flat.win[1 - w] && r.d[0] == r.d[1] && r.pos == flat.pos && r.len == flat.len && r.shape == flat.shape {
+            old_cut = Some(r.win[1 - w]);
+            r.d = [0, 0];
+        } else {
+            r.d[w] = 0;
+        }
+    }
+    if let Some(cut) = old_cut {
+        // Uncover the original blend before sampling it at the new platform edge.
+        for r in recs.iter_mut().filter(|r| r.key == key && r.win[w] == cut) {
+            r.win[w] = flat.win[w];
+        }
+    }
+    let mut delta = target - ease_sum(recs, key, pos);
+    if cover > 0.0 {
+        if cover >= len {
+            recs.retain(|r| r.key != key);
+            delta = 0.0;
+        } else {
+            // The ramp holds its initial value back to the joint so I3 can attribute it to this end.
+            flat.d = [q(target) - q(delta); 2];
+            let cut = q(pos);
+            flat.win[1 - w] = cut;
+            for r in recs.iter_mut().filter(|r| r.key == key) {
+                r.win[w] = if w == 0 { r.win[w].max(cut) } else { r.win[w].min(cut) };
+            }
+            recs.retain(|r| r.key != key || !r.is_zero());
+        }
+        recs.push(flat);
+    }
+    delta
+}
+
+#[test]
+fn shrinking_platform_replaces_its_flat_and_ramp() {
+    let len = 1000.0;
+    for w in 0..2 {
+        let mut base = TrackEase::from_m(0, [0.0; 2], [0.0, len], [len; 2], Shape::Smooth);
+        base.d[1 - w] = q(2.0);
+        let mut recs = vec![base];
+        for cover in [200.0, 160.0, 120.0, 80.0] {
+            let delta = replace_end(&mut recs, 0, len, w, cover, 0.1);
+            let mut ramp = TrackEase::from_m(0, [0.0; 2], [cover, len - cover], [50.0; 2], Shape::Smooth);
+            ramp.d[w] = q(delta);
+            recs.push(ramp);
+            assert_eq!(recs.len(), 3, "{recs:?}");
+            let outside = if w == 0 { cover + 60.0 } else { len - cover - 60.0 };
+            assert_eq!(ease_sum(&recs, 0, outside), base.value(outside));
+        }
+    }
+}
+
 impl Network {
     fn joined_rails(&self, node: u32) -> impl Iterator<Item = [RailEnd; 2]> + '_ {
         self.joined_at(node).into_iter().map(|(a, b)| {
@@ -113,18 +173,21 @@ impl Network {
         (a + b).abs()
     }
 
-    pub(super) fn apart_join(&self, joined: &[[u32; 3]]) -> Option<u32> {
-        joined.iter().find_map(|&[node, a, b]| {
+    pub(super) fn unmet_joins(&self, joined: &[[u32; 3]], over: f64) -> Vec<([u32; 3], [RailEnd; 2], [bool; 2])> {
+        joined.iter().filter_map(|&join @ [node, a, b]| {
             // A later batch can replace the pair or remove one of its ends.
             self.conns_at(node).binary_search(&(a, b)).ok()?;
             let ends = self.node_ends(node);
             // A blueprint host meets its branch partway along the piece.
-            let pos = |id| {
-                let x = ends.iter().find(|x| x.at.id == id)?;
-                (self.edge_tracks[x.edge as usize] >= 2).then(|| self.end_pos_m(node, x))
-            };
-            ((pos(a)? - pos(b)?).abs() > LEAD_M).then_some(node)
-        })
+            let find = |id| ends.iter().find(|x| x.at.id == id && self.edge_tracks[x.edge as usize] >= 2);
+            let pair = [find(a)?, find(b)?];
+            let [left, right] = pair.map(|x| self.end_pos_m(node, x));
+            ((left - right).abs() > over).then(|| {
+                let rails = pair.map(|x| (x.edge << 1 | x.w as u32, self.edge_recs[x.edge as usize].recs()[x.slot].key));
+                let real = pair.map(|x| self.end_node(x.edge, x.w as u32) == node);
+                (join, rails, real)
+            })
+        }).collect()
     }
 
     /// Capture each node before its first push changes, including station removal before the spread batches.
@@ -313,7 +376,7 @@ impl Network {
     /// eased onto the track it meets (`end_target`), each track's two ends in one record laid by
     /// `ramp_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
     /// replaced, not stacked.
-    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, u32, Vec<TrackEase>)> {
+    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, Vec<TrackEase>)> {
         let live = |e: u32| self.edge_ok(e);
         let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
         let track_ends: HashSet<(u32, u8)> = laid.tracks.iter().copied().filter(|&(c, _)| live(c >> 1)).collect();
@@ -383,7 +446,6 @@ impl Network {
             let (room, has_plat, cover) = if push_free { room_of(e) } else { ([len, len], false, [0.0; 2]) };
             let pos = [cover[0], len - cover[1]];
             let mut jump = [0.0_f64; 2];
-            let mut owes_a = false;
             for (key, d) in &mut keys {
                 let key = *key;
                 let owes = [0, 1].map(|w| d[w].abs() > 1e-4 || (cover[w] > 0.0
@@ -391,7 +453,6 @@ impl Network {
                 if !owes[0] && !owes[1] {
                     continue;
                 }
-                owes_a |= owes[0];
                 // A single needs both offsets in one blend even when the ends were laid separately.
                 if n == 1 && cover == [0.0; 2] {
                     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(0.0) && r.holds(len)) {
@@ -401,30 +462,7 @@ impl Network {
                     }
                 }
                 for w in (0..2).filter(|&w| owes[w]) {
-                    let s = if w == 0 { 0.0 } else { len };
-                    let target = d[w] + ease_sum(&recs, key, s);
-                    for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
-                        r.d[w] = 0;
-                    }
-                    d[w] = target - ease_sum(&recs, key, pos[w]);
-                    if cover[w] > 0.0 {
-                        // Preserve the original blend past the platform, including on a split stroke.
-                        let mut flat = TrackEase::from_m(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
-                        if cover[w] >= len {
-                            recs.retain(|r| r.key != key);
-                            d[w] = 0.0;
-                        } else {
-                            // The ramp holds its initial value back to the joint so I3 can attribute it to this end.
-                            flat.d = [q(target) - q(d[w]); 2];
-                            let cut = q(pos[w]);
-                            flat.win[1 - w] = cut;
-                            for r in recs.iter_mut().filter(|r| r.key == key) {
-                                r.win[w] = if w == 0 { r.win[w].max(cut) } else { r.win[w].min(cut) };
-                            }
-                            recs.retain(|r| r.key != key || !r.is_zero());
-                        }
-                        recs.push(flat);
-                    }
+                    d[w] = replace_end(&mut recs, key, len, w, cover[w], d[w]);
                 }
                 jump = [0, 1].map(|w| jump[w].max(d[w].abs()));
             }
@@ -454,7 +492,7 @@ impl Network {
             }
             recs.retain(|r| r.d != [0, 0]);
             if recs != self.edge_recs[e as usize].eases() {
-                out.push((e, self.end_node(e, !owes_a as u32), recs));
+                out.push((e, recs));
             }
         }
         out

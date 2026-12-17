@@ -21,7 +21,7 @@ pub const OPEN_LO: i32 = i32::MIN;
 pub const OPEN_HI: i32 = i32::MAX;
 /// An open window bound as the app is told it, m (finite, so no JSON path turns it into null).
 pub const OPEN_M: f64 = 1e9;
-/// The most records one track holds (2 per part, 8 parts joined); a join that would need more is refused.
+/// Per-track merge limit. Larger merges leave the joint in place.
 pub const MAX_RECS: usize = 16;
 /// How far a join may move a rail to put a split ramp back together (`concat`), units: the 1 mm no rail moves by.
 const SEAM_SLIP: f64 = 10.0;
@@ -269,7 +269,6 @@ pub fn concat(parts: &[Part]) -> Vec<TrackEase> {
     merged
 }
 
-/// Whether no track holds more than `MAX_RECS` records.
 pub fn fits(recs: &[TrackEase]) -> bool {
     recs.iter().all(|r| recs.iter().filter(|o| o.key == r.key).count() <= MAX_RECS)
 }

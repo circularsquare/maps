@@ -405,7 +405,6 @@ impl TrackWorld {
                 | Issue::BuswayStation { node }
                 | Issue::StationFamily { node }
                 | Issue::NodeOneSided { node }
-                | Issue::JoinApart { node }
                 | Issue::NotAtPort { node }
                 | Issue::PortBerth { node }
                 | Issue::NotAtBrtStation { node }

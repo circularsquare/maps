@@ -105,7 +105,6 @@ const TEXT: Record<string, () => string> = {
   NothingToConstruct: () => t("issues.nothingToConstruct"),
   TerrainMissing: () => t("issues.terrainMissing"),
   RoadsMissing: () => t("issues.roadsMissing"),
-  JoinApart: () => t("issues.joinApart"),
   BranchNoRoom: () => t("issues.branchNoRoom", { tram: onTram() }),
   Internal: () => t("issues.internal"),
   BuildingCorners: () => t("issues.buildingCorners"),

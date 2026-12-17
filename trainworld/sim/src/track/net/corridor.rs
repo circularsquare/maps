@@ -377,7 +377,7 @@ impl Network {
 
     /// T-5418b, T-5427: the stored records of pieces joined end to end into one with `keep`'s tracks, `parts` in the
     /// joined piece's order, each (piece, whether it runs against the joined piece, its tracks): the profiles
-    /// concatenated, so no rail moves. None where a track would hold more records than one piece keeps (`lateral::fits`).
+    /// concatenated, so no rail moves. None where a track would exceed the merge limit.
     pub fn joined_eases(&self, keep: &Tracks, parts: &[(u32, bool, &Tracks)]) -> Option<Vec<crate::track::lateral::TrackEase>> {
         let mut start = 0.0;
         let parts: Vec<crate::track::lateral::Part> = parts

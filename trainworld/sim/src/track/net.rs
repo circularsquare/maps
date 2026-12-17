@@ -1026,7 +1026,6 @@ pub enum Issue {
     /// Track drawn from a station has no room past the platform for its junction (T-1155): a
     /// junction, a station or a crossover is in the way.
     BranchNoRoom { node: u32 },
-    JoinApart { node: u32 },
     /// Track or a station upgrade at a port (T-2193): a port has neither.
     NotAtPort { node: u32 },
     /// A port's berth missing, outside the world or too far from its landing (T-2193).

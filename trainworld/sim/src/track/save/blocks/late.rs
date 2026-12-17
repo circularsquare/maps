@@ -320,7 +320,8 @@ fn read_lte(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4], windowed: bool) -> Resu
     for _ in 0..r.ux()? {
         let piece = u32::try_from(r.u()?).ok();
         let count = r.ux()?;
-        if count > crate::track::tracks::MAX_TRACKS * crate::track::lateral::MAX_RECS {
+        // Guard corrupt counts independently of the merge limit. A merged track can still gain end ramps.
+        if count > 65_536 {
             return Err(bad());
         }
         let live = piece.filter(|&e| c.net.edge_ok(e));
@@ -347,9 +348,6 @@ fn read_lte(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4], windowed: bool) -> Resu
                     eases.push(crate::track::tracks::TrackEase { key, ..te });
                 }
             }
-        }
-        if !crate::track::lateral::fits(&eases) {
-            return Err(bad());
         }
         if let (Some(e), false) = (live, eases.is_empty()) {
             c.net.edge_recs[e as usize].set_eases(eases);

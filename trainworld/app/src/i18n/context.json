@@ -1285,7 +1285,6 @@
   "issues.nothingToConstruct": "Refusal of Construct.",
   "issues.terrainMissing": "Refusal of Construct when the ground data could not be fetched.",
   "issues.roadsMissing": "Refusal of Construct when the road data could not be fetched.",
-  "issues.joinApart": "Refusal when the rails of two multi-track segments would end apart at a join.",
   "issues.branchNoRoom": "Refusal of a track edit. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.internal": "Notice when the track model failed on an edit.",
   "issues.buildingCorners": "Refusal of drawing a station building.",

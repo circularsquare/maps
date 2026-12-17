@@ -679,7 +679,7 @@ fn t6233_single_between_tracks_runs_straight() {
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
             let changes = a.w.net.end_eases(&laid);
             assert_eq!(changes.len(), 1);
-            let (piece, _, records) = changes.into_iter().next().unwrap();
+            let (piece, records) = changes.into_iter().next().unwrap();
             assert_eq!(piece, e);
             assert_eq!(records.len(), 1);
             let mut data = a.w.net.edge_data(e).unwrap();
@@ -2379,12 +2379,24 @@ fn t5427_eased_split_then_join_is_the_piece() {
     assert!(eased_joins > 0 && flipped_joins > 0 && runs_joined > 0, "joins across eased halves {eased_joins}, head to head {flipped_joins}, runs in one call {runs_joined}");
 }
 
+pub(super) fn t5427_bumps(a: &mut TrackApi, e: u32, per: usize, k: usize) {
+    use crate::track::lateral::{q, Shape, TrackEase};
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let eases = d.tracks.recs().iter().flat_map(|r| (0..per).map(move |i| {
+        let x = 100.0 + 35.0 * i as f64;
+        TrackEase { win: [q(x), q(x + 30.0)], ..TrackEase::from_m(r.key, [0.001 * (1 + i + k * per) as f64, 0.0], [x + 10.0, 0.0], [10.0, 0.0], Shape::Smooth) }
+    })).collect();
+    d.tracks.set_eases(eases);
+    // T-6583: The fixture replaces stored eases.
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+}
+
 /// T-5427: a joint whose pieces' records would not fit on one piece (`lateral::MAX_RECS`) is not joinable, so
 /// `unjoin_near` leaves it and a station is still placed across it (no `PlatformRoom`); with one record fewer a track
 /// the joint is joinable and the station joins it away.
 #[test]
 fn t5427_overfull_joint_is_not_joinable() {
-    use crate::track::lateral::{q, Shape, TrackEase, MAX_RECS};
+    use crate::track::lateral::MAX_RECS;
     for per in [MAX_RECS / 2, MAX_RECS / 2 + 1] {
         let mut a = api();
         a.allow_invariant_breaks();
@@ -2395,15 +2407,7 @@ fn t5427_overfull_joint_is_not_joinable() {
         assert_eq!(halves.len(), 2);
         // small distinct bumps in each half's middle, clear of the station and of each other
         for (k, &h) in halves.iter().enumerate() {
-            let mut d = a.w.net.edge_data(h).unwrap();
-            let key = d.tracks.recs()[0].key;
-            let eases = (0..per).map(|i| {
-                let x = 100.0 + 35.0 * i as f64;
-                TrackEase { win: [q(x), q(x + 30.0)], ..TrackEase::from_m(key, [0.001 * (1 + i + k * per) as f64, 0.0], [x + 10.0, 0.0], [10.0, 0.0], Shape::Smooth) }
-            });
-            d.tracks.set_eases(eases.collect());
-            // T-6583: The fixture replaces stored eases.
-            assert_eq!(a.run(Op::Edge { id: h, data: Some(d) }), 0, "{}", a.issues());
+            t5427_bumps(&mut a, h, per, k);
         }
         let fits = 2 * per <= MAX_RECS;
         let n = node_near(&a, 500.0, 0.0);

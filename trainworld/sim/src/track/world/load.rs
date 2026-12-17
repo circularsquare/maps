@@ -236,8 +236,7 @@ impl TrackWorld {
             })
             .collect();
         for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
-            for (e, _, recs) in self.net.end_eases(&laid) {
-                if !crate::track::lateral::fits(&recs) { continue; }
+            for (e, recs) in self.net.end_eases(&laid) {
                 self.net.edge_recs[e as usize].set_eases(recs);
                 self.net.touch.edges.push(e);
             }

@@ -1204,30 +1204,8 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
     }
 }
 
-#[test]
-fn t6726_join_apart_gap_rolls_back() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
-    let n = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let wide = piece(&a, node_near(&a, 0.0, 0.0), n);
-    let narrow = piece_to(&a, n, 4000.0, 0.0);
-    let before = a.w.net.conns_at(n).to_vec();
-    let mut conns = before.clone();
-    // The other narrow rail is one track away from the wide rail's existing partner.
-    let left = id_of(&a, narrow, 0, n);
-    let right = id_of(&a, narrow, 1, n);
-    let (x, y) = before[0];
-    let (u, v) = if x == left || x == right { (y, x) } else { (x, y) };
-    assert!((0..3).any(|s| id_of(&a, wide, s, n) == u));
-    let other = if v == left { right } else { left };
-    let pair = (u.min(other), u.max(other));
-    assert!(!before.contains(&pair));
-    conns.push(pair);
-    assert_ne!(a.run(Op::Conns { node: n, conns }), 0);
-    assert!(a.issue_kinds().contains("JoinApart"), "{}", a.issues());
-    assert_eq!(a.w.net.conns_at(n), before);
-}
+#[path = "join_tests.rs"]
+mod join_tests;
 
 /// T-6150 (R13): pieces of different track counts (3x2, 4x2, 4x3) meet in a fan; a full mesh (as her node 504) flags
 /// every pair off Auto's fan in `off_track_pairs`, and pasting it as an old clip keeps Auto's fan with I6 clean and no

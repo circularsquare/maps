@@ -1296,7 +1296,6 @@
   "issues.nothingToConstruct": "Everything here is built already.",
   "issues.terrainMissing": "The terrain here did not load. Try again.",
   "issues.roadsMissing": "The roads here did not load. Try again.",
-  "issues.joinApart": "These tracks wouldn't line up here. Try joining them at another spot",
   "issues.branchNoRoom": "{tram, select, true {Track cannot branch off just past this stop, because a junction or another stop is too close.} other {Track cannot branch off just past this platform, because a junction or another station is too close.}}",
   "issues.internal": "That edit failed and was undone.",
   "issues.buildingCorners": "A station building has 3 to 24 corners.",
