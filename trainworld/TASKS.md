@@ -218,6 +218,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
+  - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-6837 [P2] {L:edit-speed} End stop drop retimes almost every line
   - Context: Found 12-17 (T-6807 probe, NYC): dropping a line's end stop fails the speeds phase check on 108 of 109 lines and remakes 106 speed tables (40-49 ms); a middle drop remakes none. Likely the sim retimes every line after the automatic turnback crossover. Probe notes in tree t6807, trainworld/notes/T-6807-probe.md.
