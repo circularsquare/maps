@@ -125,7 +125,9 @@ Web first, so it can be shared as a link.
   profiles; a state built at another draw anchor, or one with no trips to wait for (`noTrips`), is
   taken at once. **Previews go before an edit's follow-up** [T-1407]: after applying an edit the
   worker answers the track previews and station checks asked meanwhile, then builds and posts its
-  state, trips and boarding hour and answers it (`later` in the clock worker). A station check goes
+  state, trips and boarding hour and answers it (`later` in the clock worker). The station tool asks
+  for a track hover check after the input that came with the move and waits until its last queued
+  or active click finishes, even on refusal [T-6763]. A station check goes
   behind a waiting edit. If the edit changed the world, the worker answers the outdated check
   without running it. A refused edit still gets the full check [T-4442]. Follow-up timers yield
   to queued edits unless the first edit itself needs that state [T-6713]. **A service edit's loads

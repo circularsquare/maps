@@ -549,9 +549,11 @@ export class Tools {
       if (this.lastPreview && this.previewKey !== this.wantKey) ghost = true;
     }
     if (t === "station") {
-      // T-5163: start the worker station check immediately on mousemove instead of waiting for the next animation frame
-      const k = stationKind.peek();
-      if ((k === "rail" || k === "tram") && !freeStarted()) checkGhost(this);
+      // Let input delivered with the move start its edit before the hover check.
+      setTimeout(() => {
+        const k = stationKind.peek();
+        if (tool.peek() === "station" && (k === "rail" || k === "tram") && !freeStarted()) checkGhost(this);
+      }, 0);
       nameAhead(this, e.point.x, e.point.y);
     }
     schedulePaint(this, ghost);
@@ -621,12 +623,21 @@ export class Tools {
     }
   }
 
+  clickOnWay(): boolean {
+    return this.waitingClicks.length > 0 || this.clicksOut > 0;
+  }
+
   /** T-4214: a click is being carried out until `p` settles (its edit sent, or none): the clicks after it wait. */
   carrying(p: Promise<unknown> | undefined) {
     if (!p) return;
     this.clicksOut++;
     void p.finally(() => {
       this.clicksOut--;
+      if (!this.clickOnWay() && tool.peek() === "station") {
+        // A refusal leaves the same key on a guess that still needs a worker verdict.
+        this.guess = null;
+        this.place();
+      }
       tryClicks(this);
     });
   }

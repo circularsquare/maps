@@ -250,7 +250,7 @@ function backTo(tk: Tools, st: Placed) {
 /** Backspace while chaining: the last segment undone, drawing on from its start again. */
 export async function takeBackSegment(tk: Tools) {
   // a segment still being placed is not on the undo stack yet, nor a click waiting or being carried out (T-4214)
-  if (tk.placing || tk.waitingClicks.length || tk.clicksOut) return;
+  if (tk.placing || tk.clickOnWay()) return;
   const prev = tk.chain[tk.chain.length - 1];
   if (!prev) {
     tk.reset();

@@ -56,7 +56,7 @@ export function startClickWait(tk: Tools) {
     return true;
   });
   // (T-4214 stage A: and a station's name still being looked up, which an undo of its station must not overtake)
-  setClicksBusy(() => tk.waitingClicks.length > 0 || tk.clicksOut > 0 || tk.placing || namesPending() > 0);
+  setClicksBusy(() => tk.clickOnWay() || tk.placing || namesPending() > 0);
 }
 
 /** Whether a click now at map spot `at` would pick on a map that lacks an edit sent before it. */

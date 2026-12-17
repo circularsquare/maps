@@ -948,6 +948,7 @@ export function checkGhost(tk: Tools) {
   const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known,cand,lay}=r;
   const guess=guessFor(tk, key, r);
   tk.guess=guess;
+  if (tk.clickOnWay()) return;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
   // the first spot's answer is the box drawn when every spot is refused, so it is asked at each spot as an accepted
@@ -967,10 +968,11 @@ export function checkGhost(tk: Tools) {
       res(ok?null:issues);
     }));
   };
-  void firstAccepted(spots,trial,()=>key!==tk.guess?.key).then(({spot,issues})=>{
+  const stale=()=>key!==tk.guess?.key || tk.clickOnWay();
+  void firstAccepted(spots,trial,stale).then(({spot,issues})=>{
     // T-4870, T-5163: even when a newer pointer move arrived while the worker was running, the callback has updated
     // `tried` — refresh the active guess immediately so the ghost snaps and highlights tracks while sliding
-    if (key!==tk.guess?.key) return void refreshGuess(tk);
+    if (stale()) return void refreshGuess(tk);
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
     const ansSpot=spot??(guess.held?spots[0]:guess.spot);
     const entry=ansSpot?tried.get(id(ansSpot)):undefined;
