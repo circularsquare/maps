@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 7efad927-1bca-4472-b5d0-66adcde48838, name world data orch 14, account 1, since 2026-12-16 14:38
-Updated: 2026-12-16 23:08 (winding down: Anita swapping accounts; no successor yet)
+Orchestrator: session f756d906-2e70-49a3-812c-c7626f214d98, name world data orch 23, account 1, since 2026-12-16 23:19
+Updated: 2026-12-16 23:25 (took over cold; world data orch 14 wound down before the account swap, not reachable)
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -11,19 +11,19 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    freeze and sync done. Its drive table (timed out at 689/881 tiles) finished by hand 23:05 (cn-drives-1216.cmd and
    .log in artifacts/trainworld/scratch/orchestrator/: drives, corridors, freeze 20261216-225447 all exit 0; nothing
    new to sync); queue job dropped. 434 zones moved over 20% since the 12-14 beta (data/frozen/20261216-225447/moved.md).
-   Next: plan section 4's checks (each province against its CSV total, zone_origins.py, split_zones.py, airport staff,
-   macau_check on zhu, T-5549's HK and MO test); `fit_board.py measure CN` (plain python, ~2 h, 4 cores) for the three
-   numbers against the with-cut game (12-15 measure: trips 1.0, far 0.96, between 1.0 relative); as expected ships
-   with `fit_board.py yes CN`, a surprise goes to her; T-4044 closes when China ships. About 3 h in all.
-2. **T-6754** (go or no-go report on long trips by purpose): Opus builder `t6754` stopped 23:15 at her account swap,
-   mid-work (tree t6754 kept, released from the board; brief artifacts/trainworld/scratch/orchestrator/brief-t6754.md;
-   check notes/T-6754-check.md). Its last words: the fourth shape done, "now the stage 1b part: places, place trips
-   and the tests". Start a fresh Opus builder on the same tree with that summary; review its diff first (unreviewed). Then a Neon review, land, summary to her; her call:
+   Running (23:21): `fit_board.py measure CN --label "No cut, 12-16"` (cmd pid 10936, python 8752, claim
+   world-cn-measure 4 cores; cn-measure-1216.cmd/.log in scratch/orchestrator/), ~2 h; compare against the with-cut
+   12-15 measure (trips 1.0, far 0.96, between 1.0 relative); as expected ships with `fit_board.py yes CN`, a surprise
+   goes to her; T-4044 closes when China ships. Helper `cn-checks` (Sonnet, in this tab) runs section 4's after-checks
+   into notes/T-6709-afterchecks.md.
+2. **T-6754** (go or no-go report on long trips by purpose): Opus builder `t6754` restarted 23:24 on tree t6754 (run
+   artifacts/trainworld/claude/builders/t6754-20261216-232342; resume brief scratch/orchestrator/brief-t6754-resume.md).
+   First builder's diff read: bent shape and its tests correct. Then a Neon review, land, summary to her; her call:
    stage 2 or keep T-6732. T-6753's results: notes/T-6753.md.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
   the board, parked. Agreed with trainworld orch 14: run its 2.3 h market-only pass (4 cores) from t6732's code as a
-  world queue job, now startable (China's solve is done; can run beside item 1's measure). First a read-only helper checks master's code reads the pass output (dropped fields such
+  world queue job, startable once the CN measure frees cores. Helper `t6732-read` (Opus, in this tab, 23:22) checks master's code reads the pass output (dropped fields such
   as the pull fields in market-rows.json); if not, code and data land in one finish. After the pass: the plan's
   after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's
   300 km+ floor 0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's kT may be ~10% low.
@@ -42,8 +42,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/`. Tree t6732 kept (item 3).
 - **Disk:** 45 GB (floor 40); scratch copies t6360/root_de12 (6.3 GB), t6329 (31.5 GB) could go with her yes.
 - **Ask the main orchestrator** how T-6700 closes (`tasks.py done` refuses it, r-4730fe43).
-- **Standbys:** B local_4749b0b7, A local_0f8fc555 (17:40), both account 1. Nothing of mine runs in the background
-  besides t6754's builder (in this tab); no core claims of mine.
+- **Standbys** (this app's list_sessions): A local_604b38ef (12-11), B local_3a502f25 (started 23:24). The 12-16 ones
+  (local_4749b0b7, local_0f8fc555) are on the other account's app, not listed here.
+- **Trees not mine, no agent:** t5900, t6366, t6305, t6431, t6438 are track work (trainworld orchestrator's).
 
 ## From trainworld
 
