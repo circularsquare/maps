@@ -973,10 +973,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-6808 [P2] {L:checks} New tests outside track name the rule they check (taking, 2026-12-17, agent t6808)
-  - Context: Her 12-17: 'lets do cheap step now yes': new tests in other areas name the rule they check, nothing cut. Like T-6768's track gate, for areas with a rules doc: saves first, then fares and costs, demand; an area with no rule list gets the simplest pointer the planner finds. About 40 min.
-  - Goal: A new Rust or app test in those areas lands only when it names the rule it checks; no existing test is cut
-  - Other: notes/T-6768-plan.md
 - T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (taking, 2026-12-17, agent t6811)
   - Context: L4 of notes/T-6768-plan.md. Her yes 12-17 (a-2026-12-17-8) on its three proposed rows. Add them, cut save track tests (about 160, about 125 go) to named ones, and pick at most 5 of T-6799's 53 held undo and save tests per row; cut the rest. About 70 min, Astra.
   - Goal: The three rows are in docs/track-rules.md, save tests are cut to named ones, and no held undo or save test is left unnamed
@@ -1050,6 +1046,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Next in her country order after Korea. Commute reach 5 km (T-6293). Fold in what waits for its next rebuild: T-6056's 2020 census by municipality and T-5056's approved zone fixes. Plan first, as notes/T-6793-plan.md, then the queue run.
   - Goal: The Philippines' commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: Template notes/T-6793-plan.md
+- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814)
+  - Context: After the Philippines in her country order. notes/T-6293-us.md: California's 17 packs at 7 km first, then the rest of the US with its state lines. Fold in held US jobs (t1933-us and any other US row work). Plan first, as notes/T-6793-plan.md.
+  - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
+  - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
