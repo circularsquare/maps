@@ -1,5 +1,7 @@
 # T-6269 next plan: what is left, the split, and the first landing
 
+**Call made mid-build, 12-17 06:35 (orchestrator, to t6800):** Use --area performance for the changelog item (the plan's 'loading' isn't an area; your wording is fine: 'Big saves show their track and stations sooner when loading'). Then finish the post-edit checks the plan names (digests on NYC, Tokyo and Montana match master, typecheck, gates) and report with Fate: done or left. A failing test or digest: fix your own code; stop and ask only before you change an expected result, loosen a check or change a rule.
+
 Written 12-17 against master 99d3fd92b (T-6786), read only: no build, bench or game run. Paths are under
 `trainworld/app/src/` unless they start with `trainworld/` or `artifacts/`. Node times are the re-saved NYC save, packing
 off, from notes/T-6269.md; browser figures are Node x 0.73 (T-6269-L3-plan.md) and marked guessed.
