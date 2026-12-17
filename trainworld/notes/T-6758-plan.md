@@ -1,5 +1,7 @@
 # T-6758 plan: the edit bench's click run works on a production build
 
+**Call made mid-build, 12-16 23:31 (orchestrator, to t6758):** The close check refused the landing: the plan's Vite probe wasn't run (my brief said Tooling; the plan's budget row is App logic plus one game run, and that is yours). Please run it now in your tree: node trainworld/checks/play.mjs on NYC (T-007-real-nyc.save) with state.trackPoint({ edge: <a built piece>, frac: 0.5 }), checking onMap true and the same point as master's on the same probe (master on its own Vite in the same session if needed). Report the result with Fate. The Asia production-build run is mine; I'm building your tree's dist now.
+
 Written 12-16 against master 63b2ceb0a. Paths are under `trainworld/` unless they start with `app/`. Nothing here was run.
 
 ## Simplest model and invariant
