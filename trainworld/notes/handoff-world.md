@@ -40,7 +40,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Pass done ~01:15,
   exit 0 (her yes 00:30; scratch/orchestrator/t6732-pass.log); no master-code market writers until the landing.
   After-check: Sonnet builder `t6732a` (run t6732a-20261217-021054, 420 min, in this tab; brief
-  scratch/orchestrator/brief-t6732-after.md) runs the plan's after-check and judges Done when 1-4. Then message the
+  scratch/orchestrator/brief-t6732-after.md) judges Done when 1-4; builders can't start detached jobs, so the jobs
+  run from scratch/t6732/after/all.cmd (cmd pid 45620, claim t6732-after 4 cores, progress all.log, ends "ALL DONE").
+  After-check passed 03:xx (17 resort gains = master rows stale from T-4065; t4065-pull dropped). Handed to
+  trainworld orchestrator 1 for the joint landing (From world data line + message); then T-6741 launches.
+  The measures write the tree's tools/fitboard/fit.json; master's copy has China's (committed 63fda1c6c). At landing
+  the rebase meets a conflict there: keep master's file with the tree's US, JP, FR, GB, BR rows put in. Then message the
   trainworld orchestrator for the joint landing (code, WASM and the tree's registry/rows), NYC figure diff beside it. Why by hand: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
   shows wrong long trips until the landing. Run it by hand from the tree, not as a queue job (the queue's freeze reads
   the main tree's game json and would pair old registry and rows with new packs, readcheck). After the pass: the plan's after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's

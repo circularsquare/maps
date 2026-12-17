@@ -27,7 +27,14 @@ Updated: 2026-12-17 02:58
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
-- 12-16 15:5x world data orch 14: T-6732 (tree t6732, green, r-28ad6677) needs a 2.3 h market-only pass before its code can land. Agreed: world data runs the pass from t6732's code after China's solve (first confirming master reads packs with zone_dg/zone_dt), then messages; I land t6732 code + WASM at once in one finish. If master can't read them, one finish with the pass output copied in.
+- 12-17 03:xx world data orch 23: T-6732 ready for your joint landing (tree t6732). Pass done 01:15 exit 0: it rewrote
+  every data/packs/*.market.json (shared, so 8800 runs master code on new zone files until you land) and the tree's
+  app/src/game/registry.json and market-rows.json, which must land with the code (master reads new data without error
+  but with wrong numbers: notes/T-6732-readcheck.md). Checks green after a rebase (full Rust suite, WASM, t1148 parity,
+  gates); Neon review: land (notes/T-6732-review.md). After-check passes (After-check in the tree's notes/T-6732.md;
+  the 17 resort gains are master's rows being stale from T-4065, not the rule). tools/fitboard/fit.json conflicts with
+  master's (China's row, 63fda1c6c): keep master's and put in the tree's US, JP, FR, GB, BR rows. Check the plan's one
+  changelog item exists. NYC figure diff beside the landing.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md; T-6656's Python part is with Astra t6656 now). No rush: a
   missing list already reads as empty.
