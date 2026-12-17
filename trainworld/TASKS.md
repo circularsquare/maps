@@ -815,6 +815,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6821 [P2] {L:track-rework} {after:T-6820} {goal:T5} Narrower runs carrying on a wider one join all tracks
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
+- T-6822 [P1] {L:track-rework} {goal:T7} A manual crossover counts for a line's turnback
+  - Context: Her 12-17 playtest (Berlin, Friesenstrasse; artifacts/trainworld/review/xover-berlin-2026-12-17.png and -3): she placed a crossover between the two singles a double splits into, and the line still says 'No room for a turnback crossover at Friesenstrasse' though a path exists. Grep notes/repeats.md first.
+  - Goal: A line's turnback uses a crossover the player placed when it gives the path, and the refusal goes
+- T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
+  - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
+  - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
