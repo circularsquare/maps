@@ -1,5 +1,11 @@
 # T-6726 design 2: every join lays correctly, nothing refused for it (12-17, for T-6779)
 
+**Mid-build call (orchestrator 1, 12-17 02:00), review finding 1 (artifacts/trainworld/gemini/t6779-review.md):** no
+second record limit. Re-easing an end replaces its earlier ramp records, never adds slivers beside them (ends.rs `flat`
+on a platform-covered end included), so a track keeps within the one existing limit of 16 and saves stay loadable on the
+live build. Delete `MAX_STORED` and the 32-record decode checks; load keeps today's check. If no bound can be shown from
+the code, stop and report the case instead of raising a limit.
+
 **Call before build (orchestrator 23, 12-17):** case D, if reachable, bends the branch's last ramp to meet the host's
 moved rails. Her answer: "let it bend yeah ... thatd only really happen as a result of a station edit in which case its
 kinda just a secondary consequence of that" (a-2026-12-17-3).
