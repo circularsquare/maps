@@ -44928,7 +44928,7 @@
   {
    "id": "bal",
    "name": "Baltimore",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6592,
    "extracts": [
@@ -44937,7 +44937,14 @@
     "north-america/us/maryland",
     "north-america/us/pennsylvania",
     "north-america/us/virginia"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "ber",
@@ -44952,7 +44959,7 @@
   {
    "id": "bos",
    "name": "Boston",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6594,
    "extracts": [
@@ -44960,7 +44967,14 @@
     "north-america/us/massachusetts",
     "north-america/us/new-hampshire",
     "north-america/us/rhode-island"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "ehm",
@@ -45244,13 +45258,20 @@
   {
    "id": "nhv",
    "name": "New Haven",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6615,
    "extracts": [
     "north-america/us/connecticut",
     "north-america/us/new-york"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "nig",
@@ -45265,7 +45286,7 @@
   {
    "id": "nyc",
    "name": "New York",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6617,
    "extracts": [
@@ -45275,7 +45296,14 @@
     "north-america/us/new-york",
     "north-america/us/pennsylvania",
     "north-america/us/rhode-island"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "oit",
@@ -45345,7 +45373,7 @@
   {
    "id": "phl",
    "name": "Philadelphia",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6624,
    "extracts": [
@@ -45353,12 +45381,19 @@
     "north-america/us/maryland",
     "north-america/us/new-jersey",
     "north-america/us/pennsylvania"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "pvd",
    "name": "Providence",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6625,
    "extracts": [
@@ -45366,7 +45401,14 @@
     "north-america/us/massachusetts",
     "north-america/us/new-york",
     "north-america/us/rhode-island"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "sag",
@@ -45510,7 +45552,7 @@
   {
    "id": "spf",
    "name": "Springfield",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6633,
    "extracts": [
@@ -45518,7 +45560,14 @@
     "north-america/us/massachusetts",
     "north-america/us/new-hampshire",
     "north-america/us/vermont"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "spk",
@@ -45613,7 +45662,7 @@
   {
    "id": "wdc",
    "name": "Washington, DC",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6643,
    "extracts": [
@@ -45622,7 +45671,14 @@
     "north-america/us/pennsylvania",
     "north-america/us/virginia",
     "north-america/us/west-virginia"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "wky",
@@ -45637,7 +45693,7 @@
   {
    "id": "wor",
    "name": "Worcester County",
-   "status": "shipped",
+   "status": "planned",
    "iso2": "US",
    "order": 6645,
    "extracts": [
@@ -45645,7 +45701,14 @@
     "north-america/us/massachusetts",
     "north-america/us/new-hampshire",
     "north-america/us/rhode-island"
-   ]
+   ],
+   "run": {
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped"
+   },
+   "source": {
+    "rebuilt_for": "T-6814"
+   }
   },
   {
    "id": "ygt",
@@ -244598,7 +244661,7 @@
    "id": "kuc",
    "name": "Kauai County",
    "kind": "zone",
-   "status": "shipped",
+   "status": "built",
    "region": "world",
    "countries": [
     "USA"
@@ -244631,30 +244694,29 @@
     "zone": "T-723",
     "unit_names": [
      "Kauai County, HI"
-    ]
+    ],
+    "rebuilt_for": "T-6814"
    },
    "solve_region": "pacific",
    "run": {
-    "run_batch": "20261024-004509-23328",
+    "run_batch": "20261217-113913",
+    "built": "2026-12-17T11:50:45",
+    "shipped": "2026-10-24T01:53:10",
+    "claim": "20261217-113913",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.6,
-     "stations": 0.8,
-     "places": 1.3,
-     "coarse": 0.4,
-     "routes": 12.8,
-     "merge": 0.7,
-     "nocar": 2.4,
-     "everyday": 0.9
+     "build": 28.7,
+     "stations": 2.8,
+     "places": 2.2,
+     "routes": 19.0,
+     "merge": 1.7,
+     "everyday": 2.2
     },
-    "built": "2026-10-24T01:03:30",
-    "gate": {
-     "warn": [
-      "top_cell_jobs_share_other 0.04242723234586344",
-      "top_zone_jobs_share 0.13462763840733186"
-     ]
+    "built_sha": {
+     "json_sha256": "23988312f78e064a94e020f356cf233e20efe5e056974190b41536508f087eac",
+     "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
     },
-    "gated": "2026-10-24T01:13:33",
-    "shipped": "2026-10-24T01:53:10"
+    "built_on": "9d0bc28ab4e3a4a5"
    }
   },
   {
