@@ -745,6 +745,8 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let drawn_pts: Vec<[f64; 2]> = keys.iter().map(|&k| { let p = b.w.net.rail(eb, k).point(len_b); [p[0], p[1]] }).collect();
     let snap = snapshot_rails(&b.w.net, 2.0);
     let single_ext = [1.0, nb as f64, bx, by, 0.0, 0.0, 0.0, bx + 400.0, by, 0.0];
+    let pick = [drawn_pts[0][0], drawn_pts[0][1], f64::NAN, f64::NAN];
+    b.set_route_join(&pick);
     let pv = b.preview_route(&single_ext, &[], 1, false);
     assert!(b.issues().is_empty(), "{}", b.issues());
     assert_rails_unchanged("t6114 1-track dead-end preview", &b.w.net, &snap, 0.001);
@@ -756,6 +758,7 @@ fn t6114_a_refused_turnout_ghost_starts_on_a_drawn_rail() {
     let from_centre_m = (p0[0] - bx).hypot(p0[1] - by) / k_by;
     assert!(min_drawn_cm <= 0.1, "turnout ghost started {min_drawn_cm:.2} cm off drawn rails (p0={p0:?}, drawn={drawn_pts:?})");
     assert!(from_centre_m > 1.0, "turnout ghost started only {from_centre_m:.2} m from centre line (p0={p0:?}, centre=({bx}, {by}))");
+    b.set_route_join(&pick);
     assert_eq!(b.add_route(&single_ext, &[], 1, false), 0, "{}", b.issues());
     let br = b.route_pieces[0];
     let p = b.w.net.rail(br, b.w.net.edge_recs[br as usize].recs()[0].key).point(0.0);
@@ -1105,6 +1108,7 @@ fn t6579_passing_tracks_stop_at_a_change_of_count_or_kind() {
         assert_eq!(a.add_route(&ends(at_node(&a, west), free(-1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let j = node_near(&a, 1700.0, 0.0);
         a.set_route_hsr(kind == TrackKind::HighSpeed);
+        if count == 1 { a.set_route_join(&[1700.0, 2.0, f64::NAN, f64::NAN]); }
         assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 0.0)), &[], count, false), 0, "{}", a.issues());
         let far = a.route_pieces[0] as usize;
         assert_eq!(a.w.net.edge_kind[far], kind);

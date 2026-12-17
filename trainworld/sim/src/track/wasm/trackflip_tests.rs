@@ -100,10 +100,7 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 #[test]
 fn t5861_a_station_where_the_count_changes_stays_on_the_joint() {
     for rh in [true, false] {
-        let Scene { mut a, w, .. } = scene(rh);
-        assert_eq!(a.add_route(&ends(at_node(&a, w), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-        let j = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && counts_of(&a.w.net, k) == [1, 2]).unwrap();
-        assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
+        let (Scene { mut a, .. }, j) = count_change(rh);
         let before = a.save();
         let (px, py) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
         assert_eq!(a.add_station(1, j, px, py, 200, "J".into()), 0, "{}", a.issues());
@@ -139,15 +136,19 @@ fn t5861_a_station_where_the_count_changes_stays_on_the_joint() {
     }
 }
 
-/// The scene with single track laid on west from W (it carries on as double a little way) and a station J on its home
-/// piece where the double meets the single; W's own station gone, its platforms would reach J's. The scene's W and E,
-/// J, and the double piece W - X.
-fn station_at_count_change(rh: bool) -> (TrackApi, u32, u32, u32, u32) {
-    use crate::track::net::StationData;
-    let Scene { mut a, w, e, .. } = scene(rh);
-    assert_eq!(a.add_route(&ends(at_node(&a, w), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+fn count_change(rh: bool) -> (Scene, u32) {
+    let Scene { mut a, w, e } = scene(rh);
+    assert_eq!(a.add_route(&ends(free(-2000.0, 0.0), free(-400.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let tip = node_near(&a, -400.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, tip), at_node(&a, w)), &[], 2, false), 0, "{}", a.issues());
     let j = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && counts_of(&a.w.net, k) == [1, 2]).unwrap();
     assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
+    (Scene { a, w, e }, j)
+}
+
+fn station_at_count_change(rh: bool) -> (TrackApi, u32, u32, u32, u32) {
+    use crate::track::net::StationData;
+    let (Scene { mut a, w, e }, j) = count_change(rh);
     let st = StationData { platform: 200, name: "J".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     assert_eq!(a.run(Op::Station { node: j, data: Some(st) }), 0, "{}", a.issues());
     let x = node_near(&a, 2000.0, 0.0);

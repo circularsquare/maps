@@ -371,6 +371,7 @@ fn kerbside_complex(right_hand: bool) -> (TrackApi, [u32; 4]) {
     a.set_auto_crossovers(true);
     let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
     for y in [40.0, -40.0] {
+        scenes::pick_leg(&mut a, j0, j1, y);
         assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
     }
     let end_station = |a: &mut TrackApi, x: f64, y: f64| -> u32 {

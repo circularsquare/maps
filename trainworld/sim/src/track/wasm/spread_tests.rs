@@ -633,9 +633,13 @@ fn t5880_branch_on_station_s_stays_at_click() {
     let spread_b_before = b.w.net.station_spread(st_b).unwrap();
     let (bx, by) = (b.w.net.node_x[nb as usize], b.w.net.node_y[nb as usize]);
     let single_ext = [1.0, nb as f64, bx, by, 0.0, 0.0, 0.0, bx + 400.0, by, 0.0];
+    let pt = b.w.net.rail(eb, b.w.net.edge_recs[eb as usize].recs()[0].key).point(len_b);
+    let pick = [pt[0], pt[1], f64::NAN, f64::NAN];
+    b.set_route_join(&pick);
     let pv = b.preview_route(&single_ext, &[], 1, false);
     assert!(b.issues().is_empty(), "{}", b.issues());
     let ghost = super::tests::offset_tests::preview_polylines(&pv, &b.preview_speeds)[0][0];
+    b.set_route_join(&pick);
     assert_eq!(b.add_route(&single_ext, &[], 1, false), 0, "{}", b.issues());
     let br = b.route_pieces[0];
     let p = b.w.net.rail(br, b.w.net.edge_recs[br as usize].recs()[0].key).point(0.0);

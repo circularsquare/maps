@@ -101,16 +101,18 @@ fn t6661_a_joint_changes_no_answer() {
 fn t6661_single_platform_reaches_into_the_double() {
     use crate::track::wasm::stations::TEMPLATE_SINGLE;
     use crate::track::wasm::test_util::scenes::{eased_joint, eased_joint_with_pick, piece_near, station_named};
-    let place = |a: &mut TrackApi, y| {
-        let e = piece_near(a, 3040.0, 0.0);
-        a.add_station_as(3, e, 3040.0, 0.0, 200, "P".into(), TEMPLATE_SINGLE, 1, 3040.0, y)
+    let place = |a: &mut TrackApi, joint: u32, y| {
+        let x = a.w.net.node_x[joint as usize] + 40.0;
+        let e = piece_near(a, x, 0.0);
+        a.add_station_as(3, e, x, 0.0, 200, "P".into(), TEMPLATE_SINGLE, 1, x, y)
     };
     let mut fan = eased_joint();
-    assert_ne!(place(&mut fan.a, 0.0), 0);
+    assert_ne!(place(&mut fan.a, fan.single_joint, 0.0), 0);
     assert!(fan.a.issue_kinds().contains(&format!("PlatformRoom:Junction:{}:", fan.single_joint)), "{}", fan.a.issues());
 
-    let mut a = eased_joint_with_pick(true).a;
-    assert_eq!(place(&mut a, 3.0), 0, "{}", a.issues());
+    let picked = eased_joint_with_pick(true);
+    let mut a = picked.a;
+    assert_eq!(place(&mut a, picked.single_joint, 3.0), 0, "{}", a.issues());
     let cover = a.w.net.platform_cover(station_named(&a, "P"));
     assert!(cover.iter().any(|c| a.w.net.edge_tracks[c.piece as usize] == 2 && c.keys.len() == 1));
 }

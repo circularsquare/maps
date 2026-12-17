@@ -205,6 +205,7 @@ pub(crate) fn eased_joint_with_pick(north: bool) -> EasedJoint {
     b.construct_all();
     let a = b.finish(&[line]);
     let (wide_piece, narrow_piece, single) = (piece_near(&a, 1000.0, 0.0), piece_near(&a, 2000.0, 0.0), piece_near(&a, 3490.0, 390.0));
+    let single_joint = a.w.net.end_node(single, 0);
     EasedJoint { a, wide, narrow, line, taper, single_joint, wide_piece, narrow_piece, single }
 }
 
@@ -397,9 +398,15 @@ impl Default for TeardropShape {
     }
 }
 
+pub(crate) fn pick_leg(a: &mut TrackApi, west: u32, east: u32, y: f64) {
+    let offset = y.signum() * crate::track::params::TRACK_PITCH_M / 2.0;
+    a.set_route_join(&[a.w.net.node_x[west as usize], offset, a.w.net.node_x[east as usize], offset]);
+}
+
 pub(crate) fn one_way_legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64) {
     // A later reversal cannot move a leg to the matching track of either double.
     for (y, way) in [(gap, 1), (-gap, 2)] {
+        pick_leg(a, west, east, y);
         a.set_route_ways(&[way]);
         assert_eq!(a.add_route(&ends(at_node(a, west), at_node(a, east)), &[x, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
     }
@@ -417,6 +424,7 @@ pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
     for (y, way) in [(400.0, 1), (-400.0, 2)] {
         if loop_tracks == 1 {
+            b.a.set_route_join(&[jx, y, f64::NAN, f64::NAN]);
             b.a.set_route_ways(&[way]);
         }
         b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, y * s), &[], loop_tracks);

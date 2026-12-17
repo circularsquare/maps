@@ -49,6 +49,7 @@ pub(super) fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u3
     assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], rail, false), 0, "{}", a.issues());
     let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
     for y in [75.0, -75.0] {
+        if rail == 2 { test_util::scenes::pick_leg(&mut a, j0, j1, y); }
         assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
     }
     if rail == 2 {

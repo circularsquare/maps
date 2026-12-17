@@ -100,56 +100,27 @@ fn t5229_add_platform_on_third_track() {
     assert!(rows[2].1 >= 0.0 && rows[2].2 == 4, "laid after construct: {rows:?}");
 }
 
-/// T-5444: a node station at `m` (2000 m) between double track from the west and `east` tracks on east (0: the track's
-/// end): one platform (`one`) or two by the node's axis where `at` is empty, else its platforms by track; placed by an
-/// edit, which puts it on its home piece (T-5861).
-fn node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (TrackApi, u32) {
-    let (mut a, m) = node_at(east);
-    assert_eq!(a.run(Op::Station { node: m, data: Some(station_m(one, at)) }), 0, "{}", a.issues());
-    (a, m)
-}
-
-/// `node_station`'s track, and its node `m`.
-fn node_at(east: u8) -> (TrackApi, u32) {
-    use super::trackpaths_tests::{api, ends, free, node_near};
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let m = node_near(&a, 2000.0, 0.0);
-    if east > 0 {
-        assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], east, false), 0, "{}", a.issues());
-    }
-    (a, m)
-}
-
-/// Station M of 200 m with `one` and platforms `at`.
-fn station_m(one: u8, at: Vec<crate::track::net::PlatformAt>) -> crate::track::net::StationData {
-    crate::track::net::StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: crate::track::net::PlatformsAt(at), id: None }
-}
-
 /// T-5860: at a count change (double into single), trains arriving off single track stop at the platform on the home
 /// track running their way (`home_mate` way pick + `home_track`). Tested with both home orientations (`west` drawn
 /// eastward into M, where slot 0 is westbound, and drawn westward from M, where slot 0 is eastbound so a naive
 /// "first mate" fallback would pick the wrong platform).
 #[test]
 fn t5860_trains_off_single_track_stop_at_their_ways_platform() {
-    use super::trackpaths_tests::{api, ends, free, node_near};
+    use super::trackpaths_tests::{api, at_node, ends, free, node_near};
     use crate::track::compile::{WAY_AB, WAY_BA};
     use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
 
     for flip in [false, true] {
-        let (mut a, m, west_end) = if !flip {
-            let (a, m) = node_station(1, 0, vec![]);
-            (a, m, 1u8)
-        } else {
-            let mut a = api();
-            // Draw the double piece westward from M (2000, 0) to (0, 0) so slot 0 runs eastbound (toward M) and slot 1 runs westbound (away from M).
-            assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-            let m = node_near(&a, 2000.0, 0.0);
-            assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-            let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: PlatformsAt::default(), id: None };
-            assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
-            (a, m, 0u8)
-        };
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let m = node_near(&a, 2000.0, 0.0);
+        let joint = at_node(&a, m);
+        let west_tip = free(0.0, 0.0);
+        let route = if flip { ends(joint, west_tip) } else { ends(west_tip, joint) };
+        assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issues());
+        let west_end = u8::from(!flip);
+        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: PlatformsAt::default(), id: None };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
         let west = (0..a.w.net.edge_count() as u32)
             .find(|&e| a.w.net.edge_ok(e) && a.w.net.end_node(e, u32::from(west_end)) == m && a.w.net.edge_recs[e as usize].n() == 2)
             .expect("west 2-track piece");
