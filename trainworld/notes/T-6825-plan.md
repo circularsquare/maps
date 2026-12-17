@@ -1,5 +1,7 @@
 # T-6825 plan: an open line ends where its trains turn back
 
+**Call made mid-build, 12-17 12:23 (orchestrator, to t6825):** Fixture staged: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6825/fetched/trainsworld-berlin-day-48-1.save (her Downloads 'trainsworld-berlin-day-48 (1).save', copied by the orchestrator). Load it from there as t6551_her_berlin_save_node1 does, mark the test ignored like that one, confirm the cause (step 1), then build the plan, run agent_cargo.py test --full plus the ignored test by name, and report. On failing tests: fix your own code and carry on; ask before changing an expected result beyond the plan's t5199 change, loosening a check, or changing a rule.
+
 **Her call, 12-17 (a-2026-12-17-30):** take the new end. The platform she clicks is exact: trains pull into that
 platform and stop there. Where they turn (a crossover before it, or running past to a track end and back) is the
 game's choice. Her words: "'clicking the westbound platform' does literally mean that exact platform. i dont want to
