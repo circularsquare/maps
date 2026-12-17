@@ -1,5 +1,7 @@
 # T-6769 plan: an added track rejoins normal spacing past a side platform
 
+**Call made mid-build, 12-17 01:26 (orchestrator, to t6769):** Review findings: artifacts/trainworld/gemini/t6769-review.md (3 findings). Finding 1 is settled by the mid-build call at the top of notes/T-6769-plan.md on master: the beside walk stops at tracks that were not added, so the bend closes before the joint and the joined existing track stays put. Fix all three, then run agent_cargo.py test --full and report. General rule for the test run (trainworld/CLAUDE.md 'A failing test'): fix your own code and carry on; ask before changing any test's expected result, loosening or skipping a check, or changing a rule.
+
 **Mid-build call (orchestrator 1, 12-17 01:55), review finding 1 (artifacts/trainworld/gemini/t6769-review.md):** the
 beside walk stops at tracks that were not added, so the added track's bend closes before the joint (Room::Squeeze) and the
 joined existing track does not move (track rules precedence: existing rails staying put beats looks). No push on an added
