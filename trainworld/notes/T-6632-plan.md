@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 15:10 (orchestrator, to t6632):** Your report was held because sim/ changed after your last compile check: run venv/Scripts/python.exe trainworld/tools/agent_cargo.py check and fix what it finds. For the game run, start Vite with node trainworld/checks/dev-nowatch.mjs <free port in 6100-6199> (never npm run dev), and play.mjs start with --ready 900 (the machine is busy). One run on the Helsinki save against master as the plan says; if the game can't open after that wait, say so and report anyway. Then report with Fate.
 
+**Call made mid-build, 12-17 15:33 (orchestrator, to t6632):** review findings: artifacts/trainworld/claude/t6632-review.md (Opus, VERDICT: FIX, 2 findings, no plan change); fix them, run your full tests and report. As always: ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 Against master 6ef8463bc (12-17). Read only: nothing was built. Sim paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 Her words: 12-14 "yep they should definitely be able to stay on past the station"; 12-17 hold lifted.
 
