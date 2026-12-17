@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 91978cbe-9def-41f8-a6f3-e166d9dd7df8, name trainworld orchestrator 11, account 1, since 2026-12-17 11:07
-Updated: 2026-12-17 13:00
+Updated: 2026-12-17 13:10
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap 14.** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live game 0.4.7.4; no hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md (stale since 12-16). Exit list for 0.5 replacing 0.4.7: DECISIONS Track 12-12 entry (memory added 12-17); status write-up artifacts/trainworld/review/v05-status-2026-12-17.md (speed is the only unmet line).
@@ -18,8 +18,9 @@ Updated: 2026-12-17 13:00
 **World data:** China packs out on purpose; the watch's "missing: ... cells.bin" lines are expected.
 **Trees kept, no agent:** t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t6305/t6431/t6438 and artifacts/trainworld/scratch/figdiff-t5668/A, B: data junctions inside, never delete recursively. bplay and t6807 are in use (see above).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** local_34632259 (B) and local_54613c15 (new 11:10, takes A).
-**T-6824 (P2, her 11:08):** map won't pan while page text is selected; LANDED 91e7c9baf (c750). **T-6837** (end drop remakes 108 of 109 speed tables): plan notes/T-6837-plan.md (samePhasesOf/sameMetaOf compare time t, which speeds never read; probe first; Sonnet tw-builder ~40 min, ~8-10% off the end drop); Neon plan check running (notes/T-6837-check.md). Its open thought, not filed: should an end drop retime far lines at all (end_wait reset settles the whole subway; a sim change with a figure diff). **T-6483:** plan rewritten (notes/T-6483-plan.md, VERDICT simplest: the old L2 only; carry_pick_across lateral fallback, link_pick heading loop, end_target_offs lookup go; R57+R69 into R66, rows -2); Neon plan check running (notes/T-6483-check.md); then Neon ~50 min. Fresh-click question a-2026-12-17-40, default one track (today), doesn't block.
+**Standbys:** local_34632259 (B) and local_54613c15 (A); orchestrator 11 hands over to A at 13:10, so start one replacement on her next turn.
+**8800:** 8e3337ac9; master now has T-6829, T-6827, T-6820, T-6822, T-6807 (part), T-6824: rebuild 8800 when she wants to play (her ask: "yeah lets build 8800 when we can").
+**T-6824 (P2, her 11:08):** map won't pan while page text is selected; LANDED 91e7c9baf (c750). **T-6837** (end drop remakes 108 of 109 speed tables): plan notes/T-6837-plan.md (samePhasesOf/sameMetaOf compare time t, which speeds never read; probe first; Sonnet tw-builder ~40 min, ~8-10% off the end drop); Neon plan check PASS (notes/T-6837-check.md, plan + check uncommitted): next, commit both, brief.py T-6837 --kind edit --model sonnet, launch a tw-builder (probe first). Its open thought, not filed: should an end drop retime far lines at all (end_wait reset settles the whole subway; a sim change with a figure diff). **T-6483:** plan rewritten (notes/T-6483-plan.md, VERDICT simplest: the old L2 only; carry_pick_across lateral fallback, link_pick heading loop, end_target_offs lookup go; R57+R69 into R66, rows -2); plan + check PASS committed; Neon t6483 building since 13:07 (~50 min), then Opus code review. Fresh-click question a-2026-12-17-40, default one track (today), doesn't block.
 **Task ids:** given to running workers: T-6828 (t6822), T-6839 (t6825), T-6840 (t6807); next free T-6849 (world data uses ids in the same range: check TASKS.md and ARCHIVE.md).
 
 ## From the questions tab
