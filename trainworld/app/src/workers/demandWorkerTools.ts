@@ -81,6 +81,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
     p.set_gaps(m.gaps ?? new Float32Array(0)); // T-4514, before set_network
     p.set_islands(m.islands ?? new Uint32Array(0)); // T-3978, before set_network
     p.set_back_stops(m.back ?? new Uint32Array(0)); // T-3348, before set_network
+    p.set_runs_on(m.on ?? new Uint32Array(0)); // T-6632, before set_network
     // T-1277, T-6525: riders weigh each km and boarding at the fare charged at its stop (`fareS`, `baseS`)
     // relative to this population's own multiple (`own`), so one-multiple networks send all 1s.
     let scale = 1, rounded: ReturnType<typeof roundedDefault> = null, own = { base: 1, rate: 1 };

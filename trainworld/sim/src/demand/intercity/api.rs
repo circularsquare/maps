@@ -466,6 +466,8 @@ pub struct IntercityApi {
     pub(super) bus_in: (Vec<u32>, Vec<f32>),
     /// `DemandApi::set_back_stops` (T-3348).
     pub(super) back_in: Vec<u32>,
+    /// `DemandApi::set_runs_on` (T-6632).
+    pub(super) on_in: Vec<u32>,
     /// `DemandApi::set_stairs` (T-3888).
     pub(super) pier_in: (Vec<u8>, Vec<u8>),
     /// `DemandApi::set_tram_lines` (T-3919).

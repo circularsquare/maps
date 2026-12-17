@@ -262,13 +262,13 @@ pub const EVEN_RIDE_MIN: f32 = (crate::shared::SAME_RIDE_S / 60.0) as f32;
 /// skipping a stop has another next stop. Buses and ferries can pass, so are in no class. Per route
 /// node, the least route node of its class of two or more lines, else `NONE`; empty when no class is.
 #[allow(clippy::too_many_arguments)]
-fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn_next: &[u32], rn_ride: &[f32], rn_dx: &[f32], rn_dy: &[f32], rn_wrap: &[bool], rn_tph: &[f32]) -> Vec<u32> {
+fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn_next: &[u32], rn_ride: &[f32], rn_dx: &[f32], rn_dy: &[f32], rn_on: &[bool], rn_tph: &[f32]) -> Vec<u32> {
     let nr = rn_line.len();
     let track: Vec<bool> = (0..net.n_lines()).map(|l| net.stairs_line(l)).collect();
     // (station, next station, platform here, platform there, ride, route node)
     let mut by: Vec<([u32; 6], u32, u32)> = vec![];
     for r in 0..nr {
-        if rn_tph[r] <= 0.0 || rn_wrap[r] || rn_next[r] == NONE || !track[rn_line[r] as usize] {
+        if rn_tph[r] <= 0.0 || rn_on[r] || rn_next[r] == NONE || !track[rn_line[r] as usize] {
             continue;
         }
         let x = rn_next[r] as usize - s;
@@ -311,17 +311,22 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     let st_wait: Vec<f32> = (0..s).map(|v| wait_factor(net, v)).collect();
     let st_bld = in_buildings(net);
     let platforms = net.stop_x.len() == net.line_stops.len() && net.stop_y.len() == net.line_stops.len();
-    // route nodes where a circle's train rides on round to the first stop (T-798): nobody boards
-    // there, since the first stop's own route node has the same trains
-    let mut rn_wrap: Vec<bool> = vec![];
+    // route nodes where a train carries on into another run's first stop (T-6632): nobody boards
+    // there, since the target's first route node has the same trains
+    let mut rn_on: Vec<bool> = vec![];
     // T-3888: each route node's stop (an index into `line_stops`), for its stairs
     let mut rn_stop: Vec<u32> = vec![];
     for l in 0..net.n_lines() {
         let (a, b) = (net.line_off[l] as usize, net.line_off[l + 1] as usize);
-        let wrap = net.line_wrap.get(l).copied().unwrap_or(false);
+        let on = net.line_on.get(l).copied().unwrap_or([NONE; 2]);
         for dir in 0..2 {
             let base = s + rn_station.len();
             let len = b - a;
+            let to = on[dir];
+            let next_on = if to == NONE { NONE } else {
+                let (tl, td) = ((to >> 1) as usize, (to & 1) as usize);
+                (s + 2 * net.line_off[tl] as usize + td * (net.line_off[tl + 1] - net.line_off[tl]) as usize) as u32
+            };
             for i in 0..len {
                 let k = if dir == 0 { a + i } else { b - 1 - i };
                 // T-3348: the reverse run may stop at a platform beside the listed stop, its own
@@ -337,21 +342,13 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
                 rn_dx.push(dx);
                 rn_dy.push(dy);
                 let ride = if i + 1 < len {
-                    if dir == 0 {
-                        net.hop_min[k]
-                    } else if net.hop_back.is_empty() {
-                        net.hop_min[k - 1]
-                    } else {
-                        net.hop_back[k]
-                    }
-                } else if wrap {
+                    if dir == 0 { net.hop_min[k] } else if net.hop_back.is_empty() { net.hop_min[k - 1] } else { net.hop_back[k] }
+                } else if next_on != NONE {
                     if dir == 0 || net.hop_back.is_empty() { net.hop_min[b - 1] } else { net.hop_back[a] }
-                } else {
-                    0.0
-                };
+                } else { 0.0 };
                 rn_ride.push(ride);
-                rn_next.push(if i + 1 < len { (base + i + 1) as u32 } else if wrap { base as u32 } else { NONE });
-                rn_wrap.push(wrap && i + 1 == len);
+                rn_next.push(if i + 1 < len { (base + i + 1) as u32 } else { next_on });
+                rn_on.push(next_on != NONE && i + 1 == len);
                 rn_stop.push(k as u32);
             }
         }
@@ -381,7 +378,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         let node = (s + r) as u32;
         let l = rn_line[r] as usize;
         if rn_next[r] != NONE {
-            if !rn_wrap[r] && boards(r) {
+            if !rn_on[r] && boards(r) {
                 edges.push((st, node, board_cost(headway(l), st_wait[st as usize], change_f_of(&st_bld, st as usize), p), NONE));
             }
             edges.push((node, rn_next[r], rn_ride[r] * rn_busw.get(r).copied().unwrap_or(1.0), node));
@@ -473,7 +470,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         let h = headway(l as usize);
         if h > 0.0 && h.is_finite() && phi(r) > 0.0 && boards(r) { 60.0 / h } else { 0.0 }
     }).collect();
-    let rn_even = even_classes(net, s, &rn_station, &rn_line, &rn_next, &rn_ride, &rn_dx, &rn_dy, &rn_wrap, &rn_tph);
+    let rn_even = even_classes(net, s, &rn_station, &rn_line, &rn_next, &rn_ride, &rn_dx, &rn_dy, &rn_on, &rn_tph);
     // T-4514: each class's factor on its evenly spaced wait this period, where any is past 1
     let rn_gap: Vec<f32> = if rn_even.is_empty() || net.gap_f.len() != super::super::network::PERIODS * nr {
         vec![]
@@ -1920,7 +1917,7 @@ impl Search<'_> {
         while r0 < nr {
             let r1 = r0 + g.rn_line[r0..].iter().take_while(|&&l| l == g.rn_line[r0]).count();
             let len = (r1 - r0) / 2;
-            let circle = if g.rn_next[r0 + len - 1] != NONE { len as i32 } else { 0 };
+            let circle = if g.rn_next[r0 + len - 1] == (s + r0) as u32 { len as i32 } else { 0 };
             for k in 0..len {
                 at[r0 + k] = (k as i32, 1, circle);
                 at[r0 + len + k] = ((len - 1 - k) as i32, -1, circle);

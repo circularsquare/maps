@@ -253,6 +253,8 @@ pub(crate) struct Service {
     /// `Network::back_stops` (`set_back_stops`, T-3348), demand stations; empty where every
     /// reverse stop is the listed stop's.
     pub(crate) back: Vec<u32>,
+    /// `Network::line_on` (`set_runs_on`, T-6632); empty where no run carries on.
+    pub(crate) on: Vec<[u32; 2]>,
     /// `Network::line_pier` and `Network::stop_street` (`set_stairs`, T-3888, T-4041).
     pub(crate) pier: Vec<bool>,
     pub(crate) street: Vec<bool>,
@@ -275,6 +277,7 @@ pub(crate) struct NetInputs<'a> {
     pub tram: &'a [u8],
     pub pier: &'a (Vec<u8>, Vec<u8>),
     pub back: &'a [u32],
+    pub on: &'a [u32],
     pub span: &'a [f32],
     pub gaps: &'a [f32],
     pub islands: &'a [u32],
@@ -290,6 +293,7 @@ impl NetInputs<'_> {
             ("ferry lines", self.pier.0.len(), self.lines, "line"),
             ("stops at grade", self.pier.1.len(), self.stops, "stop"),
             ("back stops", self.back.len(), self.stops, "stop"),
+            ("runs on", self.on.len(), 2 * self.lines, "line and direction"),
             ("span", self.span.len(), PERIODS * 2 * self.stops, "period and route node"),
             ("gaps", self.gaps.len(), PERIODS * 2 * self.stops, "period and route node"),
             ("islands", self.islands.len(), 2 * self.stops, "route node"),
@@ -298,6 +302,24 @@ impl NetInputs<'_> {
         .filter(|&&(_, got, want, _)| got != 0 && got != want)
         .map(|&(what, got, want, per)| format!("{what}: {got} entries, one per {per} wants {want}"))
         .collect();
+        let mut bad = bad;
+        if self.on.len() == 2 * self.lines {
+            let mut seen = vec![false; 2 * self.lines];
+            for &v in self.on {
+                if v == u32::MAX {
+                    continue;
+                }
+                if (v as usize) >= 2 * self.lines {
+                    bad.push(format!("runs on: target {v} out of range for {} lines", self.lines));
+                    break;
+                }
+                if seen[v as usize] {
+                    bad.push(format!("runs on: target {v} ridden into twice"));
+                    break;
+                }
+                seen[v as usize] = true;
+            }
+        }
         if bad.is_empty() { Ok(()) } else { Err(format!("network inputs disagree ({})", bad.join("; "))) }
     }
 }
@@ -316,6 +338,7 @@ pub(crate) struct SvcInputs<'a> {
     pub tram: &'a [bool],
     pub pier: &'a (Vec<u8>, Vec<u8>),
     pub back: &'a [u32],
+    pub on: &'a [u32],
     pub span: &'a [f32],
     pub gaps: &'a [f32],
     pub islands: &'a [u32],
@@ -339,7 +362,8 @@ impl Service {
         } else {
             vec![]
         };
-        let real = busmerge::Real { st_xy, off: &line_off, stops, times: &times, st_map: &places, px: &px, py: &py, place_ok: &ok };
+        let on = runs_on_for(i.on, nl);
+        let real = busmerge::Real { st_xy, off: &line_off, stops, times: &times, st_map: &places, px: &px, py: &py, place_ok: &ok, on: &on };
         let busmerge::Layout { st_x, st_y, st_map, line_off: d_off, stops: d_stops, times: d_times, stop_xy, fold } = busmerge::layout(&real, merge.1);
         let n = st_x.len();
         let back = demand_back(&st_map, stops, i.back);
@@ -357,6 +381,7 @@ impl Service {
             st_bus,
             st_tram: tram_stops(&st_map, n, stops, &line_off, i.tram, i.ups),
             back,
+            on,
             pier: pier_lines(&i.pier.0, nl),
             street,
             group: demand_groups(&st_map, n, i.complex),
@@ -401,6 +426,15 @@ pub(crate) fn islands_for(islands: &[u32], stops: usize) -> Vec<u32> {
     if islands.len() == 2 * stops && islands.iter().any(|&v| v != 0) { islands.to_vec() } else { vec![] }
 }
 
+/// T-6632: `on` as `[u32; 2]` per line where any run carries on, else empty.
+pub(crate) fn runs_on_for(on: &[u32], nl: usize) -> Vec<[u32; 2]> {
+    if on.len() == 2 * nl && on.iter().any(|&v| v != u32::MAX) {
+        on.chunks_exact(2).map(|c| [c[0], c[1]]).collect()
+    } else {
+        vec![]
+    }
+}
+
 /// Equal to the bit (T-124: a kept period must be exactly what a fresh solve would give).
 pub(crate) fn same_bits(a: &[f32], b: &[f32]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
@@ -425,6 +459,7 @@ impl Service {
             && self.st_bus == o.st_bus
             && self.st_tram == o.st_tram
             && self.back == o.back
+            && self.on == o.on
             && self.pier == o.pier
             && self.street == o.street
             && self.islands == o.islands

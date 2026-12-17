@@ -1668,6 +1668,41 @@ fn reverse_stops_reach_the_graph() {
     println!("rail trips, period 0: {rail:.1} with the platform beside, {:.1} without", api.summary(0)[2]);
 }
 
+/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): `set_runs_on` reaches the
+/// kernel, refuses a length or target mismatch, and marks a layout changed when only a continuation
+/// changes.
+#[test]
+fn runs_on_reaches_the_graph_and_checks_length() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    let nl = n.len();
+    // length mismatch refused
+    api.set_runs_on(&[u32::MAX; 1]);
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    // out-of-range target refused
+    let mut bad = vec![u32::MAX; 2 * nl];
+    bad[0] = (2 * nl) as u32;
+    api.set_runs_on(&bad);
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+    // valid continuation on line 0 (run 0 -> run 1) reaches the kernel
+    let mut on = vec![u32::MAX; 2 * nl];
+    on[0] = 1;
+    api.set_runs_on(&on);
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    let svc = api.svc.as_ref().unwrap();
+    let net = DemandApi::period_net(svc, 0);
+    assert_eq!(net.line_on[0], [1, u32::MAX]);
+    let g = kernel::build_graph(&net, &Params::default());
+    let l0 = n[0] as usize;
+    assert_eq!(g.rn_next[l0 - 1], (g.n_st + l0) as u32);
+    // same_layout is true with the same continuation, false when cleared
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    assert!(api.layout_same);
+    api.set_runs_on(&[]);
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    assert!(!api.layout_same);
+    assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).line_on.is_empty());
+}
+
 fn bits(v: &[f32]) -> Vec<u32> {
     v.iter().map(|x| x.to_bits()).collect()
 }

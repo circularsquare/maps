@@ -293,6 +293,7 @@ impl DemandApi {
             bus_in: (vec![], vec![]),
             tram_in: vec![],
             back_in: vec![],
+            on_in: vec![],
             pier_in: (vec![], vec![]),
             ferry: vec![],
             same: 0,

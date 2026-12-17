@@ -134,6 +134,8 @@ pub(crate) struct Real<'a> {
     pub px: &'a [f32],
     pub py: &'a [f32],
     pub place_ok: &'a [bool],
+    /// T-6632: per line and direction, the packed `2 * line + dir` it carries on into, or `NONE`; empty for none.
+    pub on: &'a [[u32; 2]],
 }
 
 /// Which places may merge: bus only (`bus`, from `demand_catches`), no tram stop or BRT station, and every
@@ -340,10 +342,6 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
     for l in 0..nl {
         let (a, n) = (r.off[l] as usize, (r.off[l + 1] - r.off[l]) as usize);
         let (da, m) = (d_off[l] as usize, (d_off[l + 1] - d_off[l]) as usize);
-        // a circle (T-798) only where the real line rides on round from its last stop in some period, as
-        // `period_net` reads it; a line that just ends where it began is none
-        let real_wrap = n >= 3 && r.times.len() == TIMES_PER_STOP * nstops && (0..PERIODS).any(|q| r.times[TIMES_PER_STOP * a + q * n + n - 1] > 0.0);
-        let wrap = m >= 3 && dstops[da] == dstops[da + m - 1] && real_wrap;
         for dir in 0..2 {
             for i in 0..m {
                 let dn = 2 * da + dir * m + i;
@@ -358,18 +356,34 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
                     rr.push(rn as u32);
                 }
                 rr_off.push(rr.len() as u32);
-                let base = 2 * da + dir * m;
                 if i > 0 {
                     prev[dn] = (dn - 1) as u32;
-                } else if wrap {
-                    prev[dn] = (base + m - 1) as u32;
                 }
                 if i + 1 < m {
                     next[dn] = (dn + 1) as u32;
-                } else if wrap {
-                    next[dn] = base as u32;
                 }
             }
+        }
+    }
+    // T-6632: continuations at ends where trains carry on into another run (or the same run on a circle)
+    for (l, on) in r.on.iter().enumerate() {
+        let (da, m) = (d_off[l] as usize, (d_off[l + 1] - d_off[l]) as usize);
+        if m == 0 {
+            continue;
+        }
+        for (dir, &to) in on.iter().enumerate() {
+            if to == NONE {
+                continue;
+            }
+            let (tl, td) = ((to >> 1) as usize, (to & 1) as usize);
+            let (tda, tm) = (d_off[tl] as usize, (d_off[tl + 1] - d_off[tl]) as usize);
+            if tm == 0 {
+                continue;
+            }
+            let last = 2 * da + dir * m + m - 1;
+            let first_dn = 2 * tda + td * tm;
+            next[last] = first_dn as u32;
+            prev[first_dn] = last as u32;
         }
     }
     let stop_st: Vec<u32> = r.stops.to_vec();

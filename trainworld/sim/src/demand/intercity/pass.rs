@@ -39,6 +39,7 @@ impl IntercityApi {
             islands_in: vec![],
             bus_in: (vec![], vec![]),
             back_in: vec![],
+            on_in: vec![],
             pier_in: (vec![], vec![]),
             tram_in: vec![],
             chunk: 0.,

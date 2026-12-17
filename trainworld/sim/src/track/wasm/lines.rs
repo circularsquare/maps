@@ -927,6 +927,12 @@ impl TrackApi {
             _ => 0,
         }
     }
+    /// T-6632: per run (0, 1), the run it carries on into (`LineSvc::after(r)` where `carries_on[r]`),
+    /// or -1 where trains turn back; empty for a line with no service.
+    pub fn line_runs_on(&self, line: u32) -> Vec<i32> {
+        self.svc_geom(line)
+            .map_or(vec![], |l| (0..2).map(|r| if l.carries_on[r] { l.after(r) as i32 } else { -1 }).collect())
+    }
     /// T-3021: turn the end of a line whose stop before the branch is `station` round the loop
     /// there (`stop_tiers`' tier 7), run one way: one edit, one undo.
     pub fn turn_end(&mut self, id: u32, station: u32) -> u32 {

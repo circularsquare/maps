@@ -23,15 +23,16 @@ globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}
 const SHAPE = {
   frame: 'view', fare: 'view',
   stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], fz: ['station', 1],
-  passages: 'part',
-  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], pierLines: ['line', 1],
+  passages: 'part', apart: 'part', borders: 'skip',
+  lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], pierLines: ['line', 1], on: ['line', 2],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
-  hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], fzPassOff: 'part', fzPass: 'part',
+  hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], gaps: ['node', 3], islands: ['node', 1], fzPassOff: 'part', fzPass: 'part',
   fareS: ['station', 1], baseS: ['station', 1],
 };
 
 try {
   const C = await server.ssrLoadModule('/src/workers/demandClusters.ts');
+  const { HOME_CITY } = await server.ssrLoadModule('/src/game/cities.ts');
   const { PERIODS, TIMES_PER_STOP } = await server.ssrLoadModule('/src/game/periods.ts');
   const src = readFileSync(root + '/src/workers/demandProtocol.ts', 'utf8');
   const body = src.slice(src.indexOf('export interface DemandNetwork'));
@@ -39,7 +40,7 @@ try {
   const unknown = names.filter((k) => !(k in SHAPE));
   check(names.length > 20 && !unknown.length, 'every DemandNetwork field has a shape in this check', unknown.length ? `unknown: ${unknown.join(', ')}` : `${names.length} fields`);
   const P = PERIODS.length;
-  SHAPE.tph = ['line', P]; SHAPE.span = ['node', P]; SHAPE.times = ['stop', TIMES_PER_STOP];
+  SHAPE.tph = ['line', P]; SHAPE.span = ['node', P]; SHAPE.gaps = ['node', P]; SHAPE.times = ['stop', TIMES_PER_STOP];
 
   // lines of 3 stops in a row, 3 km apart: stations 0-2, 2-4 (line 1, every flag), 4-6
   const lineN = [3, 3, 3], stopsOf = [0, 1, 2, 2, 3, 4, 4, 5, 6];
@@ -51,12 +52,16 @@ try {
     stXY: Float32Array.from({ length: 2 * S }, (_, i) => (i % 2 ? 0 : 3000 * (i / 2))),
     complex: Uint32Array.from({ length: S }, (_, i) => i),
     ups: set(Uint8Array, S, [2, 3]), fz: set(Uint32Array, S, [2, 3], 7),
-    passages: Uint32Array.from([2, 3]),
+    passages: Uint32Array.from([2, 3]), apart: Uint32Array.from([2, 3]), borders: '{}',
     lineN: Uint32Array.from(lineN), stops: Uint32Array.from(stopsOf),
     back: Uint32Array.from(stopsOf.map((s, k) => (k === 4 ? 4 : s))),
+    // line 0 run 0 -> line 0 run 1 (dropped when line 0 is cut in reachView); line 1 run 0 -> line 1 run 1 (kept, whole in both views)
+    on: Uint32Array.from([1, 0xffffffff, 3, 0xffffffff, 0xffffffff, 0xffffffff]),
     times: new Float32Array(TIMES_PER_STOP * nStops).fill(60), tph: new Float32Array(P * 3).fill(6),
     cars: new Float32Array(3).fill(4), fare: { base: 2.5, perKm: 0.2 }, hopKm: new Float32Array(nodes).fill(3),
     span: new Float32Array(PERIODS.length * nodes).fill(0.5),
+    gaps: new Float32Array(PERIODS.length * nodes).fill(1.5),
+    islands: set(Uint32Array, nodes, [6, 7], 9),
     fareW: new Float32Array(nodes).fill(1.5), baseW: new Float32Array(nodes).fill(1.25),
     catchN: set(Uint32Array, nStops, [3, 4], 2), catchXY: Float32Array.from([6000, 0, 6100, 0, 6000, 10, 6100, 10]),
     ferry: set(Uint8Array, 3, [1]), tram: set(Uint8Array, 3, [1]), pierLines: set(Uint8Array, 3, [1]), streetStops: set(Uint8Array, nStops, [3, 4]),
@@ -68,7 +73,7 @@ try {
   check(!missing.length, 'the fixture sets every field', missing.join(', '));
 
   const box = [-1e9, -1e9, 1e9, 1e9];
-  const [cl] = C.splitClusters(n, [{ id: 'nyc', box }], null, 1);
+  const [cl] = C.splitClusters(n, [{ id: HOME_CITY, box }], null, 1);
   const reach = Uint8Array.from({ length: S }, (_, s) => (s === 2 || s === 3 ? 1 : 0));
   const v = C.reachView(n, cl, reach);
   const views = { 'cluster network': cl.net, 'reach view': v.net };
@@ -85,6 +90,12 @@ try {
   }
   check(v.net.stops.length === 5 && cl.net.stops.length === 9, 'the views are cut as meant', `${cl.net.stops.length} and ${v.net.stops.length} stops`);
   check([...(cl.net.tram ?? [])].join('') === '010' && [...(v.net.tram ?? [])].join('') === '01', 'the tram flag follows its line', `${[...(cl.net.tram ?? [])]} and ${[...(v.net.tram ?? [])]}`);
+  const NO = 0xffffffff;
+  check(
+    [...(cl.net.on ?? [])].join(',') === [1, NO, 3, NO, NO, NO].join(',') && [...(v.net.on ?? [])].join(',') === [NO, NO, 3, NO].join(','),
+    'on renumbers and drops cut lines in reachView',
+    `cluster=[${[...(cl.net.on ?? [])]}] reach=[${[...(v.net.on ?? [])]}]`,
+  );
 } finally {
   await server.close();
 }

@@ -51,6 +51,10 @@ impl IntercityApi {
     pub fn set_back_stops(&mut self, back: &[u32]) {
         self.back_in = back.to_vec();
     }
+    /// `DemandApi::set_runs_on` (T-6632).
+    pub fn set_runs_on(&mut self, on: &[u32]) {
+        self.on_in = on.to_vec();
+    }
     /// `DemandApi::set_stairs` (T-3888).
     pub fn set_stairs(&mut self, ferry_lines: &[u8], street_stops: &[u8]) {
         self.pier_in = (ferry_lines.to_vec(), street_stops.to_vec());

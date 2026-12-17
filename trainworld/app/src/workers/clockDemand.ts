@@ -587,6 +587,8 @@ export function buildSnapshot(): NetworkSnapshot {
         ...(bIsl?.some((v) => v !== 0) ? { islands: bIsl } : {}),
       };
     }
+    const ro = a.line_runs_on(id);
+    const runsOn: [number, number] | undefined = ro.length >= 2 && (ro[0] >= 0 || ro[1] >= 0) ? [ro[0], ro[1]] : undefined;
     lines.push({
       id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
       hopKm,
@@ -601,8 +603,8 @@ export function buildSnapshot(): NetworkSnapshot {
       ...passFaresObj,
       turnaroundS: li[i + LINE_COL.turn], cars: bus ? BUSES[a.bus_size(id) as BusSize].cars : ferry ? BOATS[boat].cars : li[i + LINE_COL.carsFit],
       ...(bus ? { catches: bus } : {}),
-      // T-798: a circle's riders ride on round through its first stop, standing the dwell there
-      ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + LINE_COL.dwell]) } : {}),
+      // T-6632: runs whose trains carry on past their last stop into another run (or the same run on a circle), standing the dwell there
+      ...(runsOn ? { runsOn, onS: Math.max(1, li[i + LINE_COL.dwell]) } : {}),
       ...(spanOut ? { span: spanOut } : {}),
       ...(gapsOut ? { gaps: gapsOut } : {}),
       ...(islandsOut ? { islands: islandsOut } : {}),

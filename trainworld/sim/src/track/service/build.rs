@@ -835,7 +835,7 @@ impl Service {
                 && now.kind == old_kind && now.one_way == old_one_way && now.carries_on == old_carries
                 && (now.stops.first().copied(), now.stops.last().copied()) == old_ends;
             now.end_wait = if same_ends { old_end_wait } else { [[0.0; 2]; SLOTS] };
-            if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
+            if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only || now.carries_on != old_carries {
                 demand.push(l);
             }
         }

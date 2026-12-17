@@ -121,11 +121,12 @@ levels:
    are in no subzone: their commuters drive or walk. Access and subzones together are rebuilt on
    every edit (counts and timings: notes/T-720.md, notes/T-090.md).
 4. **Station-to-station times**: one reverse strategy search per destination station over station
-   nodes plus one node per stop per direction per line (T-069). On a circle line (T-798,
-   `Network::line_wrap`) each direction's last node rides on to its first, costing the stand at
-   the first stop, and nobody boards at the last: a rider rides through the first stop the short
-   way around without changing; on a one-way loop (T-2981) run 1 has no train due anywhere (its span is
-   0), so the long way around is the only ride. **At each station riders take whichever of its
+   nodes plus one node per stop per direction per line (T-069). Where the train carries on at an
+   end without turning back (T-6632, `Network::line_on`, set via `set_runs_on`; a circle line,
+   T-798, carries on into its own first stop), that direction's last node rides on to the first
+   node of the run it carries on into, costing the stand at that end, and nobody boards at the
+   last: a rider stays aboard through the end without changing; on a one-way loop (T-2981) run 1
+   has no train due anywhere (its span is 0), so the long way around is the only ride. **At each station riders take whichever of its
    useful lines gets them to their stop first, or the first train that comes** (Anita 2026-11-22,
    T-4041: "evenly distribute the passengers by when they arrive", then "some people would probably
    just take the first train that comes ... take us like 75% of the way"): a rider turns up at a

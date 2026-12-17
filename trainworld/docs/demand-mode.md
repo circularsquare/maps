@@ -69,8 +69,8 @@ length: the base times the mean of the fare scales of the first and last stops (
 `base_pair`), and each stretch times the mean of its two stops' fare scales (`set_fare_mul`,
 `meanScale`), so both directions cost the same and riders weigh the exact fare income charges
 (T-6525; a stop outside every city zone takes its nearest city's). **A transfer fare** (T-1801, `Params::xfer_fare`, $0 in a new game) is paid on each
-boarding after a trip's first, a change within a station complex included and a circle line ridden
-round not one, in the curve's units times the rider's country's (or city's) scale, at `fare_w`.
+boarding after a trip's first, a change within a station complex included and a ride through an end
+where the train carries on not one, in the curve's units times the rider's country's (or city's) scale, at `fare_w`.
 It is in each boarding's cost with the change's fixed minutes (`Params::change_min`), which the
 trip's first boarding takes off again, so route choice sees it on each strategy's expected
 changes and mode choice on the skim; fare income counts it at the route node boarded after the

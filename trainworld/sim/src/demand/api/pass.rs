@@ -35,7 +35,7 @@ impl DemandApi {
             st_group: svc.group.clone(),
             stop_x: svc.stop_xy.iter().step_by(2).copied().collect(),
             stop_y: svc.stop_xy.iter().skip(1).step_by(2).copied().collect(),
-            line_wrap: vec![false; nl],
+            line_on: svc.on.clone(),
             span: svc.span.clone(),
             gap_f: svc.gaps.clone(),
             rn_island: svc.islands.clone(),
@@ -58,9 +58,6 @@ impl DemandApi {
                 net.hop_min[a + k] = svc.times[o + q * n + k] / 60.0;
                 net.hop_back[a + k] = svc.times[o + (PERIODS + q) * n + k] / 60.0;
             }
-            // T-798: a circle is a line whose last stop is its first, with a time to ride on
-            // round from it (`Service::times`)
-            net.line_wrap[l] = n >= 3 && svc.stops[a] == svc.stops[b - 1] && svc.times[o + q * n + n - 1] > 0.0;
             let hw: [f32; PERIODS] = std::array::from_fn(|p| {
                 let t = svc.tph[l][p];
                 if t > 0.0 { 60.0 / t } else { f32::INFINITY }

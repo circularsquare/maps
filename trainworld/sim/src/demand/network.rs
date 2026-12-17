@@ -64,10 +64,10 @@ pub struct Network {
     /// change of trains walks between platforms (T-717). Empty: every platform at its station.
     pub stop_x: Vec<f32>,
     pub stop_y: Vec<f32>,
-    /// Per line, a circle (T-798): its last stop is its first and trains carry on round, so a
-    /// rider may ride through it (`hop_min` at the last stop and `hop_back` at the first are the
-    /// stand there). Empty: none.
-    pub line_wrap: Vec<bool>,
+    /// T-6632: per line and direction (0, 1), the packed `(2 * line + dir)` whose first stop
+    /// trains carry on into from this direction's last stop (`u32::MAX` where they turn back);
+    /// `hop_min` at run 0's last stop and `hop_back` at run 1's first are the stand there. Empty: none.
+    pub line_on: Vec<[u32; 2]>,
     /// T-842: per period and route node (`q * route nodes + r`, route nodes as `kernel::build_graph`
     /// numbers them), the share of the riders arriving there whose wait for the next train is within
     /// their tolerance (`track::span`). Empty: 1 everywhere.
@@ -298,7 +298,7 @@ pub fn synth_network() -> Network {
         st_group: vec![],
         stop_x: vec![],
         stop_y: vec![],
-        line_wrap: vec![],
+        line_on: vec![],
         span: vec![],
         gap_f: vec![],
         rn_island: vec![],

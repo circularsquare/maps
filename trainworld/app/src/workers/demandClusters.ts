@@ -308,8 +308,8 @@ export function reachView(n: DemandNetwork, c: Cluster, reach: Uint8Array): PopV
     if (back) for (let k = 0; k < p; k++) back[o + k] = stLocal[n.back![g + a + k]];
     for (let r = 0; r < TIMES_PER_STOP; r++) {
       times.set(n.times.subarray(TIMES_PER_STOP * g + r * m + a, TIMES_PER_STOP * g + r * m + b + 1), TIMES_PER_STOP * o + r * p);
-      // run 0 ends at the span's last stop, run 1 at its first; a whole circle keeps its ride on
-      // round through its first stop (T-798)
+      // run 0 ends at the span's last stop, run 1 at its first: zero the hop past the cut so edits
+      // past the pad stop don't disturb `viewDiff` or `same_periods`; whole lines keep their stand
       if (a > 0 || b < m - 1) times[TIMES_PER_STOP * o + r * p + (r < PERIODS.length ? p - 1 : 0)] = 0;
     }
     // route nodes: the span's p stops in order, then reversed (the whole line's alike)
@@ -326,7 +326,8 @@ export function reachView(n: DemandNetwork, c: Cluster, reach: Uint8Array): PopV
     o += p;
   });
   const at = spans.flatMap(([l, a, b]) => Array.from({ length: b - a + 1 }, (_, k) => lineOff[l] + a + k)), ls = spans.map(([l]) => l);
-  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const whole = spans.map(([l, a, b]) => a === 0 && b === n.lineN[l] - 1);
+  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, ls, whole), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
   return { net, stLocal, nodeGlobal, pads: Uint32Array.from(pads) };
 }
 
@@ -372,6 +373,28 @@ function fareWOf(n: DemandNetwork, nodeGlobal: Uint32Array): { fareW?: Float32Ar
 /** T-3348: a view's run 1 stations, where any differs from its stop */
 function backOf(back: Uint32Array | null, stops: Uint32Array): { back?: Uint32Array } {
   return back && back.some((s, k) => s !== stops[k]) ? { back } : {};
+}
+
+const NO_ON = 0xffffffff;
+/** T-6632: the whole network's carry-on continuations (`n.on`), renumbered to the view's lines; a
+ * continuation is kept only where both its line and its target are in the view (and whole, when `whole`
+ * is given). Absent when none survives. */
+function runsOnOf(n: DemandNetwork, lines: number[], whole?: boolean[]): { on?: Uint32Array } {
+  if (!n.on || n.on.length !== 2 * n.lineN.length) return {};
+  const local = new Int32Array(n.lineN.length).fill(-1);
+  lines.forEach((l, i) => { if (!whole || whole[i]) local[l] = i; });
+  const out = new Uint32Array(2 * lines.length).fill(NO_ON);
+  let any = false;
+  lines.forEach((l, i) => {
+    if (whole && !whole[i]) return;
+    for (let dir = 0; dir < 2; dir++) {
+      const to = n.on![2 * l + dir];
+      if (to === NO_ON) continue;
+      const tl = local[to >>> 1];
+      if (tl >= 0) { out[2 * i + dir] = 2 * tl + (to & 1); any = true; }
+    }
+  });
+  return any ? { on: out } : {};
 }
 
 /** The DemandNetwork fields with one flag per line, per stop (as `stops`) or per station, copied to a view
@@ -473,11 +496,11 @@ function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], ma
   });
   const span = spanOf(n, nodeGlobal);
   const at = lines.flatMap((l) => Array.from({ length: n.lineN[l] }, (_, k) => lineOff[l] + k));
-  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const net: DemandNetwork = { frame: n.frame, stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
   const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${n.fare.base}|${n.fare.perKm}|${frameKey}${curveKnots(n.fare).join(",")}|${JSON.stringify(n.fare.scales ?? {})}${n.fare.byCity ? `|c${JSON.stringify(n.fare.cityScales ?? {})}` : ""}${transferFare(n.fare) ? `|x${transferFare(n.fare)}` : ""}${net.fz && n.fare.zones?.length ? `|z${JSON.stringify(n.fare.zones.map((a) => [a.id, chargedPrices(n.fare, a)]))}` : ""}`;
   // the optional parts only where there are any, each after its name: two of one shape (passages and separated
   // pairs, T-4048) never read as each other
-  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, pierLines: net.pierLines, streetStops: net.streetStops, back: net.back, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
+  const opt = { ups: net.ups, passages: net.passages, apart: net.apart, catchN: net.catchN, catchXY: net.catchXY, fareW: net.fareW, baseW: net.baseW, fareS: net.fareS, baseS: net.baseS, ferry: net.ferry, tram: net.tram, pierLines: net.pierLines, streetStops: net.streetStops, back: net.back, on: net.on, fz: net.fz, fzDist: net.fzDist, fzPassOff: net.fzPassOff, fzPass: net.fzPass, islands: net.islands };
   const ups = Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
   // (T-4514: the gaps only where there are any, so other networks keep their keys)
   const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : [])]);

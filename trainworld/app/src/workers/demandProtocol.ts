@@ -47,6 +47,9 @@ export interface DemandNetwork {
   /** T-3348 (`DemandApi.set_back_stops`): parallel to `stops`, the station run 1 stops at there (the
    * stop's own where it is the same); absent where every line stops alike both ways */
   back?: Uint32Array;
+  /** T-6632 (`DemandApi.set_runs_on`): two entries per line (dir 0, dir 1), each `2 * line + dir`
+   * whose first stop trains carry on into from this direction's last stop, or `0xFFFFFFFF`; absent when none */
+  on?: Uint32Array;
   /**
    * Riding seconds, 6 per stop: for each line, per run (0 = stops in order, 1 = reversed) and
    * demand level (high, medium, low), `n` values indexed by stop k in the line's own order.

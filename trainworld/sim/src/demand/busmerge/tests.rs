@@ -25,7 +25,7 @@ fn lay(xy: &[f32], off: &[u32], stops: &[u32], times: &[f32], ok: bool) -> Layou
     let map: Vec<u32> = (0..n as u32).collect();
     let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
     let place_ok = vec![ok; n];
-    layout(&Real { st_xy: xy, off, stops, times, st_map: &map, px: &px, py: &py, place_ok: &place_ok }, 300.0)
+    layout(&Real { st_xy: xy, off, stops, times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0)
 }
 
 /// T-4094: stops 200 m apart pair up (the third is 400 m from the first); times keep their sum but the
@@ -90,7 +90,7 @@ fn changes_at_the_nearest_stops() {
     let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
     // stops 5..7 are line 2's own (a crossing place does not fold), so only lines 0 and 1 merge
     let place_ok: Vec<bool> = (0..n).map(|p| p < 5).collect();
-    let mut l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &place_ok }, 300.0);
+    let mut l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0);
     let f = l.fold.as_mut().expect("merged");
     f.weigh(&[0.0, 200.0], &[10.0, 10.0], &[100.0, 300.0]);
     let pos = |f: &Fold, r: f32| f.rn_pos(r as usize);
@@ -155,7 +155,7 @@ fn a_connected_stop_is_never_merged() {
     assert_eq!(ok, vec![true; 6], "complexes of one stop each change nothing");
     unmerge_connected(&mut ok, &map, &[0, 1, 2, 3, 4, 2]);
     assert_eq!(ok, vec![true, true, false, true, true, false]);
-    let l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &ok }, 300.0);
+    let l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &ok, on: &[] }, 300.0);
     let f = l.fold.as_ref().expect("the others merge");
     assert_eq!(l.stops.len(), 4, "{:?}", l.stops);
     assert!(f.walks.as_ref().map_or(true, |w| !w.merged(l.st_map[2] as usize) && !w.merged(l.st_map[5] as usize)), "the connected stops are no group");
