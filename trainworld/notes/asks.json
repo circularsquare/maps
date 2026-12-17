@@ -1,10 +1,58 @@
 [
   {
-    "id": "a-2026-12-16-29",
-    "title": "ack: long-trip multipliers per country",
-    "text": "A demand setting added (her 12-16 call): the short and long trip multipliers are set per country. The US 0.91 and 2.00 and Japan 0.80 and 1.83 (each fitted to its own survey); Europe's 32 open-border countries one pair, 1.15 and 3.90 (France's survey and Europe's city pairs); Brazil 0.69 and 1.03; every other country the US-Japan blend, 0.86 and 1.92. Domestic trips only.",
-    "since": "2026-12-16",
-    "by": "world data orch 0",
+    "id": "a-2026-12-17-7",
+    "title": "where is the World Sandbox day-73 save, or",
+    "text": "Ask Anita: where is the World Sandbox day-73 save, or should it be copied into artifacts/trainworld/perfbench/saves as worldsandbox.save? (from r-1bf4d3bc T-6801, report)",
+    "since": "2026-12-17",
+    "by": "b6801",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-16",
+    "title": "before 0.5 replaces 0.4.7, is the bar the",
+    "text": "Ask Anita: before 0.5 replaces 0.4.7, is the bar the 12-12 exit list alone, or every goal in GOALS.md? (from r-8075617c Where 0.5 stands for going live, report)",
+    "since": "2026-12-17",
+    "by": "Where 0.5 stands for going live",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-18",
+    "title": "visitors signal: OSM hotel and guest-house counts, or",
+    "text": "Ask Anita: visitors signal: OSM hotel and guest-house counts, or air with a hand list of the connecting share at about 15 hubs? (from r-2b67964a T-6730, report)",
+    "since": "2026-12-17",
+    "by": "t6730",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-17-19",
+    "title": "the visitors term gives tourist cities extra far",
+    "text": "Ask Anita: the visitors term gives tourist cities extra far pull (Paris x1.45), the evidence-based cousin of the dropped big-city pull: accept? (from r-2b67964a T-6730, report)",
+    "since": "2026-12-17",
+    "by": "t6730",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-17-20",
+    "title": "the Africa floor (no pair under a tenth",
+    "text": "Ask Anita: the Africa floor (no pair under a tenth of its origin's median; 5,837 pairs, 6% of trips abroad): now or later? (from r-2b67964a T-6730, report)",
+    "since": "2026-12-17",
+    "by": "t6730",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-17-21",
+    "title": "When the entire new single slopes into a",
+    "text": "Ask Anita: When the entire new single slopes into a tunnel and there is no room for a separate Y, should it join both tracks directly at the existing end? I recommend this to avoid a new refusal. (from r-e0918627 T-6820, report)",
+    "since": "2026-12-17",
+    "by": "t6820",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-22",
+    "title": "ack: T-6730 per-border factors and tourist pull as added visitors",
+    "text": "A complicating factor added to demand (notes/T-6730-plan.md): one fitted factor per directed country pair replaces the income border rule, the open-area border and border floors; tourist pull becomes added visitors (fitted on air) in place of the resort factor. Her four questions on it are in the world orchestrator's message of 12-17.",
+    "since": "2026-12-17",
+    "by": "world data orch 23",
     "role": "world"
   }
 ]
