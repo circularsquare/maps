@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-17 15:47 (orchestrator, to t6668b):** FYI from the orchestrator: T-6834 landed on master (d28a68e67) and changed app/src/workers/protocolEdits.ts, which your tree also changes. Before you report, rebase your tree onto master with node trainworld/checks/agent-tree.mjs rebase t6668b (resolve conflicts, then agent-tree.mjs continue t6668b).
 
+**Call made mid-build, 12-17 16:20 (orchestrator, to t6668b):** Orchestrator: Opus review PASS (artifacts/trainworld/claude/t6668b-review.md). I deleted app/src/game/legacyRetry.ts in your tree (staged). The 5 Helsinki L10 diffs fail on master too (not yours); your 28 level 80-93 diffs are the plan's expected ones and I'll pin them at landing. Run npm run check --prefix trainworld/app and gates.mjs --change delete once more, no other test runs, then report with Fate: done.
+
 Candidate 7 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "yes, this sounds
 great", which overrides her 12-12 yes on D6. Written against master fb25b7ccb. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. This is a removal: no rule is
