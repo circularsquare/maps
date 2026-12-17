@@ -189,7 +189,9 @@ Web first, so it can be shared as a link.
   ghost, a drag's preview, a price the panel quoted). The entry is armed by its word (whose parts replace the guess's;
   a part it has nothing for is done at once, so a panel edit never waits for a network; the word says when no network
   follows, a service edit's or a rename's, and its map part is done then) and dropped in the frame a refusal lands. An
-  armed entry no state clears goes after 30 s, with a warning (a backstop). An undo is not drawn ahead across a move of
+  armed entry no state clears goes after 30 s, with a warning (a backstop). Each entry keeps the draw anchor of its
+  positions and shifts them to the current anchor before drawing or merging new parts [T-6773].
+  An undo is not drawn ahead across a move of
   the draw anchor, nor after an edit an undo would not take back whole (a construct, a new line or copy: the word says
   `noUndo`). **Money at the click** [T-4181]: a price is shown only when it is the charge exactly (a worker quote for
   the world drawn, with no other edit out: Construct all and Construct line from their quotes, Rebuild, upgrades and

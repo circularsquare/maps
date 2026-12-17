@@ -7,6 +7,7 @@
 
 import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
+import { movedTriples } from "./trackStrokes";
 import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { fractionAlong } from "./stationSnap";
@@ -317,6 +318,16 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
 
 /** T-4145: stations in the buffers' form, drawn as they are (an undo's, from the network before the edit) */
 export interface RawStations { st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array; count: number }
+
+export function movedRawStations(r: RawStations, dx: number, dy: number): RawStations {
+  // The shader adds shape and line offsets to the station origin.
+  return { ...r, st: movedTriples(r.st, dx, dy) };
+}
+
+export function movedBox(b: StationBox, dx: number, dy: number): StationBox {
+  // Unlike the platform offsets in way, ways are absolute track positions.
+  return { ...b, lx: b.lx + dx, ly: b.ly + dy, ways: b.ways.map((p) => movedTriples(p, dx, dy)) };
+}
 
 /** Stations `idx` of network `n` in the buffers' form. */
 function stationsOf(n: NetworkBuffers, idx: number[]): RawStations {

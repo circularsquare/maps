@@ -712,7 +712,6 @@ export interface EditWord {
   edges?: ({ edge: number } & EdgeLook)[];
   /** station node ids not drawn */
   hideStations?: number[];
-  stations?: StationBox[];
   /** a line's colour, 0-255 */
   colours?: { line: number; rgb: [number, number, number] }[];
   /** what the edit cost, in the cash's units (0: nothing, in place of a price guessed at the click) */

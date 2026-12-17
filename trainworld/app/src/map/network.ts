@@ -60,7 +60,7 @@ import { backPathOf } from "./runRows";
 import { fault } from "./selfTest";
 import { strokesOfPieces } from "./strokePost";
 import { patchSplits, splitsWhole, type SplitState } from "./terminalBays";
-import { repacked } from "./trackStrokes";
+import { movedStrokes, movedTriples } from "./trackStrokes";
 
 export {
   bandWork,
@@ -157,22 +157,13 @@ export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32A
   cache.bandIn.clear();
   cache.plans.clear();
   const moved = new Map<TrackStrokes, TrackStrokes>();
-  // (T-4187: packed again, so the moved segments do not leave the old ones held in the piece's buffer)
   const strokes = <S extends TrackStrokes>(s: S): S => {
     let t = moved.get(s) as S | undefined;
-    if (!t) {
-      moved.set(s, (t = repacked(s)));
-      const seg = t.seg;
-      for (let k = 0; k + 1 < seg.length; k += 2) { seg[k] = s.seg[k] + dx; seg[k + 1] = s.seg[k + 1] + dy; }
-    }
+    if (!t) moved.set(s, (t = movedStrokes(s, dx, dy)));
     return t;
   };
   const movedPts = new Map<Float32Array, Float32Array>();
-  const shift = (p: Float32Array) => {
-    const q = new Float32Array(p.length);
-    for (let k = 0; k + 2 < q.length; k += 3) { q[k] = p[k] + dx; q[k + 1] = p[k + 1] + dy; q[k + 2] = p[k + 2]; }
-    return q;
-  };
+  const shift = (p: Float32Array) => movedTriples(p, dx, dy);
   for (const [id, c] of cache.edges) {
     const g = given.get(id), rg = rails.get(id);
     if (!g || g.length !== c.pts.length || c.given !== was.get(id) || !c.railsGiven !== !rg) { cache.edges.delete(id); continue; }

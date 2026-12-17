@@ -44,7 +44,7 @@ import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
 import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
 import { setDrawParams } from "../map/trackStrokes";
-import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
+import { anchor, anchorShift, anchorWanted, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
 import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
@@ -430,7 +430,7 @@ export class ClockClient {
   private toCurrentAnchor(version: number | undefined, verts: Float64Array, pts: Float32Array) {
     const from = version === undefined ? undefined : this.anchors.get(version), to = anchor();
     if (!from || from === to) return;
-    const dx = (from.merc[0] - to.merc[0]) * EARTH_C, dy = (from.merc[1] - to.merc[1]) * EARTH_C;
+    const [dx, dy] = anchorShift(from, to);
     for (let i = 0; i < verts.length; i += 4) { verts[i] += dx; verts[i + 1] += dy; }
     for (let i = 0; i < pts.length; i += 3) { pts[i] += dx; pts[i + 1] += dy; }
   }

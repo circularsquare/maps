@@ -219,6 +219,19 @@ export class StrokeBuilder {
   }
 }
 
+export function movedTriples(p: ArrayLike<number>, dx: number, dy: number): Float32Array {
+  const q = new Float32Array(p.length);
+  for (let k = 0; k + 2 < q.length; k += 3) { q[k] = p[k] + dx; q[k + 1] = p[k + 1] + dy; q[k + 2] = p[k + 2]; }
+  return q;
+}
+
+export function movedStrokes<S extends TrackStrokes>(s: S, dx: number, dy: number): S {
+  // Repack so the moved segments do not keep the old ones alive in the piece's buffer.
+  const t = repacked(s), seg = t.seg;
+  for (let k = 0; k + 1 < seg.length; k += 2) { seg[k] += dx; seg[k + 1] += dy; }
+  return t;
+}
+
 /** T-4187: a copy of kept strokes, every array a view of one new buffer as `StrokeBuilder` keeps them */
 export function repacked<S extends TrackStrokes>(s: S): S {
   const out: Record<string, unknown> = { ...s };
