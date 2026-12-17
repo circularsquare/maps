@@ -164,3 +164,16 @@ Astra, 45-60 minutes: step 0 about 15, edits about 15 (about +25/-10 lines), che
 VERDICT: simplest. Two reads move behind a hook the first build already has, decided by a boolean it already has; nothing
 stored, nothing drawn differently. Simpler for the whole of T-6269: run the Gate first, since it may show T2-T4 are not
 worth their four hours.
+
+## Question for Anita
+On the re-saved New York save, the track shows at 9.4 s and the lines at 13.6 s. v0.4.7.2 shows everything at 9.0 s, and within 20% of that would be 10.8 s for the lines. Most of the 4.2 s in between is the game working out where each line sits beside the others. The biggest single piece is placing every line every 25 m along its track: about 1.7 s of worker time measured outside the browser, about 1.25 s in the browser (a guess).
+The look change: work out a line's place once per stretch where the same lines share the same tracks, instead of every 25 m.
+- What you'd see: track used by one line, or by lines that keep the same spacing all along, looks exactly the same.
+- Where several tracks spread apart and close up again inside one stretch (express and local tracks widening around a station, or a trunk fanning out before a junction), lines no longer follow the spread. Each keeps one distance from the middle for the whole stretch, so a line can sit off its own track by up to about half the spread, then ease to its next place where a line joins or leaves.
+- This is from reading the code, not tried. It makes this goal less true: "Lines sit as close to their own tracks as they can, spreading out only where they would overlap."
+- Saving: roughly half of the 25 m placing, about 0.6 s off the 4.2 s (a guess).
+Without the look change: the work just started shows the track and stations about 0.8 s sooner. Three more steps (about 4 hours of one agent) would show the lines about 0.6 s sooner, both guesses. So without it the lines arrive at about 13 s; with it too, about 12.4 s. Neither reaches 10.8 s.
+Your choices:
+1. Keep today's look and stop after the track-first step. The track counts as "the map loads" for this goal: about 8.6 s against 9.0 s. The lines follow about 4 s later.
+2. Keep today's look and also do the three steps: about 0.6 s sooner lines for about 4 hours.
+3. Also allow the look change: about 0.6 s more, still about 1.5 s over 10.8 s.
