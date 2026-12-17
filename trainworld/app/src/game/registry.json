@@ -44978,6 +44978,106 @@
       {
         "name": "Xinrong",
         "regionName": "Xinrong region"
+      },
+      {
+        "name": "Busan",
+        "regionName": "Busan region"
+      },
+      {
+        "name": "Jeju",
+        "regionName": "Jeju region"
+      },
+      {
+        "name": "Seoul Capital Area",
+        "regionName": "Seoul Capital Area region"
+      },
+      {
+        "name": "Jeju",
+        "regionName": "Jeju region"
+      },
+      {
+        "name": "Daegu",
+        "regionName": "Daegu region"
+      },
+      {
+        "name": "Daejeon",
+        "regionName": "Daejeon region"
+      },
+      {
+        "name": "Gwangju",
+        "regionName": "Gwangju region"
+      },
+      {
+        "name": "Changwon",
+        "regionName": "Changwon region"
+      },
+      {
+        "name": "Ulsan",
+        "regionName": "Ulsan region"
+      },
+      {
+        "name": "Gumi",
+        "regionName": "Gumi region"
+      },
+      {
+        "name": "Jeonju",
+        "regionName": "Jeonju region"
+      },
+      {
+        "name": "Cheongju",
+        "regionName": "Cheongju region"
+      },
+      {
+        "name": "Pohang",
+        "regionName": "Pohang region"
+      },
+      {
+        "name": "Cheonan",
+        "regionName": "Cheonan region"
+      },
+      {
+        "name": "Wonju",
+        "regionName": "Wonju region"
+      },
+      {
+        "name": "Asan",
+        "regionName": "Asan region"
+      },
+      {
+        "name": "Chuncheon",
+        "regionName": "Chuncheon region"
+      },
+      {
+        "name": "Suncheon",
+        "regionName": "Suncheon region"
+      },
+      {
+        "name": "Chungju",
+        "regionName": "Chungju region"
+      },
+      {
+        "name": "Jinju",
+        "regionName": "Jinju region"
+      },
+      {
+        "name": "Iksan",
+        "regionName": "Iksan region"
+      },
+      {
+        "name": "Dangjin",
+        "regionName": "Dangjin region"
+      },
+      {
+        "name": "Geoje",
+        "regionName": "Geoje region"
+      },
+      {
+        "name": "Tongyeong",
+        "regionName": "Tongyeong region"
+      },
+      {
+        "name": "Mokpo",
+        "regionName": "Mokpo region"
       }
     ],
     "rule": {
@@ -45867,31 +45967,6 @@
       "place": 10,
       "country": "US",
       "realm": "us-northeast"
-    },
-    {
-      "id": "seo",
-      "name": "Seoul",
-      "origin": {
-        "lon": 126.978,
-        "lat": 37.5665
-      },
-      "center": [
-        126.978,
-        37.5665
-      ],
-      "zoom": 11.2,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        125.948,
-        36.875,
-        127.871,
-        38.3
-      ],
-      "place": 27,
-      "localTrips": 52004256.0,
-      "country": "KR",
-      "realm": "korea"
     },
     {
       "id": "sao",
@@ -55542,419 +55617,6 @@
       "country": "US",
       "localTrips": 3921151.0,
       "realm": "us-northeast"
-    },
-    {
-      "id": "daj",
-      "name": "Daejeon",
-      "origin": {
-        "lon": 127.3835,
-        "lat": 36.3502
-      },
-      "center": [
-        127.3835,
-        36.3502
-      ],
-      "zoom": 11.2,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.147,
-        35.96,
-        127.929,
-        36.632
-      ],
-      "place": 2740,
-      "country": "KR",
-      "localTrips": 3415330.0,
-      "realm": "korea"
-    },
-    {
-      "id": "gwn",
-      "name": "Gwangju",
-      "origin": {
-        "lon": 126.8471,
-        "lat": 35.1508
-      },
-      "center": [
-        126.8471,
-        35.1508
-      ],
-      "zoom": 11.2,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.276,
-        34.805,
-        127.435,
-        35.593
-      ],
-      "place": 2741,
-      "country": "KR",
-      "localTrips": 3717834.0,
-      "realm": "korea"
-    },
-    {
-      "id": "cno",
-      "name": "Changwon",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.5752,
-        "lat": 35.2294
-      },
-      "center": [
-        128.5752,
-        35.2294
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.785,
-        34.663,
-        129.047,
-        35.702
-      ],
-      "place": 2742,
-      "country": "KR",
-      "localTrips": 2221370.0,
-      "realm": "korea"
-    },
-    {
-      "id": "uls",
-      "name": "Ulsan",
-      "kind": "zone",
-      "origin": {
-        "lon": 129.3255,
-        "lat": 35.5615
-      },
-      "center": [
-        129.3255,
-        35.5615
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        128.85,
-        35.286,
-        129.487,
-        35.743
-      ],
-      "place": 2743,
-      "country": "KR",
-      "localTrips": 2357036.0,
-      "realm": "korea"
-    },
-    {
-      "id": "gum",
-      "name": "Gumi",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.4226,
-        "lat": 36.1396
-      },
-      "center": [
-        128.4226,
-        36.1396
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.567,
-        35.811,
-        129.337,
-        37.119
-      ],
-      "place": 2744,
-      "country": "KR",
-      "localTrips": 2296015.0,
-      "realm": "korea"
-    },
-    {
-      "id": "jeo",
-      "name": "Jeonju",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.1306,
-        "lat": 35.8066
-      },
-      "center": [
-        127.1306,
-        35.8066
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.435,
-        35.284,
-        127.934,
-        36.149
-      ],
-      "place": 2745,
-      "country": "KR",
-      "localTrips": 2119304.0,
-      "realm": "korea"
-    },
-    {
-      "id": "ceo",
-      "name": "Cheongju",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.446,
-        "lat": 36.6226
-      },
-      "center": [
-        127.446,
-        36.6226
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.861,
-        36.259,
-        127.792,
-        36.799
-      ],
-      "place": 2746,
-      "country": "KR",
-      "localTrips": 1882034.0,
-      "realm": "korea"
-    },
-    {
-      "id": "won",
-      "name": "Wonju",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.9505,
-        "lat": 37.3447
-      },
-      "center": [
-        127.9505,
-        37.3447
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.721,
-        36.625,
-        129.502,
-        37.936
-      ],
-      "place": 2747,
-      "country": "KR",
-      "localTrips": 1769186.0,
-      "realm": "korea"
-    },
-    {
-      "id": "pog",
-      "name": "Pohang",
-      "kind": "zone",
-      "origin": {
-        "lon": 129.3561,
-        "lat": 36.0168
-      },
-      "center": [
-        129.3561,
-        36.0168
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        128.947,
-        35.622,
-        129.608,
-        36.692
-      ],
-      "place": 2749,
-      "country": "KR",
-      "localTrips": 1515112.0,
-      "realm": "korea"
-    },
-    {
-      "id": "cna",
-      "name": "Cheonan",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.1243,
-        "lat": 36.7985
-      },
-      "center": [
-        127.1243,
-        36.7985
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.985,
-        36.601,
-        127.443,
-        36.992
-      ],
-      "place": 2750,
-      "country": "KR",
-      "localTrips": 1102904.0,
-      "realm": "korea"
-    },
-    {
-      "id": "cug",
-      "name": "Chungju",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.9246,
-        "lat": 36.9833
-      },
-      "center": [
-        127.9246,
-        36.9833
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.266,
-        36.583,
-        128.675,
-        37.277
-      ],
-      "place": 2753,
-      "country": "KR",
-      "localTrips": 1025933.0,
-      "realm": "korea"
-    },
-    {
-      "id": "jij",
-      "name": "Jinju",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.1051,
-        "lat": 35.177
-      },
-      "center": [
-        128.1051,
-        35.177
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.553,
-        34.904,
-        128.46,
-        35.928
-      ],
-      "place": 2754,
-      "country": "KR",
-      "localTrips": 959856.0,
-      "realm": "korea"
-    },
-    {
-      "id": "jej",
-      "name": "Jeju",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.5246,
-        "lat": 33.5069
-      },
-      "center": [
-        126.5246,
-        33.5069
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.139,
-        33.094,
-        126.969,
-        33.584
-      ],
-      "place": 2756,
-      "country": "KR",
-      "localTrips": 1038661.0,
-      "realm": "korea"
-    },
-    {
-      "id": "dnj",
-      "name": "Dangjin",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.6973,
-        "lat": 36.9833
-      },
-      "center": [
-        126.64618,
-        36.89041
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        125.535,
-        36.381,
-        126.882,
-        37.083
-      ],
-      "place": 2758,
-      "country": "KR",
-      "localTrips": 645941.0,
-      "realm": "korea"
-    },
-    {
-      "id": "geo",
-      "name": "Geoje",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.625,
-        "lat": 34.889
-      },
-      "center": [
-        128.625,
-        34.889
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        128.433,
-        34.733,
-        128.778,
-        35.059
-      ],
-      "place": 2759,
-      "country": "KR",
-      "localTrips": 464838.0,
-      "realm": "korea"
-    },
-    {
-      "id": "dae",
-      "name": "Daegu",
-      "origin": {
-        "lon": 128.6154,
-        "lat": 35.8591
-      },
-      "center": [
-        128.6154,
-        35.8591
-      ],
-      "zoom": 11.2,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.931,
-        35.349,
-        129.277,
-        36.614
-      ],
-      "place": 3652,
-      "country": "KR",
-      "localTrips": 5717485.0,
-      "realm": "korea"
     },
     {
       "id": "hon",
@@ -110892,161 +110554,6 @@
       "realm": "in-south"
     },
     {
-      "id": "bus",
-      "name": "Busan",
-      "origin": {
-        "lon": 129.1706,
-        "lat": 35.1682
-      },
-      "center": [
-        129.1706,
-        35.1682
-      ],
-      "zoom": 11.2,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        128.585,
-        34.96,
-        129.286,
-        35.533
-      ],
-      "place": 7595,
-      "country": "KR",
-      "localTrips": 8244125.0,
-      "realm": "korea"
-    },
-    {
-      "id": "asn",
-      "name": "Asan",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.0145,
-        "lat": 36.7809
-      },
-      "center": [
-        127.0145,
-        36.7809
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        125.935,
-        35.972,
-        127.325,
-        36.959
-      ],
-      "place": 7596,
-      "country": "KR",
-      "localTrips": 1395697.0,
-      "realm": "korea"
-    },
-    {
-      "id": "cuc",
-      "name": "Chuncheon",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.7356,
-        "lat": 37.8748
-      },
-      "center": [
-        127.7356,
-        37.8748
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.073,
-        37.534,
-        128.833,
-        38.64
-      ],
-      "place": 7597,
-      "country": "KR",
-      "localTrips": 1152445.0,
-      "realm": "korea"
-    },
-    {
-      "id": "sne",
-      "name": "Suncheon",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.522,
-        "lat": 34.9501
-      },
-      "center": [
-        127.522,
-        34.9501
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.949,
-        34.362,
-        127.849,
-        35.384
-      ],
-      "place": 7598,
-      "country": "KR",
-      "localTrips": 1357854.0,
-      "realm": "korea"
-    },
-    {
-      "id": "iks",
-      "name": "Iksan",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.984,
-        "lat": 35.9555
-      },
-      "center": [
-        126.984,
-        35.9555
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        126.492,
-        35.851,
-        127.163,
-        36.175
-      ],
-      "place": 7599,
-      "country": "KR",
-      "localTrips": 938505.0,
-      "realm": "korea"
-    },
-    {
-      "id": "too",
-      "name": "Tongyeong",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.4246,
-        "lat": 34.8454
-      },
-      "center": [
-        128.4246,
-        34.8454
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        128.102,
-        34.519,
-        128.514,
-        34.995
-      ],
-      "place": 7600,
-      "country": "KR",
-      "localTrips": 221725.0,
-      "realm": "korea"
-    },
-    {
       "id": "maa",
       "name": "Makassar",
       "origin": {
@@ -111147,32 +110654,6 @@
       "country": "IN",
       "localTrips": 2335255.0,
       "realm": "in-south"
-    },
-    {
-      "id": "mop",
-      "name": "Mokpo",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.3866,
-        "lat": 34.8019
-      },
-      "center": [
-        126.3866,
-        34.8019
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        125.063,
-        33.951,
-        127.223,
-        35.178
-      ],
-      "place": 7609,
-      "country": "KR",
-      "localTrips": 1032798.0,
-      "realm": "korea"
     },
     {
       "id": "klt",
@@ -172381,6 +171862,625 @@
       "country": "CN",
       "localTrips": 88464.0,
       "realm": "cn-north"
+    },
+    {
+      "id": "bus",
+      "name": "Busan",
+      "origin": {
+        "lon": 129.1706,
+        "lat": 35.1682
+      },
+      "center": [
+        129.1706,
+        35.1682
+      ],
+      "zoom": 11.2,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        128.585,
+        34.96,
+        129.286,
+        35.533
+      ],
+      "place": 11240,
+      "country": "KR",
+      "localTrips": 7870020.0,
+      "realm": "korea"
+    },
+    {
+      "id": "seo",
+      "name": "Seoul Capital Area",
+      "origin": {
+        "lon": 126.978,
+        "lat": 37.5665
+      },
+      "center": [
+        126.978,
+        37.5665
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.948,
+        36.875,
+        127.871,
+        38.3
+      ],
+      "place": 11242,
+      "country": "KR",
+      "localTrips": 52460730.0,
+      "realm": "korea"
+    },
+    {
+      "id": "jej",
+      "name": "Jeju",
+      "kind": "zone",
+      "origin": {
+        "lon": 126.5246,
+        "lat": 33.5069
+      },
+      "center": [
+        126.5246,
+        33.5069
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.139,
+        33.094,
+        126.969,
+        33.584
+      ],
+      "place": 11243,
+      "country": "KR",
+      "localTrips": 1367063.0,
+      "realm": "korea"
+    },
+    {
+      "id": "dae",
+      "name": "Daegu",
+      "origin": {
+        "lon": 128.6154,
+        "lat": 35.8591
+      },
+      "center": [
+        128.6154,
+        35.8591
+      ],
+      "zoom": 11.2,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.931,
+        35.349,
+        129.277,
+        36.614
+      ],
+      "place": 11244,
+      "country": "KR",
+      "localTrips": 5679379.0,
+      "realm": "korea"
+    },
+    {
+      "id": "daj",
+      "name": "Daejeon",
+      "origin": {
+        "lon": 127.3835,
+        "lat": 36.3502
+      },
+      "center": [
+        127.3835,
+        36.3502
+      ],
+      "zoom": 11.2,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.147,
+        35.96,
+        127.929,
+        36.632
+      ],
+      "place": 11245,
+      "country": "KR",
+      "localTrips": 3519455.0,
+      "realm": "korea"
+    },
+    {
+      "id": "gwn",
+      "name": "Gwangju",
+      "origin": {
+        "lon": 126.8471,
+        "lat": 35.1508
+      },
+      "center": [
+        126.8471,
+        35.1508
+      ],
+      "zoom": 11.2,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.276,
+        34.805,
+        127.435,
+        35.593
+      ],
+      "place": 11246,
+      "country": "KR",
+      "localTrips": 3650371.0,
+      "realm": "korea"
+    },
+    {
+      "id": "cno",
+      "name": "Changwon",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.5752,
+        "lat": 35.2294
+      },
+      "center": [
+        128.5752,
+        35.2294
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.785,
+        34.663,
+        129.047,
+        35.702
+      ],
+      "place": 11247,
+      "country": "KR",
+      "localTrips": 2137908.0,
+      "realm": "korea"
+    },
+    {
+      "id": "uls",
+      "name": "Ulsan",
+      "kind": "zone",
+      "origin": {
+        "lon": 129.3255,
+        "lat": 35.5615
+      },
+      "center": [
+        129.3255,
+        35.5615
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        128.85,
+        35.286,
+        129.487,
+        35.743
+      ],
+      "place": 11248,
+      "country": "KR",
+      "localTrips": 2454185.0,
+      "realm": "korea"
+    },
+    {
+      "id": "gum",
+      "name": "Gumi",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.4226,
+        "lat": 36.1396
+      },
+      "center": [
+        128.4226,
+        36.1396
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.567,
+        35.811,
+        129.337,
+        37.119
+      ],
+      "place": 11249,
+      "country": "KR",
+      "localTrips": 2292275.0,
+      "realm": "korea"
+    },
+    {
+      "id": "jeo",
+      "name": "Jeonju",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.1306,
+        "lat": 35.8066
+      },
+      "center": [
+        127.1306,
+        35.8066
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.435,
+        35.284,
+        127.934,
+        36.149
+      ],
+      "place": 11250,
+      "country": "KR",
+      "localTrips": 2116606.0,
+      "realm": "korea"
+    },
+    {
+      "id": "ceo",
+      "name": "Cheongju",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.446,
+        "lat": 36.6226
+      },
+      "center": [
+        127.446,
+        36.6226
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.861,
+        36.259,
+        127.792,
+        36.799
+      ],
+      "place": 11251,
+      "country": "KR",
+      "localTrips": 2106544.0,
+      "realm": "korea"
+    },
+    {
+      "id": "pog",
+      "name": "Pohang",
+      "kind": "zone",
+      "origin": {
+        "lon": 129.3561,
+        "lat": 36.0168
+      },
+      "center": [
+        129.3561,
+        36.0168
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        128.947,
+        35.622,
+        129.608,
+        36.692
+      ],
+      "place": 11252,
+      "country": "KR",
+      "localTrips": 1455988.0,
+      "realm": "korea"
+    },
+    {
+      "id": "cna",
+      "name": "Cheonan",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.1243,
+        "lat": 36.7985
+      },
+      "center": [
+        127.1243,
+        36.7985
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.985,
+        36.601,
+        127.443,
+        36.992
+      ],
+      "place": 11253,
+      "country": "KR",
+      "localTrips": 1168833.0,
+      "realm": "korea"
+    },
+    {
+      "id": "won",
+      "name": "Wonju",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.9505,
+        "lat": 37.3447
+      },
+      "center": [
+        127.9505,
+        37.3447
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.721,
+        36.625,
+        129.502,
+        37.936
+      ],
+      "place": 11254,
+      "country": "KR",
+      "localTrips": 1775138.0,
+      "realm": "korea"
+    },
+    {
+      "id": "asn",
+      "name": "Asan",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.0145,
+        "lat": 36.7809
+      },
+      "center": [
+        127.0145,
+        36.7809
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        125.935,
+        35.972,
+        127.325,
+        36.959
+      ],
+      "place": 11255,
+      "country": "KR",
+      "localTrips": 1470566.0,
+      "realm": "korea"
+    },
+    {
+      "id": "cuc",
+      "name": "Chuncheon",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.7356,
+        "lat": 37.8748
+      },
+      "center": [
+        127.7356,
+        37.8748
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.073,
+        37.534,
+        128.833,
+        38.64
+      ],
+      "place": 11256,
+      "country": "KR",
+      "localTrips": 1110203.0,
+      "realm": "korea"
+    },
+    {
+      "id": "sne",
+      "name": "Suncheon",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.522,
+        "lat": 34.9501
+      },
+      "center": [
+        127.522,
+        34.9501
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        126.949,
+        34.362,
+        127.849,
+        35.384
+      ],
+      "place": 11257,
+      "country": "KR",
+      "localTrips": 1498640.0,
+      "realm": "korea"
+    },
+    {
+      "id": "cug",
+      "name": "Chungju",
+      "kind": "zone",
+      "origin": {
+        "lon": 127.9246,
+        "lat": 36.9833
+      },
+      "center": [
+        127.9246,
+        36.9833
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.266,
+        36.583,
+        128.675,
+        37.277
+      ],
+      "place": 11258,
+      "country": "KR",
+      "localTrips": 1164761.0,
+      "realm": "korea"
+    },
+    {
+      "id": "jij",
+      "name": "Jinju",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.1051,
+        "lat": 35.177
+      },
+      "center": [
+        128.1051,
+        35.177
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        127.553,
+        34.904,
+        128.46,
+        35.928
+      ],
+      "place": 11259,
+      "country": "KR",
+      "localTrips": 924716.0,
+      "realm": "korea"
+    },
+    {
+      "id": "iks",
+      "name": "Iksan",
+      "kind": "zone",
+      "origin": {
+        "lon": 126.984,
+        "lat": 35.9555
+      },
+      "center": [
+        126.984,
+        35.9555
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        125.944,
+        35.71,
+        127.163,
+        36.175
+      ],
+      "place": 11260,
+      "country": "KR",
+      "localTrips": 945793.0,
+      "realm": "korea"
+    },
+    {
+      "id": "dnj",
+      "name": "Dangjin",
+      "kind": "zone",
+      "origin": {
+        "lon": 126.6973,
+        "lat": 36.9833
+      },
+      "center": [
+        126.6973,
+        36.9833
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        125.535,
+        36.381,
+        126.882,
+        37.083
+      ],
+      "place": 11261,
+      "country": "KR",
+      "localTrips": 730919.0,
+      "realm": "korea"
+    },
+    {
+      "id": "geo",
+      "name": "Geoje",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.625,
+        "lat": 34.889
+      },
+      "center": [
+        128.625,
+        34.889
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        128.433,
+        34.683,
+        128.778,
+        35.059
+      ],
+      "place": 11262,
+      "country": "KR",
+      "localTrips": 439394.0,
+      "realm": "korea"
+    },
+    {
+      "id": "too",
+      "name": "Tongyeong",
+      "kind": "zone",
+      "origin": {
+        "lon": 128.4246,
+        "lat": 34.8454
+      },
+      "center": [
+        128.4246,
+        34.8454
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        128.102,
+        34.519,
+        128.514,
+        34.995
+      ],
+      "place": 11263,
+      "country": "KR",
+      "localTrips": 203525.0,
+      "realm": "korea"
+    },
+    {
+      "id": "mop",
+      "name": "Mokpo",
+      "kind": "zone",
+      "origin": {
+        "lon": 126.3866,
+        "lat": 34.8019
+      },
+      "center": [
+        126.3866,
+        34.8019
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        125.063,
+        33.951,
+        127.223,
+        35.178
+      ],
+      "place": 11264,
+      "country": "KR",
+      "localTrips": 1123128.0,
+      "realm": "korea"
     }
   ]
 }
