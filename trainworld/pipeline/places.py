@@ -34,6 +34,7 @@ from shapely.geometry import shape
 from shapely.ops import polylabel
 
 import hangul
+from overpass import STATUS, UA, post_query
 import row_caches
 import shared_lock
 
@@ -41,10 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 PACKS = os.path.join(ROOT, "data", "packs")
 REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
-# Overpass answers a bare client with 406 or a false 429; a descriptive agent, no personal details.
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
-STATUS = "https://overpass-api.de/api/status"
 
 # Biggest first; the app reads the order from the file's "kinds".
 KINDS = ["city", "town", "borough", "suburb", "quarter", "village", "neighbourhood", "hamlet"]
@@ -79,13 +77,12 @@ def fetch(city, bbox):
     for attempt in range(6):
         url = OVERPASS[attempt % len(OVERPASS)]
         try:
-            r = requests.post(url, data={"data": q}, headers=UA, timeout=400)
+            r, data = post_query(url, q, timeout=400)
         except requests.RequestException as ex:
             print(f"  {city}: {url} failed ({ex}); retrying", flush=True)
             time.sleep(10)
             continue
         if r.status_code == 200:
-            data = r.json()
             tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f)

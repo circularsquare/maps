@@ -60,19 +60,24 @@ def write_cache(name, data):
         os.remove(plain)
 
 
+def post_query(url, q, timeout):
+    # Requests raises RequestException for invalid JSON too, so decoding belongs inside the attempt.
+    r = requests.post(url, data={"data": q}, headers=UA, timeout=timeout)
+    return r, r.json() if r.status_code == 200 else None
+
+
 def query(name, q):
     """The answer to one Overpass query, from the first server in OVERPASS that gives one (up to 6 tries, each
     server in turn); `name` labels the messages."""
     for attempt in range(6):
         url = OVERPASS[attempt % len(OVERPASS)]
         try:
-            r = requests.post(url, data={"data": q}, headers=UA, timeout=600)
+            r, data = post_query(url, q, timeout=600)
         except requests.RequestException as ex:
             print(f"  {name}: {url} failed ({ex}); retrying", flush=True)
             time.sleep(10)
             continue
         if r.status_code == 200:
-            data = r.json()
             if data.get("remark", "").lower().startswith("runtime error"):
                 print(f"  {name}: {data['remark']}", flush=True)
                 time.sleep(30)

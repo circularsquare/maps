@@ -67,13 +67,12 @@ def get(name_, q):
         url = overpass.OVERPASS[[1, 0, 2, 3][attempt % 4]]  # the main instance first, then the others in turn
         t = time.time()
         try:
-            r = requests.post(url, data={"data": q}, headers=overpass.UA, timeout=TIMEOUT_S + 120)
+            r, data = overpass.post_query(url, q, timeout=TIMEOUT_S + 120)
         except requests.RequestException as ex:
             print(f"  {name_}: {url} failed after {time.time() - t:.0f} s ({type(ex).__name__}); waiting", flush=True)
             time.sleep(60 * (attempt + 1))
             continue
         if r.status_code == 200:
-            data = r.json()
             if data.get("remark", "").lower().startswith("runtime error"):
                 print(f"  {name_}: {data['remark'][:200]}", flush=True)
                 time.sleep(60 * (attempt + 1))
