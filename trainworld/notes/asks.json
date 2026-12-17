@@ -24,11 +24,19 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-33",
-    "title": "leaving Edit stops builds that session's crossovers as",
-    "text": "Ask Anita: leaving Edit stops builds that session's crossovers as a final edit, which clears undo, as it does today. Should that build also become one undoable step that gives its price back? Undo would then leave the line's crossovers in blueprint, and the line would stop running until she leaves Edit stops again. (from r-b4186807 T-6832, report)",
+    "id": "a-2026-12-17-40",
+    "title": "New single started at a double's loose end: one track or both?",
+    "text": "You start a brand-new single stroke right at the end of a double. Today the click picks the nearer track's arrow, and the single joins only that track and runs its way. The other option: the click picks no track, so the single always joins both tracks through the Y (the same as when you keep drawing from the double), and joining just one track at a loose end is no longer possible. I'd keep one track: it matches your 'a single track drawn off the double to only connect to 1', and keeping drawing from the double already gives the Y. Nothing waits on this; it stays as today unless you say both.",
     "since": "2026-12-17",
-    "by": "Plan T-6832 one undo per action",
+    "by": "trainworld orchestrator 11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-41",
+    "title": "T-6730: North Korea gets rule A's lift (to China ~150,000 a day): close its borders?",
+    "text": "Ask Anita (t6845): rule A lifts every open border; North Korea to China comes to about 150,000 legs a day (GTMD 114 a day per million). Only a closed border escapes the lift (median x 0.01). Mark North Korea's borders closed, or keep the lift as 'if politics were different'? Recommended: close them.",
+    "since": "2026-12-17",
+    "by": "t6845",
+    "role": "world"
   }
 ]
