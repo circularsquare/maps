@@ -1,5 +1,7 @@
 # T-6773 plan: placed track stays drawn when the map's anchor moves
 
+**Call made mid-build, 12-16 23:59 (orchestrator, answering t6773's question 1):** Cores are free now (7 of 14). Stop the stuck game and rerun play.mjs with --cores 4 (play.mjs claims them itself; don't also hand-claim). One retry only. If setup is still blocked after that, skip the master baseline: the cause is already shown by the code and her diagnostics (notes/T-6766-diagnosis-2026-12-16.md), so implement the plan, then make the one game run on your build with --cores 4 to show the stand-in stays within 2 m across an anchor change. If that run also can't get going, report what blocks it with the log lines. Question: "T-6773 baseline setup on hosted :6147 one core: day-792 save ready after reload timeout, act.tool setup timed out before camera or frame log, a toolbar read took 165s and returned empty, still at NYC. No anchor probe yet. I would retry once when responsive then stop if still blocked, or can you arrange a more responsive hosted game as the plan assumed 6 cores? Do you prefer implementing if the setup remains blocked?"
+
 Written against master (52ed039a5 era, 12-16) from notes/T-6766-diagnosis-2026-12-16.md and the code. Read-only; nothing
 was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. One landing, Astra (app code).
 
