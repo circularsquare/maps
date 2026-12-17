@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-17 00:09 (orchestrator, to t6773):** Neon's review passed (C:/Users/anita/projects/maps/trainworld/notes/T-6773-review.md). The I5 drawn-gap banner is not from your change: drawnJoinBreaks skips far endpoints until the anchor moves near them, so old gaps on this save show as 'found later' after a pan; T-6767's tree saw the same banner. Leave it. What's left: the one probe on your build. Your hosted game on :6147 has 4 cores now (play.mjs status); place a segment, wait for any loading card to clear before the second click, pan far enough to move the anchor (more than 100 km at zoom 10 or deeper), and read the stand-in's drawn position each frame until the answer arrives: within 2 m. If the anchor can't be made to move in 2 tries, report the shape you need. Same Fate line.
 
+**Call made mid-build, 12-17 00:13 (orchestrator, answering t6773's question 1):** Done: day-792 is hosted on :6133 (your tree) with 4 cores, ready. Use it for the two tries. Question: "Only :6133 nyc 1 core is present per play.mjs status. :6147 is gone. Can you host day-792 on 4 cores as last time? I would use that for the two tries since the previous one-core setup timed out repeatedly. Otherwise I can reload day-792 on :6133."
+
 Written against master (52ed039a5 era, 12-16) from notes/T-6766-diagnosis-2026-12-16.md and the code. Read-only; nothing
 was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. One landing, Astra (app code).
 
