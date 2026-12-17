@@ -389,13 +389,20 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// One piece can put a line into service or lower the price of an existing station.
+    pub fn piece_construct_cost(&mut self, edge: u32) -> f64 {
+        self.construct_cost(&[edge], &[], &[])
+    }
     /// Fleet cost of constructing the line, including changes on shared track, US$M.
     pub fn line_train_cost(&mut self, line: u32) -> f64 {
-        let Some(_) = self.svc_line(line).filter(|s| !s.running) else { return 0.0 };
+        self.line_costs(line)[1]
+    }
+    /// Infrastructure and fleet, US$M. Even a running line can have construction pending.
+    pub fn line_costs(&mut self, line: u32) -> Vec<f64> {
         self.pay_owed();
-        let Some((edges, stops, buses)) = self.line_parts(line) else { return 0.0 };
+        let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![0.0; 2] };
         let ops = self.construct_ops(&edges, &stops, &buses);
-        self.construct_quote(ops, None).map_or(0.0, |(_, buy)| fleet_price(buy))
+        self.construct_quote(ops, None).map_or_else(|| vec![0.0; 2], |(r, buy)| vec![r.charge, fleet_price(buy)])
     }
     /// Whether a line runs high-speed trains (T-817).
     pub fn line_fast(&self, line: u32) -> bool {
@@ -546,10 +553,23 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    pub(super) fn construct_cost(&mut self, edges: &[u32], stations: &[u32], buses: &[u32]) -> f64 {
+        self.pay_owed();
+        let ops = self.construct_ops(edges, stations, buses);
+        self.construct_batch(ops).map_or(0.0, |op| self.batch_cost(op))
+    }
+
     // Construction can change both the train caps and the fleet needed on lines already running.
     fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
-        if ops.is_empty() { return None; }
         let op = self.construct_batch(ops).ok()?;
+        self.batch_quote(op, bill)
+    }
+
+    pub(super) fn batch_cost(&mut self, op: Op) -> f64 {
+        self.batch_quote(op, None).map_or(0.0, |(r, buy)| r.charge + fleet_price(buy))
+    }
+
+    fn batch_quote(&mut self, op: Op, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
         let (r, need) = self.w.trial_with_bill(op, cars_needed, bill).ok()?;
         Some((r, fleet_shortfall(need, self.fleet)))
     }

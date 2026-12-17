@@ -193,9 +193,9 @@ Web first, so it can be shared as a link.
   An undo is not drawn ahead across a move of
   the draw anchor, nor after an edit an undo would not take back whole (a construct, a new line or copy: the word says
   `noUndo`). **Money at the click** [T-4181]: a price is shown only when it is the charge exactly (a worker quote for
-  the world drawn, with no other edit out: Construct all and Construct line from their quotes, Rebuild, upgrades and
+  the world drawn, with no other edit out: Construct all, line and piece from their quotes, Rebuild, upgrades and
   passages from the panel's), else the cash moves with the word's charge (0 for a free edit); an edit the cash cannot
-  pay, by its price or the least it costs, shows nothing, since the worker refuses it. **The worker numbers edits and outside changes** [T-6766].
+  pay shows nothing. Without a quote, the track estimate can suppress a likely refusal on the map but never changes the cash. **The worker numbers edits and outside changes** [T-6766].
   Each state keeps the number at the start of its row read, even if more changes happen before it goes out.
   Through that number, the network clears each entry's map part, rows clear its panel part and money clears its cost.
   **The map the tools click on is patched right after each edit** [T-4214 stage C]: with an edit's word the worker

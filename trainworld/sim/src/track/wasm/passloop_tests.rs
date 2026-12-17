@@ -336,6 +336,22 @@ fn wants_loop_laid(a: &TrackApi, n: u32) -> bool {
 }
 
 #[test]
+fn t6792_last_single_reprices_the_built_stations_and_starts_the_line() {
+    let (mut a, stops) = single_run(false, false);
+    let single = piece_at(&a, 2500.0);
+    let others: Vec<_> = a.w.net.blueprint_edges().into_iter().filter(|&e| e != single).collect();
+    assert_eq!(a.construct(&others, &stops), 0, "{}", a.issues());
+    let id = line(&mut a, &stops);
+    let costs = a.line_costs(id);
+    let piece = a.piece_construct_cost(single);
+    let cash = a.cash();
+    assert_eq!(a.construct_line(id), 0, "{}", a.issues());
+    let paid = cash - a.cash();
+    assert!(costs[1] > 0.0 && (costs.iter().sum::<f64>() - paid).abs() < 1e-8, "{costs:?}, paid {paid}");
+    assert!((piece - paid).abs() < 1e-8, "piece {piece}, paid {paid}");
+}
+
+#[test]
 fn t6788_construct_all_after_one_piece() {
     // The double only becomes a passing loop once it meets a built single.
     for first in [4000.0, 2500.0] {

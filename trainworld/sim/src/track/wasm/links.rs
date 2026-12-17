@@ -187,9 +187,6 @@ impl TrackApi {
     }
 
     fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
-        if ops.is_empty() {
-            return self.refuse(Issue::NothingToConstruct);
-        }
         match self.construct_batch(ops) {
             Ok(op) => self.commit(op, EditMode::charged()),
             Err(i) => self.refuse(i),
@@ -199,6 +196,9 @@ impl TrackApi {
     /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
     /// edit, so it prices every op Construct adds here.
     pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<Op, Issue> {
+        if ops.is_empty() {
+            return Err(Issue::NothingToConstruct);
+        }
         let net = &self.w.net;
         // T-3972: stations whose planned passing tracks are being built now move unpicked stopping lines onto their
         // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
@@ -222,8 +222,7 @@ impl TrackApi {
 
     /// What a line still needs constructed costs, US$M.
     pub fn line_build_cost(&mut self, line: u32) -> f64 {
-        let Some((edges, stops, buses)) = self.line_parts(line) else { return 0.0 };
-        self.construct_cost(&edges, &stops, &buses)
+        self.line_costs(line)[0]
     }
 
     /// What a line needs constructed to run: its path's edges, its stations, and itself when it is a

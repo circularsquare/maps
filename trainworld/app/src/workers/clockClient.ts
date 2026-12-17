@@ -116,7 +116,7 @@ function answer(h: Waiting, d: Float64Array) {
  * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
-  "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "movePlanGroupCost", "lineCost"]);
+  "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */

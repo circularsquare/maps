@@ -3,7 +3,7 @@
 // save), which every clock state used to pay for every planned line.
 
 import { effect, signal } from "@preact/signals";
-import { useLatestAnswer } from "../ui/useClockQuery";
+import { useLatestAnswer, type ClockQuery } from "../ui/useClockQuery";
 import { t } from "../i18n";
 import { money } from "./format";
 import { queryClock } from "../workers/clockClient";
@@ -18,11 +18,10 @@ const quoteTick = signal(0);
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);
-/** Whether all a planned line still needs constructed is crossovers (`TrackApi.line_plan_info`; false for bus/ferry). */
-export interface LineQuote { estimate: boolean; build: number; trains: number; crossovers: boolean }
-const lines = new Map<number, { v: number; p: Promise<LineQuote | null>; got?: LineQuote | null }>();
-/** each line's newest answered quote, whatever its version: what a Construct button shows while its own is out */
-const lastLines = new Map<number, LineQuote>();
+type Target = Extract<ClockQuery, { what: "constructCost" }>["target"];
+interface ConstructQuote { estimate: boolean; total: number; build: number; trains: number; crossovers: boolean }
+interface Answer { v: number; p: Promise<ConstructQuote | null>; got?: ConstructQuote | null }
+const quotes = new Map<string, Answer>();
 
 export function dropEstimatedQuotes() {
   let dropped = false;
@@ -30,9 +29,9 @@ export function dropEstimatedQuotes() {
     blueprint = null;
     dropped = true;
   }
-  for (const [num, q] of lines) {
+  for (const [key, q] of quotes) {
     if (!q.got?.estimate) continue;
-    lines.delete(num);
+    quotes.delete(key);
     dropped = true;
   }
   if (dropped) quoteTick.value++;
@@ -53,7 +52,12 @@ function settled<T>(v: number, ask: () => Promise<T | null>): Promise<T | null> 
 }
 /** when the world last changed */
 let changedAt = 0;
-effect(() => { void world.value; changedAt = performance.now(); });
+effect(() => {
+  const v = world.value?.version;
+  changedAt = performance.now();
+  // Mounted buttons won't ask again just because another selection filled the cache.
+  for (const [key, q] of quotes) if (q.v !== v) quotes.delete(key);
+});
 
 /** The construct-all quote's rows at world version `v`, US$; null when an edit came first. */
 export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote | null> {
@@ -95,29 +99,37 @@ export function blueprintTotalNow(v: number): number | undefined {
   return got && !got.estimate ? got.items.reduce((s, r) => s + r.cost, 0) : undefined;
 }
 
-/** T-4181: `lineQuote` at world version `v` when final; else undefined */
-export function lineQuoteNow(num: number, v: number): LineQuote | undefined {
-  const q = lines.get(num);
-  return q?.v === v && !q.got?.estimate ? q.got ?? undefined : undefined;
+function currentQuote(key: string, v: number) {
+  const q = quotes.get(key);
+  return q?.v === v ? q.got ?? null : null;
 }
 
-/** What constructing a planned line (`num`) and the trains it needs would cost at world version
- * `v`, US$. */
-export function lineQuote(num: number, v: number): Promise<LineQuote | null> {
-  let q = lines.get(num);
-  if (q?.v !== v) {
-    if (lines.size > 50) lines.clear();
-    // `soon`: the price is the Construct button's label, so it skips the panels' poll rest (T-5432)
-    const made: NonNullable<typeof q> = (q = { v, p: settled(v, () => queryClock({ what: "lineCost", line: num }, true)).then((d) => {
-      made.got = d?.length ? { estimate: !d[0], build: d[1] * 1e6, trains: d[2] * 1e6, crossovers: d[4] === 1 } : null;
-      if (made.got) lastLines.set(num, made.got);
-      // no answer (an edit came first, or no worker yet) is not kept: the next ask at this version asks again
-      else if (lines.get(num) === made) lines.delete(num);
-      return made.got;
-    }) });
-    lines.set(num, made);
-  }
-  return q.p;
+export function constructTotalNow(target: Target, id: number, v: number): number | undefined {
+  const q = currentQuote(`${target}:${id}`, v);
+  return q && !q.estimate ? q.total : undefined;
+}
+
+/** The price on a button must belong to this selection and world, even while its next answer is pending. */
+export function useConstructQuote(target: Target, id: number | null) {
+  const v = world.value?.version ?? -1;
+  const key = `${target}:${id}`;
+  useLatestAnswer(id === null ? null : () => {
+    const prior = quotes.get(key);
+    if (prior?.v === v) return prior.p;
+    // The button label skips the panels' poll rest (T-5432).
+    const q: Answer = { v, p: settled(v, () => queryClock({ what: "constructCost", target, id }, true)).then((d) => {
+      if (!d?.length) {
+        if (quotes.get(key) === q) quotes.delete(key);
+        return null;
+      }
+      const [, build, trains = 0] = d;
+      q.got = { estimate: !d[0], total: (build + trains) * 1e6, build: build * 1e6, trains: trains * 1e6, crossovers: d[4] === 1 };
+      return q.got;
+    }) };
+    quotes.set(key, q);
+    return q.p;
+  }, [key, v, quoteTick.value]);
+  return currentQuote(key, v);
 }
 
 let pieces: { v: number; p: Promise<Float64Array | null> } | null = null;
@@ -134,19 +146,12 @@ export function useBlueprintPieces(shown: boolean): Float64Array | null {
 }
 
 /** The blueprint's quote rows for a panel, asked again as the world changes; the last ones meanwhile. */
-export function useBlueprintQuote(): BlueprintQuote {
+export function useBlueprintQuote() {
   const v = world.value?.version ?? -1;
   const tick = quoteTick.value;
-  return useLatestAnswer(() => blueprintQuote(v), [v, tick]) ?? { items: [], estimate: false };
-}
-
-/** A planned line's build and train costs for its panel, asked again as the world changes; the line's newest answer
- * meanwhile (a button just mounted too), null before the line's first answer or for `num` null (a running line). */
-export function useLineQuote(num: number | null): LineQuote | null {
-  const v = world.value?.version ?? -1;
-  // the hook's own answer only re-renders; `lastLines` has it by then, or a newer one another panel asked
-  useLatestAnswer(num === null ? null : () => lineQuote(num, v), [num, v, quoteTick.value]);
-  return num === null ? null : lastLines.get(num) ?? null;
+  const last = useLatestAnswer(() => blueprintQuote(v), [v, tick]);
+  const current = blueprint?.v === v && blueprint.got;
+  return { ...(current || last || { items: [], estimate: false }), pending: !current };
 }
 
 /** T-4864: one connected pending MovePlan group for the Build tab Cost breakdown (`TrackApi.move_plan_groups`). */
@@ -193,14 +198,4 @@ export function useMovePlanGroups(shown: boolean): MovePlanGroupInfo[] {
     [v, active],
   );
   return active ? (res ?? []) : [];
-}
-
-/** T-4864: construct cost (US$) of one connected MovePlan group `root`; null while loading or when `root` is null. */
-export function useMovePlanGroupCost(root: number | null): number | null {
-  const v = world.value?.version ?? -1;
-  const a = useLatestAnswer(
-    root === null ? null : () => settled(v, () => queryClock({ what: "movePlanGroupCost", root })).then((d) => (d ? { root, cost: d[0] * 1e6 } : null)),
-    [root, v],
-  );
-  return a && a.root === root ? a.cost : null;
 }

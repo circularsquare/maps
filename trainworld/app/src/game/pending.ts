@@ -34,9 +34,8 @@ export interface Show {
   fields?: Map<string, Record<string, unknown>>;
   /** cash taken at the click (the quote), the cash's units: only a figure the worker will charge exactly, else none */
   cost?: number;
-  /** what the edit costs at least, where its price is not known exactly (the cash's units): one the cash cannot pay is
-   * refused, so nothing is shown for it */
-  least?: number;
+  /** Without a quote, avoid drawing a likely refusal. This estimate never changes the displayed cash. */
+  drawThreshold?: number;
   /** strokes and stations drawn as they are, and lines whose network strokes are not drawn (an undo's, from the network
    * before the edit) */
   track?: Strokes[];
@@ -351,7 +350,7 @@ export function pendingSent(seq: number, op: EditOp, quiet: boolean, stop = fals
  * cannot pay (the worker refuses it) shows nothing. */
 function priced(s: Show, quiet: boolean, self?: Entry): boolean {
   if (!quiet) { delete s.cost; return true; }
-  const need = s.cost ?? s.least ?? 0, m = cashNow();
+  const need = s.cost ?? s.drawThreshold ?? 0, m = cashNow();
   if (!(need > 0) || !m || m.sandbox) return true;
   let cash = m.cash;
   for (const x of entries) if (x !== self && x.money && x.show.cost) cash -= x.show.cost;

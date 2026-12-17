@@ -30,7 +30,7 @@ import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { edit, fleetOf, linesById, namedBusStops, say, stationNames, world } from "../../game/world";
 import { Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
-import { quoteMoney, useLineQuote } from "../../game/quotes";
+import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
@@ -398,7 +398,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
   const built = on && asked === null && bus.brt && bus.built;
   // the Construct beside it: a constructed line whose lanes are in the blueprint
   const pending = asked === null && bus.built && bus.brtBp;
-  const q = useLineQuote(pending ? l.num : null);
+  const q = useConstructQuote("line", pending ? l.num : null);
   // T-3907: paid and upkept over the road in town only; T-3378: lanes another BRT line has are not paid again
   const shared = bus.townM - bus.newM;
   const price = m ? (bus.newM / 1000) * m.brtRouteKm * 1e6 : 0;
@@ -424,7 +424,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
       <span class="grow" data-tip={tip}>{t("busInspector.brt")}</span>
       {pending && (
         <button class="btn text" data-tip={q?.estimate ? t("quote.estimateTip") : undefined} onClick={() => void build()}>
-          {q ? t("constructButton.priced", { price: quoteMoney(q.build + q.trains, q.estimate) }) : t("constructButton.plain")}
+          {q ? t("constructButton.priced", { price: quoteMoney(q.total, q.estimate) }) : t("constructButton.plain")}
         </button>
       )}
     </li>

@@ -920,7 +920,7 @@ export class StateRows {
   }
 
   /** `nodes` must have been read just before, for the bus stops that join it. A planned line's build
-   * and train costs are no part of the row: a panel asks for them (`lineCost`, T-1171). */
+   * and train costs are no part of the row: a panel asks for them (`constructCost`, T-1171). */
   lines(a: TrackApi, env: RowEnv, nodes?: ClockNode[]): ClockLine[] {
     const sc = this.scoped(a);
     this.scope = null;

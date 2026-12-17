@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { money } from "../../game/format";
-import { quoteMoney, useLineQuote } from "../../game/quotes";
+import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { t } from "../../i18n";
 import { Icon } from "../widgets";
 
@@ -9,8 +9,8 @@ type Kind = "line" | "tram" | "bus" | "boat";
 /** A planned line's Construct button, its price asked of the clock worker while the panel is open
  * (T-1171) and left off until the first answer. `kind`: what the line runs. */
 function ConstructButton({ num, build, kind }: { num: number; build: () => void; kind: Kind }) {
-  const q = useLineQuote(num);
-  const price = q && quoteMoney(q.build + q.trains, q.estimate);
+  const q = useConstructQuote("line", num);
+  const price = q && quoteMoney(q.total, q.estimate);
   // a bus or ferry line owes no track, and crossovers bought along with vehicles are neither wording's price
   const owed = !q || q.build === 0 || kind === "bus" || kind === "boat" ? "constructButton.priced"
     : !q.crossovers ? "constructButton.track"

@@ -430,11 +430,12 @@ impl TrackApi {
 
     /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
     pub fn move_plan_group_cost(&mut self, root: u32) -> f64 {
+        self.pay_owed();
         let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
         if ops.is_empty() {
             return 0.0;
         }
-        self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge)
+        self.batch_cost(Op::Batch(ops))
     }
 
     /// Summary of every pending move group for the Build tab Cost breakdown:

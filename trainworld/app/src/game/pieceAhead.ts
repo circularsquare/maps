@@ -10,7 +10,7 @@ import { PLATFORM_POINTS } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";
 import { tracksLook } from "../workers/protocolState";
 import { ahead, shown, type Show } from "./pending";
-import { blueprintTotalNow, lineQuoteNow } from "./quotes";
+import { blueprintTotalNow, constructTotalNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
 import { TRACK_SPECS } from "./trackKinds";
 import type { TrackEdge, WorldView } from "./types";
@@ -57,26 +57,25 @@ function restyledStations(n: NetworkBuffers, ids: Iterable<number>, flag: (f: nu
   return out;
 }
 
-/** blueprint pieces a construct would build: not built, not switched off */
+/** Only Construct all skips switched-off pieces. */
 function toBuild(w: WorldView, edges: Iterable<number> | null, stations: Iterable<number> | null) {
   const byId = new Map(w.edges.map((e) => [e.id, e]));
   const es = new Set<number>(), ss = new Set<number>();
   for (const id of edges ?? w.edges.map((e) => e.id)) {
     const e = byId.get(id);
-    if (!e || e.built || e.off) continue;
+    if (!e || e.built || (edges === null && e.off)) continue;
     es.add(id);
   }
   const byNum = new Map(w.save.stations.map((s) => [s.num, s]));
-  for (const num of stations ?? w.save.stations.map((s) => s.num)) { const s = byNum.get(num); if (s && !s.built && !s.off) ss.add(num); }
+  for (const num of stations ?? w.save.stations.map((s) => s.num)) { const s = byNum.get(num); if (s && !s.built && (stations !== null || !s.off)) ss.add(num); }
   return { es, ss, track: [...es].reduce((a, id) => a + (byId.get(id)?.cost ?? 0), 0) };
 }
 
-/** `quote`: the worker's price for exactly this construct (US$), when the page has it; else only its track's is known,
- * which the construct costs at least (stations, upgrades, junctions and trains come on top) */
+/** Standalone track is not a minimum charge because a new connection can lower a built station's price. */
 function constructShow(w: WorldView, edges: Iterable<number> | null, stations: Iterable<number> | null, quote?: number): Show | null {
   const { es, ss, track } = toBuild(w, edges, stations);
   if (!es.size && !ss.size) return null;
-  const show: Show = { edges: new Map([...es].map((e) => [e, { built: true }])), ...(quote !== undefined ? { cost: quote / 1e6 } : { least: track / 1e6 }) };
+  const show: Show = { edges: new Map([...es].map((e) => [e, { built: true }])), ...(quote === undefined ? { drawThreshold: track / 1e6 } : { cost: quote / 1e6 }) };
   const n = live.overlay?.renderer.net;
   const raw = n && ss.size ? restyledStations(n, ss, (f) => f & ~ST_BLUEPRINT) : null;
   if (raw) { show.hideStations = [...ss]; show.rawStations = [raw]; }
@@ -89,15 +88,16 @@ export function pieceGuess(op: EditOp): Show | null {
   if (!w) return null;
   const byId = () => new Map(w.edges.map((e) => [e.id, e]));
   switch (op.op) {
-    case "construct": return constructShow(w, op.edges, op.stations);
+    case "construct": {
+      const piece = op.edges.length === 1 && !op.stations.length && !op.buses?.length;
+      return constructShow(w, op.edges, op.stations, piece ? constructTotalNow("piece", op.edges[0], w.version) : undefined);
+    }
     case "constructAll": return constructShow(w, null, null, blueprintTotalNow(w.version));
     case "constructLine": {
       const l = linesByNum(w).get(op.line), n = live.overlay?.renderer.net;
       if (!l || !n || w.lineStats[l.id]?.bus) return null;
-      // (its trains are bought once it runs: a quote with trains to buy is not what Construct charges alone)
-      const q = lineQuoteNow(op.line, w.version);
       const stops = new Set(l.stops), byStation = stationsById(w);
-      return constructShow(w, drawnEdgesOf(n, op.line), [...stops].map((s) => byStation.get(s)?.num).filter((x): x is number => x !== undefined), q && !q.trains ? q.build : undefined);
+      return constructShow(w, drawnEdgesOf(n, op.line), [...stops].map((s) => byStation.get(s)?.num).filter((x): x is number => x !== undefined), constructTotalNow("line", op.line, w.version));
     }
     case "blueprintOff": {
       const b = byId(), edges = new Map<number, { off: boolean }>();

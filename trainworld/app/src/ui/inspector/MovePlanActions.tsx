@@ -2,13 +2,13 @@
 // shared by TrackInspector, StationInspector, and JunctionInspector.
 
 import { money } from "../../game/format";
-import { useMovePlanGroupCost } from "../../game/quotes";
+import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { Actions } from "../widgets";
 
 export function MovePlanActions({ root }: { root: number }) {
-  const cost = useMovePlanGroupCost(root);
+  const q = useConstructQuote("move", root);
   const construct = async () => {
     const a = await edit({ op: "constructMoveGroup", root }, false, false, "click");
     if (a.ok) say(t("movePlan.constructed", { price: money(a.charge * 1e6) }));
@@ -19,7 +19,7 @@ export function MovePlanActions({ root }: { root: number }) {
   return (
     <Actions>
       <button class="btn text" onClick={() => void construct()}>
-        {cost === null ? t("movePlan.construct") : t("movePlan.constructFor", { price: money(cost) })}
+        {!q ? t("movePlan.construct") : t("movePlan.constructFor", { price: quoteMoney(q.total, q.estimate) })}
       </button>
       <button class="btn text" onClick={() => void discard()}>
         {t("movePlan.discard")}

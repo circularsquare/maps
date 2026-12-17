@@ -630,7 +630,6 @@ export type ToClock =
         | { what: "blueprintQuote" }
         | { what: "blueprintPieces" }
         | { what: "movePlanGroups" }
-        | { what: "movePlanGroupCost"; root: number }
-        | { what: "lineCost"; line: number }
+        | { what: "constructCost"; target: "line" | "piece" | "move"; id: number }
         | { what: "buildingQuote"; id: number | null; corners: number[] };
     };

@@ -13,7 +13,7 @@ import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
 import { tipGrid, tipKeys } from "./tip";
-import { heldPlatformVersion, quoteMoney, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
+import { heldPlatformVersion, quoteMoney, useConstructQuote, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
 import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
@@ -149,7 +149,7 @@ function rowTip(r: BlueprintItem) {
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
   const w = world.value;
-  const { items, estimate } = useBlueprintQuote();
+  const { items, estimate, pending } = useBlueprintQuote();
   const totalTip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
   const total = items.reduce((sum, r) => sum + r.cost, 0);
   const m = moneyState.value;
@@ -168,7 +168,7 @@ export function BlueprintControls() {
       <div class="blueprint-head">
         <span class="b">{t("blueprint.title")}</span>
         <span class="bp-total">
-          <b class={"num" + (m?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6 ? " bad" : "")} data-tip={totalTip}>{quoteMoney(total, estimate)}</b>
+          <b class={"num" + (m?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6 ? " bad" : "")} data-tip={totalTip}>{!pending && quoteMoney(total, estimate)}</b>
           <OffCost items={items} />
         </span>
         <div class="group">
@@ -216,12 +216,13 @@ export function BlueprintPick() {
 function ConstructPiece() {
   const p = bpPicked.value, w = world.value;
   const e = p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
+  const q = useConstructQuote("piece", e && !e.built ? e.id : null);
   if (!e || e.built) return null;
   const construct = async () => {
     const a = await edit({ op: "construct", edges: [e.id], stations: [] }, false, false, "click");
     if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
-  return <button class="btn text" onClick={() => void construct()}>{t("trackInspector.construct", { price: money(e.cost) })}</button>;
+  return <button class="btn text" onClick={() => void construct()}>{q ? t("trackInspector.construct", { price: quoteMoney(q.total, q.estimate) }) : t("constructButton.plain")}</button>;
 }
 
 /** T-3525: the speed limit for every picked piece but a crossover, one edit and one undo; T-3746: while plain
