@@ -15,11 +15,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    macau_check on zhu, T-5549's HK and MO test); `fit_board.py measure CN` (plain python, ~2 h, 4 cores) for the three
    numbers against the with-cut game (12-15 measure: trips 1.0, far 0.96, between 1.0 relative); as expected ships
    with `fit_board.py yes CN`, a surprise goes to her; T-4044 closes when China ships. About 3 h in all.
-2. **T-6754** (go or no-go report on long trips by purpose): Opus builder `t6754` started 22:55 **inside this tab**
-   (tree t6754; brief artifacts/trainworld/scratch/orchestrator/brief-t6754.md; check notes/T-6754-check.md): her
-   fourth shape (fixed 300-700 km log smoothstep, two slopes) then the six tests and Carbon's adds, three and four
-   purposes, report notes/T-6754.md. If this tab is gone before it reports, start a fresh builder on the same tree
-   with a short summary of where it stands (its notes and diff). Then a Neon review, land, summary to her; her call:
+2. **T-6754** (go or no-go report on long trips by purpose): Opus builder `t6754` stopped 23:15 at her account swap,
+   mid-work (tree t6754 kept, released from the board; brief artifacts/trainworld/scratch/orchestrator/brief-t6754.md;
+   check notes/T-6754-check.md). Its last words: the fourth shape done, "now the stage 1b part: places, place trips
+   and the tests". Start a fresh Opus builder on the same tree with that summary; review its diff first (unreviewed). Then a Neon review, land, summary to her; her call:
    stage 2 or keep T-6732. T-6753's results: notes/T-6753.md.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
