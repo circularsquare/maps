@@ -242,12 +242,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6837 [P2] {L:edit-speed} End stop drop retimes almost every line
   - Context: Found 12-17 (T-6807 probe, NYC): dropping a line's end stop fails the speeds phase check on 108 of 109 lines and remakes 106 speed tables (40-49 ms); a middle drop remakes none. Likely the sim retimes every line after the automatic turnback crossover. Probe notes in tree t6807, trainworld/notes/T-6807-probe.md.
   - Goal: A stop drop remakes speeds only for lines whose timing changed.
-- T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
-  - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
-  - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
-  - Other: Scripts are in ../artifacts/trainworld/t2830/scripts/. notes/T-2830.md "Not measured"
-- T-2872 [P4] {L:small-fixes} Timeline of what was built
-  - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
 - T-6880 [P2] {L:edit-speed} Box-selecting over 200 segments crashes the game
   - Context: Player report bzhc (zh) 12-15: selecting a lot of track is slow to react, and above about 200 segments the game crashes. Reach: some. Needs a diagnosis from the code first.
   - Goal: A box select of 500 segments reacts quickly and doesn't crash.
@@ -262,9 +256,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6894 [P2] {L:edit-speed} {after:T-6892} Station ghost and tag rebuilt on every map frame
   - Context: After T-6892, the station tool's ghost box, rings and tag are still rebuilt from nothing on every map frame (toolMarks.ts placeMarks, stationGhost scanning every piece of track and every station). Survey suspect 2, notes/T-6891-survey.md. About 60-90 min, Astra.
   - Goal: Panning with the station tool picked costs about the same per frame as with no tool, measured with fps_bench --tool station against master.
-- T-6880 [P2] {L:edit-speed} Box-selecting over 200 segments crashes the game
-  - Context: Player report bzhc (zh) 12-15: selecting a lot of track is slow to react, and above about 200 segments the game crashes. Reach: some. Needs a diagnosis from the code first.
-  - Goal: A box select of 500 segments reacts quickly and doesn't crash.
+- T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
+  - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
+  - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
+  - Other: Scripts are in ../artifacts/trainworld/t2830/scripts/. notes/T-2830.md "Not measured"
+- T-2872 [P4] {L:small-fixes} Timeline of what was built
+  - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
   - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
