@@ -139,15 +139,10 @@ export const keepLegacyButton = (page) => page.locator('dialog.confirmation[open
 export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    const state = await page.evaluate(async () => {
+    const state = await page.evaluate(() => {
       if (document.querySelector('dialog.confirmation[open]')) return 'open';
-      try {
-        const [{ legacyPromptPending, loadChanges }, { startup }] = await Promise.all([
-          import('/src/game/ui.ts'),
-          import('/src/game/loading.ts'),
-        ]);
-        if (startup.value !== 'ready' || legacyPromptPending.value || loadChanges.value.length > 0) return 'pending';
-      } catch { /* built bundle: no /src modules */ }
+      const { startup, legacyPromptPending, loadChanges } = window.tw;
+      if (startup.value !== 'ready' || legacyPromptPending.value || loadChanges.value.length > 0) return 'pending';
       return 'clear';
     });
     if (state === 'clear') return;

@@ -7,7 +7,7 @@
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4] [--list lines|stations]
 //        [--baseline] [--dist <perf build folder>] [--steps]
 //   --only stop,burst   single stops then running-clock bursts with a step split (also for singles with --steps)
-//   --dist serves a perf build instead of starting Vite. --build overrides its label and commit.
+//   --dist requires a perf build with T-6758 and serves it instead of starting Vite. --build overrides its label and commit.
 //
 //   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
 //   Inside .tw-trees/<name>/ --runs defaults to 1, the save to nyc, and a run is diffed against master's stored lines
@@ -203,7 +203,12 @@ function INSTALL() {
     c.preview = (req, cb) => { const t = now(); return pv(req, (a) => { eb.answers.push({ t, ms: now() - t }); return cb(a); }); };
   }
   // T-4147: an edit's guess drawn in a panel or the bus layer is a show too (game/pending.ts bumps its version for each)
-  import('/src/game/pending.ts').then((m) => { let first = true; m.pendingVersion.subscribe(() => { if (first) { first = false; return; } push('r.setAhead', { ms: 0 }); requestAnimationFrame(() => eb.ev.push({ t: now(), k: 'draw', ms: 0 })); }); }).catch(() => {});
+  let first = true;
+  tw.pendingVersion.subscribe(() => {
+    if (first) { first = false; return; }
+    push('r.setAhead', { ms: 0 });
+    requestAnimationFrame(() => eb.ev.push({ t: now(), k: 'draw', ms: 0 }));
+  });
   eb.trailStart = () => {
     eb.trail = []; eb.answers = []; eb.ghost = null; eb.ghostDrawn = null; eb.trailOn = true;
     const loop = () => {
@@ -608,11 +613,7 @@ async function play(g, runs, only, acc, note, records, list) {
   }
 
   // T-4148: the select tool's edits that change how track and stations look, on blueprint laid at the later sites
-  const doEdit = (op) => page.evaluate(async (op) => {
-    let edit;
-    try { edit = (await import('/src/game/world.ts')).edit; } catch { edit = (o) => window.tw.client.edit(o); }
-    return edit(op, true);
-  }, op);
+  const doEdit = (op) => page.evaluate((op) => window.tw.edit(op, true), op);
   const settle = async () => { await quiet(20000, 1000); };
   const undo = async () => {
     await page.evaluate(() => window.__eb.mark('undo after ' + window.__eb.step));
@@ -624,7 +625,7 @@ async function play(g, runs, only, acc, note, records, list) {
   const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png'), clip: { x: 250, y: 150, width: 900, height: 600 } }); };
   const shotEdit = async (op, name) => {
     await shot(name + '-0');
-    const done = page.evaluate(async (op) => { const { edit } = await import('/src/game/world.ts'); return edit(op, true); }, op);
+    const done = doEdit(op);
     await sleep(Number(opt('shot-wait', 60)));
     await shot(name + '-1');
     const a = await done;
@@ -680,7 +681,7 @@ async function play(g, runs, only, acc, note, records, list) {
     add('double up price, 20 runs: every question', r.sumMs);
     add('double up price, 20 runs: slowest question', r.maxMs);
     add('double up price, 20 runs: pick to price', r.wallMs);
-    await page.evaluate(async () => (await import('/src/game/blueprintPick.ts')).clearBpPicked());
+    await page.evaluate(() => window.tw.clearBpPicked());
     await g.act.key('Escape');
   } catch (e) {
     note('  double up price: skipped, ' + String(e.message).split('\n')[0]);
@@ -1193,6 +1194,9 @@ async function main() {
         const t0 = Date.now();
         const boosting = boost(g.chrome.profile ?? g.chrome.dir ?? 'tw-editbench-');
         try {
+          if (!await g.page.evaluate(() => !!window.tw.slotLines)) {
+            throw new Error('this build predates T-6758: build a tree that has it (perf_bench build <tree folder>)');
+          }
           await dismissLoadDialogs(g.page);
           if (pass === 'quiet') {
             // (held: the load's card stays up while its clock is held, which can outlast the main view's final, T-4284)

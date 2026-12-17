@@ -19,11 +19,13 @@ import "./i18n/huninn.css";
 import "./i18n/hanziround.css";
 import { computed, effect } from "@preact/signals";
 import { Fragment, h, render } from "preact";
-import { clock, startClock } from "./game/clock";
+import { today } from "./game/today";
+import { kindIn, lineCountry } from "./game/holidays";
+import { clock, lineSeconds, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, stopRowAdd, isBuildTool, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
@@ -33,9 +35,9 @@ import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsS
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
-import { noticeLog, stationsById, world } from "./game/world";
+import { edit, noticeLog, stationsById, world } from "./game/world";
 import { aheadMapMoved } from "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
-import { pendingNetIn, pendingTaken } from "./game/pending";
+import { pendingNetIn, pendingTaken, pendingVersion } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
@@ -64,7 +66,9 @@ import { StationLabels } from "./map/stationLabels";
 import { phaseAt, profileV, stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
-import { badgeAt, carryGrids, pick } from "./map/pick";
+import { slotLines } from "./map/trackStrokes";
+import { pointAlong } from "./map/stationSnap";
+import { badgeAt, carryGrids, pick, SLOP_PX, trackAt } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
@@ -84,8 +88,8 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
-import { clickTracks, narrowsAt } from "./map/trackPick";
+import { addTrackPieces, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
 import { JoinButtons } from "./map/joinButtons";
@@ -137,7 +141,7 @@ import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText } from "./game/loadText";
@@ -1152,6 +1156,10 @@ if (DEBUG) {
   };
 
   (window as any).tw = {
+    // T-6758: the harness needs the game's live bindings on builds that serve no source modules.
+    tool, slotLines, pointAlong, trackAt, SLOP_PX, trackUnder,
+    edit, pendingVersion, bpPicked, addTrackPieces, clearBpPicked,
+    startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
     invariants: () => invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] })),
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
     figures: { peaks: figuresPeaks, stopped: figuresStopped }, // T-3314: the longest quiet seen, and the notice's signal

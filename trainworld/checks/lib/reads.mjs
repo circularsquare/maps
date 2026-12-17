@@ -4,6 +4,7 @@
 //   SEE:   what a player can see on screen, as shown (strings verbatim, keyed by their visible label)
 //   STATE: named reads of game state for asserts where the screen is not enough; never for outside agents
 // The map's own projection (window.tw.map, MapLibre) converts lon/lat and page pixels, so both are exact.
+// Game functions come from window.tw so reads also work on production builds without /src imports.
 
 /** @typedef {[number, number]} LngLat */
 
@@ -320,19 +321,16 @@ export const STATE = {
   },
   /** the selection */
   selection: () => window.tw.selection.value ?? null,
-  /** T-5151: current blueprint/track selection (bpPicked) on dev Vite; null if unavailable */
-  picked: async () => {
-    try {
-      const bp = await import('/src/game/blueprintPick.ts');
-      const p = bp.bpPicked.peek();
-      return {
-        edges: [...(p.edges ?? [])],
-        stations: [...(p.stations ?? [])],
-        nodes: p.nodes ? [...p.nodes] : null,
-        built: !!p.built,
-        tracks: p.tracks ? p.tracks.map((t) => ({ edge: t.edge, slot: t.slot })) : null,
-      };
-    } catch { return null; }
+  /** T-5151: current blueprint/track selection (bpPicked) */
+  picked: () => {
+    const p = window.tw.bpPicked.peek();
+    return {
+      edges: [...(p.edges ?? [])],
+      stations: [...(p.stations ?? [])],
+      nodes: p.nodes ? [...p.nodes] : null,
+      built: !!p.built,
+      tracks: p.tracks ? p.tracks.map((t) => ({ edge: t.edge, slot: t.slot })) : null,
+    };
   },
   /** T-5151: pending built moves (MovePlan), or null when none */
   movePlan: () => {
@@ -364,10 +362,9 @@ export const STATE = {
    * an underground piece), the map's pick with Select. The passing point nearest `frac`, within 0.3 of it, is returned
    * with the `frac` it is at. When none passes: the point at `frac` with `onMap` false and `cover` naming what is there
    * (lib/actions pans to it). */
-  trackPoint: async (arg) => {
+  trackPoint: (arg) => {
     const { edge, slot = null, frac = 0.5 } = arg ?? {};
-    const [{ slotLines }, { pointAlong }, { trackAt, SLOP_PX }, { trackUnder }, { tool }] = await Promise.all(
-      ['/src/map/trackStrokes.ts', '/src/map/stationSnap.ts', '/src/map/pick.ts', '/src/map/trackPick.ts', '/src/game/ui.ts'].map((u) => import(u)));
+    const { slotLines, pointAlong, trackAt, SLOP_PX, trackUnder, tool } = window.tw;
     const tw = window.tw, ov = tw.overlay, m = tw.map, w = tw.world.value, tk = tw.tools, n = tk?.pickNet ?? tw.renderer?.net;
     // (snap sets the tool's alternatives as a pointer move would; a read leaves them as they were)
     const taken = tool.peek() === 'select' ? (px, py) => trackAt(ov, px, py) : (px, py, [lng, lat]) => {
@@ -408,9 +405,9 @@ export const STATE = {
   },
   /** T-5151: read-only snap-target lngLat aim hints for nodes and edges (including per-slot coordinates for multi-track
    * bundles, 2-click crossovers, rail waypoints, and splits), on track as drawn (as trackPoint, without its hit-tests). */
-  snapTargets: async (arg) => {
+  snapTargets: (arg) => {
     const { edge = null, near = null, frac = 0.5, limit = 30 } = arg ?? {};
-    const [{ slotLines }, { pointAlong }] = await Promise.all(['/src/map/trackStrokes.ts', '/src/map/stationSnap.ts'].map((u) => import(u)));
+    const { slotLines, pointAlong } = window.tw;
     const tw = window.tw, w = tw.world.value, n = tw.tools?.pickNet ?? tw.renderer?.net;
     if (!w) return { nodes: [], edges: [] };
     const stByNum = new Map(w.save.stations.map((s) => [s.num, s]));
@@ -530,10 +527,10 @@ export const STATE = {
    * and the riders demand's hold turned away at its stops over the day (`arrive` less `board`, every period).
    * T-5910: demand is read for the kind of day the panel counted (`kinds`: yesterday's and today's at the line, as
    * `dayNote` works it out), not the day shown in the top bar; null when the 24 hours span two kinds of day */
-  ridersVsDemand: async () => {
+  ridersVsDemand: () => {
     const d = window.twDemand, w = window.tw.world.value;
     if (!d?.days || !w) return null;
-    const [{ today }, { kindIn, lineCountry }, { lineSeconds }] = await Promise.all([import('/src/game/today.ts'), import('/src/game/holidays.ts'), import('/src/game/clock.ts')]);
+    const { today, kindIn, lineCountry, lineSeconds } = window.tw;
     const shown = today.value, days = d.days();
     const out = {};
     for (const l of w.save.lines) {
@@ -589,7 +586,6 @@ export const STATE = {
    * the pick to the answer (the bar's 300 ms rest included). Sets the pick; the Select tool must be in hand (`act.tool('select')`). */
   doubleUpPricing: async ({ n = 20, waitMs = 120000 } = {}) => {
     const tw = window.tw, w = tw.world.value, c = tw.client;
-    const bp = await import('/src/game/blueprintPick.ts');
     const ok = (e) => e.tracks === 2 && e.kind !== 4;
     const family = (e) => (e.hsr ? 1 : e.kind === 4 ? 3 : e.kind ? 2 : 0);
     const at = new Map();
@@ -614,8 +610,8 @@ export const STATE = {
     c.arrive = function (msg) { if (msg.kind === 'answer' && asked.has(msg.seq)) { times.push(performance.now() - asked.get(msg.seq)); work.push(msg.ms ?? NaN); } return arrive.call(this, msg); };
     const p = { edges: pick.flatMap((r) => r.edges), stations: [], ...(pick.every((r) => r.built) ? { built: true } : {}) };
     const t0 = performance.now();
-    bp.bpPicked.value = p;
-    const want = bp.addTrackPieces(p).length ? 1 : 0;
+    tw.bpPicked.value = p;
+    const want = tw.addTrackPieces(p).length ? 1 : 0;
     try {
       while (times.length < want && performance.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
     } finally { c.post = post; c.arrive = arrive; }
