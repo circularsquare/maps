@@ -105,6 +105,7 @@
       "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* rebase --continue*)",
       "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* worktree list*)",
       "Bash(node trainworld/checks/agent-tree.mjs:*)",
+      "PowerShell(node trainworld/checks/agent-tree.mjs:*)",
       "PowerShell(Get-CimInstance *)",
       "PowerShell(Get-Process *)",
       "PowerShell(Get-NetTCPConnection *)",
