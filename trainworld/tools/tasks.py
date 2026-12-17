@@ -1301,6 +1301,8 @@ def finish(r, a, how):
     write(r.archive, atext[:k] + entry + "\n" + atext[k:], aeol)
     del lines[i:j]
     freed = []
+    mentions = []
+    closed_id = re.compile(rf"\b{re.escape(a.id)}\b")
     for n, l in enumerate(lines):
         hm = HEAD.match(l)
         if hm:
@@ -1308,10 +1310,14 @@ def finish(r, a, how):
             if new != hm.group(3):
                 lines[n] = f"- {hm.group(1)} [{hm.group(2)}] {new}"
                 freed.append(hm.group(1))
+            if closed_id.search(new) or any(closed_id.search(field) for field in lines[n + 1:block_end(lines, n)]):
+                mentions.append(hm.group(1))
     write(r.tasks, "\n".join(lines), eol)
     print(f"{a.id}: archived")
     if freed:
         print(f"{{after:{a.id}}} dropped from {', '.join(freed)}")
+    if mentions:
+        print(f"Open tasks mentioning {a.id}: {', '.join(mentions)}")
 
     if slug:
         still = [l for l in lines if HEAD.match(l) and LTAG.search(l) and LTAG.search(l).group(1) == slug]
@@ -1361,7 +1367,7 @@ def finish(r, a, how):
         spec.loader.exec_module(req)
         hit = req.dismiss(os.path.join(r.root, "notes", "board-requests.json"), f"Anita declined {a.id}: {a.reason}", task=a.id)
         print(f"player requests: {', '.join(hit)} dismissed" if hit else f"player requests: no group matched to {a.id}")
-    print(f"Still to do by hand: grep TASKS.md for {a.id}; close a parent whose last stage this was; "
+    print("Still to do by hand: close a parent whose last stage this was; "
           "name other open tasks it also did; DECISIONS.md if a choice was made.")
     return 0
 

@@ -48,6 +48,18 @@ class DoneGuard(unittest.TestCase):
     def archived(self):
         return "- T-7 [" in (self.tw / "ARCHIVE.md").read_text(encoding="utf-8")
 
+    def test_done_lists_open_mentions_after_dropping_tags(self):
+        path = self.tw / "TASKS.md"
+        remaining = ("- T-8 [P3] {L:checks} The rest of it\n  - Context: Waiting on T-7.\n  - Goal: Check T-7 again.\n"
+                     "- T-9 [P2] {L:checks} Follow up on T-7\n"
+                     "- T-70 [P2] {L:checks} {after:T-7} Check T-71\n")
+        path.write_text(TASKS_MD.split("- T-8")[0] + remaining, encoding="utf-8")
+        code, out = self.done()
+        self.assertEqual(code, 0, out)
+        self.assertIn("{after:T-7} dropped from T-70", out.splitlines())
+        self.assertIn("Open tasks mentioning T-7: T-8, T-9", out.splitlines())
+        self.assertTrue(path.read_text(encoding="utf-8").endswith(remaining.replace("{after:T-7} ", "")))
+
     def test_queue_blocks_done_rest_dry_run_and_close(self):
         testroot.rebuildq.QUEUE.write_text('{"jobs":[{"id":"zone","task":"T-7"}]}', encoding="utf-8")
         for kwargs in ({}, dict(rest="T-8"), dict(dry_run=True)):
