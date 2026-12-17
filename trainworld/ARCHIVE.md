@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (2026-12-17): R102-R104 added with her yes a-2026-12-17-8; 138 of 161 save tests and 48 of 53 held undo/save tests cut; kept tests named; full Rust suite green. Close check (Neon): done.
+- T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch (2026-12-17): Bench launches leave the task free for the fix launch; refused launches record nothing; 43 tests pass. Close check (Neon): done.
+- T-6808 [P2] {L:checks} New tests outside track name the rule they check (2026-12-17): Gate extended to non-track Rust and app tests; existing tests and the service, capacity, boarding and bus exemptions unchanged; 16 node tests pass. Close check (Neon): done.
 - T-6810 [P2] {L:world-rebuild} Demand explorer colours stubs against real data (2026-12-17): Stubs and ratio chips coloured by one verdict in helper.py; real-data pairs solid at any trip count. Close check (Neon): done.
 - T-6802 [P2] {L:world-tooling} A run's freeze stalls when many fit rows are stale (2026-12-17): Freeze refreshes stale fit rows in its own step on the run's cores; CN measure 329 s on 6 threads against about 20 min, numbers identical. Close check (Neon): done.
 - T-6803 [P2] {L:world-rebuild} Demand explorer shows short stubs and the pair on hover (2026-12-17): Explorer: 100+ trip stubs at the partner, pair trips on hover, floors 5x under the model hidden; rates as /day. Close check (Neon): done.

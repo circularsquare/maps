@@ -195,11 +195,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent d6804)
-  - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
+  - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks (taking, 2026-12-17, agent b6805)
+- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent t6807)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -984,10 +984,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (taking, 2026-12-17, agent t6811)
-  - Context: L4 of notes/T-6768-plan.md. Her yes 12-17 (a-2026-12-17-8) on its three proposed rows. Add them, cut save track tests (about 160, about 125 go) to named ones, and pick at most 5 of T-6799's 53 held undo and save tests per row; cut the rest. About 70 min, Astra.
-  - Goal: The three rows are in docs/track-rules.md, save tests are cut to named ones, and no held undo or save test is left unnamed
-  - Other: notes/T-6768-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
