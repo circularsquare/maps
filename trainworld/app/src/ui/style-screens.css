@@ -458,8 +458,9 @@ html.ui-hidden .ui-hint.on { display: block; }
 /* T-3963, T-5069, T-5253: the station ghost's preview of the tracks and faint platforms it covers (stationTool.ts) */
 .station-ghost.ok .box-have { fill: #7aa8f059; stroke: #6490d8; }
 .station-ghost.bad .box-have { fill: #e03c3c40; stroke: #b91f1f88; }
-.station-ghost .ghost-platforms path { fill: #d8dde6; fill-opacity: .55; stroke: none; }
-.station-ghost.bad .ghost-platforms path { fill-opacity: .45; }
+.station-ghost .ghost-platforms { opacity: .55; }
+.station-ghost.bad .ghost-platforms { opacity: .45; }
+.station-ghost .ghost-platforms path { fill: #d8dde6; stroke: none; }
 .station-ghost .pick-preview path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .station-ghost .pick-preview .pv-on { stroke: #1c4fb8; stroke-width: 2.5px; }
 .station-ghost .pick-preview .pv-have { stroke: #6490d8; stroke-width: 2px; opacity: .75; }

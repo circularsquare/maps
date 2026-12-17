@@ -28,6 +28,11 @@ import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDra
 import { applyHidden, sampleLevels } from "./rendererHidden";
 import { flushLagBuf, freshFill, putLevels, releaseStaged } from "./rendererTrains";
 
+// The low bits identify station whites (1 or 2). Replacing a white resets its grey but preserves building floors.
+const PLATFORM_BIT = 0x40;
+const STATION_MASK = ~STENCIL_BIT & 0xff;
+const WHITE_MASK = STATION_MASK & ~PLATFORM_BIT;
+
 type Ctx1 = NonNullable<ReturnType<typeof frameSetup>>;
 type Ctx2 = Ctx1 & ReturnType<typeof strokeUniforms>;
 type Ctx3 = Ctx2 & ReturnType<typeof strokeDraws>;
@@ -798,8 +803,9 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       if (!hasPlats && !hasExtraPlats && !hasWedges) return;
       const pu = rnd.platU;
       gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.EQUAL, stPass + 1, ~STENCIL_BIT & 0xff);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.stencilFunc(gl.EQUAL, stPass + 1, STATION_MASK);
+      gl.stencilMask(PLATFORM_BIT);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
       if (hasPlats || hasExtraPlats) {
         gl.useProgram(rnd.platProg);
         setCamera(gl, pu, lc);
@@ -816,6 +822,11 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform1i(pu.u_stline, units.stationLine);
         gl.uniform3f(pu.u_rgb, 0, 0, 0);
         gl.uniform1f(pu.u_alpha, platAlpha);
+      }
+      const strips = (step: number) => {
+        if (!hasPlats && !hasExtraPlats) return;
+        gl.useProgram(rnd.platProg);
+        gl.uniform1i(pu.u_step, step);
         if (hasPlats) {
           gl.activeTexture(gl.TEXTURE0 + units.stationLine);
           gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
@@ -833,7 +844,8 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
           gl.activeTexture(gl.TEXTURE0);
         }
-      }
+      };
+      strips(0);
       if (hasWedges) {
         const vertsPer = (PLATFORM_POINTS - 1) * 6;
         gl.useProgram(rnd.wedgeFillProg);
@@ -848,6 +860,12 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
         }
       }
+      // Soft edges must yield to every solid interior. Chevrons can cross any painted surface.
+      gl.stencilMask(0);
+      strips(1);
+      gl.stencilFunc(gl.EQUAL, stPass + 1, WHITE_MASK);
+      strips(2);
+      gl.stencilMask(0xff);
       gl.disable(gl.STENCIL_TEST);
     };
     // every station, then the selected ones over them with their outline and glow; each pass the
@@ -904,7 +922,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       if (through) {
         // mark this pass's white, no colour
         gl.enable(gl.STENCIL_TEST);
-        gl.stencilMask(~STENCIL_BIT & 0xff);
+        gl.stencilMask(STATION_MASK);
         gl.stencilFunc(gl.ALWAYS, pass + 1, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
         gl.colorMask(false, false, false, false);
@@ -930,7 +948,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       if (fills && (pass === 0 ? p0HasCrowd : p1HasCrowd)) layerDraw(pass, 2, false);
       if (through) {
         gl.enable(gl.STENCIL_TEST);
-        gl.stencilFunc(gl.EQUAL, pass + 1, ~STENCIL_BIT & 0xff);
+        gl.stencilFunc(gl.EQUAL, pass + 1, WHITE_MASK);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
         if (cache) cache.draw(1);
         else {

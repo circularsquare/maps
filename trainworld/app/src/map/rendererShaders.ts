@@ -1182,6 +1182,7 @@ void main() {
 
 export const PLATFORM_FS = `#version 300 es
 precision highp float;
+uniform int u_step;
 uniform vec3 u_rgb;
 uniform float u_alpha;
 in float v_u;
@@ -1212,7 +1213,10 @@ float chevronCov(float s, float y, float yC, float dir, float band, float lenCss
 void main() {
   float aa = clamp(min(v_u, 1.0 - v_u) * v_w + 0.5, 0.0, 1.0);
   float a = u_alpha * v_alpha * aa;
-  if (v_use.x > 0 || v_use.y > 0) {
+  if (u_step < 2) {
+    if ((u_step == 0) != (aa >= 1.0)) discard;
+  } else {
+    if (v_use.x <= 0 && v_use.y <= 0) discard;
     float W = v_w / v_dpr;
     float y = v_u * W;
     float band = v_mode == 0 ? 0.5 * W : W;
@@ -1227,10 +1231,10 @@ void main() {
       float dir = v_use.y == 1 ? 1.0 : -1.0;
       cov = max(cov, chevronCov(v_s, y, yC, dir, band, v_len, v_dpr));
     }
-    if (cov > 0.0) {
-      float markA = min(1.0, u_alpha * 4.5) * v_alpha * aa;
-      a = mix(a, markA, cov);
-    }
+    if (cov <= 0.0) discard;
+    float markA = min(1.0, u_alpha * 4.5) * v_alpha * aa;
+    // Over the base alpha a, this gives mix(a, markA, cov).
+    a = cov * (markA - a) / (1.0 - a);
   }
   o = vec4(u_rgb * a, a);
 }`;

@@ -432,7 +432,7 @@ export class NetworkRenderer {
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), STROKE_STATION_UNITS.stationLine);
     this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
-    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_offsets", "u_rgb", "u_alpha"]);
+    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_offsets", "u_rgb", "u_alpha", "u_step"]);
     this.wedgeFillProg = compile(gl, WEDGE_FILL_VS, WEDGE_FILL_FS);
     this.wedgeFillU = uniforms(gl, this.wedgeFillProg, [...PROJECT_UNIFORMS, "u_rgb", "u_alpha"]);
     this.wedgeRimProg = compile(gl, WEDGE_RIM_VS, WEDGE_RIM_FS);
