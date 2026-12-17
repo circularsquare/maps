@@ -191,7 +191,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent b6804)
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent t6804)
   - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -199,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6806 [P2] {L:edit-speed} {goal:P2} Building a station is as quick as on live
+- T-6806 [P2] {L:edit-speed} {goal:P2} Building a station is as quick as on live (taking, 2026-12-17, agent t6806)
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -969,10 +969,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-6808 [P2] {L:checks} New tests outside track name the rule they check
+- T-6808 [P2] {L:checks} New tests outside track name the rule they check (taking, 2026-12-17, agent t6808)
   - Context: Her 12-17: 'lets do cheap step now yes': new tests in other areas name the rule they check, nothing cut. Like T-6768's track gate, for areas with a rules doc: saves first, then fares and costs, demand; an area with no rule list gets the simplest pointer the planner finds. About 40 min.
   - Goal: A new Rust or app test in those areas lands only when it names the rule it checks; no existing test is cut
   - Other: notes/T-6768-plan.md
+- T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (taking, 2026-12-17, agent t6811)
+  - Context: L4 of notes/T-6768-plan.md. Her yes 12-17 (a-2026-12-17-8) on its three proposed rows. Add them, cut save track tests (about 160, about 125 go) to named ones, and pick at most 5 of T-6799's 53 held undo and save tests per row; cut the rest. About 70 min, Astra.
+  - Goal: The three rows are in docs/track-rules.md, save tests are cut to named ones, and no held undo or save test is left unnamed
+  - Other: notes/T-6768-plan.md
+- T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch
+  - Context: 12-17: bench builder b6804's launch marked T-6804 taking, so the fix launch was refused twice, and those two refusals counted as runs, so the third launch needed a diagnosis and printed RECONSIDER WORKFLOW. About 15 min.
+  - Goal: A bench-only launch leaves the task unmarked, and a refused launch is not counted as a run
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1157,9 +1164,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
-- T-6810 [P2] {L:world-rebuild} Demand explorer colours stubs against real data (taking, 2026-12-17, agent t6810)
-  - Context: Her 12-17, replacing T-6741's stage 2 ramps: stubs with no real data keep today's colour; with real data, green when not near a limit, yellowgreen when near one, orange-red when past one.
-  - Goal: She sees at a glance which pairs the model gets wrong against real data.
+- T-6812 [P2] {L:world-rebuild} Demand explorer tapered stubs and place colours
+  - Context: Her 12-17: stubs taper to a point like triangles and are twice as long (52 px). Also the rest of T-6741's planned stage 2 in her colours (T-6810): each place's dot by its worst verdict, the country rows sorted worst first.
+  - Goal: The explorer's map shows where the model disagrees with real data before she clicks a place.
   - Other: notes/T-6741-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
