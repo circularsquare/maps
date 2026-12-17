@@ -882,6 +882,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6855 [P2] {L:track-rework} {after:T-6632} Riders stay on through a carry-on end in boarding
   - Context: Landing 2 of notes/T-6632-plan.md: simulate_day feeds run p's riders still aboard into run after(p); alight_shares takes fed and rides-on in place of wrap. Until it lands, loads on the run after a carry-on end read low. About 45 min, Neon.
   - Goal: Train loads on a carry-on line count the riders who stay on past the end station.
+- T-6889 [P2] {L:track-rework} {after:T-6823} Automatic turnback crossover between two singles past a split
+  - Context: Her Berlin case (Friesenstrasse, 12-17): the double ends just past the platform and splits into two singles, so the stop is refused for lack of room. She picked option A, a second way to place the crossover used only there; about 90 min of Neon after T-6823.
+  - Goal: Where a double splits into two singles right past an end station, the game lays the turnback crossover between the singles instead of refusing the stop.
+  - Other: notes/T-6889-plan.md
+- T-3346 [P2] {L:timetables} Timetables, stage 3 onward
+  - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
 - T-6856 [P3] {L:track-rework} Return-run riders on asymmetric lines with unequal stop counts
   - Context: Found 12-17 planning T-6632: an exact line whose two directions have different stop counts (her Helsinki Line 62 since Vana-Veerenni) gets no return-run riders in the boarding account; demandSums.ts copies run 1 only when the counts match, and boarding keeps one stop count for both runs. Trips are right; train loads on the return run read empty.
   - Goal: Train loads on both runs of an asymmetric line count their riders.
