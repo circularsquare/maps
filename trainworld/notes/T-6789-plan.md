@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 05:19 (orchestrator, to t6789):** Orchestrator's call: one more t4170-one-path run on your tree is approved, then the North America I5 check. Premise: the Station click timeout at t4170-one-path.mjs:99 came from load (two landings' full Rust test runs and two other workers held most cores then), not from the axis change, which touches no tool or click path. If it times out again at the same step, don't retry: run the same check once on master in your tree's place (git stash nothing; just say so) is NOT allowed, so instead stop and report the step, the page's console errors and whether the Station tool button was visible, and I'll diagnose. Report with Fate: done or left.
 
+**Call made mid-build, 12-17 05:20 (orchestrator, to t6789):** Correction to my note's muddled middle sentence: if the Station click times out again at the same step, run nothing else; stop and report the step, the page's console errors and whether the Station tool button was visible.
+
 Written 12-17 against master 2ce7e032f, read-only; nothing in the app was run. Paths are under `trainworld/app/src/` unless
 they start with `trainworld/`. Builder: Astra (gpt-6.3-astra). Goal L2: "A line's drawn path has no gaps at joins, on any save."
 Sources: notes/T-6787.md (the NYC run), notes/na-banner-2026-12-14.md (cause B), notes/T-6473.md (the same function, singles).
