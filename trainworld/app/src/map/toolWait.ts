@@ -13,7 +13,7 @@
 
 import type { MapMouseEvent } from "maplibre-gl";
 import { setSwitchGate, tool } from "../game/ui";
-import { editsOut, setOutListener } from "../game/pending";
+import { editsOut, setPendingListener } from "../game/pending";
 import { clicksMoved, setClicksBusy } from "../game/world";
 import { doubleClick, type LngLatish, WAIT_MS } from "./toolParts";
 import { evAt, touchConfirm } from "./toolTouch";
@@ -42,7 +42,11 @@ export interface WaitingClick {
 let switching = false;
 
 export function startClickWait(tk: Tools) {
-  setOutListener((dropped) => (dropped ? dropClicks(tk) : queueMicrotask(() => tryClicks(tk))));
+  setPendingListener((cleared) => {
+    if (cleared) dropClicks(tk);
+    // pendingTaken runs before the renderer installs the network and snap grids.
+    else if (tk.waitingClicks.length) queueMicrotask(() => tryClicks(tk));
+  });
   setSwitchGate((run) => {
     if (switching || !tk.waitingClicks.length) return false;
     const now = performance.now();

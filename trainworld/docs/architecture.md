@@ -186,11 +186,10 @@ Web first, so it can be shared as a link.
   (`pendingSent`, which every edit passes once), so no edit has two. Its guess is read from the op there
   (game/editGuess.ts, one part per kind of edit as the word has; an undo's from the network before the edit it takes
   back), joined with what the caller drew at the click with `ahead()` (only what the op cannot say: the station tool's
-  ghost, a drag's preview, a price the panel quoted). The entry is armed by its word (whose parts replace the guess's;
-  a part it has nothing for is done at once, so a panel edit never waits for a network; the word says when no network
-  follows, a service edit's or a rename's, and its map part is done then) and dropped in the frame a refusal lands. An
-  armed entry no state clears goes after 30 s, with a warning (a backstop). Each entry keeps the draw anchor of its
-  positions and shifts them to the current anchor before drawing or merging new parts [T-6773].
+  ghost, a drag's preview, a price the panel quoted). The worker's word arms the entry and replaces the parts it
+  supplies. When the word says no network follows, as for a service edit, the map part is done. A refusal drops
+  the entry in the same frame. Each entry keeps the draw anchor of its positions and shifts them to the current
+  anchor before drawing or merging new parts [T-6773].
   An undo is not drawn ahead across a move of
   the draw anchor, nor after an edit an undo would not take back whole (a construct, a new line or copy: the word says
   `noUndo`). **Money at the click** [T-4181]: a price is shown only when it is the charge exactly (a worker quote for
@@ -255,7 +254,9 @@ Web first, so it can be shared as a link.
   map** [T-4214]: a click on the map with a tool (a tap, the touch bar's confirm) made while an edit sent before it is not
   yet in the map the tools pick on waits, the tool's tag showing the spinner after 0.3 s, and is carried out at the same
   map spot once every such edit's patch is laid on or its network set (game/pending.ts
-  `editsOut`, map/toolWait.ts); waiting clicks go in order, each after the edits the one before sent. Every edit sent arms it (panels, drags and keys too, which never wait themselves); a click counts from the moment
+  `editsOut`, map/toolWait.ts). The wait is read from the same entries, including edits with no drawing.
+  Waiting clicks go in order, each after the edits the one before sent. Edits from panels, drags and keys also
+  hold up clicks, though they never wait themselves. A click counts from the moment
   it is made until its tool has sent (a delete's question). A refusal, a word saying no network follows or an
   abandoned network build ends the wait for that edit. If the model cannot recover, all waiting clicks are dropped.
   **A track run's next segment never waits** [T-4214 stage D]: it is sent at its
@@ -291,7 +292,7 @@ Web first, so it can be shared as a link.
   chevrons are drawn again without those on the edges it names, with the new ones laid on the strokes of those it sets; a
   switched off station is drawn from its flags changed; Double up's new pair comes with the word (`pieces`: the model's
   own points, drawn as blueprint). A guess sent waits for its
-  answer however long its ground takes (a 120 s backstop); one never sent goes after 15 s. Drawing a rail line's changed
+  answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
   path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
   (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
   of `toggle_stop` asked while the pointer is over a station and again behind each click, since the worker answers in

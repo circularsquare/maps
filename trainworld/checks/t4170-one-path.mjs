@@ -478,9 +478,9 @@ try {
   console.log('final review cases', JSON.stringify(f8.notes), JSON.stringify(await settle('the final review cases')));
   for (const m of f8.fails) fail(m);
 
-  const end = await page.evaluate(() => { cancelAnimationFrame(window.t4170.raf); const n = window.t4170.pm.pendingNow(); return { doubled: n.doubled, swept: n.swept, shared: window.t4170.shared, most: window.t4170.most, unkeyed: window.t4170.unkeyed }; });
+  const end = await page.evaluate(() => { cancelAnimationFrame(window.t4170.raf); const n = window.t4170.pm.pendingNow(); return { doubled: n.doubled, armed: n.entries.filter(e => e.armed >= 0).length, shared: window.t4170.shared, most: window.t4170.most, unkeyed: window.t4170.unkeyed }; });
   if (end.doubled || end.shared.length) fail(`two entries for one edit: ${end.doubled} at the send, seqs ${end.shared.join(', ')} seen shared`);
-  if (end.swept) fail(`${end.swept} armed entries were left for the backstop to take`);
+  if (end.armed) fail(`${end.armed} armed entries remain after the final state`);
   // (the station tool's tries are the one unkeyed entry a real edit has; two at once is a second handle)
   if (end.unkeyed > 1) fail(`${end.unkeyed} unkeyed entries at once`);
   const errs = g.pageErrors().filter((e) => /T-41[47]\d|pending/i.test(String(e)));

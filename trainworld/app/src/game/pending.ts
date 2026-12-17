@@ -86,9 +86,9 @@ interface Entry {
   money: boolean;
   /** when its edit was clicked or sent: entries are drawn in this order */
   t: number;
-  /** when it was made or last sent, then when it was armed: a guess never answered, or an entry no state ever clears,
-   * goes after a while (`changed`) */
   at: number;
+  /** Only edits that clicks can wait for have a run (0 outside track runs). */
+  run?: number;
   tries: boolean;
   patch?: MapPatch;
   atWord?: (laid: boolean) => Show | null;
@@ -96,19 +96,9 @@ interface Entry {
 
 /** A guess never sent (a caller that never sent its edit) goes after this, ms */
 const GUESS_MAX_MS = 15_000;
-/** A guess sent and not yet answered goes after this, ms: a backstop (a worker that restarts clears every entry), far
- * above an edit that waits on its ground or masks downloading */
-const ANSWER_MAX_MS = 120_000;
-/** An armed entry whose network, rows or money never came goes after this, ms: a backstop (the word says when no
- * network follows), so a slip shows the network as it is rather than a stand-in for ever. Far above the slowest
- * network after an edit seen on Asia (about 6 s). */
-const ARMED_MAX_MS = 30_000;
-
 let entries: Entry[] = [];
 /** bumped on every change, so panels reading `shown` and `cashShown` redraw */
 export const pendingVersion = signal(0);
-/** when each edit went, by seq (for a word that comes with no entry made at the click) */
-const sentAt = new Map<number, number>();
 let sending: Entry | null = null;
 let sink: ((c: Composed, incoming?: NetworkBuffers) => void) | null = null;
 let sweep = 0;
@@ -119,22 +109,22 @@ export function setAheadSink(f: (c: Composed, incoming?: NetworkBuffers) => void
 function changed(mapToo: boolean, incoming?: NetworkBuffers) {
   pendingVersion.value++;
   if (mapToo) sink?.(compose(incoming ?? netNow()), incoming);
-  if (!sweep && entries.length) sweep = window.setTimeout(() => {
+  pendingListener?.(false);
+}
+
+const unsent = (e: Entry) => e.seq < 0 && e.armed < 0;
+function sweepGuesses() {
+  if (sweep) return;
+  sweep = window.setTimeout(() => {
     sweep = 0;
     const now = performance.now(), was = entries.length;
-    entries = entries.filter((e) => {
-      if (e.patch && (e.map || e.panel)) return true;
-      const keep = now - e.at < (e.armed >= 0 ? ARMED_MAX_MS : e.seq >= 0 && sentAt.has(e.seq) ? ANSWER_MAX_MS : GUESS_MAX_MS);
-      if (!keep && e.armed >= 0) { swept++; console.warn("T-4170: an edit's entry outlived its states", e.seq, { map: e.map, panel: e.panel, money: e.money }); }
-      return keep;
-    });
+    entries = entries.filter(e => !unsent(e) || now - e.at < GUESS_MAX_MS);
     if (entries.length !== was) changed(true);
-    else if (entries.length) changed(false);
+    if (entries.some(unsent)) sweepGuesses();
   }, GUESS_MAX_MS);
 }
 
-/** T-4170: what a check reads: entries that ever shared a seq (none, by the one path), armed entries the backstop took */
-let doubled = 0, swept = 0;
+let doubled = 0;
 
 /** (an empty list draws nothing, and an entry with only that would wait for a network that may never come) */
 const some = (x: Iterable<unknown> | undefined) => !!x && !x[Symbol.iterator]().next().done;
@@ -251,13 +241,20 @@ export interface Ahead {
   set(show: Show): void;
 }
 
+function guessEntry(show: Show, now: number): Entry {
+  const e: Entry = { seq: -1, show, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t: now, at: now, tries: false };
+  entries.push(e);
+  return e;
+}
+
 /** Show an edit at the click. `tries`: a refusal leaves it shown, unkeyed, until `drop()` or the next `send` (an edit
  * sent several ways until one is taken). `atWord` (T-4214 stage E): parts read off the map the tools pick on when the
  * edit's word comes, its patch laid by then (workers/clockClient.ts), in place of the same parts drawn at the click. */
 export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: boolean) => Show | null } = {}): Ahead {
-  const now = performance.now();
-  const e: Entry = { seq: -1, show, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t: now, at: now, tries: !!opts.tries, atWord: opts.atWord };
-  entries.push(e);
+  const e = guessEntry(show, performance.now());
+  e.tries = !!opts.tries;
+  e.atWord = opts.atWord;
+  sweepGuesses();
   changed(hasMap(show));
   return {
     send<T>(f: () => Promise<T>): Promise<T> {
@@ -281,11 +278,11 @@ export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: boole
   };
 }
 
-function drop(e: Entry) {
+function drop(e: Entry, redraw = (e.map && (!!e.patch || hasDrawn(e.show))) || (e.panel && !!e.show.buses?.size)) {
   const was = entries.length;
   entries = entries.filter((x) => x !== e);
   if (e.patch && e.panel) rows = null;
-  if (entries.length !== was) changed((e.map && (!!e.patch || hasDrawn(e.show))) || (e.panel && !!e.show.buses?.size));
+  if (entries.length !== was) changed(redraw);
 }
 
 // ---------------------------------------------------------------- from clockClient
@@ -325,27 +322,22 @@ export function setOpGuess(f: (op: EditOp) => Show | null) { opGuess = f; }
  * which no map click waits for. */
 export function pendingSent(seq: number, op: EditOp, quiet: boolean, stop = false) {
   const now = performance.now();
-  sentAt.set(seq, now);
-  if (!stop) out.push({ seq, word: -1, run: runTag });
-  if (sentAt.size > 256) sentAt.delete(sentAt.keys().next().value!);
   let guess: Show | null = null;
   if (op.op === "undo" || op.op === "redo") guess = undoGuess(op, quiet);
   else {
     noteEdit(seq, op, quiet);
     try { guess = opGuess?.(op) ?? null; } catch (err) { console.error("T-4170: an edit's guess failed", err); }
   }
-  const e = sending;
+  const e = sending ?? guessEntry(guess ?? {}, now);
+  if (sending && guess) e.show = mergeShow(guess, atNow(e));
   sending = null;
-  if (e) {
-    e.seq = seq;
-    e.at = now;
-    if (guess) e.show = mergeShow(guess, atNow(e));
-    if (!priced(e.show, quiet, e)) { drop(e); return; }
-    if (guess) changed(hasMap(guess));
-  } else if (guess && priced(guess, quiet)) {
-    entries.push({ seq, show: guess, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t: now, at: now, tries: false });
-    changed(hasMap(guess));
-  }
+  e.seq = seq;
+  e.run = stop ? undefined : runTag;
+  e.at = now;
+  const affordable = priced(e.show, quiet, e);
+  const redraw = affordable ? !!guess && hasMap(guess) : hasMap(e.show);
+  if (!affordable) e.show = {};
+  changed(redraw);
   if (entries.filter((x) => x.seq === seq).length > 1) { doubled++; console.error("T-4170: two entries for one edit", seq, op.op); }
   // (after the guess, which reads whether any edit went since its read)
   sentCount++;
@@ -372,7 +364,7 @@ function arm(e: Entry, upTo: number, noNet = false): boolean {
   e.armed = upTo;
   e.at = performance.now();
   // (no network follows a service edit or a rename: whatever it guessed on the map is not what the network will draw)
-  e.map = !noNet && (changesPoints(e.patch) || hasDrawn(e.show));
+  e.map = !noNet && (e.run !== undefined || changesPoints(e.patch) || hasDrawn(e.show));
   e.panel = !!(e.patch || e.show.fields?.size || e.show.buses?.size);
   e.money = !!e.show.cost;
   return e.map || e.panel || e.money;
@@ -428,22 +420,12 @@ export function pendingOutside(patch: MapPatch, upTo: number) {
 export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = false, patch?: MapPatch) {
   // (an edit an undo would not take back whole: none is drawn at the undo's click)
   if (last?.seq === seq) { if (word.noUndo) last = null; else last.word = upTo; }
-  showWord(seq, wordShow(word), upTo, noNet, patch);
-  // A waiting click may immediately read both points and rows.
-  const o = out.find((x) => x.seq === seq);
-  if (o && (patch || noNet)) releaseClickWait(seq);
-  else if (o) o.word = upTo;
-}
-
-function showWord(seq: number, fromWord: Show, upTo: number, noNet: boolean, patch?: MapPatch) {
-  let e = entries.find((x) => x.seq === seq);
+  const e = entries.find((x) => x.seq === seq);
+  if (!e) return;
+  const fromWord = wordShow(word);
+  // Even an empty patch lets clicks proceed without waiting for a network.
+  if (patch) e.run = undefined;
   const records = patch && changesRows(patch) ? patch : undefined;
-  if (!e) {
-    if (!hasMap(fromWord) && !fromWord.cost && !records) return;
-    const t = sentAt.get(seq) ?? performance.now();
-    e = { seq, show: {}, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t, at: t, tries: false };
-    entries.push(e);
-  }
   if (records) {
     e.patch = records;
     e.armed = upTo;
@@ -459,7 +441,7 @@ function showWord(seq: number, fromWord: Show, upTo: number, noNet: boolean, pat
   if (fromWord.edges && e.show.edges) for (const [id, look] of fromWord.edges) { const ends = e.show.edges.get(id)?.ends; if (look.oneWay !== undefined && ends) look.ends = ends; }
   const drawn = changesPoints(e.patch) || hasMap(e.show) || hasMap(fromWord);
   e.show = { ...atNow(e), ...fromWord };
-  if (!arm(e, upTo, noNet)) drop(e);
+  if (!arm(e, upTo, noNet)) return drop(e, drawn);
   // (a word with nothing to draw, a cost alone, leaves the map as it is)
   changed(drawn);
 }
@@ -480,18 +462,21 @@ function wordShow(w: EditWord): Show {
 /** `seq`'s answer: refused, its entry goes now (or, tried several ways, waits unkeyed for the next try); taken and with
  * no word yet (a worker that sent none), armed now. */
 export function pendingAnswer(seq: number, ok: boolean, upTo: number) {
-  const o = out.find((x) => x.seq === seq);
-  if (o && !ok) releaseClickWait(seq);
-  else if (o && o.word < 0) o.word = upTo;
   const e = entries.find((x) => x.seq === seq);
-  sentAt.delete(seq);
   if (last?.seq === seq) { if (ok) last.ok = true; else last = null; }
   if (!e) return;
   if (ok) {
     if (e.armed < 0) { if (arm(e, upTo)) changed(false); else drop(e); }
     return;
   }
-  if (e.tries) { e.seq = -1; e.at = performance.now(); return; }
+  if (e.tries && e.armed < 0) {
+    e.seq = -1;
+    e.run = undefined;
+    e.at = performance.now();
+    sweepGuesses();
+    changed(false);
+    return;
+  }
   drop(e);
 }
 
@@ -528,10 +513,8 @@ export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: 
 
 /** No pending edit can carry over to a new game or survive the loss of the model. */
 export function pendingClear() {
-  sentAt.clear();
   last = null;
-  out = [];
-  outListener?.(true);
+  pendingListener?.(true);
   if (!entries.length) return;
   entries = [];
   rows = null;
@@ -541,19 +524,15 @@ export function pendingClear() {
 /** T-4170: the entries waiting now and how many times two shared a seq, for checks (checks/t4170-one-path.mjs). */
 export function pendingNow() {
   const now = performance.now();
-  return { doubled, swept, out: out.map((o) => ({ seq: o.seq, word: o.word, run: o.run })), entries: entries.map((e) => ({ seq: e.seq, armed: e.armed, map: e.map, panel: e.panel, money: e.money, tries: e.tries, ageMs: Math.round(now - e.at) })), undo: last && { seq: last.seq, ok: last.ok, word: last.word, netIn: last.netIn, sameNet: last.was === netNow() }, undoMiss };
+  return { doubled, out: entries.filter(isOut).map(e => ({ seq: e.seq, word: e.armed, run: e.run })), entries: entries.map((e) => ({ seq: e.seq, armed: e.armed, map: e.map, panel: e.panel, money: e.money, tries: e.tries, ageMs: Math.round(now - e.at) })), undo: last && { seq: last.seq, ok: last.ok, word: last.word, netIn: last.netIn, sameNet: last.was === netNow() }, undoMiss };
 }
 
 // ---------------------------------------------------------------- T-4214: edits out, which map clicks wait for
 
-/** An edit sent whose network the page has not yet set and whose patch it has not taken (T-4214 stage C): the map the tools
- * pick on (map/clickMap.ts `clickNet` and `clickWorld`) does not hold it. `word`: its word's number, -1 before; `run`: the track tool's run that sent it (`asRun`), 0 for any other. */
-interface Out { seq: number; word: number; run: number }
-let out: Out[] = [];
+const isOut = (e: Entry) => e.run !== undefined && e.map;
 let runTag = 0;
-let outListener: ((dropped: boolean) => void) | null = null;
-/** map/toolWait.ts: told when edits leave the list (`dropped`: a new game or a worker started again, every click dropped) */
-export function setOutListener(f: (dropped: boolean) => void) { outListener = f; }
+let pendingListener: ((cleared: boolean) => void) | null = null;
+export function setPendingListener(f: (cleared: boolean) => void) { pendingListener = f; }
 
 /** `f` sends the edits of the track tool's run `run` (it must call `edit()` before it first awaits). */
 export function asRun<T>(run: number, f: () => T): T {
@@ -573,24 +552,14 @@ export function breakRun() { runBreak?.(); }
 /** How many edits are out, leaving out those of track run `run` (0: none left out). */
 export function editsOut(run = 0): number {
   let n = 0;
-  for (const o of out) if (!run || o.run !== run) n++;
+  for (const e of entries) if (isOut(e) && (!run || e.run !== run)) n++;
   return n;
 }
 
-function outGone(f: (o: Out) => boolean) {
-  const was = out.length;
-  out = out.filter((o) => !f(o));
-  if (out.length !== was) outListener?.(false);
-}
-
-/** A waiting click can use the network once its snap grids are set. */
-export function pendingNetIn(upTo: number) {
-  outGone((o) => o.word >= 0 && o.word <= upTo);
-}
-
-/** Release only this edit when its patch landed or its network will never come. */
+/** The worker abandoned this edit's follow-up after answering it. */
 export function releaseClickWait(seq: number) {
-  outGone((o) => o.seq === seq);
+  const e = entries.find(x => x.seq === seq);
+  if (e) drop(e);
 }
 
 // ---------------------------------------------------------------- what panels read

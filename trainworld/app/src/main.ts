@@ -37,7 +37,7 @@ import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
 import { edit, noticeLog, stationsById, world } from "./game/world";
 import "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
-import { pendingNetIn, pendingTaken, pendingVersion } from "./game/pending";
+import { pendingTaken, pendingVersion } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
@@ -433,8 +433,6 @@ client.onState = (s) => {
       if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
       renderer.netVersion = s.version;
       timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
-      // T-4214: the map clicks pick on holds these edits now (a click waiting for them goes, map/toolWait.ts)
-      pendingNetIn(s.upTo);
       // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
       if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
       // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
