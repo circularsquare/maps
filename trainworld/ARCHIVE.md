@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6809 [P2] {L:borders} The Philippines rebuilt with no cut (2026-12-17): The Philippines solved with no cut at 5 km and all 99 rows on the 2020 census (12 rebuilt): freeze 20261217-103605; trips flat, far 0.176 to 0.146, between 3.81 to 2.94; after-checks clean (notes/T-6809-afterchecks.md).
+- T-6056 [P3] {L:census-totals} The Philippines' rows rebuilt on the 2020 census (2026-12-17): Done in T-6809: every Philippine row on the 2020 census by municipality (87 since 12-08, the last 12 on 12-17).
+- T-6817 [P2] {L:track-rework} Double track drawn onto a single-track branch joins both tracks (2026-12-17): Doesn't reproduce on master in the four shapes the Discord picture suggests; regression test kept under R66. The player's save would show any other shape. Close check (Neon): done.
+- T-6816 [P2] {L:edit-speed} Undo puts back every line's departure timing (2026-12-17): Matched restores use stored phases; weekend cleanup shared with load; R102 names the new regression; full Rust suite green; Neon review finding fixed. Close check (Neon): done.
+- T-6819 [P2] {L:checks} Closing a task lists open tasks that name it (2026-12-17): tasks.py done and close list open tasks naming the closed id; read-only print. Close check (Neon): done.
 - T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys (2026-12-17): longtrip_fit.py --check after China's rebuild: all 1,630 survey and air pairs 1.000 against the game, China's Beijing-Shanghai air floor among them; the fit itself shipped as T-6732.
 - T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (2026-12-17): R102-R104 added with her yes a-2026-12-17-8; 138 of 161 save tests and 48 of 53 held undo/save tests cut; kept tests named; full Rust suite green. Close check (Neon): done.
 - T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch (2026-12-17): Bench launches leave the task free for the fix launch; refused launches record nothing; 43 tests pass. Close check (Neon): done.

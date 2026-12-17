@@ -203,17 +203,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6806 [P2] {L:edit-speed} {goal:P2} Building a station is as quick as on live (taking, 2026-12-17, agent t6806)
+- T-6806 [P2] {L:edit-speed} {goal:P2} Building a station is as quick as on live
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent t6807)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807b)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6816 [P2] {L:edit-speed} Undo puts back every line's departure timing (taking, 2026-12-17, agent t6816)
-  - Context: Found by T-6804's diagnosis (notes in report r-c3bdcf3e): on a matched restore, services_settle still re-places the direct lines (place_departures) and put_phases restores only lines in rates_moved, so on shinkansen() undoing a stop drop on one line moves line 0's phase 0 -> 575. Breaks R102 (undo puts lines back exactly). About 20 min.
-  - Goal: After an undo, every line's departure phases equal those before the edit
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -811,14 +808,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6817 [P2] {L:track-rework} Double track drawn onto a single-track branch joins both tracks
-  - Context: Discord 12-17 (player Shubun, picture in artifacts/trainworld/review/discord-controls-2026-12-17.png): drawing double onto single track where a leftover branch meets, only one track joined, the single went one-way and the line was refused. R66 says both join and the single stays two-way. Reproduce on master first (T-6612, T-6718, T-6491, T-6726 may have changed it). About 40-60 min.
-  - Goal: A double drawn onto single track at a branch point joins both tracks and the single stays two-way
-  - Other: artifacts/trainworld/review/discord-controls-2026-12-17.md
-- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks
+- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks (taking, 2026-12-17, agent t6820)
   - Context: Her 12-17 (a-2026-12-17-10): draw a double, keep placing and switch to single: the single joins both tracks; new row R105. L1 of notes/T-6483-plan.md: deletes the bend-side guess in single_track_pick, one test flips; a single started at a clicked track still joins only that one. About 40 min.
   - Goal: A single that carries on a double's run with no track clicked joins both tracks, and the double's rails don't move
   - Other: notes/T-6483-plan.md
+- T-6821 [P2] {L:track-rework} {after:T-6820} {goal:T5} Narrower runs carrying on a wider one join all tracks
+  - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
+  - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -988,10 +984,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-6819 [P2] {L:checks} Closing a task lists open tasks that name it
-  - Context: Her 12-17: T-6716 sat open for a day waiting on China (T-6709) in plain words, with no after tag, and held T-6730 up until she asked. tasks.py done only says 'grep TASKS.md for T-x' and the orchestrator skipped it. Done should print the open tasks whose text names the closed id, as it prints dropped after tags.
-  - Goal: No task is left waiting on one that already closed.
-  - Other: Sweep 12-17: artifacts/trainworld/scratch/orchestrator/stale-waits-1217.txt
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1020,10 +1012,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: census_isos() fix (T-5058) and unit test landed, confirm TR --replan retires about 37 zones alongside T-4562.
   - Goal: census_isos counts every module that takes the admin_totals hook (turkey); a Turkey dry replan retires about 37 zones and makes Adana 1.41M
   - Other: notes/zone-maps.md
-- T-6056 [P3] {L:census-totals} The Philippines' rows rebuilt on the 2020 census
-  - Context: Split from T-2106 (her 12-10). The queued plan edit and rebuild (t2106-ph-plan, t2106-ph) name the 28 old row ids; 22 of them were retired by T-4686's regrouping, which shipped 12-10. Redo both on the new row ids.
-  - Goal: The Philippines' rows moving over 10% shipped on the 2020 census by municipality.
-  - Other: notes/T-2106.md; notes/T-4686.md
 - T-853 [P4] {L:jobs-places} Tertiary share for Kosovo
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
@@ -1054,10 +1042,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6809 [P2] {L:borders} The Philippines rebuilt with no cut
-  - Context: Plan written (notes/T-6809-plan.md, spec notes/T-6809/PHL.json). Left: Neon plan check, the prep landing (borders.json PH 5, data-register), then the queue run (plan edit, rebuild of 12 rows and the ceb-ph solve) and its after-checks.
-  - Goal: The Philippines' commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
-  - Other: Plan: notes/T-6809-plan.md
 - T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814b)
   - Context: Plan written (notes/T-6814-plan.md). Left: Neon plan check; step A, California's reach sweep in scratch; step B prep landing; then the ten-pack build and the US solve on the queue, and the after-checks.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
@@ -1075,8 +1059,8 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-4918 [P3] {L:region-redraws} {goal:D4} Inhabited islands left out of zones
   - Context: A player asked for the rest of the Andaman Islands; you, 11-30: islands get a little priority even when sparse, since people pay more attention to islands per capita. Also in no zone (T-2726): Lakshadweep (Agatti 6k), Con Dao 6k, Fernando de Noronha 3k. Each joins its nearest zone at its country's next rebuild.
   - Goal: Those islands' people in the game, the Andamans in Port Blair's zone.
-- T-5056 [P3] {L:region-redraws} Her Philippines and Peru zone fixes, approved on zonediff
-  - Context: Approved PH/PE/TR/Outline/Split holds lifted and t5056-ca-edit dropped. Left: run queued builds and settle BD/RU holds after Anita answers.
+- T-5056 [P3] {L:region-redraws} Her Peru zone fixes, approved on zonediff
+  - Context: The Philippines' part is in the game (checked in T-6809: all 59 moves, 8 retired rows, cfm named Masbate). Approved PE/TR/Outline/Split holds lifted and t5056-ca-edit dropped. Left: run queued builds and settle BD/RU holds after Anita answers.
   - Goal: Both pages built as drawn on zonediff (plus Salug and Godod in Ipil); answers in artifacts/trainworld/review/zone-answers-ph-ca-pe.md
   - Other: notes/T-5056.md
 - T-5059 [P2] {L:region-redraws} Zones in pieces the planner missed
@@ -1155,7 +1139,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
+- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures (taking, 2026-12-17, agent t6730)
   - Context: Her 12-16: one long-trip factor per border in place of the income rule, fitted after T-6716's levels land. Base GTMD 2.0 (licence fine, her 12-16), air pairs as a floor, Eurostat; overnight trips only where a source splits them, since same-day border counts are mostly short hops and commutes (her worry). Plan: notes/T-6730.md
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
