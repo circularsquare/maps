@@ -14,7 +14,7 @@ Read the file in `docs/orchestrator/` named here at its moment, each session:
 | Planning, sizing, starting or briefing an agent; its report, question or refusal; a quiet agent | `agents.md` |
 | Filing or splitting a task; tasks, asks and the board | `tasks.md` |
 | "Code written", a review, `finish` or a commit (before the session's first landing at the latest) | `landing.md` |
-| Something odd in git, a build or a run; a low-disk warning | `traps.md` |
+| At takeover (it is short); something odd in git, a build or a run; a low-disk warning | `traps.md` |
 | A standby used or missing, handing over, starting a successor | `handover.md` |
 | Trainworld only: choosing, planning or starting track work, or a stalled track worker | `track.md` |
 | Trainworld only: player reports, feedback, Discord, lost games and accounts, the daily and recurring checks | `player-reports.md` |
