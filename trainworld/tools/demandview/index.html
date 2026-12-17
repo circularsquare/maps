@@ -115,11 +115,14 @@ const feature = (type,coordinates,properties) => ({type:'Feature',geometry:{type
 const normalize = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 let places, totals, minimum, selected, generation = 0
 const map = new maplibregl.Map({
-  container:'map',center:[54,36],zoom:1.4,style:{
-    version:8,
-    sources:{base:{type:'raster',tiles:['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png'],
-      tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}},
-    layers:[{id:'base',type:'raster',source:'base',paint:{'raster-opacity':0.8}}]
+  // The game's basemap source: OpenFreeMap's Positron (its style carries the OpenFreeMap and OpenStreetMap credit)
+  container:'map',center:[54,36],zoom:1.4,style:'https://tiles.openfreemap.org/styles/positron'
+})
+// Positron's black place names repainted faint grey, as in the game
+map.on('style.load',()=>{
+  for (const l of map.getStyle().layers) if (l.type === 'symbol' && l.layout['text-field'] !== undefined) {
+    map.setPaintProperty(l.id,'text-color','#8a8f94')
+    map.setPaintProperty(l.id,'text-halo-width',0)
   }
 })
 map.addControl(new maplibregl.NavigationControl({showCompass:false}))
