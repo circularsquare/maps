@@ -7,6 +7,10 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
 
 - **Every writing task** launches only with a committed simplest-model plan and a passing plan check, in every area (a task of 20
   minutes or less: `--trivial "<why>"`). Planners get `artifacts/trainworld/scratch/orchestrator/planner-brief.md`.
+- **Goals are checked at planning, not landing** (her 12-17, after T-6726's join refusal reached landing on an ack: "this should
+  have been brought up to me at planning stage"): a plan or a task filing that would make a GOALS.md goal less true (a new
+  refusal a player could meet counts for Track 4 and 9, however rare) goes to her as a plain question quoting the goal before
+  it is planned further or launched. An ack is never the route for it, and her reply to a review is not approval of it.
 - **Track rules are approved at planning** (her 12-15): a plan lists every track rule it adds, changes or removes, with the row's
   new wording. A plan that adds or changes a rule goes to Anita before the task starts, and the task starts only once she approves
   those rules. The close check never refuses a landing over track rules: it prints the row and word counts, and names any rule row
