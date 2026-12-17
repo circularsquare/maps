@@ -51,7 +51,7 @@ import { sameBytes } from "../same";
 /** a pack that could not be had: an invariant break where they are logged, the live site's plain warning elsewhere
  * (offline or a timeout is common there, and not a broken pack) */
 function missed(item: string, why: string) {
-  if (invariantsOn) invariants.event({ rule: "pack.unreachable", id: `pack ${item}`, cause: why });
+  if (invariantsOn()) invariants.event({ rule: "pack.unreachable", id: `pack ${item}`, cause: why });
   else console.warn("demand:", why);
 }
 

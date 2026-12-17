@@ -296,7 +296,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
-  `PACK_LINES` in `map/lineBands.ts`, off in a published build until Anita says): a walk splits into ribbons at 70 m across.
+  `localExtras()` in `game/localExtras.ts`, off with `?published=1` and in published builds): a walk splits into ribbons at 70 m across.
   Within each ribbon, lines keep their network order and move only as far from their tracks as needed to leave one
   band pitch between neighbours at the zoom and line width in view (T-6238). Each occupied rail counts
   once in its line's mean, even when the two directions use separate pieces. Empty tracks take no space. A shared

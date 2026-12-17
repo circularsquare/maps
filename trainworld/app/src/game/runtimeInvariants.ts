@@ -7,8 +7,9 @@ import { signal } from "@preact/signals";
 import type { InvariantBreak } from "../workers/protocolState";
 import { BUILD, CHANNEL, VERSION } from "./buildInfo";
 import { clockTroubles } from "./diagnosticsExport";
+import { localExtras } from "./localExtras";
 
-export const INVARIANTS_ON = import.meta.env.DEV || (typeof location !== "undefined" && (location.port === "8800" || new URLSearchParams(location.search).get("invariants") === "1"));
+export const INVARIANTS_ON = localExtras() || new URLSearchParams(globalThis.location?.search).get("invariants") === "1";
 
 interface Row {
   inv: string;

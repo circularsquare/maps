@@ -18,11 +18,8 @@ import { besideSamples, newBesideState, steadyBeside, type Beside, type BesideSt
 import { kAtY, WORLD_ANCHOR, type PointsById, type Pts } from "./geo";
 import type { SlotRails } from "./networkEdges";
 import type { RibbonPlace, RibbonRead } from "./ribbonSlots";
+import { localExtras as packLines } from "../game/localExtras";
 
-/** T-6163 (notes/T-6163-design.md): a walk's lines packed side by side only where they would overlap, in ribbonSlots.ts
- * (`placeAt`), in place of `fitGroups` here. Her 12-11 call: on in dev builds and on 8800, off in a published build
- * (beta included) until she says it goes on; off draws as before. The one place the switch is read. */
-const PACK_LINES = Boolean(import.meta.env?.DEV) || (typeof location !== "undefined" && location.port === "8800");
 /** at most this many tracks side by side in one ribbon, against runaway work (the Long Island Rail
  * Road's main line on the real New York save is thirteen branches' edges on top of each other, and
  * with the Port Washington branch beside seventeen); SPAN_M is what keeps yards out */
@@ -59,7 +56,8 @@ const pairKey = (l: number, m: number) => l * PAIR_BASE + m;
  * those maps follows only them and the lines whose paths changed. */
 export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[], pts: PointsById, opts?: { corridors?: boolean; within?: number; state?: BandState; ends?: Map<number, BandEdge>; changed?: BandChanges; pack?: boolean; rails?: SlotRails }): LineBands {
   const st = useBands(opts?.state), beside = st.beside;
-  const o = { ...opts, beside, pack: opts?.pack ?? PACK_LINES };
+  // T-6163: until side-by-side packing ships, published builds use fitGroups.
+  const o = { ...opts, beside, pack: opts?.pack ?? packLines() };
   const ends = opts?.ends ?? new Map(edges.map((e) => [e.id, e]));
   for (const k in bandLaps) delete bandLaps[k];
   bandT = performance.now();

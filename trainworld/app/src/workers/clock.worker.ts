@@ -29,6 +29,7 @@ import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saveConverted, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
+import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
@@ -249,6 +250,7 @@ async function processMessage(msg: ToClock) {
 async function dispatch(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
+    setPublished(!!msg.published);
     if (msg.beta !== undefined) setBetaChannel(msg.beta);
     initSlotChannel();
     if (msg.patch) postCfg.patchMode = msg.patch;

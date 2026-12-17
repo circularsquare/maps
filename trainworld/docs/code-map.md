@@ -232,7 +232,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `editLeft.ts`: time-left estimate for solves
 - `busy.ts`: busy tag and frame-holding estimates
 - `stepTimes.ts`: DEV per-step edit timing log
-- `invariants.ts`: track, station, line, pack and edit rules checked at state, pack and edit boundaries; each break logged once as `[invariant] <rule> <id>: <cause>`, on dev servers and localhost only (`invariantsOn`)
+- `invariants.ts`: track, station, line, pack and edit rules checked at state, pack and edit boundaries; each break logged once as `[invariant] <rule> <id>: <cause>`, on dev servers and localhost only (`invariantsOn()`). `?published=1` skips these checks, runtime track checks and experimental line packing on the page and in the clock worker. Explicit `invariants=1` still requests runtime track checks.
 - `patchMode.ts`: `?patch=` verification mode
 - `saveState.ts`, `saveSafety.ts`, `openFailures.ts`: save slot, persistent storage, open errors
 - `memoryCheck.ts`, `memoryEstimate.ts`, `oomRetry.ts`: memory estimate, refusal, OOM retry

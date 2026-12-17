@@ -3,6 +3,7 @@
 // cause, so a glitch shows in the console instead of quietly degrading what is drawn. The checks are pure (unit tests:
 // invariants.test.ts); the logs are `InvariantLog`'s, and only where Anita and the agents look (`invariantsOn`).
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocolState";
+import { published } from "./localExtras";
 
 /** each rule's level and what it means when broken */
 export const RULES = {
@@ -29,7 +30,8 @@ export interface Violation {
 /** Dev servers and localhost (8800 serves a built bundle, where `DEV` is false); never the live site. `location` is the
  * page's or a worker's, and missing under Node. */
 export const localOrDev = (dev: boolean, host: string | undefined) => dev || host === "localhost" || host === "127.0.0.1";
-export const invariantsOn = localOrDev(Boolean(import.meta.env?.DEV), globalThis.location?.hostname);
+const local = localOrDev(Boolean(import.meta.env?.DEV), globalThis.location?.hostname);
+export const invariantsOn = () => !published && local;
 
 /** the rows of a network state the checks read */
 export type StateRows = {
@@ -121,7 +123,9 @@ export const TOLD_MAX = 512;
 export class InvariantLog {
   private open = new Map<string, Set<string>>();
   private told = new Set<string>();
-  constructor(private sink: Sink = console, private on = invariantsOn) {}
+  constructor(private sink: Sink = console, private enabled?: boolean) {}
+
+  private get on() { return this.enabled ?? invariantsOn(); }
 
   /** `found` is everything broken in `scope` now: those not broken at its last check are logged */
   snapshot(scope: string, found: readonly Violation[]): readonly Violation[] {
