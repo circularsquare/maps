@@ -1,5 +1,7 @@
 import { t } from "../i18n";
-import { edit, lineById, refusalText, say, stationsById, world } from "./world";
+import { edit, lineById, linesById, queueStopEdit, refusalText, say, stationsById, world } from "./world";
+import { gameStamp } from "../workers/clockClient";
+import type { EditOp } from "../workers/protocol";
 import { closeNetworkView, inClickOrder, lineDraft, newLine, renameLinePrompt, selection, tool } from "./ui";
 import { live } from "../map/live";
 import { freeStarted } from "../map/stationFree";
@@ -12,7 +14,7 @@ import { stationZone } from "./listScope";
 import { refreshBlueprintQuote } from "./quotes";
 import { pickColour } from "./colourPick";
 import { rememberPicked, settleNewLineColour } from "./lineColour";
-import type { LineInput, StationInput, TrackEdge } from "./types";
+import type { LineInput, LineStats, StationInput, TrackEdge } from "./types";
 
 /** The lines that share a new line's city: a line's city is its first stop's zone (the Lines tab's
  * City column); a line with no stops yet counts in the city being viewed. */
@@ -193,17 +195,43 @@ export function toggleEditStopsSelected() {
   if (l) toggleEditStops(l);
 }
 
+type Passed = LineStats["passed"];
+
+// Map clicks, the panel and G must all build from the stops the preceding edit left.
+export function queueLineStopEdit(id: string, build: (cur: string[], passed: Passed, line: number) => EditOp | null) {
+  const game = gameStamp.peek();
+  return queueStopEdit(async () => {
+    const w = world.peek();
+    if (!w || game !== gameStamp.peek()) return;
+    const l = linesById(w).get(id);
+    if (!l) return;
+    const op = build(l.stops, w.lineStats[id].passed, l.num);
+    if (!op || !(await edit(op, false, false, false, game)).ok) return;
+    const now = lineById(id);
+    if (now && lineDraft.peek().line === l.num) lineDraft.value = { line: l.num, stops: now.stops.map(Number) };
+  }).catch(() => {});
+}
+
+export function addPassedStops(id: string, choose: (cur: string[], passed: Passed) => Passed = (_, passed) => passed) {
+  return queueLineStopEdit(id, (cur, current, line) => {
+    const passed = choose(cur, current);
+    if (!passed.length) return null;
+    // Passes arrive in path order. One setStops lets the loop rule fill return visits in the same undo step.
+    const stops: number[] = [];
+    let k = 0;
+    for (const [i, stop] of cur.entries()) {
+      stops.push(Number(stop));
+      while (passed[k]?.gap === i) stops.push(passed[k++].node);
+    }
+    return { op: "setStops", line, stops };
+  });
+}
+
 /** The G key (T-1417): every station the selected line's path passes becomes a stop; nothing when
  * no line panel is open or the line passes none. */
 export async function addAllPassedSelected() {
   const s = selection.peek();
-  const w = world.peek();
-  const l = s?.kind === "line" ? lineById(s.line) : undefined;
-  const passed = l && w?.lineStats[l.id]?.passed;
-  if (!l || !passed?.length) return;
-  const stops = l.stops.flatMap((x, i) => [Number(x), ...passed.filter((p) => p.gap === i).map((p) => p.node)]);
-  const a = await edit({ op: "setStops", line: l.num, stops });
-  if (a.ok && lineDraft.peek().line === l.num) lineDraft.value = { line: l.num, stops };
+  if (s?.kind === "line") await addPassedStops(s.line);
 }
 
 /** Construct every blueprint piece (the Build tab's button and the C key); nothing to build does nothing. */

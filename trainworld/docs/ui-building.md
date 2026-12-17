@@ -1389,8 +1389,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   stop says "Right click to stop looping back here" (tier 8) and the right click opens it (`openLoop`). The stop
   list shows a turned line one row per station (`game/turnedLine.ts`, T-3025; ui-inspectors.md), its stops being
   edited or not (T-3109): a cross takes a station out on every pass, the turn's row has a button that opens the
-  loop, and rows do not drag. No list shows every visit in order. Adding passed stations on a turned line goes
-  through `insertStop`, as a map click does (T-3039). A one-way stop's marker (a stop the sim says the line serves one
+  loop, and rows do not drag. No list shows every visit in order. Adding passed stations uses one
+  `setStops` edit, including the return visits on a turned line (T-6771). A one-way stop's marker (a stop the sim says the line serves one
   way, `LineStats.oneWayAt`, track-and-service.md "Which way a stop is served", T-3122) is filled on the half to the right of
   the way the train goes there along the track (T-3041), with a chevron beside it pointing that way along the track's
   tangent (T-3111, T-3139: 18 px, its middle 7 px past the dot's edge; `map/stopHeading.ts` turns the sim's
@@ -1411,7 +1411,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   listed below as faint "+ Name" rows in path order; Add makes them stops in one undoable edit. A
   double click on the gap's row adds them at once (the second click lands on Add, or, if the panel
   has not redrawn yet, the old row's dblclick adds; the hover says "Double-click to add them at
-  once") [T-1297, T-1489]. **A** adds every station the open line panel's
+  once") [T-1297, T-1489]. **G** adds every station the open line panel's
   line passes, whether or not its stops are being edited; there is no "Add all" row (T-1297's was
   clutter, T-1417). The row and Add count every passed station, those another line stops at
   included (T-3007). Only stations on the line's path count: a quad twin on the pair beside, or a

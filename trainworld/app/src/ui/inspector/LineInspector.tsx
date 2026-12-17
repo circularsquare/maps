@@ -22,7 +22,7 @@ import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
 import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
-import { toggleEditStops } from "../../game/lineActions";
+import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenReason, type BrokenReason } from "../../game/oneWay";
 import { faultText, routeFaults, showFault } from "../../game/routeFaults";
@@ -34,10 +34,9 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   noTurn: "lineInspector.brokenNoTurn",
   noLap: "lineInspector.brokenNoLap",
 };
-import { gameStamp } from "../../workers/clockClient";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
-import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
+import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { sortByLine } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
@@ -574,14 +573,11 @@ function RailLineInspector({ id }: { id: string }) {
   const marks = useClockQuery(l ? { what: "lineMarks", line: l.num } : null, [l?.num, w?.version], marksFrom) ?? [];
   const showMarks = display.value.flatMarks;
   const { kind, periods } = useLinePeriods(id, l);
-  // T-646: while stops are edited, the stations the line passes between stops, and the gaps whose
-  // passed stations are shown as stops to add, waiting for Add or Cancel
-  // (the passed stations come with the world, so new stops never show with the old gaps, T-648;
-  // the gaps picked hold for the world version they were picked in)
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
   const plain = own?.exact && own.visits?.length ? null : l;
   const { waypointRows } = useRailRows(plain?.num ?? -1, plain?.stops.length ?? 0, own?.vias, editingStops);
-  const [pendingAt, setPendingAt] = useState<{ v: number; gaps: number[] } | null>(null);
+  // A gap index only holds for the world version it was picked in.
+  const [pendingAt, setPendingAt] = useState<{ v: number; gap: number } | null>(null);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
   // T-3962: the stop whose track chip's list is open
   const [chipAt, setChipAt] = useState<number | null>(null);
@@ -613,47 +609,20 @@ function RailLineInspector({ id }: { id: string }) {
     if (a.ok) say(tr("lineInspector.constructed", { name: l.name, price: money(a.charge * 1e6), vehicle: vehicleOf(st) }));
   };
   const passed = editingStops ? st.passed : [];
-  const pending = pendingAt && pendingAt.v === w.version ? pendingAt.gaps : null;
-  const setPending = (gaps: number[] | null) => setPendingAt(gaps && { v: w.version, gaps });
-  const keepDraft = () => {
-    const now = world.peek()?.save.lines.find((x) => x.num === l.num);
-    if (now && lineDraft.peek().line === l.num) lineDraft.value = { line: l.num, stops: now.stops.map(Number) };
-  };
-  // T-3732: a panel stop edit joins the queue the map's stop clicks use (T-3731): each is sent once the one before is
-  // answered, and built then from the stops that one left (`build` gets them), so a quick second edit counts from
-  // the new list. `build` answers null when the stop it meant is gone.
-  const sendStops = (build: (cur: string[]) => EditOp | null) => {
-    const game = gameStamp.peek();
-    return queueStopEdit(async () => {
-      const w2 = world.peek();
-      const now = w2 && game === gameStamp.peek() ? linesById(w2).get(id) : undefined;
-      const op = now && build(now.stops.map(String));
-      if (!op) return;
-      const a = await edit(op, false, false, false, game);
-      if (a.ok) keepDraft();
-    }).catch(() => {});
-  };
+  const pending = pendingAt?.v === w.version ? pendingAt.gap : null;
+  const sendStops = (build: (cur: string[]) => EditOp | null) => queueLineStopEdit(id, build);
   const setStops = (build: (cur: string[]) => number[] | null) =>
     sendStops((cur) => { const stops = build(cur); return stops && { op: "setStops", line: l.num, stops }; });
-  const addGaps = (gs: number[]) => {
-    const add = passed.filter((p) => gs.includes(p.gap));
-    setPending(null);
-    // T-3039: on a turned line each station goes in as the map click puts it in (`insertStop`: both passes of the
-    // stem, and the turn moves to it where it lies between the turn station and the loop)
-    if (turned) {
-      const nodes = [...new Set([...add].sort((a, b) => a.gap - b.gap).map((p) => p.node))];
-      return queueStopEdit(async () => {
-        for (let k = 0; k < nodes.length; k++) if (!(await edit({ op: "insertStop", line: l.num, station: nodes[k] }, false, k > 0)).ok) break;
-        keepDraft();
-      }).catch(() => {});
-    }
-    const after = add.map((p) => ({ at: refAt(l.stops, p.gap), node: p.node }));
-    return setStops((cur) => {
-      const where = after.map((x) => ({ i: indexOfRef(cur, x.at), node: x.node }));
-      return cur.flatMap((s, i) => [Number(s), ...where.filter((x) => x.i === i).map((x) => x.node)]);
+  const addPassed = (gap: number) => {
+    setPendingAt(null);
+    const from = refAt(l.stops, gap), to = refAt(l.stops, gap + 1);
+    const picked = new Set(passed.filter((p) => p.gap === gap).map((p) => p.node));
+    return addPassedStops(id, (cur, current) => {
+      // Earlier edits can split this gap. A stop elsewhere on the line still counts as a pass here.
+      const start = indexOfRef(cur, from), end = indexOfRef(cur, to);
+      return start < 0 ? [] : current.filter((p) => start <= p.gap && p.gap < end && picked.has(p.node));
     });
   };
-  const addPassed = () => addGaps(pending ?? []);
   const stationsText = (n: number) => tr("inspector.stations", { count: n });
   // a loop's closing row opens it: a turned line goes back to its way out (T-3021)
   // T-3122: a loop stops at every pass of a station, so the station goes with all its visits, as from the map
@@ -829,21 +798,21 @@ function RailLineInspector({ id }: { id: string }) {
       if (flip) here.reverse();
       // Add and Cancel take the clicked row's place, Add stretched over where the pointer is, so a double
       // click lands on Add; the stations are listed below (T-1489)
-      return pending?.includes(i)
+      return pending === i
         ? <>
           <li class="passed confirm">
             {inArc && <i class="arc mid" aria-hidden="true" />}
-            <button class="btn text mini grow" onClick={() => void addPassed()}>{tr("lineInspector.add", { stations: stationsText(here.length) })}</button>
-            <button class="btn text mini" onClick={() => setPending(null)}>{tr("lineInspector.cancel")}</button>
+            <button class="btn text mini grow" onClick={() => void addPassed(i)}>{tr("lineInspector.add", { stations: stationsText(here.length) })}</button>
+            <button class="btn text mini" onClick={() => setPendingAt(null)}>{tr("lineInspector.cancel")}</button>
           </li>
           {here.map((p) => (
             <li class="adding">{inArc && <i class="arc mid" aria-hidden="true" />}<span class="grow"><span class="stop-name">+ {name.get(String(p.node)) ?? ""}</span></span></li>
           ))}
         </>
-        : !pending && (
+        : pending === null && (
           <li class="passed">
             {inArc && <i class="arc mid" aria-hidden="true" />}
-            <button class="btn text mini" data-tip={tr("lineInspector.addTip", { names: tList(here.map((p) => name.get(String(p.node)) ?? "")) })} onClick={() => setPending([i])} onDblClick={() => void addGaps([i])}>
+            <button class="btn text mini" data-tip={tr("lineInspector.addTip", { names: tList(here.map((p) => name.get(String(p.node)) ?? "")) })} onClick={() => setPendingAt({ v: w.version, gap: i })} onDblClick={() => void addPassed(i)}>
               <Icon.plus />{tr("lineInspector.passed", { stations: stationsText(here.length) })}
             </button>
           </li>
@@ -852,7 +821,7 @@ function RailLineInspector({ id }: { id: string }) {
     if (!viaRows.length && !passedRows) return null;
     return <>{viaRows}{passedRows}</>;
   };
-  const onListDblClick = (e: MouseEvent) => { if (pending && (e.target as Element).closest("li.adding")) void addPassed(); };
+  const onListDblClick = (e: MouseEvent) => { if (pending !== null && (e.target as Element).closest("li.adding")) void addPassed(pending); };
   // T-670: the stops editor sits at the top while stops are being edited, else after the day's figures
   const stopsBlock = (
     <>
