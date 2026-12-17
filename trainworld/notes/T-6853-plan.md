@@ -5,6 +5,11 @@ they're like the only remaining 'hole' in asia ... people want to play here to c
 Procedure: docs/adding-a-country.md. Modelled on notes/T-3764.md (Caucasus, Afghanistan, batch 3). Planner probes:
 `artifacts/trainworld/scratch/t6853p/` (probe.txt, lb.txt, xlsx.txt; read-only scripts beside them).
 
+**Plan check (Neon, 12-17 14:00, notes/T-6853-check.md): VERDICT: simplest, PASS WITH FIXES.** Two fixes, part of
+the plan: (1) in the desk step, add `"LBN": ("C", "admin_totals")` to `ARCHETYPE` in pipeline/country_rules.py beside
+`ZONE_RULES["LBN"]`, before Dry 2 and live zones (plan_zones.py indexes `ARCHETYPE[iso][0]` whenever a module is set,
+else `KeyError: 'LBN'`); (2) the cleanup line also runs `setup_sim.py <kit> remove` (docs/adding-a-country.md).
+
 **Simplest model**: three new countries on the world plan's own procedure, no new code; one `admin_totals` entry (Lebanon),
 three reaches, two closed pairs in borders.json. No neighbour is rebuilt: the solve only re-registers their market packs.
 

@@ -1,14 +1,15 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session f5ffcd7b-743c-4b71-a045-4c228548ea6f, name world data orch 11, account 1, since 2026-12-17 11:52
-Updated: 2026-12-17 13:55
+Orchestrator: session b2e01da0-912e-4c28-9b81-41729f22f891, name world data orch 13, account 1, since 2026-12-17 13:48
+Updated: 2026-12-17 14:00
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
 ## Next (12-17 13:55, times local)
 
 1. **US (T-6814, P2), running.** Reach 25 km. Job 1 t6814-us-build (9 NE metros + Kauai) on the queue since 11:35,
-   ~2.5 h. When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
+   ~2.5 h. 13:52 look: download-bound (Virginia 431 MB took 1460 s beside the t6846 sweep's downloads), now reading
+   the 14 extracts one by one (7 of 14 read; New York 501 MB next); expect ~3.5 h+, progressing. When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
    the with-cut row (trips 3.152, far 0.234, between 4.212); to her only if between outside 1.99-4.64, far < 0.157 or
    trips move > 2%; after-checks per the plan; NYC real save riders check to her before any publish. Then check
    twdemand on 8800 (its map ask failed with KeyError 'wdc' while the build had wdc out of registry.json).
@@ -19,8 +20,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    known gap: no distance-dependent factor), visitors from OSM hotels. Landings:
    - **L1 T-6845, built, waits to land** (pipeline code can't land during the US run). Then:
      `git -C .tw-trees/t6845 checkout -- trainworld/app/src/game/`, then `node trainworld/checks/agent-tree.mjs
-     finish t6845 "<sentence>" --left T-6845 "Workers may run border_fit.py --dry once Anita says yes (a-47)"
-     --change feature` (no --task: the close check wants the allowlist line, which waits on her ask a-47).
+     finish t6845 "<sentence>" --task T-6845 --outcome "<...>" --change feature` (her 12-17 yes to a-47 "yes please
+     allow it": the border_fit.py --dry allowlist line is back in the tree). Tell her in one line it went in.
    - **L2 T-6846 visitors**: code ready in tree t6846. OSM sweep running there (I run pipeline scripts in trees:
      adding them to the worker allowlist was refused to me). Script: scratchpad-free form is
      `TW_SCANS=1 OSMIUM_PATH=artifacts/trainworld/scratch/t6846/pyosmium venv/Scripts/python.exe -I
@@ -39,13 +40,16 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (Opus, 90); L3 T-6871 after L2; L4 T-6872 after L3 and T-6730; L5 T-6857 row/word gate (Astra) after T-6870.
    Start T-6852 and T-6870 next (brief.py; the plan has a Production files block per landing). 11 conflicts: keep
    the code's reading.
-4. **Syria, Lebanon, Jordan (T-6853, her "after we finish with the US build stuff"):** Opus planner running (13:45,
-   notes/T-6853-plan.md); then Neon plan check, run after the US solve.
+4. **Syria, Lebanon, Jordan (T-6853, her "after we finish with the US build stuff"):** plan committed
+   (notes/T-6853-plan.md); Neon plan check passed with two small fixes, folded into the plan's top. Her asks a-48 (Jordan-Palestine
+   0.01 or 0.05) and a-49 (Syria pre-war pattern, north-east and Turkish-backed north as ordinary Syria). Before the
+   solve: T-6845's long-trip table has rows for the three; Damascus/Aleppo airport figures. Runs after the US solve.
 5. **Explorer:** T-6812 and T-6841 landed and checked. twtrips hover totals print every digit: round (k/M) next time
    twtrips is touched. Then T-6813 (status warning), T-6741 stage 3 (dials). Thinking stage, start nothing: T-6818
    (far trips from flights), T-6778 (purposes).
 6. **Plan ahead:** after Syria/Lebanon/Jordan, the rest of East and Southeast Asia (Brazil 5 also pending).
-- **Open asks of hers (world):** a-22 (ack T-6730), a-47 (border_fit.py --dry for workers).
+- **Open asks of hers (world):** a-22 (ack T-6730), a-48, a-49 (T-6853). a-47 answered yes 12-17.
+- **t6846 OSM sweep** runs as a background shell in done: world data orch 11's session (kept open until it ends).
 - **Commute reach (T-6293):** done for Europe's 31, Japan, Indonesia 5, Bolivia 10, Mexico 5, China 8, Korea 5, the
   Philippines 5, US 25 (solving). Left: Brazil, the rest of East and Southeast Asia, then the world.
 - **Queue:** the rest held, folding into each country's no-cut rebuild (India's scales its 2011 census to state
