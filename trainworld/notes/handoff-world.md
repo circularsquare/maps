@@ -37,9 +37,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   writers (country rebuilds, `market_zones --air`) from the pass until that landing. Tree rebased 23:35 onto 7bc4af6f9
   (its registry was stale: wrong China ids, still fii; now same as main tree's). Neon review: VERDICT land
   (notes/T-6732-review.md). Sonnet builder `t6732` (run t6732-20261216-233419, 23:36) makes two minor fixes and runs
-  the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Pass running since
-  00:33 (her yes 00:30): cmd pid 43180, python 33672, claim world-t6732-pass 4 cores, scratch/orchestrator/
-  t6732-pass.cmd and .log; look at 5 min and 2 h; no master-code market writers until the landing. Why by hand: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
+  the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Pass done ~01:15,
+  exit 0 (her yes 00:30; scratch/orchestrator/t6732-pass.log); no master-code market writers until the landing.
+  After-check: Sonnet builder `t6732a` (run t6732a-20261217-021054, 420 min, in this tab; brief
+  scratch/orchestrator/brief-t6732-after.md) runs the plan's after-check and judges Done when 1-4. Then message the
+  trainworld orchestrator for the joint landing (code, WASM and the tree's registry/rows), NYC figure diff beside it. Why by hand: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
   shows wrong long trips until the landing. Run it by hand from the tree, not as a queue job (the queue's freeze reads
   the main tree's game json and would pair old registry and rows with new packs, readcheck). After the pass: the plan's after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's
   300 km+ floor 0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's kT may be ~10% low.
