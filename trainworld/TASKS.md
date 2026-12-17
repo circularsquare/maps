@@ -195,7 +195,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent t6804)
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent d6804)
   - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -977,7 +977,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: L4 of notes/T-6768-plan.md. Her yes 12-17 (a-2026-12-17-8) on its three proposed rows. Add them, cut save track tests (about 160, about 125 go) to named ones, and pick at most 5 of T-6799's 53 held undo and save tests per row; cut the rest. About 70 min, Astra.
   - Goal: The three rows are in docs/track-rules.md, save tests are cut to named ones, and no held undo or save test is left unnamed
   - Other: notes/T-6768-plan.md
-- T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch
+- T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch (taking, 2026-12-17, agent t6815)
   - Context: 12-17: bench builder b6804's launch marked T-6804 taking, so the fix launch was refused twice, and those two refusals counted as runs, so the third launch needed a diagnosis and printed RECONSIDER WORKFLOW. About 15 min.
   - Goal: A bench-only launch leaves the task unmarked, and a refused launch is not counted as a run
 
@@ -1042,10 +1042,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6809 [P2] {L:borders} The Philippines rebuilt with no cut (taking, 2026-12-17, agent t6809)
-  - Context: Next in her country order after Korea. Commute reach 5 km (T-6293). Fold in what waits for its next rebuild: T-6056's 2020 census by municipality and T-5056's approved zone fixes. Plan first, as notes/T-6793-plan.md, then the queue run.
+- T-6809 [P2] {L:borders} The Philippines rebuilt with no cut
+  - Context: Plan written (notes/T-6809-plan.md, spec notes/T-6809/PHL.json). Left: Neon plan check, the prep landing (borders.json PH 5, data-register), then the queue run (plan edit, rebuild of 12 rows and the ceb-ph solve) and its after-checks.
   - Goal: The Philippines' commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
-  - Other: Template notes/T-6793-plan.md
+  - Other: Plan: notes/T-6809-plan.md
 - T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814)
   - Context: After the Philippines in her country order. notes/T-6293-us.md: California's 17 packs at 7 km first, then the rest of the US with its state lines. Fold in held US jobs (t1933-us and any other US row work). Plan first, as notes/T-6793-plan.md.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
