@@ -36,7 +36,7 @@ input[type=search] {width:100%;background:#fff;border:1px solid #bacacf;border-r
 #results button:hover,#results button:focus {background:#eaf5f3}
 #legend {position:absolute;bottom:34px;left:16px;background:white;border-radius:7px;padding:10px 13px;box-shadow:0 2px 9px #142c411a;font-size:12px}
 #legend div {display:flex;gap:9px;align-items:center}
-#legend i {display:inline-block;width:20px;border-top:3px solid var(--none)}
+#legend i {display:inline-block;width:20px;border-top:5px solid var(--none);clip-path:polygon(0 0,100% 50%,0 100%)}
 #legend i.ok,.ratio.ok {border-color:var(--ok)}
 #legend i.near,.ratio.near {border-color:var(--near)}
 #legend i.past,.ratio.past {border-color:var(--past)}
@@ -87,7 +87,7 @@ td button {font-weight:600}
 <main>
   <div id="map"></div>
   <div id="legend">
-    <div><b></b>Population</div>
+    <div><b></b>Size by population, colour by worst comparison</div>
     <div><i class="none"></i><span id="threshold">Trips per day, no real data</span></div>
     <div><i class="ok"></i>Real data, not near a limit</div>
     <div><i class="near"></i>Real data, near a limit</div>
@@ -121,12 +121,11 @@ const point = p => [p.lon,p.lat]
 const collection = features => ({type:'FeatureCollection',features})
 const feature = (type,coordinates,properties) => ({type:'Feature',geometry:{type,coordinates},properties})
 const normalize = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-const DRAW_MIN = 100, STUB_PX = 26, FLOOR_IGNORED = 5
-// Worst last. The legend and chip CSS read these colours from the same table
-const VERDICTS = ['none','ok','near','past']
+const DRAW_MIN = 100, STUB_PX = 52
 const COLORS = {none:'#287f78',ok:'#2fa84f',near:'#9acd32',past:'#f2541b'}
-for(const v of VERDICTS) document.documentElement.style.setProperty('--'+v,COLORS[v])
-let places, totals, minimum, selected, pairs, generation = 0
+for(const [v,color] of Object.entries(COLORS)) document.documentElement.style.setProperty('--'+v,color)
+let places, totals, minimum, selected, pairs, verdicts, generation = 0
+const rank = row => verdicts.indexOf(row.verdict)
 const map = new maplibregl.Map({
   // The game's basemap source: OpenFreeMap's Positron (its style carries the OpenFreeMap and OpenStreetMap credit)
   container:'map',center:[54,36],zoom:1.4,style:'https://tiles.openfreemap.org/styles/positron'
@@ -141,21 +140,22 @@ map.on('style.load',()=>{
 map.addControl(new maplibregl.NavigationControl({showCompass:false}))
 const ready = new Promise(resolve => map.once('load',resolve))
 const popup = new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10})
+function dots() {
+  return collection([...places.values()].sort((a,b)=>a.people-b.people)
+    .map(p=>feature('Point',point(p),{id:p.id,people:p.people,color:COLORS[totals?.[p.id].verdict] ?? '#586571'})))
+}
 function initMap() {
-  map.addSource('links',{type:'geojson',data:collection([])})
-  map.addLayer({id:'routes',type:'line',source:'links',paint:{
-    'line-color':['match',['get','verdict'],...VERDICTS.flatMap(v=>[v,COLORS[v]]),COLORS.none],
-    'line-opacity':['case',['==',['get','verdict'],'none'],0.54,0.9],
-    'line-width':['interpolate',['linear'],['get','trips'],100,1.4,1000,2.6,10000,5,100000,8]}})
-  map.addSource('dots',{type:'geojson',data:collection([...places.values()].sort((a,b)=>a.people-b.people)
-    .map(p=>feature('Point',point(p),{id:p.id,people:p.people})))})
+  map.addSource('links',{type:'geojson',data:collection([]),tolerance:0})
+  map.addLayer({id:'routes',type:'fill',source:'links',paint:{
+    'fill-color':['get','color'],'fill-opacity':['get','opacity']}})
+  map.addSource('dots',{type:'geojson',data:dots()})
   map.addLayer({id:'places',type:'circle',source:'dots',paint:{'circle-radius':['interpolate',['linear'],['zoom'],
     1,['interpolate',['linear'],['sqrt',['get','people']],0,1.6,5000,7],
     7,['interpolate',['linear'],['sqrt',['get','people']],0,3,5000,14]],
-    'circle-color':'#586571','circle-opacity':0.7,'circle-stroke-width':0.6,'circle-stroke-color':'white'}})
+    'circle-color':['get','color'],'circle-opacity':0.7,'circle-stroke-width':0.6,'circle-stroke-color':'white'}})
   map.addSource('current',{type:'geojson',data:collection([])})
-  map.addLayer({id:'current',type:'circle',source:'current',paint:{'circle-radius':7,'circle-color':'#09665e',
-    'circle-stroke-width':2,'circle-stroke-color':'white'}})
+  map.addLayer({id:'current',type:'circle',source:'current',paint:{'circle-radius':7,'circle-opacity':0,
+    'circle-stroke-width':2,'circle-stroke-color':'#09665e'}})
   map.on('mousemove','places',event=>{
     const p = places.get(event.features[0].properties.id)
     map.getCanvas().style.cursor='pointer'
@@ -165,19 +165,29 @@ function initMap() {
   map.on('move',()=>{if(linkSet.length) drawLinks()})
   map.on('click','places',event=>select(event.features[0].properties.id,false))
 }
-// Each link is a short stub at the partner, pointing toward the selected place, of fixed screen length
+function stubWidth(trips) {
+  const stops = [[100,1.4],[1000,2.6],[10000,5],[100000,8]]
+  for(let i=1;i<stops.length;i++) {
+    const [lo,a]=stops[i-1], [hi,b]=stops[i]
+    if(trips<=hi) return a+(b-a)*Math.max(0,trips-lo)/(hi-lo)
+  }
+  return stops.at(-1)[1]
+}
 let linkSet = []
 function drawLinks() {
-  const lines = []
-  for(const {from,dest,verdict,trips} of linkSet) {
+  const triangles = []
+  const lngLat = (x,y)=>map.unproject([x,y]).toArray()
+  for(const {from,dest,verdict,radius} of linkSet) {
     const a = map.project(dest), b = map.project(from)
     const d = Math.hypot(b.x-a.x,b.y-a.y)
     if(d<1) continue
-    const k = Math.min(STUB_PX,d)/d
-    const end = map.unproject([a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k])
-    lines.push(feature('LineString',[dest,[end.lng,end.lat]],{verdict,trips}))
+    const dx=(b.x-a.x)/d, dy=(b.y-a.y)/d, length=Math.min(STUB_PX,d)
+    const left=lngLat(a.x+dy*radius,a.y-dx*radius)
+    const right=lngLat(a.x-dy*radius,a.y+dx*radius)
+    const tip=lngLat(a.x+dx*length,a.y+dy*length)
+    triangles.push(feature('Polygon',[[left,right,tip,left]],{color:COLORS[verdict],opacity:verdict==='none'?0.54:0.9}))
   }
-  map.getSource('links').setData(collection(lines))
+  map.getSource('links').setData(collection(triangles))
 }
 // A pair with several real figures takes its worst verdict; 'none' means no real data
 function links(p, data) {
@@ -186,27 +196,19 @@ function links(p, data) {
   for(const r of data.comparisons) {
     if(!r.verdict) continue
     for(const id of r.places.find(side=>!side.includes(p.id)))
-      if(!worst.has(id) || VERDICTS.indexOf(r.verdict)>VERDICTS.indexOf(worst.get(id))) worst.set(id,r.verdict)
+      if(!worst.has(id) || rank(r)>rank(worst.get(id))) worst.set(id,r)
   }
   linkSet = []
   for(const [id,,trips] of data.pairs) {
-    const verdict = worst.get(id) ?? 'none'
+    const verdict = worst.get(id)?.verdict ?? 'none'
     if(trips<minimum && verdict==='none') continue
     const dest = point(places.get(id))
     dest[0] += 360*Math.round((p.lon-dest[0])/360)
-    linkSet.push({from,dest,verdict,trips})
+    linkSet.push({from,dest,verdict,radius:stubWidth(trips)/2})
   }
   // Worse verdicts draw last, on top
-  linkSet.sort((a,b)=>VERDICTS.indexOf(a.verdict)-VERDICTS.indexOf(b.verdict))
+  linkSet.sort((a,b)=>rank(a)-rank(b))
   drawLinks()
-}
-// A real figure that is a floor and far below the model never constrains it, so it is dropped everywhere
-const keep = r => !(r.bound==='floor' && r.ratio>FLOOR_IGNORED)
-function dropIgnored(data) {
-  data.comparisons = data.comparisons.filter(keep)
-  data.national = data.national.filter(keep)
-  data.visits = data.visits.filter(keep)
-  if(data.flights && !keep(data.flights)) data.flights = null
 }
 function pairText(id) {
   const o = pairs?.get(id)
@@ -276,7 +278,6 @@ async function select(id, fly) {
     const data = await ask('city',id)
     if(ticket!==generation) return
     $('status').textContent=''
-    dropIgnored(data)
     links(p,data)
     render(p,data)
   } catch(error) {
@@ -363,6 +364,7 @@ function pairList(p,data) {
 }
 
 function render(p,data) {
+  for(const rows of [data.national,data.visits]) rows.sort((a,b)=>rank(b)-rank(a))
   const bands = comparisons(data.national,r=>{
     const [a,b]=r.band
     return esc([r.region,r.scope,r.dest,`${a}${b==null?'+':'–'+b} km`].filter(Boolean).join(' · '))
@@ -387,6 +389,7 @@ function render(p,data) {
 }
 async function start() {
   const result=await ask('places')
+  verdicts=result.verdicts
   minimum=Math.max(result.minimum,DRAW_MIN)
   await ready
   places=new Map(result.places.map(p=>[p.id,{...p,key:normalize(p.name)}]))
@@ -400,6 +403,7 @@ async function start() {
   progress()
   const timer=setInterval(progress,1000)
   try {totals=await ask('map')} finally {clearInterval(timer)}
+  map.getSource('dots').setData(dots())
   await select(selected||'yak',!selected)
 }
 start().catch(error=>{$('status').textContent=error.message})

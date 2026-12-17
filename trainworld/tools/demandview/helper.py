@@ -16,6 +16,7 @@ import longtrip_fit as fit  # noqa: E402
 import survey_targets as surveys  # noqa: E402
 
 EDGES = longhaul_fit.BANDS
+VERDICTS = ("ok", "near", "past")
 MAP_RULE = TOOLS.parent / "app/src/map/intercityView.ts"
 
 
@@ -54,6 +55,11 @@ def verdict(bound, ratio):
         return "past" if ratio > 1 else "near" if ratio >= 0.8 else "ok"
     off = max(ratio, 1 / ratio) if ratio > 0 else float("inf")
     return "ok" if off <= 1.25 else "near" if off <= 2 else "past"
+
+
+def visible(row):
+    # A floor far below the model never constrains it.
+    return row is not None and not (row["bound"] == "floor" and (row["ratio"] or 0) > 5)
 
 
 def comparison(kind, real, model, bound, **fields):
@@ -110,6 +116,10 @@ class Explorer:
             for side in pair["places"]:
                 for z in side:
                     self.by_place[z].append(pair)
+        for z, place in self.map.items():
+            rows = [*self.by_place.get(z, ()), self.air.get(z)]
+            judged = (r["verdict"] for r in rows if visible(r) and r["verdict"])
+            place["verdict"] = max(judged, key=VERDICTS.index, default=None)
         self.national = defaultdict(list)
         for r in data["targets"]:
             c = r["country"]
@@ -204,14 +214,16 @@ class Explorer:
                 pairs.append([other, km, trips])
         pairs.sort(key=lambda p: -p[2])
         c = self.m.codes[self.m.c[i]]
+        air = self.air.get(z)
         return dict(pairs=pairs, bins=self.hist[i].sum(axis=0).tolist(), edges=EDGES.tolist(),
-                    comparisons=self.by_place[z], flights=self.air.get(z), national=self.national[c],
-                    visits=self.visits[c], fit=c in self.fit)
+                    comparisons=list(filter(visible, self.by_place[z])), flights=air if visible(air) else None,
+                    national=list(filter(visible, self.national[c])), visits=list(filter(visible, self.visits[c])),
+                    fit=c in self.fit)
 
     def ask(self, request):
         kind = request.get("ask") if isinstance(request, dict) else None
         if kind == "places":
-            return dict(places=self.places, minimum=self.minimum, day=self.m.day)
+            return dict(places=self.places, minimum=self.minimum, day=self.m.day, verdicts=VERDICTS)
         if kind not in ("city", "map", "real"):
             return {"error": "Unknown request"}
         if not self.ready:
