@@ -203,13 +203,13 @@ Web first, so it can be shared as a link.
   sends the records the edits since its last state read touched (`peek_touched`), read as that state will read them:
   edge and node rows, each live edge's points and the ids gone, and any other station whose shown name they moved (a complex
   joined, split or named after another station; T-4271) (workers/clockPatch.ts; a few ms, at most `PATCH_MAX`
-  2,000 records). The page lays them on the map the tools pick on, which only the tools read: a world of
-  its own (map/clickMap.ts `clickWorld`: the last state's rows with the patch in, its lines, money and marks as they
-  were; workers/clockClient.ts `takePatch`) and the drawn network's edge points with their snap grid (`clickNet`; its
-  strokes, stations and marks stay the drawn ones). `world`, which the panels, layers and money follow, waits for the
-  state: setting it for a patch ran all of them twice per edit (79 ms for a station on New York's save). Whatever reads
-  `clickNet` reads `clickWorld`; whatever reads the renderer's network reads `world`. A state taken drops patches through its number and lays later ones on it again; a network set
-  does the same for the points. The patch compares the fields it sends against the page for each line noted since the
+  2,000 records). Each patch lives on its waiting entry in game/pending.ts. In map/clickMap.ts, `clickWorld`
+  starts with the last state's rows and applies the patches newer than those rows in change order. It reuses
+  that view until the state or waiting rows change. `clickNet` takes points and their snap grid from the same
+  entries over the drawn network, whose strokes, stations and marks stay as drawn. Rows and points stop using
+  a patch independently as each catches up to its number. The panels, layers and money follow `world`, which
+  waits for the state so they run only once per edit.
+  The patch compares the fields it sends against the page for each line noted since the
   last read, consulting line stamps only when services are owed and a line has return stops.
   A line whose path the edits moved with its stops as they were (a station on its track,
   track it runs over gone) comes with its paths, laid on its row so the edges say what runs on them [T-4214 stage A].

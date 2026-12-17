@@ -123,7 +123,7 @@ function changed(mapToo: boolean, incoming?: NetworkBuffers) {
     sweep = 0;
     const now = performance.now(), was = entries.length;
     entries = entries.filter((e) => {
-      if (e.map && e.patch) return true;
+      if (e.patch && (e.map || e.panel)) return true;
       const keep = now - e.at < (e.armed >= 0 ? ARMED_MAX_MS : e.seq >= 0 && sentAt.has(e.seq) ? ANSWER_MAX_MS : GUESS_MAX_MS);
       if (!keep && e.armed >= 0) { swept++; console.warn("T-4170: an edit's entry outlived its states", e.seq, { map: e.map, panel: e.panel, money: e.money }); }
       return keep;
@@ -172,7 +172,8 @@ function atNow(e: Entry): Show {
 // An outside change can arrive between a click and its word. Only unanswered guesses still use click order.
 const order = (e: Entry) => e.armed < 0 ? Infinity : e.armed;
 const inOrder = () => [...entries].sort((a, b) => order(a) - order(b) || a.t - b.t);
-const changesPoints = (p: MapPatch) => !!(p.edges.length || p.goneEdges.length);
+const changesPoints = (p?: MapPatch) => !!(p?.edges.length || p?.goneEdges.length);
+const changesRows = (p: MapPatch) => changesPoints(p) || !!(p.nodes.length || p.goneNodes.length || p.lines?.length || p.goneLines?.length || p.newLines?.length);
 
 export function canLayPatch(p: MapPatch, drawn = netNow()): boolean {
   return p.anchor === anchor().version && (!changesPoints(p) || (!!drawn && (drawn.anchor?.version ?? 0) === p.anchor));
@@ -181,6 +182,13 @@ export function canLayPatch(p: MapPatch, drawn = netNow()): boolean {
 // The list's identity is its version. A preview or a panel change must not rebuild the tools' snap grid.
 let laid: readonly MapPatch[] = [];
 export const pendingPatches = () => laid;
+
+// Rows can arrive before the network. Their version must also be available inside atWord, before changed().
+type RowEntry = { readonly armed: number; readonly patch: MapPatch };
+let rows: readonly RowEntry[] | null = null;
+export function pendingRows() {
+  return rows ??= inOrder().filter((e): e is Entry & RowEntry => e.panel && !!e.patch);
+}
 
 export function patchEdges(patches: readonly MapPatch[], start = 0) {
   type Piece = { row: MapPatch["edges"][number]; pts: Float32Array; drawn?: DrawnEdge | null };
@@ -276,6 +284,7 @@ export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: boole
 function drop(e: Entry) {
   const was = entries.length;
   entries = entries.filter((x) => x !== e);
+  if (e.patch && e.panel) rows = null;
   if (entries.length !== was) changed((e.map && (!!e.patch || hasDrawn(e.show))) || (e.panel && !!e.show.buses?.size));
 }
 
@@ -363,8 +372,8 @@ function arm(e: Entry, upTo: number, noNet = false): boolean {
   e.armed = upTo;
   e.at = performance.now();
   // (no network follows a service edit or a rename: whatever it guessed on the map is not what the network will draw)
-  e.map = !noNet && (!!e.patch || hasDrawn(e.show));
-  e.panel = !!(e.show.fields?.size || e.show.buses?.size);
+  e.map = !noNet && (changesPoints(e.patch) || hasDrawn(e.show));
+  e.panel = !!(e.patch || e.show.fields?.size || e.show.buses?.size);
   e.money = !!e.show.cost;
   return e.map || e.panel || e.money;
 }
@@ -409,8 +418,10 @@ function noteEdit(seq: number, op: EditOp, quiet: boolean) {
 }
 
 export function pendingOutside(patch: MapPatch, upTo: number) {
+  if (!changesRows(patch)) return;
   const t = performance.now(), map = changesPoints(patch);
-  entries.push({ seq: -1, show: {}, anchor: anchor(), armed: upTo, patch, map, panel: !map, money: false, t, at: t, tries: false });
+  entries.push({ seq: -1, show: {}, anchor: anchor(), armed: upTo, patch, map, panel: true, money: false, t, at: t, tries: false });
+  rows = null;
   changed(map);
 }
 
@@ -426,28 +437,27 @@ export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = f
 
 function showWord(seq: number, fromWord: Show, upTo: number, noNet: boolean, patch?: MapPatch) {
   let e = entries.find((x) => x.seq === seq);
-  const points = patch && changesPoints(patch) ? patch : undefined;
+  const records = patch && changesRows(patch) ? patch : undefined;
   if (!e) {
-    if (!hasMap(fromWord) && !fromWord.cost && !points) return;
+    if (!hasMap(fromWord) && !fromWord.cost && !records) return;
     const t = sentAt.get(seq) ?? performance.now();
     e = { seq, show: {}, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t, at: t, tries: false };
     entries.push(e);
   }
-  if (points) {
-    e.patch = points;
-    fromWord.track = [];
+  if (records) {
+    e.patch = records;
+    e.armed = upTo;
+    rows = null;
+    if (changesPoints(records)) fromWord.track = [];
     // placedBox reads the patched points as well as the rows.
-    if (e.atWord) {
-      e.armed = upTo;
-      lay(inOrder(), netNow());
-    }
+    if (e.atWord) lay(inOrder(), netNow());
   }
   let late: Show | null = null;
   try { late = e.atWord?.(!!patch) ?? null; } catch (err) { console.error("T-4214: an edit's drawing from the tools' map failed", err); }
   if (late) Object.assign(fromWord, late);
   // (a one-way word names no end nodes: the guess's are the same edges')
   if (fromWord.edges && e.show.edges) for (const [id, look] of fromWord.edges) { const ends = e.show.edges.get(id)?.ends; if (look.oneWay !== undefined && ends) look.ends = ends; }
-  const drawn = !!e.patch || hasMap(e.show) || hasMap(fromWord);
+  const drawn = changesPoints(e.patch) || hasMap(e.show) || hasMap(fromWord);
   e.show = { ...atNow(e), ...fromWord };
   if (!arm(e, upTo, noNet)) drop(e);
   // (a word with nothing to draw, a cost alone, leaves the map as it is)
@@ -502,6 +512,7 @@ export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: 
     }
     if (what.rows && e.panel) {
       e.panel = false;
+      if (e.patch) rows = null;
       any = true;
       if (e.show.buses?.size) map = true;
     }
@@ -523,6 +534,7 @@ export function pendingClear() {
   outListener?.(true);
   if (!entries.length) return;
   entries = [];
+  rows = null;
   changed(true);
 }
 

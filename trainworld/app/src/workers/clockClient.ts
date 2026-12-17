@@ -32,13 +32,12 @@ import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, se
 import { showCrossoverOffer } from "../game/crossoverOffer";
 import { dropEstimatedQuotes } from "../game/quotes";
 import { money } from "../game/format";
-import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
+import { checkPatches, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
 import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
-import { applyLinePatch } from "./clockPatchLines";
 import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
@@ -59,9 +58,9 @@ import { askBeforeLeaving, keepStorage } from "../game/saveSafety";
 import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "../game/busy";
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
-import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
-import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
-import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
+import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
+import { clickNetClear, clickUpTo, clickWorld, setClickBase } from "../map/clickMap";
+import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
   downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   toStartMenu, type GameChoice, type LeaveRequest,
@@ -620,12 +619,6 @@ export class ClockClient {
   private cityId: string;
   /** the world before the last state, for the edit that state answers (T-531) */
   private worldBefore: WorldView | null = null;
-  /** T-4214: the last state taken, and its rows as patched since for the tools' world (map/clickMap.ts `clickWorld`;
-   * the client's delta base, `rows`, is left as the worker posted it) */
-  private taken: ClockState | null = null;
-  private patched: { edges: ClockState["edges"]; nodes: ClockState["nodes"]; lines: ClockState["lines"]; n: number } | null = null;
-  /** Changes beyond the last state taken. A null patch means the rows cannot be checked against patches alone. */
-  private patchLog: { upTo: number; p: MapPatch | null }[] = [];
   /** `?new=1`: no autosave until a copy is saved (T-320) */
   private testPage = false;
   private sendClock = () => {};
@@ -802,59 +795,34 @@ export class ClockClient {
   /** T-4150 stage 2: the edges and nodes the states taken since the last world name as touched; null: any may differ */
   private since: { edges: Set<number>; nodes: Set<number> } | null = null;
 
-  /** Only the tools read these rows. Publishing them to world would run every panel and layer twice. */
-  private takePatch(p: MapPatch, upTo: number): boolean {
-    const st = this.taken;
-    if (!st || !world.peek() || !canLayPatch(p)) return false;
-    // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
-    if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0) + (p.newLines?.length ?? 0))) return true;
-    this.patchLog.push({ upTo, p });
-    timed("patch.layPatch", () => this.layPatch(p));
-    return true;
-  }
-  /** `p`'s rows laid on the tools' world (the last state's rows, as patched since) */
-  private layPatch(p: MapPatch) {
-    const st = this.taken!, base = this.patched ?? { edges: st.edges, nodes: st.nodes, lines: st.lines, n: 0 };
-    // (a line's paths in place of its row's, which say what runs on the touched track: its other figures wait for the state)
-    const lines = applyLinePatch(base.lines, p.lines, p.goneLines, p.newLines);
-    this.patched = timed("patch.rows", () => ({ edges: patchRows(base.edges, p.edges, p.goneEdges), nodes: patchRows(base.nodes, p.nodes, p.goneNodes), lines, n: base.n + 1 }));
-    // (a version of its own: the tools' caches keyed on it are read again; the next state's is the next whole number)
-    // T-4284: the rows it may differ by from the state's world (the patches laid since), for its views, the readers' diffs
-    // and the grids
-    const ids = { edges: new Set<number>(), nodes: new Set<number>() };
-    for (const x of this.patchLog) if (x.p) {
-      for (const e of x.p.edges) ids.edges.add(e.id);
-      for (const id of x.p.goneEdges) ids.edges.add(id);
-      for (const n of x.p.nodes) ids.nodes.add(n.id);
-      for (const id of x.p.goneNodes) ids.nodes.add(id);
-    }
-    const w = toWorld({ ...st, edges: this.patched.edges, nodes: this.patched.nodes, lines, version: st.version + this.patched.n / 1000 }, false, ids);
-    const from = world.peek();
-    if (from) noteSide(from, w, ids);
-    setClickWorld(w);
+  private takePatch(upTo: number, patch?: MapPatch) {
+    const through = clickUpTo();
+    return patch && through !== undefined && upTo > through && canLayPatch(patch) ? patch : undefined;
   }
 
   /** Compare only when patches cover every change in these rows. */
   private checkPatched(st: ClockState) {
-    const before = this.patchLog.filter((x) => x.upTo <= st.upTo);
-    if (before.length && before.every((x) => x.p)) {
+    const through = clickUpTo();
+    if (through === undefined) return;
+    const before = pendingRows().filter((e) => e.armed <= st.upTo);
+    if (before.length && before.length === st.upTo - through) {
       const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
       // (a line new to the page came whole: all its fields are checked)
       const rows = new Map<number, ClockLine>();
-      for (const { p } of before) {
-        for (const l of p!.newLines ?? []) { rows.set(l.id, l); pr.lines.delete(l.id); }
-        for (const l of p!.lines ?? []) rows.delete(l.id);
-        for (const id of p!.goneLines ?? []) rows.delete(id);
-        for (const l of p!.lines ?? []) pr.lines.set(l.id, {
+      for (const { patch: p } of before) {
+        for (const l of p.newLines ?? []) { rows.set(l.id, l); pr.lines.delete(l.id); }
+        for (const l of p.lines ?? []) rows.delete(l.id);
+        for (const id of p.goneLines ?? []) rows.delete(id);
+        for (const l of p.lines ?? []) pr.lines.set(l.id, {
           path: l.path,
           back: l.back ?? [],
           ...(l.broken ? { broken: true as const, ok: false, running: false } : { ok: l.ok, running: l.running }),
         });
-        for (const id of p!.goneLines ?? []) pr.lines.set(id, null);
-        for (const r of p!.edges) pr.edges.set(r.id, r);
-        for (const id of p!.goneEdges) pr.edges.set(id, null);
-        for (const r of p!.nodes) pr.nodes.set(r.id, r);
-        for (const id of p!.goneNodes) pr.nodes.set(id, null);
+        for (const id of p.goneLines ?? []) pr.lines.set(id, null);
+        for (const r of p.edges) pr.edges.set(r.id, r);
+        for (const id of p.goneEdges) pr.edges.set(id, null);
+        for (const r of p.nodes) pr.nodes.set(r.id, r);
+        for (const id of p.goneNodes) pr.nodes.set(id, null);
       }
       const bad: string[] = [];
       for (const k of ["edges", "nodes", "lines"] as const) {
@@ -1015,11 +983,7 @@ export class ClockClient {
       const next = nextWorld(this.worldBefore, msg.state, this.since);
       this.since = { edges: new Set(), nodes: new Set() };
       world.value = next;
-      this.taken = msg.state;
-      this.patched = null;
-      setClickWorld(null);
-      this.patchLog = this.patchLog.filter((x) => x.upTo > msg.state.upTo);
-      for (const x of this.patchLog) if (x.p) this.layPatch(x.p);
+      setClickBase(msg.state);
       pendingTaken(msg.state.upTo, { rows: true, money: true });
     });
     if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length }); // i18n-ignore: diagnostics, not shown to players
@@ -1054,8 +1018,6 @@ export class ClockClient {
       case "ready":
         pendingClear(); // a worker started again answers nothing it had
         clickNetClear();
-        this.patched = null;
-        this.patchLog = [];
         this.shares.clear();
         clockWorkerStatus.value = `ready in ${msg.initMs.toFixed(0)} ms`; // i18n-ignore
         this.wasmReady = true;
@@ -1319,20 +1281,18 @@ export class ClockClient {
         this.tripsAt = performance.now();
         this.onTrips(msg.epoch, msg.version, msg.trips, msg.board, msg.ends, msg.nexts, msg.bays);
         break;
-      case "outside":
+      case "outside": {
         // T-4214 stage A: stations named after their edit, and (T-4506) ground that re-priced track: the tools' map takes
         // their rows (the state's follow)
-        if (msg.patch && this.takePatch(msg.patch, msg.upTo)) pendingOutside(msg.patch, msg.upTo);
-        else this.patchLog.push({ upTo: msg.upTo, p: null });
+        const patch = this.takePatch(msg.upTo, msg.patch);
+        if (patch) pendingOutside(patch, msg.upTo);
         break;
+      }
       case "applied": {
-        // T-4214: the map the tools click on holds the edit now, so the clicks waiting for it go; laid before the word is
-        // read, which may draw from that map (stage E, game/pending.ts `atWord`)
-        const prevClick = clickWorld(), { upTo } = msg;
-        const laid = !!msg.patch && this.takePatch(msg.patch, upTo);
-        if (msg.patch) this.shares.noteApplied(msg.seq, upTo, prevClick, clickWorld());
-        pendingWord(msg.seq, msg.word, upTo, !!msg.noNet, laid ? msg.patch : undefined);
-        if (!laid && !msg.noNet) this.patchLog.push({ upTo, p: null });
+        const { seq, word, upTo, patch } = msg;
+        const before = patch ? clickWorld() : null;
+        pendingWord(seq, word, upTo, !!msg.noNet, this.takePatch(upTo, patch));
+        if (patch) this.shares.noteApplied(seq, upTo, before, clickWorld());
         break;
       }
       case "edited": {

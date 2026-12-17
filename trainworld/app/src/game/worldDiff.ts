@@ -94,7 +94,7 @@ export function noteStep(from: WorldView | null, to: WorldView, ids: StepIds | n
   serial.set(to, ++lastSerial);
   ring[lastSerial % MAX_STEPS] = chained ? ids : null;
 }
-/** T-4284: worlds built from another with a few rows patched (the tools' click world, workers/clockClient.ts `layPatch`),
+/** T-4284: worlds built from another with a few rows patched (the tools' click world, map/clickMap.ts `clickWorld`),
  * off the numbered chain: the world each was built from and the ids its rows may differ by */
 const sides = new WeakMap<WorldView, { from: WorldView; ids: StepIds }>();
 export function noteSide(from: WorldView, to: WorldView, ids: StepIds) {

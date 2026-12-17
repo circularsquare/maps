@@ -1,4 +1,4 @@
-// Pure line-patch helpers shared by the worker (`clockPatch.ts`) and page (`clockClient.ts`):
+// Pure line-patch helpers shared by the worker (`clockPatch.ts`) and page (`map/clickMap.ts`):
 // decides which noted lines can be patched (moved paths, newly broken, gone, or new) and applies those patches.
 
 import type { TrackApi } from "../wasm/track/sim";

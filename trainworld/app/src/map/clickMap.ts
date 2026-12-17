@@ -5,26 +5,65 @@
 // (and their snap grid) differ from the drawn network: its strokes, stations and marks are the drawn ones.
 // The world is the last state's with the patched rows (`clickWorld`). `world` itself waits for the state: the panels,
 // layers and memos on it would otherwise all run twice per edit (79 ms for a station on New York's save).
-// Pairs: whatever reads `clickNet` (`Tools.pickNet`) reads `clickWorld`; whatever reads the renderer's network reads
-// `world`. notes/T-4214.md "Stage C".
 
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
 import { setPatchedNetReader } from "./trackStrokes";
 import type { WorldView } from "../game/types";
 import { world } from "../game/world";
 import { carryEdgeGrid, edgesNear } from "./snapIndex";
-import { patchEdges, pendingPatches } from "../game/pending";
-import type { MapPatch } from "../workers/protocol";
+import { patchEdges, pendingPatches, pendingRows } from "../game/pending";
+import { noteSide } from "../game/worldDiff";
+import { timed } from "../game/stepTimes";
+import { patchRows, toWorld } from "../workers/clockSnapshot";
+import { applyLinePatch } from "../workers/clockPatchLines";
+import type { ClockState, MapPatch } from "../workers/protocol";
 import { live } from "./live";
 
-let patchedWorld: WorldView | null = null;
+let base: ClockState | null = null;
+let cached: { rows: ReturnType<typeof pendingRows>; state: ClockState; view: WorldView } | null = null;
+
+// The published WorldView lacks the raw rows needed by patchRows and applyLinePatch.
+export function setClickBase(state: ClockState | null) {
+  base = state;
+  cached = null;
+}
+export const clickUpTo = () => base?.upTo;
+
+function prefix<T>(was: readonly T[] | null, now: readonly T[]) {
+  return was && was.every((p, i) => now[i] === p) ? was.length : 0;
+}
 
 /** The world the tools pick on: the last state's with the edits patched in since, else `world`. */
-export const clickWorld = (): WorldView | null => patchedWorld ?? world.peek();
+export function clickWorld(): WorldView | null {
+  const from = world.peek(), rows = pendingRows();
+  if (!from || !base || !rows.length) return from;
+  if (cached?.rows === rows) return cached.view;
+  return timed("patch.layPatch", () => buildWorld(from, base!, rows));
+}
 
-/** workers/clockClient.ts: the patched world, or null when the state taken holds every patch. */
-export function setClickWorld(w: WorldView | null) {
-  patchedWorld = w;
+function buildWorld(from: WorldView, base: ClockState, rows: ReturnType<typeof pendingRows>) {
+  const start = prefix(cached?.rows ?? null, rows);
+  let { edges, nodes, lines } = start ? cached!.state : base;
+  const ids = { edges: new Set<number>(), nodes: new Set<number>() };
+  // Diffs are relative to the published world, including the prefix already in the cache.
+  for (const [i, { patch: p }] of rows.entries()) {
+    for (const e of p.edges) ids.edges.add(e.id);
+    for (const id of p.goneEdges) ids.edges.add(id);
+    for (const n of p.nodes) ids.nodes.add(n.id);
+    for (const id of p.goneNodes) ids.nodes.add(id);
+    if (i < start) continue;
+    lines = applyLinePatch(lines, p.lines, p.goneLines, p.newLines);
+    timed("patch.rows", () => {
+      edges = patchRows(edges, p.edges, p.goneEdges);
+      nodes = patchRows(nodes, p.nodes, p.goneNodes);
+    });
+  }
+  // Tool caches distinguish successive edits between the worker's whole-number versions.
+  const state = { ...base, edges, nodes, lines, version: base.version + rows.length / 1000 };
+  const view = toWorld(state, false, ids);
+  noteSide(from, view, ids);
+  cached = { rows, state, view };
+  return view;
 }
 
 let version: readonly MapPatch[] | null = null;
@@ -40,7 +79,7 @@ setPatchedNetReader(current);
 export function clickNet(drawn: NetworkBuffers | null): NetworkBuffers | null {
   const patches = pendingPatches();
   if (on === drawn && version === patches) return view ?? drawn;
-  const start = on === drawn && version && version.every((p, i) => patches[i] === p) ? version.length : 0;
+  const start = on === drawn ? prefix(version, patches) : 0;
   if (!start) {
     view = null;
     drawOverlay = new Map();
@@ -56,7 +95,7 @@ export function clickPatched(edge: number) {
 }
 
 export function clickNetClear() {
-  patchedWorld = null;
+  setClickBase(null);
   on = view = version = null;
   drawOverlay = new Map();
 }
