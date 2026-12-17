@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-17 15:22 (orchestrator, to t6668b):** Your plan is trainworld/notes/T-6668-plan-L2.md (landing 2: updates no longer retry old lines), with its check trainworld/notes/T-6668-L2-check.md. trainworld/notes/T-6668-plan.md is landing 1's, already landed: use it only for background. Its last section (task M) and landing 3 are not yours. Held-saves stop rule as the L2 plan says: any difference on the 12 saves at level 73 or below means stop and report.
 
+**Call made mid-build, 12-17 15:47 (orchestrator, to t6668b):** FYI from the orchestrator: T-6834 landed on master (d28a68e67) and changed app/src/workers/protocolEdits.ts, which your tree also changes. Before you report, rebase your tree onto master with node trainworld/checks/agent-tree.mjs rebase t6668b (resolve conflicts, then agent-tree.mjs continue t6668b).
+
 Candidate 7 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "yes, this sounds
 great", which overrides her 12-12 yes on D6. Written against master fb25b7ccb. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. This is a removal: no rule is
