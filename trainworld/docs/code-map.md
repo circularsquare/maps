@@ -583,7 +583,9 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `enrich_medical.py`, `hospital_beds.py`, `hospital_beds.json`: medical POIs and pooled hospital beds
 - `enrich_parks.py`, `enrich_schools.py`, `enrich_universities.py`, `education_sources.py`: parks, schools, universities
 - `campus_outlines.py`, `campus_pools.py`, `ca_campuses.csv`, `wikidata_prefill.py`, `light_pass.py`: light-pass university/Wikidata enrichment
-- `overpass.py`, `arcgis.py`, `geofabrik.py`, `osm_features.py`, `osm_units.py`: cached Overpass, ArcGIS, Geofabrik readers
+- `arcgis.py`, `geofabrik.py`, `osm_features.py`, `osm_units.py` read cached ArcGIS and Geofabrik data.
+- `osm_elements.py` caches terminals, medical sites, hospital buildings and parks from extracts.
+- `overpass.py` handles element caches, polygons and requests for campus outlines and extra ferry ways.
 - `osm_water.py`, `water.py`, `world_water.py`, `zone_water.py`: pack and global water masks
 - `kept.py` supplies input stamps and atomic cache files for zone water and realm land.
 - `terrain_fine.py`, `world_terrain.py`, `zone_terrain.py`: fine terrain intermediate and degree-block terrain classes

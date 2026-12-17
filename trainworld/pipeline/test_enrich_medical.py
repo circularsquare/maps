@@ -1,6 +1,5 @@
-"""T-203: medical facilities and hospital buildings mapped as OSM multipolygon relations keep
-their members in Overpass queries (`out geom;`, not `out geom tags;`), build valid polygons with
-holes/multi-parcels, merge contained duplicates, and pick up building floor area."""
+"""Medical multipolygons preserve holes and separate parcels, merge contained
+duplicates, and include building floor area."""
 import os
 import sys
 import unittest
@@ -10,6 +9,7 @@ from shapely.geometry import Point, box
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enrich_medical as med
+import osm_elements
 import overpass
 
 
@@ -24,18 +24,6 @@ def ring(w, s, e, n):
 
 
 class MedicalMultipolygons(unittest.TestCase):
-    def test_queries_use_out_geom_for_relation_members(self):
-        q = med.facilities_query(40.5, -74.2, 41.0, -73.7)
-        self.assertIn('nwr["amenity"~"^(hospital|clinic|doctors|dentist)$"](40.5,-74.2,41.0,-73.7);', q)
-        self.assertIn('nwr["healthcare"~"^(hospital|clinic|doctor|dentist)$"](40.5,-74.2,41.0,-73.7);', q)
-        self.assertTrue(q.endswith("out geom;"))
-        self.assertNotIn("out geom tags", q)
-
-        bq = med.buildings_query([{"poly": box(-74.02, 40.70, -74.00, 40.72)}])
-        self.assertIn('wr["building"](40.70000,-74.02000,40.72000,-74.00000);', bq)
-        self.assertTrue(bq.endswith("out geom;"))
-        self.assertNotIn("out geom tags", bq)
-
     def test_multipolygon_hospital_with_split_outer_and_hole(self):
         boundary = box(-74.1, 40.6, -73.9, 40.8)
         # Outer ring split across two open ways, plus an inner hole (1/4 of outer area) and a node member
@@ -69,15 +57,8 @@ class MedicalMultipolygons(unittest.TestCase):
             "tags": {"building": "yes", "building:levels": "10"},
             "geometry": ring(-74.012, 40.708, -74.008, 40.712),
         }
-        queries = {}
-
-        def fake_fetch(name, q):
-            queries[name] = q
-            if "osm_medical_" in name:
-                return {"elements": [campus]}
-            return {"elements": [courtyard_bldg, hole_bldg]}
-
-        with patch.object(overpass, "fetch", side_effect=fake_fetch):
+        with patch.object(osm_elements, "medical", return_value=[campus]), \
+                patch.object(osm_elements, "hospital_buildings", return_value=[courtyard_bldg, hole_bldg]):
             kept, merged = med.facilities("nyc", boundary)
 
         self.assertEqual(merged, 0)
@@ -93,9 +74,6 @@ class MedicalMultipolygons(unittest.TestCase):
         self.assertAlmostEqual(h["footprint_tagged_m2"], bldg_m2, places=1)
         self.assertAlmostEqual(h["floor_tagged_m2"], bldg_m2 * 4.0, places=1)
         self.assertEqual(h.get("footprint_bare_m2", 0.0), 0.0)
-        for q in queries.values():
-            self.assertTrue(q.endswith("out geom;"))
-            self.assertNotIn("out geom tags", q)
 
     def test_multi_parcel_hospital_merges_inner_features_and_keeps_max_beds(self):
         boundary = box(-74.1, 40.6, -73.9, 40.8)
@@ -140,12 +118,8 @@ class MedicalMultipolygons(unittest.TestCase):
             "geometry": ring(-74.028, 40.702, -74.022, 40.708),
         }
 
-        def fake_fetch(name, q):
-            if "osm_medical_" in name:
-                return {"elements": [campus, node_in_west, way_in_east]}
-            return {"elements": [bldg_west, bldg_east, bldg_gap]}
-
-        with patch.object(overpass, "fetch", side_effect=fake_fetch):
+        with patch.object(osm_elements, "medical", return_value=[campus, node_in_west, way_in_east]), \
+                patch.object(osm_elements, "hospital_buildings", return_value=[bldg_west, bldg_east, bldg_gap]):
             kept, merged = med.facilities("nyc", boundary)
 
         self.assertEqual(merged, 2)
@@ -164,7 +138,7 @@ class MedicalMultipolygons(unittest.TestCase):
         stale_rel = {"type": "relation", "id": 500, "tags": {"amenity": "hospital", "name": "Stale"}}
         clinic_node = {"type": "node", "id": 501, "lat": 40.71, "lon": -74.01, "tags": {"amenity": "clinic"}}
 
-        with patch.object(overpass, "fetch", return_value={"elements": [stale_rel, clinic_node]}):
+        with patch.object(osm_elements, "medical", return_value=[stale_rel, clinic_node]):
             kept, merged = med.facilities("nyc", boundary)
 
         self.assertEqual(merged, 0)
@@ -179,15 +153,8 @@ class MedicalMultipolygons(unittest.TestCase):
                 {"type": "way", "ref": 60, "role": "outer", "geometry": ring(-74.02, 40.70, -74.01, 40.71)},
             ],
         }
-        seen_q = {}
-
-        def fake_fetch(name, q):
-            seen_q[name] = q
-            if "osm_medical_" in name:
-                return {"elements": [campus]}
-            return {"elements": []}
-
-        with patch.object(overpass, "fetch", side_effect=fake_fetch):
+        with patch.object(osm_elements, "medical", return_value=[campus]) as medical, \
+                patch.object(osm_elements, "hospital_buildings", return_value=[]):
             kept, merged = med.facilities("nyc", keep={"r600"})
 
         self.assertEqual(merged, 0)
@@ -195,7 +162,7 @@ class MedicalMultipolygons(unittest.TestCase):
         self.assertEqual(kept[0]["osm"], "r600")
         self.assertEqual(kept[0]["beds"], 600.0)
         self.assertGreater(kept[0]["ha"], 0.0)
-        self.assertEqual(seen_q[f"{med.SUB}osm_medical_nyc"], "")
+        medical.assert_called_once_with("nyc", None)
 
 
 if __name__ == "__main__":

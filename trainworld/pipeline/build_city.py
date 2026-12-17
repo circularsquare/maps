@@ -499,11 +499,8 @@ CITIES = {
 
 
 def _us_metro_keys(cid):
-    """What the nine hand US configs share with the plan rows (T-3568, T-6814): the country, and OSM water over the
-    Geofabrik extracts of the world plan row, read when the build runs (the row owns the list)."""
     def water_source(bbox):
-        rows = __import__("plan_config").load()[0]
-        return __import__("osm_water").source(next(r["extracts"] for r in rows if r["id"] == cid))(bbox)
+        return __import__("osm_water").source(CITIES[cid]["extract"])(bbox)
     return {"iso2": "US", "water_source": water_source}
 
 
@@ -547,8 +544,7 @@ if os.path.exists(_JZ):
 
 # T-537: the world plan's planned cities, configs generated from their rows (pipeline/plan_config.py)
 import plan_config  # noqa: E402
-for _cid, _cfg in plan_config.planned().items():
-    CITIES.setdefault(_cid, _cfg)
+plan_config.add_to(CITIES)
 
 
 class Cities(dict):

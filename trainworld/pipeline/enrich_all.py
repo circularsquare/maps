@@ -28,14 +28,13 @@ def main(cities):
             tier0.everyday_pack(city)
             canada.schools(city)
             canada.universities(city)
-            canada.enrich_osm(city)  # airports, medical, parks with OSM from the Geofabrik extract
         else:
             enrich_everyday.main(city)
             enrich_schools.main(city)
             enrich_universities.main(city)
-            enrich_airports.main(city)
-            enrich_medical.main(city)
-            enrich_parks.main(city)
+        enrich_airports.main(city)
+        enrich_medical.main(city)
+        enrich_parks.main(city)
         print(f"=== {city} done in {time.time() - t:.0f} s", flush=True)
 
 

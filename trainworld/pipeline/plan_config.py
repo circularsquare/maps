@@ -115,13 +115,18 @@ def global_config(row, sources):
     }
 
 
-def planned(path=PLAN):
-    """{id: config} for every row of the plan file, whatever its status, the country keys not yet
-    merged."""
+def add_to(cities, path=PLAN):
+    """Hand configs keep their own settings and inherit missing extract lists from the same plan."""
     if not os.path.exists(path):
-        return {}
+        return
     rows, sources = load(path)
-    return {r["id"]: global_config(r, sources) for r in rows if is_plan_row(r)}
+    for row in rows:
+        cid = row["id"]
+        if cid in cities:
+            if "extract" not in cities[cid]:
+                cities[cid]["extract"] = row["extracts"]
+        elif is_plan_row(row):
+            cities[cid] = global_config(row, sources)
 
 
 if __name__ == "__main__":

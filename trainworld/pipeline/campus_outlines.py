@@ -60,7 +60,7 @@ def band_query(kind, w, e):
 
 
 def get(name_, q):
-    """overpass.fetch with a client wait to match a long query, and a longer backoff."""
+    """Allow a longer client wait and backoff for the world bands."""
     if overpass.cache_path(name_):
         return overpass.read_cache(name_)
     for attempt in range(TRIES):

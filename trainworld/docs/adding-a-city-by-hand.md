@@ -96,19 +96,17 @@ counties with their water out to the state and county lines at sea, simplified t
 `pipeline/tiger_counties.py`, T-352; `build_city.py --boundary-only [ids]` rewrites only these files
 and each pack header's boundary source line) and intermediates in `data/work/<id>.*`, and runs every
 non-work purpose (schools, universities, everyday sectors, airports, medical visits, parks), so
-`enrich_all.py` is not needed for a new pack. Tier 0 and Canada read every OSM point and area input
-(job places, schools and universities, terminals, medical, hospital buildings, parks, tier 0's place
-list) from the region's Geofabrik extract, read once by `pipeline/osm_features.py` into
-`data/raw/osm/<extract>.points.fgb` and `.areas.fgb` (T-363). Each script still keeps its own small
+`enrich_all.py` is not needed for a new pack. Every pack reads terminals, medical places, hospital
+buildings, parks and search places from the region's Geofabrik extracts. Tier 0 and Canada use the
+same feature cache for job places. `pipeline/osm_features.py` reads each extract once into
+`data/raw/osm/<extract>.points.fgb` and `.areas.fgb` (T-363). Enrichment scripts keep a small
 per-city file (`osm_jobs_<id>.csv.gz`, `osm_medical_<id>.json.gz` and the like; tier 0's
 `data/work/<id>.tier0_signals.npz` holds the job places too); delete those to reread a city from the
-cache. The US path queries Overpass for parks, medical and airport terminals, which can be slow or
-down.
+cache.
 
 Then the place list for search and station names (T-177): `venv\Scripts\python.exe
 trainworld\pipeline\places.py wor` → `data/packs/wor.places.json` (it prints the count by kind).
-A tier 0 city takes it from the extract's cached features; any other city makes one Overpass
-request, cached in `data/raw/osm_places_wor.json` (used whenever it exists). Where the local names are not
+The place list reads the feature cache directly. Where the local names are not
 Latin (`"latin_names"`, or a planned city whose units or places are mostly non-Latin) a place shows `name:en`, else
 the Latin tag of its own script (pinyin for Han, `ja-Latn` for kana, `ko-Latn` for Hangul), else Revised
 Romanization of Hangul (`pipeline/hangul.py`, T-4723); a tag for another script is never used.
@@ -333,7 +331,7 @@ real pack in notes/T-287.md):
 | Schools | NCES | Ontario school information file (provincial; other provinces need their own) | OSM `amenity=school` sites; pupils = population x share aged 0-14 (World Bank) x 0.9, by the square root of site area; or a national register with pupils (`schools` hook, England's GIAS) |
 | Universities | IPEDS | Council of Ontario Universities headcounts and Ontario's college campus file, at points in `pipeline/ca_campuses.csv` | OSM `amenity=university|college`; Wikidata P2196 students by institution, split by site area; other sites by area at the median density; the total scaled to population x the national tertiary students a resident (World Bank SE.TER.ENRL, T-288) |
 | Airports | FAA enplanements, DB1B connecting share | StatCan 23-10-0253-01 enplaned; connecting share by judgement (Pearson 0.75) | OurAirports + a national count (pipeline/airport_passengers.csv) or Wikidata patronage / 2; connecting share by judgement; pack share from GHSL population, the rest across the zone line (T-2896) |
-| Medical, parks, places | OSM (Overpass) | the same scripts, OSM from the extract | the same, from the extract |
+| Medical, parks, places | OSM from Geofabrik extracts | same | same |
 
 **Land use in the OSM signal and the `osm_signal` line (T-460).** Every tier 0 build counts OSM
 industrial, commercial and retail land as job places (one per 5,000 m²), each area's weight capped
@@ -475,5 +473,4 @@ timings: `notes/adding-a-city-history.md`; the notes of each task have the sourc
 
 For a new country (Toronto's lessons, `notes/adding-a-city-history.md`): look early for mirrors of
 a statistics office behind a bot check and list the official URLs for Anita; put back the at-home
-workers of a census taken in a lockdown; reading the Geofabrik extract is the fallback for every
-OSM input when Overpass is down.
+workers of a census taken in a lockdown.

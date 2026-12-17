@@ -45,7 +45,7 @@ census or registers then upgrade single inputs by replacing one function. What e
   country at the border factor, T-3501); the rest goes in the header's airport.sites for cross_everyday
   (T-2896). The jobs proxy puts each airport's staff on its land (airport_staff, T-4657).
 - Medical and parks: the shared scripts, OSM from the Geofabrik extract's cached features
-  (osm_features, through canada.osm_caches); job places and schools read the same cache.
+  (osm_features, through osm_elements). Job places and schools read the same cache.
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
   `osm_water.source([<Geofabrik extracts>])` (T-041: OSM coastline sea plus the extracts' inland
   water).
@@ -1323,14 +1323,14 @@ def finish(city, kids=None):
         kids = worldbank(cfg["iso2"])[1]
     cfg.setdefault("border_factor", 1.0)
     b.add_gravity(os.path.join(b.WORK, f"{city}.cells.json"), city)
-    import canada
+    import enrich_medical
+    import enrich_parks
     print("everyday:", everyday_pack(city), flush=True)  # needs the gravity's 2 km zones
     boundary = build_boundary(city, cfg)
     education_osm(city, boundary, kids)
-    # the Overpass-shaped caches (terminals, medical, parks) from the extract, before the readers
-    els, names = canada.osm_caches(city, boundary, cfg["extract"])
     airports(city, boundary)
-    medical_parks(city, els, names)
+    enrich_medical.main(city)
+    enrich_parks.main(city)
 
 
 # ---------------------------------------------------------------- schools and universities
@@ -1994,18 +1994,6 @@ def airport_staff(city, cfg, boundary, sig, jobs):
     jobs += add
     print(f"  airport staff: {more:,.0f} jobs moved onto {len(done)} airports: {'; '.join(done[:8])}", flush=True)
     return jobs, f"; {more:,.0f} jobs moved onto airports for their staff (T-4657)"
-
-
-def medical_parks(city, els, names):
-    import enrich_medical
-    import enrich_parks
-    enrich_medical.main(city)
-    keep = enrich_parks.fetch_all
-    enrich_parks.fetch_all = lambda c, bd: (els, names)
-    try:
-        enrich_parks.main(city)
-    finally:
-        enrich_parks.fetch_all = keep
 
 
 if __name__ == "__main__":

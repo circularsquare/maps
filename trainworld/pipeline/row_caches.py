@@ -8,13 +8,10 @@ OSM_JOBS = "osm_jobs_{0}.csv.gz"
 OSM_EDUCATION = "osm_education_{0}.csv.gz"
 LSOAS = "lsoa2021_bgc_{0}.json"
 MSOA_POINTS = "msoa2011_pwc_{0}.json"
-PLACES = "osm_places_{0}.json"
-# Overpass caches, named without the extension overpass.py adds
+# Element caches, named without the extension overpass.py adds
 TERMINALS = "osm_terminals_{0}"
 MEDICAL = "osm_medical_{0}"
 HOSPITAL_BUILDINGS = "osm_hospital_buildings_{0}"
-PARKS = "osm_parks_{0}"
-PARK_RELATIONS = "osm_parkrels_{0}"
 PARKS_EXTRACT = "osm_parks_extract_{0}"
 # Brazil's, in data/raw/<id>/
 BR_SETORES = "{0}_setores.gpkg"
@@ -35,9 +32,9 @@ def _overpass(*names):
 ROW_CACHES = (
     ("data/raw/tier0", (OSM_JOBS, OSM_EDUCATION, LSOAS, MSOA_POINTS)),
     ("data/raw/ca", (OSM_JOBS,)),
-    ("data/raw", (PLACES,) + tuple("{0}/" + n for n in (BR_SETORES, BR_PLAN_SETORES, BR_UNITS, BR_OUTLINE, BR_SURVEY))),
+    ("data/raw", tuple("{0}/" + n for n in (BR_SETORES, BR_PLAN_SETORES, BR_UNITS, BR_OUTLINE, BR_SURVEY))),
     ("data/raw/t142b", _overpass(TERMINALS, MEDICAL, HOSPITAL_BUILDINGS)),
-    ("data/raw/t196", _overpass(PARKS, PARK_RELATIONS, PARKS_EXTRACT)),
+    ("data/raw/t196", _overpass(PARKS_EXTRACT)),
     ("data/work", (OUTLINE, UNITS, SIGNALS)),
 )
 

@@ -600,7 +600,12 @@ def finish(city):
     print("everyday:", tier0.everyday_pack(city))
     schools(city)
     universities(city)
-    enrich_osm(city)
+    import enrich_airports
+    import enrich_medical
+    import enrich_parks
+    enrich_airports.main(city)
+    enrich_medical.main(city)
+    enrich_parks.main(city)
     from read_pack import load_pack
     header, a = load_pack(city)
     tt = header["totals"]
@@ -921,120 +926,6 @@ def population_points():
     co = pd.read_csv(b.fetch(air.CENPOP, air.SUB + "CenPop2020_Mean_CO.txt"), encoding="utf-8-sig")
     rows += [(r.LATITUDE, r.LONGITUDE, r.POPULATION, "us") for r in co.itertuples()]
     return pd.DataFrame(rows, columns=["lat", "lon", "pop", "cd"])
-
-
-# ---------------------------------------------------------------- OSM from the extract, not Overpass
-
-def _hstore(s):
-    return dict(re.findall(r'"([^"]*)"=>"([^"]*)"', s or ""))
-
-
-def _ring(coords):
-    return [{"lat": round(y, 7), "lon": round(x, 7)} for x, y in coords]
-
-
-def _elements(df, cols, node=False):
-    """GDAL OSM rows as Overpass `out geom tags` elements: nodes; closed ways; relations with
-    their outer and inner rings as members (what overpass.polygon reads)."""
-    out = []
-    for r in df.itertuples():
-        tags = _hstore(getattr(r, "other_tags", ""))
-        for c in cols:
-            v = getattr(r, c, None)
-            if isinstance(v, str):
-                tags[c] = v
-        if isinstance(getattr(r, "name", None), str):
-            tags["name"] = r.name
-        g = r.geometry
-        if node:
-            out.append({"type": "node", "id": int(r.osm_id), "lat": g.y, "lon": g.x, "tags": tags})
-            continue
-        polys = list(g.geoms) if g.geom_type == "MultiPolygon" else [g]
-        way_id = getattr(r, "osm_way_id", None)
-        if isinstance(way_id, str) and len(polys) == 1 and not polys[0].interiors:
-            out.append({"type": "way", "id": int(way_id), "geometry": _ring(polys[0].exterior.coords), "tags": tags})
-        else:
-            members = []
-            for p in polys:
-                members.append({"type": "way", "role": "outer", "geometry": _ring(p.exterior.coords)})
-                members += [{"type": "way", "role": "inner", "geometry": _ring(i.coords)} for i in p.interiors]
-            rid = int(r.osm_id) if isinstance(r.osm_id, str) else -int(way_id)
-            out.append({"type": "relation", "id": rid, "members": members, "tags": tags})
-    return out
-
-
-def _write(name, elements, extract):
-    overpass.write_cache(name, {"elements": elements, "source": f"Geofabrik {__import__('osm_features').label(extract)} extract (T-277)"})
-
-
-def osm_caches(city, boundary, extract=OSM_EXTRACT):
-    """Write the Overpass caches that enrich_airports, enrich_medical and enrich_parks read, from
-    the extract's cached features instead (osm_features; T-277: the public Overpass servers
-    answered 504 for the GTHA). Each file is written only if missing, in the same `out geom tags`
-    shape. Returns the park elements and their cache name for enrich_parks."""
-    import osm_features
-    import enrich_airports as air
-    import enrich_medical as med
-    import enrich_parks as parks
-
-    def read(layer, **kw):
-        return osm_features.read(extract, layer, **kw)
-    w, s, e, n = boundary.bounds
-    bb = (w - 0.05, s - 0.05, e + 0.05, n + 0.05)
-    mcols = ["osm_id", "osm_way_id", "name", "amenity", "aeroway", "leisure", "natural", "building", "other_tags"]
-    t0 = time.time()
-    term = air.SUB + row_caches.TERMINALS.format(city)
-    if not overpass.cache_path(term):
-        d = read("multipolygons", columns=mcols, bbox=bb, where="aeroway = 'terminal'")
-        _write(term, _elements(d, ["aeroway", "amenity", "building"]), extract)
-        print(f"  extract: {len(d)} terminals", flush=True)
-    medn = med.SUB + row_caches.MEDICAL.format(city)
-    kinds = "('hospital','clinic','doctors','dentist')"
-    hc = " OR ".join(f"other_tags LIKE '%\"healthcare\"=>\"{k}\"%'" for k in ("hospital", "clinic", "doctor", "dentist"))
-    if not overpass.cache_path(medn):
-        p = read("points", columns=["osm_id", "name", "other_tags"], bbox=bb,
-                 where=" OR ".join(f"other_tags LIKE '%\"amenity\"=>\"{k}\"%'" for k in ("hospital", "clinic", "doctors", "dentist")) + " OR " + hc)
-        m = read("multipolygons", columns=mcols, bbox=bb, where=f"amenity IN {kinds} OR {hc}")
-        _write(medn, _elements(p, [], node=True) + _elements(m, ["amenity", "building"]), extract)
-        print(f"  extract: {len(p)} medical points, {len(m)} medical areas", flush=True)
-    bld = med.SUB + row_caches.HOSPITAL_BUILDINGS.format(city)
-    if not overpass.cache_path(bld):
-        sites = [overpass.polygon(el) for el in overpass.read_cache(medn)["elements"] if el["type"] != "node" and (el["tags"].get("amenity") == "hospital" or el["tags"].get("healthcare") == "hospital")]
-        sites = [g for g in sites if g is not None]
-        if sites:
-            # building:levels and height come through other_tags, as Overpass gives them
-            d = read("multipolygons", columns=mcols, mask=unite(sites).buffer(0.0005), where="building IS NOT NULL")
-            _write(bld, _elements(d, ["building"]), extract)
-            print(f"  extract: {len(d)} buildings on {len(sites)} hospital sites", flush=True)
-        else:
-            _write(bld, [], extract)
-    pk = parks.SUB + row_caches.PARKS_EXTRACT.format(city)
-    if not overpass.cache_path(pk):
-        lei = "('park','common','recreation_ground','beach_resort','nature_reserve','garden')"
-        m = read("multipolygons", columns=mcols, bbox=bb,
-                 where=f"leisure IN {lei} OR (\"natural\" = 'beach' AND name IS NOT NULL)")
-        p = read("points", columns=["osm_id", "name", "other_tags"], bbox=bb,
-                 where="other_tags LIKE '%\"leisure\"=>\"park\"%'")
-        _write(pk, _elements(m, ["leisure", "natural"]) + _elements(p, [], node=True), extract)
-        print(f"  extract: {len(m)} park areas, {len(p)} park points; {time.time() - t0:.0f} s", flush=True)
-    return overpass.read_cache(pk)["elements"], [pk]
-
-
-def enrich_osm(city):
-    """Airports, medical visits and parks (the shared enrich scripts), their OSM read from the
-    extract's cached features (osm_caches) rather than Overpass."""
-    import enrich_airports
-    import enrich_medical
-    import enrich_parks
-    els, names = osm_caches(city, build_boundary(city, b.CITIES[city]))
-    enrich_airports.main(city)
-    enrich_medical.main(city)
-    keep = enrich_parks.fetch_all
-    enrich_parks.fetch_all = lambda c, boundary: (els, names)
-    try:
-        enrich_parks.main(city)
-    finally:
-        enrich_parks.fetch_all = keep
 
 
 if __name__ == "__main__":

@@ -119,7 +119,7 @@ def overpass_cache_check():
             old_ok = overpass.read_cache("t196/osm_parks_zzq") == doc and overpass.cache_bytes("t196/osm_parks_zzq") == raw
             overpass.write_cache("t196/osm_parks_zzq", doc)
             gz = os.path.join(d, "t196", "osm_parks_zzq.json.gz")
-            new_ok = (os.path.exists(gz) and not os.path.exists(plain) and overpass.fetch("t196/osm_parks_zzq", "unused") == doc
+            new_ok = (os.path.exists(gz) and not os.path.exists(plain) and overpass.read_cache("t196/osm_parks_zzq") == doc
                       and overpass.cache_bytes("t196/osm_parks_zzq") == raw and overpass.cache_path("t196/osm_parks_zzx") is None)
             report("Overpass caches gzipped, old plain ones read and hashed alike", old_ok and new_ok, f"plain {old_ok}, gzip {new_ok}")
         finally:

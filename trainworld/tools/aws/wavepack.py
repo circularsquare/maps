@@ -43,7 +43,6 @@ def row_files(cid, row):
         p = d / "raw" / sub
         if p.is_dir():
             out |= {str(f) for f in p.iterdir() if pat.search(f.name)}
-    out |= set(glob.glob(str(d / "raw" / f"osm_places_{cid}.json")))  # an Overpass answer: should not exist
     states = sorted({u[:2] for u in (row.get("units") or {}).get("USA", [])})
     out |= {str(d / "work" / "usa" / f"blocks_{s}.npz") for s in states if (d / "work" / "usa" / f"blocks_{s}.npz").exists()}
     return sorted(p for p in out if os.path.isfile(p) and not p.endswith(".part"))

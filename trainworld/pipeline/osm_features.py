@@ -1,5 +1,5 @@
-"""The point and area features of a Geofabrik extract that the tier 0 and Canada builds read,
-read from the .osm.pbf once and cached beside it (T-363).
+"""Point and area features for city builds, read from each Geofabrik .osm.pbf once
+and cached beside it (T-363).
 
     python pipeline/osm_features.py <extract> [<extract> ...]     read ahead (Geofabrik names)
 

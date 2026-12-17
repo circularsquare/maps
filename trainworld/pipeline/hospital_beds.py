@@ -5,7 +5,7 @@
     python pipeline/hospital_beds.py check <id> the rule on a pack's tagged hospitals against their tags, by 2 km zone
     python pipeline/hospital_beds.py survey     every pack's beds under the rule (nothing written)
 
-Reads each pack's Overpass caches (data/raw/t142b/) and keeps the facilities its medical audit
+Reads each pack's OSM caches (data/raw/t142b/) and keeps the facilities its medical audit
 lists, so nothing is fetched and no pack is touched. Pools over the packs where at least
 POOL_SHARE of hospitals carry `beds` and at least POOL_MIN of those are mapped as areas, less
 HELD_OUT.

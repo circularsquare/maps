@@ -4,12 +4,9 @@ inside the pack's footprint, for the search box and for naming a station placed 
     python pipeline/places.py              every registered city
     python pipeline/places.py nyc phl      some
 
-Needs the pack's boundary (`data/packs/<id>.boundary.geojson`, from build_city.py). A city whose
-config names a Geofabrik `extract` (tier 0) reads the extract's cached features
-(osm_features); any other, one Overpass request over the boundary's bounding box, cached in
-`data/raw/osm_places_<id>.json` (delete it to refetch; while it exists it is used for every
-city). Points outside the footprint are dropped, but for a node in a narrow gap of it that no other
-pack holds (`Gaps`, T-3623). Writes
+Reads the configured Geofabrik extract's cached features (osm_features) over the pack boundary
+(`data/packs/<id>.boundary.geojson`, from build_city.py). Points outside the footprint are dropped
+except for a node in a narrow gap that no other pack holds (`Gaps`, T-3623). Writes
 `data/packs/<id>.places.json`, a separate file so the `.bin` pack is untouched:
 
     {"format": 1, "city": "nyc", "kinds": ["city", "town", ...],
@@ -24,25 +21,19 @@ import math
 import os
 import re
 import sys
-import time
 import unicodedata
 
-import requests
 from shapely import contains_xy, get_parts, make_valid, prepare
 from shapely.errors import TopologicalError
 from shapely.geometry import shape
 from shapely.ops import polylabel
 
 import hangul
-from overpass import STATUS, UA, post_query
-import row_caches
 import shared_lock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW = os.path.join(ROOT, "data", "raw")
 PACKS = os.path.join(ROOT, "data", "packs")
 REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 
 # Biggest first; the app reads the order from the file's "kinds".
 KINDS = ["city", "town", "borough", "suburb", "quarter", "village", "neighbourhood", "hamlet"]
@@ -59,43 +50,6 @@ LATIN_NAMES = {"name:en": lambda n: True,
                "name:ja-Latn": lambda n: (HAN.search(n) or KANA.search(n)) and not HANGUL.search(n),
                "name:ko-Latn": lambda n: HANGUL.search(n) or HAN.search(n)}
 KANA_NAMES = ["name:ja-Hira", "name:ja-Kana", "name:ja_kana"]  # readings for "kana_romaji" (T-420)
-
-
-def query(bbox):
-    s, w, n, e = bbox
-    kinds = "|".join(KINDS)
-    return (f'[out:json][timeout:300];nwr["place"~"^({kinds})$"]["name"]({s},{w},{n},{e});'
-            "out center tags;")
-
-
-def fetch(city, bbox):
-    path = os.path.join(RAW, row_caches.PLACES.format(city))
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    q = query(bbox)
-    for attempt in range(6):
-        url = OVERPASS[attempt % len(OVERPASS)]
-        try:
-            r, data = post_query(url, q, timeout=400)
-        except requests.RequestException as ex:
-            print(f"  {city}: {url} failed ({ex}); retrying", flush=True)
-            time.sleep(10)
-            continue
-        if r.status_code == 200:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f)
-            os.replace(tmp, path)
-            return data
-        print(f"  {city}: {url} said {r.status_code}", flush=True)
-        if r.status_code == 429:
-            try:
-                print("  status: " + requests.get(STATUS, headers=UA, timeout=30).text.replace("\n", " | "), flush=True)
-            except requests.RequestException:
-                pass
-        time.sleep(30)
-    raise SystemExit(f"{city}: Overpass failed")
 
 
 def area_centre(geom):
@@ -117,7 +71,7 @@ def area_centre(geom):
 
 
 def from_extract(extract, bbox):
-    """The same elements from the Geofabrik extract's cached features (osm_features), an area at
+    """Named places from the Geofabrik extract's cached features (osm_features), an area at
     its bounding box centre as Overpass's `out center` gives it (`area_centre`)."""
     import osm_features
     s, w, n, e = bbox
@@ -206,22 +160,20 @@ def build(city, out_dir=None):
     bbox = (round(s - py, 4), round(w - px, 4), round(n + py, 4), round(e + px, 4))
     gaps = Gaps(city, foot)
     import build_city
-    cfg = build_city.CITIES.get(city, {})
-    extract = None
-    if not os.path.exists(os.path.join(RAW, row_caches.PLACES.format(city))):
-        extract = cfg.get("extract")
+    cfg = build_city.CITIES[city]
+    extract = cfg["extract"]
     latin = cfg.get("latin_names", False)
     undecided = callable(latin)
     if undecided:  # a planned city decides from its units' OSM names (osm_units.latin_names, T-537)
         latin = latin()
     ja = __import__("japan") if cfg.get("kana_romaji") else None
     n_latin, name_src = 0, {}
-    data = from_extract(extract, bbox) if extract else fetch(city, bbox)
+    data = from_extract(extract, bbox)
     if undecided and latin is None:  # T-4723: units without an OSM name (Sariwon's), so the places' own names decide
         names = [(e.get("tags", {}).get("name") or "").strip() for e in data.get("elements", [])]
         names = [n for n in names if n]
         latin = sum(not all(not c.isalpha() or "LATIN" in unicodedata.name(c, "") for c in n) for n in names) > len(names) / 2
-    source = f"OpenStreetMap contributors, ODbL (Geofabrik {__import__('osm_features').label(extract)})" if extract else "OpenStreetMap contributors, ODbL (Overpass)"
+    source = f"OpenStreetMap contributors, ODbL (Geofabrik {__import__('osm_features').label(extract)})"
     rows, n_gap = [], 0
     # T-3623: an area holding a node of its own name is that node's place (Cairo's governorate-sized
     # place=city area has its box centre in the desert 37 km from the city's node).
@@ -343,9 +295,7 @@ def build(city, out_dir=None):
 def main():
     with open(REGISTRY, encoding="utf-8") as f:
         ids = [c["id"] for c in json.load(f)["cities"]]
-    for i, city in enumerate(sys.argv[1:] or ids):
-        if i and not os.path.exists(os.path.join(RAW, row_caches.PLACES.format(city))):
-            time.sleep(5)  # be gentle with the public Overpass between cities
+    for city in sys.argv[1:] or ids:
         build(city)
 
 

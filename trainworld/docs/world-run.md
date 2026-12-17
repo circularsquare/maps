@@ -210,7 +210,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   or whose build inputs changed since `run.built_on`, T-5931) first loses the
   per-city caches named after its id, which an earlier row of that id or its old outline left (T-1743, T-891, T-2437):
   `data/raw/tier0/osm_jobs_<id>`, `osm_education_<id>`, `lsoa2021_bgc_<id>.json`, `data/raw/<id>/<id>_plan_setores.gpkg`, `osm_*_<id>.json.gz` (older ones `.json`) in
-  `data/raw/t142b` and `t196`, `osm_places_<id>.json`, `data/work/<id>`'s outline, units and tier 0 signals. Then
+  `data/raw/t142b` and `t196`, `data/work/<id>`'s outline, units and tier 0 signals. Then
   `build_city`, `pack_gate stations` (the gate's station and water-points files, `docs/adding-a-city-by-hand.md` 8, T-5931), `places`,
   `routes --keep-pbf`, `merge_cells` (which runs `read_pack`'s checks on its output before it
   replaces the pack, and fails the step otherwise; over several ids it keeps going past a failing pack and names every failed id), `everyday_rates`, each its own process

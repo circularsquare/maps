@@ -36,7 +36,6 @@ array `park_draw` is relative draw per cell, not a visitor count: the kernel (`e
 it into the social/leisure destinations at PARK_SHARE of the attraction, so parks take a share of
 the outings residents already make; they add none.
 """
-import hashlib
 import json
 import os
 import re
@@ -55,10 +54,9 @@ import build_city as b
 import packio
 import enrich_airports as air
 import overpass
-import row_caches
+import osm_elements
 from read_pack import load_pack
 
-SUB = "t196/"
 KINDS = {"park": 1.0, "common": 1.0, "recreation_ground": 1.0, "beach_resort": 1.0, "garden": 1.0,
          "beach": 1.0, "nature_reserve": 0.25}
 VISITED = re.compile(r"\b(park|recreation area|beach)\b", re.I)
@@ -68,7 +66,6 @@ NEAR_M = 2000.0         # residents within this distance of the place's edge
 DENSITY_HALF = 2000.0   # ... per km² of that ring's land, at which the population term is one half
 SNAP_M = 500.0
 OMIT_DRAW_MIN = 2.0     # off-cell draw below about four 1 ha parks at DENSITY_HALF is a thin zone's, not a lookup fault
-TILE_DEG = 0.5          # Overpass request tile, degrees
 
 
 def kind_of(tags):
@@ -91,82 +88,8 @@ def kind_of(tags):
     return None
 
 
-def query(s, w, n, e, rel=False):
-    """Ways and nodes (`out geom tags` gives a way's geometry but no relation members), or the
-    multipolygon relations with their members' geometry (`out geom`)."""
-    bb = f"({s},{w},{n},{e})"
-    if rel:
-        return (f'[out:json][timeout:900];(rel["leisure"~"^(park|common|recreation_ground|beach_resort|nature_reserve)$"]{bb};'
-                f'rel["leisure"="garden"]["garden:type"="botanical"]{bb};rel["natural"="beach"]["name"]{bb};);out geom;')
-    return (f'[out:json][timeout:900];(nwr["leisure"~"^(park|common|recreation_ground|beach_resort|nature_reserve)$"]{bb};'
-            f'wr["leisure"="garden"]["garden:type"="botanical"]{bb};wr["natural"="beach"]["name"]{bb};);out geom tags;')
-
-
-def fetch_all(city, boundary):
-    """Relations first (with members), then ways and nodes; elements on two tiles kept once.
-    Returns (elements, cache files)."""
-    rels, rn = fetch_tiles(city, boundary, True)
-    rest, wn = fetch_tiles(city, boundary, False)
-    seen, out = set(), []
-    for el in rels + rest:
-        if (el["type"], el["id"]) not in seen:
-            seen.add((el["type"], el["id"]))
-            out.append(el)
-    return out, rn + wn
-
-
-def fetch_tiles(city, boundary, rel):
-    """One kind of the pack's places from Overpass in tiles of at most TILE_DEG (the public servers
-    time out on a whole metro with geometry), the tiles that miss the boundary skipped."""
-    from shapely.geometry import box
-    shapely.prepare(boundary)
-    s, w, n, e = overpass.bbox_of(boundary)
-    ny, nx = int(np.ceil((n - s) / TILE_DEG)), int(np.ceil((e - w) / TILE_DEG))
-    stem = SUB + (row_caches.PARK_RELATIONS if rel else row_caches.PARKS).format(city)
-    if ny * nx == 1:
-        return overpass.fetch(stem, query(s, w, n, e, rel)).get("elements", []), [stem]
-    tiles = []
-    for i in range(ny):
-        for j in range(nx):
-            ts, tw = round(s + i * (n - s) / ny, 4), round(w + j * (e - w) / nx, 4)
-            tn, te = round(s + (i + 1) * (n - s) / ny, 4), round(w + (j + 1) * (e - w) / nx, 4)
-            if boundary.intersects(box(tw, ts, te, tn)):
-                tiles.append((f"{stem}_{i}_{j}", (ts, tw, tn, te)))
-
-    def get(name, bb, depth=0):
-        """A tile's answers (and cache names); a tile every server gives up on is split in four."""
-        try:
-            return [overpass.fetch(name, query(*bb, rel))], [name]
-        except SystemExit:
-            if depth >= 2:
-                raise
-        ts, tw, tn, te = bb
-        ym, xm = round((ts + tn) / 2, 4), round((tw + te) / 2, 4)
-        datas, names = [], []
-        for k, sub in enumerate([(ts, tw, ym, xm), (ts, xm, ym, te), (ym, tw, tn, xm), (ym, xm, tn, te)]):
-            if boundary.intersects(box(sub[1], sub[0], sub[3], sub[2])):
-                d, n_ = get(f"{name}_{k}", sub, depth + 1)
-                datas += d
-                names += n_
-        return datas, names
-
-    # three requests at a time (each tile is its own cache file)
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(3) as pool:
-        answers = list(pool.map(lambda t: get(*t), tiles))
-    seen, out, names = set(), [], []
-    for datas, nm in answers:
-        names += nm
-        for data in datas:
-            for el in data.get("elements", []):
-                if (el["type"], el["id"]) not in seen:
-                    seen.add((el["type"], el["id"]))
-                    out.append(el)
-    return out, names
-
-
 def places(city, boundary):
-    elements, names = fetch_all(city, boundary)
+    elements = osm_elements.parks(city, boundary)
     shapely.prepare(boundary)  # T-420: 62 ms a covers() on Greater Tokyo's outline unprepared
     rows = []
     for el in elements:
@@ -197,7 +120,7 @@ def places(city, boundary):
                 continue
             r["merged_into"] = big["osm"]
             break
-    return [r for r in rows if not r.get("merged_into")], len(rows), names
+    return [r for r in rows if not r.get("merged_into")], len(rows)
 
 
 def grown(g):
@@ -213,7 +136,7 @@ def main(city="nyc", dry=False):
     t0 = time.time()
     cfg = b.CITIES[city]
     boundary = b.build_boundary(city, cfg)
-    kept, found, names = places(city, boundary)
+    kept, found = places(city, boundary)
     header, a = load_pack(city)
     lon0, lat0 = header["origin"]["lon"], header["origin"]["lat"]
     k = np.cos(np.radians(lat0))
@@ -303,8 +226,8 @@ def main(city="nyc", dry=False):
         places=len(audit), omitted=len(omitted), by_kind=by_kind, draw_total=float(draw.sum()),
         draw="factor x sqrt(max(area ha, 0.1)) x D / (D + 2000), D = residents per km2 of land within 2 km of the edge; split over the cells inside",
         limitations="relative draw, not visitor counts; no season, opening hours or amenities",
-        sources=["OpenStreetMap leisure=park|common|recreation_ground|beach_resort|nature_reserve, botanical gardens, named beaches (ODbL), Overpass " +
-                 hashlib.sha256(b"".join(overpass.cache_bytes(nm) for nm in names)).hexdigest()[:16]])
+        sources=["OpenStreetMap leisure=park|common|recreation_ground|beach_resort|nature_reserve, botanical gardens, named beaches (ODbL), " +
+                 osm_elements.source(osm_elements.PARKS.format(city))])
     packio.write(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".parks.audit.json"), "w") as f:
         json.dump(dict(metadata=header["parks"], places=audit, omitted=omitted), f, indent=1)
