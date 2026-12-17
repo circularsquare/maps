@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-17 10:12 (orchestrator, to t6820):** Thanks, good stop. Build L1 as planned first (single carrying on a double's run joins both tracks, R105 in her original wording: 'A single that carries on a double's run with no track clicked joins both tracks.'), with the plan check's L1 fixes. The general more-to-fewer merge (a double off a quad, bundle_pick, store_joins, unmet_joins) and the symmetric look go to a design round as T-6821; don't build them here. Stop at Code written for the review.
 
+**Call made mid-build, 12-17 10:13 (orchestrator, to t6820):** Anita (12-17): 'yeah to be clear also the short lead to finish the Y needs to be a real track.' For your L1: when the single joins both tracks, the join to the second track must be real stored track (built, priced, selectable, deletable), not only drawn. If the plan's 'drawn as a lead' is only a drawn connection, stop and report what is stored before building on.
+
