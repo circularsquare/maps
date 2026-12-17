@@ -22,12 +22,13 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (rounding, ignored). For T-5549: Hong Kong commuters 1.50x published (gravity on top of the border slice; reverse
    flow 4x the 2017 survey), Macau 1.07. For T-3270: Pudong's staff 0.45 of its figure (census-jobs pack skips the
    top-up, as Tokyo and Osaka).
-2. **T-6754** done (00:05): purposes miss about half the tests; three purposes same as four (notes/T-6754.md). Her
+2. **T-6754** landed 01:12 (049a3c037), tree removed, archived. Done (00:05): purposes miss about half the tests; three purposes same as four (notes/T-6754.md). Her
    12-17 ~00:15: purposes are for a gamelike model like the everyday trips, "not just for its better fit"; never read
    stage 1 as a gate. Her 00:50: purposes are in the thinking stage, "needs a lot more thought"; base-model changes
    may come with them (trip dropping for places with nowhere to go, like Yakutsk). T-6778 holds it; start nothing. Land read-only tooling with `agent-tree.mjs finish t6754` (sentence
    and outcome in the builder's report) once the first builder's dead run (t6754-20261216-225446, 120 min timeout)
-   goes stale, about 01:00; finish refuses until then. No Neon review: read-only report tooling, result keeps status quo.
+   goes stale at 01:10 (started 22:54:46 + 120 min + 5 stop + 10 grace); finish refuses until then; outcome: "purposes
+   miss about half the tests with one world set of numbers; three purposes do the same as four; a report, not a gate". No Neon review: read-only report tooling, result keeps status quo.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
   the board, parked. Agreed with trainworld orch 14: run its 2.3 h market-only pass (4 cores) from t6732's code as a
