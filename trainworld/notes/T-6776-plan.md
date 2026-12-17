@@ -1,5 +1,7 @@
 # T-6776 plan: a hosted test game gets the same cores as any check
 
+**Call made mid-build, 12-17 00:16 (orchestrator, answering t6776's question 1):** Proceed. Match the other checks' rule, not a stricter one: a lease takes fewer than asked down to TW_CORES_MIN (default 2), and a grant below that minimum is released and waited on again. So reject short grants only when they are under the minimum. Yes, add the count to the still-loading line. Question: "T-6776 draft differs from code. play.mjs still loading prints phase and log only, so I would explicitly add the count there. cores.py clamps even a full claim to the ledger, pool or outer cap, and lease accepts any positive grant. Should I keep lease unchanged for normal contention as drafted, or reject and release short grants too? I recommend rejecting short grants to uphold the invariant. The runner does force 1 as the plan says, explaining the task context discrepancy. OK to proceed?"
+
 Written 12-17 against master 644f58aa3, read from the code; nothing was run. Builder: Astra. One landing.
 
 ## What actually happened (the task's Context has the cause wrong)
