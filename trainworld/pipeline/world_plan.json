@@ -8954,7 +8954,6 @@
     "built": "2026-12-17T09:57:45",
     "shipped": "2026-12-17T10:28:38",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 156.1,
      "stations": 11.8,
@@ -22800,7 +22799,6 @@
     "run_batch": "20261217-092114",
     "built": "2026-12-17T09:53:35",
     "shipped": "2026-12-17T10:28:28",
-    "claim": "20261217-092114",
     "steps": {
      "build": 56.7,
      "stations": 4.7,
@@ -28055,7 +28053,6 @@
     "run_batch": "20261217-092114",
     "built": "2026-12-17T09:54:20",
     "shipped": "2026-12-17T10:28:29",
-    "claim": "20261217-092114",
     "steps": {
      "build": 65.0,
      "stations": 8.4,
@@ -31677,7 +31674,6 @@
     "built": "2026-12-17T09:53:51",
     "shipped": "2026-12-17T10:28:30",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 53.7,
      "stations": 22.5,
@@ -147103,7 +147099,6 @@
     "built": "2026-12-17T09:54:47",
     "shipped": "2026-12-17T10:28:31",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 88.2,
      "stations": 9.6,
@@ -147186,7 +147181,6 @@
     "built": "2026-12-17T09:56:03",
     "shipped": "2026-12-17T10:28:39",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 36.4,
      "stations": 2.7,
@@ -147273,7 +147267,6 @@
     "built": "2026-12-17T09:55:33",
     "shipped": "2026-12-17T10:28:37",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 31.1,
      "stations": 3.2,
@@ -147376,7 +147369,6 @@
     "built": "2026-12-17T09:53:34",
     "shipped": "2026-12-17T10:28:32",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 53.7,
      "stations": 4.3,
@@ -147480,7 +147472,6 @@
     "built": "2026-12-17T09:54:52",
     "shipped": "2026-12-17T10:28:33",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 37.0,
      "stations": 8.8,
@@ -147577,7 +147568,6 @@
     "built": "2026-12-17T09:54:26",
     "shipped": "2026-12-17T10:28:34",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 26.0,
      "stations": 3.0,
@@ -147675,7 +147665,6 @@
     "built": "2026-12-17T09:54:46",
     "shipped": "2026-12-17T10:28:35",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 28.2,
      "stations": 2.9,
@@ -147769,7 +147758,6 @@
     "built": "2026-12-17T09:55:15",
     "shipped": "2026-12-17T10:28:36",
     "rebuilt_from": "shipped",
-    "claim": "20261217-092114",
     "steps": {
      "build": 30.1,
      "stations": 2.8,
