@@ -8,6 +8,7 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <style>
 * {box-sizing:border-box}
+[hidden] {display:none !important}
 body {margin:auto; max-width:1700px; padding:24px 3vw; font:15px/1.4 "Segoe UI",sans-serif; color:#19343d; background:#fafbf9}
 header,nav,.key,.scale,li,.heading,.controls {display:flex; align-items:center}
 header,.heading,li,.scale {justify-content:space-between}
@@ -30,10 +31,9 @@ section {display:flex; flex-direction:column; justify-content:space-between; min
 select {font-size:21px; font-weight:600; max-width:100%; width:265px; text-overflow:ellipsis; padding:5px 0}
 .hint,footer,.key,p {color:#51686e; font-size:14px}
 #summary {color:#19343d; font-size:15px; margin:8px 0 0}
-svg {width:100%; display:block; margin:14px 0}
-path {stroke:#fafbf9; stroke-width:.65; fill-rule:evenodd}
-path[data-code] {cursor:pointer}
-path[data-code]:hover {stroke:#183640; stroke-width:1.3}
+#world {width:100%; display:block; margin:14px 0; stroke:#fafbf9; stroke-width:.65; fill-rule:evenodd}
+#world [data-code] {cursor:pointer}
+#world [data-code]:hover {stroke:#183640; stroke-width:1.3}
 .key {flex-wrap:wrap; gap:14px 24px; margin:10px 0}
 .key i {display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:6px}
 .scale {width:min(380px,100%); font-variant-numeric:tabular-nums; position:relative; padding-top:14px}
@@ -58,6 +58,9 @@ td.near {background:#f0f7d8}
 td.dim {color:#8a9ea2}
 footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
 #tip {position:fixed; pointer-events:none; padding:8px 12px; border-radius:7px; background:#183640; color:white; max-width:330px; font-size:14px}
+#tip:has(table) {width:max-content; max-width:calc(100vw - 16px)}
+#tip th,#tip td {color:inherit; border:0; white-space:normal}
+#tip th {color:#bde3df}
 #amap {height:520px; border-radius:12px; border:1px solid #d9e2e0}
 .cols {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:2vw}
 .picker input {font:inherit; font-size:19px; font-weight:600; width:300px; padding:5px 8px; border:1px solid #c9d6d3; border-radius:8px; color:inherit; background:white}
@@ -83,7 +86,7 @@ footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
 </div>
 <p id="summary" hidden></p>
 </div>
-<svg viewBox="0 0 1080 500" aria-label="World map"></svg>
+<svg id="world" viewBox="0 0 1080 500" aria-label="World map"><g id="outlines"></g><g id="markers"></g></svg>
 <div>
 <strong id="unit">One-way trips a day per million residents of the origin country</strong>
 <div class="key" id="key-real">
@@ -139,7 +142,6 @@ Object.assign(names, {USA:'United States', GBR:'United Kingdom', KOR:'South Kore
   HKG:'Hong Kong', MAC:'Macao', TWN:'Taiwan', NLD:'Netherlands', IRN:'Iran', BOL:'Bolivia',
   TZA:'Tanzania', LAO:'Laos', VEN:'Venezuela', COD:'DR Congo'})
 const countries = Object.keys(names).sort((a,b) => names[a].localeCompare(names[b]))
-const paths = new Map()
 const S = {view:'real', active:'USA', incoming:false, pinned:false, byReal:false, s:null, after:true,
   port:'DBV', vsort:0, vcountry:''}
 let plan = null, air = null
@@ -201,6 +203,9 @@ function row(cells) {
 function placeTip(e, lines) {
   tip.replaceChildren(...lines.flatMap((l,i) => i ? [el('br'), l] : [l]))
   tip.hidden = false
+  moveTip(e)
+}
+function moveTip(e) {
   tip.style.left = Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px'
   tip.style.top = Math.max(0,e.clientY-tip.offsetHeight-10)+'px'
 }
@@ -216,8 +221,12 @@ function cell(from, to) {
   const k = plan.sources[src] === 'closed' ? 0 : scaleAbroad()
   return {today, after:after*k, real, src:plan.sources[src], factor:factor*k, target}
 }
-function pairOf(code) { return S.incoming ? cell(code, S.active) : cell(S.active, code) }
-function rateFor(code) { return S.incoming ? flows[code]?.[S.active] : flows[S.active]?.[code] }
+const endpoints = (code, incoming = S.incoming) => incoming ? [code, S.active] : [S.active, code]
+function pairOf(code) { return cell(...endpoints(code)) }
+function rateFor(code) {
+  const [from, to] = endpoints(code)
+  return flows[from]?.[to]
+}
 function shade(code) {
   if (S.view === 'real') return color(rateFor(code))
   const c = pairOf(code)
@@ -233,7 +242,10 @@ function renderWorld() {
   $('#colour').hidden = $('#summary').hidden = $('#key-ratio').hidden = !isPlan
   $('#key-real').hidden = isPlan
   $('#countries').classList.toggle('wide', isPlan)
-  for (const [code,path] of paths) path.style.fill = code === S.active ? (isPlan ? '#19343d' : '#ed794c') : shade(code)
+  for (const [code, targets] of countryTargets) {
+    const fill = code === S.active ? (isPlan ? '#19343d' : '#ed794c') : shade(code)
+    for (const target of targets) target.style.fill = fill
+  }
   $('h2').textContent = S.incoming ? 'Top 20 origins' : 'Top 20 destinations'
   $('ol').hidden = isPlan
   $('#countries table').hidden = !isPlan
@@ -272,12 +284,42 @@ function renderPlanAside() {
   }))
   if (!ranked.length) $('#countries table').append(row([S.incoming ? 'No origins in the game' : 'No places in the game']))
 }
+function countryTotals() {
+  const table = el('table')
+  const about = (n, nPartners) => nPartners ? 'about ' + figure(n) : 'No data'
+  const rows = ['From', 'To'].map((direction, incoming) => {
+    let today = 0, after = 0, real = 0, partners = 0, covered = 0
+    for (const code of Object.keys(plan.names)) {
+      if (code === S.active) continue
+      const [from, to] = endpoints(code, incoming)
+      const c = cell(from, to)
+      if (!c) continue
+      partners++
+      // Rates are per million at the origin, using different populations for model and real trips.
+      today += c.today * air.millions[from]
+      after += c.after * air.millions[from]
+      if (c.real != null) {
+        covered++
+        real += c.real * pops[from][0] / 1e6
+      }
+    }
+    return row([direction + ' ' + names[S.active], about(today, partners), about(after, partners),
+      about(real, covered), `${covered} of ${partners} partners`])
+  })
+  tableOf(table, ['Trips a day','Today','After','Real','Real coverage'], rows)
+  return table
+}
 function worldTip(e, code) {
+  if (!S.pinned) return
+  if (code === S.active) {
+    if (S.view === 'plan') placeTip(e, [countryTotals()])
+    return
+  }
   if (S.view === 'real') {
     const rate = rateFor(code)
     return placeTip(e, [names[code] + ' · ' + figure(rate) + (rate == null ? '' : ' a day per million people')])
   }
-  const [a, b] = S.incoming ? [code, S.active] : [S.active, code]
+  const [a, b] = endpoints(code)
   const c = pairOf(code)
   if (!c) return placeTip(e, [`${names[a]} to ${names[b]}`, 'No trips in the game'])
   placeTip(e, [`${names[a]} to ${names[b]}, a day per million residents`,
@@ -286,28 +328,52 @@ function worldTip(e, code) {
     `Factor ${+c.factor.toPrecision(2)}, fitted to ${SOURCES[c.src]}` + (c.target != null ? ` (${figure(c.target)})` : '')])
 }
 for (const code of countries) picker.add(new Option(names[code],code))
+const countryTargets = new Map()
 for (const [code,d] of Object.entries(shapes)) {
   if (code === 'ATA') continue
   const path = document.createElementNS('http://www.w3.org/2000/svg','path')
   path.setAttribute('d',d)
-  $('svg').append(path)
-  paths.set(code,path)
+  $('#outlines').append(path)
+  const targets = [path]
+  countryTargets.set(code, targets)
   if (!names[code]) continue
-  path.dataset.code = code
-  path.onpointerenter = () => {
-    if (!S.pinned && S.active !== code) { S.active = code; renderWorld() }
+  const {x,y,width,height} = path.getBBox()
+  if (width * height < 40) {
+    const dot = document.createElementNS(path.namespaceURI, 'circle')
+    dot.setAttribute('cx', x + width/2)
+    dot.setAttribute('cy', y + height/2)
+    dot.setAttribute('r', 4.5)
+    $('#markers').append(dot)
+    targets.push(dot)
   }
-  path.onpointermove = e => { if (S.pinned && code !== S.active) worldTip(e, code) }
-  path.onpointerleave = () => tip.hidden = true
-  path.onclick = () => { if (!S.pinned) S.active = code; S.pinned = !S.pinned; renderWorld() }
+  for (const target of targets) bindCountry(target, code)
+}
+function bindCountry(target, code) {
+  target.dataset.code = code
+  target.onpointerenter = e => {
+    if (!S.pinned && S.active !== code) { S.active = code; renderWorld() }
+    worldTip(e, code)
+  }
+  target.onpointermove = e => { if (!tip.hidden) moveTip(e) }
+  target.onpointerleave = () => tip.hidden = true
+  target.onclick = e => {
+    if (!S.pinned) S.active = code
+    S.pinned = !S.pinned
+    renderWorld()
+    worldTip(e, code)
+  }
 }
 picker.onchange = () => { S.active = picker.value; S.pinned = true; renderWorld() }
 document.querySelectorAll('#direction button').forEach((b,i) => b.onclick = () => { S.incoming = Boolean(i); renderWorld() })
 document.querySelectorAll('#colour button').forEach((b,i) => b.onclick = () => { S.byReal = Boolean(i); renderWorld() })
-document.onkeydown = e => { if (e.key === 'Escape') { S.pinned = false; renderWorld() } }
+document.onkeydown = e => { if (e.key === 'Escape' && !$('#countries').hidden) { S.pinned = false; renderWorld() } }
 
 // airports
 function prepAir(d) {
+  d.millions = {}
+  d.places.country.forEach((code,i) => {
+    d.millions[code] = (d.millions[code] ?? 0) + d.places.people[i] / 1e6
+  })
   d.at = new Map(d.airports.map((a,k) => [a[0], k]))
   d.byPort = d.airports.map(() => [])
   d.routes.x.forEach((x,k) => { d.byPort[x].push(k); d.byPort[d.routes.y[k]].push(k) })
@@ -480,17 +546,20 @@ document.querySelectorAll('#vsort button').forEach((b,i) => b.onclick = () => { 
 const level = $('#level input')
 level.oninput = () => { S.s = +level.value; render() }
 async function show() {
+  tip.hidden = true
   const hash = S.view === 'real' ? '' : S.view === 'airports' ? `#airports/${S.port}` : '#' + S.view
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname)
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === S.view))
+  if (S.view !== 'real' && !(plan && air)) {
+    $('#countries').hidden = true
+    await Promise.all([loadPlan(), loadAir()])
+  }
   $('#countries').hidden = !['real','plan'].includes(S.view)
   $('#airports').hidden = S.view !== 'airports'
   $('#visitors').hidden = S.view !== 'visitors'
   $('#level').hidden = !['plan','airports'].includes(S.view)
   $('#foot-real').hidden = S.view !== 'real'
   $('#foot-plan').hidden = S.view === 'real'
-  if (S.view !== 'real') await loadPlan()
-  if (['airports','visitors'].includes(S.view)) await loadAir()
   render()
 }
 function render() {
