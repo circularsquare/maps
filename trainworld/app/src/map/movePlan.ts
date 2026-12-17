@@ -311,7 +311,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     // (T-5891: one box where the laid station is drawn as one, on its laid face, else the side it is drawn on)
     const drawnSide = (oldFlag & ST_ONE) === 0 ? 0 : (oldFlag & ST_ONE_NEG) !== 0 ? -1 : 1;
     const one = drawnSide ? oneBox({ slotOffs, lineOffs, slots: laidNode?.slots, faces: laidNode?.faces }, () => drawnSide, (oldFlag & ST_TRAM) !== 0, end) : null;
-    const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end, lineOffs);
+    const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end, lineOffs, laidNode?.faces);
     const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);

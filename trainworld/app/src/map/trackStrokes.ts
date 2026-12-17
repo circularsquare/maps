@@ -524,10 +524,11 @@ export function anchorSpans(
   slots: readonly number[] | undefined,
   force = false,
   table?: Float32Array,
+  faces?: readonly number[],
 ): PlatformSpan[] {
   if (!offs?.length || !slots?.length) return [];
   if (!force && !table && standardLayout(offs)) return [];
-  return platformSpans(offs, slots, table);
+  return platformSpans(offs, slots, table, faces);
 }
 
 /** T-5429: `anchorSpans` of a station's `slots` using its sim per-slot offsets `offs`. `end`, for a station at a track
@@ -539,8 +540,9 @@ export function stationSpans(
   force: boolean,
   end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean },
   table?: Float32Array,
+  faces?: readonly number[],
 ): PlatformSpan[] {
-  const spans = anchorSpans(offs, slots, force, table);
+  const spans = anchorSpans(offs, slots, force, table, faces);
   return end && spans.length && runsAgainst(end.first, end.pts, end.atA) ? spans.map(mirrorSpan) : spans;
 }
 
@@ -704,6 +706,6 @@ export function oneBox(n: OneRow, outside: () => number, tram: boolean, end?: { 
     if (!o) return null;
     sides = o * flip < 0 ? 1 : 2;
   }
-  const s = spanForRun(offs, slot, slot, sides, tram ? TRAM_BOX : 1, n.lineOffs);
+  const s = spanForRun(offs, slot, slot, sides, n.lineOffs, tram ? TRAM_BOX : 1);
   return { span: back ? mirrorSpan(s) : s, side: (sides === 1 ? -flip : flip) as 1 | -1, trackOff: flip * offs[slot], use };
 }

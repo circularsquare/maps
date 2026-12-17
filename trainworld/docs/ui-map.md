@@ -618,10 +618,11 @@ number) and shows n as its symbol.
   tracks as drawn are shifted, eased or pushed apart by station spread), and its ghost, lie over the tracks it has platforms on (would
   have, for the ghost), drawing one separate box per contiguous run of covered tracks so uncovered middle tracks stay
   bare (e.g. tracks 1-2 and 4-5 on a 5-track piece leave track 3 visible, keeping one station label, dot, and click
-  target; T-5063): each box spans its run's drawn track offsets from `station_slot_offs` plus 4 m past an outer side's track centre, or at most half
-  the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191;
+  target; T-5063): each box spans its run's drawn track offsets from `station_slot_offs` plus 4 m past each outer track centre.
+  A bare side stops at half the gap to an adjacent track if closer (`SPAN_RIM_M`, `spanForRun`, T-5191;
   `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857), and platform faces sit beside each track wherever the piece is drawn track by track (`drawnEach`).
-  A platform side with no track of the piece beyond it reaches as far past its track as the normal double's rim
+  A side is open if no track of the piece lies beyond it or the edge track has a platform facing that way.
+  Facing platforms can overlap. An open side reaches as far past its track as the normal double's rim
   reaches past its drawn track, at least 4 m. When both sides are open the box also keeps the normal minimum width.
   A closed side keeps its ground width with a screen minimum of the rim plus 1 px for visibility. The box shifts
   across as needed while the strips stay beside their tracks (`boxSidePx` and its shader twin). The normal
@@ -654,9 +655,8 @@ number) and shows n as its symbol.
 - **One-platform stations** [T-5891, Anita 2026-12-08: "every one platform station to look the same"]: a station
   whose platforms are all on one track (`ClockNode.slots`), with edges laid on at most one side of it and its track not
   splitting round a passing loop there, is one box over that track (`oneBox`, `ST_ONE`): any number of tracks, a one
-  way station on double track (T-3332), a stop on single track (T-3540), rail or tram. An open platform side follows the same rule as above.
-  Facing another track it reaches 6.8 m (`ONE_FACE_RIM_M`), and the side away from the platform reaches 4 m.
-  These closed sides use 0.7 of those distances for trams and stop at half the gap to a neighbouring track
+  way station on double track (T-3332), a stop on single track (T-3540), rail or tram. The platform side is always open.
+  The opposite side stays closed. It reaches 4 m (2.8 m for trams) or at most half the gap to a neighbouring track
   on the ground (`spanForRun`). A bulge sits on the platform's side over the middle half of the platform
   (`ONE_BULGE_K`), a quarter of the box's true width deep (`ONE_BULGE_SHARE`, Anita: "its width can be like 25% the
   width of the station box"). The bulge depth stays fixed on the ground. Its riders,

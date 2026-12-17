@@ -1,6 +1,6 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { PLATFORM_POINTS, offAlong, platformWayLine, BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxSidePx, ST_OPEN_NEG, ST_OPEN_POS, PLATFORM_HALF_M, SPAN_MIN_EXTRA_PX, type PlatformSpan, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, ONE_FACE_RIM_M, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
+import { PLATFORM_POINTS, offAlong, platformWayLine, BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxSidePx, ST_OPEN_NEG, ST_OPEN_POS, PLATFORM_HALF_M, SPAN_MIN_EXTRA_PX, type PlatformSpan, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
 import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
 import { LINE_PX } from "./rendererParts";
@@ -89,6 +89,16 @@ function pieces(): { name: string; offs: number[] }[] {
 }
 
 let checked = 0;
+{
+  const offs = [4, 0, -4], slots = [0, 1];
+  const [span] = stationSpans(offs, slots, false, undefined, undefined, [0, 1, 1, 2]);
+  assert(span.open === 3, "platform facing slot 2 is closed");
+  const at = (side: number) => boxSidePx(span.half, 1 / unitPerPxAt(17), 1, style(17, 2), spanFlags(span), side);
+  assert(at(ST_OPEN_NEG) === at(ST_OPEN_POS), "inner platform narrower than outer platform");
+  checkSides(span, 4, 0, false, "facing slot 2");
+  const [bare] = stationSpans(offs, slots, false, undefined, undefined, [0, 1, 1, 1]);
+  assert(bare.open === 1 && bare.off - bare.half === -2, "bare side did not stop halfway to slot 2");
+}
 for (const p of pieces()) {
   const bySlot = p.offs;
   const n = bySlot.length;
@@ -118,9 +128,9 @@ for (const p of pieces()) {
     const k = tram ? TRAM_BOX : 1, t = offs[slot];
     const capL = slot > 0 ? Math.abs(offs[slot - 1] - t) / 2 : Infinity, capR = slot + 1 < n ? Math.abs(t - offs[slot + 1]) / 2 : Infinity;
     const left = b.span.off + b.span.half - t, right = t - (b.span.off - b.span.half);
-    const want = (platform: boolean, cap: number) => platform && cap === Infinity ? SPAN_RIM_M : Math.min(k * (platform ? ONE_FACE_RIM_M : SPAN_RIM_M), cap);
+    const want = (platform: boolean, cap: number) => platform ? SPAN_RIM_M : Math.min(k * SPAN_RIM_M, cap);
     assert(Math.abs(left - want(face === 1, capL)) < 1e-9 && Math.abs(right - want(face === 2, capR)) < 1e-9, `${at}: rims ${left} ${right}`);
-    assert(b.span.open === (face === 1 && slot === 0 ? 1 : face === 2 && slot === n - 1 ? 2 : 0), `${at}: wrong open face`);
+    assert(b.span.open === face, `${at}: wrong open face`);
     checkSides(b.span, t, t, tram, at);
     assert(b.side === (face === 1 ? -1 : 1) && b.trackOff === t, `${at}: side ${b.side}, track ${b.trackOff}`);
     // a face-less track takes the drawn outside; a box laid from the piece's b end back along it is mirrored
@@ -133,10 +143,13 @@ for (const p of pieces()) {
   // an island (edges laid both sides) is no one-platform box
   assert(!oneBox({ slotOffs: offs, slots: [0], faces: [0, 3] }, () => 1, false), `${p.name}: island drawn as one box`);
 }
-// two facing one-platform boxes on a pushed-apart pair touch (Anita: "those coudl be enlargened so that they touch")
+// Facing platforms get the same drawn reach as outside platforms.
 {
   const offs = [6, -6], l = oneBox({ slotOffs: offs, slots: [0], faces: [0, 2] }, () => 0, false)!, r = oneBox({ slotOffs: offs, slots: [1], faces: [1, 1] }, () => 0, false)!;
-  assert(Math.abs(l.span.off - l.span.half - (r.span.off + r.span.half)) < 1e-9, "facing boxes on [6, -6] do not touch");
+  const outer = oneBox({ slotOffs: offs, slots: [0], faces: [0, 1] }, () => 0, false)!;
+  const reach = (b: typeof l) => boxSidePx(b.span.half, 1 / unitPerPxAt(17), 1, style(17, 2), spanFlags(b.span), b.side < 0 ? ST_OPEN_NEG : ST_OPEN_POS)
+    + b.side * (b.trackOff - b.span.off);
+  assert(reach(l) === reach(outer) && reach(r) === reach(outer), "facing one-platform boxes lost width");
 }
 // the bulge: the same share of the box's true width, per local unit, at every zoom
 {

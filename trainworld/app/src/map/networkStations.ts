@@ -27,6 +27,7 @@ import type { ExtraStationBoxes, NetPatch, Strokes, WedgeDraw } from "./networkT
 import { fault } from "./selfTest";
 import {
   PLATFORM_POINTS,
+  facesBySlot,
   offAlong,
   ST_BUFFER,
   ST_BUILDING,
@@ -455,7 +456,7 @@ export function buildStations(
     // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
     const split = splits.stations.has(n.id);
     const isOne = slotted && !split && !!oneTrack(n);
-    const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end, n.lineOffs) : [];
+    const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end, n.lineOffs, n.faces) : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
@@ -608,11 +609,7 @@ export function buildStations(
       const offs = n.slotOffs ?? [];
       const nTracks = offs.length;
       if (nTracks > 0) {
-        const faceOf = new Uint8Array(nTracks);
-        for (let k = 0; k + 1 < n.faces.length; k += 2) {
-          const sl = n.faces[k];
-          if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
-        }
+        const faceOf = facesBySlot(nTracks, n.faces);
         const each = !!n.lineOffs || drawnEach(pe0, edgeDraw.get(piece!));
         const spans = stationsSeen.get(n.id)?.spans;
         const emitRun = (target: number[], boxIdx: number, lo: number, hi: number, boxOff: number) => {
@@ -724,7 +721,7 @@ export function buildStations(
           : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
     const end = n.anchor === undefined && pts.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
-    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs)) {
+    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs, n.faces)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
     }

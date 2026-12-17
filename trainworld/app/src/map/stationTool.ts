@@ -27,7 +27,7 @@ import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -506,26 +506,12 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
   }
   const each = across || subset || (hasNew && hasHave) || baseEach;
   const runs: PickRun[] = [];
-  if (!hasNew || !hasHave) {
-    let start = slots[0], prev = slots[0];
-    for (let i = 1; i < slots.length; i++) {
-      const s = slots[i];
-      if (s === prev) continue;
-      if (s !== prev + 1) {
-        runs.push({ span: spanForRun(offs, start, prev), have: !hasNew, lo: start, hi: prev });
-        start = s;
-      }
-      prev = s;
-    }
-    runs.push({ span: spanForRun(offs, start, prev), have: !hasNew, lo: start, hi: prev });
-    return { runs, offs, faces, each, side: 0 };
-  }
   for (let a = 0; a < states.length; ) {
     const st = states[a];
     if (st !== 1 && st !== 2) { a++; continue; }
     let b = a;
     while (b + 1 < states.length && states[b + 1] === st) b++;
-    runs.push({ span: spanForRun(offs, a, b), have: st === 2, lo: a, hi: b });
+    runs.push({ span: spanForRun(offs, a, b, runFaces(faces, a, b)), have: st === 2, lo: a, hi: b });
     a = b + 1;
   }
   return { runs, offs, faces, each, side: 0 };
@@ -727,7 +713,7 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
   const tram=!!node.kind||!!node.brtStation;
   const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
-  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs);
+  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs,node.faces);
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
 }
 

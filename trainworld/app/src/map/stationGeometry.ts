@@ -313,8 +313,8 @@ export function platformPoints(sh: PlatformShape): ArrayLike<number> {
   return out;
 }
 
-/** Offset left of the piece and true half width in metres. Open platform sides (left 1, right 2)
- * have no neighbouring track to constrain their screen width. */
+/** Offset left of the piece and true half width in metres. Open sides (left 1, right 2)
+ * have room for the full drawn platform, even where two platforms overlap. */
 export interface PlatformSpan { off: number; half: number; open: number }
 
 export function mirrorSpan(s: PlatformSpan): PlatformSpan {
@@ -326,17 +326,23 @@ export const SPAN_RIM_M = 4;
 /** A closed side needs a visible band inside its rim even when zoomed out. */
 export const SPAN_MIN_EXTRA_PX = 1;
 
-/** A one-platform box can reach further towards another track so facing boxes meet across an island. */
-export const ONE_FACE_RIM_M = 1.7 * SPAN_RIM_M;
+export function facesBySlot(count: number, pairs: readonly number[]): Uint8Array {
+  const faces = new Uint8Array(count);
+  for (let i = 0; i + 1 < pairs.length; i += 2) faces[pairs[i]] |= pairs[i + 1];
+  return faces;
+}
 
-export function spanForRun(bySlot: readonly number[], a: number, b: number, face = 0, k = 1, table?: Float32Array): PlatformSpan {
-  const left = a === 0 && face !== 2, right = b === bySlot.length - 1 && face !== 1;
-  const rim = (side: number, slot: number, next: number) => Math.min(
-    k * (face === side ? ONE_FACE_RIM_M : SPAN_RIM_M),
+export function runFaces(faces: ArrayLike<number> | undefined, a: number, b: number): number {
+  return faces ? (faces[a] & 1) | (faces[b] & 2) : 0;
+}
+
+export function spanForRun(bySlot: readonly number[], a: number, b: number, faced: number, table?: Float32Array, oneScale?: number): PlatformSpan {
+  // A one-platform box keeps its back closed even on an outside track.
+  const open = faced | (oneScale === undefined ? (a === 0 ? 1 : 0) | (b === bySlot.length - 1 ? 2 : 0) : 0);
+  const rim = (side: number, slot: number, next: number) => open & side ? SPAN_RIM_M : Math.min(
+    (oneScale ?? 1) * SPAN_RIM_M,
     bySlot[next] === undefined ? Infinity : Math.abs(bySlot[slot] - bySlot[next]) / 2,
   );
-  const rimHi = left ? SPAN_RIM_M : rim(1, a, a - 1);
-  const rimLo = right ? SPAN_RIM_M : rim(2, b, b + 1);
   let lo = Infinity, hi = -Infinity;
   for (let s = a; s <= b; s++) {
     const o = bySlot[s];
@@ -344,30 +350,32 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number, face
     lo = Math.min(lo, range ? range[0] : o);
     hi = Math.max(hi, range ? range[1] : o);
   }
-  const top = hi + rimHi, bot = lo - rimLo;
-  return { off: (bot + top) / 2, half: (top - bot) / 2, open: (left ? 1 : 0) | (right ? 2 : 0) };
+  const top = hi + rim(1, a, a - 1), bot = lo - rim(2, b, b + 1);
+  return { off: (bot + top) / 2, half: (top - bot) / 2, open };
 }
 
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
  * left of its centre line (`station_slot_offs`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
-export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined, table?: Float32Array): PlatformSpan[] {
+export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined, table?: Float32Array, faces?: readonly number[]): PlatformSpan[] {
   if (!slots?.length) return [];
   const valid: number[] = [];
   for (const s of slots) if (bySlot[s] !== undefined) valid.push(s);
   if (!valid.length) return [];
   valid.sort((a, b) => a - b);
+  const faceOf = faces && facesBySlot(bySlot.length, faces);
+  const span = (a: number, b: number) => spanForRun(bySlot, a, b, runFaces(faceOf, a, b), table);
   const out: PlatformSpan[] = [];
   let start = valid[0], prev = valid[0];
   for (let i = 1; i < valid.length; i++) {
     const s = valid[i];
     if (s === prev) continue;
     if (s !== prev + 1) {
-      out.push(spanForRun(bySlot, start, prev, 0, 1, table));
+      out.push(span(start, prev));
       start = s;
     }
     prev = s;
   }
-  out.push(spanForRun(bySlot, start, prev, 0, 1, table));
+  out.push(span(start, prev));
   return out;
 }
 
