@@ -224,7 +224,7 @@ impl TrackApi {
                         let (nn, ne) = (nn.clone(), ne.clone());
                         self.release(&nn, &ne);
                     }
-                    _ if tracks > 2 => return r,
+                    _ if tracks > 2 && self.two_pair_quads() => return r,
                     _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
                 followed = Some(run);

@@ -63,3 +63,49 @@ fn track_drawn_beside_shares_a_bundle() {
     assert_eq!(named, 2, "the station beside takes its name");
     assert_eq!(grouping(&loaded(&a.save())), grouping(&a));
 }
+
+/// T-6318: 3 tracks drawn beside a double share its bundle.
+#[test]
+fn t6318_three_tracks_beside_double_shares_bundle() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_route_tangent(true);
+    route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 3000.0, 0.0, 2);
+    let local = live(&a);
+    a.set_route_beside(local[0], local[0]);
+    assert_eq!(a.add_route(&[0.0, 0.0, 200.0, 18.0, 0.0, 0.0, 0.0, 2800.0, 18.0, 0.0], &[], 3, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    let beside: Vec<u32> = live(&a).into_iter().filter(|e| !local.contains(e)).collect();
+    assert_eq!(beside.len(), 1);
+    let (b0, b1) = (a.w.net.edge_bundle[local[0] as usize], a.w.net.edge_bundle[beside[0] as usize]);
+    assert!(b0.is_some() && b0.id == b1.id && b0.slot != b1.slot, "one bundle: {b0:?} vs {b1:?}");
+}
+
+/// T-6318: a tram double bundled beside a train double is not treated as a quad twin: the 4-track tool from the train
+/// end lays one 4-track piece (not two pairs from the tram end), and Express pair on the train double is not refused `Alongside`.
+#[test]
+fn t6318_other_kind_is_no_quad_twin() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_route_tangent(true);
+    let train_end = route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 2000.0, 0.0, 2);
+    let train = live(&a)[0];
+    a.set_route_kind(3);
+    a.set_route_beside(train, train);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 14.0, 0.0, 0.0, 0.0, 2000.0, 14.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    a.set_route_kind(0);
+    let tram = live(&a).into_iter().find(|&e| e != train).unwrap();
+    let tram_end = a.w.net.edge_b[tram as usize];
+    assert_eq!(a.w.net.edge_bundle[train as usize].id, a.w.net.edge_bundle[tram as usize].id);
+
+    // 4-track tool from train's loose end lays one 4-track piece; tram's loose end stays untouched (port_count == 1).
+    let (tx, ty) = (a.w.net.node_x[train_end as usize], a.w.net.node_y[train_end as usize]);
+    assert_eq!(a.add_route(&[1.0, train_end as f64, tx, ty, 0.0, 0.0, 0.0, 3500.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let added: Vec<u32> = live(&a).into_iter().filter(|&e| e != train && e != tram).collect();
+    assert_eq!(added.len(), 1, "one 4-track piece, not two pairs: {added:?}");
+    assert_eq!(a.w.net.edge_recs[added[0] as usize].n(), 4);
+    assert_eq!(a.w.net.port_count(tram_end), 1, "tram end untouched");
+
+    // Express pair (double_up) on the train double is not refused `Alongside`.
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.double_up(train), 0, "double_up not refused Alongside: {}", a.issues());
+}

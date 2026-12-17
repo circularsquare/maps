@@ -1,7 +1,7 @@
 // Track snapping, join picking, beside-track snapping, and edge/node caches (T-5108, moved out of tools.ts).
 
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationOnTram, tool, tramTrack } from "../game/ui";
+import { besideOn, singleTrack, stationOnTram, tool } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -508,11 +508,10 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
   const at = pointerLocal(tk.overlay, px, py);
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
   let best = BESIDE_PX * BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
-  const w = clickWorld(), tramOf = w ? tramEdgeSet(tk, w) : null, fam = tramTrack.peek();
+  const w = clickWorld();
   for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2]) ?? []) {
     const ed = w ? edgeOf(w, edge) : undefined;
     if (ed && edgeOff(ed)) continue;
-    if (tramOf && tramOf.has(edge) !== fam) continue;
     for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
       const [x0, y0] = tk.screen(pts[k], pts[k + 1]);
       const [x1, y1] = tk.screen(pts[k + 3], pts[k + 4]);

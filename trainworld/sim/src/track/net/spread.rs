@@ -429,7 +429,7 @@ impl Network {
     }
 
     /// T-4827: the tracks side by side at chainage `s` of piece `e` over a span `span` m long, left to right looking a to
-    /// b: `e`'s own, and those of the live pieces beside it (parallel there and at the span's ends, level, of its kind,
+    /// b: `e`'s own, and those of the live pieces beside it (parallel there and at the span's ends, level, neither a busway,
     /// long enough for the span), chained outward according to `lane_gap_max`.
     /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
     pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
@@ -457,47 +457,49 @@ impl Network {
         // corridor is `e`, and of a piece beside split near the click only the half nearest it counts
         let span_e = self.corridor_span(e, s, half + reach).0;
         let mut spans: Vec<(u32, Vec<u32>)> = vec![(e, span_e.iter().map(|w| w.piece).collect())];
-        let b = [x - reach, y - reach, x + reach, y + reach];
-        let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
-        for f in near {
-            if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_kind[f as usize].spec().family != self.edge_kind[e as usize].spec().family {
-                continue;
+        if !self.edge_busway(e) && (!keep_own || self.corridor_span(e, s, half).1) {
+            let b = [x - reach, y - reach, x + reach, y + reach];
+            let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+            for f in near {
+                if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_busway(f) {
+                    continue;
+                }
+                let (sf, dist) = self.project(f, x, y);
+                if dist > reach {
+                    continue;
+                }
+                let (span_f, whole) = self.corridor_span(f, sf, half);
+                let nearer = |g: u32| g != f && (self.project(g, x, y).1, g) < (dist, f);
+                if !whole || span_f.iter().any(|w| nearer(w.piece)) {
+                    continue;
+                }
+                let (px, py, thf) = geom::pos_at(self.edge_pieces(f), sf);
+                if !parallel(thf, th) || (geom::height_at(self.edge_vert(f), sf) - h0).abs() > LANE_LEVEL_M {
+                    continue;
+                }
+                // parallel over the span: as far to the side of `e` at its ends as at the click, each read square to `e` where it
+                // is nearest, so a piece beside a curve is beside it
+                let end_at = |w: &super::Win, last: bool| geom::pos_at(self.edge_pieces(w.piece), w.at(last));
+                let (qa, qb) = (end_at(&span_f[0], false), end_at(&span_f[span_f.len() - 1], true));
+                let lat = left(px, py, th);
+                let aside = |qx: f64, qy: f64| {
+                    let (w, sp, _) = self.project_span(&span_e, qx, qy);
+                    let (ex, ey, eth) = geom::pos_at(self.edge_pieces(w.piece), sp);
+                    let side = super::frame::wrap_dx(qx - ex) * -eth.sin() + (qy - ey) * eth.cos();
+                    if w.rev { -side } else { side }
+                };
+                let mid_aside = aside(px, py);
+                if [qa, qb].iter().any(|q| (aside(q.0, q.1) - mid_aside).abs() > LANE_PARALLEL_M * k) {
+                    continue;
+                }
+                let turned = (thf - th).cos() < 0.0;
+                let nf = self.edge_recs[f as usize].recs().len();
+                for (i, r) in self.edge_recs[f as usize].recs().iter().enumerate() {
+                    let own = place(r, i, nf);
+                    lanes.push(Lane { piece: f, chain: sf, slot: i, key: r.key, off: lat + if turned { -own } else { own }, turned });
+                }
+                spans.push((f, span_f.iter().map(|w| w.piece).collect()));
             }
-            let (sf, dist) = self.project(f, x, y);
-            if dist > reach {
-                continue;
-            }
-            let (span_f, whole) = self.corridor_span(f, sf, half);
-            let nearer = |g: u32| g != f && (self.project(g, x, y).1, g) < (dist, f);
-            if !whole || span_f.iter().any(|w| nearer(w.piece)) {
-                continue;
-            }
-            let (px, py, thf) = geom::pos_at(self.edge_pieces(f), sf);
-            if !parallel(thf, th) || (geom::height_at(self.edge_vert(f), sf) - h0).abs() > LANE_LEVEL_M {
-                continue;
-            }
-            // parallel over the span: as far to the side of `e` at its ends as at the click, each read square to `e` where it
-            // is nearest, so a piece beside a curve is beside it
-            let end_at = |w: &super::Win, last: bool| geom::pos_at(self.edge_pieces(w.piece), w.at(last));
-            let (qa, qb) = (end_at(&span_f[0], false), end_at(&span_f[span_f.len() - 1], true));
-            let lat = left(px, py, th);
-            let aside = |qx: f64, qy: f64| {
-                let (w, sp, _) = self.project_span(&span_e, qx, qy);
-                let (ex, ey, eth) = geom::pos_at(self.edge_pieces(w.piece), sp);
-                let side = super::frame::wrap_dx(qx - ex) * -eth.sin() + (qy - ey) * eth.cos();
-                if w.rev { -side } else { side }
-            };
-            let mid_aside = aside(px, py);
-            if [qa, qb].iter().any(|q| (aside(q.0, q.1) - mid_aside).abs() > LANE_PARALLEL_M * k) {
-                continue;
-            }
-            let turned = (thf - th).cos() < 0.0;
-            let nf = self.edge_recs[f as usize].recs().len();
-            for (i, r) in self.edge_recs[f as usize].recs().iter().enumerate() {
-                let own = place(r, i, nf);
-                lanes.push(Lane { piece: f, chain: sf, slot: i, key: r.key, off: lat + if turned { -own } else { own }, turned });
-            }
-            spans.push((f, span_f.iter().map(|w| w.piece).collect()));
         }
         lanes.sort_by(|a, b| b.off.total_cmp(&a.off));
         // the run of lanes with no gap over `lane_gap_max` that holds the hovered piece's, a lane within `LANE_SAME_M` of
@@ -990,14 +992,23 @@ impl Network {
                         continue;
                     }
                     let (m_nodes, m_plats) = self.station_plats(sm, planned);
+                    let m_half = m_plats.iter().map(|p| p.3).fold(0.0_f64, f64::max);
+                    let wider;
+                    let (check_lanes, check_ds) = if m_half > half {
+                        let (s2, ds2) = self.cover_sample(e, mid, m_half);
+                        wider = self.lanes_around_in(e, s2, m_half * 2.0, allowed, true).0;
+                        (&wider[..], ds2)
+                    } else {
+                        (&lanes[..], ds)
+                    };
                     let overlaps = m_plats.iter().any(|&(mp, mk, mm, mh, mf)| {
                         mf != 0
-                            && lanes.iter().any(|l| {
-                                let lmid = if l.turned { l.chain + ds } else { l.chain - ds };
+                            && check_lanes.iter().any(|l| {
+                                let lmid = if l.turned { l.chain + check_ds } else { l.chain - check_ds };
                                 l.piece == mp && l.key == mk && mm - mh < lmid + half - 1e-6 && mm + mh > lmid - half + 1e-6
                             })
                     });
-                    if !overlaps || !has_inward_face(&lanes, &m_plats) {
+                    if !overlaps || !has_inward_face(check_lanes, &m_plats) {
                         continue;
                     }
                     found_partner = true;
@@ -1034,10 +1045,8 @@ impl Network {
         self.node_ok(n) && (self.port_count(n) <= 1 || !self.has_track_partner(piece, end, slot))
     }
 
-    fn expand_ghost(&self, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> (Vec<u32>, Vec<SpreadPlatform>) {
-        let half = plen / 2.0;
-        let with_len: Vec<SpreadPlatform> = plats.iter().map(|&(p, k, m, f)| (p, k, m, half, f)).collect();
-        let (all_nodes, all_plats, _) = self.expand_cluster(nodes, with_len, false, None);
+    fn expand_ghost(&self, nodes: &[u32], plats: &[SpreadPlatform]) -> (Vec<u32>, Vec<SpreadPlatform>) {
+        let (all_nodes, all_plats, _) = self.expand_cluster(nodes, plats.to_vec(), false, None);
         (all_nodes, all_plats)
     }
 
@@ -1050,14 +1059,13 @@ impl Network {
         if !plats.iter().any(|p| p.4 != 0) {
             return Ok(());
         }
-        let fallback_plen = plats.first().map_or(0.0, |p| p.3 * 2.0);
+        let group_plen = plats.iter().map(|p| p.3 * 2.0).fold(0.0_f64, f64::max);
         let mut seen: Vec<u32> = vec![];
-        for &(e, _, mid, half, _) in plats {
+        for &(e, _, mid, _, _) in plats {
             // Start groups only from on-piece (anchor) tuples; fanned cover tuples have off-piece `mid`.
             if seen.contains(&e) || !self.edge_ok(e) || self.edge_vert(e).is_empty() || !(0.0..=self.edge_len[e as usize]).contains(&mid) {
                 continue;
             }
-            let group_plen = if half > 0.0 { half * 2.0 } else { fallback_plen };
             let Some(ls) = self.lane_shifts(e, mid, group_plen, plats, allowed) else {
                 seen.push(e);
                 continue;
@@ -1073,19 +1081,19 @@ impl Network {
 
     /// T-4941: `station_spread` for the platforms a ghost click would add, returning every stop node coordinated
     /// into the cluster so previews exclude those stations' existing stored pushes instead of double-counting them.
-    pub fn spread_of_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> (Vec<u32>, Result<Vec<Push>, Issue>) {
-        let (all_nodes, all_plats) = self.expand_ghost(nodes, plats, plen);
+    pub fn spread_of_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)]) -> (Vec<u32>, Result<Vec<Push>, Issue>) {
+        let (all_nodes, all_plats) = self.expand_ghost(nodes, plats);
         let res = self.spread_groups(&all_nodes, &all_plats, SpreadAsk::default()).map(|(p, _)| p);
         (all_nodes, res)
     }
 
     /// Track-shift offsets `(piece, key, d)` for a hover preview already validated by `trial_check`,
     /// skipping S-curve room searches and `spread_clear` while keeping identical per-track shifts.
-    pub fn spread_shifts_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> (Vec<u32>, Vec<(u32, u8, f64)>) {
-        if !plats.iter().any(|p| p.3 != 0) {
+    pub fn spread_shifts_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)]) -> (Vec<u32>, Vec<(u32, u8, f64)>) {
+        if !plats.iter().any(|p| p.4 != 0) {
             return (nodes.to_vec(), vec![]);
         }
-        let (all_nodes, all_plats) = self.expand_ghost(nodes, plats, plen);
+        let (all_nodes, all_plats) = self.expand_ghost(nodes, plats);
         let mut out: Vec<(u32, u8, f64)> = vec![];
         let ok = self.for_each_group(&all_plats, None, |_, _, ls| {
             if hits_outside(&ls) {

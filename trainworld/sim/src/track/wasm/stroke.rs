@@ -417,6 +417,12 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
     Some((out, first_out, count))
 }
 
+fn is_quad_twin(net: &Network, e: u32, f: u32) -> bool {
+    net.edge_recs[e as usize].n() == 2
+        && net.edge_recs[f as usize].n() == 2
+        && net.edge_kind[f as usize].spec().family == net.edge_kind[e as usize].spec().family
+}
+
 /// The other pair's loose end beside track end `node` on quad track drawn through points (T-423, T-3949): the nearest
 /// loose end at the same level, within `LEVEL_WITH_M`, of a piece in another slot of the bundle of the piece ending at
 /// `node`. With the side it lies on, 1 left of the way on out of `node` and -1 right.
@@ -429,8 +435,12 @@ pub(super) fn bundle_end_beside(net: &Network, node: u32) -> Option<(u32, f64)> 
     let h = if p.side[0] == 1 { net.node_heading[i] + PI } else { net.node_heading[i] };
     let (ux, uy) = (h.cos(), h.sin());
     let reach = LEVEL_WITH_M * net.k_at(net.node_y[i]);
+    let e0 = p.ends()[0] >> 1;
     let mut best: Option<(u32, f64, f64)> = None;
-    for f in net.across(p.ends()[0] >> 1) {
+    for f in net.across(e0) {
+        if !is_quad_twin(net, e0, f) {
+            continue;
+        }
         for m in [net.edge_a[f as usize], net.edge_b[f as usize]] {
             let j = m as usize;
             if m == node || net.port_count(j as u32) != 1 || net.node_level[j] != net.node_level[i] {
@@ -454,6 +464,9 @@ pub(super) fn piece_beside(net: &Network, e: u32, s: f64) -> Option<(u32, f64)> 
     let reach = LEVEL_WITH_M * net.k_at(y);
     let mut best: Option<(u32, f64, f64)> = None;
     for f in net.across(e) {
+        if !is_quad_twin(net, e, f) {
+            continue;
+        }
         let (sf, dist) = net.project(f, x, y);
         if dist <= reach && !best.is_some_and(|b| b.2 <= dist) {
             best = Some((f, sf, dist));

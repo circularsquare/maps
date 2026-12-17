@@ -19,7 +19,10 @@ impl TrackApi {
         if !net.node_ok(n) || net.platform_len(n) == 0 || net.station_berth(n).is_some() || net.station_road(n).is_some() {
             return None;
         }
-        let nodes: Vec<u32> = net.station_of(n).map_or(vec![n], |s| net.station_nodes(s).to_vec());
+        let fam = net.node_kind(n).spec().family;
+        let nodes: Vec<u32> = net
+            .station_of(n)
+            .map_or(vec![n], |s| net.station_nodes(s).iter().copied().filter(|&m| net.node_kind(m).spec().family == fam).collect());
         // (a platform naming no track beside those that do is the second one a one-platform station on 3 or more tracks is given: left out)
         // every platform on a live piece's track: piece, key, its faces as that piece's own left and right, and the first one's place
         let (mut plats, mut first, mut by_node) = (vec![], None, 0usize);
@@ -49,7 +52,12 @@ impl TrackApi {
             // a station by its node's axis: one platform, or one each way
             return Some(if by_node <= 1 { (TEMPLATE_SINGLE, 1) } else { (TEMPLATE_SIDE, 2) });
         };
-        let (lanes, _) = net.lanes_around(e, mid, net.platform_len(n) as f64);
+        let lanes: Vec<_> = net
+            .lanes_around(e, mid, net.platform_len(n) as f64)
+            .0
+            .into_iter()
+            .filter(|l| net.edge_kind[l.piece as usize].spec().family == fam)
+            .collect();
         // each covered lane's index and faces as the left and right of `e`
         let lane_faces: Vec<(usize, u16)> = lanes
             .iter()

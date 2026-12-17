@@ -253,3 +253,167 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     let stops_after = run_stops(&a);
     assert!(stops_after.iter().all(|s| s.contains(&m1) && !s.contains(&m2)), "both directions stop at M1 after Construct: {stops_after:?}");
 }
+
+/// T-6318 (step 0): HSR beside regular rail forms one bundle; one click covers both, and two level clicks of different
+/// lengths join as one station, keeping each piece's length across save/load.
+#[test]
+fn t6318_hsr_beside_regular_is_one_bundle_and_one_station() {
+    let mut a = api();
+    a.set_route_tangent(true);
+    let reg = route(&mut a, 4, 0.0);
+    let k = a.w.net.k_at(0.0);
+    a.set_route_hsr(true);
+    a.set_route_beside(reg, reg);
+    assert_eq!(a.add_route(&[0.0, 0.0, 200.0, 20.0 * k, 0.0, 0.0, 0.0, 3800.0, 20.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    a.set_route_hsr(false);
+    let hsr = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != reg).unwrap();
+    let (b_reg, b_hsr) = (a.w.net.edge_bundle[reg as usize], a.w.net.edge_bundle[hsr as usize]);
+    assert!(b_reg.is_some() && b_reg.id == b_hsr.id && b_reg.slot != b_hsr.slot, "one bundle: {b_reg:?} vs {b_hsr:?}");
+
+    // One click of Side platforms over both pieces: one station covering both.
+    let (_, hy, _) = geom::pos_at(a.w.net.edge_pieces(hsr), 1000.0);
+    assert_eq!(a.add_station_as(3, reg, 1200.0, 0.0, 200, "Both".into(), TEMPLATE_SIDE, 6, 1200.0, hy / 2.0), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 2, "an anchor on each piece");
+    assert_eq!(a.w.net.station_of(ms[0]), a.w.net.station_of(ms[1]), "one station");
+
+    // Two level clicks of different lengths (200 m on regular, 120 m on HSR): one station, each length kept, saved and loaded.
+    let reg_y = 0.0;
+    assert_eq!(a.add_station_as(3, reg, 2600.0, reg_y, 200, "Reg".into(), TEMPLATE_SIDE, 4, 2600.0, reg_y), 0, "{}", a.issues());
+    let (sh, _) = a.w.net.project(hsr, 2600.0, hy);
+    let (xh, yh, _) = geom::pos_at(a.w.net.edge_pieces(hsr), sh);
+    assert_eq!(a.add_station_as(3, hsr, xh, yh, 120, "Hsr".into(), TEMPLATE_SIDE, 2, xh, yh), 0, "{}", a.issues());
+    let at_2600: Vec<u32> = anchors(&a).into_iter().filter(|&m| (a.w.net.node_x[m as usize] - 2600.0).abs() < 20.0).collect();
+    assert_eq!(at_2600.len(), 2, "two anchors at 2600: {at_2600:?}");
+    assert_eq!(a.w.net.station_of(at_2600[0]), a.w.net.station_of(at_2600[1]), "joined into one station");
+    let lens = |api: &TrackApi| -> Vec<(u32, u16)> {
+        let mut v: Vec<(u32, u16)> = anchors(api)
+            .into_iter()
+            .filter(|&m| (api.w.net.node_x[m as usize] - 2600.0).abs() < 20.0)
+            .map(|m| (api.w.net.anchor_of(m).unwrap().0, api.w.net.platform_len(m)))
+            .collect();
+        v.sort();
+        v
+    };
+    let mut want = vec![(reg, 200), (hsr, 120)];
+    want.sort();
+    assert_eq!(lens(&a), want, "each length kept");
+    let bytes = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&bytes));
+    let b_at_2600: Vec<u32> = anchors(&b).into_iter().filter(|&m| (b.w.net.node_x[m as usize] - 2600.0).abs() < 20.0).collect();
+    assert_eq!(b_at_2600.len(), 2);
+    assert_eq!(b.w.net.station_of(b_at_2600[0]), b.w.net.station_of(b_at_2600[1]), "still one station after load");
+    let mut b_lens: Vec<u16> = b_at_2600.iter().map(|&m| b.w.net.platform_len(m)).collect();
+    b_lens.sort();
+    assert_eq!(b_lens, vec![120, 200], "lengths preserved across save/load");
+}
+
+/// T-6318: tram drawn beside train forms one bundle; a 40 m tram stop level with a 200 m train station joins as one
+/// station (each keeping its own length, `tram_stop`, and `station_layout`); train and tram lines both run and stop
+/// there, and facing train/tram platforms share one island strip.
+#[test]
+fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
+    let mut a = api();
+    a.set_route_tangent(true);
+    let train = route(&mut a, 2, 0.0);
+    let k = a.w.net.k_at(0.0);
+    a.set_route_kind(3);
+    a.set_route_beside(train, train);
+    assert_eq!(a.add_route(&[0.0, 0.0, 200.0, -14.0 * k, 0.0, 0.0, 0.0, 3800.0, -14.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    a.set_route_kind(0);
+    let tram = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != train).unwrap();
+    let (bt, bm) = (a.w.net.edge_bundle[train as usize], a.w.net.edge_bundle[tram as usize]);
+    assert!(bt.is_some() && bt.id == bm.id && bt.slot != bm.slot, "one bundle: {bt:?} vs {bm:?}");
+
+    let (_, ty, _) = geom::pos_at(a.w.net.edge_pieces(tram), 1000.0);
+    // End stations so both lines can run.
+    assert_eq!(a.add_station_as(3, train, 600.0, 0.0, 200, "TA".into(), TEMPLATE_SIDE, 2, 600.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, train, 3400.0, 0.0, 200, "TB".into(), TEMPLATE_SIDE, 2, 3400.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, tram, 600.0, ty, 40, "MA".into(), TEMPLATE_SIDE, 2, 600.0, ty), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, tram, 3400.0, ty, 40, "MB".into(), TEMPLATE_SIDE, 2, 3400.0, ty), 0, "{}", a.issues());
+
+    // Middle joined station: 200 m train Side + 40 m tram Side level with it.
+    assert_eq!(a.add_station_as(3, train, 2000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    // Review finding 1: hovering the 40 m tram stop previews the tram pushes over 40 m (matching placement), not 200 m.
+    let tram_s = a.w.net.project(tram, 2000.0, ty).0;
+    let train_mid_before = anchors(&a).into_iter().find(|&m| (a.w.net.node_x[m as usize] - 2000.0).abs() < 20.0).unwrap();
+    let tram_new: Vec<_> = a.w.net.edge_recs[tram as usize]
+        .recs()
+        .iter()
+        .enumerate()
+        .map(|(i, r)| PlatformAt::On { piece: tram, key: r.key, along: crate::track::net::Where::Mid(tram_s), face: if i == 0 { 1 } else { 2 } })
+        .collect();
+    let (ghost_pushes, _) = a.pick_pushes(Some(train_mid_before), &tram_new, 40);
+    assert_eq!(a.add_station_as(3, tram, 2000.0, ty, 40, "MidT".into(), TEMPLATE_SIDE, 2, 2000.0, ty), 0, "{}", a.issues());
+    let placed_pushes = a.w.net.station_spread(train_mid_before).unwrap();
+    assert_eq!(ghost_pushes.len(), placed_pushes.len(), "ghost push count matches placement");
+    for (g, p) in ghost_pushes.iter().zip(&placed_pushes) {
+        assert_eq!((g.piece, g.key), (p.piece, p.key));
+        assert!((g.d - p.d).abs() < 1e-6 && (g.s[0] - p.s[0]).abs() < 1e-6 && (g.s[1] - p.s[1]).abs() < 1e-6, "ghost {g:?} != placed {p:?}");
+    }
+
+    let mid_nodes: Vec<u32> = anchors(&a).into_iter().filter(|&m| (a.w.net.node_x[m as usize] - 2000.0).abs() < 20.0).collect();
+    assert_eq!(mid_nodes.len(), 2, "two anchors at mid: {mid_nodes:?}");
+    assert_eq!(a.w.net.station_of(mid_nodes[0]), a.w.net.station_of(mid_nodes[1]), "one joined station");
+    let train_mid = *mid_nodes.iter().find(|&&m| a.w.net.anchor_of(m).unwrap().0 == train).unwrap();
+    let tram_mid = *mid_nodes.iter().find(|&&m| a.w.net.anchor_of(m).unwrap().0 == tram).unwrap();
+    assert!(!a.w.net.tram_stop(train_mid) && a.w.net.tram_stop(tram_mid), "tram_stop per anchor");
+    assert_eq!(a.w.net.platform_len(train_mid), 200);
+    assert_eq!(a.w.net.platform_len(tram_mid), 40);
+    // Copy layout reads only each node's own family (2 tracks, Side, not 4).
+    assert_eq!(a.station_layout(train_mid), vec![TEMPLATE_SIDE as f64, 2.0]);
+    assert_eq!(a.station_layout(tram_mid), vec![TEMPLATE_SIDE as f64, 2.0]);
+
+    // Build and run a train line and a tram line through the joined station.
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let find_at = |piece: u32, x: f64| {
+        anchors(&a)
+            .into_iter()
+            .find(|&m| a.w.net.anchor_of(m).unwrap().0 == piece && (a.w.net.node_x[m as usize] - x).abs() < 40.0)
+            .unwrap()
+    };
+    let (ta, tb) = (find_at(train, 600.0), find_at(train, 3400.0));
+    let (ma, mb) = (find_at(tram, 600.0), find_at(tram, 3400.0));
+    let lt = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(lt, &[ta, train_mid, tb], 4, 2, 0, 30.0, 180.0, 0, 0, "Train".into()), 0, "{}", a.issues());
+    let lm = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(lm, &[ma, tram_mid, mb], 4, 2, 0, 20.0, 180.0, 0, 0, "Tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.line_tram(lt) && a.line_tram(lm));
+
+    // Facing train and tram platforms share one island strip (same non-zero island id in demand_islands).
+    let isl = a.demand_islands();
+    let train_ids: Vec<u32> = isl.chunks_exact(3).filter(|c| c[0] == lt && c[2] != 0).map(|c| c[2]).collect();
+    let tram_ids: Vec<u32> = isl.chunks_exact(3).filter(|c| c[0] == lm && c[2] != 0).map(|c| c[2]).collect();
+    assert!(
+        train_ids.iter().any(|id| tram_ids.contains(id)),
+        "train and tram share an island strip: train={train_ids:?}, tram={tram_ids:?}, all={isl:?}",
+    );
+}
+
+/// T-6318: clicking a train track beside a tram track stays in the clicked kind (both ghost rows and placed platforms).
+#[test]
+fn t6318_click_stays_in_its_kind() {
+    let mut a = api();
+    let train = route(&mut a, 2, 0.0);
+    let k = a.w.net.k_at(0.0);
+    a.set_route_kind(3);
+    let tram = route(&mut a, 2, -12.0);
+    a.set_route_kind(0);
+    assert_ne!(train, tram);
+
+    // Pointer on the train track nearest the tram (-2 m): Side, 2 tracks picks only train tracks in both ghost and placement.
+    let pick = a.station_pick(train, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, -2.0 * k);
+    let rows: Vec<&[f64]> = pick[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).collect();
+    assert_eq!(rows.len(), 2, "ghost has only the 2 train tracks: {rows:?}");
+    assert!(rows.iter().all(|r| r[5] == 1.0), "both train tracks get platforms: {rows:?}");
+
+    assert_eq!(a.add_station_as(3, train, 2000.0, 0.0, 200, "T".into(), TEMPLATE_SIDE, 2, 2000.0, -2.0 * k), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 1, "only one anchor (on train)");
+    assert_eq!(a.w.net.anchor_of(ms[0]).unwrap().0, train);
+    assert_eq!(slots(&a, ms[0]), vec![0, 1]);
+}

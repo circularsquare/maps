@@ -335,14 +335,26 @@ fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
         }
     }
 
-    // 2. Parallel tram double at y = -8 m (different track family)
+    // 2. Parallel busway at y = -8 m (busways never join spreads: still refused)
     let mut b = api();
     let e = route(&mut b, 2);
-    b.set_route_kind(3);
+    b.set_route_kind(4);
     assert_eq!(b.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", b.issues());
     b.set_route_kind(0);
     assert_ne!(place(&mut b, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0);
     assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
+
+    // 2b. T-6318: parallel tram double at y = -8 m is now pushed aside by the train island
+    let mut tr = api();
+    let e = route(&mut tr, 2);
+    tr.set_route_kind(3);
+    assert_eq!(tr.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", tr.issues());
+    let tram = (0..tr.w.net.edge_count() as u32).find(|&f| tr.w.net.edge_ok(f) && f != e).unwrap();
+    tr.set_route_kind(0);
+    assert_eq!(place(&mut tr, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", tr.issues());
+    let st = station_on(&tr, e);
+    let pushes = tr.w.net.station_spread(st).unwrap();
+    assert!(pushes.iter().any(|p| p.piece == tram && p.d.abs() > 0.5), "tram pushed: {pushes:?}");
 
     // 3. Parallel heavy rail double at level +1 (overpass, 8 m higher): clears vertically
     let mut c = api();
@@ -353,23 +365,35 @@ fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
 
 #[test]
 fn t6447_a_spread_never_runs_into_wide_spaced_track() {
-    // The island moves the outer rail from -2 to -5 m, leaving 3 or 7 m to the nearer tram track.
+    // The island moves the outer rail from -2 to -5 m, leaving 3 or 7 m to the nearer busway lane.
     for (centre, clear) in [(-18.0, false), (-22.0, true)] {
         let mut a = api();
         let e = route(&mut a, 2);
         let y = centre * a.w.net.k_at(0.0);
-        a.set_route_kind(3);
+        a.set_route_kind(4);
         a.set_track_spacing(20.0);
         assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
-        let tram = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != e).unwrap();
-        assert_eq!(a.w.net.edge_recs[tram as usize].outer_off_m(), 10.0);
+        let bus = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != e).unwrap();
+        assert_eq!(a.w.net.edge_recs[bus as usize].outer_off_m(), 10.0);
         a.set_route_kind(0);
         let placed = place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0) == 0;
-        assert_eq!(placed, clear, "tram at {centre} m: {}", a.issues());
+        assert_eq!(placed, clear, "busway at {centre} m: {}", a.issues());
         if !clear {
             assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
         }
     }
+    // T-6318: wide-spaced tram at -18 m (nearer rail at -8 m, 6 m from train's -2 m) is now pushed aside instead of refused.
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let y = -18.0 * a.w.net.k_at(0.0);
+    a.set_route_kind(3);
+    a.set_track_spacing(20.0);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let tram = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != e).unwrap();
+    a.set_route_kind(0);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let st = station_on(&a, e);
+    assert!(a.w.net.station_spread(st).unwrap().iter().any(|p| p.piece == tram && p.d.abs() > 0.5));
 }
 
 /// T-5088: two stations on parallel pieces past `LANE_GAP_M` (9 m inner gap) cannot both push toward each other and
@@ -2609,5 +2633,91 @@ fn t6570_ring_close_stations_and_refresh_after_joint_clamp() {
         a.w.net.spreads_known = false;
         a.w.net.init_legacy_spreads();
         assert!(a.w.net.spreads_known);
+    }
+}
+
+/// T-6318: two level stations of different lengths beside tracks that part 60 m out never put any track in the stored
+/// spread twice (both tram 40 m beside train 200 m, and rail 60 m beside rail 200 m).
+#[test]
+fn t6318_parting_tracks_no_duplicate_spread() {
+    for (kind, short_len) in [(3u8, 40u16), (0u8, 60u16)] {
+        let mut a = api();
+        let k = a.w.net.k_at(0.0);
+        let main = route(&mut a, 2);
+        // Second double runs parallel at y = -12 m up to x = 2060 m (tangent starts 80 m before PI at 2140), then curves away.
+        a.set_route_kind(kind);
+        let y = -12.0 * k;
+        assert_eq!(
+            a.add_route(
+                &[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 2600.0, -300.0 * k, 0.0],
+                &[2140.0, y, 300.0, 0.0],
+                2,
+                false,
+            ),
+            0,
+            "kind {kind}: {}",
+            a.issues(),
+        );
+        let side = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != main).unwrap();
+        a.set_route_kind(0);
+        assert_eq!(
+            a.add_station_as(3, main, 2000.0, 0.0, 200, "Main".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0),
+            0,
+            "kind {kind} main: {}",
+            a.issues(),
+        );
+        assert_eq!(
+            a.add_station_as(3, side, 2000.0, y, short_len, "Side".into(), TEMPLATE_SINGLE, 1, 2000.0, y - 4.0 * k),
+            0,
+            "kind {kind} side: {}",
+            a.issues(),
+        );
+        let mut seen: Vec<(u32, u8)> = vec![];
+        for n in 0..a.w.net.node_count() as u32 {
+            if !a.w.net.node_ok(n) || !a.w.net.is_station(n) {
+                continue;
+            }
+            if let Ok(pushes) = a.w.net.station_spread(n) {
+                let mut local: Vec<(u32, u8)> = vec![];
+                for p in pushes {
+                    let key = (p.piece, p.key);
+                    assert!(!local.contains(&key), "kind {kind}: duplicate push for {key:?} in node {n}");
+                    local.push(key);
+                }
+                seen.extend(local);
+            }
+        }
+        assert!(!seen.is_empty(), "kind {kind}: expected spreads");
+    }
+    assert_short_piece_beside_long_no_duplicate_group();
+}
+
+/// T-6318: a 40 m tram stop on a 100 m piece between junctions beside a 200 m train station never puts the train track
+/// into two spread groups.
+fn assert_short_piece_beside_long_no_duplicate_group() {
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let main = route(&mut a, 2);
+    let y = -12.0 * k;
+    // Build a 100 m tram piece from x = 1950 to 2050 with branches at both ends (junctions, so its corridor stops there).
+    a.set_route_kind(3);
+    assert_eq!(a.add_route(&[0.0, 0.0, 1950.0, y, 0.0, 0.0, 0.0, 2050.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let tram = (0..a.w.net.edge_count() as u32).find(|&f| a.w.net.edge_ok(f) && f != main).unwrap();
+    let (na, nb) = (a.w.net.edge_a[tram as usize], a.w.net.edge_b[tram as usize]);
+    assert_eq!(a.add_route(&[1.0, na as f64, 1950.0, y, 0.0, 0.0, 0.0, 1400.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, na as f64, 1950.0, y, 0.0, 0.0, 0.0, 1400.0, -300.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, nb as f64, 2050.0, y, 0.0, 0.0, 0.0, 2600.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, nb as f64, 2050.0, y, 0.0, 0.0, 0.0, 2600.0, -300.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    a.set_route_kind(0);
+    assert_eq!(a.add_station_as(3, main, 2000.0, 0.0, 200, "Main".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, tram, 2000.0, y, 40, "Tram".into(), TEMPLATE_SIDE, 2, 2000.0, y), 0, "{}", a.issues());
+    let st_main = station_on(&a, main);
+    let st_tram = station_on(&a, tram);
+    assert_eq!(a.w.net.station_of(st_main), a.w.net.station_of(st_tram), "joined into one station");
+    let pushes = a.w.net.station_spread(st_main).unwrap();
+    let mut keys: Vec<(u32, u8)> = vec![];
+    for p in &pushes {
+        assert!(!keys.contains(&(p.piece, p.key)), "duplicate push for ({}, {}) in {pushes:?}", p.piece, p.key);
+        keys.push((p.piece, p.key));
     }
 }

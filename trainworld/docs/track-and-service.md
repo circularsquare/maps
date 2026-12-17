@@ -592,7 +592,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track count, at most 400 pieces) ends on the line `beside_spacing` from that run (T-1895, T-4776: 8 m between their
   nearest tracks, never under 12 m: 12 for doubles and single track, 16 for 4 tracks beside a double, 20 for two of 4; the
   run's widest piece decides)
-  and runs along it, sharing a bundle with the run's pieces between where it starts and ends (T-3949, "Quad
+  and runs along it, sharing a bundle with the run's pieces between where it starts and ends for any track kind and any track count (T-3949, T-6318, "Quad
   track" above): `express_verts` on the run's track as fitted, cut where the route starts and
   ends (inside a curve, a corner where the tangents at the cut part's ends cross, with the curve's
   radius), every corner concentric, with T-1678's easing of inside corners. Distances and sides
@@ -876,10 +876,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   position while within the 12% merge window (`mergeSpot`): newly added platforms in blue and already-placed platforms
   joining the merged station in a lighter blue (T-5069), drawing one separate box per contiguous run of covered tracks on
   both the ghost and the placed station so uncovered middle tracks remain visible (T-5063).
-  **Across pieces** (T-4827, T-5062, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
-  the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
-  across gaps up to 8.5 m between unrelated pieces. Parallel pieces in one bundle stay together however far the track
-  drawn beside the station jogs around its platforms. The window runs left to right in the clicked piece's direction,
+  **Across pieces** (T-4827, T-5062, T-6318, `wasm/across.rs`): the tracks side by side (`lanes_around`) include every
+  live piece parallel there (within 0.1 in sine, level, rail or tram, busways aside, long enough for the platform; spreads
+  also require the queried piece's own corridor to cover the span), chained outward across gaps up to 8.5 m between unrelated pieces. Parallel pieces in one bundle stay
+  together however far the track drawn beside the station jogs around its platforms. A click's window (`lanes_at`) stays
+  within the unbroken run of the clicked piece's family so one click lays platforms of one kind at that kind's length,
+  while `beside_level` and spreads see every track side by side. The window runs left to right in the clicked piece's direction,
   its start read between the tracks' offsets as drawn (for Single template too). A window covering another piece puts
   one anchor on each covered piece, all
   stop nodes of one station, one edit. A covered piece with a

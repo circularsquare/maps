@@ -233,32 +233,19 @@ impl Network {
         }
         let (nodes, plats) = self.station_plats(m, planned);
         let (_, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
-        if !plats.iter().any(|p| p.4 != 0) {
-            return 0.0;
-        }
-        let mut seen: Vec<u32> = vec![];
-        for &(em, _, mid, half, _) in &plats {
-            if seen.contains(&em) || self.edge_vert(em).is_empty() {
-                continue;
-            }
-            let Some(mut ls) = self.lane_shifts(em, mid, half * 2.0, &plats, None) else {
-                seen.push(em);
-                continue;
-            };
-            for l in &ls.lanes {
-                if !seen.contains(&l.piece) {
-                    seen.push(l.piece);
-                }
-            }
+        let mut found = 0.0;
+        let _ = self.for_each_group(&plats, None, |_, _, mut ls| -> Result<(), ()> {
             if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
                 // A full walk here could ask the same question back across the seam.
                 if self.spreads_known {
                     self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None);
                 }
-                return if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
+                found = if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
+                return Err(());
             }
-        }
-        0.0
+            Ok(())
+        });
+        found
     }
 
     fn nearest_kept(lanes: &[Lane], i: usize, added: &[(u32, u8)]) -> Option<usize> {
