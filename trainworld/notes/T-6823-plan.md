@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 16:17 (orchestrator, to t6823):** Orchestrator: you've run t6823_an_auto_crossover_across_singles_is_cleaned_up 3 times without a pass. Stop rerunning it. Report now: what it expected and got, your read of the cause (your change, the test setup, or the plan), and end with Fate: left. A diagnosis on another model comes next.
 
+**Call made mid-build, 12-17 16:19 (orchestrator, to t6823):** Orchestrator (checked against the code): your read is right, it's the test, not the change. Edge ids are reused after a drop, so check the drop by position as t5834_a_dropped_crossover_is_not_laid_again does: record the dropped crossover's midpoint before the drop, then assert no single lies within 30 m of it after. Keep the line_plan_info check only if it can count crossovers alone; otherwise drop that one assert and say why. Then run agent_cargo.py test --full once and gates.mjs --change refactor, and report. Ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 ## Calls from the plan check (orchestrator 15, 12-17, notes/T-6823-check.md)
 - `finalize_line_crossovers`: "host built" via `linked_ends` holds only when each end has at least one link and all of them are built; an end with no links is not built, so a dangling crossover is never built or charged.
 - `lines.rs` `line_plan_info` also reads `is_crossover_single` for Construct's crossovers-only flag: switch it to the same definition (`path_crossover`) in this landing.
