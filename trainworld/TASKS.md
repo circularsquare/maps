@@ -215,9 +215,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6758 [P3] {L:edit-speed} Edit bench click run works on a production build
   - Context: The click run's track point helper (checks/lib/actions.mjs trackPoint) imports src/map/trackStrokes.ts, which a production build from perf_bench build doesn't serve, so edit_bench --dist dies at the first click (b6750, 12-16). Before-and-after pairs on old commits then need a tree per commit under Vite. About 20 min, Astra.
   - Goal: edit_bench --dist runs the Asia click run, so a pair of production builds can be timed back to back
-- T-6763 [P2] {L:edit-speed} {goal:P1} Later clicks wait less behind the station preview
-  - Context: Next landing of T-4442 after T-6760. Asia 12-16 with T-6760 (b6760, artifacts/trainworld/scratch/t6760/b6760.md): later clicks median 87 ms, max 112 ms; the largest wait left is previewStation, 26-59 ms, 36-53% of four of six later clicks. Needs a plan (Opus planner).
-  - Goal: Every later click on running track on her Asia save confirmed within 0.1 s
+- T-6764 [P2] {L:edit-speed} {goal:P1} Station hover check is fast again on her Asia save
+  - Context: Profiled 12-16 (notes/T-6764.md): on her Asia trunk the hover check runs Network::check_line 12 times on the same 3 long lines, 77% of its 37 ms. Fix: check each line once per state (derive already stores line_broken; affected_lines, check()'s re-check and the rollback reuse it): 12 calls to 3, about 60% off. Needs a plan.
+  - Goal: The station hover check on her Asia save costs about what it did on 11-29 (10-19 ms)
 - T-6766 [P2] {L:edit-speed} {goal:P1} Blueprint track stays shown after switching tools
   - Context: Her 12-16 ~19:55 on her North America save (8800 at 63b2ceb0a): 'while placing track it places pretty fast but then after i switch to placing stations or something, the blueprint track disappears for like 15 seconds ... and takes a whiel to come back / be real.' 19:50: 'it happens most of the time. also cant place stations on it.' Diagnostics: Downloads trainsworld-diagnostics (28).json, (29).json. Diagnosis first (read-only, from the code).
   - Goal: Track she just placed stays drawn when she switches tools, on her North America save
