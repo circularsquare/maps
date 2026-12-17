@@ -462,7 +462,7 @@ impl Network {
 
     pub(crate) fn rekeyed_on(&self, p: PathEntry, widened: bool) -> Option<PathEntry> {
         let e = path_edge(p);
-        // A single could not carry a stub leg. A leg derived from the new tracks cannot justify keeping its old key.
+        // After widening, a stub derived from the new tracks cannot justify keeping the old key.
         if !self.edge_ok(e) || (if widened { self.track_of(p) } else { self.entry_track(p) }).is_some() {
             return None;
         }

@@ -73,9 +73,55 @@ pub(crate) fn wrong_way(net: &Network, p: PathEntry) -> bool {
     net.track_of(p).is_none() && net.entry_track(p).is_some()
 }
 
-fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
+pub(super) fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
     let n = &a.w.net;
     (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (e, n.slot_ways(e))).collect()
+}
+
+#[test]
+fn t6822_split_singles_turn_at_a_drawn_crossover() {
+    use super::test_util::{ends, free};
+    let mut a = api();
+    for (x, y) in [(0.0, 200.0), (1200.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
+    scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+    let stops = [station(&mut a, 100.0, "W"), station(&mut a, 2600.0, "E")];
+    // Beyond E, its own crossover cannot also supply a long stub to W.
+    draw_xo(&mut a, 2750.0, -2.0, 2900.0, 2.0);
+    let without = cycle(&a, &stops);
+    assert!(without.is_none(), "{without:?}");
+
+    // draw_xo picks a double under both clicks. These ends lie on separate curves.
+    let draw = |a: &mut TrackApi, from, to| {
+        let click = |(x, y)| {
+            let e = scenes::piece_near(a, x, y);
+            let n = &a.w.net;
+            let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+            [2.0, e as f64, px, py, 0.0]
+        };
+        let (near, far) = (click(from), click(to));
+        a.set_route_join(&[near[2], near[3], far[2], far[3]]);
+        assert_eq!(a.add_route(&ends(near, far), &[], 1, false), 0, "{}", a.issues());
+        scenes::piece_between(a, node_near(a, near[2]), node_near(a, far[2]))
+    };
+    let first = draw(&mut a, (340.0, -4.0), (550.0, 8.0));
+    let cy = cycle(&a, &stops).expect("turn across the drawn single");
+    let net = &a.w.net;
+    assert!(continuous(net, &cy, &[]), "{cy:?}");
+    assert!(cy.runs.iter().flatten().any(|&p| net.line_slots(path_edge(p), false).len() == 1 && wrong_way(net, p)));
+
+    // The two crossovers share a short approach. It must not chain their wrong-way walks.
+    let second = draw(&mut a, (730.0, 12.0), (940.0, -6.0));
+    assert_eq!(a.set_edge_oneway(second, 1), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let approach = scenes::piece_between(&a, net.end_node(first, 1), net.end_node(second, 0));
+    assert!(net.edge_len[approach as usize] < crate::track::throat::THROAT_MAX_M);
+    assert!(!net.is_crossover_single(second) && net.edge_way(second) != 0);
+    let target = (second, 0, 0);
+    assert!(net.tracks_into(approach, 1, 0).contains(&target));
+    assert!(!crate::track::pair_walk::turn_step_clear(net, approach, 1, 0, target));
 }
 
 /// W at 800 and E at 3000 on a one-way double, each with a crossover drawn on its arrival side (behind the platform as a

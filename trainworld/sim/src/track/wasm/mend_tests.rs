@@ -5,6 +5,57 @@ use crate::track::save::{LEVEL, OLD_CYCLES};
 use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near};
 
 #[test]
+#[ignore = "Berlin day 48 save in artifacts/trainworld/scratch/t6822/fetched"]
+fn t6822_her_friesenstrasse_turns_at_her_crossover() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::{all_ways, wrong_way};
+    use super::test_util::scenes::{piece_near, station_named};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    let path = std::env::var("T6822_SAVE")
+        .or_else(|_| std::env::var("T6179_SAVE"))
+        .unwrap_or_else(|_| format!("{root}/artifacts/trainworld/scratch/t6822/fetched/trainsworld-berlin-day-48.save"));
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("no save at {path}"));
+    let mut a = TrackApi::new(13.4, 52.52, true);
+    a.set_load_level(level);
+    assert!(a.load(&raw));
+    let west = station_named(&a, "Friesenstraße");
+    let east = station_named(&a, "Golßener Straße");
+    // The chord midpoint of the lower curve lies closer to the upper track.
+    let pieces = [290, 294, 289, 292, 295];
+    let edges = pieces.map(|e| {
+        let (x, y) = super::test_util::mid_of(&a, e);
+        piece_near(&a, x, y)
+    });
+    assert_eq!(edges, pieces);
+    let stored = edges.map(|e| a.edge_oneway(e));
+    // The upper leg joins 291/1 and 287/3 eastbound, the lower joins 291/0 and 287/0 westbound.
+    let dirs = [1, 2, 2, 2, 2];
+    let (set, ways): (Vec<_>, Vec<_>) = edges.into_iter().zip(dirs).zip(stored)
+        .filter_map(|(pair, way)| (!matches!(way, 1 | 2)).then_some(pair)).unzip();
+    if !set.is_empty() {
+        assert_eq!(a.set_edges_oneway(&set, &ways), 0, "{}", a.issues());
+    }
+    assert_eq!(edges.map(|e| a.edge_way(e)), dirs);
+    a.set_auto_crossovers(false);
+    let before = all_ways(&a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!a.line_broken(l));
+    assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let back = net.back_path(l).unwrap();
+    let mut path = net.line_path(l).iter().chain(&back);
+    assert!(path.clone().any(|&p| path_edge(p) == 293));
+    assert!(path.any(|&p| path_edge(p) == 292 && wrong_way(net, p)));
+    for end in 0..2 {
+        assert_eq!(net.node_unusable(net.end_node(293, end)), 0);
+    }
+    assert_eq!(all_ways(&a), before);
+}
+
+#[test]
 #[ignore]
 fn t6299_old_save_end_without_room_runs() {
     let path = std::env::var("T6179_SAVE").expect("pass the Korea day-1737 save with --save");

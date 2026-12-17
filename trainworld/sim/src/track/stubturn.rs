@@ -1,12 +1,13 @@
-//! T-5415 (Option B, notes/T-5415.md section 2): a train reverses on one-way multi-track by physically running a short
+//! T-5415 (Option B, notes/T-5415.md section 2): a train reverses on one-way track by physically running a short
 //! wrong-way stretch W of one track, between the reversal point R and the crossover node X next to it. No track's way
 //! changes and no train jumps sideways between tracks (`DECISIONS.md`: no hidden two-way flips, no teleports).
 //!
-//! **The rule.** W follows a track on pieces of 2+ tracks from a crossover single's end X to the first station
+//! **The rule.** A crossover single branches off a continuing track at each end or crosses a host bundle.
+//! W follows a track, including a one-way single, from the crossover's end X to the first station
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
-//! The walk stops at a hand-linked single or another single that can start a stub turn on that track.
-//! Single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
+//! The walk stops at a separate hand-linked single or another single that can start a stub turn on that track.
+//! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
 //! adds (`StubW::slow_s`), matching the router's own cruise-speed model, and `service::build::build_run` caps the run's
@@ -78,6 +79,15 @@ fn flip(p: PathEntry) -> PathEntry {
 }
 
 impl Network {
+    pub(super) fn stub_crossover(&self, s: u32, single: usize) -> bool {
+        // Narrowing a host can keep its crossover but remove a straight continuation at one end.
+        (0..2).all(|w| {
+            let links = self.linked_ends(s << 1 | w, single);
+            let &[(c, slot)] = links.as_slice() else { return false };
+            self.linked_ends(c, slot).iter().any(|&(end, _)| end >> 1 != s)
+        }) || self.is_crossover_single(s)
+    }
+
     /// A stored branch or taper cannot chain two wrong-way walks unless it can start a stub turn itself.
     pub(super) fn stub_links(&self, s: u32, w: u32, single: usize, xo: bool) -> Vec<(u32, usize)> {
         let mut ends = self.linked_ends(s << 1 | w, single);
@@ -110,7 +120,7 @@ impl Network {
         }
         let single = slots.next()?;
         let mut st = StubTurns::default();
-        let xo = self.is_crossover_single(s);
+        let xo = self.stub_crossover(s, single);
         for w in 0..2 {
             for (c, slot) in self.stub_links(s, w, single, xo) {
                 self.stub_at(s, w, single, c, slot, &mut st);
@@ -180,10 +190,15 @@ impl Network {
         st
     }
 
+    fn stub_track(&self, e: u32, count: usize) -> bool {
+        count >= 2 || (count == 1 && self.edge_way(e) != 0)
+    }
+
     /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
     fn stub_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns) {
         let e = c >> 1;
-        if self.line_slots(e, false).len() < 2 {
+        let count = self.line_slots(e, false).len();
+        if !self.stub_track(e, count) {
             return;
         }
         let rec_key = self.edge_recs[e as usize].recs()[slot].key;
@@ -215,12 +230,14 @@ impl Network {
                 cur = next;
             }
         };
-        if runs(p0) && !runs(flip(p0)) && runs(out) {
-            st.shunt_out.push((flip(p0), out));
-            push_shunt_legs(p0, true);
-        } else if runs(flip(p0)) && !runs(p0) && runs(inn) {
-            st.shunt_in.push((inn, p0));
-            push_shunt_legs(p0, false);
+        if count >= 2 {
+            if runs(p0) && !runs(flip(p0)) && runs(out) {
+                st.shunt_out.push((flip(p0), out));
+                push_shunt_legs(p0, true);
+            } else if runs(flip(p0)) && !runs(p0) && runs(inn) {
+                st.shunt_in.push((inn, p0));
+                push_shunt_legs(p0, false);
+            }
         }
         for walk in self.stub_walk(p0) {
             self.stub_for_walk(&walk, inn, out, st);
@@ -293,7 +310,7 @@ impl Network {
         while let Some((p, mut out, distance, forked)) = pending.pop() {
             let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
             let count = self.line_slots(e, false).len();
-            if count < 2 || out.iter().any(|&p| path_edge(p) == e) {
+            if !self.stub_track(e, count) || out.iter().any(|&p| path_edge(p) == e) {
                 continue;
             }
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
@@ -376,7 +393,8 @@ impl Network {
         for p in reversed {
             let e = path_edge(p);
             let mut slots = self.line_slots(e, false);
-            let single = slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
+            let runs = self.track_of(p).is_some();
+            let single = runs && slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
             if let Some((q, next_single)) = next {
                 if single {
                     if matches!(walk, Walk::NeedsSingle) && self.stub_w(p, q).is_none() && !self.stub_shunt_in_ok(p, q) {
@@ -392,7 +410,7 @@ impl Network {
                     walk = Walk::Normal;
                 }
             }
-            if matches!(walk, Walk::Normal) && self.track_of(p).is_none() {
+            if matches!(walk, Walk::Normal) && !runs {
                 walk = Walk::NeedsSingle;
             }
             next = Some((p, single));
