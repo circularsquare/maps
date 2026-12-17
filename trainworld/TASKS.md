@@ -199,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent bplay)
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -211,7 +211,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807q)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -846,6 +846,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6834 [P2] {L:track-rework} {after:T-6827} Dim stop circle on a track running the other way
   - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
   - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
+- T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
+  - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. Needs a diagnosis: real drift a player could see, or a stale check.
+  - Goal: Her North America save loads with no check errors, or each remaining one is fixed or removed.
+  - Other: trainworld/notes/play-check-2026-12-17.md
 - T-6830 [P3] {L:code-health} Smoke check picks a free port for its Vite
   - Context: 12-17: smoke.mjs starts Vite on fixed port 6190 with strictPort; a leftover Vite there made the whole browser half of the smoke skip, and the error tail cut off the strictPort message. Fix: pickFreePort() as other checks do, and keep the message. About 15 min.
   - Goal: A smoke run never fails or skips its browser checks because another Vite holds its port.
@@ -1195,10 +1199,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
-- T-6812 [P2] {L:world-rebuild} Demand explorer tapered stubs and place colours (taking, 2026-12-17, agent t6812)
-  - Context: Her 12-17: stubs taper to a point like triangles and are twice as long (52 px). Also the rest of T-6741's planned stage 2 in her colours (T-6810): each place's dot by its worst verdict, the country rows sorted worst first.
-  - Goal: The explorer's map shows where the model disagrees with real data before she clicks a place.
-  - Other: notes/T-6741-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
