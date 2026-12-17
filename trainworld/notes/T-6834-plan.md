@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-17 15:24 (orchestrator, to t6834):** Both Berlin day-48 saves load with zero lines in your hosted game; don't dig into that (I'll look at it separately). Instead make the game check on a fresh scene laid the player's way: node trainworld/checks/play.mjs reload with ?new=1 in a small city (not a US city: their packs are offline during a rebuild; Berlin or any EU city is fine), draw a double, set one of its tracks one way against the direction of an exact line, add a through station, open the line's exact stops, and take the screenshot of the dim circle with its hover, then click it and screenshot the red tag. Save the screenshots to C:/Users/anita/projects/maps/artifacts/trainworld/review/t6834-*.png and look at them yourself. Then report with Fate.
 
+**Call made mid-build, 12-17 15:32 (orchestrator, to t6834):** Reviews are in. Visual (Opus): PASS. Text (Neon, artifacts/trainworld/gemini/t6834-text.md): the dim circle's hover reuses the existing string stopMarkers.wrongWay ('One-way track runs the wrong way') instead of the new key; remove the new key from en.json and context.json. Leave the changelog item alone (the orchestrator rewords it). Typecheck, i18n check and source gates again, then report with Fate: done. No new screenshots needed.
+
 Written 12-17 against master a7327bb9f, with T-6827 landed (68fe92368). Read-only; nothing was built or run. Paths are
 under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Source: her 12-17 "yeah i think the dim
 circle thing makes sense. like communicate directly like 'oh you can kinda stop here but it would mess up ur track'".
