@@ -859,9 +859,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6821 [P2] {L:track-rework} {goal:T5} Narrower runs carrying on a wider one join all tracks (taking, 2026-12-17, agent t6821)
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
-- T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
-  - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
-  - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
+- T-6823 [P2] {L:track-rework} Automatic crossovers recognised by one definition
+  - Context: Landing 1 of her Berlin turnback across two singles (her 12-17 yes to option A, scoped to her case and the simple one; landing 2 is T-6889). The clean-up places (a line's crossovers, who uses each, the built check, removal) read T-6822's one crossover definition instead of looking for a host double. No player change yet. About 45 min, Neon.
+  - Goal: Every place that lists, checks or removes an automatic crossover recognises one laid between two singles
+  - Plan: notes/T-6823-plan.md
 - T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
