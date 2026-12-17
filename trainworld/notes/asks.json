@@ -56,25 +56,17 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-17-28",
-    "title": "T-6827 idea: a dim stop circle on a track running the other way",
-    "text": "Once D5 is gone, an exact line shows a platform circle only on tracks running the way the train would arrive. Idea (not asked for, not built unless you say yes): also show a dim circle on a track running the other way, with the hover 'Reverse this track to stop here', so the option isn't invisible. Without it, you flip the track first and the circle appears.",
+    "id": "a-2026-12-17-33",
+    "title": "leaving Edit stops builds that session's crossovers as",
+    "text": "Ask Anita: leaving Edit stops builds that session's crossovers as a final edit, which clears undo, as it does today. Should that build also become one undoable step that gives its price back? Undo would then leave the line's crossovers in blueprint, and the line would stop running until she leaves Edit stops again. (from r-b4186807 T-6832, report)",
     "since": "2026-12-17",
-    "by": "trainworld orchestrator 11",
+    "by": "Plan T-6832 one undo per action",
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-30",
-    "title": "T-6825: new end station past which the track runs on to a dead end",
-    "text": "You extend a line to a new end station by clicking its other-direction platform, on the track trains arrive on, and the track carries on a little past it to a dead end. Take it: trains run past the platform to the track end, turn there and come back in to stop (as your line 11 did at Paul-Lincke-Ufer). Or keep today's answer: offer a crossover or refuse. I'd take it: it's what your Berlin click meant, and it lets one check own 'where does a line end'. It changes one existing test's expected result (t5199), which is why it's yours.",
-    "since": "2026-12-17",
-    "by": "trainworld orchestrator 11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-17-31",
-    "title": "T-6825 ideas: fix old lines on load; '+ after' past the end",
-    "text": "Not asked for, not built unless you say yes. (1) A saved line that already ends at the wrong station (your Berlin line 11) fixes itself when the save loads, instead of waiting for you to click that end again. (2) '+ after' on the first stop of the way back, for a station beyond the end, extends the line (today and under the plan it is refused; rare).",
+    "id": "a-2026-12-17-34",
+    "title": "Leaving Edit stops: one undoable step for the crossovers it builds?",
+    "text": "Not asked for, not built unless you say yes. Today, when you leave Edit stops, the game builds the crossovers the session needs as a final edit, which clears undo, so you can't Ctrl+Z it. Option: make it one undoable step that gives the price back. Undo would then leave that line's crossovers as plans, and the line stops running until you leave Edit stops again. I'd keep today's behaviour.",
     "since": "2026-12-17",
     "by": "trainworld orchestrator 11",
     "role": "main"

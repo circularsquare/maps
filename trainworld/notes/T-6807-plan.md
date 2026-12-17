@@ -1,140 +1,144 @@
-# T-6807 plan (rewrite 4): a piece's rails keep their identity when they come out the same
+# T-6807 plan (rewrite 5): a changed pair rule redoes the ribbons that read it, not every edge of its two lines
 
-Read-only plan against master, after Step 0 (notes/T-6807-probe.md), Astra's Step 1 and the worker diagnosis (both in
-notes/T-6807.md, on the t6807 tree). Nothing run.
+Rewrite 3 assumed the sim's changed set was too wide; Step 1 showed the end drop's Dirty is 7 edges, 13 nodes, 0 lines.
+Rewrite 4 assumed new `EdgeRails` objects for unchanged pieces drove the `buffers` lap; built in tree t6807 it saved ~18 ms of 486.
+Both were read, not measured; the DEV step split (tree t6807, notes/T-6807-steps.md) now puts 55% of `buffers` in ribbonSlots.
+
+Read-only plan against master, from notes/T-6807-diagnosis.md, T-6807-bench.md and T-6807-steps.md (tree t6807).
 Goals: serves Performance 1 ("The wait after an edit grows with what the edit touches, not with the size of the save")
 and Performance 2. Makes no goal less true.
 
-**Changed from rewrite 3:** rewrite 3 narrowed the sim's changed set. Step 1 disproved that cause: the end drop's final
-Dirty is 7 edges and 13 nodes, and zero lines. The extra time is in the worker, after the sim.
-
 ## What is settled
 
-- Browser split (probe, `--dist` builds, NYC, 3 runs): end drop built 865 ms on master against 186 on live 0.4.7.4;
-  the `buffers` lap (clockMain.ts `stateSteps` -> map/network.ts `networkSteps`) is 530 ms on the end drop, 62 on the
-  middle drop, 33 on live. `apply` is 88 vs 94 (end vs middle): the sim is not the gap.
-- Cause (diagnosis, read against master): `clockMain.ts#forget` puts the 7 Dirty edges in `railStale`;
-  `clockMain.ts#railLists` widens them with `railPolylines.ts#railReach` (every piece at their end nodes, then on along
-  single track) and calls `putRails` for each piece read. `putRails` always stores a new `EdgeRails` object. Every
-  reader downstream tests rails by identity, so each widened piece counts as changed: `networkEdges.ts#edgeDiff` (moved)
-  -> `#edgePieceDirty` -> `#buildEdges` (`railsGiven` identity fails, piece rebuilt) -> `networkLines.ts#buildLines`
-  (every line on a rebuilt piece) -> `lineBands.ts` `record` (`f.rails === rails`) -> `ribbonSlots.ts#ribbonSlots`
-  (T-6077's corridor search from `read.changed`). Live has no turnback crossover on this edit, so it never fills
-  `railStale`. `lineLists` beside it already keeps a line's rails when `sameBytes` says they are the same.
-- The `nEdges 130 / nNodes 172 / nLines 21` counts are `stateRows`' reads (Regions leaves, below); they are filtered by
-  `edgeSame`/`nodeSame`/`sameNumbers` and cost about 27 ms of the `state` lap, not the `buffers` lap.
+- Bench (`--dist`, NYC, median of 3, same session): end drop built 709 ms on master, 177 on live 0.4.7.4; `buffers`
+  486 vs 34. Middle drop `buffers` 55 on master. The tree's rails change moved them 709 -> 719 built, 486 -> 468 buffers.
+- DEV split, one sample: end drop `buffers` 599 against 70 on a middle drop. `n.lines.slots` 331 (43 middle),
+  `n.lines.loop` 101 (12), `n.lines.bands` 80 (0.7; `b.steady` 54), `n.speeds` 49 (0.4), `n.lines.samples` 23 (2).
+  `bw.whole` 12: lineBands' `record` pass finds 12 edges changed, near live's 2 plus the 7-edge crossover.
+- `edit_bench` drops stop index 0, so line 1 (NYC "2", lowest id on nearly every edge it uses) loses its first stretch.
+- Live 0.4.7.4 has neither T-6078 (`3d2672b9e`, the pair rule and `lows`) nor T-6077 (`631342e6e`, ribbonSlots).
+
+## Where it widens
+
+In order through `networkSteps`: edges (4 rebuilt) and bands' `record` (12 edges) stay narrow. The first stage that goes
+from "12 edges, one line" to "everything nearby" is the end of `lineBands.ts#bands`: when any pair rule changed
+(`relChanged`, a pair of lines' left/right order, summed over the whole network), it adds **every edge whose lowest line
+is either line of the pair** to `ribbon.changed`. Dropping line 1's first stretch removes or shifts the sums of the
+pairs that met there, so all of line 1's edges and its partners' join. `ribbonSlots` seeds its corridor walk (`near`)
+from that set and redoes every line covering it: the 331 ms. `n.lines.loop` then rebuilds the lines whose slots came out
+different (`w.lines` 14).
+
+The pair rule is read only by ribbons holding both lines, and each ribbon's shape already records the rules it read
+(`shPool.relFlat`, filled from `relReads`); `holds` uses that record to decide which kept ribbons to rebuild inside
+lineBands. `lows` is a second, coarser copy of the same question, keyed by line id instead of by what read the rule.
 
 ## Simplest model and invariant
 
-**Invariant: `railMerc` holds one `EdgeRails` per piece, and a piece's object is replaced only when the rails the sim
-draws for it differ in value. A piece read again and found the same keeps its object.** So identity means "changed"
-for every reader below, as it already does for `lineRails` (sameBytes on the key) and `platformLines` (keeps `prev`).
+**Invariant: `ribbon.changed` is the edges whose ribbon may differ from the last call's: those whose record changed, and
+those whose kept ribbon read a pair rule that changed, by the shape's own record of what it read. A call that reset the
+ribbon memo says "any may" (null).** One owner of "which ribbons a rule change reaches": the shape's rule record, read in
+one helper by both `holds` and the export.
 
-Store once, at the source: the compare goes where the object is made (`putRails`), not into each identity reader.
-Comparing in the readers instead would need the same value test in `edgeDiff`, `buildEdges`, `lineBands` `record` and
-`ribbonSlots`, four copies of one rule. Narrowing `railReach` is not simpler and not safe: a node's drawn ends do move
-its neighbours' rails, so the wide read is right; only reporting the unchanged ones as new is wrong. Track rules: 0 rows
-added, 0 removed (a drawing cache in the worker, no rule).
+Why nothing simpler works: deleting `lows` outright leaves slots stale wherever a far rule flips (T-6148's W 4th St case,
+ribbonSlots.test.ts section 18, is exactly that). Making each later stage cheaper (the `near` walk, `lineSlots`, the
+lines loop) keeps the wrong seed and fixes three places instead of one. The null-on-reset clause is what lets the precise
+set be complete: after a reset, kept slots may read ribbons the new pool never built, so the export must say "any";
+that matches `RibbonRead.changed`'s own doc ("null: any may"). Track rules: 0 rows added, 0 removed (a drawing memo).
+
+The tree's rails-identity change (`putRails` keeps an `EdgeRails` equal by value) belongs in this landing: same
+invariant one stage earlier (identity means changed), already built and reviewed, ~18 ms (about 2.5% of 709).
 
 ## Build
 
-**Step 1, the split (orchestrator's Claude bench builder, before Astra; about 10 min).** One run on the t6807 tree at
-master, on the tree's own Vite (a DEV build, no `--dist`):
+**Step 1, probe (Claude bench builder, about 15 min, scratch counters only, removed before landing).** In tree t6807,
+DEV Vite: count on the end drop (a) `relChanged` split into came, went and flipped keys, (b) edges `lows` adds beyond
+`record`'s 12, (c) in `ribbonSlots`, lines redone and lines whose slots came out different (`sameSlots` false), (d) in
+the speeds loop, lines whose `samePhasesOf` failed, and (plan check) (b2) the edges the new helper would add (shapes in
+`ribPool.byEdge` whose `relFlat` reads a changed rule), plus `ribbonSlots`' `dirty.size` and `near.size`. One run:
 `bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/edit_bench.mjs --save nyc --only order --steps --no-ledger"`.
-The sub-laps are already sent, but only in DEV builds: `clockMain.ts` copies `netLaps`, `netWork` and `bandLaps` into
-`cs.timing` as `n.*`, `w.*`, `b.*` before `postState`, and `clockPost.ts#postState` attaches `timing` only under
-`import.meta.env.DEV`; edit_bench's `stepDetail` puts it in `stateTiming`. The probe ran `--dist` builds, which is why
-it saw none. No code change for this step. Report for the end drop and the middle drop: `n.*` (edges loop, lines bands,
-lines slots, lines loop), `w.edges`, `w.lines`, `w.side`, and `b.*`. Stop rule: if the end drop's `w.edges` and
-`n.edges*` laps are not above the middle drop's in that same run, the rails cascade is not the cause; stop and report.
+Stop rule: if (b) is 0, or (b) minus (b2) is small next to (b) (the helper would add back most of what `lows` adds, as
+when a rule with line 1 flipped), the fix saves little; stop and report (the widening is then `near` from 12 edges at a busy
+terminus, a different fix). If (c)'s "different" is about 14 lines far from the terminus, the remote redraw is real
+(see Not asked for); the fix below still goes, and the report says the lines loop stays.
 
-**Fix (Astra).**
-- `workers/railPolylines.ts#sameRails` (new, beside `PlaneRails`): two rails equal by value, every field:
-  `tracks` and `leads` by `sameBytes` per array, `keys` and `order` by `sameNumbers`, `leadBuilt` element by element.
-- `workers/clockMain.ts#putRails`: converts as now, then keeps `railMerc`'s old object when `sameRails` says the new
-  one is the same.
-- `workers/clockMain.ts#railLists`, whole-read branch: replace `railMerc.clear()` with deleting the pieces the read
-  did not return, then `putRails` each (as `lineLists`' whole branch does), so a whole read keeps identity too.
-- `workers/clockMain.ts#forget` (`all`): drop `railMerc.clear()`; `railStale = null` already forces the whole read,
-  which now drops pieces gone. One way to empty it instead of two.
+**Step 2, fix (Astra).**
+- `map/lineBands.ts#bands`: lift `holds`' rule half (the per-shape `relFlat` against `relChanged` test, memoised per
+  shape) into one helper; `holds` calls it. Replace the `lows` block: when `relChanged` is not empty, every edge in
+  `ribPool.byEdge` with a kept slot whose shape the helper names joins `changedEdges` (export only, after the `changedAt`
+  stamping, where `lows` sits now). When this call reset the pools (`changedEdges.size > MEMO_EDGES`), `ribbon.changed`
+  is null.
+- Keep the tree's `workers/railPolylines.ts#sameRails` and `workers/clockMain.ts#putRails#railLists#forget` as built.
 
-Not changed, on purpose: `railReach` (the read scope is right); `drawnLists`' `edgeMerc` and `edgeSpeedDrawn` (they
-cover only the Dirty edges, and `edgeDiff`/`buildEdges` already compare them by bytes); `clockPatch.ts`' own rails read
-for tools (it reads the sim directly, not `railMerc`).
+Not changed, on purpose: `patchOn` (its whole-path `moved.edges` is filtered by `record` and `besideChanged` by value);
+`ribbonSlots` (its seed becomes right); `steadyBeside` (`b.steady` 54 is the new crossover's geometry, real work);
+the speeds loop (Step 1 (d) says whether it is the sim retiming lines; a separate task if so).
 
 ## Readers, from a search (master)
 
 | Thing | Owner | Readers, and what this plan does |
 |---|---|---|
-| `railMerc` | clockMain.ts:74 | :131 `forget(all)` clear (removed); :435 `putRails` set (compares); :442 whole-read clear (becomes delete-missing); :443, :460 `putRails`; :459 delete missing; :465 `edgeRails` out |
-| `ClockRender.edgeRails` (protocolState.ts:506, type :486) | clockMain.ts:465 `railLists` | network.ts:224 `edgeDiff(..., r.edgeRails)`, :289 `side.input.rails`; networkEdges.ts:426, :440 identity in `edgeDiff`; :552 `railParts`, :584 `railsGiven`, :593 identity in `buildEdges`, :606-608 tracks/order, :647 kept on the entry; :321-323 `leadStrokes` (leads); networkStations.ts:384 `leadStrokes`; trackWorld.test.ts:23 fixture. None edited: they now see a new object only for a real change |
-| `EdgeEntry.railsGiven` / `.rails` | networkEdges.ts `buildEdges` | networkLines.ts:157 `trackOf` (keys); :1011 `lineBands(..., { rails: edgesSeen })` -> lineBands.ts:868-869 `record` identity; ribbonSlots.ts reads `read.changed`. Unchanged |
-| `sameRails` (new) | railPolylines.ts | clockMain.ts `putRails` only |
+| `lows` | lineBands.ts:1220 | :1221-1222 only. Deleted |
+| `relChanged` | lineBands.ts:939-941 | :983, :989 `holds` (now through the helper); :1221 `lows` (replaced by the helper pass) |
+| `shPool.relOff` / `relFlat` | lineBands.ts:270-277 pool, :286-287 `addShape` (from `relReads`, :1073-1075) | :988 `holds`. The helper becomes the one reader |
+| `ribPool.byEdge` / `.shape` | lineBands.ts `RibbonPool` | :918-919 `dropRecord`, :996-998 `ribbonsOf`, :1225 `place`, :971 `holds`; new: the helper pass reads it |
+| `ribbon.changed` | lineBands.ts:1238 | ribbonSlots.ts:103 (null: whole), :117 (`dirty` seed); ribbonSlots.ts:52-53 doc (already says "null: any may"); ribbonSlots.test.ts:345, :920 pass their own set. Unchanged |
+| pool reset | lineBands.ts:943-948 | now also makes `changed` null |
+| `bandWork` | lineBands.ts:466 | clockMain.ts:1002 copies to `bw.*`. No new field kept |
+| `railMerc` (tree change) | clockMain.ts:74 | :131, :435, :442-443, :459-460, :465; downstream identity readers networkEdges.ts:426, :440, :593; lineBands.ts:868-869 `record`. As rewrite 4 listed |
 
 ## Deletes
 
-- `railMerc.clear()` in `forget(all)` and in `railLists`' whole branch (replaced by delete-missing plus compare).
+- The `lows` widening in `lineBands.ts#bands` (lines by id), replaced by the helper pass.
+- `holds`' inline copy of the rule test (moved into the shared helper).
+- The tree's `railMerc.clear()` in `forget(all)` and `railLists`' whole branch (already done in the tree).
+- Step 1's scratch counters.
 
 ## What the player will see
 
-Removing a line's end stop (from the group panel, or clicking off an end stop) shows up faster on big saves: about
-530 ms of the 865 ms wait on NYC is the map rebuilding track and lines next to the new turnback crossover that did
-not change. Any edit that lays or removes track near busy stations gets the same. Nothing drawn changes.
+Removing a line's end stop (group panel, or clicking off an end stop) shows up faster on big saves; on NYC most of the
+~600 ms spent laying out lines' places again across Manhattan goes. Any edit that changes which lines run beside which
+gets the same. Nothing drawn changes: the `?patch=check` whole-pass compares stay clean.
 
 ## Not asked for
 
-None.
+- If Step 1 shows lines far from the dropped stop really change places (a pair of lines swapping sides elsewhere in
+  Manhattan because their network-wide order flipped), that is visible today on master and was not on 0.4.7.4. Should a
+  pair's left/right order stay put unless the edit is where they run together? (A design change to T-2058/T-6078's rule;
+  not in this build.)
 
 ## Edit time and derived state
 
-Removes work. Adds a compare per piece read (`railReach`'s pieces, tens on this edit; every piece on a whole read,
-which already converts every piece). No scan in a loop over stops, pairs or lines, no cache skipped, no whole-save work
-per edit. Derived state: none new; `railMerc` stays the one copy, now with a stated rule for when its objects change.
-
-## Left, not in this landing
-
-- **stateRows' Regions widening** (`stateRows.ts#StateRows.begin`, `regions.ts` `markEdge`/`markNode`/`take`): touched
-  records mark whole quadtree leaves, so the end drop reads about 130 edges, 172 nodes and 21 lines for 7, 13 and 1.
-  The rows filter unchanged records, so it costs about 27 ms (the `state` lap, 43 vs 16 on the middle drop), about 3%
-  of the end drop's wait. Not folded in: other files, and narrowing it means deciding which neighbours a touched record
-  can move, a design call. Worth a task only if the end drop is still over after this landing.
-- **The shared gap.** Master's middle drop is 276 ms built against live's 172 (`apply` 94 vs 9). The end drop carries
-  the same gap, so the 20% goal may still be missed with the cascade gone; that part is not this cause.
+Removes work. The helper pass visits every kept ribbon slot once, only when a pair rule changed, memoised per shape: the
+same class as the `lows` scan over every edge it replaces. No scan in a loop over stops, pairs or lines, no cache
+skipped, no whole-save work per edit. Derived state: none new; `ribbon.changed` gets a stated rule from the record that
+already exists.
 
 ## Production files
 
-- `trainworld/app/src/workers/railPolylines.ts#sameRails`
-- `trainworld/app/src/workers/clockMain.ts#putRails#railLists#forget`
-- No sim change, no docs change (no rule moves). Changelog: "Removing a line's end stop shows up faster", area lines.
-
-Not touched: T-6806's `workers/clockFollowUpOrder.ts#goesAheadRule` and `workers/clockFollowUp.ts#goesAhead`.
+- `trainworld/app/src/map/lineBands.ts#bands`
+- `trainworld/app/src/map/ribbonSlots.test.ts#*` (one new section; see tests)
+- `trainworld/app/src/workers/railPolylines.ts#sameRails` (tree, built)
+- `trainworld/app/src/workers/clockMain.ts#putRails#railLists#forget` (tree, built)
+- No sim, no docs change. Changelog: "Removing a line's end stop shows up faster", area lines.
 
 ## Done command, tests, stop rules
 
-- `npm run check --prefix trainworld/app`, then `node trainworld/checks/gates.mjs --change fix`.
-- No new unit test: the compare is a few lines and a slip shows as speed, which the bench below measures.
-- One game run (App logic budget) on NYC with `?patch=check`: drop line 1's end stop from the group panel, then undo.
-  It must show no `check:` errors in the console (clockMain.ts builds the whole network beside the patched one in that
-  mode and `netForPost` compares them), and the turnback crossover drawn as before the change.
-- Bench builder, after Astra: build the tree with `perf_bench.mjs build <tree folder>`, then one
-  `edit_bench --save nyc --only order --steps --dist <tree dist>` and one on live's `v0474-bench` dist, same session,
-  both under `bench_hold.ps1 -Cores 4`. Stop rule: the end drop's built time within 20% of live's in that session, and
-  its `buffers` (stateMs[1]) within 20% of the tree's own middle drop. If `buffers` is met and the end drop is not, the
-  rest is the shared gap: the task stays open with that as its Goal. If `buffers` is not met, report the Step 1 laps
-  against a DEV re-run's; no further fix in this landing.
+- `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app -- src/map/ribbonSlots.test.ts`;
+  `node trainworld/checks/gates.mjs --change fix`.
+- One unit test, copying section 18 (W 4th St) of ribbonSlots.test.ts: a second lineBands call after shortening the far
+  A/B run so one pair rule flips. It must show the slots equal a whole pass (`check` on), and that a line with no ribbon
+  reading that rule is not redone. A stale seed shows nowhere else but as a wrong drawing, so it earns its test.
+- One game run (App logic budget), NYC, `?patch=check`: drop line 1's end stop from the group panel, then undo. No
+  `T-6077 check` or `T-2238 check` errors (the T-4149 line-5 error is master's, filed separately).
+- Bench (Edit speed row): one `edit_bench --save nyc --only order --steps` session under `bench_hold.ps1 -Cores 4`, the
+  tree's build beside master's and live's `v0474-bench`. Stop rule: the end drop's `n.lines.slots` and built time below
+  master's in that session. The task's Goal (within 20% of live) closes only if met; else the report restates what is
+  left (master's shared middle-drop gap, 246 vs 143 built; `n.speeds` if Step 1 (d) named it) as the Goal.
 
 ## Estimate and builder
 
-About 35 min of agents: 10 for Step 1 (bench builder, Claude, it holds cores), 15 for Astra (two small edits,
-typecheck, gates, one `?patch=check` game run; Astra's edit-speed fixes T-6804 and T-6816 took 8 min each), 10 for the
-closing bench runs. Builder for the change: Astra (app code, no track rule).
+About 45 min of agents: 15 for Step 1 (Claude bench builder, holds cores), 20 for Astra (one function and its helper,
+one unit test, typecheck, gates, one `?patch=check` run; T-6804 and T-6816 took 8 min each, this has a test), 10 for the
+closing bench. Builder: Astra (drawing code, no track rule).
 
-## Shared with the sibling tasks
-
-- **T-6806 (station built, 3x): likely shared.** Placing a station on track dirties its pieces, and `railReach` widens
-  them the same way; its planner should read `w.edges` and `n.*` in a DEV `--steps` run.
-- **T-6804 (undo after a stop click, buffers +62):** undo of an end drop takes the crossover back, so it fills
-  `railStale` and shares this cause; a middle-drop undo does not.
-
-VERDICT: simplest (compare once where the rails object is made, as `lineLists` already does; every identity reader
-downstream then means "changed").
+VERDICT: simplest (one helper owns which ribbons a rule change reaches; the export reads it instead of a by-line copy).

@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent d6807)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -824,18 +824,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
   - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
   - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
-- T-6825 [P1] {L:track-rework} An open line ends where its trains turn back
+- T-6825 [P1] {L:track-rework} {after:T-6827} An open line ends where its trains turn back
   - Context: Her Berlin playtest 12-17: the A showed at Urbanstrasse, where trains carry on, not at Paul-Lincke-Ufer, where they turn. The stored runs end at run 0's last stop, not the routed turn. Fix: runs re-split at the routed turn in one place, with an invariant. Not a rule change. Diagnosis section 2. Needs an Opus plan.
   - Goal: On an open line the A and the end stop sit where trains turn back.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6826 [P1] {L:track-rework} {after:T-6825} Exact stops in both directions at a line's end station
-  - Context: Her Berlin playtest 12-17: clicking the westbound platform at end station Urbanstrasse moved the eastbound end stop instead of adding one. Fix: a stop is one arrival (station, direction, platform), so the end-side move special case goes; about 30 lines net removed. R67 change approved in concept (her 12-17, "might be too long"): plan proposes shorter wording. Diagnosis section 1.
-  - Goal: Clicking the other direction's platform at an end station adds that stop and keeps the existing one.
-  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6827 [P2] {L:track-rework} Drop D5: stop clicks never change a track's direction
+- T-6827 [P2] {L:track-rework} Drop D5: stop clicks never change a track's direction (taking, 2026-12-17, agent t6827)
   - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way from exact stop clicks (rule D5). Her 12-17: "lets drop this i think its confusing ing ameplay too". Stop buttons show only in the direction a track runs; the player flips a track to run the other way. Deletes the opening layer (TrackRec::opened, used_openings, flex_way_ops_for). Diagnosis section 3.
   - Goal: Picking a stop never changes a track's direction.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
+- T-6832 [P1] {L:track-rework} One Ctrl+Z undoes a stop drop with its automatic crossover
+  - Context: Found 12-17 (T-6807 diagnosis, master too): dropping a line's end stop outside Edit stops, world.ts then fires finalizeLineCrossovers, which commits as a second undo entry; one Ctrl+Z only removes the crossover, so the stop stays dropped. Fix: an automatic follow-up edit joins the player's undo entry, one owner for that in the commit path.
+  - Goal: One Ctrl+Z undoes everything one player action did.
+  - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
+- T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
+  - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
+  - Goal: The ?patch=check run is quiet on a correct stop drop.
+  - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
+- T-6834 [P2] {L:track-rework} {after:T-6827} Dim stop circle on a track running the other way
+  - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
+  - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
+- T-6835 [P3] {L:track-rework} {after:T-6832} One Ctrl+Z for actions sent as several messages
+  - Context: Found 12-17 (T-6832 plan): 'Longer trains' (LineInspector.tsx loop, then setLineCars) and station renames (bridge.ts) send one player action as several edit messages, so undo takes several Ctrl+Z. Same invariant as T-6832: one action, one undo entry; reuse its join in clockEdits.ts apply.
+  - Goal: One Ctrl+Z undoes a longer-trains change or a station rename.
+  - Other: trainworld/notes/T-6832-plan.md
 - T-6830 [P3] {L:code-health} Smoke check picks a free port for its Vite
   - Context: 12-17: smoke.mjs starts Vite on fixed port 6190 with strictPort; a leftover Vite there made the whole browser half of the smoke skip, and the error tail cut off the strictPort message. Fix: pickFreePort() as other checks do, and keep the message. About 15 min.
   - Goal: A smoke run never fails or skips its browser checks because another Vite holds its port.
@@ -1068,7 +1079,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
 - T-6814 [P2] {L:borders} The US rebuilt with no cut, California first
-  - Context: Prep landed: reach US 26 from California's sweep (notes/T-6293-us.md Stage 2), water and curve clean-up. Left: her word on 26 km, then the ten-pack build and the US solve on the queue, and the after-checks.
+  - Context: Prep landed with reach US 25 (her pick near the sweep's 26). Left: the ten Northeast packs built (job 1), then the US solve (job 2), and the after-checks.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
@@ -1164,8 +1175,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures (taking, 2026-12-17, agent t6730v)
-  - Context: Plan written (notes/T-6730-plan.md): one fitted factor per directed country pair after the normalisers, airport catchments for air, tourist pull as added visitors in place of the resort factor. Left: her four answers, the plan check, then the build and its market pass.
+- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
+  - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, then the build with her 12-17 answers (notes/T-6730.md).
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Labels landed; left: CY, MT, IS, BN, MY, SG, TL measured before packs_reach was stored show 'reach not recorded' until measured again

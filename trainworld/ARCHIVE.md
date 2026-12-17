@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6826 [P1] {L:track-rework} Exact stops in both directions at a line's end station (2026-12-17): closed without code: Covered by T-6825 (her 12-17: an end is just the last stop, platform direction shouldn't matter). Urbanstrasse only acted as an end because the line was stored wrongly; with T-6825 trains go on to Paul-Lincke-Ufer, Urbanstrasse is a through station, and both directions keep their stops as at Hasenheide. R67 unchanged. Reopen if a real end needs two stops.
+- T-6829 [P1] {L:map-look} Track stroke shader over Firefox's 8-vector limit (2026-12-17): Stroke shader at 8 vectors; all 26 programs fit; typecheck, gates and NYC screenshots pass. Close check (Neon): done.
 - T-6809 [P2] {L:borders} The Philippines rebuilt with no cut (2026-12-17): The Philippines solved with no cut at 5 km and all 99 rows on the 2020 census (12 rebuilt): freeze 20261217-103605; trips flat, far 0.176 to 0.146, between 3.81 to 2.94; after-checks clean (notes/T-6809-afterchecks.md).
 - T-6056 [P3] {L:census-totals} The Philippines' rows rebuilt on the 2020 census (2026-12-17): Done in T-6809: every Philippine row on the 2020 census by municipality (87 since 12-08, the last 12 on 12-17).
 - T-6817 [P2] {L:track-rework} Double track drawn onto a single-track branch joins both tracks (2026-12-17): Doesn't reproduce on master in the four shapes the Discord picture suggests; regression test kept under R66. The player's save would show any other shape. Close check (Neon): done.
