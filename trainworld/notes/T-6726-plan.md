@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 23:49 (orchestrator, to t6726):** review findings: trainworld/notes/T-6726-review.md (Neon, VERDICT: FIX 1). Fix it, then run your full tests (agent_cargo.py test --full), the held-save check (node trainworld/checks/held-saves.mjs, since the change touches load and joins), and report. The general rule holds: ask before you change a test's expected result, loosen or skip a check, or change a rule; everything else you fix and carry on.
 
+**Call made mid-build, 12-16 23:50 (orchestrator, to t6726):** The review file is in the main tree, not yours: C:/Users/anita/projects/maps/trainworld/notes/T-6726-review.md
+
 Read-only plan, 12-16, on master e58cf8b3c (T-6718, T-6625 and T-6762 landed). **Replaces the older T-6726 plan** (a
 check after every edit plus a mend on every load); notes/T-6726-check.md checked that older plan and no longer applies.
 Written after her "ok cool!" to the track review's reshape (notes/track-review-2026-12-16.md) and her same-evening
