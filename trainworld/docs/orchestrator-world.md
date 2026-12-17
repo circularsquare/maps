@@ -52,7 +52,13 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   A running job keeps the cores it claimed: work that needs 2 more behind a 6-core run waits for it to end; never stop
   the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
   wait, its fine").
+- Priorities are yours (her 12-13: "theyre mostly just to help you keep track").
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
+- A country with no survey: inside the five surveyed countries' real range or within 40% of its nearer end; the range
+  (pipeline/fit_ranges.json) "shouldn't move from where we have it now unless u confirm with me" (her 12-13).
+- Commute reach: a floor of about 5 km; rising with GDP per head is a pattern she expects, not a rule (her 12-15).
+- Settled no's: Wroclaw's car times are ignored; no car speed 0.75x or population 1.25x. Airports and tourist spots fold
+  into T-3270.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
 - A job held for her look that shares rows with one you queue or lift goes to her first, so it can ride along

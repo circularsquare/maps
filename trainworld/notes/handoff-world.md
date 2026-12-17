@@ -40,8 +40,6 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   with her yes.
 - **With the main orchestrator:** T-6694 is theirs; T-6700 done but `tasks.py done` refuses it (r-4730fe43): ask how
   it closes.
-- **Moved out 12-16** (her "make world data handoff the same way"): standing calls and traps wait in
-  notes/handoff-world-moved-2026-12-16.md for her OK to go into docs/orchestrator-world.md and traps.md.
 - **Standbys:** B local_4749b0b7, A local_0f8fc555 (17:40).
 
 ## From trainworld
