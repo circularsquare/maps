@@ -2,7 +2,7 @@
 // process, one per Vite port, claiming its cores from the ledger only while it works, T-5048); each later command runs in that open game and
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
-//   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run]
+//   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run] [--ready <seconds>]
 //        [--query 'opened=all&x=1'] [--size 1400x900] [--touch] [--phone] [--via panel] [--idle 30] [--timeout 100] [--base trainworld] (default on :8800, the production build)
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
@@ -16,7 +16,7 @@
 // real save ~30 s); its trips are calculated after that (`do 'wait.final()'`, ~2 minutes for the real save on 3
 // cores). Past `--timeout` it says still loading, and the next command waits for the load. `--timeout` is at most
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
-// stops by itself after `--idle` minutes unused (30).
+// stops by itself after `--idle` minutes unused (30). `--ready` sets the game's open wait independently of `--timeout`.
 // Banners seen through start or reload are listed as knownInvariants. Later banners fail probes
 // and appear in invariants until the next reload. The first new place found later adds a
 // banner even for a cause seen at opening. Further places for that cause only raise its count.
@@ -64,6 +64,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
+import { setReadyWait } from './lib/ready.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
@@ -158,6 +159,10 @@ const secs = (opt, dflt) => { const t = Number(opt.timeout ?? dflt); if (!(t > 0
 // ---- the commands
 
 async function start({ pos, opt }) {
+  const env = { ...process.env };
+  if ('ready' in opt) {
+    try { setReadyWait(env, opt.ready); } catch (e) { fail(e.message); }
+  }
   const port = Number(opt.port);
   if (!port) fail('start wants --port <your Vite port>');
   const what = pos[0];
@@ -180,7 +185,6 @@ async function start({ pos, opt }) {
   rmSync(statePath(port), { force: true });
   const fd = openSync(logPath(port), 'w');
   const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30) };
-  const env = { ...process.env };
   if (opt.cores) env.TW_CORES_WANT = String(opt.cores);
   // cwd outside the tree, so the open game never holds a tree a landing wants to remove
   const child = spawn(process.execPath, [ME, 'serve', JSON.stringify(conf)], { cwd: DIR, detached: true, stdio: ['ignore', fd, fd], windowsHide: true, env });

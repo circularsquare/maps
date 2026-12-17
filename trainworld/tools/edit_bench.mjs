@@ -5,7 +5,8 @@
 //
 //   node trainworld/tools/edit_bench.mjs [--url http://localhost:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4] [--list lines|stations]
-//        [--baseline] [--dist <perf build folder>] [--steps]
+//        [--baseline] [--dist <perf build folder>] [--steps] [--ready <seconds>]
+//   --ready sets the wait for a game to open, independently of the wait for final trips.
 //   --only stop,burst   single stops then running-clock bursts with a step split (also for singles with --steps)
 //   --dist requires a perf build with T-6758 and serves it instead of starting Vite. --build overrides its label and commit.
 //
@@ -46,6 +47,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { setReadyWait } from '../checks/lib/ready.mjs';
 import { join, resolve } from 'node:path';
 import { TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 
@@ -1120,6 +1122,8 @@ async function main() {
     }
     return;
   }
+  const ready = opt('ready');
+  if (ready !== undefined) setReadyWait(process.env, ready);
   let url = String(opt('url', ''));
   const saveNames = String(opt('save', TREE_NAME ? 'nyc' : 'asia,nyc')).split(',');
   refuseReferenceInTree(opt('baseline', false) && '--baseline');
