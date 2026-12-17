@@ -64,7 +64,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6700 [P1] {L:world-tooling} Queue jobs run pipeline code from the real tree
   - Context: Bolivia's airport move rerun from the queue on this code; close with T-6683 when it passes
   - Goal: Every queued job runs pipeline code from the real tree, no pipeline landing goes in while one runs, and Bolivia's airport move passes
-- T-6802 [P2] {L:world-tooling} A run's freeze stalls when many fit rows are stale
+- T-6802 [P2] {L:world-tooling} A run's freeze stalls when many fit rows are stale (taking, 2026-12-17, agent t6802)
   - Context: Korea's run 12-17 shipped all 24 rows, then its freeze hit the 30-minute step limit re-measuring about 40 stale fit rows one country at a time (single-threaded trip_bands, no progress line). T-6732's market pass had made them stale. By hand it took 28 min, China alone about 20.
   - Goal: A run's freeze finishes after any market change, and says what it is measuring as it goes.
   - Other: notes/T-6793-afterchecks.md
@@ -1153,6 +1153,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
+- T-6803 [P2] {L:world-rebuild} Demand explorer shows short stubs and the pair on hover (taking, 2026-12-17, agent t6803)
+  - Context: Her 12-17 on T-6741's stage 1: too many full-length lines. Draw lines only at 100+ trips, as short stubs at the partner city like the game's; with a city selected, hovering another shows the trips between the two; hide a real lower bound the model is over 5x above.
+  - Goal: The explorer reads at a glance: few short stubs, and the pair figure on hover.
+  - Other: notes/T-6741.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
