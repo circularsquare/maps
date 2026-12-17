@@ -87,6 +87,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
+- T-6853 [P2] {L:new-countries} Syria, Lebanon and Jordan built and joined
+  - Context: Her 12-17: after the US work, add Syria, Lebanon and Jordan, the only hole left in Asia, so players can join their networks on either side (Turkey, Iraq, Israel, Saudi Arabia are built). New countries, no cut, at a reach from the fit. Plan per docs/adding-a-country.md first. Sri Lanka stays in T-3764.
+  - Goal: Players can lay track from Turkey through Syria to Jordan and Iraq.
+  - Other: notes/T-3764.md
 - T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town
   - Context: China's 61 county-town zones over 25 km from their town (Guyang 235 km) have new origins and a queued rebuild (t1765-cn), no longer held: it runs on a night with 7 GB of disk beyond the queue's 60 GB floor.
   - Goal: The queued rebuild ships all 61; zone_origins.py then lists no China zone over 25 km.
