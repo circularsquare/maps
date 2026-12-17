@@ -1,204 +1,172 @@
-# T-6730 plan: one long-trip factor per border, a visitors term for tourist towns
+# T-6730 plan: one long-trip factor per border, one visitors count per place
 
-Design round only (worker t6730, 12-17). Nothing in the game, pipeline or values changed. Her words: notes/T-6730.md.
-Scratch scripts and logs (read-only): artifacts/trainworld/scratch/t6730/ (prep.py, prep2.py, common.py, stage1-5;
-the numbers below are from stage1.log, stage3.log, stage4.log, stage4b.log, stage4c.log, stage5.log). Estimates
-work at place centres on the world field, as longtrip_fit's scenarios do; the pass checks them.
+Build plan, 12-17 (planner t6730p), with all her 12-17 answers folded in (notes/T-6730.md) and the check's five fixes
+(notes/T-6730-check.md). Numbers are the design round's (artifacts/trainworld/scratch/t6730, stage1-5 logs) and the
+twtrips preview's (tools/gtmdview/plan-countries.json). Nothing here was run against the game.
+
+**Goals:** none made less true. D3 ("Beaches and other attractions count as places people travel to") is watched:
+today's 319 resort-factor places move to the hotel signal, and the after-check names any that end up with no
+visitors. D5 is only touched in the trip explorer (L4). Track rules: 0 rows added, 0 removed (demand only).
 
 ## Simplest model and the invariant
 
-**Invariant:** a border's factor changes only the trips across that border. Domestic trips, and trips across every
-other border, do not move when it changes. A place's pull on visitors is added visitors, independent of its people.
+**Invariant:** a border's trips are its stored factor times what the market would send across it with no border.
+Nothing else reads the factor: domestic trips and every other border's trips stay put when it changes. A place's
+visitors are one count a day, split home / abroad, added to its attraction where its hotels are.
 
-- **One stored factor per directed country pair** (residents of A going to B), multiplying the pair's trips after the
-  normalisers, as T-6732's domestic levels do. Today the factor sits inside the normalisers too, so raising one
-  border pushes trips off every other border and home: in the in-normaliser fits tried here (stage4b) domestic trips
-  moved France +17%, Britain -17%, Austria +46%. After the normalisers, the fit is closed-form (one division per pair),
-  and a factor can be retuned later without a market pass.
-- **The normalisers count every foreign cell at one constant, b0 = 0.26** (today's `border`, without its income
-  term), so a border town still loses some home trips to the places across the line. Domestic levels are refitted
-  once in the same pass (T-6732's `longtrip_fit.py --fit --levels`), since b0 moves domestic trips once (table below).
-- **Directed, not one number per border:** fitted both ways on 6,025 borders, each factor over its origin's median
-  correlates 0.13 with the reverse one (median gap x6.7), so ties are not symmetric in the data (origin income,
-  nationality counting). Two numbers per border.
-- **Visitors added, not multiplied:** the far part's destination weight becomes `ta + kappa x visitors`, one kappa
-  for the world, at home and abroad alike (the border factor handles abroad). It replaces the resort excess, its two
-  gammas and the six-country off list.
+- **One stored factor per directed country pair** (residents of A to B), 3 significant digits, multiplying the trip
+  numerator. Directed because the two ways correlate 0.13 in the data. Fit is one division per pair.
+- **The normalisers keep today's border weight** (`border` 0.26 x income^`border_eps`, `open_area_border` 0.5 inside
+  the open area), as the weight foreign destinations compete at. Changed from the design round's constant 0.26:
+  that moved domestic trips up to 20% (Serbia -20%, Pakistan -20%, Austria +27%) in countries the levels refit can't
+  reach. Keeping today's weight leaves domestic trips as they are and T-6732's levels need no refit.
+- **Level s = 2.74**, her number ("2.7x looks reasonable yeah"), stored, not re-derived.
+- **Visitors added, not multiplied:** ground weight `a + beta x V_side`, far weight `ta + kappa x V_side`, V_side the
+  part of a place's visitors from the origin's side (home or abroad). Replaces Japan's resort-town rule and the
+  resort factor with one rule. Nothing simpler: a multiplier ties visitors to residents, which she ruled out.
 
-Goes: `border`'s income power `border_eps` (1.503), `open_area_border` (0.5), `border_floors`, the open area as a
-border rule (it stays the list Europe's domestic level reads), the resort factor (`pull_gamma` 0.6, `pull_gamma_x`
-0.25, `pull_off`, `px` everywhere, market_pull.py's resort excess, market_resorts.json). Comes: `border_factors`
-(directed pairs with a figure), each origin's default, one land-border tie, b0, a visitors table, kappa.
+## L1. The factor fit (pipeline and tools only)
 
-## 1. The factor and its fit
+`pipeline/border_fit.py` writes `pipeline/border_factors.json` (one owner): `factors` {"FR>MA": 4.83, ...}, `s`, and
+per pair the source it was fitted to. Unit terms from `Field.normalisers(by_country=True)` at today's weight. Targets,
+residents of A's legs a day to B, first that applies:
+1. **Hand table** `pipeline/border_guesses.json`: the few dozen pairs with no figure, or a filled figure plainly off,
+   ranked by the model's trips; each a written guess with its reason. Starts with Egypt-Libya, Tunisia-Libya,
+   Iran-Afghanistan (pilgrims, migrants; GTMD 40 a day per million, model 4.9), Albania-Serbia (GTMD's crossings
+   fill gives 9,740 a day per million, which looks like Kosovo counted under Serbia), and India-Pakistan both ways at
+   the floor, 0.1 x the origin's median (her 12-17: open on paper, nearly shut; it is on the closed list).
+2. **Closed border** (borders.json commute factor 0): the origin's median x 0.01 (her 12-17). Commutes and outings stay 0.
+3. **Overnight figures on land borders:** StatCan (Canada-US), INEGI (Mexico-US), Eurostat `tour_dem_ttw` 2019 for
+   every European origin (fetched once into data/raw; today only Germany's row is on hand, the rest use GTMD x 0.087).
+4. **GTMD 2.0, 2019,** on pairs without a land border; one-way gaps filled from GTMD's crossings
+   (`trips_s2[B,A] - vflow[B,A]`, 8,151 cells: France-Thailand's return, Morocco-France).
+5. **Land border with no overnight figure:** the origin's median x 0.16 (the measured land pairs' median), capped at GTMD.
+6. **Air floor** on pairs without a land border: FR24 per country pair / 1.3, split by GTMD's direction shares, minus
+   each end's connecting share (Panama 0.63, Qatar 0.46, UAE 0.21).
+7. **No figure:** origin's median x destination's inbound median / world median. The origin's median alone sent
+   Sint Maarten's 13.4x to Poland (8,760 a day per million) and Antigua's 31.6x to Serbia.
+8. **Floor** (her "in the fit"): no factor under 0.1 x its origin's median; lifts Africa's undercounted pairs and
+   other borders open on paper but nearly shut.
+9. **Survey pair floors:** the six international survey floors (London-Paris and five more) raise their border until met.
+Then every factor x s. The twtrips preview is rebuilt from this file (`tools/gtmdview_plan.py` reads it instead of
+the scratch outputs), so she sees the final Serbia and Poland rows before L3's pass.
 
-Targets, residents of A's legs a day to B (`visitors x 2 / 365`), in this order:
-1. **GTMD 2.0 `gtmd2_vflow_int`, 2019,** on every pair without a land border. 18,171 directed cells have it; 8,151
-   more are filled from GTMD's own crossings (`trips_s2[B, A] - vflow[B, A]`: crossings from B to A are B's residents
-   going plus A's coming home), which fixes the one-way pairs she saw (Morocco to France 0.57M a year this way).
-   Checked: Eurostat's German overnight trips to Spain are 1.02x GTMD's, so far pairs need no overnight discount.
-2. **Overnight figures on land borders:** StatCan (Canada to the US 22.3M overnight), INEGI (Mexico to the US 19.6M:
-   interior plus border tourists), Eurostat `tour_dem_ttw` 2019 for European origins (to fetch in the build; only
-   Germany's row is on hand). GTMD's land-border cells are far above overnight counts and not by a steady ratio:
-   overnight / GTMD is 0.06 (DE-NL), 0.08 (DE-AT, 144.5M in GTMD), 0.09 (DE-CH, DE-PL), 0.25 (DE-FR), 0.56 (CA-US,
-   MX-US). DE-IT, not touching, is 0.72. Leave-one-out, GTMD x the others' median misses by x4.0 on average, so a
-   ratio can't stand in.
-3. **A land border with no overnight figure** takes its origin's median factor (weighted by trips) x the land-border
-   tie (median of the measured pairs' factor over their origin's median: 0.16; spread x2.5), capped where it would
-   pass GTMD's all-visitors count. 12% of legs abroad sit on these after the fit (US-Mexico, US-Canada from the US
-   side, China-Hong Kong, Malaysia-Singapore, most of Africa and Asia's land borders).
-4. **Air as a floor on pairs without a land border:** FR24 summed per country pair, both ways / 1.3 (the explorer's
-   cut), split by GTMD's direction shares, less each end's connecting share. It lifts 1,531 directed pairs (16% of
-   legs abroad after): Turkey-Germany, India-UAE, Turkey-Britain, US-Netherlands are the biggest, mostly diaspora
-   trips GTMD misses (a destination counting arrivals by nationality drops its own citizens living abroad).
-5. **Pairs with no figure:** the origin's median.
+## L2. Visitors (pipeline and tools only)
 
-Connecting share per country, from air over GTMD on pairs without a land border: Panama 0.63, Qatar 0.46, UAE 0.21;
-everyone else 0 (the Channel Islands, Man and Kosovo at the 0.9 cap are GTMD gaps, not hubs). Land border = Natural
-Earth 10m outlines within about 5 km (338 pairs; Britain-France is not one, Spain-Andorra and Spain-Morocco are).
+`pipeline/market_visitors.py` writes `pipeline/market_visitors.json` (one owner), replacing market_pull.py,
+market_resorts.py and market_tourism.py (market_tourism.csv stays: it is the published counts).
+- **Hotels:** OSM tourism=hotel and tourism=guest_house (nodes and ways) per r5 cell, read in one sweep of the
+  Geofabrik extracts by `attractions_osm.py`'s reader (it already filters on `tourism`; keep these two values in a
+  second output). About 2.5 h of machine time, downloads deleted as it goes (T-2667's sweep).
+- **V, visitors a day:** Japan's 79 towns their published count / 365; everywhere else
+  `r x max(0, H - country's hotels per resident x people)`. r is one world number, the median over the 79 towns of
+  published V over their hotel excess. Checked, not fitted, on air arrivals at resort airports with no hub traffic.
+- **Share from abroad f:** a hand list for the top ~50 places by V, each with a reason (Hurghada 0.95, her figure;
+  Sharm, Mallorca, Antalya, Cancun, Phuket, Bali; Hakone and Atami low). Default: the country's inbound far legs over
+  inbound plus domestic far legs (from L1's factors and today's market).
+- **Where they land:** each r5 cell and each pack site takes its place's V by its share of the place's hotels; a
+  Japanese town with no OSM hotel in its outline uses its point. Japan's `spots` and the 3 km `spot_km` go.
+- kappa fitted on the field so the far term adds 2 x 0.8 x V legs a day over the world (0.8: Hakone's share from 25 km+).
 
-**Overall level:** every factor x s, one number, so world legs abroad stay today's 25.7M a day (her 12-16 "keep
-generous overall"): s = 2.74, so every country goes abroad about 2.7x its real overnight-ish rate. Tried and dropped:
-weighting the game's trips by an overnight share by distance (stage4.log): with its midpoint at 100-400 km the
-measured land-border ties keep the same spread (x2.4-2.5), and the midpoint Japan's JTA split wants (about 200 km)
-leaves their median at 0.31, so it explains nothing and adds a curve.
+## L3. The switch, with one market-only pass (sim/ and app/: the orchestrator's)
 
-Stored: about 19,000 directed factors (2 significant digits, about 230 KB in the registry, 7% of its 3.45 MB; 99%
-of legs abroad ride on 8,600 of them), 140 origin defaults, the tie, b0. Fitted factors run 0.004-6.5 (10th-90th
-percentile); 1,408 are over 10, the tourist islands (US-Aruba 181).
-
-Her Africa point (12-16, not urgent): 5,837 fitted pairs sit under a tenth of their origin's median (6% of legs
-abroad). A floor of 0.1 x the origin's median is one number; left out of the estimates, her call when to add it.
-
-## 2. Airport catchments and connecting passengers
-
-- **Shape:** a place's far trips split over the airports within 150 km (market_zones' `AIR_RADIUS_KM`) by passengers
-  x exp(-km / 50). A flight pair is compared with the game's trips between the two catchments. Hubs differ only by
-  being bigger, so they hold their share further out; no hub list. The same weights spread an airport's arrivals
-  over places for the visitors signal.
-- Why: the explorer gives each airport to the nearest place within 75 km, which hands Dubrovnik's passengers to
-  Trebinje (63 arrivals a resident a year), Malpensa's to Novara, Noi Bai's to Hiep Hoa, Bengaluru's to Dodballapur.
-- **Connecting passengers can't be taken out yet.** FR24 counts flights, not where people end their trip. At country
-  level it shows (Qatar, Panama, UAE above). At an airport it doesn't: on air arrivals over the country's rate, Dallas
-  (69k a day), Chicago, Atlanta, Denver and Charlotte rank among the world's top visitor places; leaving out the 50
-  busiest airports instead drops Mallorca from 42k to 1.5k and Las Vegas and Orlando to 0. Ways out: a published
-  connecting share for about 15 hubs (a hand table), or a signal with no transfers (part 3).
-
-## 3. Tourist towns: added visitors
-
-- **Form:** far destination weight `ta + kappa x V`, V a place's visitor arrivals a day over what its country's rate a
-  resident gives (`max(0, arrivals - country's arrivals a resident x its people)`). kappa fitted so the term adds
-  twice the visitors as legs (in and out): **kappa = 550** on air. Domestic trips move under 1% in the 23 countries
-  checked.
-- At kappa 550, on air: Hurghada's far pull x73 (today at most x1.45 from abroad), Sharm x143, Mallorca x20, Marrakesh
-  x2.4 (today x1, not on the resort list), Paris x1.45, Madrid x1.08. Aruba is a country of one place: its visitors
-  come through the border factor (US-Aruba 181), not this term.
-- **Signal:** air arrivals per resident is the lead she gave; the catch is part 2's hubs. The other is OSM
-  accommodation (tourism=hotel, guest_house, hostel, apartment, motel, camp_site; beds or rooms where tagged, else a
-  count), read from the country extracts the way attractions_osm.py reads sights: no connecting passengers, every
-  country. Not measured here (no extracts on hand). I would take OSM, with air as its check.
-- **Her T-6732 call:** big-city pull dropped as having no evidence. This term gives tourist cities extra far pull on
-  evidence (Paris x1.45, London, Istanbul, Dubai, Bangkok on the air signal). Hers to accept.
-- FR24's terms allow derived aggregates with credit; a visitors figure a place is one.
-
-## 4. What stays for T-6818
-
-This task sets how many trips cross each border and how a country's far trips favour its tourist places. T-6818
-(thinking stage) would set which city pairs carry them in the flying range, from flights over the catchments of part
-2, inside this task's country-pair totals. What is left for it, after this plan: Paris-Marrakesh 953 a day against
-3,214 by air, though France-Morocco as a whole is above its figure (45k legs a day against s x GTMD 35k): the game
-spreads a border's trips over every place by distance, while real far trips bunch on the big cities and airports.
-7,470 cross-border flight pairs stay under their air count. London-Paris (below) is the same shape.
-
-## The expected effect
-
-Legs abroad a resident a day, field level (unzoned cells in); domestic is before the levels refit. Factors as part 1
-(with Germany's Eurostat row only: other European land borders take GTMD x 0.087, Germany's land-border median, as a
-stand-in, so European rows will move once the full table is in); visitors on air, every airport (hubs included).
-
-| Country | Today | After | x | GTMD (all visitors) | Domestic | Top destinations after |
-|---|---|---|---|---|---|---|
-| US | 0.00319 | 0.00445 | 1.39 | 0.00268 | +1% | CA 13%, MX 9%, GB 5% |
-| Japan | 0.00592 | 0.00335 | 0.57 | 0.00120 | -3% | KR 17%, US 11%, CN 10% |
-| Britain | 0.01140 | 0.02466 | 2.16 | 0.00967 | +3% | ES 17%, FR 11%, NL 6% |
-| France | 0.02569 | 0.01164 | 0.45 | 0.01039 | +10% | GB 7%, MA 6%, AT 5% |
-| Germany | 0.02015 | 0.02202 | 1.09 | 0.03820 | +7% | AT 10%, IT 9%, ES 9% |
-| Netherlands | 0.03857 | 0.05366 | 1.39 | 0.05387 | +14% | AT 15%, DE 13%, FR 10% |
-| Austria | 0.05630 | 0.02873 | 0.51 | 0.05461 | +27% | CZ 17%, HR 11%, DE 7% |
-| China | 0.00035 | 0.00077 | 2.17 | 0.00061 | -3% | TH 14%, JP 13%, KR 8% |
-| India | 0.00010 | 0.00032 | 3.06 | 0.00011 | -8% | AE 18%, TH 7%, SA 6% |
-| Brazil | 0.00083 | 0.00064 | 0.77 | 0.00038 | -7% | US 22%, IT 9%, CL 7% |
-| Mexico | 0.00245 | 0.00271 | 1.11 | 0.00162 | -11% | US 82% |
-| Canada | 0.01359 | 0.01466 | 1.08 | 0.00770 | -4% | US 55%, MX 5% |
-| Korea | 0.01094 | 0.01050 | 0.96 | 0.00374 | -1% | JP 22%, CN 12%, VN 12% |
-| Egypt | 0.00373 | 0.00130 | 0.35 | 0.00068 | -8% | SA 9%, KW 9%, AE 8% |
-| Morocco | 0.00155 | 0.00298 | 1.93 | 0.00110 | -11% | FR 10%, DE 9%, NL 8% |
-| Pakistan | 0.00021 | 0.00089 | 4.23 | 0.00011 | -20% | RU 15%, SA 14% |
-| Singapore | 0.13852 | 0.03200 | 0.23 | 0.01907 | 0% | MY 28%, ID 15%, TH 12% |
-| World legs a day | 25.7M | 25.7M | | 21.4M (overnight-ish targets 9.4M) | | |
-
-Pakistan's 4x is its defaults (Russia 15%: GTMD has no Pakistan-Russia figure, and Russia is big on the field);
-Germany stays under GTMD because GTMD's German land-border cells are mostly same-day.
-
-Flight-pair verdicts (the explorer's own rule: model against FR24 / 1.3 as a floor, its nearest-place mapping):
-
-| | past | near | ok |
-|---|---|---|---|
-| All 17,113 flight pairs, today | 11,248 | 580 | 5,285 |
-| After | 10,835 | 889 | 5,389 |
-| The 9,868 across a border, today | 8,083 | 241 | 1,544 |
-| After | 7,470 | 442 | 1,956 |
-
-Named pairs, average day both ways (real air, explorer mapping; catchments in brackets):
-
-| Pair | Real | Today | After |
-|---|---|---|---|
-| Paris - Marrakesh | 3,214 (3,437) | 103 (174) | 953 (1,404) |
-| Madrid - Hurghada | 44 | 1 | 7 |
-| New York - Aruba | 1,510 | 17 (33) | 959 (973) |
-| Lahore - Riyadh | 745 | 139 (210) | 1,048 (1,546) |
-| London - Paris | 2,184 air; 28,091 rail + air (survey floor) | 31,795 | **18,191** |
-
-**London-Paris falls under its survey floor** (Britain to France is fitted to GTMD, 13.0M visits, and the game spreads
-them over every pair). Fix in the fit: the six international survey floors (London-Paris, Paris-Brussels,
-Amsterdam-Brussels, Madrid-Lisbon air, Copenhagen-Stockholm air, Singapore-Kuala Lumpur air) raise their border's
-factor until met (Britain-France about x1.55). Madrid-Hurghada stays low because Spain-Egypt is small in GTMD
-(0.10M visits a year) and Hurghada's share of it is small.
-
-## The build (after her yes)
+The rule reads both tables; the old resort pieces go; one pass bakes zones and rows; beta refitted after it
+(T-3280's way: median of the 79 towns' own fits). Check fix 3: L1 runs before the pass, so `dep` and "elsewhere"
+are baked with the final factors. A later factor change needs a market-only pass (about 2 h of machine time).
 
 | Where | What |
 |---|---|
-| `pipeline/border_fit.py` (new) | targets as part 1 (GTMD 2019 from data/raw/gtmd2, Eurostat tour_dem_ttw 2019 fetched once into data/raw, StatCan and INEGI as international rows in survey_targets.json, FR24 country pairs), unit terms from `Field.normalisers(by_country=True)` at b0, closed-form factors, s, survey pair floors; writes `border_factors` into longhaul.json |
-| `pipeline/longhaul.json` | `border_factors` {"FR>MA": 4.8, ...}, `border_default` {origin: x}, `land_tie`, `border_norm` 0.26; drop `border_eps`, `open_area_border`, `border_floors` (`border` becomes `border_norm`) |
-| `pipeline/borders.py` | `long_factor`, `long_pair_floor`, `long_floor_matrix` become one lookup; closed borders keep 0 in both trips and normalisers (today the normaliser still counts a closed border) |
-| `pipeline/market_zones.py` | normalisers at b0; each zone's `dep` with the factors applied, from the by-country terms (fix 1 of T-6732 again: "elsewhere" stays right); visitors in the far weight; `cell_excess`, `PULL` go |
-| `pipeline/market_pull.py`, `market_pull.json`, `market_resorts.json` | become the visitors table and kappa (or go, with a new `market_visitors.py`) |
-| `sim/src/demand/intercity.rs`, `intercity/borders.rs`, `corridor_file.rs`, `market.rs`, `selection.rs`, `build.rs`, `api.rs`, `t4632.rs`, tests | `Rule` fields as above; `rule_b` reads the pair's factor; `pull_gamma_of` and `px` go, `ta` carries the visitors |
-| `app/src/game/marketRule.ts`, `checks/t1148-market-rule.mjs` | the same in TypeScript, parity held |
-| `pipeline/longtrip_fit.py`, `longhaul_fit.py`, `purpose_fit.py`, tests (`test_longtrip_fit.py`, `test_crossunit_borders.py`) | readers of the old border knobs |
-| `tools/demandview/helper.py` | catchments for flight pairs (part 2) |
-| docs | regional.md 5.1, demand-worldwide.md "The world market's long trips", demand-plain.md, data-register.md (GTMD, Eurostat, StatCan, INEGI cells), wiki/between-cities.md, DECISIONS.md (factor after normalisers; directed; land-border tie; s; visitors) |
+| `pipeline/market_zones.py#normalisers#site_tourism#cell_excess#PULL` | weight unchanged; per-zone abroad parts weighted by factor / weight (`zone_ag`, `zone_at`); visitors into `a`, `ta`, `zone_tw`; resort excess goes |
+| `pipeline/borders.py#long_factor#long_pair_floor#long_floor_matrix` | normaliser weight only; `border_floors` goes; trip factor read from border_factors.json |
+| registry build (`market.rule`) | copies `border_factors` and `s` in; the sim and app stop importing longhaul.json (check fix 2) |
+| `sim/src/demand/intercity.rs#Rule#pair_floor#border_factor#pull_gamma_of#longhaul_defaults` | `border_factors` lookup for trips; today's weight renamed the normaliser weight; pull fields go |
+| `sim/src/demand/intercity/borders.rs#long_b#rule_b` | trip factor x the sandbox ratio, no cap at 1 |
+| `sim/src/demand/intercity/corridor_file.rs#TripPrep::of` | nc x nc factor table; pull vectors go |
+| `sim/src/demand/intercity/build.rs#*` | `dep` from `zone_ag`/`zone_at`; `zone_tw` as visitors |
+| `sim/src/demand/intercity/api.rs#place_elsewhere_split` | foreign parts x factor / weight |
+| `sim/src/demand/intercity/mem.rs#*`, `market.rs`, `selection.rs`, `t4632.rs`, `tests.rs` | new arrays counted; tests on the old fields rewritten |
+| `app/src/game/marketRule.ts#ruleBorder#pairFloor#border#pullOf#acrossOf#borderShare#countrySums` | parity with the sim |
+| `app/src/game/borderMults.ts#stepBorder#ratioOf#NO_BORDER` | factors over 1: no fallback to 1, ratio = v / own |
+| `app/src/ui/inspector/CountryView.tsx#CountryView` | typed value no longer capped at 1 |
+| `checks/t1148-market-rule.mjs`, `checks/market_check.py`, `tools/worker_allowlist.py` | parity, zone arrays, allowlist |
+| `pipeline/longtrip_fit.py`, `longhaul_fit.py`, `purpose_fit.py`, `test_longtrip_fit.py`, `test_crossunit_borders.py`, `test_market_tourism.py` | readers of the old knobs and files |
+| docs | regional.md 5.1 (border, closed, resort pieces), demand-worldwide.md "The world market's long trips" and "Resort towns", demand-market.md "Touristy zones", demand-plain.md, data-register.md (GTMD, Eurostat, StatCan, INEGI, OSM hotels), code-map.md, wiki/between-cities.md markers, DECISIONS.md (directed factor after the normalisers, s, the default and floor, visitors) |
 
-Order: build in a tree -> unit tests and parity -> one market-only pass (normalisers at b0 and the visitors: about
-1.5-2 h on 6 world cores, 2.3 h measured on 4, notes/T-5548-remaining-estimate.md) -> levels refit and border refit
-on the pass's own terms (no second pass: factors apply after the normalisers) -> after-check.
+## L4. Airport catchments in the explorer (tools only)
 
-**Done when** (on the pass's output): every fitted directed pair within 5% of s x its target and world legs abroad
-within 2% of 25.7M; the US and Japan rows and Europe's pair within 3% after the levels refit (T-6732's items 1-2);
-the six survey floors met; the visitors term adds 2 x visitors' arrivals in legs; cross-border flight pairs under
-their air count at or below 7,470; nothing odd for a player (no country's domestic trips off more than 10% after the
-refit; no place's far pull up except by its visitors).
+`tools/demandview/helper.py` and the twtrips Airports tab: a place's far trips split over airports within 150 km by
+passengers x exp(-km / 50); the zone an airport lies in always takes a share, measured to the zone's land, not its
+centre (DBV gives its own zone its share). Also her 12-17 twtrips ask: dots for tiny countries (Luxembourg) so they
+can be clicked.
 
-Cost in landings: one build landing with its pass. Complexity: adds a 19,000-number table, a fit script, three
-small sources and the visitors table; removes the income border rule, the open-area border, border floors and the
-resort factor with its off list.
+## Readers (grep, 12-17; owner in brackets)
 
-## For her
+- `border_eps`, `border`, `open_area_border` [pipeline/longhaul.json]: intercity.rs:66,91-120,245; corridor_file.rs:86;
+  marketRule.ts:23,54-62,417-427,534; borders.py:83-102; market_zones.py:285,313; longtrip_fit.py:40,139-160,192-202;
+  purpose_fit.py:17; registry.json (market.rule)
+- `border_floors` [longhaul.json, empty]: intercity.rs:99-120,228-238; marketRule.ts:57,62,418; borders.py:72,102
+- resort factor `px`, `pull_*` [market_pull.json]: intercity.rs:75-80,148-149,179-185,950; corridor_file.rs:97-101;
+  marketRule.ts:55,452-456,536,571; market_zones.py:66-71,145-147,216-223,633; gtmdview_plan.py:132-147,263-269;
+  market_resorts.json read at purpose_fit.py:154-187; worker_allowlist.py:55
+- `zone_tw`, `tw_beta`, `spot_km` [market_tourism.json]: build.rs:286-297; intercity.rs:351-355,537-538,596-597;
+  market_zones.py:72-94,639; test_market_tourism.py
+- the sandbox's cap at 1: borders.rs:132; marketRule.ts:443,512; borderMults.ts:31-48; CountryView.tsx:110
+- `dep` and elsewhere: build.rs:194-198,267; api.rs:179-217; mem.rs:107; market_check.py:69
 
-- The overall level: s = 2.7, so every country goes abroad about 2.7x its real rate (against GTMD: Japan 2.8x,
-  today 4.9x; Britain 2.6x, today 1.2x). Fine, or lower?
-- The visitors signal: OSM accommodation (my pick) or air with a hand list of hub connecting shares.
-- Paris, London and other tourist cities gain far pull from visitors (Paris x1.45): the evidence-based cousin of
-  the big-city pull she dropped in T-6732.
-- The Africa floor (0.1 x the origin's median): now or later.
+## Deletes
+
+- market_pull.py, market_pull.json, market_resorts.py, market_resorts.json, market_tourism.py (into market_visitors.py)
+- `px`, `pull_gamma`, `pull_gamma_x`, `pull_off`, `pull_gamma_of`, `pullOf`, `cell_excess`, `PULL`, Japan's `spots`, `spot_km`
+- `border_floors` and its fallbacks; the longhaul.json defaults compiled into the sim and app; `NO_BORDER`
+- the sandbox's cap at 1 on a pair's long-trip factor (`min(1, b x)`: borders.rs once, marketRule.ts twice)
+
+## What the player will see
+
+Long trips abroad change country by country: from the design round, Britain about 2.2x today, the US 1.4x, Japan
+0.57x, France 0.45x, Singapore 0.23x; Serbia up about 6x, Poland level. Trips at home stay as they are. Across a
+closed border (the two Koreas) a trickle of long trips, 1% of the origin's usual; India-Pakistan a tenth. The country view's
+Border multipliers list keeps its trips a day beside each factor (her ask; it is already there); most factors are
+now above 1, up to about 180 for tourist islands. Tourist places draw far trips by their hotels: Hurghada, Sharm
+and Mallorca many times more, Paris a little more; Japan's resort towns about as now, landing where their hotels
+are (Kinosaki's onsen street, not Toyooka's centre). Zones full of hotels anywhere lean touristy at weekends, as
+Japan's resort towns do now. In a sandbox, a factor can be typed above 1.
+
+## Not asked for
+
+- Should the sandbox stepper go above 1 (2, 5, 10, 20, 50, 100)? Without it, stepping up from 4.8 stays at 4.8.
+- Floor at a tenth of the world median instead of the origin's? It would lift Africa as a whole, not only its odd pairs.
+- In twtrips, colour after / (level x real), so an exactly fitted pair reads 1.0x?
+
+## Edit time and derived state
+
+Edit time: nothing per edit or preview; the nc x nc factor table is built once per composition as today (a lookup
+replaces a power). Derived state: zone `dep`, "elsewhere" and the rows' near totals are baked with the factors in
+the pass (owner border_fit.py's file); visitors baked into `a`, `ta`, `zone_tw` (owner market_visitors.json).
+
+## Done when
+
+- L1: every pair with a target at s x target within 1%; Serbia and Poland rows shown to her again from the file.
+- L2: Japan's 79 towns' V equal the table; r and kappa printed; the 319 resort places listed with their V.
+- L3, on the pass's output against master's in the same run: each country's domestic legs within 1%; each fitted
+  pair within 5% of s x target; Hakone and Atami arrivals within 10% (32,556 and 9,511); the six survey floors met;
+  cross-border flight pairs under their air count at most 7,470; no place's far pull up except by visitors.
+- L4: DBV's catchment gives its own zone a share; the explorer's verdict counts printed before and after.
+
+Done command (L3): `agent_cargo.py test --demand`; `npm run check --prefix trainworld/app`;
+`node trainworld/checks/t1148-market-rule.mjs`; pytest on test_crossunit_borders.py, test_longtrip_fit.py and
+the visitors test; `wiki_build.py`; `market_check.py`; `gates.mjs --change feature`. Fixtures: tests.rs's border
+and closed-border tests and t4632.rs's border table cases. Tests must show: a factor change moves only its pair; a
+closed pair gets median x 0.01; a sandbox value above 1 holds; visitors move only where trips end.
+
+## Estimate and builders
+
+Similar finished work: T-6732 (one landing plus a market pass, +410 / -1114 lines, two builder runs and an
+after-check over about 14 h), T-6048 (42 min), T-4632 (46 min over two runs), T-2667's OSM sweep (2.5 h machine).
+- L1 border fit: about 120 min, Opus (data correctness). Pipeline and tools only.
+- L2 visitors: about 100 min plus the 2.5 h sweep, Opus. Pipeline and tools only.
+- L3 switch: about 150 min plus a 1.5-2.3 h pass, Opus. Needs the trainworld orchestrator (sim/ and app/).
+  If it runs over, split the app's sandbox pieces out; never split the border and visitor switches (two passes).
+- L4 catchments and tiny-country dots: about 60 min, Sonnet. Tools only.
+Order: L1 and L2 in parallel, then L3; L4 any time.
+
+VERDICT: simplest
