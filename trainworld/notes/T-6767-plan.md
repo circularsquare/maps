@@ -1,5 +1,7 @@
 # T-6767 plan: the I5 check runs a line at a time, never the whole map at once
 
+**Call made mid-build, 12-17 00:21 (orchestrator, to t6767):** Rerun after the Neon diagnosis (your tree's trainworld/notes/T-6767-diagnosis.md). The single core came from the runner forcing --cores 1; that is fixed on master (T-6776), so this resume's hosted game gets 3 cores. Steps: rebase your tree onto master first (node trainworld/checks/agent-tree.mjs rebase t6767). Then the North America day-792 run again: if line 178's sweep task stays under the same run's blueprint quote, no chunking; if it still trips the stop rule, add the per-line cursor the diagnosis describes (split a long line by entry range, changed lines first, every line once a lap) and rerun once. The I5 drawn-gap banner on this save is old (not from your change): leave it. Finish the station click and a 60 s idle lap, and report with Fate.
+
 Written 12-16 against master 7bc4af6f9, from notes/T-6767.md (the measurements). Paths are under `trainworld/app/src/`
 unless they start with `sim/`. Nothing here was run. Builder: Astra (app code, plus one Rust test helper).
 
