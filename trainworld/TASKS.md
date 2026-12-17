@@ -195,14 +195,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
-- T-6758 [P3] {L:edit-speed} Edit bench click run works on a production build
-  - Context: The click run's track point helper (checks/lib/actions.mjs trackPoint) imports src/map/trackStrokes.ts, which a production build from perf_bench build doesn't serve, so edit_bench --dist dies at the first click (b6750, 12-16). Before-and-after pairs on old commits then need a tree per commit under Vite. About 20 min, Astra.
-  - Goal: edit_bench --dist runs the Asia click run, so a pair of production builds can be timed back to back
-- T-6764 [P2] {L:edit-speed} {goal:P1} Station hover check is fast again on her Asia save
-  - Context: Profiled 12-16 (notes/T-6764.md): on her Asia trunk the hover check runs Network::check_line 12 times on the same 3 long lines, 77% of its 37 ms. Fix: check each line once per state (derive already stores line_broken; affected_lines, check()'s re-check and the rollback reuse it): 12 calls to 3, about 60% off. Needs a plan.
-  - Goal: The station hover check on her Asia save costs about what it did on 11-29 (10-19 ms)
 - T-6766 [P2] {L:edit-speed} {goal:P1} Blueprint track stays shown after switching tools
-  - Context: L2-L4 of notes/T-6766-plan.md: drawing timeouts and the rest of the page redo
+  - Context: L1 landed 12-16; not yet seen working on her North America save (pack timeouts in the check). L2-L4 of notes/T-6766-plan.md are T-6781, T-6782, T-6783.
   - Goal: Track she just placed stays drawn when she switches tools, on her North America save
 - T-6767 [P2] {L:edit-speed} {goal:P1} No 5-6 s wait for clicks after a pause
   - Context: Measured 12-16 (notes/T-6767.md): the 5-6 s block is the dev-only full-map I5 invariant sweep (clockInvariants.ts sweepSome -> checkDrawn), on 8800 only, 89-90% of her waits; 58-61% is railPolylines.ts distTo testing every stand point against its whole line. Fix: check only edited lines and test a stand point against its own piece. Players never run it.
@@ -210,14 +204,30 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6773 [P1] {L:edit-speed} {goal:P1} Placed track stays drawn when the map's anchor moves
-  - Context: Her 12-16 report on 8800: placed track disappears, then comes back. A far pan moves the draw anchor; the stand-in drawn at the click keeps the old anchor's units, so it is drawn far away until the edit's answer arrives. Fix: each pending entry keeps its anchor and is drawn shifted. Before T-6766 L2. Needs a plan, about 40 min.
-  - Goal: Track placed while the map's anchor moves stays drawn where it was placed
-  - Other: notes/T-6766-diagnosis-2026-12-16.md
-- T-6774 [P3] {L:edit-speed} {goal:P1} Far pans don't hold edits 11 s on big saves
-  - Context: From T-6773's diagnosis: on her NA save an anchor move rebuilds the whole worker state in one task, about 11 s, holding every edit, preview and click behind it. T-1170's shift path should make it cheap. First a lap per state step to show where the time goes, then a plan.
-  - Goal: Edits right after a far pan wait no longer than they do without the pan
-  - Other: notes/T-6766-diagnosis-2026-12-16.md
+- T-6774 [P2] {L:edit-speed} {goal:P1} A far pan keeps line layout and redraws only positions (taking, 2026-12-17, agent t6774)
+  - Context: On her NA save an anchor move rebuilds the whole worker state in one task, about 11 s, holding every edit behind it (T-6773's diagnosis). Landing 1 of 4 of notes/T-6774-plan.md (positions stay in world units until the post; the rest are T-6784, T-6785, T-6786), with a step 0 lap gate on her save. About 90 min, Astra.
+  - Goal: A far pan keeps splits, band rows, bands, plans and slots; the every-8th-move and over-3,200 km full rebuilds are gone
+  - Other: notes/T-6774-plan.md
+- T-6782 [P2] {L:edit-speed} {goal:P1} The tools' world is waiting edits over the world (taking, 2026-12-17, agent t6782)
+  - Context: T-6766's landing 3 (notes/T-6766-plan.md 'L3'): clickWorld is the last state's world with every patch it doesn't hold yet laid on, so the client's second patch list and its re-lay loop go. Nothing new for players. 70-90 min, Astra.
+  - Goal: One list of waiting patches; clickWorld derived from it
+  - Other: notes/T-6766-plan.md
+- T-6783 [P2] {L:edit-speed} {after:T-6782} {goal:P1} Waiting edits end by a fact, never by a timer
+  - Context: T-6766's landing 4 (notes/T-6766-plan.md 'L4'): the 30 s backstop timers and the separate edits-out list go; every waiting edit ends by a number, a refusal, a restart or a load. Nothing new for players. 60-80 min, Astra.
+  - Goal: No backstop timers on sent edits; edits out read off the one table
+  - Other: notes/T-6766-plan.md
+- T-6784 [P2] {L:edit-speed} {after:T-6774} {goal:P1} Track drawing stays in world units until it is posted
+  - Context: T-6774's landing 2 (notes/T-6774-plan.md, checked with it): deletes edgeDrawn and railDrawn. Measures worker memory once (perf_bench NYC): cached positions become float64, and that goes to Anita. 75-90 min, Astra.
+  - Goal: Track drawing needs no float32 copies kept per anchor
+  - Other: notes/T-6774-plan.md
+- T-6785 [P2] {L:edit-speed} {after:T-6784} {goal:P1} Line drawing and train samples stay in world units
+  - Context: T-6774's landing 3 (notes/T-6774-plan.md): deletes lineRailsDrawn, lineDrawn, SHIFT_REACH and drawnJoins' skip of far endpoints, which also ends the false I5 banner after a pan. 75-90 min, Astra.
+  - Goal: Line strokes and samples aren't laid again on a far pan; no false I5 banner after one
+  - Other: notes/T-6774-plan.md
+- T-6786 [P2] {L:edit-speed} {after:T-6785} {goal:P1} A far pan posts the network without rebuilding anything
+  - Context: T-6774's landing 4 (notes/T-6774-plan.md): the last float32 copies go; a move is only a post. Leaves the whole post plus the page's take of it (454 ms on her NA save). 75-90 min, Astra.
+  - Goal: An edit right after a far pan waits no longer than one without the pan
+  - Other: notes/T-6774-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -275,9 +285,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6743 [P2] {L:small-fixes} Translation sweep fails on master for existing keys
   - Context: i18n.mjs --no-scan fails on master for keys that already exist: help.shiftTrack, help.autoClick, help.autoTrack, and trackPicture.makeAuto in 15 languages. Small Neon translation task, about 20 minutes. Blocks the next release's translation check.
   - Goal: The release translation sweep passes on master.
-- T-6771 [P2] {L:small-fixes} Clicking + N stations passed twice adds them twice
-  - Context: Her 12-16 ~23:3x (screenshot, Line 5): spam clicking '+ 5 stations passed' in the line panel adds the passed stations twice, so the route repeats most stops. A second click should find them already added. Probably small: Astra.
-  - Goal: However fast it is clicked, + N stations passed adds each passed station once.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -747,19 +754,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6723 landed 12-16 (8744572a0): World Sandbox day-73 load settle now 11 rounds, 3.34 s in its paired native run, a different measure from T-6603's 8.11 s full load before T-6551. Left: one native load of that save on master against a pre-T-6551 build, same method; close if no slower.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
-- T-6777 [P3] {L:track-simplify} Held Helsinki save keeps its station push on reload
-  - Context: The ignored test t6518_held_saves_keep_station_pushes fails on master (12-17, found under T-6726): Helsinki day 50, level 68, repaired piece 425 key 0 moves 1.8 mm against a 1 mm limit after the split 64-303 to 64-524. Unknown since when. Needs a diagnosis: real drift or a test that pins internals.
-  - Goal: The held-saves station push test passes on master, or is rewritten to check what a player would see
-- T-6779 [P2] {L:track-simplify} {goal:T4} Joins between multi-track pieces always lay correctly
-  - Context: T-6726 lands with a refusal for a join whose rails can't meet within 0.5 m (a known gap against Track 4, not a rule). Her 12-17: 'they should just join correctly.' Make every such join lay its rails so they meet, and delete the refusal. Design round running: notes/T-6726-design-2.md.
-  - Goal: No edit is refused because a join's rails wouldn't meet; the refusal and its message are gone
-  - Other: notes/T-6726-design-2.md
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-6777 [P3] {L:track-simplify} Held Helsinki save keeps its station push on reload
-  - Context: The ignored test t6518_held_saves_keep_station_pushes fails on master (12-17, found under T-6726): Helsinki day 50, level 68, repaired piece 425 key 0 moves 1.8 mm against a 1 mm limit after the split 64-303 to 64-524. Unknown since when. Needs a diagnosis: real drift or a test that pins internals.
-  - Goal: The held-saves station push test passes on master, or is rewritten to check what a player would see
 - T-6618 [P2] {L:track-simplify} {goal:T3} Old saves load without fake diagonal joins
   - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
@@ -834,13 +831,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6769 [P2] {L:track-rework} Added track rejoins normal spacing past a side platform
-  - Context: Her 12-16 ~22:20 (Paevalja pst screenshots): a track added beside a side platform stays 10 m off its whole length; a platform added beside a track pushes it out only alongside and curves back. She wants the first to look like the second, no refusal, and the inner side platform not narrowed. Rule wording: ask a-2026-12-16-54. Needs an Opus plan.
-  - Goal: Adding a track beside a side platform looks like adding the platform beside the track: clear alongside it, normal spacing past it, platforms full width.
-  - Other: notes/T-6769.md
-- T-6775 [P3] {L:track-rework} Overlapping platforms draw as one grey shape
-  - Context: Her 12-16 ~23:55, after T-6770 let facing platforms overlap: 'when platforms overlap itd be nice if their opacities didnt add, but rather their shapes just merged and there was one color of grey'. Today each strip is drawn see-through, so where two overlap the grey is darker. Needs a short plan; about 30 min, Astra.
-  - Goal: Where platforms overlap, the overlap is the same grey as the rest of the platform
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1000,6 +990,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Astra workers' agent_cargo runs claim cores like other workers' do.
 - T-6745 [P3] {L:checks} Workers read held saves in place
   - Context: agent_cargo.py --save refuses artifacts/trainworld/held-saves/saves/ for workers, so workers ask for fetched copies of held saves. Tooling.
+- T-6787 [P2] {L:checks} Waiting-click checks pass on master again
+  - Context: 12-17 02:45: on master, t4214-waiting-clicks fails 'track then station' and 'stations then a switch to delete'; t4170-one-path can't press the Station tool button. They are the standing checks for the T-6766 page redo (T-6781 to T-6783). Ran with 1 core free: first rerun with cores free. Logs: artifacts/trainworld/scratch/orchestrator/t4214-master.log, t4170-master.log.
+  - Goal: Both checks pass on master, or show a real bug that gets its own task
   - Goal: Workers read held saves in place, read-only. The allowlist change gets a Neon review before it goes in.
 - T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
   - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
@@ -1007,10 +1000,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines
   - Context: Found at T-6751's landing 12-16: node trainworld/checks/t2405-diagram-hidden.mjs nyc prints PASS on master with 0 complexes and 0 lines (NaN% covered), so it checks nothing. Its input comes through checks/diagram-saves.mjs openSave. Not looked into.
   - Goal: The check loads NYC's lines and fails when it loads none
-- T-6776 [P3] {L:checks} Hosted test games don't start on a single core
-  - Context: 12-17: t6773's and t6767's hosted North America games both started while other jobs held the cores and got 1 core, so loads timed out, reads took 165 s and t6767's timings were skewed. The game takes whatever is free at start and never grows. Have it wait for its wanted count, or grow when cores free up. About 30 min.
-  - Goal: A worker's hosted game runs on the cores its brief assumes, or says plainly it is waiting for them
-- T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
+- T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first (taking, 2026-12-17, agent t6768)
   - Context: Her 12-16 yes (a-2026-12-16-51) to notes/test-review-2026-12-16.md: cut the 2,241 track tests to a rule-keyed suite of about 500, clearest cuts first; tests no rule row names are judged by agents (matters, or should be a rule). First landing: the gate (at most 5 named tests per row, new track tests name their row) plus the clearest file-level cuts.
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
 
