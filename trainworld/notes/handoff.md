@@ -7,7 +7,7 @@ Updated: 2026-12-17 17:06
 **Core cap 14.** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live 0.4.7.4; no hotfixes unless she calls one. Next is 0.5.0.4, the next BETA (her 12-17: 0.5 replaces live only once the beta has been out a while with few complaints): notes/plan-0.5.0.4.md, rewritten 12-17 with her scope call (must: the running track tasks, T-6889, T-6855, T-6618, T-6881; goal-tied track tasks nice to have). Bar for replacing live: the exit list plus memory (a-2026-12-17-17). Speed: she judges by feel on 8800 vs live.
 **8800:** 508141ba5 (rebuilt 15:16), about 50 commits behind. Rebuild once T-6318, T-6821, T-6668 L2 and T-6875 are in (publish.md), then tell her what to play: dim stop circles, tram beside train, R66/R105 narrowing, carry-on riders, "Effective time, all zones".
 **Model split (her 12-17):** all sim/ work to Neon; Astra keeps app, UI, tooling and mixed tasks. Pushes: a refused push holds no work (her 12-17), mention it once.
-**Cores:** world data's US rebuild had NYC's packs offline (asked main for about 8 cores until about 16:45); check whether they're back before any NYC figure diff.
+**US packs offline (NYC included):** world data stopped its US rebuild at 16:15 (Overpass down everywhere); no ETA, then 3-4 h of build and solve. Game checks in trees use a non-US scene (fresh Berlin). NYC figure diffs: run against freeze data/frozen/20261217-103605/packs (has all nine) instead of waiting.
 
 **Landing now (background finishes; logs artifacts/trainworld/scratch/orchestrator/finish-<tree>.log):**
 - t6318 (T-6318 L1), t6821 (T-6821, R66/R105 her wording joined by a semicolon: quote both rows to her after landing), t6875 (T-6875 ferry fix; NYC figure diff owed after).
