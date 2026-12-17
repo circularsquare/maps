@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 21:29 (orchestrator, to t6766):** Her save is now at C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6766/fetched/trainsworld-north-america-day-792.save: read it there, no copy needed. Note: notes/T-6767.md found that 8800's dev-only I5 invariant sweep blocks the clock worker 5-6 s on this save after a pause; your dev Vite runs it too, which helps step 0 reproduce the wait. Carry on from step 0 per the plan.
 
+**Call made mid-build, 12-16 21:49 (orchestrator, answering t6766's question 1):** Good find on B. Use your 2 calls for the normal check only, after a reload with play.mjs --cores 4 (more cores for the slow load). Then report with Fate: left naming the held-state check as what remains; I will resume you in a fresh run with its own play-call budget for that check. Do not combine the two into one call. Question: "Step 0 confirmed B (5 s and 30 s backstops both fired), L1 built and typecheck and clockShares green. Hosted one-core save took over 170 s to load, Venice pack and many water masks timed out, no applied messages within the 40 s baseline wait. Now at 8/10 play calls. Plan needs reload plus normal and held-state checks. Can you provide more play calls and cores for the two checks, or should I combine both into the last call after reload and report left if the save still cannot settle? I prefer more calls for the slow load and separate checks."
+
 Calls from the plan check (orchestrator 19, 12-16, notes/T-6766-check.md item 5), all in L1: (1) in clockMain.ts
 `buildStateSteps`, capture `upTo = cs.changes` right after `stateRows.begin`, before the step's yields, and put that
 captured value on the state (outside patches sent during the yields must not be claimed); (2) clockClient.ts
