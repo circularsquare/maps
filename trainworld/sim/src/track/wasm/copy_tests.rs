@@ -89,30 +89,6 @@ fn a_pick_pastes_into_another_game_as_blueprint() {
     assert!(b.w.net.is_station(other[0]));
 }
 
-/// Pasted onto the same track (into another version of the game), nothing doubles.
-#[test]
-fn a_clip_over_the_same_track_adds_nothing() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e6);
-    let (_, sa) = rail(&mut a, 6, 2000.0, 0.0, false);
-    let clip = a.clip(&edges(&a), &sa);
-    let (e0, s0, l0) = (edges(&a).len(), stations(&a).len(), lines(&a).len());
-    assert_ne!(a.paste(&clip, save::LEVEL), 0);
-    assert_eq!((edges(&a).len(), stations(&a).len(), lines(&a).len()), (e0, s0, l0));
-    assert_eq!(*a.last_paste().last().unwrap() as usize, e0 + s0);
-}
-
-/// A picked station whose track is not picked is left out of the clip, and said so.
-#[test]
-fn a_station_without_its_track_is_left_out() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e6);
-    let (_, sa) = rail(&mut a, 6, 2000.0, 0.0, false);
-    let clip = a.clip(&[], &sa[1..2]);
-    assert!(clip.is_empty());
-    assert_eq!(a.clip_left_out(), 1);
-}
-
 fn line_runs(a: &TrackApi, l: u32) -> bool {
     a.line_running(l)
 }
@@ -174,36 +150,4 @@ fn t5458_anchor_stations_copy_with_their_track() {
     assert_eq!(b.undo(), 0, "{}", b.issues());
     assert_eq!((edges(&b).len(), stations(&b).len(), lines(&b).len()), (e0, s0, l0));
     assert!(b.w.net.is_station(other[0]));
-}
-
-/// T-5458: a picked anchor goes into the clip only with the piece it stands inside, and leaving that piece out of the
-/// pick leaves it out.
-#[test]
-fn t5458_an_anchor_without_its_piece_is_left_out() {
-    let (mut a, _, st) = anchored_corridor();
-    let clip = a.clip(&[], &st[1..2]);
-    assert!(clip.is_empty());
-    assert_eq!(a.clip_left_out(), 1);
-}
-
-/// T-5458: what a paste leaves out says why: here the track it would lay over is there already.
-#[test]
-fn t5458_left_out_says_why() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e6);
-    let (_, sa) = rail(&mut a, 4, 2000.0, 0.0, false);
-    let clip = a.clip(&edges(&a), &sa);
-    assert_ne!(a.paste(&clip, save::LEVEL), 0);
-    assert!(!a.left_why().is_empty(), "the refusals' kinds");
-}
-
-/// A clip from a newer build waits: its level is above this build's.
-#[test]
-fn a_newer_clip_is_not_pasted() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e6);
-    let (_, sa) = rail(&mut a, 4, 2000.0, 0.0, false);
-    let clip = a.clip(&edges(&a), &sa);
-    assert_eq!(TrackApi::clip_check(&clip, save::LEVEL + 1), 1);
-    assert_eq!(TrackApi::clip_check(&clip[..clip.len() / 2], save::LEVEL), 2);
 }

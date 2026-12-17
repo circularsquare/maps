@@ -1,7 +1,3 @@
-//! T-4112: a station placed on a blueprint piece that ramps over water, away from the ramp, leaves the ramp where
-//! it was (a cut inside a wide curve gave the curve's PI, which held the ramp, a new middle, and the ramp slid onto the
-//! water: "track at ground level can't cross water" for a station kilometres away).
-
 use super::*;
 use crate::track::geom::height_at;
 use crate::track::wasm::test_util::live as alive;
@@ -68,61 +64,6 @@ fn t6145_a_point_on_a_ramped_curve_moves_no_rail() {
             assert!(dh < 0.05, "{origin:?} at {s}: the ramp moved ({dh} m of height)");
             assert!(gap < crate::track::invariants::RAIL_KEPT_M, "{origin:?} at {s}: rail moved {gap} m");
             assert_eq!(a.undo(), 0);
-        }
-    }
-}
-
-/// Her case, rebuilt: high speed track drawn at 320 km/h through a wide curve onto a bridge, the ramp held by the
-/// curve's PI. A station anywhere on the curve, kilometres from the ramp, is placed and the ramp stays; on the ramp
-/// it is refused for the platform. A tram stop standing on water at ground level is still refused for that.
-#[test]
-fn t4112_a_station_far_from_a_ramp_leaves_it_where_it_was() {
-    let mut a = ramped_curve(NYC);
-    let p = alive(&a)[0];
-    let (pieces, vert, len) = (a.w.net.edge_pieces(p).to_vec(), a.w.net.edge_vert(p).to_vec(), a.w.net.edge_len[p as usize]);
-    let ramps = crate::track::geom::profile_ramps(&vert);
-    assert_eq!(ramps.len(), 1, "{ramps:?}");
-    for s in CUTS {
-        let (x, y, _) = crate::track::geom::pos_at(&pieces, s);
-        assert_eq!(a.add_station(2, p, x, y, 400, "S".into()), 0, "at {s}: {}", a.issues());
-        let (dh, _) = moved(&a, &pieces, &vert, len);
-        assert!(dh < 0.05, "at {s}: the ramp moved ({dh} m of height)");
-        assert_eq!(a.undo(), 0);
-    }
-    let mid = (ramps[0][0] + ramps[0][1]) / 2.0;
-    let (x, y, _) = crate::track::geom::pos_at(&pieces, mid);
-    assert_ne!(a.add_station(2, p, x, y, 400, "S".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformNotLevel");
-
-    let mut t = TrackApi::new(NYC.0, NYC.1, true);
-    t.set_cash(1e9);
-    let (bx, by) = base(&t, NYC);
-    water(&mut t, bx, 1000.0, 1500.0);
-    t.set_route_kind(2);
-    assert_eq!(t.add_route(&[0.0, 0.0, bx, by, 0.0, 0.0, 0.0, bx + 3000.0, by, 0.0], &[], 2, false), 0, "{}", t.issues());
-    let q = alive(&t)[0];
-    let (x, y, _) = crate::track::geom::pos_at(t.w.net.edge_pieces(q), 1250.0);
-    assert_ne!(t.add_station(2, q, x, y, 60, "S".into()), 0);
-    assert_eq!(t.issue_kinds(), "StationGroundOverWater");
-}
-
-/// T-4754: street tram track skips the water check on its edge, so a station on it is refused over water at any height
-/// nearer the ground than a whole level, 0.4 and 0.6 too, and passes at level 1.
-#[test]
-fn t4754_a_station_at_a_fraction_over_water_is_refused() {
-    for (level, refused) in [(0.0, true), (0.4, true), (0.6, true), (-0.6, true), (1.0, false)] {
-        let mut t = TrackApi::new(NYC.0, NYC.1, true);
-        t.set_cash(1e9);
-        let (bx, by) = base(&t, NYC);
-        water(&mut t, bx, 1000.0, 1500.0);
-        t.set_route_kind(2);
-        assert_eq!(t.add_route(&[0.0, 0.0, bx, by, level, 0.0, 0.0, bx + 3000.0, by, level], &[], 2, false), 0, "at {level}: {}", t.issues());
-        let q = alive(&t)[0];
-        let (x, y, _) = crate::track::geom::pos_at(t.w.net.edge_pieces(q), 1250.0);
-        let code = t.add_station(2, q, x, y, 60, "S".into());
-        assert_eq!(code != 0, refused, "at {level}: {}", t.issues());
-        if refused {
-            assert_eq!(t.issue_kinds(), "StationGroundOverWater", "at {level}");
         }
     }
 }

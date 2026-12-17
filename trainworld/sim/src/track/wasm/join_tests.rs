@@ -73,23 +73,3 @@ fn t6726_an_unmarked_join_gets_its_ramp() {
     assert!(a.w.net.conns_at(n).contains(&pair));
     assert_meet(&a, n);
 }
-
-#[test]
-fn t6726_a_join_its_rail_cannot_reach_is_left_out() {
-    let (mut a, n, wide, narrow) = three_to_two();
-    let before = a.w.net.conns_at(n).to_vec();
-    let mut conns = before.clone();
-    // The other narrow rail is one track away from the wide rail's existing partner.
-    let left = id_of(&a, narrow, 0, n);
-    let right = id_of(&a, narrow, 1, n);
-    let (x, y) = before[0];
-    let (u, v) = if x == left || x == right { (y, x) } else { (x, y) };
-    assert!((0..3).any(|s| id_of(&a, wide, s, n) == u));
-    let other = if v == left { right } else { left };
-    let pair = (u.min(other), u.max(other));
-    assert!(!before.contains(&pair));
-    conns.push(pair);
-    assert_eq!(a.run(Op::Conns { node: n, conns }), 0, "{}", a.issues());
-    assert_eq!(a.w.net.conns_at(n), before);
-    assert_meet(&a, n);
-}

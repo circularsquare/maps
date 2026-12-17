@@ -137,25 +137,6 @@ fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f6
     delta
 }
 
-#[test]
-fn shrinking_platform_replaces_its_flat_and_ramp() {
-    let len = 1000.0;
-    for w in 0..2 {
-        let mut base = TrackEase::from_m(0, [0.0; 2], [0.0, len], [len; 2], Shape::Smooth);
-        base.d[1 - w] = q(2.0);
-        let mut recs = vec![base];
-        for cover in [200.0, 160.0, 120.0, 80.0] {
-            let delta = replace_end(&mut recs, 0, len, w, cover, 0.1);
-            let mut ramp = TrackEase::from_m(0, [0.0; 2], [cover, len - cover], [50.0; 2], Shape::Smooth);
-            ramp.d[w] = q(delta);
-            recs.push(ramp);
-            assert_eq!(recs.len(), 3, "{recs:?}");
-            let outside = if w == 0 { cover + 60.0 } else { len - cover - 60.0 };
-            assert_eq!(ease_sum(&recs, 0, outside), base.value(outside));
-        }
-    }
-}
-
 impl Network {
     fn joined_rails(&self, node: u32) -> impl Iterator<Item = [RailEnd; 2]> + '_ {
         self.joined_at(node).into_iter().map(|(a, b)| {

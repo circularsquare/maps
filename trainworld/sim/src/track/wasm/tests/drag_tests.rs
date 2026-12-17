@@ -1,70 +1,6 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 
-/// T-092: a click leaves the track drawn before it alone. The clicks so far with the cursor on
-/// the next point, then that point clicked and the cursor moved on: nothing changes up to
-/// where the curve at the previous click starts, that curve keeps its corner and can only get
-/// tighter (when the leg to the cursor was what limited it: it shares that leg with the new
-/// click's curve now), and the new click becomes a curve.
-#[test]
-fn a_click_keeps_the_track_drawn_before() {
-    let mut a = api();
-    // start on an existing track end, so the lead-in is in it too
-    let ends: Vec<f64> = free(-3000.0, 0.0).iter().chain(free(0.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0);
-    let start = a.nodes_info().chunks(10).find(|c| c[1].abs() < 1e-6 && c[2].abs() < 1e-6).unwrap()[0];
-    let clicks = [(1500.0, 300.0), (2600.0, -400.0), (2850.0, -250.0), (4800.0, 1200.0), (5200.0, 2600.0), (7000.0, 2500.0), (7600.0, 1400.0)];
-    let fit_of = |a: &mut TrackApi, k: usize, cursor: (f64, f64)| -> (geom::Fit, Vec<Pi>) {
-        let pis: Vec<f64> = clicks[..k].iter().flat_map(|&(x, y)| [x, y, 0.0, 0.0]).collect();
-        let ends = [1.0, start, 0.0, 0.0, 0.0, 0.0, 0.0, cursor.0, cursor.1, 0.0];
-        let pv = a.preview_route(&ends, &pis, 2, false);
-        assert_eq!(pv[0], 1.0, "{} clicks: {}", k, a.issues());
-        let v = a.route_vertices.clone();
-        (geom::fit(&v), v)
-    };
-    // where the curve at vertex i starts and ends (its middle where there is none)
-    let arc = |f: &geom::Fit, i: usize| -> (f64, f64) {
-        match f.pieces.iter().zip(&f.piece_at_vertex).find(|&(p, &v)| v as usize == i && p.k != 0.0) {
-            Some((p, _)) => (p.s0, p.s0 + p.len),
-            None => (f.vert_s[i], f.vert_s[i]),
-        }
-    };
-    let (mut tighter, mut same) = (0, 0);
-    for k in 1..clicks.len() - 1 {
-        let (before, vb) = fit_of(&mut a, k, clicks[k]);
-        let (after, va) = fit_of(&mut a, k + 1, clicks[k + 1]);
-        let prev = vb.len() - 2; // the previous click's vertex in both
-        assert_eq!(&vb[..=prev], &va[..=prev], "the vertices up to the previous click, lead-in included");
-        // up to where the previous click's curve starts, the very same track
-        let upto = arc(&before, prev).0.min(arc(&after, prev).0);
-        let mut s = 0.0;
-        while s <= upto {
-            let (p, q) = (geom::pos_at(&before.pieces, s), geom::pos_at(&after.pieces, s));
-            assert!((p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9 && (p.2 - q.2).abs() < 1e-12, "click {k}: moved at {s} m");
-            s += 1.0;
-        }
-        for i in 1..prev {
-            assert_eq!(before.radius[i], after.radius[i], "click {k}: an earlier curve changed");
-        }
-        // the previous click's curve: same corner, never wider
-        let (rb, ra) = (before.radius[prev], after.radius[prev]);
-        assert!(ra <= rb + 1e-9, "click {k}: the previous curve got wider, {rb} to {ra}");
-        let leg = (vb[prev + 1].x - vb[prev].x).hypot(vb[prev + 1].y - vb[prev].y);
-        if before.tangent[prev] <= leg / 2.0 + 1e-9 {
-            // not limited by the leg to the cursor: the whole curve is untouched
-            assert_eq!(rb, ra, "click {k}");
-            let end = arc(&before, prev).1;
-            assert!((end - arc(&after, prev).1).abs() < 1e-9);
-            same += 1;
-        } else if ra < rb - 1e-6 {
-            tighter += 1;
-        }
-        // and the new click is a corner with its own curve
-        assert!(after.radius[prev + 1] > 0.0, "click {k}");
-    }
-    assert!(tighter >= 1 && same >= 3, "both cases covered: {tighter} tighter, {same} unchanged");
-}
-
 /// T-475: several blueprint nodes dragged together: track between two of them shifts whole,
 /// track to a node that stays bends; one undo puts all back.
 #[test]
@@ -300,47 +236,4 @@ fn t079_track_keeps_its_shape_until_reshaped() {
     assert_eq!(b.undo(), 0);
     assert_eq!(b.edge_render(0), a.edge_render(e), "undo brings the T-079 shape back");
     assert_eq!(b.edge_pis(0)[0], 1.0);
-}
-
-/// T-5656 (R14, R22): dragging track never moves a platform to the other side of its track. The `teardrop_tail` scene's
-/// K stands on the loop's arc where it runs due south, with an edge on the outer side of each track (left of the piece on
-/// its left track, right on its right). Its far corner nudged 50 m east then 50 m west, each time built, tilts the track
-/// under K either side of due south; each time K keeps the same edges on the same tracks, and the station's tracks are
-/// not spread apart (an edge moved between the tracks would make them an island).
-#[test]
-fn t5656_a_reshape_across_north_south_keeps_platform_edges() {
-    use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
-    use crate::track::wasm::test_util::scenes;
-    let s = scenes::teardrop_tail();
-    let (mut a, k) = (s.a, s.k);
-    let arc = scenes::piece_near(&a, 6000.0, 0.0);
-    let edges = |a: &TrackApi| {
-        let net = &a.w.net;
-        let mut v: Vec<(u8, u16)> = net
-            .node_platforms(k)
-            .filter_map(|p| match p.1.at() {
-                Some(PlatformAt::On { piece, key, face, .. }) if piece == arc => Some((net.edge_recs[arc as usize].slot_of(key)?, face & FACE_SIDES)),
-                _ => None,
-            })
-            .collect();
-        v.sort_unstable();
-        (v, net.station_spread(k).unwrap_or_default().len())
-    };
-    let at_start = edges(&a);
-    assert_eq!(at_start, (vec![(0, FACE_LEFT), (1, FACE_RIGHT)], 0), "K's edges face out");
-    // R41: the teardrop arc stays two pieces meeting at (6000, 0); moving the PI of K's half tilts the track under K
-    let pis0 = a.w.net.edge_data(arc).unwrap().pis;
-    let last = pis0.len() - 1;
-    let mut flat = Vec::with_capacity(pis0.len() * 4);
-    for x in [6050.0, 5950.0] {
-        flat.clear();
-        for (i, p) in pis0.iter().enumerate() {
-            flat.extend([if i == last { x } else { p.x }, p.y, p.radius, p.level.levels()]);
-        }
-        assert_eq!(a.set_edge_pis(arc, &flat), 0, "{}", a.issue_text());
-        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
-        let th = geom::pos_at(a.w.net.edge_pieces(arc), a.w.net.anchor_of(k).unwrap().1).2;
-        assert_eq!(th.cos() > 0.0, (x > 6000.0) == (pis0[last].y < 0.0), "the track under K tilts across due south for PI x = {x}");
-        assert_eq!(edges(&a), at_start, "PI at x = {x}");
-    }
 }

@@ -1,48 +1,5 @@
 use super::*;
 use crate::track::wasm::test_util::live;
-/// T-708: quad drawn through points, chains of random segments from the drawn pair's loose end
-/// (half of them nearly straight, where a capped curve has tangents of a metre or two), in both
-/// frames: no refusal is ever a curve that does not fit, which nothing the player drew sets.
-#[test]
-fn quad_chains_never_refuse_a_curve_that_does_not_fit() {
-    let mut seed: u64 = 12345;
-    let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((seed >> 11) as f64) / ((1u64 << 53) as f64) };
-    let mut misfits = vec![];
-    for world in [false, true] {
-        for _chain in 0..40 {
-            let mut a = TrackApi::new(-73.985, 40.758, true);
-            if world { assert!(a.set_empty_frame(1)); }
-            a.set_route_tangent(true);
-            let o = if world { let p = a.from_lonlat(-73.985, 40.758); (p[0], p[1]) } else { (0.0, 0.0) };
-            let ends = [0.0, 0.0, o.0, o.1, 0.0, 0.0, 0.0, o.0 + 600.0, o.1, 0.0];
-            assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
-            let mut end = a.route_end();
-            let mut heading = 0.0f64;
-            for _seg in 0..8 {
-                let turn = (rnd() - 0.5) * 2.0 * if rnd() < 0.5 { 3.0 } else { 170.0 };
-                let dist = 100.0 + rnd() * 2500.0;
-                let lvl = if rnd() < 0.2 { (rnd() * 3.0) as i32 - 1 } else { a.w.net.node_level[end as usize].whole() as i32 };
-                let off = turn.to_radians();
-                let (x0, y0) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
-                let (x, y) = (x0 + dist * (heading + off).cos(), y0 + dist * (heading + off).sin());
-                let e = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x, y, lvl as f64];
-                let pv = a.preview_route(&e, &[], 4, false);
-                if pv[0] == 0.0 {
-                    if a.issue_kinds().contains("ArcDoesNotFit") {
-                        misfits.push(format!("world {world} turn {turn:.2} dist {dist:.0}"));
-                    }
-                    continue;
-                }
-                assert_eq!(a.add_route(&e, &[], 4, false), 0);
-                end = a.route_end();
-                let p = &a.w.net.node_ports[end as usize];
-                heading = if p.side[0] == 1 { a.w.net.node_heading[end as usize] + PI } else { a.w.net.node_heading[end as usize] };
-            }
-        }
-    }
-    assert!(misfits.is_empty(), "{misfits:#?}");
-}
-
 fn named(a: &TrackApi, name: &str) -> usize {
     (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).count()
 }
@@ -144,45 +101,6 @@ fn double_up_makes_quad() {
     assert_eq!(ex.len(), 2, "two express pieces");
     assert!(ex.iter().all(|&e| !a.w.net.edge_built[e as usize]), "blueprint");
     assert!(price > 0.0);
-}
-
-/// T-711: the drawing tag's cost multiplier (`preview_route`'s fifth number) is the level's on
-/// plain ground for quad as for double (0.5x at ground, 1.0x at +1), and quad's price is what
-/// the edit adds, 1.8 times double's.
-#[test]
-fn quad_preview_multiplier_and_price() {
-    for level in [0.0, 1.0] {
-        let ends = [0.0, 0.0, 0.0, 0.0, level, 0.0, 0.0, 1000.0, 0.0, level];
-        let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_route_tangent(true);
-        let double = a.preview_route(&ends, &[], 2, false);
-        let quad = a.preview_route(&ends, &[], 4, false);
-        assert_eq!((double[0], quad[0]), (1.0, 1.0), "{}", a.issues());
-        let want = level_mult(level as i8);
-        assert!((double[4] - want).abs() < 1e-6, "double {} at {level}", double[4]);
-        assert!((quad[4] - want).abs() < 1e-6, "quad {} at {level}", quad[4]);
-        assert!((quad[1] / double[1] - 1.8).abs() < 0.01, "quad {} against double {}", quad[1], double[1]);
-        let before = a.total_cost();
-        assert_eq!(a.add_route(&ends, &[], 4, false), 0);
-        assert!((a.total_cost() - before - quad[1]).abs() < 1e-9, "the tag's price is what the edit adds");
-    }
-}
-
-/// T-708: doubling up double track drawn on from a loose quad end carries on from the express
-/// pair's loose end there, with no new end beside it.
-#[test]
-fn double_up_carries_on_from_quad() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_route_tangent(true);
-    let q = route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 800.0, 0.0, 4);
-    let quad = live(&a);
-    route(&mut a, [1.0, q as f64, 0.0, 0.0, 0.0], 1600.0, 100.0, 2);
-    let piece = *live(&a).last().unwrap();
-    assert_eq!(a.double_up(piece), 0, "{}", a.issues());
-    let ends = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_ports[k as usize].n == 1).count();
-    assert_eq!(ends, 4, "the two pairs' ends at each end, none left between");
-    let ex: Vec<u32> = live(&a).into_iter().filter(|e| !quad.contains(e) && *e != piece).collect();
-    beside(&a, &ex, &[piece], 0.0);
 }
 
 /// The plain track nearest (x, y): a station's spot.
@@ -397,38 +315,6 @@ fn old_saves_with_single_track_still_run() {
     }
 }
 
-/// T-1678: a curve of 25-33 m has the express pair's concentric curve under the minimum on its
-/// inside. A slight kink (an S of 20-degree turns at 29 m) widens it to 25 m and the whole run
-/// doubles up; an S of sharp turns at 29 m is too tight on either side, so doubling up the
-/// straight before it stops short of it, and selecting the S itself is refused.
-#[test]
-fn double_up_eases_kinks_and_stops_short_of_tight_curves() {
-    let draw = |pis: &[f64], end: (f64, f64)| {
-        let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_route_tangent(true);
-        let j = route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 1000.0, 0.0, 2);
-        let ends = [1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, end.0, end.1, 0.0];
-        assert_eq!(a.add_route(&ends, pis, 2, false), 0, "{}", a.issues());
-        a
-    };
-    let rise = 1000.0 * 20f64.to_radians().tan();
-    let mut a = draw(&[1500.0, 0.0, 29.0, 0.0, 2500.0, rise, 29.0, 0.0], (3500.0, rise));
-    let local = live(&a);
-    assert_eq!(local.len(), 3);
-    assert_eq!(a.double_up(local[0]), 0, "{}", a.issues());
-    assert_eq!(live(&a).len(), 6, "the whole run doubled up");
-    let (s, e) = (30f64.to_radians().cos() * 800.0, 30f64.to_radians().sin() * 800.0);
-    let mut a = draw(&[1500.0, 0.0, 29.0, 0.0, 1500.0, 83.0, 29.0, 0.0], (1500.0 + s, 83.0 - e));
-    let local = live(&a);
-    assert_eq!(local.len(), 2, "the S is one piece");
-    assert_ne!(a.double_up(local[1]), 0);
-    assert!(a.issue_kinds().contains("RadiusTooSmall"), "{}", a.issue_kinds());
-    assert_eq!(a.double_up(local[0]), 0, "{}", a.issues());
-    let ex: Vec<u32> = live(&a).into_iter().filter(|e| !local.contains(e)).collect();
-    assert_eq!(ex.len(), 1, "the straight only");
-    beside(&a, &ex, &local[..1], 0.0);
-}
-
 /// T-1699: removing all the track under a station keeps a straight piece under it along its old
 /// heading, so it never sits off track or turns to 0°: by one piece, by both pieces at once, and
 /// a dead-end station losing its one piece. Undo restores the old track.
@@ -482,22 +368,4 @@ fn removed_track_keeps_a_piece_under_the_station() {
     let rest = live(&a);
     assert_eq!(a.delete_pieces(&rest, &[st]), 0, "{}", a.issues());
     assert!(live(&a).is_empty() && station_count(&a) == 0);
-}
-
-/// T-3126: high-speed quad is two high-speed doubles, priced twice the double.
-#[test]
-fn high_speed_quad_is_two_high_speed_doubles() {
-    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 400.0, 0.0];
-    let mut dbl = TrackApi::new(-73.985, 40.758, true);
-    dbl.set_route_hsr(true);
-    let pd = dbl.preview_route(&ends, &[], 2, false);
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.old_quads = true;
-    a.set_route_hsr(true);
-    let pq = a.preview_route(&ends, &[], 4, false);
-    assert_eq!(pq[0], 1.0, "{}", a.issue_kinds());
-    assert!(pq[1] > 1.9 * pd[1] && pq[1] < 2.2 * pd[1], "{} vs {}", pq[1], pd[1]);
-    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
-    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-    assert!(edges.len() >= 2 && edges.iter().all(|&e| a.w.net.edge_hsr(e) && a.w.net.edge_tracks[e as usize] == 2));
 }

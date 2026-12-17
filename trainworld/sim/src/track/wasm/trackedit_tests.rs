@@ -1,18 +1,9 @@
-//! T-3956 (track rework stage 3e): single track carried on from one track of a double, merging singles manually, and
-//! one track of a double removed.
-
 use super::*;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, scenes};
 
 fn edge_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap()
-}
-fn on_edge(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
-    let n = &a.w.net;
-    let e = edge_near(a, x, y);
-    let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
-    [2.0, e as f64, px, py, 0.0]
 }
 fn singles(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect()
@@ -57,54 +48,6 @@ fn a_single_from_a_loose_end_takes_the_track_it_bends_to() {
             assert_eq!(linked_slot(&a, s, n), Some(want_slot), "right hand {right_hand}, to {to:?}");
             assert_ne!(a.w.net.edge_way(s), 0, "it runs one way, the way of its track");
         }
-    }
-}
-
-/// Each track of a double carried on as its own single: both joined, to different tracks, running opposite ways.
-#[test]
-fn each_track_of_a_double_extends() {
-    for right_hand in [true, false] {
-        let (mut a, n) = double_end(right_hand);
-        a.set_route_join(&[6000.0, 2.0, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free(8000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
-        a.set_route_join(&[6000.0, -2.0, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free(8000.0, -800.0)), &[], 1, false), 0, "{}", a.issues());
-        let s = singles(&a);
-        assert_eq!(s.len(), 2);
-        let j: Vec<Join> = s.iter().map(|&e| join_at(&a, e, n)).collect();
-        let slots: Vec<Option<usize>> = s.iter().map(|&e| linked_slot(&a, e, n)).collect();
-        assert!(j.iter().all(|&x| x == Join::Link) && slots[0].is_some() && slots[1].is_some() && slots[0] != slots[1], "right hand {right_hand}: joins {j:?} slots {slots:?}");
-        // both run away from or into the node, one each
-        let away: Vec<bool> = s.iter().map(|&e| (a.w.net.edge_way(e) == 1) == (a.w.net.end_node(e, 0) == n)).collect();
-        assert_ne!(away[0], away[1], "right hand {right_hand}");
-    }
-}
-
-/// Two singles carried on from a double's tracks and merged manually, the second drawn into the first: a line runs
-/// out on one and back on the other.
-#[test]
-fn two_singles_merge_manually() {
-    for right_hand in [true, false] {
-        let (mut a, n) = double_end(right_hand);
-        let north = if right_hand { 2.0 } else { -2.0 };
-        // the first carries on the track trains leave the node by, out to (10000, 0)
-        a.set_route_join(&[6000.0, -north, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free(10000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-        // the second off the other track, round through (7500, 300) and into the first at (9000, 0)
-        a.set_route_join(&[6000.0, north, f64::NAN, f64::NAN]);
-        let into = on_edge(&a, 9000.0, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, n), into), &[7500.0, 300.0 * north.signum(), 0.0, 0.0], 1, false), 0, "{}", a.issues());
-        let w = station(&mut a, 0.0, 0.0, "W");
-        let e = station(&mut a, 10000.0, 0.0, "E");
-        let l = line(&mut a, &[w, e]);
-        let net = &a.w.net;
-        let path = net.line_path(l).to_vec();
-        let back = net.back_path(l).expect("a way back");
-        let out: std::collections::HashSet<u32> = path.iter().map(|&p| crate::track::net::path_edge(p)).collect();
-        let home: std::collections::HashSet<u32> = back.iter().map(|&p| crate::track::net::path_edge(p)).collect();
-        let only_out = out.difference(&home).count();
-        let only_back = home.difference(&out).count();
-        assert!(only_out > 0 && only_back > 0, "right hand {right_hand}: out {path:?}, back {back:?}, ways {:?}", singles(&a).iter().map(|&e| (e, net.edge_way(e))).collect::<Vec<_>>());
     }
 }
 

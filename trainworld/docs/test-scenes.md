@@ -46,9 +46,6 @@ track type limits Add a track to one piece of the chain. Add one track on each s
 When setting different directions across a plain joint, pick both pieces in one `set_tracks_way` edit so
 neither pick spreads over the other.
 
-Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
-handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
-
 Drawing order matters under R66. A single drawn off a double's end joins one of its tracks (a line onto
 it is refused), so `single_off_double` draws the single first and the double on from it; and a station on a single with
 no other station and a bare end sees one-way track and gets one platform, so a loop station goes after the end one.

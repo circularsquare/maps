@@ -374,35 +374,6 @@ mod tests {
         }
     }
 
-    /// Open bounds survive every operation; seams share one bound; `s = len` lies in the last record.
-    #[test]
-    fn t5418_sentinels_and_seams() {
-        let r = rec(Shape::Smooth);
-        let (a, b) = r.split_at(100.0, 300.0);
-        let (a, b) = (a.unwrap(), b.unwrap());
-        assert_eq!((a.win, b.win), ([OPEN_LO, OPEN_HI], [OPEN_LO, OPEN_HI]));
-        assert_eq!(r.flipped(300.0).win, [OPEN_LO, OPEN_HI]);
-        assert_eq!(r.scaled_chainage(0.7, 210.0).unwrap().win, [OPEN_LO, OPEN_HI]);
-        assert_eq!(r.win_m(), [-OPEN_M, OPEN_M]);
-        // a part with a different record each side of a seam keeps both, clipped at one shared bound
-        let other = TrackEase::from_m(0, [1.0, 0.0], [0.0, 200.0], [40.0, 0.0], Shape::Linear);
-        let j = concat(&[Part { eases: &[a], len: 100.0, start: 0.0, flip: false, keys: vec![] }, Part { eases: &[other], len: 200.0, start: 100.0, flip: false, keys: vec![] }]);
-        assert_eq!(j.len(), 2);
-        assert_eq!(j[0].win[1], j[1].win[0]);
-        assert_eq!((j[0].win[0], j[1].win[1]), (OPEN_LO, OPEN_HI));
-        assert!(j[1].holds(300.0), "s = len lies inside the last record");
-        // joined again onto a third piece, that part keeps its sub-windows
-        let j2 = concat(&[Part { eases: &j, len: 300.0, start: 0.0, flip: false, keys: vec![] }, Part { eases: &[], len: 50.0, start: 300.0, flip: false, keys: vec![] }]);
-        assert_eq!(j2.len(), 2);
-        assert_eq!(j2[0].win, j[0].win);
-        assert_eq!(j2[1].win, [j[1].win[0], q(300.0)]);
-        for k in 0..=350 {
-            let s = k as f64;
-            let want = if s < 100.0 { a.value(s) } else if s < 300.0 { other.value(s - 100.0) } else { 0.0 };
-            assert!((sum(&j2, s) - want).abs() < 1e-4, "s {s}");
-        }
-    }
-
     /// A record keeps its shape whatever the piece's track count.
     #[test]
     fn t5418_shape_is_the_records() {

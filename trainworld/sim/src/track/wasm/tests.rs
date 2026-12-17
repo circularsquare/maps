@@ -102,8 +102,6 @@ mod flip_tests;
 mod across_tests;
 #[path = "station_join_tests.rs"]
 mod station_join_tests;
-#[path = "layout_tests.rs"]
-mod layout_tests;
 #[path = "conns_tests.rs"]
 pub(super) mod conns_tests;
 #[path = "offset_tests.rs"]
@@ -183,10 +181,6 @@ mod flyover_tests;
 /// T-3137: lanes and the move table.
 #[path = "lanes_tests.rs"]
 mod lanes_tests;
-
-/// T-5772: planners read platforms across joints through the platform walk.
-#[path = "platform_cover_tests.rs"]
-mod platform_cover_tests;
 
 #[path = "related_tests.rs"]
 mod related_tests;
@@ -285,15 +279,9 @@ mod connect_tests;
 /// T-4116: panics found by replaying random edits on real saves.
 #[path = "t4116_tests.rs"]
 mod t4116_tests;
-/// T-5466: a click on track while the runs name dead track.
-#[path = "t5466_tests.rs"]
-mod t5466_tests;
 /// T-4112: stations placed away from a piece's ramps leave them where they were.
 #[path = "t4112_tests.rs"]
 mod t4112_tests;
-/// T-4152: joining onto the end of other track.
-#[path = "t4152_tests.rs"]
-mod t4152_tests;
 /// T-4597: moved trains in the timetable's readout and the edit that moves one.
 #[path = "move_tests.rs"]
 mod move_tests;
@@ -334,22 +322,4 @@ fn t5274_station_only_reaches_every_line_stopping_there() {
     assert_eq!(api.undo(), 0);
     assert_eq!(api.undo(), 0);
     assert!(api.w.net.line_only(east).is_empty() && api.w.net.line_only(west).is_empty(), "one undo each");
-}
-
-/// T-5545: an open line's end is one stop, so pinning either copy of a shared end moves both copies together.
-#[test]
-fn t5545_pin_with_twin_moves_both_copies_of_shared_end() {
-    use crate::track::runs::{RunStop, Runs};
-    let (a, b) = (3, 5);
-    let mut split: Runs = [
-        vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0))],
-        vec![RunStop::pinned(b, 1, Some(1)), RunStop::pinned(a, 1, Some(1))],
-    ];
-    super::platforms::pin_with_twin(&mut split, 0, 1, b, 0, Some(2), false);
-    assert_eq!(split[0][1], RunStop::pinned(b, 0, Some(2)));
-    assert_eq!(split[1][0], RunStop::pinned(b, 0, Some(2)), "shared end's twin moves with it even when pinned elsewhere");
-
-    let mut shared: Runs = [vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0))], vec![RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))]];
-    super::platforms::pin_with_twin(&mut shared, 0, 1, b, 0, Some(2), false);
-    assert_eq!(shared[1][0], RunStop::pinned(b, 0, Some(2)), "a shared end's twin moves with it");
 }

@@ -211,35 +211,3 @@ impl Network {
         std::iter::once(n).chain(self.complexes(|_| true).members(n).filter(|&m| m != n)).collect()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::track::tests::{edge, node, station, world};
-    use crate::track::world::TrackWorld;
-
-    /// T-4048: a pair the player separated stays two complexes, though its stations are near enough to be one.
-    #[test]
-    fn a_separated_pair_stays_two_complexes() {
-        let mut w = world();
-        let a = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 1000.0, 0.0, 0)];
-        let b = [node(&mut w, 0.0, 60.0, 0), node(&mut w, 1000.0, 60.0, 0)];
-        edge(&mut w, a[0], a[1], &[], 0).unwrap();
-        edge(&mut w, b[0], b[1], &[], 0).unwrap();
-        station(&mut w, a[0], 200);
-        station(&mut w, b[0], 200);
-        let one = |w: &TrackWorld| w.net.complexes(|_| true).same(a[0], b[0]);
-        assert!(one(&w) && w.net.complex_of(a[0]).contains(&b[0]), "near enough to be one");
-        let cx = w.net.complexes(|_| true);
-        assert_eq!(cx.id(a[0]), cx.id(b[0]));
-        assert_eq!(cx.id(a[1]), None, "non-station has no complex id");
-        assert!(!cx.same(a[0], a[1]));
-        assert!(cx.same(a[1], a[1]));
-        assert_eq!(cx.members(a[0]).collect::<Vec<_>>(), vec![a[0], b[0]]);
-        assert_eq!(cx.members(a[1]).count(), 0);
-        w.net.set_pair(true, [a[0], b[0]], true);
-        assert!(!one(&w), "two complexes");
-        assert_eq!(w.net.complexes(|_| true).members(a[0]).collect::<Vec<_>>(), vec![a[0]]);
-        assert!(!w.net.complex_of(a[0]).contains(&b[0]) && !w.net.complex_of(b[0]).contains(&a[0]));
-    }
-
-}

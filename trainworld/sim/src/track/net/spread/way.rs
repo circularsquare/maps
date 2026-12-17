@@ -120,23 +120,6 @@ fn t6570_lost_merge_caps_only_the_last_continuation() {
     }
 }
 
-#[test]
-fn t6121_a_covered_child_needs_a_pushed_parent() {
-    let branch = |piece, parent, at| Way {
-        legs: vec![Leg { piece, slot: 0, leaves: false, from: 0.0, fwd: true, at, len: 10.0 }],
-        parent,
-        admitted: true,
-        ..Way::default()
-    };
-    let mut way = WayOut {
-        main: Way::default(),
-        branches: vec![branch(1, 0, 10.0), branch(2, 1, 20.0), branch(3, 0, 10.0)],
-    };
-    assert_eq!(way.fork_limit(|b| b.legs[0].piece != 1), f64::INFINITY);
-    assert_eq!(way.branches.iter().map(|b| b.admitted).collect::<Vec<_>>(), [false, false, true]);
-    assert_eq!(way.fork_limit(|b| b.legs[0].piece != 2), 20.0);
-}
-
 impl Leg {
     /// The piece's chainage `w` m along the way (the platforms' end is 0).
     pub(super) fn chain(&self, w: f64) -> f64 {

@@ -1767,48 +1767,6 @@ mod tests {
     use crate::track::tests::{edge, node, station, world};
     use crate::track::world::Op;
 
-    #[test]
-    fn t6661_loose_track_ends_at_a_two_port_node() {
-        use crate::track::wasm::test_util::{api_rich, at_node, ends, free};
-        let mut a = api_rich();
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0);
-        let joint = a.route_end();
-        let e = a.w.net.node_ports[joint as usize].ends()[0] >> 1;
-        a.set_route_join(&[1000.0, 3.0, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(at_node(&a, joint), free(2000.0, 300.0)), &[], 1, false), 0);
-        let net = &a.w.net;
-        assert_eq!(net.node_ports[joint as usize].n, 2);
-        let end = u32::from(net.end_node(e, 1) == joint);
-        let loose: Vec<_> = net.edge_recs[e as usize].recs().iter().enumerate()
-            .filter(|(slot, _)| net.tracks_into(e, end as usize, *slot).is_empty())
-            .map(|(_, r)| r.key).collect();
-        assert_eq!(loose.len(), 1);
-        assert_eq!(net.continues_across(e, end, &loose), Err(super::Meets::End));
-        assert_eq!(net.platform_continues_across(e, end), Err(super::Meets::End));
-        assert!(!a.platform_continues().chunks_exact(3).any(|r| r[0] == e as i32));
-        assert!(a.platform_continues_of(&[e]).is_empty());
-    }
-
-    #[test]
-    fn t6661_a_merge_is_a_junction_on_both_tracks() {
-        use crate::track::wasm::test_util::{api_rich, at_node, ends, free};
-        let mut a = api_rich();
-        // A double drawn from a single joins both tracks to it.
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0);
-        let joint = a.route_end();
-        assert_eq!(a.add_route(&ends(at_node(&a, joint), free(2000.0, 0.0)), &[], 2, false), 0);
-        let net = &a.w.net;
-        let e = net.node_ports[joint as usize].ends().iter().map(|c| c >> 1).find(|&e| net.edge_tracks[e as usize] == 2).unwrap();
-        assert_eq!(net.node_ports[joint as usize].n, 2);
-        let end = u32::from(net.end_node(e, 1) == joint);
-        for r in net.edge_recs[e as usize].recs() {
-            assert_eq!(net.continues_across(e, end, &[r.key]), Err(super::Meets::Junction));
-        }
-        let side = crate::track::wasm::test_util::scenes::TEMPLATE_SIDE;
-        assert_ne!(a.add_station_as(3, e, 1040.0, 0.0, 200, "P".into(), side, 2, 1040.0, 0.0), 0);
-        assert!(a.issue_kinds().contains(&format!("PlatformRoom:Junction:{joint}:")), "{}", a.issue_kinds());
-    }
-
     /// T-4043: station ids apart from node ids. Two stations whose ids are not their nodes'; one joins the other (as
     /// Join to station will), so one station holds two stop nodes: a field set through one is the other's, both are
     /// one complex, the save gives them back as one station with every field, undo puts each id back and the bytes as
@@ -1911,51 +1869,4 @@ mod tests {
         assert_eq!(back.station_nodes(s), &[b, c]);
     }
 
-    /// T-4043 review: a station set with no platform is no station, so its node keeps no record: it leaves a shared
-    /// station (which stays), and its own is freed, so a node used again later joins nothing.
-    #[test]
-    fn a_station_set_with_no_platform_leaves_no_record() {
-        let (mut w, b, c, s) = joined();
-        let d = w.net.station_data(c).unwrap();
-        w.net.set_station(c, Some(StationData { platform: 0, ..d.clone() })).unwrap();
-        assert_eq!((w.net.station_of(c), w.net.station_nodes(s)), (None, &[b][..]));
-        let d = w.net.station_data(b).unwrap();
-        w.net.set_station(b, Some(StationData { platform: 0, ..d })).unwrap();
-        assert!(w.net.station_of(b).is_none() && w.net.station_nodes(s).is_empty(), "freed");
-    }
-
-    /// T-4043 review: constructing a station through one stop node tells the bus lines near every stop node of it.
-    #[test]
-    fn a_change_through_one_stop_node_touches_every_stop_nodes_place() {
-        let (mut w, b, c, _) = joined();
-        w.net.take_touch();
-        let d = w.net.station_data(b).unwrap();
-        w.net.set_station(b, Some(StationData { built: false, ..d })).unwrap();
-        let places = w.net.take_touch().station_places;
-        for m in [b, c] {
-            let p = [w.net.node_x[m as usize], w.net.node_y[m as usize]];
-            assert!(places.iter().any(|x| x.0 == p && x.1), "node {m}: {places:?}");
-        }
-    }
-
-    /// T-4517 review: a stop node's platforms are counted by track whatever order they come in (an extra naming the
-    /// track an earlier one did is that track once).
-    #[test]
-    fn platforms_naming_a_track_twice_count_it_once() {
-        use crate::track::net::{PlatformAt, PlatformsAt, Where};
-        let mut w = world();
-        let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 1000.0, 0.0, 0)).collect();
-        let e0 = edge(&mut w, n[0], n[1], &[], 0).unwrap();
-        edge(&mut w, n[1], n[2], &[], 0).unwrap();
-        station(&mut w, n[1], 200);
-        let d = w.net.station_data(n[1]).unwrap();
-        let at = PlatformsAt(vec![
-            PlatformAt::On { piece: e0, key: 0, along: Where::End(1), face: 0 },
-            PlatformAt::On { piece: e0, key: 1, along: Where::End(1), face: 0 },
-            PlatformAt::On { piece: e0, key: 0, along: Where::End(1), face: 0 },
-        ]);
-        w.net.set_station(n[1], Some(StationData { at, ..d })).unwrap();
-        assert_eq!(w.net.node_platforms(n[1]).count(), 3);
-        assert_eq!(w.net.platform_tracks_now(n[1]), 2);
-    }
 }

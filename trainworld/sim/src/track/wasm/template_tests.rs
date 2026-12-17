@@ -254,7 +254,7 @@ fn t6316_outer_template_on_wide_track() {
 fn t6316_outer_across_parallel_pieces() {
     use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
-    // 1. Old two-pair quad (as `t3982_layout_across_pieces`)
+    // 1. Old two-pair quad
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.old_quads = true;

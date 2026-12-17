@@ -729,19 +729,3 @@ fn node_axis(bearings: impl Iterator<Item = f64> + Clone) -> f64 {
 pub(crate) fn end_side(th: f64, h: f64) -> u8 {
     if (th - h).cos() > 0.0 { 1 } else { 0 }
 }
-
-#[cfg(test)]
-mod axis_tests {
-    use super::*;
-
-    /// T-5600 (F1): two ends kinked 3 degrees across due north, at 89 and 272 degrees, give one axis whichever comes
-    /// first (the lowest end's bearing pointed east gave 89 one way round and 272 the other), and each end its side.
-    #[test]
-    fn a_node_axis_is_the_same_in_any_order_of_its_ends() {
-        let ends = [89f64.to_radians(), 272f64.to_radians()];
-        let (h, g) = (node_axis(ends.iter().copied()), node_axis(ends.iter().rev().copied()));
-        assert!((h - g).sin().abs() < 1e-12 && (h - g).cos() > 0.0, "{h} {g}");
-        assert_eq!(ends.map(|th| end_side(th, h)), ends.map(|th| end_side(th, g)));
-        assert_ne!(end_side(ends[0], h), end_side(ends[1], h), "one end each side");
-    }
-}

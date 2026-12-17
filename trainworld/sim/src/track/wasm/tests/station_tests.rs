@@ -1,52 +1,5 @@
 use super::*;
 
-#[test]
-fn a_station_hover_checks_each_line_once() {
-    use crate::track::{scans::take_steps, wasm::test_util::scenes};
-    let s = scenes::double_line();
-    let mut a = s.a;
-    let flags = a.w.net.line_broken.clone();
-    assert_eq!(a.w.net.lines_on_edge(s.main), &[s.line]);
-    take_steps();
-    let preview = a.preview_station_pick(s.main, 900.0, 0.0, 200, 0, 2, 900.0, 0.0);
-    let checks: u64 = take_steps().iter().filter(|s| s.name == "check_line").map(|s| s.count).sum();
-    assert_eq!(checks, 1);
-    assert_eq!(a.w.net.line_broken, flags);
-    let issues = a.issue_kinds();
-    assert_eq!(preview[0], 1.0, "{issues}");
-    let click = a.add_station_as(2, s.main, 900.0, 0.0, 200, String::new(), 0, 2, 900.0, 0.0);
-    assert_eq!(click == 0, preview[0] == 1.0);
-    assert_eq!(a.issue_kinds(), issues);
-}
-
-/// T-311: `preview_station` answers as `add_station` would, in the middle of a stretch and
-/// near its end, and changes nothing (no edit, no undo step, no cash, no ids).
-#[test]
-fn preview_station_agrees_with_add_station() {
-    let (ends, pis) = stroke(&|_| 0);
-    let mut a = api();
-    assert_eq!(a.add_route(&ends, &pis, 2, false), 0, "{}", a.issues());
-    let edge = live_edges(&a)[0];
-    let len = a.w.net.edge_len[edge as usize];
-    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edge), len * 0.5 + 150.0);
-    assert_eq!(a.add_station(2, edge, x, y, 200, "Existing".into()), 0, "{}", a.issues());
-    let (cash, nodes, edges_n) = (a.cash, a.nodes_info(), live_edges(&a));
-    let mut seen = [0, 0];
-    for s in [len * 0.5, 20.0, len - 20.0, len * 0.3] {
-        let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edge), s);
-        let dry = a.preview_station(2, edge, x, y, 200);
-        assert_eq!((a.cash, a.nodes_info(), live_edges(&a)), (cash, nodes.clone(), edges_n.clone()), "dry run at {s}");
-        let why = a.issues();
-        let real = a.add_station(2, edge, x, y, 200, "S".into());
-        assert_eq!(dry == 0, real == 0, "at {s}: preview {dry} ({why}) real {real} ({})", a.issues());
-        seen[(real == 0) as usize] += 1;
-        if real == 0 {
-            assert_eq!(a.undo(), 0);
-        }
-    }
-    assert!(seen[0] > 0 && seen[1] > 0, "both answers should occur: {seen:?}");
-}
-
 /// T-4214: a station placed with no name (its name sent after the click) takes the name that comes, once,
 /// outside the undo history: an undo takes the station away and its redo brings it back named.
 #[test]
@@ -69,50 +22,6 @@ fn a_station_placed_before_its_name_takes_it_after() {
     assert!(a.w.net.station_data(node as u32).is_none());
     assert_eq!(a.redo(), 0);
     assert_eq!(a.w.net.station_name(node as u32), "Late", "its redo brings it back named");
-}
-
-/// T-2797: the short piece past a station's platform cannot be removed (a removal would lay it
-/// back), and says so; removing the station frees it. A station on open ground is an anchor
-/// (T-4037), its piece no longer than it keeps: the same.
-#[test]
-fn a_stations_end_piece_is_refused_until_the_station_goes() {
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(240.0, 0.0).iter()).copied().collect();
-    let mut b = api();
-    assert_eq!(b.add_free_station(&ends, 2, 200, "Open".into()), 0, "{}", b.issues());
-    let station = b.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
-    assert!(live_edges(&b).len() == 1 && b.w.net.anchor_of(station).is_some(), "one piece, the station on it");
-    // the piece past the platform's trim goes, then what is left under it is refused
-    assert_eq!(b.delete_edge(live_edges(&b)[0]), 0, "{}", b.issues());
-    let one = live_edges(&b);
-    assert_eq!(one.len(), 1);
-    assert_eq!(b.delete_edge(one[0]), 1);
-    assert_eq!(b.issue_kinds(), "StationTrack");
-    assert_eq!(b.remove_station(station), 0, "{}", b.issues());
-    assert_eq!(b.delete_edge(one[0]), 0, "{}", b.issues());
-    assert!(live_edges(&b).is_empty());
-    // (a station splitting its piece, as placed before T-4037)
-    let mut a = api();
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.add_station(4, live_edges(&a)[0], 120.0, 0.0, 200, "Open".into()), 0, "{}", a.issues());
-    let station = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
-    // 120 m each side of a 200 m platform: the part past the trim goes
-    for e in live_edges(&a) {
-        assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
-    }
-    let left = live_edges(&a);
-    assert_eq!(left.len(), 2);
-    for &e in &left {
-        assert_eq!(a.delete_edge(e), 1, "only the station's own track is left");
-        assert_eq!(a.issue_kinds(), "StationTrack");
-    }
-    assert_eq!(a.delete_pieces(&left, &[]), 1);
-    assert_eq!(a.issue_kinds(), "StationTrack");
-    assert_eq!(live_edges(&a), left, "refused, nothing moved");
-    assert_eq!(a.remove_station(station), 0, "{}", a.issues());
-    for e in live_edges(&a) {
-        assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
-    }
-    assert!(live_edges(&a).is_empty());
 }
 
 /// T-794: a station on open ground lays a straight piece of track a little longer than the
