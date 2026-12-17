@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 15:47 (orchestrator, to t6318):** Orchestrator: you've run the full test suite 3 times without a pass. Stop rerunning it. Report now: each failing test (full path), what it expected and got, your read of the cause, and whether it's your change or the test; end with Fate: left. A diagnosis on another model comes next.
 
+**Call made mid-build, 12-17 15:56 (orchestrator, to t6318):** Orchestrator, after an Opus diagnosis (notes/T-6318-diagnosis.md in your tree): my earlier answer was wrong, take option (B) instead. In lanes_around_in apply the corridor_span(e, s, half).1 whole check only when keep_own is set (spreads, expand_cluster, lane_shifts); the busway test stays for every caller, and beside_level, lanes_at, the wedge reads and the rest read as on master. Revert reach_tests.rs's t6315 test to master (bay end 2060, distance 60.0, mid 1957) and drop the two t6315 entries from notes/T-6318.md. Then run the full suite once, the WASM build, one game run with a screenshot, and gates.mjs --change feature, and report. Ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 Landing 1 only. Refreshed 2026-12-17 against master 306864059, from the code only (first written 12-14 against 265dedc85;
 check notes/T-6318-check.md). Landings 2 and 3 are now T-6873 (notes/T-6318-plan-L2.md) and T-6874 (-L3.md).
 Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
