@@ -19,8 +19,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 5. **T-6741** stage 1 landed (398ab5903, twdemand on 8800, OpenFreeMap basemap cf89bdf7c). Next: stages 2-3.
    After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
 6. **T-6802** done in tree t6802 (report r-35c63c1f): `fit_board.py refresh` step before the freeze, trip_bands
-   threaded (CN 329 s vs ~20 min). It touches sim/, so handed to trainworld orchestrator 4 to land (12-17 08:40). It
-   has Neon reviewing first (artifacts/trainworld/gemini/t6802-review.md); on FIX the findings come back to me. HOLD:
+   threaded (CN 329 s vs ~20 min). It touches sim/, so handed to trainworld orchestrator 4 to land (12-17 08:40). Neon
+   FIX (2 findings) fixed by the builder 08:45 (r-f88ffbde); sent to orchestrators 4 and 8 to land. HOLD:
    no world run that reads fit.json until it messages that T-6802 is in.
    Follow-up if wanted: rebuildq finish_data passes no OMP_NUM_THREADS. **Next to start:** the next no-cut country by her order (the Philippines 5, then the US
    with California at 7 km first).
