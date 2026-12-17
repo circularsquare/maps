@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-16 19:34 (orchestrator, to t6705c):** Anita approved the 29-word R80 ('yes', ask a-2026-12-16-48). Keep it as given.
 
+**Call made mid-build, 12-16 19:49 (orchestrator, to t6705c):** Neon review PASS (trainworld/notes/T-6705-review.md), no findings. Now finish the plan's verification: the planned integration tests, the full Rust suite (agent_cargo.py test --full), your tree's WASM, and the held-saves run, counting run-pasts removed. On a failing test, fix your own code and carry on; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule. Then report with Fate: done.
+
 ## Design round 2 (12-16)
 Read against master ba7972787, tree t6705b's diff and its notes/T-6705-diagnosis.md. **t6705b stays the base**: its
 model is the plan's. This section overrides any later line or mid-build call it contradicts.
