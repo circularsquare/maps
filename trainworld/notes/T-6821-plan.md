@@ -30,13 +30,18 @@ it, carrying on from a narrowed end would lay the wider count again (8 at 7 plac
 
 Representation of "two line up at the end": the far end's tracks keep separate ends, eased to the same place (as a
 double drawn off a single meets it today). They are not joined to each other; there is nothing across to join to.
-A later stroke from that end with no click sees width k and links each new track to every track at its place.
+A later stroke from that end with no click sees width k and links each new track to every track at its place. A
+wider stroke off a narrowed end (a double off a quad narrowed to one place) is fewer -> more onto those places: its
+tracks fan onto the places by `fan_pairs` and its own near end bends in through the same moves (`end_target` can't
+rank tracks that share a place, so the moves are explicit at both kinds of end).
 
 **Rows: +0, -1.** R105 goes. R66 is reworded to cover both directions (no "except"):
 - R66 old: "New tracks join tracks one to one, side by side around the clicked track (else the middle), across
   pieces; more fan onto the outer ones, fewer leave the rest free."
-- R66 new: "Tracks join one to one around the clicked track; more fan onto the outer ones; unclicked fewer at a loose
-  end are laid as many, narrowing at the other end." (30 words; "else the middle" and "across pieces" are R57's.)
+- R66 new: "Tracks join one to one around the clicked track (else the middle), across pieces; more fan onto outer
+  ones; unclicked fewer at loose ends are laid as many, then narrow." (30 words. R57 and R69 were folded into R66 by
+  T-6483, so "else the middle" and "across pieces" stay; "side by side" is dropped as implied by one to one around
+  the clicked track.)
 - R66 Code cell adds `net/conns.rs` `fan_pairs`, `Network::end_places`; `wasm/draw.rs` `carry_on`, `narrow_moves`;
   `wasm/route.rs` `route_op_as`, `bundle_ends`; `ends.rs` `end_eases`. Check cell adds the tests in section 6.
 
@@ -72,17 +77,22 @@ Compared with 8800 now: no 80 m Y piece to select separately, and the whole stro
   tracks' slots grouped by end place (within `MEET_M`, as `end_target` meets), left to right looking out.
 - `wasm/draw.rs` `carry_on`: drops its `k != 1` guard; returns all slots when the end has more tracks than `k` (now
   only when tracks share places). New `end_width(net, r, pick)`: `end_places` length for a one-piece loose end with
-  no pick, no `r.ops`, no `bundle_end_beside`; else None. New `narrow_moves(net-or-ops, piece, w, k, right_hand)`:
-  `LaidEnds.moves` for each track at that end, by = its `fan_pairs` place minus its own, in the piece's offset frame
-  (as `net/spread/way.rs` writes moves). `preview_route`, `add_route`: every use of `tracks` after
+  no pick, no `r.ops`, no `bundle_end_beside`; else None. New `narrow_moves(piece data, w, targets, right_hand)`:
+  `LaidEnds.moves` for each track at that end, by = its `fan_pairs` target place minus its own, in the piece's offset
+  frame (as `net/spread/way.rs` writes moves). Targets are k places centred on the stroke at an open-ground end, or
+  the end's own places when a wider stroke leaves a narrowed end. `preview_route`, `add_route`: every use of `tracks` after
   `route_op_placed` reads `self.route_tracks` (the laid count); `slot_ways` goes back to `pieces.first()`.
 - `wasm/route.rs` `route_op_as`: right after `rb` resolves, `tracks` becomes the largest of the drawn count and
   `end_width` at each end; `quad` is false when that differs from the drawn count. After the aim/blend block sets the
   route pieces' offsets, for each open-ground end (`lift`) when laid > drawn, push `Op::Laid` with `narrow_moves` for
   the route piece end there. Player-set ways (`route_laid_ways`) are not passed to `push_pieces` when laid > drawn
   (the tracks take their ways from the end they continue, R68).
-- `wasm/route.rs` `bundle_ends`: the carrying branch pairs on the route piece itself: slots at one place share one
-  drawn track (one end id, `Join::Link`), via the existing side-by-side pairing; no split, no new piece. `carries`,
+- `world/reroute.rs` `marked`: also copies `l.moves` from each `Op::Laid`. Today it drops them (moves were only
+  ever filled straight into `covered`, world/ops.rs:288), so without this the narrowing is silently lost.
+- `wasm/route.rs` `bundle_ends`: the carrying branch pairs on the route piece itself, no split, no new piece. It maps
+  the route's k drawn tracks onto the end's places with `fan_pairs` (one to one when there are k places; a fan when
+  fewer) and links each drawn track (one end id, `Join::Link`) to every track at its place. When there are fewer
+  places than k, it also pushes `narrow_moves` for the route piece's near end with the end's places as targets. `carries`,
   `shifts`, `both`, `kinds`, `shared_length` go. `end_target_offs` keeps its `carry_on` midpoint.
 - `wasm/route.rs` `part_route`: takes `lay_runs`' body back (one caller again), without `fan`/`wider`.
 
@@ -103,7 +113,7 @@ Compared with 8800 now: no 80 m Y piece to select separately, and the whole stro
 | `lay_runs` draw.rs:573 | route.rs:2352 (goes), route.rs:2369 `part_route` (folded) |
 | **`part_route`** route.rs:2360 | route.rs:2118, flyover.rs:368 |
 | **`bundle_widen`** conns.rs:1154 | draw.rs:1001 `end_widen`, route.rs:2122 |
-| `LaidEnds.moves` **ends.rs `end_eases`** | read ends.rs:377, :433; written net/spread/way.rs:358, new in `route_op_as` |
+| `LaidEnds.moves` **ends.rs `end_eases`** | read ends.rs:377, :433; written net/spread/way.rs:358, world/ops.rs:288, new in `route_op_as` and `bundle_ends`; gathered from `Op::Laid` by world/reroute.rs:533 `marked` (must add `moves`) |
 | `end_eases` | world/reroute.rs:432, world/load.rs:239, offset_tests.rs:65, spread_tests.rs:905 |
 | **`route_tracks`** set route.rs:1311 | route.rs:1064, crossings.rs:430, getter draw.rs:476, quad_piece_tests.rs:51 |
 | `tracks` in route_op_as | route.rs:1159 quad, :1162 r_min, :1204 aim, :1309 kind, :1367 push_pieces, :1455 link_ends, :1461 bundle_ends, :1469 pair_route_ends |
@@ -122,7 +132,9 @@ Changed results are her 12-17 model (the Y becomes a whole-length wider stroke);
   the carried stroke's far-end places equal, mirrored, the near-end places of an n stroke drawn off a k end.
 - `carrying_on_from_a_narrowed_end_uses_the_narrower_count` (replaces `a_short_single_keeps_the_y...`): the next
   unclicked single is a 1-track piece linked to both tracks; delete it, the double's rails are unchanged; redraw,
-  same. Also a 12 m stroke: laid, rails meet at its end, every joined pair within `MEET_M`.
+  same. Also a 12 m stroke: laid, rails meet at its end, every joined pair within `MEET_M`. Also a double drawn
+  unclicked off a quad narrowed to one place: a 2-track piece, each track linked to all four, its near-end rails
+  meeting the point within `MEET_M`, the quad's rails unchanged.
 - `a_single_between_two_double_ends_is_a_double` (replaces `..._equal_ys_or_direct_links`), gaps 120, 15, 8 m.
 - `a_single_from_a_clicked_track_joins_only_that_track` stays as is.
 - Setup only (the game's way, no expected result changes): conns_tests.rs `t6150_a_wider_end_meets_a_narrower_one_in_a_fan`,
@@ -143,6 +155,7 @@ Changed results are her 12-17 model (the Y becomes a whole-length wider stroke);
 - trainworld/sim/src/track/net/conns.rs#fan_pairs#bundle_widen#end_places
 - trainworld/sim/src/track/wasm/draw.rs#carry_on#end_width#narrow_moves#y_length#lay_runs#preview_route#add_route
 - trainworld/sim/src/track/wasm/route.rs#route_op_as#bundle_ends#lay_y#part_route
+- trainworld/sim/src/track/world/reroute.rs#marked
 - trainworld/sim/src/track/wasm/trackedit_tests.rs#*
 - trainworld/sim/src/track/wasm/conns_tests.rs#t6150_a_wider_end_meets_a_narrower_one_in_a_fan
 - trainworld/sim/src/track/wasm/join_tests.rs#three_to_two
@@ -159,7 +172,7 @@ Changed results are her 12-17 model (the Y becomes a whole-length wider stroke);
 builder's Vite with a screenshot each of single off a double and double off a quad (ghost and laid), for her Test.
 
 ## 10. Estimate and builder
-About 85 minutes, Gemini Neon, one landing. From T-6820 (Sonnet 32 min plus Astra 10) and the dropped attempt (Astra
+About 90 minutes (85 plus the near-end fan and `marked`), Gemini Neon, one landing. From T-6820 (Sonnet 32 min plus Astra 10) and the dropped attempt (Astra
 43 min, mostly fighting the Y's cut): this is mostly deletion, four small functions and five rewritten tests.
 
 VERDICT: simplest
