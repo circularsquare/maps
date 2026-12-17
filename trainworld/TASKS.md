@@ -215,7 +215,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807q)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -776,7 +776,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
 - T-6483 [P3] {L:track-rework} {goal:T5} Delete the leftover guesses at which track was clicked
-  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named. Also candidate 10 (proposals.md, her 12-15 yes): R57, R66, R69 become one rule; about 90 min; counts toward T8.
+  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named. 12-17 (T-6820 game check): a fresh stroke started on a double's end always gets a track picked by trackSnap.ts joinPoint/pickTrackEnd, so R105's Y only comes when continuing a run; that pick is one of these guesses. Also candidate 10 (proposals.md, her 12-15 yes): R57, R66, R69 become one rule; about 90 min; counts toward T8.
   - Goal: One place decides which track a click means, and the old guesses are gone
   - Other: Plan: notes/T-6476-plan.md
 - T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
@@ -835,19 +835,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
   - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
   - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
-- T-6825 [P1] {L:track-rework} {after:T-6827} An open line ends where its trains turn back
+- T-6825 [P1] {L:track-rework} An open line ends where its trains turn back (taking, 2026-12-17, agent t6825)
   - Context: Her Berlin playtest 12-17: the A showed at Urbanstrasse, where trains carry on, not at Paul-Lincke-Ufer, where they turn. The stored runs end at run 0's last stop, not the routed turn. Fix: runs re-split at the routed turn in one place, with an invariant. Not a rule change. Diagnosis section 2. Needs an Opus plan.
   - Goal: On an open line the A and the end stop sit where trains turn back.
-  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6827 [P2] {L:track-rework} Drop D5: stop clicks never change a track's direction (taking, 2026-12-17, agent t6827)
-  - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way from exact stop clicks (rule D5). Her 12-17: "lets drop this i think its confusing ing ameplay too". Stop buttons show only in the direction a track runs; the player flips a track to run the other way. Deletes the opening layer (TrackRec::opened, used_openings, flex_way_ops_for). Diagnosis section 3.
-  - Goal: Picking a stop never changes a track's direction.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
 - T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
   - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
-- T-6834 [P2] {L:track-rework} {after:T-6827} Dim stop circle on a track running the other way
+- T-6834 [P2] {L:track-rework} Dim stop circle on a track running the other way
   - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
   - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
@@ -1203,11 +1199,11 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
-- T-6845 [P2] {L:world-rebuild} Border factors fitted per country pair (T-6730 L1)
+- T-6845 [P2] {L:world-rebuild} Border factors fitted per country pair (T-6730 L1) (taking, 2026-12-17, agent t6845)
   - Context: T-6730's first landing, pipeline and tools only: border_fit.py fits one factor per directed country pair to GTMD, overnight surveys, air and her hand table, writes border_factors.json and the twtrips preview. Plan: notes/T-6730-plan.md L1. About 120 min.
   - Goal: Each border's long trips sit at about 2.7x their real figure, ready for the switch.
   - Other: notes/T-6730-plan.md
-- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2) (taking, 2026-12-17, agent t6846)
   - Context: T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-6730-plan.md
