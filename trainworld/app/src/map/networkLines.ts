@@ -535,26 +535,28 @@ function laneAlong(dr: LanePoints<Float64Array>, f: number): number {
   return (dr.lane[k - 1] + (dr.lane[k] - dr.lane[k - 1]) * u) / 255;
 }
 
-// At a corner the two one-sided normals would pull the ribbon apart. A shared stroke can
-// meet several others, so average each distinct end once, including on the return run.
-// A pair's axis is fixed by the two rails it must draw.
+// Pair axes take priority to keep both rails on their tracks. Where the rails coincide,
+// the end needs the shared axis but has no direction to contribute to either average.
 function joinLineAxes({ rows, strokes }: LineRails, rowSegs: Int32Array, band: Int16Array) {
-  type Joint = { angle: number; ends: number[] };
+  type Joint = { angle: number; axes: number; pairs: number; ends: number[] };
   const joints = new Map<number, Joint>();
   function joint(i: number, end: boolean) {
     const row = rows[i], stroke = strokes[row.drawnBy] ?? row;
     const first = rowSegs[2 * i], limit = rowSegs[2 * i + 1];
-    if (first < 0 || limit <= first || (stroke.flags & LINE_PAIR)) return;
+    if (first < 0 || limit <= first) return;
     const key = end === (row.dir === stroke.dir) ? 2 * limit - 1 : 2 * first;
     const angle = stroke.across[end === (row.dir === 0) ? stroke.across.length - 1 : 0];
-    return joints.get(key) ?? { angle, ends: [key] };
+    const axes = Number.isFinite(angle) ? 1 : 0;
+    return joints.get(key) ?? { angle, axes, pairs: (stroke.flags & LINE_PAIR) ? axes : 0, ends: [key] };
   }
   for (let i = 1; i < rows.length; i++) {
     if (!consecutiveRows(rows[i - 1], rows[i])) continue;
     let a = joint(i - 1, true), b = joint(i, false);
     if (!a || !b || a === b || a.ends[0] === b.ends[0]) continue;
     if (a.ends.length < b.ends.length) [a, b] = [b, a];
-    a.angle = mixAxis(a.angle, b.angle, b.ends.length / (a.ends.length + b.ends.length));
+    a.axes += b.axes;
+    a.pairs += b.pairs;
+    if (a.axes) a.angle = mixAxis(a.angle, b.angle, a.pairs ? b.pairs / a.pairs : b.axes / a.axes);
     joints.set(a.ends[0], a);
     for (const key of b.ends) {
       a.ends.push(key);
