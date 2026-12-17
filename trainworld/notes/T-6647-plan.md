@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 18:53 (orchestrator, to t6647):** Orchestrator: Neon's review is VERDICT ok (artifacts/trainworld/review/T-6647-code-review.md); its two risks are known limits I file as a follow-up, not for you to fix here. Now run t5230, the module tests, the edit-table tests and agent_cargo.py test --full, then the source gates, and report. A failing test: CLAUDE.md 'A failing test'. A rebase conflict: agent-tree.mjs continue t6647, never git add.
 
+**Call made mid-build, 12-16 19:04 (orchestrator, to t6647):** Orchestrator, after Neon's diagnosis (r-f1f735b1): t5230's 280 m case is review limit 2 (a continuation with a permanent TrackRec off from an asymmetric spread) and belongs to T-6762, not this landing. Restore t5230 step 7 to master's 220 m lengthen exactly as master has it (master's expected results, nothing loosened); keep lengthen_onto_connector on t6647. Then agent_cargo.py test --full, the edit-table tests, the source gates, and report.
+
 Read-only plan, 12-16, on master 157650394 (T-6727 082dbfb4c and T-6728 a616b40b5 in; T-6625 in tree t6625, not
 landed). Paths under `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run.
 **One landing, Astra, about 75 min, after T-6625 lands.**
