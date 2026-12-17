@@ -418,10 +418,10 @@ demandClick = views.click;
 demandHover = views.hover;
 let trackSoon = false;
 // T-4214: an edit's edges laid on the network the tools pick on, when it is drawn at the patch's anchor
-client.onPatch = (set, gone, order, at, draw) => {
+client.onPatch = (set, gone, upTo, at, draw) => {
   const n = renderer.net;
   if (!n || (n.anchor?.version ?? 0) !== at) return false;
-  patchClickNet(n, order, set, gone, draw);
+  patchClickNet(n, upTo, set, gone, draw);
   // (stage E: what is drawn ahead from that map, once the patch's rows are laid too)
   queueMicrotask(aheadMapMoved);
   return true;
@@ -433,16 +433,16 @@ client.onState = (s) => {
     else if (s.net) {
       const was = renderer.net;
       // T-4145: what is drawn ahead of the edits this network holds goes with it (built once, by setNetwork)
-      const held = pendingTaken(client.orderOf(s), { net: true });
+      const held = pendingTaken(s.upTo, { net: true });
       renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
       if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
       renderer.netVersion = s.version;
       timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
       // T-4214: the patches of the edits it holds go from the map the tools pick on, later ones are laid on it again
-      timed("net.clickNetIn", () => clickNetIn(s.net!, client.orderOf(s)));
+      timed("net.clickNetIn", () => clickNetIn(s.net!, s.upTo));
       aheadMapMoved();
       // T-4214: the map clicks pick on holds these edits now (a click waiting for them goes, map/toolWait.ts)
-      pendingNetIn(client.orderOf(s));
+      pendingNetIn(s.upTo);
       // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
       if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
       // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
@@ -1194,7 +1194,7 @@ if (DEBUG) {
 }
 setupDone(); // T-950: an uncaught error before this line ends the loading card
 
-/** T-4145, dev builds: a network taken after an edit's word holds the line edges the word drew (message order). A line
+/** T-4145, dev builds: a network covering an edit's number holds the line edges its word drew. A line
  * edited again before this network can differ, so this warns, never throws. */
 function checkHeld(n: NetworkBuffers, held: Map<number, Set<number> | null>) {
   let track: Set<number> | undefined;

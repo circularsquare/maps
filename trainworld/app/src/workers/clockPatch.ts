@@ -14,7 +14,7 @@ import { drawnEdge, isApart } from "../map/networkEdges";
 import { drawnEdgeNow, planeToLocal, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { railsByPiece } from "./railPolylines";
 import { posted } from "./clockPost";
-import { send } from "./clockState";
+import { cs, send } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
@@ -140,6 +140,10 @@ export function patchOutside(api: TrackApi, read = false) {
     for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (held.get(ei[i]) !== ei[i + EDGE_COL.cost]) moved.push(ei[i]);
     if (!moved.length) return;
   }
-  const patch = mapPatch(api, moved);
+  sendOutside(mapPatch(api, moved));
+}
+
+export function sendOutside(patch?: MapPatch) {
+  cs.changes++;
   send({ kind: "outside", ...(patch ? { patch } : {}) });
 }

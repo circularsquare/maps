@@ -3,8 +3,7 @@
 // the spinner after WAIT_MS, and is carried out at the same map spot once that map holds every edit sent before it. A tool switch or station kind
 // pick the player makes meanwhile waits its turn behind them (game/ui.ts `inClickOrder`), so each click goes with the
 // tool and kind it was made with.
-// Dropped if the spot has left the screen, on Escape or a load; after CLICK_WAIT_MAX_MS it is carried out on the map as it
-// is. The next
+// Dropped if the spot has left the screen, on Escape or a load. The next
 // segment of a track run never waits (stage D: it starts from the end of the one before, which the worker reads as that
 // edit's end node), but a click (a tap, the touch bar's confirm) on the run's own track the map lacks yet does
 // (`Tools.ownTrackOut`, T-4311), and the line tool's stop clicks never count as edits out (T-4114). A click counts as out
@@ -14,7 +13,7 @@
 
 import type { MapMouseEvent } from "maplibre-gl";
 import { setSwitchGate, tool } from "../game/ui";
-import { editsOut, outDrop, setOutListener } from "../game/pending";
+import { editsOut, setOutListener } from "../game/pending";
 import { clicksMoved, setClicksBusy } from "../game/world";
 import { doubleClick, type LngLatish, WAIT_MS } from "./toolParts";
 import { evAt, touchConfirm } from "./toolTouch";
@@ -22,13 +21,9 @@ import { showTag } from "./toolMarks";
 import { namesPending } from "./stationTool";
 import type { Tools } from "./tools";
 
-/** A click waits for the map at most this long, ms, then is carried out on the map as it is (a backstop, so the worst case
- * is a click as it went before T-4214) */
-const CLICK_WAIT_MAX_MS = 5000;
-
 /** A click waiting, or a tool switch made behind one (`run`): how it came, the tool it was made with (null behind a
  * waiting switch: the tool that switch leaves), its map spot (null: the touch bar's confirm with no touch point) and keys,
- * when it was made and since when it has been the first waiting */
+ * when it was made */
 export interface WaitingClick {
   how: "click" | "tap" | "confirm" | "switch";
   run?: () => void;
@@ -39,7 +34,6 @@ export interface WaitingClick {
   meta: boolean;
   detail: number;
   made: number;
-  first: number;
   /** a double click's second click came while it waited: it ends the track run after it (T-445) */
   double: boolean;
 }
@@ -52,7 +46,7 @@ export function startClickWait(tk: Tools) {
   setSwitchGate((run) => {
     if (switching || !tk.waitingClicks.length) return false;
     const now = performance.now();
-    tk.waitingClicks.push({ how: "switch", run, tool: null, at: null, shift: false, ctrl: false, meta: false, detail: 1, made: now, first: now, double: false });
+    tk.waitingClicks.push({ how: "switch", run, tool: null, at: null, shift: false, ctrl: false, meta: false, detail: 1, made: now, double: false });
     return true;
   });
   // (T-4214 stage A: and a station's name still being looked up, which an undo of its station must not overtake)
@@ -81,7 +75,7 @@ export function waitClick(tk: Tools, how: WaitingClick["how"], e: MapMouseEvent 
   const at = e ? { lng: e.lngLat.lng, lat: e.lngLat.lat } : tk.touchAt;
   if (!q.length && !mapBehind(tk, at)) return false;
   const now = performance.now();
-  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: double ? 2 : 1, made: now, first: now, double: false });
+  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: double ? 2 : 1, made: now, double: false });
   if (q.length === 1) armWait(tk);
   return true;
 }
@@ -91,9 +85,8 @@ function armWait(tk: Tools) {
   const h = tk.waitingClicks[0];
   if (!h) return;
   const now = performance.now();
-  tk.waitTimer = window.setTimeout(() => tryClicks(tk), Math.max(0, h.first + CLICK_WAIT_MAX_MS - now) + 1);
   // the spinner, which a paused map draws no frame for
-  if (now - h.made < WAIT_MS) setTimeout(() => tk.place(), h.made + WAIT_MS + 20 - now);
+  if (now - h.made < WAIT_MS) tk.waitTimer = window.setTimeout(() => tk.place(), h.made + WAIT_MS + 20 - now);
 }
 
 let trying = false;
@@ -110,7 +103,6 @@ export function tryClicks(tk: Tools) {
         q.shift();
         switching = true;
         try { h.run!(); } finally { switching = false; }
-        if (q.length) q[0].first = performance.now();
         continue;
       }
       // (the tool changed some other way: a load)
@@ -118,11 +110,8 @@ export function tryClicks(tk: Tools) {
         q.length = 0;
         break;
       }
-      const late = performance.now() - h.first >= CLICK_WAIT_MAX_MS;
-      if (!late && mapBehind(tk, h.at)) break;
-      if (late) console.warn("T-4214: a click waited its longest for the map; carried out on the map as it is", { edits: outDrop(), clicksOut: tk.clicksOut, placing: tk.placing });
+      if (mapBehind(tk, h.at)) break;
       q.shift();
-      if (q.length) q[0].first = performance.now();
       carryOut(tk, h);
     }
   } finally {

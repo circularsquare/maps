@@ -41,7 +41,7 @@ import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewM
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
-import { mapPatch, namePatch, patchMiss } from "./clockPatch";
+import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
@@ -621,6 +621,7 @@ function runSetting(op: EditOp): Setting {
 /** An edit with `ownState`: it posts its own money or state and answers at once, after any follow-up */
 function settingEdit(seq: number, op: EditOp) {
   const t = TRAITS[op.op], s = runSetting(op);
+  cs.changes++;
   if (s.ok) {
     plainWord(seq, !s.drawn);
     markEdited();
@@ -702,6 +703,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     return;
   }
   const applyN = noteApplied(), appliedAt = gameNow();
+  cs.changes++;
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
   const moved = a.take_service_moved();
@@ -816,7 +818,12 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (charge > 0) saves.due = true;
   };
   const waiting: Waiting = { shareRows, owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || shareRows, early, at: tA }, rest, () => { if (!answered) { answered = true; failAnswer(msg); } }, waiting, early ? EARLY_WAIT_MS : 0,
+  const fail = () => {
+    // An early answer can still leave clicks waiting for this edit's network.
+    if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
+    else { answered = true; failAnswer(msg); }
+  };
+  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || shareRows, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
@@ -972,8 +979,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.game !== game || !nameOwedStations(api, msg.ticket, msg.name, game).length) return;
     markEdited();
     lapped("name patch", () => { // i18n-ignore: diagnostics, not shown to players
-      const patch = namePatch(api);
-      send({ kind: "outside", ...(patch ? { patch } : {}) });
+      sendOutside(namePatch(api));
     });
     later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },

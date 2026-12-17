@@ -678,6 +678,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   // T-4363: any laid since the last state posted, a read dropped since included
   patchOutside(a, true);
   stateRows.begin(a, rowsOnly ? { rect: viewRect() } : undefined);
+  const upTo = cs.changes;
   if (postCfg.patchMode === "check") {
     const [n, e] = stateRows.regions.counts(), ni = a.nodes_info().length / NODE_INFO_STRIDE, ei = a.edges_info().length / EDGE_INFO_STRIDE;
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
@@ -823,6 +824,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     ...(movePlanRows?.length ? { movePlanRows } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
+    upTo,
   };
   return { state, rowsBetween };
 }

@@ -562,6 +562,8 @@ export interface MoneyPatch {
 }
 
 export interface ClockState {
+  /** Last worker change included when the rows were read, even if posting the state waited. */
+  upTo: number;
   version: number;
   /** busy resources per demand period (T-3542: five, `PERIODS`; periods served by one slot share one array) */
   markers: CapacityMarker[][];
@@ -735,6 +737,8 @@ export interface InvariantBreak {
   opening?: boolean;
 }
 
+export type ClockDelivery = Extract<FromClock, { kind: "state" }> | (Exclude<FromClock, { kind: "state" }> & { upTo: number });
+
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }
   | WorkedFigures
@@ -747,6 +751,7 @@ export type FromClock =
   /** T-4214: a change outside an edit, with the clickable map's patch when it can be patched: stations named after their
    * edit (`stationName`), ground that re-priced track the page holds patched (T-4506, clockPatch.ts `patchOutside`) */
   | { kind: "outside"; patch?: MapPatch }
+  | { kind: "networkAbandoned"; seq: number }
   | {
       kind: "applied";
       seq: number;

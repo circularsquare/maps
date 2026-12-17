@@ -194,11 +194,10 @@ Web first, so it can be shared as a link.
   `noUndo`). **Money at the click** [T-4181]: a price is shown only when it is the charge exactly (a worker quote for
   the world drawn, with no other edit out: Construct all and Construct line from their quotes, Rebuild, upgrades and
   passages from the panel's), else the cash moves with the word's charge (0 for a free edit); an edit the cash cannot
-  pay, by its price or the least it costs, shows nothing, since the worker refuses it. **Message order says what a state holds**: every state
-  posted after a word was built after that edit (`later` starts again behind an edit; a stop click's rows go before the
-  next apply), so an entry's map part goes with the first network taken that *arrived* after its word, its panel part
-  with the first rows or state, its cost with the first money, cash or state (a state held for its trips keeps its
-  arrival place). **The map the tools click on is patched right after each edit** [T-4214 stage C]: with an edit's word the worker
+  pay, by its price or the least it costs, shows nothing, since the worker refuses it. **The worker numbers edits and outside changes** [T-6766].
+  Each state keeps the number at the start of its row read, even if more changes happen before it goes out.
+  Through that number, the network clears each entry's map part, rows clear its panel part and money clears its cost.
+  **The map the tools click on is patched right after each edit** [T-4214 stage C]: with an edit's word the worker
   sends the records the edits since its last state read touched (`peek_touched`), read as that state will read them:
   edge and node rows, each live edge's points and the ids gone, and any other station whose shown name they moved (a complex
   joined, split or named after another station; T-4271) (workers/clockPatch.ts; a few ms, at most `PATCH_MAX`
@@ -207,7 +206,7 @@ Web first, so it can be shared as a link.
   were; workers/clockClient.ts `takePatch`) and the drawn network's edge points with their snap grid (`clickNet`; its
   strokes, stations and marks stay the drawn ones). `world`, which the panels, layers and money follow, waits for the
   state: setting it for a patch ran all of them twice per edit (79 ms for a station on New York's save). Whatever reads
-  `clickNet` reads `clickWorld`; whatever reads the renderer's network reads `world`. A state taken drops the patches that arrived before it and lays later ones on it again; a network set
+  `clickNet` reads `clickWorld`; whatever reads the renderer's network reads `world`. A state taken drops patches through its number and lays later ones on it again; a network set
   does the same for the points. The patch compares the fields it sends against the page for each line noted since the
   last read, consulting line stamps only when services are owed and a line has return stops.
   A line whose path the edits moved with its stops as they were (a station on its track,
@@ -253,10 +252,11 @@ Web first, so it can be shared as a link.
   stops). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the
   map** [T-4214]: a click on the map with a tool (a tap, the touch bar's confirm) made while an edit sent before it is not
   yet in the map the tools pick on waits, the tool's tag showing the spinner after 0.3 s, and is carried out at the same
-  map spot once every such edit's patch is laid on or its network set (the same message order; game/pending.ts
+  map spot once every such edit's patch is laid on or its network set (game/pending.ts
   `editsOut`, map/toolWait.ts); waiting clicks go in order, each after the edits the one before sent. Every edit sent arms it (panels, drags and keys too, which never wait themselves); a click counts from the moment
-  it is made until its tool has sent (a delete's question); a refusal ends the wait, and so does a
-  word saying no network follows (a service edit, a rename, a fare or loan edit). **A track run's next segment never waits** [T-4214 stage D]: it is sent at its
+  it is made until its tool has sent (a delete's question). A refusal, a word saying no network follows or an
+  abandoned network build ends the wait for that edit. If the model cannot recover, all waiting clicks are dropped.
+  **A track run's next segment never waits** [T-4214 stage D]: it is sent at its
   own click from the end of the one before, named by that edit (`RouteEnd` "endOf"), which the worker reads at the apply
   as the node that edit's route ended at (workers/clockRunEnds.ts; edits apply in arrival order); a segment from the end
   of an edit refused or never applied is refused with nothing to say, and the page draws the run on from the refused
@@ -267,7 +267,7 @@ Web first, so it can be shared as a link.
   meanwhile (the toolbar, its keys, a panel's tool button, leaving a tool) waits its turn behind the waiting clicks, as
   do Enter, the touch bar's stop ending a run and a station kind pick, so each click goes with the tool and station kind
   it was made with (game/ui.ts `inClickOrder`). A waiting click is dropped when its spot has left the
-  screen, on Escape or a load, and carried out on the map as it is after 5 s. Undo and redo wait for it as
+  screen, on Escape or a load. Undo and redo wait for it as
   for stop clicks. Every edit carries the game stamp, so one made before a load or a restart is refused. **A station is
   sent at its click** [T-4214 stage A]: with no name and a ticket, its name (the page's lookup, after the next paint) as
   "stationName" once found; the worker gives it to the station edit if that is still queued, else names the stations

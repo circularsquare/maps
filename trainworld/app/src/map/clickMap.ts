@@ -1,7 +1,7 @@
 // T-4214 stage C2: the map the build tools pick on, network and world. The network is the drawn one with the edges of
 // the edits patched in since it was set (workers/clockPatch.ts sends them with each edit's word; workers/clockClient.ts
 // takes them), so a click right after an edit acts on the map that edit left, before its network is built and drawn. A
-// network set drops the patches that arrived before its state; later ones are laid on it again. Only the edges' points
+// network set drops patches through its change number; later ones are laid on it again. Only the edges' points
 // (and their snap grid) differ from the drawn network: its strokes, stations and marks are the drawn ones.
 // The world is the last state's with the patched rows (`clickWorld`). `world` itself waits for the state: the panels,
 // layers and memos on it would otherwise all run twice per edit (79 ms for a station on New York's save).
@@ -26,7 +26,7 @@ export function setClickWorld(w: WorldView | null) {
   patchedWorld = w;
 }
 
-interface Patch { order: number; set: Map<number, Float32Array>; gone: number[]; draw?: Map<number, DrawnEdge | null> }
+interface Patch { upTo: number; set: Map<number, Float32Array>; gone: number[]; draw?: Map<number, DrawnEdge | null> }
 let patches: Patch[] = [];
 /** the drawn network the view was made on, and the view */
 let on: NetworkBuffers | null = null;
@@ -47,25 +47,24 @@ export function clickNet(drawn: NetworkBuffers | null): NetworkBuffers | null {
 /** Whether `edge` is set or taken out by a patch the drawn network does not hold yet. */
 export const clickPatched = (edge: number) => !!view && touched.has(edge);
 
-/** Lay a patch on: `set` the edges (local units, at the drawn network's anchor) and `gone` those taken out; `order` its
- * place in message arrival (`ClockClient.orderOf`). */
-export function patchClickNet(drawn: NetworkBuffers, order: number, set: Map<number, Float32Array>, gone: number[], draw?: Map<number, DrawnEdge | null>) {
+/** Lay a patch on: `set` the edges (local units, at the drawn network's anchor) and `gone` those taken out. */
+export function patchClickNet(drawn: NetworkBuffers, upTo: number, set: Map<number, Float32Array>, gone: number[], draw?: Map<number, DrawnEdge | null>) {
   const had = clickNet(drawn) ?? drawn;
-  fresh = { order, edges: new Map([...set].filter(([id]) => !had.edgePts.has(id))) };
-  patches.push({ order, set, gone, draw });
+  fresh = { upTo, edges: new Map([...set].filter(([id]) => !had.edgePts.has(id))) };
+  patches.push({ upTo, set, gone, draw });
   rebuild(drawn, [patches[patches.length - 1]]);
 }
 
-/** the edges the newest patch laid on added to the map (their ids and points), and its arrival order */
-let fresh: { order: number; edges: Map<number, Float32Array> } | null = null;
-/** T-4214 stage E: the edges the patch that arrived as the `order`th message added to the map the tools pick on, by id with
+/** the edges the newest patch laid on added to the map (their ids and points), and its change number */
+let fresh: { upTo: number; edges: Map<number, Float32Array> } | null = null;
+/** T-4214 stage E: the edges the patch numbered `upTo` added to the map the tools pick on, by id with
  * their points, when it is the one laid last (a segment's, read at its word, right after its patch); null otherwise */
-export const patchFresh = (order: number) => (fresh?.order === order ? fresh.edges : null);
+export const patchFresh = (upTo: number) => (fresh?.upTo === upTo ? fresh.edges : null);
 
-/** A network was set that arrived as the `order`th message: the patches it holds go, the rest are laid on it. */
-export function clickNetIn(drawn: NetworkBuffers | null, order: number) {
+/** Only changes beyond this network's number need to be laid on it. */
+export function clickNetIn(drawn: NetworkBuffers | null, upTo: number) {
   if (!patches.length && !view) return;
-  patches = patches.filter((p) => p.order > order);
+  patches = patches.filter((p) => p.upTo > upTo);
   on = view = null;
   drawOverlay = new Map();
   touched = new Set();

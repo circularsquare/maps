@@ -36,7 +36,7 @@ import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLinePatch } from "./clockPatchLines";
 import { ChargeShareTracker } from "./clockShares";
@@ -59,7 +59,7 @@ import { askBeforeLeaving, keepStorage } from "../game/saveSafety";
 import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "../game/busy";
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
-import { breakRun, pendingAnswer, pendingClear, pendingPatchIn, pendingSent, pendingTaken, pendingWord } from "../game/pending";
+import { breakRun, pendingAnswer, pendingClear, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
 import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
@@ -373,9 +373,9 @@ export class ClockClient {
   private loadedInto = "";
   /** the renderer's hooks, set by main.ts */
   onState: (s: ClockState) => void = () => {};
-  /** T-4214: lay an edit's edges on the network the tools pick on (map/clickMap.ts), the `order`th message to arrive; false
+  /** T-4214: lay an edit's edges on the network the tools pick on (map/clickMap.ts), at its change number; false
    * when it cannot be (no network drawn, or drawn at another anchor) */
-  onPatch: (set: Map<number, Float32Array>, gone: number[], order: number, anchor: number, draw?: Map<number, DrawnEdge | null>) => boolean = () => false;
+  onPatch: (set: Map<number, Float32Array>, gone: number[], upTo: number, anchor: number, draw?: Map<number, DrawnEdge | null>) => boolean = () => false;
   /** T-2159: the network diagram's graph, while the diagram is shown (diagram/view.ts) */
   /** T-3409: `cut`: the graphs are of the chosen cities alone; `whole`: the whole network's too, when a share asked */
   onDiagram: (graphs: DiagramGraph[], cut: boolean, whole?: DiagramGraph[]) => void = () => {};
@@ -534,7 +534,7 @@ export class ClockClient {
     this.spawnAt = performance.now();
     attachClockTrace(w);
     this.booted = false;
-    w.onmessage = (e: MessageEvent<FromClock>) => this.arrive(e.data);
+    w.onmessage = (e: MessageEvent<ClockDelivery>) => this.arrive(e.data);
     w.onerror = (e) => {
       if (this.worker !== w) return;
       noteClockTrouble("worker error", e.message || "no message", e.error?.stack ?? (e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : undefined)); // i18n-ignore
@@ -627,9 +627,8 @@ export class ClockClient {
    * the client's delta base, `rows`, is left as the worker posted it) */
   private taken: ClockState | null = null;
   private patched: { edges: ClockState["edges"]; nodes: ClockState["nodes"]; lines: ClockState["lines"]; n: number } | null = null;
-  /** the patches laid on since the last state taken, and the words that came with none (`p` null), by arrival order: a
-   * state taken drops those that came before it (it holds their edits) and lays the rest on its rows again */
-  private patchLog: { order: number; p: MapPatch | null }[] = [];
+  /** Changes beyond the last state taken. A null patch means the rows cannot be checked against patches alone. */
+  private patchLog: { upTo: number; p: MapPatch | null }[] = [];
   /** `?new=1`: no autosave until a copy is saved (T-320) */
   private testPage = false;
   private sendClock = () => {};
@@ -706,7 +705,7 @@ export class ClockClient {
   }
 
   /** A state waiting for its trips (T-648), and how long it may wait. */
-  private held: Extract<FromClock, { kind: "state" }> | null = null;
+  private held: Extract<ClockDelivery, { kind: "state" }> | null = null;
   private holdTimer = 0;
   /** `?patch=` (T-1029) */
   patchMode = "1";
@@ -810,7 +809,7 @@ export class ClockClient {
    * (`onPatch`), its rows on the last state's for the tools' world (`clickWorld`), whose other parts (lines, money,
    * marks) stay the state's. `world` waits for the state, so nothing subscribed to it runs for a patch. False when it
    * cannot be, and the clicks waiting for the edit then wait for its network as before. */
-  private takePatch(p: MapPatch, order: number): boolean {
+  private takePatch(p: MapPatch, upTo: number): boolean {
     const st = this.taken;
     if (!st || !world.peek() || p.anchor !== anchor().version) return false;
     // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
@@ -819,11 +818,11 @@ export class ClockClient {
     if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(
       new Map(p.edges.map((e, i) => [e.id, p.pts[i]])),
       p.goneEdges,
-      order,
+      upTo,
       p.anchor,
       p.draw ? new Map(p.edges.map((e, i) => [e.id, p.draw![i]])) : undefined,
     ))) return false;
-    this.patchLog.push({ order, p });
+    this.patchLog.push({ upTo, p });
     timed("patch.layPatch", () => this.layPatch(p));
     return true;
   }
@@ -849,11 +848,9 @@ export class ClockClient {
     setClickWorld(w);
   }
 
-  /** DEV (T-4214): the rows the patches that arrived before the state taken now (the `order`th message) gave, against that
-   * state's, when every edit whose word came before it came with a patch. A difference is a kind of edit not patched
-   * exactly (notes/T-4214.md "Stage C"). */
-  private checkPatched(st: ClockState, order: number) {
-    const before = this.patchLog.filter((x) => x.order < order);
+  /** Compare only when patches cover every change in these rows. */
+  private checkPatched(st: ClockState) {
+    const before = this.patchLog.filter((x) => x.upTo <= st.upTo);
     if (before.length && before.every((x) => x.p)) {
       const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
       // (a line new to the page came whole: all its fields are checked)
@@ -921,25 +918,14 @@ export class ClockClient {
   }
 
   /** T-1200: messages waiting while the busy tag paints, in order; null when none wait */
-  private deferred: FromClock[] | null = null;
+  private deferred: ClockDelivery[] | null = null;
   /** the busy tag shown for a state still held for its trips, hidden once it is taken */
   private stateBusy: { token: number; kind: StateKind; units: number } | null = null;
 
   /** A state expected to freeze the page past BUSY_MS here (a big network, or one redrawn at a new
    * draw anchor) waits a frame with the busy tag up; every message after it waits behind it. */
-  /** T-4145: messages in the order they arrived (game/pending.ts): a state held or deferred keeps its place */
-  private arrived = 0;
-  private orders = new WeakMap<object, number>();
-  /** the place in arrival order of a message, or of a state's `state` (main.ts, when its network is set) */
-  orderOf(m: object): number {
-    return this.orders.get(m) ?? this.arrived;
-  }
-  private arrive(msg: FromClock) {
-    // answered at once, even while states wait their turn, and no message in their order
+  private arrive(msg: ClockDelivery) {
     if (msg.kind === "clockAsk") return this.sendClock();
-    const order = ++this.arrived;
-    this.orders.set(msg, order);
-    if (msg.kind === "state") this.orders.set(msg.state, order);
     if (msg.kind === "state" && !msg.state.rows && !stateOut) {
       stateOut = true;
       for (const f of stateOutListeners.splice(0)) f();
@@ -986,7 +972,7 @@ export class ClockClient {
   /** before/after worlds for paid edits answered ahead of `state` (via `MapPatch` or `early`) */
   private shares = new ChargeShareTracker<WorldView>();
 
-  private takeState(msg: Extract<FromClock, { kind: "state" }>) {
+  private takeState(msg: Extract<ClockDelivery, { kind: "state" }>) {
     const st = msg.state, sb = this.stateBusy;
     const kind = sb?.kind ?? this.stateKind(st);
     const t0 = performance.now();
@@ -1008,7 +994,7 @@ export class ClockClient {
     }
   }
 
-  private takeStateNow(msg: Extract<FromClock, { kind: "state" }>) {
+  private takeStateNow(msg: Extract<ClockDelivery, { kind: "state" }>) {
     const t0 = performance.now();
     this.atAnchor(msg.state, () => this.applyState(msg));
     this.lastStateMs = performance.now() - t0;
@@ -1028,7 +1014,7 @@ export class ClockClient {
     }
   }
 
-  private applyState(msg: Extract<FromClock, { kind: "state" }>) {
+  private applyState(msg: Extract<ClockDelivery, { kind: "state" }>) {
     // T-4284 stage 5: the state's money, world and pending panels set together, so an effect reading more than one of them
     // runs once, on the state as a whole, never on the new money with the last world
     batch(() => {
@@ -1037,8 +1023,7 @@ export class ClockClient {
       worldIsRows.value = !!msg.state.rows;
       if (msg.state.rightHand !== undefined) rightHand.value = msg.state.rightHand;
       if (msg.state.wide !== undefined) wideTrack.value = msg.state.wide;
-      const order = this.orderOf(msg);
-      if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
+      if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state));
       if (invariantsOn) timed("dev.invariants", () => invariants.snapshot("state", stateViolations(msg.state)));
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
       const next = nextWorld(this.worldBefore, msg.state, this.since);
@@ -1047,14 +1032,12 @@ export class ClockClient {
       this.taken = msg.state;
       this.patched = null;
       setClickWorld(null);
-      // (a patch that arrived after this state, when it is taken late: laid on it again)
-      this.patchLog = this.patchLog.filter((x) => x.order > order);
+      this.patchLog = this.patchLog.filter((x) => x.upTo > msg.state.upTo);
       for (const x of this.patchLog) if (x.p) this.layPatch(x.p);
-      // T-4145: the panels and money of every edit whose word came before this state are in it
-      pendingTaken(order, { rows: true, money: true });
+      pendingTaken(msg.state.upTo, { rows: true, money: true });
     });
     if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length }); // i18n-ignore: diagnostics, not shown to players
-    for (const s of this.shares.onState(this.orderOf(msg), this.worldBefore, world.value!)) {
+    for (const s of this.shares.onState(msg.state.upTo, this.worldBefore, world.value!)) {
       this.post({ kind: "chargeShares", seq: s.seq, ...chargeShares(s.before, s.after, s.line, s.paid) });
     }
     // T-2766: rows alone leave the renderer's network as it is until the full state
@@ -1062,14 +1045,14 @@ export class ClockClient {
     if (!msg.state.rows && this.lastLoad) networkInWithoutTrips(); // T-3851: with trips off, the loaded network is the whole load
   }
 
-  private receive(msg: FromClock) {
+  private receive(msg: ClockDelivery) {
     const watched = tracing() && (msg.kind === "state" || msg.kind === "trips");
     if (watched) trace("receive-start", { kind: msg.kind });
     const start = performance.now();
     try { return this.receiveMessage(msg); }
     finally { if (watched) trace("receive-end", { kind: msg.kind, ms: performance.now() - start }); }
   }
-  private receiveMessage(msg: FromClock) {
+  private receiveMessage(msg: ClockDelivery) {
     // T-648: the worker posts a state's trips right after it, before anything else. The state waits
     // for them, so its world, network and trips are taken in one task: no frame draws the old trips
     // on the new run profiles (trains jumped, or stayed a frame on a line that had lost its service),
@@ -1105,11 +1088,15 @@ export class ClockClient {
         console.warn("clock worker:", msg.message);
         noteClockTrouble("error", msg.message);
         break;
+      case "networkAbandoned":
+        releaseClickWait(msg.seq);
+        break;
       case "recovered":
         console.error("clock worker:", msg.detail);
         noteClockTrouble(msg.down ? "panic, model down" : "panic, rebuilt", msg.detail, undefined, msg.down); // i18n-ignore
         breakRun(); // T-4311: a rebuilt model may lack the node a track run goes on from
         if (msg.down) {
+          pendingClear();
           clockWorkerStatus.value = "track model down after a panic"; // i18n-ignore
           modelStopped.value = true; // T-4109: its notice says it
         } else say(workerText(msg.notice), true);
@@ -1151,14 +1138,14 @@ export class ClockClient {
           break;
         }
         setMoneyState(msg.money!);
-        pendingTaken(this.orderOf(msg), { money: true });
+        pendingTaken(msg.upTo, { money: true });
         break;
       case "diagramGraph":
         this.onDiagram(msg.graphs, !!msg.cut, msg.whole);
         break;
       case "cash": // T-284: fares landing, running costs draining
         liveMoney.value = { cash: msg.cash, today: msg.today, hour: msg.hour, regions: msg.regions };
-        pendingTaken(this.orderOf(msg), { money: true });
+        pendingTaken(msg.upTo, { money: true });
         break;
       case "trainsBought":
         say(t("clockClient.trainsBought", { vehicle: msg.vehicle, price: money(msg.cost * 1e6) }));
@@ -1349,29 +1336,28 @@ export class ClockClient {
       case "outside":
         // T-4214 stage A: stations named after their edit, and (T-4506) ground that re-priced track: the tools' map takes
         // their rows (the state's follow)
-        if (!(msg.patch && this.takePatch(msg.patch, this.orderOf(msg)))) this.patchLog.push({ order: this.orderOf(msg), p: null });
+        if (!(msg.patch && this.takePatch(msg.patch, msg.upTo))) this.patchLog.push({ upTo: msg.upTo, p: null });
         break;
       case "applied": {
         // T-4214: the map the tools click on holds the edit now, so the clicks waiting for it go; laid before the word is
         // read, which may draw from that map (stage E, game/pending.ts `atWord`)
-        const prevClick = clickWorld(), order = this.orderOf(msg);
-        const laid = !!msg.patch && this.takePatch(msg.patch, order);
-        if (msg.patch) this.shares.noteApplied(msg.seq, order, prevClick, clickWorld());
-        pendingWord(msg.seq, msg.word, order, !!msg.noNet, laid);
-        if (laid) pendingPatchIn(msg.seq);
-        else if (!msg.noNet) this.patchLog.push({ order, p: null });
+        const prevClick = clickWorld(), { upTo } = msg;
+        const laid = !!msg.patch && this.takePatch(msg.patch, upTo);
+        if (msg.patch) this.shares.noteApplied(msg.seq, upTo, prevClick, clickWorld());
+        pendingWord(msg.seq, msg.word, upTo, !!msg.noNet, laid);
+        if (!laid && !msg.noNet) this.patchLog.push({ upTo, p: null });
         break;
       }
       case "edited": {
         // T-4145: what it showed ahead goes in the frame a refusal lands (before the notice, which waits for the promise)
-        pendingAnswer(msg.seq, msg.ok, this.orderOf(msg));
+        pendingAnswer(msg.seq, msg.ok, msg.upTo);
         const f = this.pending.get(msg.seq);
         this.pending.delete(msg.seq);
         this.sent.delete(msg.seq);
         this.editLog.push({ worker: msg.ms, stateMs: this.lastStateMs });
         if (this.editLog.length > 40) this.editLog.shift();
         // the world before and after this edit (patched click world or full state) say where its money went
-        const sh = this.shares.onEdited(msg, this.orderOf(msg), this.worldBefore, world.value);
+        const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
         f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
         break;

@@ -16,7 +16,7 @@ import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
-import type { FromClock, ToClock } from "./protocol";
+import type { ClockDelivery, FromClock, ToClock } from "./protocol";
 import { LINE_COL } from "./infoRows";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
@@ -322,7 +322,8 @@ export function queueStop(click: StopClick) {
 export function send(msg: FromClock, transfer: Transferable[] = []) {
   if (msg.kind === "edited") freezeCheckpoint("edited", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
   if (msg.kind === "error") freezeCheckpoint("error", msg.message);
-  postMessage(msg, { transfer });
+  const delivery: ClockDelivery = msg.kind === "state" ? msg : { ...msg, upTo: cs.changes };
+  postMessage(delivery, { transfer });
   if (msg.kind !== "applied" && msg.kind !== "edited") return;
   const fold = cs.stopFolds.get(msg.seq);
   if (!fold) return;
@@ -356,6 +357,8 @@ export function anchorSpec() {
 
 /** Owned mutable clock-worker core state. */
 export const cs = {
+  /** Includes changes outside edits so an older state cannot clear a later re-price or station name. */
+  changes: 0,
   api: null as TrackApi | null,
   frame: makeFrame(NEW_GAME_FRAME) as Frame,
   epoch: NaN,

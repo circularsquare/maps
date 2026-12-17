@@ -30,7 +30,7 @@ export class ChargeShareTracker<W> {
   private patched = new Map<number, { gen: number; pair: SharePair<W> | null }>();
   private early: PendingShare[] = [];
 
-  /** Record a patch applied for `seq` at message generation `gen` (null pair when unlaid or no-op). */
+  /** Record a patch applied for `seq` at change number `gen` (null pair when unlaid or no-op). */
   noteApplied(seq: number, gen: number, before: W | null, after: W | null) {
     this.patched.set(seq, { gen, pair: after && after !== before ? { before, after } : null });
   }
@@ -48,11 +48,11 @@ export class ChargeShareTracker<W> {
     return worldNow ? { seq: msg.seq, gen, line: msg.line, paid: msg.paid, before: worldBefore, after: worldNow } : null;
   }
 
-  /** Drain queued early paid edits covered by the arriving `state` (`e.gen < gen`), and prune stale `patched` entries. */
+  /** Drain queued early paid edits covered by the arriving `state` (`e.gen <= gen`), and prune stale `patched` entries. */
   onState(gen: number, worldBefore: W | null, worldNow: W): ResolvedShare<W>[] {
-    for (const [seq, e] of this.patched) if (e.gen < gen) this.patched.delete(seq);
-    const due = this.early.filter((e) => e.gen < gen);
-    this.early = this.early.filter((e) => e.gen >= gen);
+    for (const [seq, e] of this.patched) if (e.gen <= gen) this.patched.delete(seq);
+    const due = this.early.filter((e) => e.gen <= gen);
+    this.early = this.early.filter((e) => e.gen > gen);
     return due.map((e) => ({ ...e, before: worldBefore, after: worldNow }));
   }
 
