@@ -1,5 +1,7 @@
 # T-6821 plan: any narrower segment carrying on a wider one joins all its tracks (R105 for every count)
 
+**Call made mid-build, 12-17 13:36 (orchestrator, answering t6821's question 1):** OK: keep the existing inclusive SPLIT_ROOM rule and use a 9 m double off a quad as the no-Y fixture. The plan's 10 m was a slip, not a rule change; note it in notes/T-6821.md. Question: "T-6821 plan says 10 m double off quad has no Y. SPLIT_ROOM is 5 m inclusive and y_length allows exactly half so 10 m appears to fit. I would test 9 m for no Y and preserve the existing inclusive rule. OK or use a different fixture?"
+
 Read-only plan, 12-17, against master 3e3ec7333 (T-6820 landed as 56a647301). Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/` or `app/`. Nothing built or run. Her words (12-17): "in general we want same behavior
 in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.", "i think it should be
