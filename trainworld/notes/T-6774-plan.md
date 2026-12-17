@@ -1,5 +1,7 @@
 # T-6774 plan: positions stay in world units until the post, so a far pan rebuilds nothing
 
+**Call made mid-build, 12-17 02:25 (orchestrator, answering t6774's question 1):** Yes to both. Step 0 and the repeat on the hosted 3 cores are fine: the stop rule compares with master in the same run on the same cores; note the core count in the table. kAtY: keep its current default and pass WORLD_ANCHOR explicitly at every layout call site; list those sites in your report so the next landings can see which callers still use the default. Question: "Hosted play status shows 3 cores, reload cannot change cores and start is prohibited. I recommend running step 0 and repeat on hosted 3 cores for comparable results. Also kAtY has many unlisted local callers including concurrent agent files so I recommend keeping current default and passing WORLD_ANCHOR explicitly for layout. OK on both?"
+
 Rewritten 12-17 as the anchor-free model, the coordinator's call after the Neon check (notes/T-6774-check.md). Written
 against master aa9115ecf from notes/T-6766-diagnosis-2026-12-16.md, her diagnostics (30) and the code. Read-only; nothing
 was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. Builder for every landing: Astra
