@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-17 17:35 (orchestrator, to t6855):** Opus code review PASS (artifacts/trainworld/claude/t6855-review.md; its four notes are non-blocking: act on any that's a one-line fix). Now finish: agent_cargo.py test --full --demand once, agent_cargo.py wasm, npm run check --prefix trainworld/app, gates.mjs --change fix, the changelog item, and report with Fate. Ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
 
+**Call made mid-build, 12-17 18:16 (orchestrator, to t6855):** The close check refused landing on one item: docs/track-and-service.md's 'Each train' bullet still says circle only (plan L2 step 6; artifacts/trainworld/review/close-check-T-6855-2026-12-17.md). t6318 and t6823 have landed, so rebase your tree first (agent-tree.mjs rebase t6855), then write that bullet and add your test name t6855_an_open_line_carries_riders_through_a_carry_on_end_only to R95 in docs/track-rules.md. Docs only: no code changes, no test runs beyond agent_cargo.py check after the rebase. Then report Fate: done.
+
 Against master 6ef8463bc (12-17). Read only: nothing was built. Sim paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 Her words: 12-14 "yep they should definitely be able to stay on past the station"; 12-17 hold lifted.
 
