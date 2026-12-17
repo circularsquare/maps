@@ -1,5 +1,24 @@
 use super::*;
 
+#[test]
+fn a_station_hover_checks_each_line_once() {
+    use crate::track::{scans::take_steps, wasm::test_util::scenes};
+    let s = scenes::double_line();
+    let mut a = s.a;
+    let flags = a.w.net.line_broken.clone();
+    assert_eq!(a.w.net.lines_on_edge(s.main), &[s.line]);
+    take_steps();
+    let preview = a.preview_station_pick(s.main, 900.0, 0.0, 200, 0, 2, 900.0, 0.0);
+    let checks: u64 = take_steps().iter().filter(|s| s.name == "check_line").map(|s| s.count).sum();
+    assert_eq!(checks, 1);
+    assert_eq!(a.w.net.line_broken, flags);
+    let issues = a.issue_kinds();
+    assert_eq!(preview[0], 1.0, "{issues}");
+    let click = a.add_station_as(2, s.main, 900.0, 0.0, 200, String::new(), 0, 2, 900.0, 0.0);
+    assert_eq!(click == 0, preview[0] == 1.0);
+    assert_eq!(a.issue_kinds(), issues);
+}
+
 /// T-311: `preview_station` answers as `add_station` would, in the middle of a stretch and
 /// near its end, and changes nothing (no edit, no undo step, no cash, no ids).
 #[test]

@@ -295,6 +295,7 @@ impl TrackWorld {
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
+        let flags = self.net.line_broken.clone();
         let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
         let crossings = flat_crossings_of(&self.net, pairs.as_deref());
         let (edges, nodes) = if can_partial && t.spread_edges.is_empty() && t.stations.is_empty() {
@@ -314,7 +315,7 @@ impl TrackWorld {
         let refund = self.held_refund(&held, mp_before.as_ref(), der.refresh_delta);
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let value = inspect(self);
-        let _ = self.apply_and_derive_trial(inv);
+        self.roll_back([inv], &flags);
         let (cost_before, built_before) = if use_partial {
             self.net.partial_cost(&edges, &nodes)
         } else {
@@ -350,7 +351,7 @@ impl TrackWorld {
     }
 
     /// Apply `op` as a checked trial without touching history or services, returning its inverse and impact rows.
-    /// The caller unsketches the inverse and restores `net.line_broken` when `mend` is true.
+    /// The caller saves `net.line_broken` before the trial and passes it to `roll_back`.
     pub(crate) fn dry_apply(&mut self, op: Op, mend: bool) -> Result<(Op, Vec<LineImpact>), Vec<Issue>> {
         self.apply_checked_inner(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
     }
@@ -358,9 +359,10 @@ impl TrackWorld {
     /// Validate `op` against all track rules without pricing the whole network before and after,
     /// then roll back (for fast hover previews that ignore cost).
     pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
+        let flags = self.net.line_broken.clone();
         let (inv, _) = self.dry_apply(op, false)?;
         let value = inspect(self);
-        self.unsketch(inv);
+        self.roll_back([inv], &flags);
         Ok(value)
     }
 
@@ -447,7 +449,7 @@ impl TrackWorld {
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
         let again = checked.then(|| op.clone());
         let (inv, t, der) = self.apply_and_derive_trial(op)?;
-        let issues = if checked { self.check(&t, &der, None) } else { vec![] };
+        let issues = if checked { self.check(&t, &der, None, &der.checked) } else { vec![] };
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -481,7 +483,7 @@ impl TrackWorld {
             self.unsketch(inv);
             return Err(spread_issues);
         }
-        let issues = self.check(&t, &der, None);
+        let issues = self.check(&t, &der, None, &der.checked);
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -516,6 +518,34 @@ impl TrackWorld {
         let t = self.net.take_touch();
         self.net.derive_trial(&t);
         inv
+    }
+
+    /// The saved flags describe only the final state, even if take_back already emptied the stack.
+    pub(crate) fn roll_back(&mut self, inverses: impl IntoIterator<Item = Op>, flags: &[bool]) {
+        #[cfg(test)]
+        let mut lines = Vec::new();
+        for inv in inverses {
+            let _ = self.apply_host_edit(inv);
+            let t = self.net.take_touch();
+            let _der = self.net.derive_kept(&t);
+            #[cfg(test)]
+            {
+                lines.extend(t.lines);
+                lines.extend(t.backs);
+                for e in _der.edges {
+                    lines.extend_from_slice(self.net.lines_on_edge(e));
+                }
+            }
+        }
+        for (slot, &was) in self.net.line_broken.iter_mut().zip(flags) { *slot = was; }
+        #[cfg(test)]
+        {
+            lines.sort_unstable();
+            lines.dedup();
+            for l in lines {
+                if self.net.line_ok(l) { self.net.assert_line_flag(l); }
+            }
+        }
     }
 
     pub(crate) fn unsketch(&mut self, inv: Op) {
@@ -1198,7 +1228,7 @@ impl TrackWorld {
         let op_lines = info.as_ref().map(|i| i.lines.clone());
         let again = op.clone();
         let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
-        let mut issues = if checked { self.check(&t, &der, op_lines.as_deref()) } else { vec![] };
+        let mut issues = if checked { self.check(&t, &der, op_lines.as_deref(), &der.checked) } else { vec![] };
         if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
@@ -1207,7 +1237,7 @@ impl TrackWorld {
         let watch = !trial || mend;
         let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         if !trial { self.note_lines_with(&t2, &der2, watch); }
-        let before = self.check(&t, &der, op_lines.as_deref());
+        let before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
         issues.retain(|i| !before.iter().any(|b| same_issue(i, b)));
         for issue in edit_issues {
             // R42: a platform stopped at a joint cannot use the span the spread tried to clear.

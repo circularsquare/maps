@@ -436,6 +436,28 @@ impl Network {
 
     /// The node sequence of a line's path, or the first problem with it.
     pub fn check_line(&self, l: u32) -> Result<Vec<u32>, Issue> {
+        #[cfg(test)]
+        crate::track::scans::count("check_line", 1);
+        self.check_line_inner(l)
+    }
+
+    pub(crate) fn line_issue_in(&self, l: u32, fresh: &[u32]) -> Option<Issue> {
+        if fresh.binary_search(&l).is_ok() && !self.line_broken[l as usize] {
+            #[cfg(test)]
+            self.assert_line_flag(l);
+            None
+        } else {
+            self.check_line(l).err()
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn assert_line_flag(&self, l: u32) {
+        let issue = self.check_line_inner(l).err();
+        assert_eq!(self.line_broken[l as usize], issue.is_some(), "line {l} flag stale, fresh issue {issue:?}");
+    }
+
+    fn check_line_inner(&self, l: u32) -> Result<Vec<u32>, Issue> {
         if let Some(r) = self.line_bus.get(l as usize).and_then(|b| b.as_ref()) {
             return if super::bus::route_ok(self, &r.points, &r.kinds) { Ok(vec![]) } else { Err(Issue::LinePath { line: l }) };
         }

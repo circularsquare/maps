@@ -6,6 +6,9 @@ use crate::track::compile::NodeTracks;
 /// Distance out from a node at which `derive_node` samples each port's lateral offset to rank ends on a side, m.
 pub(crate) const RANK_D: f64 = 200.0;
 
+#[derive(Clone, Copy, PartialEq)]
+enum LineChecks { Watch, Over, Kept }
+
 impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
@@ -64,16 +67,21 @@ impl Network {
     /// Rebuild what the touched inputs feed: edge geometry and grid, node ports, crossings, the
     /// edge-to-lines index and broken flags. `t` is the touch record (from `take_touch`).
     pub fn derive(&mut self, t: &Touch) -> Derived {
-        self.derive_with(t, true)
+        self.derive_with(t, LineChecks::Watch)
     }
 
     /// `derive` for temporary trials, sketches, and rollbacks: skips the global `any_one_way` scan in `back_watch`
     /// while still updating `line_broken` for lines whose forward or kept return path touches `edges`.
     pub fn derive_trial(&mut self, t: &Touch) -> Derived {
-        self.derive_with(t, false)
+        self.derive_with(t, LineChecks::Over)
     }
 
-    fn derive_with(&mut self, t: &Touch, check_back_watch: bool) -> Derived {
+    /// Only for rollback, which restores the flags after the last inverse.
+    pub(crate) fn derive_kept(&mut self, t: &Touch) -> Derived {
+        self.derive_with(t, LineChecks::Kept)
+    }
+
+    fn derive_with(&mut self, t: &Touch, checks: LineChecks) -> Derived {
         let mut d = Derived::default();
         let mut edges = t.edges.clone();
         for &n in &t.nodes {
@@ -322,30 +330,31 @@ impl Network {
             }
         }
         self.update_line_views(&t.lines, &reached, &t.stations);
-        // Broken flags of lines through touched edges and of touched lines.
-        let mut lines: Vec<u32> = t.lines.clone();
-        lines.extend_from_slice(&t.backs);
-        for &e in &edges {
-            lines.extend_from_slice(self.lines_on_edge(e));
-        }
-        for &n in &t.stations {
-            for l in 0..self.line_count() as u32 {
-                if self.line_ok(l) && self.line_stops(l).contains(&n) {
-                    lines.push(l);
+        if checks != LineChecks::Kept {
+            let mut lines: Vec<u32> = t.lines.clone();
+            lines.extend_from_slice(&t.backs);
+            for &e in &edges {
+                lines.extend_from_slice(self.lines_on_edge(e));
+            }
+            for &n in &t.stations {
+                for l in 0..self.line_count() as u32 {
+                    if self.line_ok(l) && self.line_stops(l).contains(&n) {
+                        lines.push(l);
+                    }
                 }
             }
-        }
-        if check_back_watch {
-            lines.extend(self.back_watch(&edges));
-        } else {
-            lines.extend(self.back_over(&edges));
-        }
-        lines.sort_unstable();
-        lines.dedup();
-        for l in lines {
-            if self.line_ok(l) {
+            if checks == LineChecks::Watch {
+                lines.extend(self.back_watch(&edges));
+            } else {
+                lines.extend(self.back_over(&edges));
+            }
+            lines.sort_unstable();
+            lines.dedup();
+            lines.retain(|&l| self.line_ok(l));
+            for &l in &lines {
                 self.line_broken[l as usize] = self.check_line(l).is_err();
             }
+            d.checked = lines;
         }
         self.maybe_compact();
         // T-5170: pieces whose stored station spreads changed need lines on them rebuilt.

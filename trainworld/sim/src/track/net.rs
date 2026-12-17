@@ -1088,6 +1088,8 @@ pub struct Touch {
 /// What `derive` rebuilt.
 #[derive(Clone, Debug, Default)]
 pub struct Derived {
+    /// Only these sorted line ids have a fresh `line_broken` for this pass.
+    pub(crate) checked: Vec<u32>,
     /// A held build cannot refund a decrease in the neighbours' built spread value.
     pub(crate) refresh_delta: f64,
     pub built_moved: Vec<u32>,

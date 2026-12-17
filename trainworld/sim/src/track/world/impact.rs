@@ -204,6 +204,7 @@ impl TrackWorld {
     /// T-5417 §1: collect candidate pool `P` and affected set `A` after pass 3.
     pub(super) fn affected_lines(&self, info: &OpInfo, t: &super::net::Touch, der: &super::net::Derived, was: &Frozen, manual_xo: bool, allow_mend: bool, cx: &ComplexesOnce) -> (Vec<(u32, Why)>, Vec<u32>) {
         let net = &self.net;
+        let fresh = &der.checked;
         let (mut edges, mut nodes): (Vec<u32>, Vec<u32>) = (t.edges.iter().chain(&der.edges).chain(&der.ways).copied().collect(), t.stations.iter().chain(&der.nodes).chain(&info.pairs).copied().collect());
         for v in [&mut edges, &mut nodes] { v.sort_unstable(); v.dedup(); }
         let mut pool = lines_over(net, &edges);
@@ -243,7 +244,7 @@ impl TrackWorld {
         for &l in &pool {
             let was_brk = was.broken.get(l as usize).copied().unwrap_or(false);
             if info.lines.binary_search(&l).is_ok() {
-                affected.push((l, if info.track_or_station && !net.line_path(l).is_empty() && net.check_line(l).is_err() { Why::Broken } else { Why::Edited }));
+                affected.push((l, if info.track_or_station && !net.line_path(l).is_empty() && net.line_issue_in(l, fresh).is_some() { Why::Broken } else { Why::Edited }));
             } else if was_brk {
                 if allow_mend { affected.push((l, Why::Broken)); }
             } else {
@@ -253,7 +254,7 @@ impl TrackWorld {
                     && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), cx).is_some();
                 if stale {
                     affected.push((l, Why::Kept));
-                } else if net.check_line(l).is_err() {
+                } else if net.line_issue_in(l, fresh).is_some() {
                     affected.push((l, Why::Broken));
                 } else {
                     let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
@@ -283,7 +284,7 @@ impl TrackWorld {
             candidates.sort_unstable();
             candidates.dedup();
             for l in candidates {
-                if !is_rail_parent(net, l) || affected.iter().any(|x| x.0 == l) || was.broken.get(l as usize).copied().unwrap_or(false) || net.check_line(l).is_err() { continue; }
+                if !is_rail_parent(net, l) || affected.iter().any(|x| x.0 == l) || was.broken.get(l as usize).copied().unwrap_or(false) || net.line_issue_in(l, fresh).is_some() { continue; }
                 let back = net.back_path(l).unwrap_or_default();
                 let uses = |slots: &[(u32, u8)]| net.line_path(l).iter().chain(&back).any(|&p| slots.binary_search(&(path_edge(p), path_key(p))).is_ok());
                 let on_laid = net.line_path(l).iter().chain(&back).any(|&p| info.laid.binary_search(&path_edge(p)).is_ok());
@@ -302,11 +303,11 @@ impl TrackWorld {
     }
 
     /// T-5417 §2.1: re-derive only affected lines over existing edges and emit `Rerouted` / `Bridged` rows.
-    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, cx: &ComplexesOnce) -> (Vec<Op>, Vec<LineImpact>) {
+    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, cx: &ComplexesOnce, fresh: &[u32]) -> (Vec<Op>, Vec<LineImpact>) {
         let (net, mut ops, mut rows) = (&self.net, vec![], vec![]);
         for &(l, why) in affected {
             if !is_rail_parent(net, l) { continue; }
-            if why == Why::Edited && (net.line_path(l).is_empty() || net.check_line(l).is_err()) { continue; }
+            if why == Why::Edited && (net.line_path(l).is_empty() || net.line_issue_in(l, fresh).is_some()) { continue; }
             debug_assert!(
                 why != Why::Edited || net.line_runs_once(l) || net.line_back[l as usize].is_some(),
                 "edited two-way rail line {l} has no stored return"
@@ -346,7 +347,7 @@ impl TrackWorld {
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon, d.exact, &d.vias);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
-                let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.check_line(l).is_err());
+                let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.line_issue_in(l, fresh).is_some());
                 if d.runs != old_runs {
                     d.sync_stops(net);
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });

@@ -182,7 +182,7 @@ impl TrackWorld {
             let cx = crate::track::complexes::ComplexesOnce::new();
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend, &cx);
             frozen.hold(&self.net, &pool);
-            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx);
+            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -361,7 +361,7 @@ impl TrackWorld {
     /// Problems on what an edit touched: its edges, their nodes and stations, their crossings,
     /// and lines it set. A line whose path runs over removed track is left broken, not refused
     /// (removing a station it stopped at with that track, T-859).
-    pub(super) fn check(&self, t: &super::net::Touch, der: &super::net::Derived, op_lines: Option<&[u32]>) -> Vec<Issue> {
+    pub(super) fn check(&self, t: &super::net::Touch, der: &super::net::Derived, op_lines: Option<&[u32]>, fresh: &[u32]) -> Vec<Issue> {
         let alive: Vec<u32> = der.edges.iter().copied().filter(|&e| self.net.edge_ok(e)).collect();
         let mut issues = self.net.validate(&alive, &der.nodes, &[]);
         let mut lines = match op_lines {
@@ -383,7 +383,7 @@ impl TrackWorld {
                 && !self.net.line_path(l).is_empty()
                 && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p)))
             {
-                if let Err(i) = self.net.check_line(l) {
+                if let Some(i) = self.net.line_issue_in(l, fresh) {
                     issues.push(i);
                 }
             }
@@ -392,7 +392,7 @@ impl TrackWorld {
         let mut on: Vec<u32> = alive.iter().flat_map(|&e| self.net.lines_on_edge(e).iter().copied()).filter(|l| !lines.contains(l)).collect();
         on.sort_unstable();
         on.dedup();
-        issues.extend(on.into_iter().filter_map(|l| self.net.check_line(l).err()).filter(|i| matches!(i, Issue::TramTrack { .. })));
+        issues.extend(on.into_iter().filter_map(|l| self.net.line_issue_in(l, fresh)).filter(|i| matches!(i, Issue::TramTrack { .. })));
         // T-4864: moving a station must not stretch an existing passage past PASSAGE_MAX_M.
         if !self.net.links.is_empty() && (!t.nodes.is_empty() || !der.nodes.is_empty() || !t.stations.is_empty()) {
             let moved = |n: u32| t.nodes.contains(&n) || der.nodes.contains(&n) || t.stations.contains(&n);
@@ -761,6 +761,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     der.built_crossings |= der2.built_crossings;
     for (v, w) in [
         (&mut t.built_edges, t2.built_edges), (&mut t.built_nodes, t2.built_nodes), (&mut t.built_lines, t2.built_lines),
+        (&mut der.checked, der2.checked),
         (&mut der.built_moved, der2.built_moved), (&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved), (&mut der.rails, der2.rails)] {
         v.extend(w);
         v.sort_unstable();

@@ -546,6 +546,7 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
     t.w.settle_owed();
     t.w.net.line_back[l as usize] = None;
+    t.w.net.line_broken[l as usize] = t.w.net.check_line(l).is_err();
     assert!(t.w.svc.lines[l as usize].ok, "precondition: line service built");
     let run1: Vec<u32> = t.w.svc.lines[l as usize].runs[1].segs.iter().map(|p| t.w.net.d_piece(p.edge())).collect();
     let e_bot = *run1.iter().find(|&&e| t.w.net.lines_on_edge(e).is_empty() && t.w.net.edge_vertices(e).iter().any(|v| v.y < -100.0)).unwrap_or_else(|| panic!("precondition: run 1 leaves run 0's pieces: {run1:?}"));
