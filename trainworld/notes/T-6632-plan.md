@@ -1,5 +1,7 @@
 # T-6632 plan: riders stay on where a looping train carries on
 
+**Call made mid-build, 12-17 14:09 (orchestrator, to t6632):** Scope: build landing 1 of notes/T-6632-plan.md only (trips). Landing 2 (boarding, TrainStops.tsx alightShares, LineStats runsOn) is task T-6855 and comes after; don't touch boarding.rs or the train panel.
+
 Against master 6ef8463bc (12-17). Read only: nothing was built. Sim paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 Her words: 12-14 "yep they should definitely be able to stay on past the station"; 12-17 hold lifted.
 
