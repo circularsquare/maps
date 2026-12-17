@@ -1013,9 +1013,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6745 [P3] {L:checks} Workers read held saves in place
   - Context: agent_cargo.py --save refuses artifacts/trainworld/held-saves/saves/ for workers, so workers ask for fetched copies of held saves. Tooling.
   - Goal: Workers read held saves in place, read-only. The allowlist change gets a Neon review before it goes in.
-- T-6747 [P3] {L:checks} Screenshot briefs get more than 10 play calls
-  - Context: play.mjs caps a worker run at 10 calls; it stopped a screenshot builder twice (s6724, 12-16). Tooling.
-  - Goal: Screenshot briefs can take the shots they need: a higher cap for them, or brief.py stating the cap.
+- T-6747 [P2] {L:checks} Delete the per-run cap on play.mjs calls (taking, 2026-12-16, agent t6747)
+  - Context: Her 12-16 ~22:10 'ok lets delete': the cap of 10 game calls per worker run counts calls, not purpose; big saves spend them on loading (t6766 used 8 of 10; screenshot builder s6724 stopped twice). The brief's testing budget and the report's game-minutes line stay. Tooling, deletes code.
+  - Goal: No play-call cap anywhere (play.mjs, worker rules, allowlist, docs); briefs and reports keep the budget and minutes lines
 - T-6749 [P3] {L:checks} Landing two tasks checks each task's own report
   - Context: finish's not-done guard reads one report per task, so a tree landing two tasks has its last report covering only one (T-6603 with T-6722, 12-16). Tooling.
   - Goal: Landing a two-task tree checks each task's own latest report.
