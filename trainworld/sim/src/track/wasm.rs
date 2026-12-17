@@ -56,9 +56,7 @@ pub struct TrackApi {
     stamps: Vec<Option<u64>>,
     stamped_rows: Vec<f64>,
     stamps_off: bool,
-    /// T-4299: the last stamps worked out for the noted lines (`peek_changed_lines`), at the kept money's model state:
-    /// `take_changed_lines` takes them again where nothing moved since (the edit's patch peeks, its state takes)
-    stamps_peeked: Option<(u64, Vec<u32>, (Vec<u32>, Vec<(u32, Option<u64>)>))>,
+    ahead: Option<touched::Ahead>,
     issues: Vec<Issue>,
     /// Set when the last refusal was for money: (need, have).
     money_short: Option<(f64, f64)>,
@@ -391,7 +389,7 @@ impl TrackApi {
             stamps: vec![],
             stamped_rows: vec![],
             stamps_off: false,
-            stamps_peeked: None,
+            ahead: None,
             issues: vec![],
             money_short: None,
             cash: 6000.0,

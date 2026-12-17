@@ -340,7 +340,10 @@ Web first, so it can be shared as a link.
   the like), and in the regions those lie in: the world split into regions of at most 64 stations
   (`workers/regions.ts`, a quadtree that is a function of the station set). No other record is visited [T-4291]. A rows
   state with many regions dirty does those of the edit and the view first and leaves the rest for the next read. A noted
-  line whose stamp (everything the worker reads of it) is unchanged is left off the list (T-4113). A load and a repricing for
+  line whose stamp (everything the worker reads of it) is unchanged is left off the list (T-4113).
+  An interruptible full state stamps noted lines in slices before reading rows so a queued edit can go first.
+  Peeks and the read reuse those stamps and drawn rows while the kept money's generation and the noted list
+  still match, finishing any lines left [T-6760]. A load and a repricing for
   water or terrain still look at every record. Each read goes in a numbered log of the ids whose rows
   changed or went (`workers/rowLog.ts`): the post sends the rows the reads since the page's last state changed, and the
   lists, the platforms' tracks and line counts (`platformLines.ts`), the line ends and each edge's drawn points kept beside

@@ -16,7 +16,7 @@ import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeR
 import { lineRailsOf, linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, STEP_SLICE_MS, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked } from "./clockWorked";
 import { moneyState } from "./clockMoney";
@@ -520,6 +520,7 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
  * kept by), and the rows in local units at the draw anchor, made again for a line whose array changed */
 function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
+  cs.timing.nHanded = cs.timing.nBuilt = 0;
   const put = (id: number, buf: Float64Array | undefined) => {
     if (!buf) lineRails.delete(id);
     else if (!sameBytes(lineRails.get(id), buf)) lineRails.set(id, buf);
@@ -540,6 +541,8 @@ function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
         put(id, rows);
       }
     }
+    cs.timing.nHanded = since.size - missing.length;
+    cs.timing.nBuilt = missing.length;
     if (missing.length) {
       const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
       for (const id of missing) put(id, got.get(id));
@@ -647,9 +650,27 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     cs.piece = piece;
     return start;
   }
-  if (!rowsOnly) cs.piece = ROWS_PIECES[0];
-  const tq0 = performance.now();
   const a = cs.api!;
+  if (!rowsOnly) {
+    cs.timing.sAhead = cs.timing.sKeptAhead = cs.timing.nAhead = 0;
+    if (pieces) {
+      cs.piece = ROWS_PIECES.stamps;
+      const start = performance.now();
+      let slice = start;
+      while (true) {
+        const before = performance.now();
+        const step = a.stamp_ahead();
+        if (!step) break;
+        const end = performance.now();
+        if (step === 1) cs.timing.sKeptAhead += end - before;
+        else cs.timing.nAhead++;
+        if (end - slice >= STEP_SLICE_MS) slice = yield* resume(ROWS_PIECES.stamps, end);
+      }
+      cs.timing.sAhead = performance.now() - start - rowsBetween;
+    }
+    cs.piece = ROWS_PIECES.read;
+  }
+  const tq0 = performance.now();
   stateRows.bind(a, cs.frame);
   StateRows.alternate = postCfg.patchMode === "check";
   // T-4534: ground that re-priced patched track with no patch since (a road tile mid-burst) is patched again first;
@@ -682,6 +703,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   platformLines.setLines(lines, stateRows.changes(2), (id) => stateRows.lineNow(id));
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
+  const betweenAtLines = rowsBetween;
   const lineRailsNow = rowsOnly ? undefined : lineLists(a);
   if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
@@ -711,14 +733,14 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   applyRunFactors();
   const tq3c = performance.now(); cs.timing.sSync = tq3c - tq3b;
   // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
-  const tablesAt = yield* resume(ROWS_PIECES[1], tq3c);
+  const tablesAt = yield* resume(ROWS_PIECES.tables, tq3c);
   // Keyframes: phase tables, profile meta, and run 0 of every line resampled; a line whose return run
   // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
   // network.ts `backSlot`)
   const meta = a.profile_meta();
   const tables = rowsOnly ? { samples: NO_PHASES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
-  const marksAt = yield* resume(ROWS_PIECES[2], tq3d);
+  const marksAt = yield* resume(ROWS_PIECES.marks, tq3d);
   // T-3542: per period, read once per slot serving periods
   const slots = a.period_slots();
   const perSlot = <T>(read: (p: number) => T): T[] => {
@@ -744,7 +766,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     crossings[j + 2] = 3;
     crossings[j + 3] = packCross(inactive[k + 3], inactive[k + 5]);
   }
-  const tq4 = performance.now(); cs.timing.sRest = tq4 - tq3 - rowsBetween; cs.timing.sMarks = tq4 - marksAt;
+  const tq4 = performance.now(); cs.timing.sRest = tq4 - tq3 - (rowsBetween - betweenAtLines); cs.timing.sMarks = tq4 - marksAt;
   const fullTrack = perSlot((p) => a.full_track_in(p));
   const tq4a = performance.now(); cs.timing.sFull = tq4a - tq4;
   const [totalCost, builtCost] = a.costs();
@@ -752,7 +774,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   if (postCfg.patchMode === "check") { const d = a.kept_check(PERIOD_HOURS); if (d) console.error(`T-4299 check: ${d}`); }
   const blueprintCost = Math.max(totalCost - builtCost, 0);
   const tq5 = performance.now(); cs.timing.sSums = tq5 - tq4a; cs.timing.sCosts = tq5 - tq4;
-  const phasesAt = yield* resume(ROWS_PIECES[3], tq5);
+  const phasesAt = yield* resume(ROWS_PIECES.rest, tq5);
   // (a rows state carries none: the tables changed stay pending for the next full one)
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
@@ -913,7 +935,7 @@ export function sendState(service = false, effectiveAt?: number, trips = true, g
   while (!g.next().done);
 }
 
-const ROWS_PIECES = ["rows: read", "rows: tables", "rows: marks and track", "rows: rest"]; // i18n-ignore: diagnostics, not shown to players
+const ROWS_PIECES = { stamps: "rows: stamps", read: "rows: read", tables: "rows: tables", marks: "rows: marks and track", rest: "rows: rest" }; // i18n-ignore: diagnostics, not shown to players
 /** T-4281: what each of the drawn network's pieces works out (map/network.ts `networkSteps`, a yield after each), the last
  * with the post and the trips, as an edit's answer names what it waited behind */
 const NET_PIECES = ["network: counts and splits", "network: track", "network: lines", "network: speeds", "network: stations", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players

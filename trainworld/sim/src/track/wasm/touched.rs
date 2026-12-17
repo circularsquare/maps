@@ -89,10 +89,21 @@ impl Touched {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Ahead {
+    pub gen: u64,
+    pub noted: Vec<u32>,
+    pub out: Vec<u32>,
+    pub now: Vec<(u32, Option<u64>)>,
+    pub rows: Vec<f64>,
+}
+
 impl TrackApi {
     /// T-4113: a line's stamp: everything the clock worker reads of its row, phase tables and drawn rows
     /// (workers/stateRows.ts `heavy`, its own calls, `line_phases`, `line_polylines_of` — the worker's kept rows), so equal stamps are equal rows.
     fn line_stamp(&self, l: u32, most: &mut super::lines::Limits) -> (u64, Vec<f64>) {
+        #[cfg(test)]
+        crate::track::scans::count("line_stamp", 1);
         let mut h = StampHash::default();
         macro_rules! s { ($($e:expr),* $(,)?) => { $( $e.stamp(&mut h); )* }; }
         s!(self.line_stops(l), self.line_path(l), self.line_vias(l), self.line_name(l), self.line_symbol(l),
@@ -155,32 +166,30 @@ impl TrackApi {
 
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
-    pub(super) fn stamped(&self, noted: Vec<u32>, most: &mut super::lines::Limits, mut packed: Option<&mut Vec<f64>>)
-        -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
+    pub(super) fn stamped(&self, a: &mut Ahead, most: &mut super::lines::Limits, limit: usize) {
         if self.stamps_off {
-            return (noted, vec![]);
+            a.out.clone_from(&a.noted);
+            return;
         }
-        // (T-4149: the track limits the weekend reads take, a pass over the whole network, once for every line stamped;
-        // T-4299: shared with the kept money's, `Kept::take_limits`)
-        if noted.first() == Some(&u32::MAX) {
-            let all = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l, most).map(|x| x.0))).collect();
-            return (noted, all);
+        if a.noted.first() == Some(&u32::MAX) {
+            if a.out.is_empty() {
+                a.now = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l, most).map(|x| x.0))).collect();
+                a.out.push(u32::MAX);
+            }
+            return;
         }
-        let mut out = Vec::with_capacity(noted.len());
-        let mut now = Vec::with_capacity(noted.len());
-        for l in noted {
+        for &l in a.noted.iter().skip(a.now.len()).take(limit) {
             let live = self.live_stamp(l, most);
             let s = live.as_ref().map(|x| x.0);
             if s.is_none() || self.stamps.get(l as usize).copied().flatten() != s {
-                out.push(l);
-                if let (Some(buf), Some((_, rows))) = (packed.as_deref_mut(), live) {
-                    buf.extend([l as f64, rows.len() as f64]);
-                    buf.extend(rows);
+                a.out.push(l);
+                if let Some((_, rows)) = live {
+                    a.rows.extend([l as f64, rows.len() as f64]);
+                    a.rows.extend(rows);
                 }
             }
-            now.push((l, s));
+            a.now.push((l, s));
         }
-        (out, now)
     }
 
     pub(super) fn keep_stamps(&mut self, now: Vec<(u32, Option<u64>)>) {
@@ -240,6 +249,7 @@ impl TrackApi {
         self.stamps_off = !on;
         if !on {
             self.stamps.clear();
+            self.ahead = None;
         }
     }
 

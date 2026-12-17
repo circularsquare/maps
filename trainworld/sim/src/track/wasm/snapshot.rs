@@ -2,6 +2,7 @@
 
 use crate::track::net::PathEntry;
 use super::*;
+use super::touched::Ahead;
 
 /// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
 pub(super) const EDGE_INFO_STRIDE: usize = 10;
@@ -36,14 +37,10 @@ impl TrackApi {
         // (T-4299: the kept money first, whose model state the track limits are worked out for once; the state's first read,
         // so with every line's money compared)
         self.kept_with(true);
-        let mut rows = Vec::new();
-        let (out, now) = match self.stamps_peeked.take() {
-            Some((g, noted, r)) if g == self.kept.gen && noted == v && !self.stamps_off => r,
-            _ => self.stamped_kept(v, Some(&mut rows)),
-        };
-        self.stamped_rows = rows;
-        self.keep_stamps(now);
-        out
+        let a = self.stamped_kept(v);
+        self.stamped_rows = a.rows;
+        self.keep_stamps(a.now);
+        a.out
     }
     /// For the read that just took changed lines: [line, length, line_polylines_of(&[line])...] per listed line stamped then.
     pub fn take_stamped_rows(&mut self) -> Vec<f64> {
@@ -61,18 +58,55 @@ impl TrackApi {
         }
         // (T-4299: with the kept money's track limits, and kept for the take that follows)
         self.kept_now();
-        let v = self.w.svc.peek_changed();
-        let r = self.stamped_kept(v.clone(), None);
-        let out = r.0.clone();
-        self.stamps_peeked = Some((self.kept.gen, v, r));
+        let a = self.stamped_kept(self.w.svc.peek_changed());
+        let out = a.out.clone();
+        if !self.stamps_off {
+            self.ahead = Some(a);
+        }
         out
     }
-    /// `stamped` with the track limits of the kept money's model state
-    fn stamped_kept(&mut self, v: Vec<u32>, rows: Option<&mut Vec<f64>>) -> (Vec<u32>, Vec<(u32, Option<u64>)>) {
+
+    /// A click may interrupt before the take consumes the change lists. 0 done, 1 refreshed, 2 advanced one line.
+    pub fn stamp_ahead(&mut self) -> u8 {
+        if self.stamps_off {
+            return 0;
+        }
+        let noted = self.peek_noted_lines();
+        if noted.is_empty() || noted[0] == u32::MAX {
+            return 0;
+        }
+        self.kept_now();
+        let (mut a, reused) = self.ahead_for(noted);
+        let step = if !reused {
+            1
+        } else if a.now.len() == a.noted.len() {
+            0
+        } else {
+            self.advance_stamps(&mut a, 1);
+            2
+        };
+        self.ahead = Some(a);
+        step
+    }
+
+    fn ahead_for(&mut self, noted: Vec<u32>) -> (Ahead, bool) {
+        let gen = self.kept.gen;
+        match self.ahead.take() {
+            Some(a) if a.gen == gen && a.noted == noted => (a, true),
+            _ => (Ahead { gen, noted, ..Ahead::default() }, false),
+        }
+    }
+
+    fn stamped_kept(&mut self, noted: Vec<u32>) -> Ahead {
+        let (mut a, _) = self.ahead_for(noted);
+        self.advance_stamps(&mut a, usize::MAX);
+        a
+    }
+
+    fn advance_stamps(&mut self, a: &mut Ahead, limit: usize) {
         let mut most = self.kept.take_limits();
-        let r = self.stamped(v, &mut most, rows);
+        self.stamped(a, &mut most, limit);
         self.kept.put_limits(most);
-        r
     }
     /// T-1382: the nodes whose station name was set or cleared since the last call, ascending, or
     /// `[u32::MAX]` when the caller knows none of them (a new network).

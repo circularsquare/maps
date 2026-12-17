@@ -40,7 +40,7 @@ export const demandState = { xferSet: null as Float32Array | null, previewAt: -I
 let boardingTimer = 0;
 /** T-3655: steps a task until this many ms of work: a timer between tasks waits at least 4 ms once nested (the
  * browsers' clamp), as long as a 3-line step's work on London's real save */
-const STEP_SLICE_MS = 8;
+export const STEP_SLICE_MS = 8;
 /** time spent stepping since the last hour sent, and its longest task of steps (`?debug=1`) */
 let prep = { ms: 0, max: 0 };
 const BOARD_REST_MS = 220;

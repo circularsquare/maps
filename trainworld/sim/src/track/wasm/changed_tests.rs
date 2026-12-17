@@ -4,6 +4,73 @@ use super::*;
 
 const ALL: u32 = u32::MAX;
 
+fn shared_station() -> TrackApi {
+    let s = test_util::scenes::double_line();
+    let mut a = s.a;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s.west, s.east], 6, 4, 2, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
+    a.take_changed_lines();
+    assert_eq!(a.add_station(2, s.main, 900.0, 0.0, 120, "Extra".into()), 0, "{}", a.issues());
+    assert_eq!(a.peek_noted_lines(), vec![s.line, id]);
+    a
+}
+
+fn stamp_count() -> u64 {
+    crate::track::scans::take_steps().iter().filter(|s| s.name == "line_stamp").map(|s| s.count).sum()
+}
+
+fn check_take(a: &mut TrackApi, twin: &mut TrackApi, stamps: u64) {
+    stamp_count();
+    let changed = a.take_changed_lines();
+    assert_eq!(stamp_count(), stamps);
+    assert_eq!(changed, twin.take_changed_lines());
+    assert_eq!(changed.len(), 2);
+    let packed = a.take_stamped_rows();
+    assert_eq!(packed, twin.take_stamped_rows());
+    let mut expected = vec![];
+    for l in changed {
+        let rows = a.line_polylines_of(&[l]);
+        expected.extend([l as f64, rows.len() as f64]);
+        expected.extend(rows);
+    }
+    assert_eq!(packed, expected);
+}
+
+#[test]
+fn take_reuses_finished_stamps() {
+    let (mut a, mut twin) = (shared_station(), shared_station());
+    stamp_count();
+    for step in [1, 2, 2, 0] {
+        assert_eq!(a.stamp_ahead(), step);
+    }
+    assert_eq!(stamp_count(), 2);
+    check_take(&mut a, &mut twin, 0);
+}
+
+#[test]
+fn second_station_invalidates_partial_stamps() {
+    let (mut a, mut twin) = (shared_station(), shared_station());
+    assert_eq!(a.stamp_ahead(), 1);
+    assert_eq!(a.stamp_ahead(), 2);
+    for api in [&mut a, &mut twin] {
+        let e = test_util::scenes::piece_near(api, 2100.0, 0.0);
+        assert_eq!(api.add_station(2, e, 2100.0, 0.0, 120, "More".into()), 0, "{}", api.issues());
+    }
+    check_take(&mut a, &mut twin, 2);
+}
+
+#[test]
+fn peek_finishes_partial_stamps_and_hands_rows_to_take() {
+    let (mut a, mut twin) = (shared_station(), shared_station());
+    assert_eq!(a.stamp_ahead(), 1);
+    assert_eq!(a.stamp_ahead(), 2);
+    let expected = twin.peek_changed_lines();
+    stamp_count();
+    assert_eq!(a.peek_changed_lines(), expected);
+    assert_eq!(stamp_count(), 1);
+    check_take(&mut a, &mut twin, 0);
+}
+
 pub(super) fn check_stamped_rows(a: &mut TrackApi, line: u32) {
     assert!(a.take_changed_lines().contains(&line));
     let rows = a.line_polylines_of(&[line]);
