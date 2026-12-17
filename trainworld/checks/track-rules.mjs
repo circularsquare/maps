@@ -1,4 +1,4 @@
-// Part B caps named tests per rule and requires a row for new track tests.
+// Part B caps named tests per rule. New tests need a track row or, outside track, a rule pointer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,7 +134,7 @@ function tokens(cell) {
   const groups = [];
   for (const m of cell.matchAll(/`([^`]+)`|\bwalk\.mjs\b/g)) {
     const tok = m[1] ?? m[0];
-    if (/\.(rs|mjs|ts)$/.test(tok)) groups.push({ file: tok, names: [] });
+    if (/\.(rs|mjs|tsx?)$/.test(tok)) groups.push({ file: tok, names: [] });
     else groups.at(-1)?.names.push(tok);
   }
   return groups;
@@ -151,27 +151,72 @@ export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\
 const UNKEYED = /(?:^|\/)(?:service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|keeps_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/fleet_tests))(?:\/|\.rs$)/;
 
 function testNames(text) {
-  const code = text.replace(RUST_QUOTED, ' ');
-  return Array.from(code.matchAll(/#\s*\[\s*test\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)/g), m => m[1]);
+  // Preserve offsets so the original comment can be read above the attributes.
+  const code = text.replace(RUST_QUOTED, s => ' '.repeat(s.length));
+  return Array.from(code.matchAll(/#\s*\[\s*test\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)/g),
+    m => ({ name: m[1], index: m.index }));
+}
+
+function newRustTests(pairs, rows, needsRule) {
+  // Compare across files so moving a test doesn't make it new.
+  const known = new Set(pairs.flatMap(p => testNames(p.before).map(t => t.name)));
+  for (const row of rows) for (const { name } of checkNames(row.check)) known.add(name);
+  return pairs.flatMap(({ file, after }) => testNames(after)
+    .filter(({ name, index }) => !known.has(name) && needsRule(file, after, index))
+    .map(({ name }) => ({ file, name })));
 }
 
 export function unnamedNewTests(pairs, rows) {
-  // Compare across files so moving a test doesn't make it new.
-  const known = new Set(pairs.flatMap(p => testNames(p.before)));
-  for (const row of rows) for (const { name } of checkNames(row.check)) known.add(name);
-  return pairs.filter(p => !UNKEYED.test(p.file)).flatMap(({ file, after }) =>
-    testNames(after).filter(name => !known.has(name)).map(name => ({ file, name })));
+  return newRustTests(pairs, rows, file => !UNKEYED.test(file));
 }
 
-export function codeFiles(rows, root = TW) {
+function rulePointer(text) {
+  return /(?:^|\/\/|[^\w./-])(docs\/[\w.-]+\.md|SPEC\.md)[ \t]+"([^"\r\n]+)"/.exec(text);
+}
+
+function pointsToHeading(root, comment) {
+  const pointer = rulePointer(comment);
+  if (!pointer) return false;
+  const [, doc, heading] = pointer;
+  if (doc.toLowerCase() === 'docs/track-rules.md') return false;
+  const file = path.join(root, doc);
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+  return fs.readFileSync(file, 'utf8').split('\n').some(line => /^#+[ \t]+(.+)/.exec(line)?.[1].trim() === heading);
+}
+
+export const pointerFile = file => /^trainworld\/(sim\/src\/(?!track\/|bin\/).*\.rs|app\/src\/.*\.test\.tsx?)$/.test(file);
+
+export function unpointedNewTests(pairs, rows, root = TW) {
+  const files = pairs.filter(p => pointerFile(p.file));
+  const rust = files.filter(p => p.file.endsWith('.rs'));
+  const missing = newRustTests(rust, rows, (_, text, index) => {
+    const comment = /(?:^|\n)((?:[ \t]*\/\/.*\r?\n)+)(?:[ \t]*#\[[^\]]*\][ \t]*\r?\n)*[ \t]*$/.exec(text.slice(0, index));
+    return !pointsToHeading(root, comment?.[1] ?? '');
+  });
+  const app = files.filter(p => !p.before && !p.file.endsWith('.rs'));
+  if (app.length) {
+    const named = referencedFiles(rows, root, 'check');
+    for (const { file, after } of app) {
+      const comment = /^\s*(?:(?:[ \t]*\/\/.*(?:\r?\n|$))+|\/\*[\s\S]*?\*\/)/.exec(after);
+      if (!named.has(file) && !pointsToHeading(root, comment?.[0] ?? '')) missing.push({ file, name: file });
+    }
+  }
+  return missing;
+}
+
+function referencedFiles(rows, root, column) {
   const files = new Set();
-  for (const { code } of rows) {
-    for (const { file: tok } of tokens(code)) {
+  for (const row of rows) {
+    for (const { file: tok } of tokens(row[column])) {
       const file = resolveFile(root, tok);
       if (file) files.add('trainworld/' + path.relative(root, file).split(path.sep).join('/'));
     }
   }
-  return [...files];
+  return files;
+}
+
+export function codeFiles(rows, root = TW) {
+  return [...referencedFiles(rows, root, 'code')];
 }
 
 function linksIn(root, id, cell, label) {

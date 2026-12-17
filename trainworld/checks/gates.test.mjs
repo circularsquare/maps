@@ -66,6 +66,13 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   assert.throws(() => gates(track), /New track tests no rule row names: trainworld\/sim\/src\/track\/x_tests.rs keeps_rails/);
   put('docs/track-rules.md', '| R1 | x | rule | | `x_tests.rs` `keeps_rails` |');
   assert.doesNotThrow(() => gates(track));
+  const demand = 'sim/src/demand/x.rs';
+  const added = '#[test] fn checks_fares() {}';
+  put(demand, added);
+  assert.throws(() => gates(demand), /New tests with no rule pointer: trainworld\/sim\/src\/demand\/x.rs checks_fares/);
+  put('docs/a.md', '## New\n');
+  put(demand, '/// docs/a.md "New"\n' + added);
+  assert.doesNotThrow(() => gates(demand));
   assert.match(gates('app/src/ui/toolKeys.ts'), /track rules ok \(11 words\)/);
 
   put('SPEC.md', `${long}one more line\n`);

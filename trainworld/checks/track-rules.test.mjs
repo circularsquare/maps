@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rowIssues, brokenLinks, checkDoc, unnamedNewTests, wordCount } from './track-rules.mjs';
+import { rowIssues, brokenLinks, checkDoc, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 
 const row = (id, rule, kind = 'rule', code = '`a.rs`', check = 'none yet') => ({ id, rule, kind, code, check });
 const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', import.meta.url)), 'utf8');
@@ -36,6 +36,60 @@ test('only newly added track tests outside exempt modules need a name', () => {
     added, pair('old.rs', '', moved), pair('service/tests.rs', '#[test] fn service() {}'),
     pair('capacity/tests.rs', '#[test] fn capacity() {}'), pair('gap_pass_tests.rs', '#[test] fn gap() {}'),
   ], [{ check: '`x.rs` `named`' }]), [{ file: added.file, name: 'missing' }]);
+});
+
+test('new Rust tests outside track and bin cite a whole heading directly above their attributes', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'docs'));
+  for (const doc of ['a', 'track-rules']) fs.writeFileSync(path.join(root, 'docs', doc + '.md'), '## New rule  \r\n');
+  const pair = (file, after, before = '') => ({ file: 'trainworld/sim/src/' + file, before, after });
+  const moved = '#[test] fn moved() {}';
+  const added = pair('demand/x.rs', moved + `
+    #[test] fn missing() {}
+    /// docs/a.md "New rule"
+    /// More detail.
+    #[cfg(test)]
+    #[test] #[ignore = "later"] fn valid() {}
+    // docs/a.md "New"
+    #[test] fn partial() {}
+    // docs/missing.md "New rule"
+    #[test] fn absent() {}
+    // docs/track-rules.md "New rule"
+    #[test] fn track_doc() {}
+    // docs/a.md "New rule"
+
+    #[test] fn detached() {}
+    #[test] fn named() {}
+    // #[test] fn example() {}
+    let example = r#"#[test] fn quoted() {}"#;
+  `.replaceAll('\n', '\r\n'));
+  assert.deepEqual(unpointedNewTests([
+    added, pair('shared/old.rs', '', moved), pair('bin/x.rs', '#[test] fn tool() {}'),
+    pair('track/x.rs', '#[test] fn track() {}'),
+  ], [{ check: '`x.rs` `named`' }], root),
+  ['missing', 'partial', 'absent', 'track_doc', 'detached'].map(name => ({ file: added.file, name })));
+});
+
+test('new app tests cite a heading at the top unless a Check names the file with either app path', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'SPEC.md'), '# Fares\n');
+  const dir = path.join(root, 'app/src/game');
+  fs.mkdirSync(dir, { recursive: true });
+  const pair = (name, after, before = '') => {
+    fs.writeFileSync(path.join(dir, name), after);
+    return { file: 'trainworld/app/src/game/' + name, before, after };
+  };
+  const missing = pair('missing.test.ts', 'import "./x";\n// SPEC.md "Fares"');
+  const bare = pair('bare.test.tsx', 'run();');
+  assert.deepEqual(unpointedNewTests([
+    missing, bare, pair('old.test.ts', 'changed();', 'run();'), pair('helper.ts', 'run();'),
+    pair('fare.test.ts', '// Example\n// SPEC.md "Fares"\nimport "./x";'),
+    pair('view.test.tsx', '/* SPEC.md "Fares" */\nrun();'),
+    pair('short.test.tsx', 'run();'), pair('full.test.ts', 'run();'),
+  ], [{ check: '`app/game/short.test.tsx` `app/src/game/full.test.ts`' }], root),
+  [missing, bare].map(({ file }) => ({ file, name: file })));
 });
 
 test('count standalone pipes and reject duplicate ids', () => {

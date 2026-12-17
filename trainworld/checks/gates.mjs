@@ -1,6 +1,6 @@
 // T-5701: the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set operation in
 // pipeline/, no raw file swap in pipeline/, tools/ or checks/ Python, no raw track writes in sim tests,
-// doc state when SPEC.md or docs/ change, track rules when track/app/rules change, ## Deletes when given),
+// doc state when SPEC.md or docs/ change, test rules when sim/app/rules change, ## Deletes when given),
 // one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
 // In a worker's tree, the CLI also lists non-doc files changed outside its launch's --files (T-6087; informs only, never blocks).
 // Reads only. --change only labels the landing's ledger row.
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, isTest, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
-import { checkDoc, MAX_TESTS, parseDoc, RUST_QUOTED, unnamedNewTests, wordCount } from './track-rules.mjs';
+import { checkDoc, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, unnamedNewTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 import { owners, unplanned } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
@@ -153,7 +153,7 @@ function docGate(dir, files, into) {
 }
 
 function trackRulesGate(dir, files, into) {
-  if (!files.some((f) => /^trainworld\/(sim\/src\/track\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
+  if (!files.some((f) => /^trainworld\/(sim\/src\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
   const root = path.join(dir, 'trainworld');
   const docFile = path.join(root, 'docs', 'track-rules.md');
   const text = fs.existsSync(docFile) ? fs.readFileSync(docFile, 'utf8') : null;
@@ -163,11 +163,18 @@ function trackRulesGate(dir, files, into) {
       + 'A row is one sentence of at most 30 words with at most one condition, and its Code and Check name files and symbols that exist.');
   }
   const track = f => /^trainworld\/sim\/src\/track\/.*\.rs$/.test(f);
+  const rows = parseDoc(text);
   if (files.some(track)) {
-    const missing = unnamedNewTests(sourcePairs(dir, files, into, track), parseDoc(text));
+    const missing = unnamedNewTests(sourcePairs(dir, files, into, track), rows);
     if (missing.length) throw new Error(`New track tests no rule row names: ${missing.map(t => t.file + ' ' + t.name).join(', ')}. `
       + `Name each in the Check cell of the docs/track-rules.md row it proves (at most ${MAX_TESTS} per row), or fold its claim into a test that row already names. `
       + 'Service, capacity, boarding and bus tests are exempt for now.');
+  }
+  if (files.some(pointerFile)) {
+    const missing = unpointedNewTests(sourcePairs(dir, files, into, pointerFile), rows, root);
+    if (missing.length) throw new Error(`New tests with no rule pointer: ${missing.map(t => t.file === t.name ? t.file : t.file + ' ' + t.name).join(', ')}. `
+      + 'In the comment directly above each test (the top comment for an app test file), name the section whose rule it checks '
+      + 'as docs/<file>.md "<Heading>" or SPEC.md "<Heading>". Track tests go in a docs/track-rules.md row’s Check cell instead.');
   }
   return wordCount(text);
 }
