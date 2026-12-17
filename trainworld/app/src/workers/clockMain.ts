@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, anchorShift, EARTH_C, WORLD_ANCHOR, toLocal, toMerc01, type Anchor } from "../map/geo";
+import { anchor, worldToLocal, EARTH_C, WORLD_ANCHOR, toLocal, toMerc01, type Anchor } from "../map/geo";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
@@ -13,7 +13,7 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeRails, LineRails } from "./protocol";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails } from "./protocol";
 import { lineRailsOf, linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
@@ -67,18 +67,13 @@ class NotedMap<K, V> extends Map<K, V> {
   }
 }
 
-// What the renderer draws, per edge and per line, in local units, kept between edits: an edit
-// re-renders only the edges and lines it dirtied (T-063). Cleared when a game is loaded.
-export const edgeDrawn = new NotedMap<number, Float32Array>();
 const edgeSpeedDrawn = new Map<number, Float32Array>();
 export const lineDrawn = new Map<number, Float32Array>();
 /** Edge positions in world units. Run samples in lineMerc still use Mercator 0..1. */
-export const edgeMerc = new Map<number, Float64Array>();
+export const edgeMerc = new NotedMap<number, Float64Array>();
 const lineMerc = new Map<number, Float64Array>();
-/** T-5473: each piece's rails (`rail_polylines`) in world units (x, y, height each), kept as `edgeMerc` is, and at the
- * anchor in local units (`railDrawn`); `railStale` the pieces an edit dirtied since they were read (null: all) */
+/** T-5473: each piece's rails (`rail_polylines`) in world units (x, y, height each); `railStale` the pieces an edit dirtied since they were read (null: all) */
 const railMerc = new Map<number, PlaneRails>();
-const railDrawn = new Map<number, EdgeRails>();
 let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
@@ -146,21 +141,10 @@ export function localOf(m: Float64Array, stride: number, width = stride): Float3
   }
   return d;
 }
-export function worldToLocal(w: Float64Array, stride = 3, width = stride, at = anchor()): Float32Array {
-  const [dx, dy] = anchorShift(WORLD_ANCHOR, at), d = new Float32Array(w.length / stride * width);
-  for (let k = 0, i = 0; k < w.length; k += stride, i += width) {
-    d[i] = w[k] + dx;
-    d[i + 1] = w[k + 1] + dy;
-    for (let j = 2; j < width; j++) d[i + j] = w[k + j];
-  }
-  return d;
-}
 export function forget(all = false) {
   if (all) {
     railMerc.clear();
-    railDrawn.clear();
     railStale = null;
-    edgeDrawn.clear();
     edgeSpeedDrawn.clear();
     lineDrawn.clear();
     edgeMerc.clear();
@@ -182,7 +166,7 @@ export function forget(all = false) {
     return;
   }
   const a = cs.api!, edges = a.dirty_edges();
-  for (const e of edges) { edgeDrawn.delete(e); edgeSpeedDrawn.delete(e); edgeMerc.delete(e); platformLines.forgetEdge(e); railStale?.add(e); }
+  for (const e of edges) { edgeSpeedDrawn.delete(e); edgeMerc.delete(e); platformLines.forgetEdge(e); railStale?.add(e); }
   // T-4149: a line's runs are sampled again only where they lie anywhere new on the track; the other lines whose profiles
   // were worked out again (a settle's timing: most of a big network's lines on shared track) or that were rebuilt onto the
   // same track run where they ran. A bus or ferry line's runs follow its route and keep the older rule.
@@ -302,7 +286,7 @@ export let pathsAllMoved = false;
 export let drawnAllMoved = false;
 export function pathsPosted() { pathsMoved.clear(); pathsAllMoved = false; drawnAllMoved = false; dropped.clear(); droppedBack.clear(); }
 /** The view's anchor moved (T-307): every drawn position again, relative to the new anchor */
-export function forgetDrawn() { edgeDrawn.clear(); lineDrawn.clear(); railDrawn.clear(); drawnAllMoved = true; }
+export function forgetDrawn() { lineDrawn.clear(); drawnAllMoved = true; }
 
 /** `?patch=check` (T-4149): every line's kept run samples and bends against the model's now. A line whose runs moved and
  * whose samples were kept anyway draws its trains off its track. */
@@ -374,27 +358,21 @@ export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, b
 /** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();
 
-/** an edge's points in local units (x, y, z each), made and kept if not yet */
-export function drawnEdge(a: TrackApi, id: number): Float32Array {
-  let d = edgeDrawn.get(id);
-  if (!d) {
-    // T-1170: at a new anchor the kept world points move over; otherwise the track model's
-    let m = edgeMerc.get(id);
-    if (!m) {
-      m = worldOf(a.edge_render(id));
-      edgeMerc.set(id, m);
-    }
-    d = worldToLocal(m);
-    edgeDrawn.set(id, d);
-    // the speeds are in no local unit: kept over an anchor move, so their pieces are too
+function worldEdge(a: TrackApi, id: number): Float64Array {
+  let m = edgeMerc.get(id);
+  if (!m) {
+    m = worldOf(a.edge_render(id));
+    edgeMerc.set(id, m);
     if (!edgeSpeedDrawn.has(id)) edgeSpeedDrawn.set(id, a.edge_render_speeds(id));
   }
-  return d;
+  return m;
+}
+export function drawnEdge(a: TrackApi, id: number): Float32Array {
+  return worldToLocal(worldEdge(a, id));
 }
 /** T-4148: an edge's points in local units, read from the track model again (the edit's word is built before the dirty
  * edges' kept points are dropped) */
 export function drawnEdgeNow(a: TrackApi, id: number): Float32Array {
-  edgeDrawn.delete(id);
   edgeMerc.delete(id);
   return drawnEdge(a, id);
 }
@@ -439,26 +417,24 @@ function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float32Arr
   return c.d;
 }
 
-/** T-4291: each edge's points and speeds (`drawnEdge`) beside the edges' list, as the last full state's had them: only those of
- * rows that changed, came or went since, and of edges whose points were dropped or made again since (`edgeDrawn`'s own
+/** T-4291: each edge's points and speeds (`worldEdge`) beside the edges' list, as the last full state's had them: only those of
+ * rows that changed, came or went since, and of edges whose points were dropped or made again since (`edgeMerc`'s own
  * record), are looked up again */
-type DrawnLists = { drawn: Float32Array[]; world: Float64Array[]; speeds: (Float32Array | undefined)[] };
+type DrawnLists = { world: Float64Array[]; speeds: (Float32Array | undefined)[] };
 let listed: (DrawnLists & { read: number; edges: readonly ClockEdge[] }) | null = null;
-const listedFresh = edgeDrawn.reader();
+const listedFresh = edgeMerc.reader();
 function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): DrawnLists {
   const read = stateRows.readNumber, rows = listed && !listedFresh.all ? stateRows.changedSince(listed.read, 0) : null;
   let out: DrawnLists;
   if (!listed || !rows) {
     out = {
-      drawn: edges.map((e) => drawnEdge(a, e.id)),
-      world: edges.map((e) => edgeMerc.get(e.id)!),
+      world: edges.map((e) => worldEdge(a, e.id)),
       speeds: edges.map((e) => edgeSpeedDrawn.get(e.id)),
     };
   } else {
     const ids = new Set([...rows, ...listedFresh.keys]);
     out = ids.size || edges !== listed.edges ? {
-      drawn: alignList(listed.drawn, listed.edges, edges, ids, (id) => drawnEdge(a, id)),
-      world: alignList(listed.world, listed.edges, edges, ids, (id) => edgeMerc.get(id)!),
+      world: alignList(listed.world, listed.edges, edges, ids, (id) => worldEdge(a, id)),
       speeds: alignList(listed.speeds, listed.edges, edges, ids, (id) => edgeSpeedDrawn.get(id)),
     } : listed;
   }
@@ -466,7 +442,7 @@ function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): DrawnLists {
   listedFresh.all = false;
   listedFresh.keys.clear();
   listed = { read, edges, ...out };
-  if (postCfg.patchMode === "check" && edges.some((e, k) => out.world[k] !== edgeMerc.get(e.id) || out.drawn[k] !== edgeDrawn.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
+  if (postCfg.patchMode === "check" && edges.some((e, k) => out.world[k] !== edgeMerc.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
   return out;
 }
 
@@ -485,7 +461,6 @@ export const planeToLocal = (p: Float64Array): Float32Array => worldToLocal(worl
 
 const putRails = (piece: number, r: PlaneRails) => {
   railMerc.set(piece, { tracks: r.tracks.map(worldOf), keys: r.keys, order: r.order, leads: r.leads.map(worldOf), leadBuilt: r.leadBuilt });
-  railDrawn.delete(piece);
 };
 
 /** T-5473: each edge's rails as the sim draws them, beside the edges' list: read whole at a load, else only for the pieces an
@@ -493,7 +468,6 @@ const putRails = (piece: number, r: PlaneRails) => {
 function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   if (!railStale) {
     railMerc.clear();
-    railDrawn.clear();
     for (const [piece, r] of railsByPiece(a.rail_polylines())) putRails(piece, r);
     railStale = new Set();
   } else {
@@ -510,21 +484,13 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
     }
     if (railStale.size) {
       const want = railReach(railStale, gone.length ? [...edges, ...gone] : edges), got = railsByPiece(a.rail_polylines_of(Uint32Array.from(want)));
-      for (const id of want) if (!got.has(id)) { railMerc.delete(id); railDrawn.delete(id); }
+      for (const id of want) if (!got.has(id)) railMerc.delete(id);
       for (const [piece, r] of got) putRails(piece, r);
       railStale.clear();
     }
   }
   railRows = edges;
-  const worldRails: (Float64Array[] | undefined)[] = [];
-  const edgeRails = edges.map((e) => {
-    let d = railDrawn.get(e.id);
-    const m = d ? undefined : railMerc.get(e.id);
-    if (m) railDrawn.set(e.id, (d = { world: m.tracks, tracks: m.tracks.map((p) => worldToLocal(p)), keys: m.keys, order: m.order, leads: m.leads.map((p) => worldToLocal(p)), leadBuilt: m.leadBuilt }));
-    worldRails.push(d?.world);
-    return d;
-  });
-  return { edgeRails, worldRails };
+  return { edgeRails: edges.map((e) => railMerc.get(e.id)) };
 }
 
 /** T-5854: each line's rows read again (a line whose rows are as they were keeps its array, which the drawn lines are
@@ -699,7 +665,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
   }
   const edges = stateRows.edges(a);
-  const { drawn, world, speeds: speedParts } = rowsOnly ? { drawn: [], world: [], speeds: [] } : drawnLists(a, edges);
+  const { world, speeds: speedParts } = rowsOnly ? { world: [], speeds: [] } : drawnLists(a, edges);
   const rails = rowsOnly ? {} : railLists(a, edges);
   const tq1 = performance.now(); cs.timing.sEdges = tq1 - tq0;
   platformLines.sync(edges, stateRows.changes(0), (id) => stateRows.edgeNow(id));
@@ -826,8 +792,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     buildings: timed("sBld", () => shownBuildings(a)),
     keeps: keptStops(a),
     render: {
-      edgeParts: drawn,
-      worldParts: world,
+      edgeParts: world,
       edgeSpeedParts: speedParts,
       ...rails,
       ...(lineRailsNow ? { lineRails: lineRailsNow } : {}),
@@ -1023,7 +988,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
     wants: () => performance.now() - started >= BUSY_MS,
     post: postTrackAhead,
   } : undefined);
-  let n: NetworkBuffers;
+  let n: NetworkBuffers<Float64Array>;
   /** the time between pieces, no part of the build's */
   let between = 0;
   if (pieces) {

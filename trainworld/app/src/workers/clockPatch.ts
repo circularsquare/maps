@@ -80,7 +80,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const l of moved.lines) patchedLines.add(l.id);
   for (const id of moved.goneLines) patchedLines.add(id);
   for (const l of moved.newLines) patchedLines.add(l.id);
-  const pts = edges.map((e) => drawnEdgeNow(api, e.id).slice());
+  const pts = edges.map((e) => drawnEdgeNow(api, e.id));
   // T-5837: rails for the touched pieces so tools pick/delete on the sim's drawn rails before the full network arrives
   // (railReach node neighbours wait for the network right after)
   const rawRails = edges.length ? railsByPiece(api.rail_polylines_of(Uint32Array.from(liveE))) : undefined;

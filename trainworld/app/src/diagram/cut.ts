@@ -31,7 +31,7 @@ export type CutRun<L> = L & { from?: number; cutA?: [number, number]; cutB?: [nu
 export interface CutResult<L> {
   lines: CutRun<L>[];
   /** the runs' track, the edges' points as given */
-  pts: Map<number, Float32Array>;
+  pts: Map<number, Float64Array>;
   /** `complexOf` with every station outside the chosen cities made no station */
   complexOf: Uint32Array;
 }
@@ -47,13 +47,13 @@ function way(x0: number, y0: number, x1: number, y1: number): [number, number] |
  * members is); `insideStops`: the bus and ferry stops in them, by id. `ends` each edge's nodes, `pts` each edge's local
  * points (x, y, z triples from a to b). Null when no run has two stops, so the caller draws the whole network.
  */
-export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: ReadonlyMap<number, { a: number; b: number; lengthM?: number }>, pts: ReadonlyMap<number, Float32Array>, complexOf: Uint32Array, inside: ReadonlySet<number>, insideStops: ReadonlySet<number>): CutResult<L> | null {
+export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: ReadonlyMap<number, { a: number; b: number; lengthM?: number }>, pts: ReadonlyMap<number, Float64Array>, complexOf: Uint32Array, inside: ReadonlySet<number>, insideStops: ReadonlySet<number>): CutResult<L> | null {
   const inCx = new Set<number>();
   for (const n of inside) if (n < complexOf.length && complexOf[n] !== NO_COMPLEX) inCx.add(complexOf[n]);
   const cx = complexOf.slice();
   for (let n = 0; n < cx.length; n++) if (cx[n] !== NO_COMPLEX && !inCx.has(cx[n])) cx[n] = NO_COMPLEX;
   const isIn = (s: number) => s < complexOf.length && complexOf[s] !== NO_COMPLEX ? inCx.has(complexOf[s]) : inside.has(s);
-  const out: CutRun<L>[] = [], track = new Map<number, Float32Array>();
+  const out: CutRun<L>[] = [], track = new Map<number, Float64Array>();
   let any = false;
   const take = (l: CutRun<L>) => {
     out.push(l);

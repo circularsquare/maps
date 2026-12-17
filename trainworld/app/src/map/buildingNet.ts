@@ -9,7 +9,7 @@ import { BUILDING_TOUCH_M, platformTouches } from "../game/buildings";
 import { layoutBuilding, type Rect } from "../game/buildingLayout";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";
 import { roomRect } from "./facilityPlace";
-import { toLocal } from "./geo";
+import { anchor, anchorShift, localSegments, toLocal, WORLD_ANCHOR } from "./geo";
 import { fault } from "./selfTest";
 import type { BuildingInput } from "../game/types";
 
@@ -44,29 +44,26 @@ const kept = new Map<number, Kept>();
 /** T-4153: each edge's box (x0, y0, x1, y1) by id, in square cells of `size` local units (ids in no set order; one over
  * more than WIDE cells in `wide`), for the points map `map`; kept with the network's cache (map/network.ts) and patched
  * from the edges it says changed */
-export interface EdgeBoxes { map: ReadonlyMap<number, Float32Array> | null; size: number; boxes: Map<number, Float64Array>; cells: Map<number, number[]>; wide: Set<number> }
+export interface EdgeBoxes { map: ReadonlyMap<number, Float64Array> | null; size: number; boxes: Map<number, Float64Array>; cells: Map<number, number[]>; wide: Set<number> }
 export const newEdgeBoxes = (): EdgeBoxes => ({ map: null, size: 0, boxes: new Map(), cells: new Map(), wide: new Set() });
-function boxOf(p: Float32Array): Float64Array {
-  let e = boxOfPts.get(p);
-  if (!e) {
-    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-    for (let j = 0; j + 2 < p.length; j += 3) {
-      a = Math.min(a, p[j]); c = Math.max(c, p[j]);
-      b = Math.min(b, p[j + 1]); d = Math.max(d, p[j + 1]);
-    }
-    boxOfPts.set(p, (e = Float64Array.of(a, b, c, d)));
+function boxOf(p: Float64Array): Float64Array {
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, anchor());
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let j = 0; j + 2 < p.length; j += 3) {
+    a = Math.min(a, p[j]); c = Math.max(c, p[j]);
+    b = Math.min(b, p[j + 1]); d = Math.max(d, p[j + 1]);
   }
-  return e;
+  return Float64Array.of(Math.fround(a + dx), Math.fround(b + dy), Math.fround(c + dx), Math.fround(d + dy));
 }
 /** `ix` made for `edgePts`: patched from the edges `changed` names when it was made for the map those are relative to */
-function edgeBoxesFor(ix: EdgeBoxes, edgePts: ReadonlyMap<number, Float32Array>, size: number, changed?: { pts: ReadonlyMap<number, Float32Array>; edges: ReadonlySet<number> }) {
+function edgeBoxesFor(ix: EdgeBoxes, edgePts: ReadonlyMap<number, Float64Array>, size: number, changed?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> }) {
   if (ix.map === edgePts) return;
   const cellsOf = (b: Float64Array, f: (k: number) => void) => {
     const s = ix.size;
     for (let cx = Math.floor(b[0] / s); cx <= Math.floor(b[2] / s); cx++) for (let cy = Math.floor(b[1] / s); cy <= Math.floor(b[3] / s); cy++) f(cx * 1_000_003 + cy);
   };
   const wide = (b: Float64Array) => (Math.floor(b[2] / ix.size) - Math.floor(b[0] / ix.size) + 1) * (Math.floor(b[3] / ix.size) - Math.floor(b[1] / ix.size) + 1) > WIDE;
-  const add = (id: number, p: Float32Array) => {
+  const add = (id: number, p: Float64Array) => {
     const b = boxOf(p);
     ix.boxes.set(id, b);
     if (!(b[0] <= b[2])) return;
@@ -91,9 +88,7 @@ function edgeBoxesFor(ix: EdgeBoxes, edgePts: ReadonlyMap<number, Float32Array>,
   if (changed && ix.map && ix.map === changed.pts) {
     for (const id of changed.edges) {
       const p = edgePts.get(id);
-      // (a new id has no box here yet and its points no box of their own: both undefined must not read as the same)
-      const had = ix.boxes.get(id);
-      if (p && (had || fault === "buildings") && had === boxOfPts.get(p)) continue;
+      if (p && (p === ix.map.get(id) || (fault === "buildings" && !ix.boxes.has(id)))) continue;
       drop(id);
       if (p) add(id, p);
     }
@@ -116,9 +111,6 @@ function edgesNear(ix: EdgeBoxes, x0: number, y0: number, x1: number, y1: number
     }
   return [...out].sort((a, b) => a - b);
 }
-/** T-4153: each edge's box by its points (an edge whose points are as before keeps its box when the map is new) */
-const boxOfPts = new WeakMap<Float32Array, Float64Array>();
-
 /** T-4153: things by their boxes in square cells, so a building looks only at the stations and track near it, in the
  * order a scan of every one would meet them (each cell's list ascending, a query's union sorted) */
 class BoxGrid {
@@ -163,10 +155,10 @@ export function buildingsDrawn(
   st: readonly { id: number; lat: number; platform: number }[],
   stations: Float32Array,
   stationLine: Float32Array,
-  edgePts: Map<number, Float32Array>,
+  edgePts: Map<number, Float64Array>,
   inside = true,
   boxes: EdgeBoxes = newEdgeBoxes(),
-  changed?: { pts: ReadonlyMap<number, Float32Array>; edges: ReadonlySet<number> },
+  changed?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> },
 ): { draw: BuildingDraw[]; memberOf: Int32Array } {
   const memberOf = new Int32Array(st.length).fill(-1);
   const draw: BuildingDraw[] = [];
@@ -223,14 +215,13 @@ export function buildingsDrawn(
     // of buildings, T-3659)
     // (by edge id: the layout reads the tracks as a set)
     for (const id of edgesNear(boxes, x0 - pad, y0 - pad, x1 + pad, y1 + pad)) {
-      const p = edgePts.get(id)!, e = boxes.boxes.get(id)!;
+      const e = boxes.boxes.get(id)!;
       if (e[2] < x0 - pad || e[0] > x1 + pad || e[3] < y0 - pad || e[1] > y1 + pad) continue;
       // the pieces of it near the floor, each segment on its own
-      for (let j = 0; j + 5 < p.length; j += 3) {
-        const ax = p[j], ay = p[j + 1], bx = p[j + 3], by = p[j + 4];
-        if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x1 + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y1 + pad) continue;
+      localSegments(edgePts.get(id)!, (ax, ay, bx, by) => {
+        if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x1 + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y1 + pad) return;
         tracks.push({ id, pts: [ax, ay, bx, by] });
-      }
+      });
     }
     const plats = near.map((i) => {
       const o = line(i), x = stations[i * 3], y = stations[i * 3 + 1], abs: number[] = [];

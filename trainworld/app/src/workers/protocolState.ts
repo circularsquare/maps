@@ -480,10 +480,10 @@ export interface FerryRow {
   boat: 0 | 1 | 2;
 }
 
-/** T-5473: a piece's rails (`rail_polylines`, local units, x, y, height each, a to b): per track in id order (`offsets`'
+/** T-5473: a piece's rails (`rail_polylines`, world units, x, y, height each, a to b): per track in id order (`offsets`'
  * order) its points and its key (T-5854: a line row names its track by key), per slot from the left its track's index in
  * them (the sim's slot), and its single-lead links' */
-export interface EdgeRails { world: Float64Array[]; tracks: Float32Array[]; keys: number[]; order: number[]; leads: Float32Array[]; leadBuilt: boolean[] }
+export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
 
 /** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world (`wpts`) and local
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1
@@ -494,17 +494,15 @@ export interface DrawnLineRow { run: number; entry: number; piece: number; key: 
  * read from, the same array while the line's rows are, at whatever draw anchor */
 export interface LineRails { key: Float64Array; rows: readonly DrawnLineRow[]; strokes: readonly DrawnLineRow[] }
 
-/** World positions are worker-only layout inputs. Draw positions use local units (map/geo.ts). */
+/** Edges and rails stay in world units until posted. Line outputs still use local units (map/geo.ts). */
 export interface ClockRender {
   /** T-1029: each edge's points (x, y, height m triples) on its own, in `ClockState.edges` order (in
    * the clock worker only: the same arrays while an edge is unchanged, never posted) */
-  worldParts?: Float64Array[];
-  edgeParts?: Float32Array[];
+  edgeParts?: Float64Array[];
   /** each edge's geometry speed limit km/h per segment, indexed as its vertices */
   edgeSpeedParts?: (Float32Array | undefined)[];
   /** T-5473: each edge's tracks as the sim draws them (`TrackApi.rail_polylines`), in `ClockState.edges` order (clock
    * worker only; the same object while the piece's rails are); absent: drawn on its centre line */
-  worldRails?: (Float64Array[] | undefined)[];
   edgeRails?: (EdgeRails | undefined)[];
   /** T-5854: each rail line's drawn rows by line id (clock worker only); absent: lines drawn on their pieces */
   lineRails?: ReadonlyMap<number, LineRails>;

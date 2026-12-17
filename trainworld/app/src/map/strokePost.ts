@@ -15,7 +15,8 @@
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
 import { BAND_STRIDE, copyBands } from "./bandConstants";
-import type { Strokes, TrackStrokes } from "./networkTypes";
+import { writeLocal } from "./geo";
+import type { Strokes, TrackStrokes, LineStrokes } from "./networkTypes";
 
 export type StrokeKind = "track" | "lines";
 export type StrokeMode = "whole" | "same" | "patch";
@@ -35,7 +36,7 @@ const make = (f: Field, n: number): TypedArray => (f === "colour" || f === "edge
  * speed of each of its segments (`train` empty: -1 at each). T-4187: strokes with no `colour`, `edge` or `flags` (a kept
  * piece of track or line, map/network.ts `TrackStrokes`, `LineStrokes`) have the piece's one value at every segment. */
 export interface StrokePiece {
-  strokes: TrackStrokes;
+  strokes: TrackStrokes | LineStrokes;
   speed?: Float32Array;
   train?: Float32Array;
   colour?: number;
@@ -60,6 +61,10 @@ function allocate(kind: StrokeKind, count: number, cap: number): { s: Strokes; w
 function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, to: number, bendStart: number) {
   const n = p.strokes.count;
   for (const f of FIELDS[kind]) {
+    if (f === "seg" && p.strokes.seg instanceof Float64Array) {
+      writeLocal(out.seg as Float32Array, to * WIDTH.seg, p.strokes.seg, 2);
+      continue;
+    }
     const a = arrayOf(p, f);
     if (f === "trainSpeed" && a?.length === 0) out[f].fill(-1, to, to + n);
     else if (f === "band" && a) copyBands(out.band as Int16Array, to, a as Int16Array, 0, n, bendStart);

@@ -153,11 +153,12 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   100 km of ground from it at zoom 10 or deeper (shallower zooms do not need it: a metre is under
   a pixel there). Every vertex on screen is then within a few hundred km of the anchor, which is
   centimetre-exact in Float32. The anchor snaps to a coarse grid so small pans never move it.
-- **What follows the anchor.** The clock worker keeps line layout in float64 world units,
+- **What follows the anchor.** The clock worker keeps line layout and track geometry in float64 world units,
   measured from the equator and prime meridian (`WORLD_ANCHOR`). A pan leaves the network rows,
-  station splits, line bands, corridors, plans and ribbon slots unchanged. At each new draw anchor
-  the worker projects the points into local float32 units, draws the strokes, station arrays, marks
-  and train samples again and posts the whole network [T-6774]. A long pan can still delay an edit
+  station splits, line bands, corridors, plans and ribbon slots unchanged. The worker projects track
+  strokes and picking geometry into local float32 units when posting [T-6784]. At a new anchor it
+  redraws line strokes, station arrays, marks and train samples and posts the whole network [T-6774].
+  A long pan can still delay an edit
   while this drawing and posting finishes. Main-thread caches in view units (demand discs, bubbles,
   the trip view, label positions and station shapes) rebuild on the anchor version.
 - **`k` is per vertex.** Shaders and views that turn ground metres into view units (train and car

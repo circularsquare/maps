@@ -3,7 +3,7 @@
 // pull the network builder or `lineBands.ts` into the UI bundle.
 
 import type { BuildingDraw } from "./buildingNet";
-import type { Anchor } from "./geo";
+import type { Anchor, Pts } from "./geo";
 import type { BendRange, StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
 
 export { levelAtStart, levelCode } from "./levelCode";
@@ -111,7 +111,7 @@ export interface Strokes {
 /** T-4187: a kept piece of track's strokes (`EdgeEntry.strokes`): no `colour`, `edge` or `flags`, which are TRACK, its
  * edge and its flags at every segment (`EdgeEntry.colour`, `edge`, `flags`), filled in as it is posted; T-4085: `flags`
  * per segment where its tracks' differ (a track still in the blueprint on constructed track) */
-export type TrackStrokes = Omit<Strokes, "colour" | "edge" | "flags"> & { flags?: Float32Array };
+export type TrackStrokes = Omit<Strokes, "seg" | "colour" | "edge" | "flags"> & { seg: Float64Array; flags?: Float32Array };
 /** T-4187: a kept line's strokes (`LineEntry.strokes`): no `colour` (all the line's id, `LineEntry.colour`) */
 export type LineStrokes = Omit<Strokes, "colour"> & { colour?: Uint32Array };
 
@@ -130,9 +130,9 @@ export interface WedgeDraw {
 /** T-5146, T-5837: an edge's sim rails in slot order, slot-to-id `order`, and single-stroke `lane`, kept on
  * `NetworkBuffers.edgeDraw` for every piece with more than one track or with a rail off its centre line (shifted,
  * eased, or single-track split). Plain singles and busways use `edgePts` alone. */
-export interface DrawnEdge {
+export interface DrawnEdge<P extends Pts = Float32Array> {
   /** Sim rail polylines (x, y, z triples) in slot order (left to right looking a->b), or `[lpts]` for a shifted/split single. */
-  rails: Float32Array[];
+  rails: P[];
   /** Per slot from the left looking a->b (the sim's), its track's index in `ClockEdge.offsets` / `loose` (id order). */
   order: number[];
   /** Per-vertex or uniform lane width (0 single track to 255 double) for a single-stroke double or split single; 0 when track-by-track or plain shifted single. */
@@ -141,13 +141,13 @@ export interface DrawnEdge {
 
 /** T-5837: O(|delta|) read-only overlay over a base `edgeDraw` map, avoiding whole-map copies on every edit.
  * `delta` maps changed edge ids to their new `DrawnEdge` and removed/plain ids to `undefined`. */
-export class DrawMap implements ReadonlyMap<number, DrawnEdge> {
+export class DrawMap<P extends Pts = Float32Array> implements ReadonlyMap<number, DrawnEdge<P>> {
   constructor(
-    readonly base: ReadonlyMap<number, DrawnEdge> | undefined,
-    private readonly delta: Map<number, DrawnEdge | undefined>,
+    readonly base: ReadonlyMap<number, DrawnEdge<P>> | undefined,
+    private readonly delta: Map<number, DrawnEdge<P> | undefined>,
   ) {}
   get hasDelta(): boolean { return this.delta.size > 0; }
-  get(id: number): DrawnEdge | undefined {
+  get(id: number): DrawnEdge<P> | undefined {
     return this.delta.has(id) ? this.delta.get(id) : this.base?.get(id);
   }
   has(id: number): boolean {
@@ -163,8 +163,8 @@ export class DrawMap implements ReadonlyMap<number, DrawnEdge> {
     return n;
   }
   /** Fold this overlay's delta into its underlying mutable `Map` in O(|delta|) once the prior snapshot is retired. */
-  commit(): Map<number, DrawnEdge> {
-    const target = this.base instanceof DrawMap ? this.base.commit() : this.base instanceof Map ? this.base : new Map<number, DrawnEdge>();
+  commit(): Map<number, DrawnEdge<P>> {
+    const target = this.base instanceof DrawMap ? this.base.commit() : this.base instanceof Map ? this.base : new Map<number, DrawnEdge<P>>();
     for (const [id, v] of this.delta) {
       if (v !== undefined) target.set(id, v);
       else target.delete(id);
@@ -172,14 +172,14 @@ export class DrawMap implements ReadonlyMap<number, DrawnEdge> {
     this.delta.clear();
     return target;
   }
-  *entries(): MapIterator<[number, DrawnEdge]> {
+  *entries(): MapIterator<[number, DrawnEdge<P>]> {
     if (this.base) for (const [id, v] of this.base) if (!this.delta.has(id)) yield [id, v];
     for (const [id, v] of this.delta) if (v !== undefined) yield [id, v];
   }
   *keys(): MapIterator<number> { for (const [id] of this.entries()) yield id; }
-  *values(): MapIterator<DrawnEdge> { for (const [, v] of this.entries()) yield v; }
-  [Symbol.iterator](): MapIterator<[number, DrawnEdge]> { return this.entries(); }
-  forEach(fn: (v: DrawnEdge, k: number, m: ReadonlyMap<number, DrawnEdge>) => void) {
+  *values(): MapIterator<DrawnEdge<P>> { for (const [, v] of this.entries()) yield v; }
+  [Symbol.iterator](): MapIterator<[number, DrawnEdge<P>]> { return this.entries(); }
+  forEach(fn: (v: DrawnEdge<P>, k: number, m: ReadonlyMap<number, DrawnEdge<P>>) => void) {
     for (const [k, v] of this.entries()) fn(v, k, this);
   }
 }
@@ -198,7 +198,7 @@ export interface ExtraStationBoxes {
   plats?: Float32Array;
 }
 
-export interface NetworkBuffers {
+export interface NetworkBuffers<P extends Pts = Float32Array> {
   track: Strokes;
   lines: Strokes;
   /** line ids drawn (line strokes), for picking */
@@ -291,11 +291,11 @@ export interface NetworkBuffers {
   oneWay?: Float32Array;
   /** T-3094: chevrons along one-way single track, the same layout */
   oneWayTrack?: Float32Array;
-  /** per edge id: local polyline (x, y, z triples), for snapping and picking */
-  edgePts: Map<number, Float32Array>;
+  /** per edge id: polyline (x, y, z triples), world until posted for snapping and picking */
+  edgePts: Map<number, P>;
   /** T-5146, T-5837: per edge id with >1 track or a rail off its centre line: its `DrawnEdge` (sim rails in slot
    * order). Absent for plain singles and busways. */
-  edgeDraw?: ReadonlyMap<number, DrawnEdge>;
+  edgeDraw?: ReadonlyMap<number, DrawnEdge<P>>;
   /** The draw anchor every position here is relative to (T-307, geo.ts): the clock worker's when
    * it built them. Absent (a synthetic network): the current one. */
   anchor?: Anchor;

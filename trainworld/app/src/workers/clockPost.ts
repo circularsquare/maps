@@ -1,8 +1,8 @@
 // The network diagram's graph, and posting to the main thread only what changed (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, anchorShift, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { drawSetSince, pointsSetSince, writesOf } from "../map/network";
+import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
+import { drawSetSince, localEdges, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
@@ -18,7 +18,7 @@ import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPat
 import { diffValue } from "./valuePatch";
 import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
-import { worldToLocal, diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
+import { diagramIn, drawnAllMoved, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
 import { workedState } from "./clockWorked";
 
@@ -26,7 +26,7 @@ import { workedState } from "./clockWorked";
 
 /** whether the page shows the diagram, whether whole-network graphs are also posted while cut (T-3409), and `?patch=` mode */
 export const postCfg = { diagramOn: false, diagramWhole: false, patchMode: "1" };
-export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float32Array> };
+export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float64Array> };
 
 /** T-2261: the graph's points are float32 local units, so they are made from the kept float64 world points, from an
  * origin of the network's own (its box's middle on a 1 degree grid), never the draw anchor: the same network gives the
@@ -35,18 +35,10 @@ export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyM
 let diagramPts = new Map<number, { m: Float64Array; d: Map<string, Float32Array> }>();
 /** a region's graph also has the track (not on its lines) within this of its stations' box, m */
 const REGION_TRACK_M = 50_000;
-function diagramFrame(pts: ReadonlyMap<number, Float32Array>, keep: Map<number, { m: Float64Array; d: Map<string, Float32Array> }>): { pts: Map<number, Float32Array>; at: Anchor } {
+function diagramFrame(world: ReadonlyMap<number, Float64Array>, keep: Map<number, { m: Float64Array; d: Map<string, Float32Array> }>): { pts: Map<number, Float32Array>; at: Anchor } {
   const a = anchor();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const world = new Map<number, Float64Array>(), [dx, dy] = anchorShift(a, WORLD_ANCHOR);
-  for (const [id, p] of pts) {
-    let m = edgeMerc.get(id);
-    if (!m || m.length !== p.length) {
-      // not kept (a move or a clear since): from the local points, float32 rounded
-      m = new Float64Array(p.length);
-      for (let k = 0; k < p.length; k += 3) (m[k] = p[k] + dx), (m[k + 1] = p[k + 1] + dy), (m[k + 2] = p[k + 2]);
-    }
-    world.set(id, m);
+  for (const m of world.values()) {
     for (let k = 0; k < m.length; k += 3) (x0 = Math.min(x0, m[k])), (x1 = Math.max(x1, m[k])), (y0 = Math.min(y0, m[k + 1])), (y1 = Math.max(y1, m[k + 1]));
   }
   const [lng, lat] = world.size ? toLngLat((x0 + x1) / 2, (y0 + y1) / 2, WORLD_ANCHOR).map(Math.round) : [a.lng, a.lat];
@@ -57,7 +49,7 @@ function diagramFrame(pts: ReadonlyMap<number, Float32Array>, keep: Map<number, 
     let c = keep.get(id);
     if (!c || c.m !== m) keep.set(id, (c = { m, d: new Map() }));
     let d = c.d.get(from) ?? (had?.m === m ? had.d.get(from) : undefined);
-    if (!d) d = worldToLocal(m, 3, 3, at);
+    if (!d) d = worldToLocal(m, at);
     c.d.set(from, d);
     out.set(id, d);
   }
@@ -82,7 +74,7 @@ export function postDiagram() {
  * `on` the stations placed on pieces (graph.ts `placedOnPieces`) */
 function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, ClockEdge>, keep: typeof diagramPts, on: ReadonlyMap<number, readonly number[]>): DiagramGraph[] {
   const { lines, edges } = diagramIn;
-  const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float32Array>) => {
+  const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float64Array>) => {
     const { pts, at } = diagramFrame(pts0, keep);
     return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends, undefined, undefined, undefined, at), at, on);
   };
@@ -91,7 +83,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   if (groups.length >= 1) {
     // each region (a lone one too, so track with no line far away never moves it): its lines, their track, and other track
     // within REGION_TRACK_M of its stations' box (as a network of that region alone has), so its origin is the one it has alone
-    const { lng, lat } = nodeLngLat(whole), a = anchor(), pad = REGION_TRACK_M / EARTH_C / Math.cos((whole.origin[1] * Math.PI) / 180);
+    const { lng, lat } = nodeLngLat(whole), pad = REGION_TRACK_M / EARTH_C / Math.cos((whole.origin[1] * Math.PI) / 180);
     const regionOf = new Int32Array(whole.key.length), boxes = groups.map((nodes, r) => {
       const b = [Infinity, Infinity, -Infinity, -Infinity];
       for (const i of nodes) {
@@ -103,7 +95,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     });
     const lineRegion = new Map<number | string, number>();
     for (const l of whole.lines) if (l.chain.length) lineRegion.set(runKey(l), regionOf[l.chain[0]]);
-    const ls: ClockLine[][] = groups.map(() => []), pts = groups.map(() => new Map<number, Float32Array>());
+    const ls: ClockLine[][] = groups.map(() => []), pts = groups.map(() => new Map<number, Float64Array>());
     for (const l of lines) {
       const r = lineRegion.get(runKey(l));
       if (r === undefined) continue;
@@ -115,7 +107,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     }
     for (const [id, q] of diagramIn.pts) {
       if (q.length < 3) continue;
-      const m = edgeMerc.get(id), [x, y] = m ? localToMerc(m[0], m[1], WORLD_ANCHOR) : localToMerc(q[0], q[1], a);
+      const [x, y] = localToMerc(q[0], q[1], WORLD_ANCHOR);
       boxes.forEach((b, r) => { if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
     }
     graphs = groups.map((_, r) => build(ls[r], pts[r]));
@@ -159,7 +151,7 @@ type SameField = (typeof SAME_FIELDS)[number];
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
  * the next state whole. */
 export const posted = {
-  net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array>; draw?: ReadonlyMap<number, DrawnEdge> },
+  net: null as null | { serial: number; anchor: number; pts: Map<number, Float64Array>; draw?: ReadonlyMap<number, DrawnEdge<Float64Array>> },
   arrays: new Map<string, ArrayBufferView>(),
   /** T-4153 stage 12: per array kept by reference, how many times its maker had written it in place when it was posted
    * (map/network.ts `writesOf`) */
@@ -235,13 +227,12 @@ export const NO_PHASES = new Float32Array(0);
 
 /** The network as it is posted: whole (a copy of its edges' points in one buffer), or with
  * `patch` and the fields the client already has left out. */
-export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): NetworkBuffers {
+export function netForPost(n: NetworkBuffers<Float64Array>, scratch?: NetworkBuffers): NetworkBuffers {
   const anchorNow = anchor().version;
-  const pts = n.edgePts;
+  const { edgePts: pts, edgeDraw: draw, strokePieces, ...fields } = n;
   const whole = !n.patch || !posted.net || posted.net.serial !== n.patch.base || posted.net.anchor !== anchorNow;
-  const pieces = n.strokePieces!;
-  const out: NetworkBuffers = { ...n };
-  delete out.strokePieces;
+  const pieces = strokePieces!;
+  const out: NetworkBuffers = { ...fields, ...(whole ? localEdges(n) : { edgePts: new Map<number, Float32Array>() }) };
   const t0 = performance.now();
   const bendRanges: Partial<Record<StrokeKind, BendRange>> = {};
   const modes = {} as Record<StrokeKind, StrokeMode>, ranges = {} as Record<StrokeKind, Int32Array>, moves = {} as Record<StrokeKind, Int32Array>;
@@ -257,38 +248,11 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
   cs.timing.modes = (["whole", "same", "patch"] as const).indexOf(modes.track) * 10 + (["whole", "same", "patch"] as const).indexOf(modes.lines);
   if (scratch) {
     const full = { track: strokesOfPieces("track", pieces.track), lines: strokesOfPieces("lines", pieces.lines) };
-    checkNet({ ...n, ...full }, scratch);
+    checkNet({ ...fields, ...(whole ? out : localEdges(n)), ...full }, scratch);
     out.checkStrokes = full;
   }
   if (whole) {
     delete out.patch;
-    let total = 0;
-    for (const p of pts.values()) total += p.length;
-    const all = new Float32Array(total), mine = new Map<number, Float32Array>();
-    let at = 0;
-    for (const [id, p] of pts) {
-      all.set(p, at);
-      mine.set(id, all.subarray(at, at + p.length));
-      at += p.length;
-    }
-    out.edgePts = mine;
-    if (n.edgeDraw?.size) {
-      let ptsLen = 0, laneLen = 0;
-      for (const d of n.edgeDraw.values()) {
-        for (const p of d.rails) ptsLen += p.length;
-        if (typeof d.lane !== "number") laneLen += d.lane.length;
-      }
-      const allPts = new Float32Array(ptsLen), allLane = laneLen ? new Uint8Array(laneLen) : null;
-      const mineDraw = new Map<number, DrawnEdge>();
-      let pa = 0, la = 0;
-      for (const [id, d] of n.edgeDraw) {
-        const dp = d.rails.map((p) => { allPts.set(p, pa); const s = allPts.subarray(pa, pa + p.length); pa += p.length; return s; });
-        let dl: number | Uint8Array = d.lane;
-        if (typeof d.lane !== "number") { allLane!.set(d.lane, la); dl = allLane!.subarray(la, la + d.lane.length); la += d.lane.length; }
-        mineDraw.set(id, { rails: dp, order: d.order.slice(), lane: dl });
-      }
-      out.edgeDraw = mineDraw;
-    } else delete out.edgeDraw;
     // (an optional array left out of this network is not the client's any more: never "same" next time, T-4038)
     for (const k of SAME_FIELDS) { const v = n[k]; if (v) keepPostedField(out, k, v); else posted.arrays.delete(k); }
   } else {
@@ -311,23 +275,22 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
       } else keepPostedField(out, k, v);
     }
     cs.timing.pSame = performance.now() - ts0;
-    const changed = new Map<number, Float32Array>();
+    const changed = out.edgePts;
     const was = posted.net!.pts;
     // T-4291: by the ids the builds since the last post set again, else every edge's
     const named = pointsSetSince(pts, was);
-    if (named) for (const id of named) { const p = pts.get(id); if (p && was.get(id) !== p) changed.set(id, p.slice()); }
-    else for (const [id, p] of pts) if (was.get(id) !== p) changed.set(id, p.slice());
+    if (named) for (const id of named) { const p = pts.get(id); if (p && was.get(id) !== p) changed.set(id, worldToLocal(p)); }
+    else for (const [id, p] of pts) if (was.get(id) !== p) changed.set(id, worldToLocal(p));
     if (postCfg.patchMode === "check" && named) {
       let bad = 0;
       for (const [id, p] of pts) if (was.get(id) !== p && !changed.has(id)) bad++;
       if (bad) console.error(`T-4291 check: ${bad} edges' points changed that the builds since the last post did not name`);
     }
-    out.edgePts = changed;
-    const draw = n.edgeDraw, wasDraw = posted.net!.draw;
+    const wasDraw = posted.net!.draw;
     if (draw === wasDraw) {
       delete out.edgeDraw;
     } else {
-      const cloneDraw = (d: DrawnEdge): DrawnEdge => ({ rails: d.rails.map((p) => p.slice()), order: d.order.slice(), lane: typeof d.lane === "number" ? d.lane : d.lane.slice() });
+      const cloneDraw = (d: DrawnEdge<Float64Array>): DrawnEdge => ({ rails: d.rails.map((p) => worldToLocal(p)), order: d.order.slice(), lane: typeof d.lane === "number" ? d.lane : d.lane.slice() });
       const changedDraw = new Map<number, DrawnEdge>(), goneDraw = new Set<number>();
       if (!draw) {
         for (const id of wasDraw!.keys()) goneDraw.add(id);
@@ -361,7 +324,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
 /** `?patch=check` (T-4153 stage 12): each train samples' table as the page holds it, the copy last sent, against the
  * network's own, which its build writes in place */
 const pageHas = new Map<string, ArrayBufferView>();
-function checkPosted(n: NetworkBuffers, out: NetworkBuffers) {
+function checkPosted(n: NetworkBuffers<Float64Array>, out: NetworkBuffers) {
   const bad: string[] = [];
   for (const k of SAMPLE_TABLES) {
     const v = n[k], sent = out[k];

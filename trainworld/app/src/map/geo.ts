@@ -50,6 +50,29 @@ export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
 export type Pts = Float32Array | Float64Array;
 export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
 
+export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor()) {
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, at);
+  for (let k = 0; k < w.length; k += stride) {
+    d[offset + k] = w[k] + dx;
+    d[offset + k + 1] = w[k + 1] + dy;
+    for (let j = 2; j < stride; j++) d[offset + k + j] = w[k + j];
+  }
+}
+
+export function worldToLocal(w: Float64Array, at = anchor()): Float32Array {
+  const d = new Float32Array(w.length);
+  writeLocal(d, 0, w, 3, at);
+  return d;
+}
+
+/** Local layout readers only need one segment at a time, including on long edges. */
+export function localSegments(p: Float64Array, visit: (ax: number, ay: number, bx: number, by: number) => void) {
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, anchor());
+  for (let k = 0; k + 5 < p.length; k += 3) {
+    visit(Math.fround(p[k] + dx), Math.fround(p[k + 1] + dy), Math.fround(p[k + 3] + dx), Math.fround(p[k + 4] + dy));
+  }
+}
+
 /** New York's anchor, for the first view. */
 export const HOME_ANCHOR = makeAnchor(-73.98, 40.73, 0);
 

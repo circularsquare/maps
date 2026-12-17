@@ -7,7 +7,7 @@ import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import type { ClockEdge, ClockState } from "../workers/protocol";
 import { buildingsDrawn, type BuildingDraw, type EdgeBoxes } from "./buildingNet";
 import { placeFacilities, type FacilityCache } from "./facilityPlace";
-import { toLocal } from "./geo";
+import { anchor, anchorShift, toLocal, WORLD_ANCHOR, worldToLocal } from "./geo";
 import { sameNumbers } from "../same";
 import {
   StrokeLog,
@@ -375,7 +375,7 @@ export function buildStations(
   lap("stations.ways");
   /** the track leaving `node` along edge `id`, starting at the node */
   const way = (node: number, id: number) => {
-    const p = edgePts.get(id), e = edgeEnds.get(id);
+    const w = edgePts.get(id), p = w && worldToLocal(w), e = edgeEnds.get(id);
     return !p || !e ? new Float32Array(0) : e.a === node ? p : reversed(p);
   };
   // T-3955, T-5052: single-lead links alone (turnback crossovers are real track); drawn again each build (they are
@@ -385,7 +385,7 @@ export function buildStations(
   let turnStrokes = cache.turnStrokes;
   if (!turnStrokes || !sameCalls(turnStrokes.calls, leadLog.calls)) {
     const b = new StrokeBuilder();
-    for (const a of leadLog.calls) b.add(...a);
+    for (const [pts, ...rest] of leadLog.calls) b.add(worldToLocal(pts as Float64Array), ...rest);
     turnStrokes = { calls: leadLog.calls, strokes: b.build() };
   }
   const turnbacks = turnStrokes.strokes;
@@ -393,6 +393,7 @@ export function buildStations(
   // The station dot sits on the track: its node position, from the local polyline of an edge
   // that ends there (exact), else converted from lng/lat by the label code.
   const xy = cache.stArr?.xy ?? new WeakMap<NodeEnds, readonly [number, number]>();
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, anchor());
   const nodeLocal = {
     get: (id: number): readonly [number, number] | undefined => {
       const a = nodeEnds.get(id);
@@ -400,7 +401,7 @@ export function buildStations(
       let point = xy.get(a);
       if (!point) {
         const e = a.last, p = edgePts.get(e.id)!, k = e.b === id ? p.length - 3 : 0;
-        xy.set(a, point = [p[k], p[k + 1]]);
+        xy.set(a, point = [Math.fround(p[k] + dx), Math.fround(p[k + 1] + dy)]);
       }
       return point;
     },
@@ -451,7 +452,7 @@ export function buildStations(
     const slotPiece = piece ?? n.slotsOn;
     const slotEdge = slotPiece !== undefined ? edgeEnds.get(slotPiece) : undefined;
     const slotPts = slotPiece !== undefined ? edgePts.get(slotPiece) : undefined;
-    const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: slotPts, atA: slotEdge.a === n.id } : undefined;
+    const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: worldToLocal(slotPts), atA: slotEdge.a === n.id } : undefined;
     const slotted = slotPiece !== undefined && (piece !== undefined || ids.length > 0);
     // T-5891: a station whose platforms are on one track, edges laid on at most one side of it, and whose track doesn't
     // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
@@ -713,7 +714,7 @@ export function buildStations(
     const ids = n.anchor === undefined ? waysAt.get(n.id) ?? [] : [];
     if (!n.plannedSlots?.length || !pe0 || (n.anchor === undefined && !ids.length)) continue;
     const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
-    const pts = edgePts.get(e!) ?? [];
+    const pts = edgePts.get(e!);
     const perM = 1 / Math.cos(n.lat * Math.PI / 180);
     const halfM = n.platform / 2 * perM;
     const sh0 = n.anchor !== undefined
@@ -721,7 +722,7 @@ export function buildStations(
           ? shapeFromPoints(worldLineToLocal(n.line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y))), halfM)
           : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
-    const end = n.anchor === undefined && pts.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
+    const end = n.anchor === undefined && pts?.length ? { first: way(n.id, ids[0]), pts: worldToLocal(pts), atA: pe0.a === n.id } : undefined;
     for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs, n.faces)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });

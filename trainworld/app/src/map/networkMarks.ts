@@ -3,7 +3,7 @@
 
 import { repeatedEdge } from "../game/repeatTrack";
 import type { ClockState } from "../workers/protocol";
-import { kAtY, toLocal } from "./geo";
+import { anchor, anchorShift, kAtY, toLocal, WORLD_ANCHOR, worldToLocal } from "./geo";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
 import { railLane, type EdgeEntry, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
@@ -164,14 +164,14 @@ function buildOneWayTrack(
     if (e.kind === 4) return;
     if (e.tracks === 1) {
       const bpCode = e.built ? 0 : e.off ? 2 : 1;
-      out.push({ pts: c.lpts, way: trackWay(e, 0, rightHand), set: trackIsSet(e, 0), sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
+      out.push({ pts: worldToLocal(c.lpts), way: trackWay(e, 0, rightHand), set: trackIsSet(e, 0), sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
     } else if (e.tracks >= 2) {
       const order = c.order;
       for (let slot = 0; slot < e.tracks; slot++) {
         const way = trackWay(e, slot, rightHand);
         const set = trackIsSet(e, slot);
         const t = order[slot];
-        const pts = railLane(c, t).lpts;
+        const pts = worldToLocal(railLane(c, t).lpts);
         let sepM = Infinity;
         if (slot > 0) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot - 1] * 3]));
         if (slot + 1 < e.tracks) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot + 1] * 3]));
@@ -416,7 +416,12 @@ export function buildMarks(
   const { nodeLocal } = sb;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, anchor());
   const marks = ramps.slice();
+  for (let i = 0; i < marks.length; i += 6) {
+    marks[i] += dx;
+    marks[i + 1] += dy;
+  }
 
   // T-2991: a one-way loop's chevrons, on the edges it runs once
   const oneWay: number[] = [];
@@ -465,7 +470,7 @@ export function buildMarks(
     if (!pts || pts.length < 6) continue;
     const k = Math.floor((pts.length / 3 - 1) / 2) * 3, f = ((pts.length / 3 - 1) % 2) / 2;
     const z = pts[k + 2] + f * (pts[k + 5] - pts[k + 2]);
-    marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / 8))));
+    marks.push(pts[k] + f * (pts[k + 3] - pts[k]) + dx, pts[k + 1] + f * (pts[k + 4] - pts[k + 1]) + dy, M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / 8))));
   }
   lap("rest.marks");
   // T-3094, T-5264: chevrons along one-way track, incrementally cached per edge with local-component peer clearance

@@ -6,6 +6,7 @@
 // nearest spot along one of the complex's platforms that overlaps no box, track, waiting room, other
 // lot or the label, shrinking if none does, and the least bad spot if nothing fits.
 
+import { localSegments } from "./geo";
 import { fault } from "./selfTest";
 import { sameNumbers } from "../same";
 import { ShapeGrid } from "./shapeGrid";
@@ -78,9 +79,9 @@ export interface FacilityCache {
   seg: number[];
   free: number[];
   grid: CellLists;
-  edges: Map<number, { pts: Float32Array; segs: number[] }>;
+  edges: Map<number, { pts: Float64Array; segs: number[] }>;
   /** the network's points map `edges` was made from (map/network.ts keeps it while no edge changed) */
-  edgePts: Map<number, Float32Array> | null;
+  edgePts: Map<number, Float64Array> | null;
   stations: Map<number, { line: number[]; segs: number[] }>;
   /** the station buildings as last read */
   outlines: number[];
@@ -163,12 +164,12 @@ export function placeFacilities(
   stations: Float32Array,
   stationLine: Float32Array,
   stationShape: Float32Array,
-  edgePts: Map<number, Float32Array>,
+  edgePts: Map<number, Float64Array>,
   waysAt: { get(node: number): number[] | undefined },
   complexOf?: ArrayLike<number>,
   outlines: readonly LotOutline[] = [],
   cache: FacilityCache = newFacilityCache(),
-  edgesChanged?: { pts: ReadonlyMap<number, Float32Array>; edges: ReadonlySet<number> },
+  edgesChanged?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> },
 ): Float32Array {
   const flag = (i: number) => Math.round(stations[i * 3 + 2]);
   const want: number[] = [];
@@ -242,6 +243,13 @@ export function placeFacilities(
       cache.free.push(k);
     }
   };
+  const edgeSegments = (id: number, pts: Float64Array) => {
+    const segs: number[] = [];
+    localSegments(pts, (ax, ay, bx, by) => {
+      if (passesNear(ax, ay, bx, by)) add(ax, ay, bx, by, id, segs);
+    });
+    return { pts, segs };
+  };
   // the edges: an unchanged one keeps its segments
   // (T-4153: none looked at while the network's points are the same map, the edges' own then)
   if (cache.edgePts !== edgePts && edgesChanged && cache.edgePts === edgesChanged.pts) {
@@ -251,19 +259,16 @@ export function placeFacilities(
       if (e?.pts === p || (fault === "facilities" && !e)) continue;
       if (e) drop(e.segs);
       if (!p) { cache.edges.delete(id); continue; }
-      const segs: number[] = [];
-      for (let k = 0; k + 5 < p.length; k += 3) if (passesNear(p[k], p[k + 1], p[k + 3], p[k + 4])) add(p[k], p[k + 1], p[k + 3], p[k + 4], id, segs);
-      cache.edges.set(id, { pts: p, segs });
+      cache.edges.set(id, edgeSegments(id, p));
     }
     cache.edgePts = edgePts;
   } else if (cache.edgePts !== edgePts) {
-    const edgesNow = new Map<number, { pts: Float32Array; segs: number[] }>();
+    const edgesNow = new Map<number, { pts: Float64Array; segs: number[] }>();
     for (const [id, p] of edgePts) {
       let e = cache.edges.get(id);
       if (e?.pts !== p) {
         if (e) drop(e.segs);
-        e = { pts: p, segs: [] };
-        for (let k = 0; k + 5 < p.length; k += 3) if (passesNear(p[k], p[k + 1], p[k + 3], p[k + 4])) add(p[k], p[k + 1], p[k + 3], p[k + 4], id, e.segs);
+        e = edgeSegments(id, p);
       }
       edgesNow.set(id, e);
     }

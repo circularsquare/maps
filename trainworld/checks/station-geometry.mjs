@@ -8,6 +8,7 @@ globalThis.location={search:''};
 globalThis.document={visibilityState:'visible',documentElement:{dataset:{},style:{setProperty(){},removeProperty(){}}},addEventListener(){},fonts:{ready:Promise.resolve()}};
 const mod=await loadApp(`
  export * from '@app/src/map/stationGeometry.ts';
+ export { anchorShift, anchor, WORLD_ANCHOR } from '@app/src/map/geo.ts';
  export { networkFromState } from '@app/src/map/network.ts';
  export { NetworkRenderer } from '@app/src/map/renderer.ts';
  export { syncGroups } from '@app/src/map/rendererDraw.ts';
@@ -114,12 +115,14 @@ assert.ok(STATIONS_ZOOM>=9&&STATIONS_ZOOM<STATION_BOX_ZOOM,'stations hidden furt
 near(stationRadii(11)[0],(2.2+1.6*2/3)*1.32,'T-313, T-322: 32% wider than T-189\'s');assert.ok(stationRadii(9)[0]<stationRadii(10)[0]&&stationRadii(10)[0]<stationRadii(11)[0],'T-542: dots shrink going out from 11');near(stationRadii(15)[0],5.6*1.32);near(stationHaloRadius(12),40);near(stationHaloRadius(10),20,'T-1566: two zoom levels out halve the radius');near(stationHaloRadius(15),72,'T-1566: held at the ceiling');near(stationHaloRadius(8),14,'T-1566: floor');
 
 // --- the network's stations
+const shift=mod.anchorShift(mod.anchor(),mod.WORLD_ANCHOR);
+const world=p=>Float64Array.from(p,(v,k)=>v+(shift[k%3]??0));
 function state(reverse=false){
  const edges=[{id:8,a:0,b:1,built:true,lengthM:100,vminKmh:100},{id:3,a:0,b:2,built:true,lengthM:100,vminKmh:100}];
  const points=[[0,0,0,100,0,0],[0,0,0,-100,0,0]];
  if(reverse){edges.reverse();points.reverse()}
  return {edges,lines:[],nodes:[{id:0,x:0,y:0,lng:-73.98,lat:40.73,platform:200,stationBuilt:false,ports:2}],
- render:{edgeParts:points.map((p)=>F(p)),phases:F([]),meta:F([]),samples:F([]),lineTable:F([])}};
+ render:{edgeParts:points.map(world),phases:F([]),meta:F([]),samples:F([]),lineTable:F([])}};
 }
 const net=networkFromState(state()),again=networkFromState(state(true));
 assert.deepEqual(net.stationAxis,again.stationAxis,'edge insertion order cannot flip the platform');
@@ -127,7 +130,7 @@ const half=100/Math.cos(40.73*Math.PI/180);
 near(Math.abs(net.stationAxis[0]),half,'',1e-2);near(net.stationAxis[1],0);near(net.stationShape[0],0);near(net.stationShape[2],0,'straight through');
 near(net.stationShape[3],6/Math.cos(40.73*Math.PI/180),'true half width',1e-3);
 assert.equal(net.stations[2]&2,2,'blueprint flag retained');
-const end=networkFromState({...state(),edges:[state().edges[0]],render:{...state().render,edgeParts:[F([0,0,0,300,0,0])]}});
+const end=networkFromState({...state(),edges:[state().edges[0]],render:{...state().render,edgeParts:[world([0,0,0,300,0,0])]}});
 near(end.stationShape[0],half,'dead end: middle along the track',1e-2);
 
 // --- picking on the drawn shape

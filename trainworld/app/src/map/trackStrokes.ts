@@ -34,7 +34,7 @@ import { LAYOUT_EPS_M, mirrorSpan, platformSpans, runsAgainst, spanForRun, TRAM_
 export class StrokeBuilder {
   private cap = 0;
   count = 0;
-  seg = new Float32Array(0);
+  seg: Pts;
   colour = new Uint32Array(0);
   edge = new Uint32Array(0);
   level = new Float32Array(0);
@@ -52,6 +52,7 @@ export class StrokeBuilder {
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
    * kept by the piece, not per segment (`TrackStrokes`, `LineStrokes`) */
   constructor(private withStretch = false, private minSeg = 0, private track = false, private oneColour = track) {
+    this.seg = track ? new Float64Array(0) : new Float32Array(0);
     this.banded = withStretch || track;
   }
   /** room for `n` segments in all */
@@ -63,7 +64,7 @@ export class StrokeBuilder {
     // a fresh builder takes what it is asked for: most hold one edge, and a 1,024 floor made every
     // edge's eight arrays ~50 kB (seconds of allocation on a 2,000-edge load, T-1156)
     const cap = this.cap ? Math.max(need, this.cap * 2) : need;
-    const g = <T extends Float32Array | Uint32Array | Uint8Array | Int16Array>(a: T, k: number): T => {
+    const g = <T extends Pts | Uint32Array | Uint8Array | Int16Array>(a: T, k: number): T => {
       const b = new (a.constructor as any)(cap * k) as T;
       b.set(a);
       return b;
@@ -167,7 +168,7 @@ export class StrokeBuilder {
   build(): Strokes {
     const n = this.count;
     return {
-      seg: this.seg.slice(0, n * 4),
+      seg: (this.seg as Float32Array).slice(0, n * 4),
       colour: this.colour.slice(0, n),
       edge: this.edge.slice(0, n),
       level: this.level.slice(0, n),
@@ -187,28 +188,29 @@ export class StrokeBuilder {
   }
   /** (with room for a speed limit per segment beside them, `EdgeEntry.speed`) */
   keepTrack(): { strokes: TrackStrokes; speed: Float32Array } {
-    const strokes = this.pack(), n = this.count;
-    return { strokes, speed: new Float32Array(strokes.seg.buffer, 24 * n, n) };
+    const strokes = this.pack() as TrackStrokes, { dist } = strokes;
+    return { strokes, speed: new Float32Array(dist.buffer, dist.byteOffset + dist.byteLength, this.count) };
   }
   private pack(): TrackStrokes | LineStrokes {
     const n = this.count, line = this.withStretch, track = this.track, colours = !this.oneColour, banded = this.banded;
-    // (4-byte numbers first, then the bands' 2-byte, then the lanes' bytes, each view on its own size's boundary)
-    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 7 : (line ? 11 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
+    // (8-byte numbers first, then 4-byte, then the bands' 2-byte, then the lanes' bytes, each view on its own size's boundary)
+    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 11 : (line ? 11 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
     let at = 0;
-    const take = <T extends Float32Array | Uint32Array | Int16Array | Uint8Array>(src: T, len: number): T => {
+    const take = <T extends Pts | Uint32Array | Int16Array | Uint8Array>(src: T, len: number): T => {
       const v = new (src.constructor as new (b: ArrayBuffer, o: number, l: number) => T)(buf, at, len);
       v.set(src.subarray(0, len) as never);
       at += len * src.BYTES_PER_ELEMENT;
       return v;
     };
-    const seg = take(this.seg, n * 4);
     if (track) {
+      const seg = take(this.seg as Float64Array, n * 4);
       const level = take(this.level, n), dist = take(this.dist, n);
       // (the room for its speeds, `keepTrack`)
       at += 4 * n;
       const band = banded ? { band: take(this.band, n * BAND_STRIDE) } : {};
       return { seg, level, dist, ...band, lane: take(this.lane, n * 2), count: n };
     }
+    const seg = take(this.seg as Float32Array, n * 4);
     const colour = colours ? { colour: take(this.colour, n) } : {}, edge = take(this.edge, n), level = take(this.level, n), flags = take(this.flags, n), dist = take(this.dist, n);
     const stretch = line ? take(this.stretch, n) : undefined, knot = line ? take(this.knot, n * 2) : undefined;
     const bends = line ? new Float32Array(buf, at, this.bends.length) : undefined;
@@ -225,7 +227,7 @@ export function movedTriples(p: ArrayLike<number>, dx: number, dy: number): Floa
   return q;
 }
 
-export function movedStrokes<S extends TrackStrokes>(s: S, dx: number, dy: number): S {
+export function movedStrokes<S extends LineStrokes>(s: S, dx: number, dy: number): S {
   // Repack so the moved segments do not keep the old ones alive in the piece's buffer.
   const t = repacked(s), seg = t.seg;
   for (let k = 0; k + 1 < seg.length; k += 2) { seg[k] += dx; seg[k + 1] += dy; }
@@ -233,7 +235,7 @@ export function movedStrokes<S extends TrackStrokes>(s: S, dx: number, dy: numbe
 }
 
 /** T-4187: a copy of kept strokes, every array a view of one new buffer as `StrokeBuilder` keeps them */
-export function repacked<S extends TrackStrokes>(s: S): S {
+export function repacked<S extends LineStrokes>(s: S): S {
   const out: Record<string, unknown> = { ...s };
   type View = Float32Array | Uint32Array | Int16Array | Uint8Array;
   const views = Object.entries(s).filter((e) => ArrayBuffer.isView(e[1])) as [string, View][];
@@ -560,7 +562,7 @@ export function stationSpans(
 
 /** Whether piece `e` is drawn track by track rather than as one stroke: 3+ tracks, station spread, or a double whose
  * drawn edge (`DrawnEdge.lane`) draws its two rails apart (`lane === 0`). The drawn edge decides for doubles. */
-export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">, d?: DrawnEdge): boolean =>
+export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">, d?: Pick<DrawnEdge, "lane">): boolean =>
   e.tracks > 2 || !!e.spread?.length || (e.tracks === 2 && d?.lane === 0);
 
 /** T-5473: the network the page draws, and (T-5837) a reader for `clickMap`'s patched view when edits are ahead of it */

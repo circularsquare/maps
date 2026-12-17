@@ -86,8 +86,7 @@ function load() {
 function moveAnchor(dLng, dLat) {
   const a = app.anchor();
   app.setAnchor(app.makeAnchor(a.lng + dLng, a.lat + dLat, a.version + 1));
-  app.edgeDrawn.clear();
-  app.lineDrawn.clear();
+  app.forgetDrawn();
   app.posted.net = null;
   app.sender.forget();
 }

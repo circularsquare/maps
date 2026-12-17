@@ -7,14 +7,13 @@ import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR } from "../workers/railPolylines";
 import { mixAxis, writeAcross, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
-import { kAtY } from "./geo";
+import { kAtY, worldToLocal } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
 import { ordersByTrack } from "./bandRuns";
 import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
 import {
   NO_TRAIN,
   railProfile,
-  worldLinePoints,
   netLaps,
   netWork,
   type EdgeDiff,
@@ -510,9 +509,9 @@ export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: n
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
-const laneCum = new WeakMap<Float32Array, Float64Array>();
+const laneCum = new WeakMap<Float64Array, Float64Array>();
 /** The lane value (0-1) a fraction `f` of the way along an edge's drawn points. */
-function laneAlong(dr: LanePoints, f: number): number {
+function laneAlong(dr: LanePoints<Float64Array>, f: number): number {
   if (typeof dr.lane === "number") return dr.lane / 255;
   const p = dr.lpts, n = p.length / 3;
   if (n < 2) return dr.lane[0] / 255;
@@ -689,7 +688,7 @@ function entrySamples(lens: readonly number[], count: number, step: number): Int
  * copied from it, on an entry whose lane is one value all along filled with it (what each sample there works out to,
  * bit for bit), the rest sample by sample. T-6076: each sample's band is read off the stroke it is on (`sampleOnStroke`,
  * `xy` the samples' places from `first`), as the Traffic view's is. */
-function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints>, was: LineSamples | undefined, upTo: number, xy: Float32Array, first: number, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
+function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints<Float64Array>>, was: LineSamples | undefined, upTo: number, xy: Float32Array, first: number, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
   const n = path.length, ks = entrySamples(lens, count, step);
   const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(c.slots ? count * 2 : 0);
   const curve = new Float32Array(band.length);
@@ -881,7 +880,7 @@ export interface LinesBuildResult {
   sampleStretch: SampleTab<Float32Array>;
   sampleStrokeBase: Int32Array;
   slotsSeen: SampleTables["slots"];
-  changed: { pts: ReadonlyMap<number, Float32Array>; ends: ReadonlyMap<number, { id: number; a: number; b: number }>; edges: ReadonlySet<number> } | undefined;
+  changed: { pts: ReadonlyMap<number, Float64Array>; ends: ReadonlyMap<number, { id: number; a: number; b: number }>; edges: ReadonlySet<number> } | undefined;
   corridor: Float32Array;
 }
 
@@ -900,8 +899,8 @@ export function buildLines(
 ): LinesBuildResult {
   const r = s.render;
   const { at: nodeEnds, edgeEnds } = side;
-  const { dirty, loopSame, edgePts, splitEdge, layoutFresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge } = eb;
-  const drawn: ReadonlyMap<number, LanePoints> = edgesSeen;
+  const { dirty, loopSame, edgePts, splitEdge, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge } = eb;
+  const drawn: ReadonlyMap<number, LanePoints<Float64Array>> = edgesSeen;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
   const offEdge = { has: (id: number) => !!edgeEnds.get(id)?.off };
@@ -926,7 +925,7 @@ export function buildLines(
   const touched = new Set<number>();
   if (diff) {
     const mark = (e: number) => { const v = cache.edgeLines.get(e); if (v) for (const id of v) touched.add(id); };
-    for (const e of layoutFresh) mark(e);
+    for (const e of fresh) mark(e);
     for (const e of gone) mark(e);
     for (const e of rowsNew) mark(e);
   }
@@ -950,7 +949,7 @@ export function buildLines(
   // Weight the offset by distance so extra vertices on a curve don't bias the order.
   const offset = (e: EdgeEntry, t: number) => {
     if (ordersByTrack(e.rails.length)) return e.offs[t * 3];
-    const p = railProfile(e.world.pts, e.world.rails[t]);
+    const p = railProfile(e.pts, e.rails[t]);
     if (!p) return 0;
     let sum = 0;
     for (let i = 1; i < p.off.length; i++) sum += (p.at[i] - p.at[i - 1]) * (p.off[i] + p.off[i - 1]) / 2;
@@ -990,7 +989,7 @@ export function buildLines(
   // (T-4153: the edges whose row or points may differ from the last finished build's, which the bands' last call most
   // likely had, so the bands look at those alone)
   const changes = dirty && prevSide ? { ends: prevSide.edgeEnds, edges: gone.size ? new Set([...dirty, ...gone]) : dirty } : undefined;
-  const changed = changes && kept0?.output ? { ...changes, pts: kept0.output.edgePts } : undefined;
+  const changed = changes && kept0 ? { ...changes, pts: kept0.edgePts } : undefined;
   const bandInSeen = new Map<number, BandLine>();
   const bandIn = allLines.map((l) => {
     if (!l.ok || l.bus) return l;
@@ -1007,9 +1006,7 @@ export function buildLines(
     return row;
   });
   lap("lines.bandRows");
-  const layoutChanges = changes && kept0 ? { ...changes, pts: kept0.worldPts } : undefined;
-  const rails = { get: (e: number) => edgesSeen.get(e)?.world };
-  const bands = lineBands(bandIn, s.edges, eb.worldPts, { state: cache.bands, ends: edgeEnds, rails, changed: layoutChanges });
+  const bands = lineBands(bandIn, s.edges, edgePts, { state: cache.bands, ends: edgeEnds, rails: edgesSeen, changed });
   lap("lines.bands");
   // (T-5459: a line's tail carries on past its end along the piece most nearly straight on)
   const edgeHeadingOut = (id: number, node: number): [number, number] | null => {
@@ -1044,7 +1041,7 @@ export function buildLines(
     }
     return pick;
   };
-  const tailLook: TailLook = { pts: (id) => edgePts.get(id), ends: (id) => edgeEnds.get(id), onward: continuingEdge };
+  const tailLook: TailLook = { pts: (id) => { const p = edgePts.get(id); return p && worldToLocal(p); }, ends: (id) => edgeEnds.get(id), onward: continuingEdge };
   /** a stroke's flags on piece `e`: faded where no train runs it yet (blueprint where its track is not built), and the
    * piece's kinds */
   const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
@@ -1055,6 +1052,7 @@ export function buildLines(
   /** one stroke of line `id` along `dr` on piece `e`, through `linePoints`: its slots `prof` (`ribbonSlots`, its first
    * Traffic knot `base`); the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else it is cut to it); the next
    * distance along */
+  const localLane = (e: EdgeEntry): LanePoints => ({ lpts: worldToLocal(e.lpts), lane: e.lane, across: e.across, src: e.src });
   const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints, rev: boolean, prof: BandProfile | null, base: number, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false): number => {
     const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, 0, whole ? [w0, w1] : undefined, base) : null;
     const p: ReturnType<typeof windowPoints> = bp ?? { pts: dr.lpts, lane: dr.lane, across: dr.across };
@@ -1100,7 +1098,7 @@ export function buildLines(
         const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e);
         // a path entry runs a -> b, or b -> a when its low bit is set
         const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
-        const drawn = ec && worldLinePoints(ec, eb.splits.ends.get(e), ends?.lengthM ?? 0);
+        const drawn = ec?.lpts;
         strokes.push(drawn && drawn.length >= 6 ? { ...stroke(e, 0, 1, (p & 1) === 1, Math.max(0, Math.min(stretch, lastStretch))), drawn } : NO_STROKE);
         if (to === l.stops[next]) (stretch++), next++;
       });
@@ -1111,7 +1109,7 @@ export function buildLines(
   const plans = new Map<number, SlotStroke[]>();
   for (const l of allLines) if (l.ok) plans.set(l.id, (lineKept(l) ? cache.plans.get(l.id) : undefined) ?? planOf(l, railsOf(l)));
   lap("lines.plans");
-  const slotsOut = ribbonSlots(plans, bands.ribbon, eb.worldPts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
+  const slotsOut = ribbonSlots(plans, bands.ribbon, edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
   lap("lines.slots");
   /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
    * the branches its trains take off them), each in its own slots (`plan`, `sl`): a routed row the sim draws by itself, and
@@ -1130,7 +1128,7 @@ export function buildLines(
       const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0), at = lines.count;
       const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
-      if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
+      if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, localLane(ec), s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
       else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
       return at;
     };
@@ -1194,7 +1192,7 @@ export function buildLines(
       const e = p >> 1, ec = edgesSeen.get(e), s = plan[k];
       if (!ec || s === NO_STROKE) return;
       firstStroke[k] = lines.count;
-      d = addAlong(lines, l.id, e, ec, s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !l.running, !builtEdge.get(e)), d, s.stretch);
+      d = addAlong(lines, l.id, e, localLane(ec), s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !l.running, !builtEdge.get(e)), d, s.stretch);
     });
     const none = l.path.map(() => null);
     return { strokes: lines.keepLine(), rowSegs: new Int32Array(), firstStroke, keys: l.path.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
