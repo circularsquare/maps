@@ -24,7 +24,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    top-up, as Tokyo and Osaka).
 2. **T-6754** done (00:05): purposes miss about half the tests; three purposes same as four (notes/T-6754.md). Her
    12-17 ~00:15: purposes are for a gamelike model like the everyday trips, "not just for its better fit"; never read
-   stage 1 as a gate. Ask a-2026-12-17-1 (one more fit round with a big-place draw and stronger stay-home, then stage 2). Land read-only tooling with `agent-tree.mjs finish t6754` (sentence
+   stage 1 as a gate. Her 00:50: purposes are in the thinking stage, "needs a lot more thought"; base-model changes
+   may come with them (trip dropping for places with nowhere to go, like Yakutsk). T-6778 holds it; start nothing. Land read-only tooling with `agent-tree.mjs finish t6754` (sentence
    and outcome in the builder's report) once the first builder's dead run (t6754-20261216-225446, 120 min timeout)
    goes stale, about 01:00; finish refuses until then. No Neon review: read-only report tooling, result keeps status quo.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
@@ -35,8 +36,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   writers (country rebuilds, `market_zones --air`) from the pass until that landing. Tree rebased 23:35 onto 7bc4af6f9
   (its registry was stale: wrong China ids, still fii; now same as main tree's). Neon review: VERDICT land
   (notes/T-6732-review.md). Sonnet builder `t6732` (run t6732-20261216-233419, 23:36) makes two minor fixes and runs
-  the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Next the pass, asked of
-  her first: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
+  the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Pass running since
+  00:33 (her yes 00:30): cmd pid 43180, python 33672, claim world-t6732-pass 4 cores, scratch/orchestrator/
+  t6732-pass.cmd and .log; look at 5 min and 2 h; no master-code market writers until the landing. Why by hand: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
   shows wrong long trips until the landing. Run it by hand from the tree, not as a queue job (the queue's freeze reads
   the main tree's game json and would pair old registry and rows with new packs, readcheck). After the pass: the plan's after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's
   300 km+ floor 0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's kT may be ~10% low.
@@ -53,7 +55,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   projections, her 12-16). Jobs under closed tasks (t1933-us, t4065-pull, t4366-*, t4722-*, t4876-*): fold or drop.
   Failed: t3747-br; t4876-ahw-ir (names 84 zones after the conversion: check before any `again`).
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/`. Tree t6732 kept (item 3).
-- **Disk:** 45 GB (floor 40); scratch copies t6360/root_de12 (6.3 GB), t6329 (31.5 GB) could go with her yes.
+- **Disk:** 55 GB (floor 40). The t6360/root_de12 and t6329 scratch copies are deleted (her yes 00:50); they were
+  hard links to data/packs, so they freed nothing.
 - **Ask the main orchestrator** how T-6700 closes (`tasks.py done` refuses it, r-4730fe43).
 - **Standbys** (this app's list_sessions): A local_604b38ef (12-11), B local_3a502f25 (started 23:24). The 12-16 ones
   (local_4749b0b7, local_0f8fc555) are on the other account's app, not listed here.
