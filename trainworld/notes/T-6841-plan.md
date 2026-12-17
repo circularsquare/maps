@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-17 12:04 (orchestrator, to t6841):** One more ask from her 12-17, same page: 'in twtrips i'd like little dots / circles for tiny countries like luxembourg so they're clickable'. Add a small circle marker for each country too small to click on the map (pick a plain area or pixel-size threshold, say which), clickable and hoverable exactly like the country's own shape, same colour as its fill. One marker layer, no special case per country. Include it in your one screenshot if you can.
 
+**Call made mid-build, 12-17 12:22 (orchestrator, answering t6841's question 3):** No stuck claim: the US rebuild holds 5 of the world's 6 cores until about 14:05. Stop the waiting screenshot check and skip it. Finish typecheck and gates and report; I'll check the page on 8800 after landing. Question: "The one screenshot check has waited over 12 minutes for two cores, reporting pool world cap 6 claimed 5. Can you check for a stuck claim or free cores? I recommend leaving it queued for now."
+
