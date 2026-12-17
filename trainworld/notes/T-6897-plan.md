@@ -1,5 +1,7 @@
 # T-6897 plan: a line group stays until the player deletes it
 
+**Call made mid-build, 12-17 18:28 (orchestrator, to t6897):** Scope change from Anita (12-17): 'lets do groups just keeping 1 line for now. also i guess we dont even need the trash can button then. to delete a group you just drag the last line out.' So: no trash button and no Delete group string; the show-on-map (crosshair) button stays as it is today. Still do: a group keeps 1 line (no dissolve below 2, in the sim and the app's mirror), it disappears only when its last line leaves, and R renames the group (with the Help line 'Rename the open station, line or group'). Drop the context.json entry for Delete group.
+
 Written 12-17 against master bf5d8e167, read only (nothing run). Paths are under `trainworld/` unless they say
 otherwise.
 
