@@ -17,7 +17,7 @@ import { purposeFilter, selection } from "../../game/ui";
 import { stationNames, world } from "../../game/world";
 import { riderTrip, type RiderTrip } from "../../map/tripView";
 import { Icon } from "../widgets";
-import { alightShares } from "./TrainStops";
+import { alightShares, runCarry } from "./TrainStops";
 import { minText, noRoad, pctWhole } from "../../game/tripText";
 
 interface Rider {
@@ -35,14 +35,15 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
   const w = world.value;
   const dv = demandView.value;
   const n = line.stops.length;
-  const wrap = w?.lineStats[line.id]?.loop === "circle";
-  const last = wrap ? n - 2 : n - 1;
+  const st = w?.lineStats[line.id];
+  const last = st?.loop === "circle" ? n - 2 : n - 1;
   const picked = useRef<Rider | null>(null);
   const tries = useRef(0);
   const [, again] = useState(0);
   const [read, setRead] = useState<{ id: string; trip: RiderTrip | null | undefined } | null>(null);
   const weights = dv ? purposeWeights(dv, line.id, p, run * (n - 1) + seg) : [];
-  const shares = alightShares(dm, n, run, wrap)[p] ?? [];
+  const { fed, ridesOn } = runCarry(st, n, run);
+  const shares = alightShares(dm, n, run, fed, ridesOn)[p] ?? [];
 
   let r = picked.current;
   // a rider who has got off by now is replaced

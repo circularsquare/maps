@@ -977,10 +977,10 @@ export class StateRows {
     if (this.busKept.size) for (const id of this.busKept.keys()) if (!seen.has(id) || !busOf.get(id)) this.busKept.delete(id);
     const chg = this.chg[2];
     for (const r of read) {
-      const { i, id, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
+      const { i, id, prev, fresh, heavy, auto, fast, tram, loopKind, runsOn, oneWay, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
-      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
+      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, runsOn?.[0] ?? -1, runsOn?.[1] ?? -1, oneWay ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, rows.figs.length, ...rows.figs, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend];
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
       const issue = lineIssue(a, li, i);

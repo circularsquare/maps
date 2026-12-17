@@ -205,7 +205,8 @@ pub struct RunAccount {
     pub left_h: Vec<f32>,
     pub wait_h: Vec<f32>,
     pub arrivals: Vec<Arrivals>,
-    /// Totals over the day, for checks: riders who arrived, boarded, alighted, went another way.
+    /// Totals over the day, for checks: riders who arrived, boarded, alighted, went another way
+    /// (through riders at a carry-on end are counted on both runs).
     pub arrived: f64,
     pub boarded: f64,
     pub alighted: f64,
@@ -715,6 +716,7 @@ impl Boarding {
         if ls.is_loop() {
             h.add(ls.kind as u64 + 100 + 10 * ls.one_way as u64);
         }
+        h.add(u64::from(ls.carries_on[0]) + 2 * u64::from(ls.carries_on[1]));
         for t in net.line_tph[l] {
             h.f(t as f64);
         }
@@ -887,12 +889,7 @@ impl Boarding {
         let masks = &self.masks[l].as_ref().unwrap().1;
         // One day from the quiet of the night; a platform still waiting at its end means a
         // queue that carries round, so that direction is run again from a day earlier.
-        let mut runs = [0, 1].map(|r| {
-            let m = masks[r].as_deref();
-            let row = Some(Self::kind_row(day));
-            let a = simulate_with(net, svc, l, r, lr, &self.peak, false, m, row, eras);
-            if a.leftover > 0.5 { simulate_with(net, svc, l, r, lr, &self.peak, true, m, row, eras) } else { a }
-        });
+        let mut runs = simulate_line(net, svc, l, lr, &self.peak, masks, Some(Self::kind_row(day)), eras);
         // T-3160: a weekday's, a Saturday's and a Sunday's accounts mostly run the same trains (a line's own weekend
         // apart): an equal copy already held stands for this one
         for (r, ra) in runs.iter_mut().enumerate() {
@@ -1429,7 +1426,7 @@ impl RunAccount {
         self.trains.stop_dep.get(self.trains.levels[j] as usize * PROFILE_VARS + self.trains.vars.get(j).copied().unwrap_or(0) as usize).map_or(&[], |v| &v[..])
     }
 
-    /// The time of day departure `j` leaves stop `k` (the same sum `simulate_carry` orders by).
+    /// The time of day departure `j` leaves stop `k` (the same sum `simulate_with` orders by).
     #[inline]
     pub fn leaves(&self, j: usize, k: usize) -> f64 {
         day_rem(self.trains.dep0[j] + self.stop_dep_of(j).get(k).copied().unwrap_or(0.0))
@@ -1477,18 +1474,20 @@ impl RunAccount {
 }
 
 /// Alighting share per period and stop: demand's alightings over the riders it has arriving.
-/// On a circle (`wrap`) the last stop lets off its share too; elsewhere everyone.
-fn alight_shares(lr: &LineRiders, r: usize, wrap: bool) -> Vec<f64> {
+/// Where the run is `fed` (riders arrive aboard from the run before), it starts with enough aboard
+/// that no stop dips below zero; where it `rides_on`, the last stop lets off only its share too,
+/// elsewhere everyone.
+fn alight_shares(lr: &LineRiders, r: usize, fed: bool, rides_on: bool) -> Vec<f64> {
     let n = lr.n;
     let mut out = vec![0.0; PERIODS * n];
     let mut day_in = vec![0.0; n];
     let mut day_off = vec![0.0; n];
     for p in 0..PERIODS {
         let base = (p * 2 + r) * n;
-        // a circle's train reaches its first stop with riders from the lap before: at least
+        // a fed run reaches its first stop with riders from the run before: at least
         // enough that no stop sees fewer than nobody aboard
         let mut on = 0.0f64;
-        if wrap {
+        if fed {
             let (mut x, mut low) = (0.0f64, 0.0f64);
             for k in 0..n {
                 x -= lr.alight[base + k];
@@ -1511,7 +1510,7 @@ fn alight_shares(lr: &LineRiders, r: usize, wrap: bool) -> Vec<f64> {
                 out[p * n + k] = if day_in[k] > 1e-6 { (day_off[k] / day_in[k]).clamp(0.0, 1.0) } else { 0.0 };
             }
         }
-        if !wrap {
+        if !rides_on {
             out[p * n + n - 1] = 1.0;
         }
     }
@@ -1550,12 +1549,109 @@ pub const CROWDED_FROM: f64 = 1.005;
 /// `WAIT_FOR_ROOM_S` (DECISIONS 2026-10-25).
 pub const BUSY_PLATFORM_S: f64 = 60.0;
 
+/// Per run of `ls`: whether it carries riders past its last stop (`rides_on`), and which run feeds its
+/// first stop (`feeder`). Only where both runs are live and have the account's stop count `n`.
+fn line_carry(ls: &LineSvc, n: usize) -> ([bool; 2], [Option<usize>; 2]) {
+    let mut rides_on = [false; 2];
+    let mut feeder = [None; 2];
+    let live = ls.live_runs();
+    for p in 0..live {
+        let q = ls.after(p);
+        if ls.carries_on[p] && q < live && ls.runs[p].stop_s.len() == n && ls.runs[q].stop_s.len() == n {
+            rides_on[p] = true;
+            feeder[q] = Some(p);
+        }
+    }
+    (rides_on, feeder)
+}
+
+/// One line-level pass at per-run `warm`: each run once (collecting riders staying aboard at any
+/// carry-on end), then each fed run again with its feeder's riders joining its first stop.
+#[allow(clippy::too_many_arguments)]
+fn simulate_line_pass(
+    net: &Network,
+    svc: &Service,
+    l: usize,
+    lr: &LineRiders,
+    peak: &[f64; PERIODS],
+    warm: [bool; 2],
+    masks: &[RunMasks; 2],
+    row: Option<usize>,
+    eras: &[Era],
+    only: [bool; 2],
+) -> [Option<RunAccount>; 2] {
+    let (rides_on, feeder) = line_carry(&svc.lines[l], lr.n);
+    let mut through: [Vec<(f64, f64)>; 2] = [vec![], vec![]];
+    let mut out: [Option<RunAccount>; 2] = [None, None];
+    for r in 0..2 {
+        if !only[r] {
+            continue;
+        }
+        out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], feeder[r].is_some(), rides_on[r], masks[r].as_deref(), row, eras, &[], &mut through[r]));
+    }
+    for t in &mut through {
+        if !t.is_empty() {
+            t.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut sum = 0.0;
+            for x in t.iter_mut() {
+                sum += x.1;
+                x.1 = sum;
+            }
+        }
+    }
+    for r in 0..2 {
+        if !only[r] {
+            continue;
+        }
+        if let Some(p) = feeder[r] {
+            if !through[p].is_empty() {
+                out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], true, rides_on[r], masks[r].as_deref(), row, eras, &through[p], &mut vec![]));
+            }
+        }
+    }
+    for acc in out.iter_mut().flatten() {
+        acc.hour_load = acc.hour_loads();
+    }
+    out
+}
+
+/// Line `l`'s two runs for a day: cold pass (with carry-on), then warm rerun for any run whose
+/// final pass left `leftover > 0.5` (propagating warmth to its feeder so a warm pass never takes
+/// cold carry times).
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_line(net: &Network, svc: &Service, l: usize, lr: &LineRiders, peak: &[f64; PERIODS], masks: &[RunMasks; 2], row: Option<usize>, eras: &[Era]) -> [RunAccount; 2] {
+    let (_, feeder) = line_carry(&svc.lines[l], lr.n);
+    let [a0, a1] = simulate_line_pass(net, svc, l, lr, peak, [false, false], masks, row, eras, [true, true]);
+    let mut runs = [a0.unwrap(), a1.unwrap()];
+    let mut warm = [runs[0].leftover > 0.5, runs[1].leftover > 0.5];
+    if warm[0] || warm[1] {
+        for r in 0..2 {
+            if let Some(p) = feeder[r] {
+                if warm[r] {
+                    warm[p] = true;
+                }
+            }
+        }
+        let rerun = [warm[0] || feeder[0].is_some_and(|p| warm[p]), warm[1] || feeder[1].is_some_and(|p| warm[p])];
+        let [b0, b1] = simulate_line_pass(net, svc, l, lr, peak, warm, masks, row, eras, rerun);
+        if let Some(b) = b0 {
+            runs[0] = b;
+        }
+        if let Some(b) = b1 {
+            runs[1] = b;
+        }
+    }
+    runs
+}
+
 /// One direction of one line for a day of departures from `START_HOUR`, from empty platforms;
 /// with `warm`, from a day earlier, keeping the second day. `leftover` says whether anyone was
 /// still waiting when the day ended (then the warm run is the right one).
 #[allow(clippy::too_many_arguments)]
 pub fn simulate(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool) -> RunAccount {
-    simulate_with(net, svc, l, r, lr, peak, warm, line_masks(net, svc, l, r).as_deref(), None, svc.eras_of(l))
+    let masks = [0, 1].map(|k| line_masks(net, svc, l, k));
+    let mut runs = simulate_line_pass(net, svc, l, lr, peak, [warm; 2], &masks, None, svc.eras_of(l), [true, true]);
+    runs[r].take().unwrap()
 }
 
 /// Per stop of run `r` (in its travel order), when riders arrive by the tolerance (T-842b): by
@@ -1567,30 +1663,6 @@ pub fn line_masks(net: &Network, svc: &Service, l: usize, r: usize) -> RunMasks 
     Some(deps.iter().map(|d| Arc::new(span::stop_mask(d))).collect())
 }
 
-/// `simulate` with each stop's arrival mask (`line_masks`), the trains of kind of day `row` when
-/// given (`Service::run_deps_as`), else the line's calendar's, over `eras`: the line's own, whose old trains the day then
-/// holds, or none for its service as it stands.
-#[allow(clippy::too_many_arguments)]
-pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era]) -> RunAccount {
-    // T-798: on a circle the riders still aboard at the last stop ride on round: a second pass
-    // queues them at the first stop when their train arrives there, ahead of later arrivals
-    let wrap = svc.lines[l].kind == crate::track::net::LoopKind::Circle;
-    let masks = masks.filter(|m| m.len() == lr.n);
-    let mut through = vec![];
-    let mut acc = simulate_carry(net, svc, l, r, lr, peak, warm, wrap, masks, row, eras, &[], &mut through);
-    if wrap && !through.is_empty() {
-        through.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut sum = 0.0;
-        for x in &mut through {
-            sum += x.1;
-            x.1 = sum;
-        }
-        acc = simulate_carry(net, svc, l, r, lr, peak, warm, wrap, masks, row, eras, &through, &mut vec![]);
-    }
-    acc.hour_load = acc.hour_loads();
-    acc
-}
-
 /// Riders arrived at a platform by a time.
 struct Cum<'a>(&'a dyn Fn(f64) -> f64);
 impl Cum<'_> {
@@ -1599,10 +1671,13 @@ impl Cum<'_> {
     }
 }
 
-/// `simulate`, with `carry_in` (time, riders so far, in time order) joining the first stop's queue,
-/// and on a circle (`wrap`) the riders staying aboard at the last stop pushed to `carry_out`.
+/// Single pass of one run, with each stop's arrival mask (`line_masks`), the trains of kind of day
+/// `row` when given (`Service::run_deps_as`), else the line's calendar's, over `eras`, with
+/// `carry_in` (time, riders so far, in time order) joining the first stop's queue, and where
+/// `rides_on` the riders staying aboard at the last stop pushed to `carry_out`.
 #[allow(clippy::too_many_arguments)]
-fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, wrap: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era], carry_in: &[(f64, f64)], carry_out: &mut Vec<(f64, f64)>) -> RunAccount {
+pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, fed: bool, rides_on: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era], carry_in: &[(f64, f64)], carry_out: &mut Vec<(f64, f64)>) -> RunAccount {
+    let masks = masks.filter(|m| m.len() == lr.n);
     let ls = &svc.lines[l];
     let n = lr.n;
     let cap = ls.crush();
@@ -1635,7 +1710,7 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
             }
         })
         .collect();
-    let alpha = alight_shares(lr, r, wrap);
+    let alpha = alight_shares(lr, r, fed, rides_on);
     let seg_m = seg_m(&ls.runs[r].stop_s, n);
     let ride_km = ride_km(&alpha, &seg_m, n);
     let time = |i: usize, k: usize| trips[i].dep + stop_dep(&trips[i]).get(k).copied().unwrap_or(0.0);
@@ -1752,7 +1827,7 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
             let load = on + b;
             let q_after = q_before - b;
             carry[i] = if k + 1 < n { load } else { 0.0 };
-            if wrap && k + 1 == n && load > 0.0 {
+            if rides_on && k + 1 == n && load > 0.0 {
                 carry_out.push((t, load));
             }
             if kept(i) {

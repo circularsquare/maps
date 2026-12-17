@@ -362,6 +362,8 @@ export interface LineStats {
   /** a loop (T-798): its last stop is its first; a circle carries on round there, a balloon turns
    * back. Run both ways, each way has its own trains, half the line's (`loopHalves`). */
   loop: "circle" | "balloon" | null;
+  /** T-6855: per run, the run it carries on into (`TrackApi::line_runs_on`), or -1; absent when neither carries on */
+  runsOn?: [number, number];
   /** T-2981: a loop that runs one way, round in the direction it was drawn, with all its trains */
   oneWay: boolean;
   /** T-2987: the player's speed limit for the line's trains, km/h; 0 for none */

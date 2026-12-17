@@ -171,9 +171,9 @@ fn kinds_of_day_running_the_same_trains_hold_them_once() {
     b.ensure(&w.net, &w.svc);
     let trains = |b: &Boarding, d: usize, r: usize| b.accounts[d][li].as_ref().unwrap().runs[r].trains.clone();
     let alone = |b: &Boarding, w: &crate::track::world::TrackWorld, d: usize, r: usize| {
-        let (lr, masks) = (b.riders[d][li].as_ref().unwrap(), line_masks(&w.net, &w.svc, li, r));
-        let a = simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, false, masks.as_deref(), Some(Boarding::kind_row(d)), w.svc.eras_of(li));
-        if a.leftover > 0.5 { simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, true, masks.as_deref(), Some(Boarding::kind_row(d)), w.svc.eras_of(li)) } else { a }
+        let lr = b.riders[d][li].as_ref().unwrap();
+        let masks = [0, 1].map(|k| line_masks(&w.net, &w.svc, li, k));
+        simulate_line(&w.net, &w.svc, li, lr, &b.peak, &masks, Some(Boarding::kind_row(d)), w.svc.eras_of(li)).into_iter().nth(r).unwrap()
     };
     for r in 0..2 {
         assert!(Arc::ptr_eq(&trains(&b, 0, r), &trains(&b, 1, r)) && Arc::ptr_eq(&trains(&b, 0, r), &trains(&b, 2, r)), "run {r}");
@@ -312,6 +312,66 @@ fn a_circle_carries_its_riders_round_through_the_first_stop() {
     let spans = v[7] as usize;
     let stops = &v[8 + 2 * spans..8 + 2 * spans + n];
     assert!((stops[4] - day).abs() < 0.02 * day && stops[0].abs() < 0.02 * day, "{stops:?}");
+}
+
+/// T-6855 (R95): on an open line whose run 0 carries on into run 1 and whose run 1 turns back,
+/// riders boarding run 0 and alighting on run 1 stay aboard onto run 1's first stretch, nobody is
+/// carried past the turn-back end, and the line's past-day riders count each once.
+#[test]
+fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    crate::track::wasm::test_util::auto_off(&mut s.a);
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issue_text());
+    let w = &s.a.w;
+    let ls = &w.svc.lines[l as usize];
+    assert_eq!(ls.carries_on, [true, false], "run 0 carries on, run 1 turns back");
+    let n = ls.stops.len();
+    assert_eq!(n, 3);
+    assert_eq!([ls.runs[0].stop_s.len(), ls.runs[1].stop_s.len()], [n, n]);
+    // 100/h boarding run 0 at 0 (first) and alighting on run 1 at 1 (mid); also 50/h boarding
+    // run 1 at 1 (mid) with no alighting listed at run 1's last stop (first), which turns back
+    // and must let everyone off rather than carrying into run 0.
+    let mut v = vec![1.0; PERIODS];
+    v.extend([l as f32, n as f32]);
+    for p in 0..PERIODS {
+        let (h0, h1) = PERIOD_HOURS[p];
+        let x = 100.0 * (h1 - h0) as f32;
+        let y = 50.0 * (h1 - h0) as f32;
+        let mut board = vec![0.0; 2 * n];
+        let mut alight = vec![0.0; 2 * n];
+        board[0] = x;
+        alight[n + 1] = x;
+        board[n + 1] = y;
+        v.extend(board);
+        v.extend(alight);
+    }
+    let mut b = Boarding::default();
+    b.set_riders(&v);
+    b.ensure(&w.net, &w.svc);
+    let acc = b.accounts[0][l as usize].as_ref().unwrap();
+    let (ra0, ra1) = (&acc.runs[0], &acc.runs[1]);
+    let i0 = ra0.trains.deps.iter().position(|&d| d > 8.0 * 3600.0).unwrap();
+    let i1 = ra1.trains.deps.iter().position(|&d| d > 8.0 * 3600.0).unwrap();
+    let tph = w.net.line_tph[l as usize][0] as f32;
+    let want0 = 100.0 / tph;
+    let want1_end = 50.0 / tph;
+    // run 0 carries its 100/h across both stretches and stays aboard into run 1's first stretch,
+    // with nobody carried back into run 0 from run 1's turning end
+    assert!((ra0.load[i0 * n] - want0).abs() < 0.2 * want0, "run 0 stop 0: {} (want {want0})", ra0.load[i0 * n]);
+    assert!((ra0.load[i0 * n + 1] - want0).abs() < 0.2 * want0, "run 0 stop 1: {} (want {want0})", ra0.load[i0 * n + 1]);
+    assert!((ra1.load[i1 * n] - want0).abs() < 0.2 * want0, "run 1 stop 0 (carried from run 0): {} (want {want0})", ra1.load[i1 * n]);
+    assert!((ra1.load[i1 * n + 1] - want1_end).abs() < 0.2 * want1_end, "run 1 stop 1: {} (want {want1_end})", ra1.load[i1 * n + 1]);
+    assert_eq!(ra0.load[i0 * n + 2], 0.0);
+    assert_eq!(ra1.load[i1 * n + 2], 0.0);
+    // run 0 boards 100/h; run 1 boards 100/h carried from run 0 plus 50/h of its own
+    let day_x = 100.0 * 24.0;
+    let day_y = 50.0 * 24.0;
+    assert!((ra0.boarded - day_x).abs() < 0.02 * day_x, "ra0.boarded {} (no carry from run 1)", ra0.boarded);
+    assert!((ra1.boarded - (day_x + day_y)).abs() < 0.02 * (day_x + day_y), "ra1.boarded {}", ra1.boarded);
+    // past_day counts each rider once
+    let pd = b.past_day(&w.net, &w.svc, 2.0 * DAY + 12.0 * 3600.0);
+    assert!((pd[3] - (day_x + day_y)).abs() < 0.02 * (day_x + day_y), "past_day {} vs {}", pd[3], day_x + day_y);
 }
 
 #[test]
