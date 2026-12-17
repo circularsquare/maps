@@ -18,8 +18,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    notes/T-6732.md, now on master). The hold on master-code market writers is off. Told her: France's 300 km+ floor
    0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's far level may be ~10% low.
 4. **T-6741** stage 1 LANDED 04:50 (398ab5903; serve.py 203813f68, GTMD data 84c47518e; twdemand registered,
-   8800 restarted). Its CARTO raster basemap now serves "API KEY REQUIRED" placeholder tiles: Sonnet builder
-   `t6741b` (run t6741b-20261217-045340, 45 min) swaps it for the game's basemap. Then stages 2-3. Old notes:
+   8800 restarted). Basemap swapped to OpenFreeMap Positron (cf89bdf7c; CARTO raster now asks for a key); seen
+   working 05:00 (artifacts/trainworld/review/twdemand-yakutsk.jpg). Next: stages 2-3. Old notes:
    stage 1 (demand explorer map): Astra `t6741` started 04:22 (tree t6741, run
    artifacts/trainworld/codex/agents/t6741-20261217-042240; brief scratch/orchestrator/brief-t6741b.md). At its
    landing: copy its serve.py over by hand, regenerate tools/gtmdview/data.json with the command its report names
@@ -34,7 +34,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    t4876-seo dropped into it. Running: with-cut measure `fit_board.py measure KR --label "With cut, 12-17"` (cmd
    48512, claim world-kr-measure, scratch/orchestrator/kr-measure.log) and the Neon plan check (bg, out
    notes/T-6793-check.md: PASS WITH FIXES, committed). Prep landing: Sonnet builder `t6793` (run
-   t6793-20261217-045230; launch wrongly declared serve.py#*, harmless). After it lands: add the three jobs.
+   t6793-20261217-045230; launch wrongly declared serve.py#*, harmless). KR with-cut measure done (board relative:
+   trips 0.973, far 1.074, between 1.0). Dry plan edit clean after dropping Hansan-myeon (split Tongyeong). Landing
+   failed on two tests using KR as the unlisted example (now TH). Prep landed 05:01 (3bf822772). t4876-seo dropped;
+   t6793-kr-plan and t6793-kr-test queued, runner started 05:03 (rebuildq-run.cmd, cores 6). When kr-test ends clean:
+   add t6793-kr-rebuild (JSON in the plan, "Job 3"); check seo.json credits KOSTAT's 2025 census.
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
 - **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
