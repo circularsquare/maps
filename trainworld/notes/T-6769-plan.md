@@ -31,8 +31,8 @@ place of copy plus extra lets its S return sooner than the neighbour's and meet 
 - R90 old: "Adding a track takes its neighbour's drawn shape and spacing (10 m or more beside an outward platform); its ends join free ends they line up with, taking their way."
 - R90 new: "Adding a track takes its neighbour's drawn shape and spacing; its ends join free ends they line up with, taking their way."
 - R16 old: "Choosing island, side or one-side platforms shifts the station's own tracks to make room along the whole platform."
-- R16 new: "Island, side and one-side platforms keep the tracks beside them clear along the whole platform, whether
-  the platform or the track came first."
+- R16 new (her words, 12-16 ~23:2x, approved): "Platforms can move out tracks beside them so that they don't overlap."
+- R90 new approved (her 12-16 ~23:1x "r90: yup").
 - R89 is unchanged and now holds for this case too: the new track changes spacing past the platform's end, not beside it.
 
 **Part 2, the narrow inner platform.** Set in `app/map/stationGeometry.ts` `spanForRun`. A box side with another track
