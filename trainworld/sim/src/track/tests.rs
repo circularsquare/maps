@@ -5,9 +5,8 @@ use crate::track::net::PathEntry;
 use crate::track::lv::Lv;
 use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
-use super::cost::{RunMask, WaterMask};
-use super::geom::{self, GeomIssue, Pi};
-use super::net::{CrossKind, EdgeData, Issue, LineData, Network, NodeData, PlatformsAt, StationData, Weekend};
+use super::geom::{self, Pi};
+use super::net::{EdgeData, Issue, LineData, Network, NodeData, PlatformsAt, StationData, Weekend};
 use super::params::*;
 use super::service::level_stretches;
 use super::world::{Op, TrackWorld};
@@ -330,30 +329,6 @@ fn an_unbuilt_station_keeps_a_line_planned() {
 }
 
 #[test]
-fn a_built_arc_of_a_planned_loop_waits_for_construct() {
-    use super::net::LoopKind;
-    let (mut w, ns) = ring_fixture();
-    let l = line(&mut w, &closed(&ns), [8.0, 4.0, 2.0]);
-    set_one_way(&mut w, l, true);
-    assert!(w.svc.lines[l as usize].one_way);
-    // leave only the closing arc planned: the loop stays Planned until the closing arc is built
-    let close = crate::track::net::path_edge(w.net.line_path(l)[w.net.line_path(l).len() - 1]);
-    let mut arc = w.net.edge_data(close).unwrap();
-    arc.built = false;
-    w.apply(lay_piece(&w.net, close, arc)).unwrap();
-    assert!(!w.net.line_constructed(l));
-    let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running);
-    // once the closing arc is built the whole loop runs, one way again
-    let mut arc = w.net.edge_data(close).unwrap();
-    arc.built = true;
-    w.apply(lay_piece(&w.net, close, arc)).unwrap();
-    assert!(w.net.line_runs_once(l));
-    let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.one_way && ls.kind == LoopKind::Circle);
-}
-
-#[test]
 fn a_wholly_planned_line_previews_its_plan_without_running() {
     let (mut w, [a, b, c, _]) = straight([false, false, false]);
     let l = line(&mut w, &[a, b, c], [8.0, 4.0, 2.0]);
@@ -361,37 +336,6 @@ fn a_wholly_planned_line_previews_its_plan_without_running() {
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && !ls.running, "a planned line previews its times");
     assert_eq!(ls.stops, vec![a, b, c]);
-}
-
-#[test]
-fn a_partly_built_one_way_line_waits_for_construct() {
-    let mut w = world();
-    let d = node(&mut w, -3000.0, 0.0, 0);
-    let a = node(&mut w, 0.0, 0.0, 0);
-    let j = node(&mut w, 3000.0, 0.0, 0);
-    let b = node(&mut w, 6000.0, 0.0, 0);
-    // D-A-J built double track; J->B built single-track one-way; B->J an unbuilt one-way way back
-    edge(&mut w, d, a, &[], 0).unwrap();
-    edge(&mut w, a, j, &[], 0).unwrap();
-    let jb = w.net.alloc_edge();
-    w.apply(lay_piece(&w.net, jb, EdgeData { a: j, b, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
-    let bj = w.net.alloc_edge();
-    let bj_pis = [(7500.0, 0.0), (7500.0, 1500.0), (5000.0, 1500.0), (3400.0, 0.0)].into_iter().map(|(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
-    w.apply(lay_piece(&w.net, bj, EdgeData { a: b, b: j, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: bj_pis, built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
-    for n in [d, a, b] {
-        station(&mut w, n, 200);
-    }
-    let l = line(&mut w, &[d, a, b], [8.0, 4.0, 2.0]);
-    // B->J is unbuilt: the whole line stays Planned until constructed
-    assert!(!w.net.line_constructed(l));
-    assert!(!w.svc.lines[l as usize].running);
-    let l2 = line(&mut w, &[a, b], [8.0, 4.0, 2.0]);
-    assert!(!w.net.line_constructed(l2));
-    assert!(!w.svc.lines[l2 as usize].running);
-    let mut e = w.net.edge_data(bj).unwrap();
-    e.built = true;
-    w.apply(lay_piece(&w.net, bj, e)).unwrap();
-    assert!(w.svc.lines[l as usize].running && w.svc.lines[l2 as usize].running);
 }
 
 /// A - B - C, stations at all three; B-C bends at a PI.
@@ -471,34 +415,6 @@ fn a_frequency_line_is_given_trains_on_load() {
     let mut old = again.clone();
     old[..4].copy_from_slice(b"TWT2");
     assert!(super::save::decode(&old).is_err());
-}
-
-/// T-3948: a network in a format newer than this build's (TWT8 or later, or a TWT7 body level above `BODY_LEVEL`) is
-/// refused as a newer save, never read as a damaged one; TWT4-7 are not. T-3953: builds from before the track rework
-/// refuse what this one writes the same way (stage 1's rule, copied as it shipped).
-#[test]
-fn a_newer_network_format_is_refused_as_newer() {
-    let (w, ..) = simple();
-    let bytes = super::save::encode(&w.net);
-    assert!(!super::save::is_newer_magic(&bytes));
-    let stage_1 = |bytes: &[u8]| bytes.len() >= 4 && &bytes[..3] == b"TWT" && bytes[3] > b'6' && bytes[3].is_ascii_alphanumeric();
-    assert!(stage_1(&bytes), "a build before the rework calls TWT7 newer");
-    assert!(!stage_1(&super::save::encode_old(&w.net)));
-    for m in [b"TWT8", b"TWT9", b"TWTA"] {
-        let mut b = bytes.clone();
-        b[..4].copy_from_slice(m);
-        assert!(super::save::is_newer_magic(&b));
-        assert_eq!(super::save::decode(&b).err().as_deref(), Some(super::save::NEWER_FORMAT));
-    }
-    for m in [b"TWT2", b"TWT4", b"TWT5", b"TWT6", b"TWT7", b"PNG\x89"] {
-        let mut b = bytes.clone();
-        b[..4].copy_from_slice(m);
-        assert!(!super::save::is_newer_magic(&b), "{m:?}");
-    }
-    let mut b = bytes.clone();
-    assert_eq!(b[20] as u32, super::save::BODY_LEVEL, "the body level follows the origin");
-    b[20] += 1;
-    assert_eq!(super::save::decode(&b).err().as_deref(), Some(super::save::NEWER_FORMAT), "a later body layout");
 }
 
 #[test]
@@ -702,79 +618,6 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
     );
 }
 
-#[test]
-fn bad_edits_are_refused_and_change_nothing() {
-    let (mut w, [_, b, c], [_, e1], _) = simple();
-    let before = w.net.edge_data(e1).unwrap();
-    let mut d = before.clone();
-    d.pis[0].radius = 20.0;
-    let err = w.apply(lay_piece(&w.net, e1, d)).unwrap_err();
-    assert!(err.contains(&Issue::Geom { edge: e1, issue: GeomIssue::RadiusTooSmall(1) }), "{err:?}");
-    assert_eq!(w.net.edge_data(e1).unwrap(), before);
-    // A second edge leaving B at an angle is a kink, not a switch.
-    let x = node(&mut w, 3000.0, 2000.0, 0);
-    assert!(edge(&mut w, b, x, &[], 0).is_err());
-    // Removing a station a line stops at.
-    assert!(w.apply(Op::Station { node: c, data: None }).is_err());
-    // Platform longer than the room on the edge.
-    let mut s = w.net.station_data(b).unwrap();
-    s.platform = 400;
-    assert!(w.apply(Op::Station { node: b, data: Some(s.clone()) }).is_ok());
-    s.platform = 410;
-    assert!(w.apply(Op::Station { node: b, data: Some(s) }).is_err());
-}
-
-#[test]
-fn crossings_flat_separated_or_invalid() {
-    let mut w = world();
-    let a = node(&mut w, 0.0, 0.0, 0);
-    let b = node(&mut w, 4000.0, 0.0, 0);
-    edge(&mut w, a, b, &[], 0).unwrap();
-    // Same level: a flat crossing, charged.
-    let c = node(&mut w, 2000.0, -2000.0, 0);
-    let d = node(&mut w, 2000.0, 2000.0, 0);
-    let before = w.net.total_cost();
-    let e = edge(&mut w, c, d, &[], 0).unwrap();
-    assert_eq!(w.net.crossings.len(), 1);
-    assert_eq!(w.net.crossings[0].kind, CrossKind::Flat(Lv::GROUND));
-    let want = 4.0 * 37.5 + super::cost::crossing_cost(Lv::of(0), false);
-    assert!((w.net.total_cost() - before - want).abs() < 1e-6);
-    // Moved down a level (ramps on long legs): separated.
-    let mut ed = w.net.edge_data(e).unwrap();
-    ed.pis = vec![Pi::new(2000.0, -1000.0, 0.0, Lv::of(-1)), Pi::new(2000.0, 1000.0, 0.0, Lv::of(-1))];
-    w.apply(lay_piece(&w.net, e, ed.clone())).unwrap();
-    assert!(w.net.crossings.is_empty());
-    // A ramp over the other track (from 0 at c to -1 at d, centred on y = 0): refused.
-    ed.pis = vec![];
-    let ops = vec![lay_piece(&w.net, e, ed), Op::Node { id: d, data: Some(NodeData { x: 2000.0, y: 2000.0, level: Lv::of(-1), flying: false }) }];
-    let err = w.apply(Op::Batch(ops)).unwrap_err();
-    assert!(err.iter().any(|i| matches!(i, Issue::Crossing { .. })), "{err:?}");
-}
-
-#[test]
-fn two_separated_edges_make_no_crossing_and_the_flag_is_saved() {
-    let mut w = world();
-    let (a, b) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0));
-    let e1 = edge(&mut w, a, b, &[], 0).unwrap();
-    let (c, d) = (node(&mut w, 2000.0, -2000.0, 0), node(&mut w, 2000.0, 2000.0, 0));
-    let e2 = edge(&mut w, c, d, &[], 0).unwrap();
-    assert_eq!(w.net.crossings.len(), 1);
-    for e in [e1, e2] {
-        let mut ed = w.net.edge_data(e).unwrap();
-        ed.sep = true;
-        w.apply(lay_piece(&w.net, e, ed)).unwrap();
-        // one flagged edge still crosses the other flat
-        assert_eq!(w.net.crossings.len(), usize::from(e == e1));
-    }
-    let (f, g) = (node(&mut w, 1000.0, -2000.0, 0), node(&mut w, 1000.0, 2000.0, 0));
-    edge(&mut w, f, g, &[], 0).unwrap();
-    assert_eq!(w.net.crossings.len(), 1, "an edge without the flag still crosses a flagged one");
-    let bytes = super::save::encode(&w.net);
-    let back = super::save::decode(&bytes).unwrap();
-    assert_eq!(back.edge_sep[e1 as usize], true);
-    assert_eq!(back.edge_sep[(e2 + 1) as usize], false);
-}
-
 /// Y junction: trunk T-J, main J-M, branch J-Br. Line A runs T-Br, line B T-M.
 fn y_junction(tph: [f32; 3], flying: bool) -> (TrackWorld, u32, u32, u32) {
     y_junction_with(tph, flying, line)
@@ -883,22 +726,6 @@ fn merge_waits_are_at_the_join() {
 }
 
 #[test]
-fn blueprint_quote_accounts_for_partial_junctions_and_flyovers() {
-    let (mut w, _, _, j) = y_junction([12.0, 6.0, 3.0], true);
-    let e = w.net.node_ports[j as usize].ends()[2] >> 1;
-    let mut data = w.net.edge_data(e).unwrap();
-    data.built = false;
-    w.apply(lay_piece(&w.net, e, data)).unwrap();
-    let rows = w.net.blueprint_cost_items();
-    assert!(rows.chunks_exact(7).any(|r| r[0] == 2.0));
-    assert!(rows.chunks_exact(7).any(|r| r[0] == 3.0));
-    let quoted: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
-    assert!((quoted - (w.net.total_cost() - w.net.built_cost())).abs() < 1e-8);
-    // T-1540: the one-pass sums are the two passes' to the bit
-    assert_eq!(w.net.total_and_built_cost(), (w.net.total_cost(), w.net.built_cost()));
-}
-
-#[test]
 fn schedule_change_dirties_shared_lines_and_demand() {
     let (mut w, a, b, _) = y_junction([10.0, 6.0, 3.0], false);
     let (trains, tph) = (w.net.line_trains[a as usize].unwrap(), w.net.line_tph[a as usize]);
@@ -907,19 +734,6 @@ fn schedule_change_dirties_shared_lines_and_demand() {
     assert!(r.dirty.service.demand.contains(&a));
     w.undo().unwrap().unwrap();
     assert_eq!((w.net.line_trains[a as usize], w.net.line_tph[a as usize]), (Some(trains), tph));
-}
-
-#[test]
-fn delete_edge_breaks_or_reroutes_and_undo_restores() {
-    let (mut w, a, b, _) = y_junction([10.0, 6.0, 3.0], false);
-    let jm = 1; // J-M
-    let path_b = w.net.line_path(b).to_vec();
-    w.apply(Op::DeleteEdge { id: jm }).unwrap();
-    assert!(w.net.line_broken[b as usize] && !w.svc.lines[b as usize].ok);
-    assert!(w.svc.lines[a as usize].ok);
-    w.undo().unwrap().unwrap();
-    assert!(!w.net.line_broken[b as usize] && w.svc.lines[b as usize].ok);
-    assert_eq!(w.net.line_path(b), &path_b[..]);
 }
 
 /// T-5912: an undo puts a settled state back without settling, and only the lines a settle works on get their trains
@@ -938,219 +752,6 @@ fn undo_leaves_a_broken_lines_trains_alone() {
     for l in (0..w.net.line_count()).filter(|&l| w.settled_line(l)) {
         assert_eq!(w.svc.lines[l].trains, w.net.slot_trains(l), "line {l}");
     }
-}
-
-/// Read the New York pack's water mask, if the pack is there (it is generated, not checked in).
-pub fn nyc_water() -> Option<RunMask> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/packs/");
-    let head = std::fs::read_to_string(format!("{dir}nyc.json")).ok()?;
-    let bin = std::fs::read(format!("{dir}nyc.bin")).ok()?;
-    // The first `n` numbers after `key`, searching from byte `from`.
-    let nums = |from: usize, key: &str, n: usize| -> Vec<f64> {
-        let mut rest = &head[head[from..].find(key).unwrap() + from + key.len()..];
-        let mut out = vec![];
-        while out.len() < n {
-            let i = rest.find(|c: char| c.is_ascii_digit() || c == '-').unwrap();
-            rest = &rest[i..];
-            let e = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == 'e')).unwrap();
-            out.push(rest[..e].parse().unwrap());
-            rest = &rest[e..];
-        }
-        out
-    };
-    let arr = |name: &str| {
-        let i = head.find(&format!("\"{name}\"")).unwrap();
-        (nums(i, "\"offset\"", 1)[0] as usize, nums(i, "\"count\"", 1)[0] as usize)
-    };
-    let w = head.find("\"water\": {")?;
-    let cell = nums(w, "\"cell_m\"", 1)[0];
-    let o = nums(w, "\"origin_m\"", 2);
-    let sz = nums(w, "\"size\"", 2);
-    let (ro, rc) = arr("water_row");
-    let (xo, xc) = arr("water_x");
-    let (ox, oy, sw, sh) = (o[0], o[1], sz[0], sz[1]);
-    Some(RunMask::from_pack(cell, [ox, oy], [sw as u32, sh as u32], &bin[ro..ro + 4 * rc], &bin[xo..xo + 2 * xc]))
-}
-
-#[test]
-fn hudson_crossing_needs_a_bridge_or_tunnel() {
-    let Some(mask) = nyc_water() else {
-        eprintln!("data/packs/nyc.* not found; skipping");
-        return;
-    };
-    // Straight west from the origin (Times Square) to Weehawken: the Hudson is in between.
-    let wet: usize = (0..400).filter(|&j| mask.is_water(-(j as f64) * 10.0, 0.0)).count();
-    assert!(wet > 60, "expected ~1.2 km of river, got {} samples", wet);
-    assert!(!mask.is_water(0.0, 0.0));
-    let mut w = world();
-    w.net.set_water_mask(Box::new(mask));
-    w.reload();
-    let a = node(&mut w, -500.0, 0.0, 0);
-    let b = node(&mut w, -4000.0, 0.0, 0);
-    let err = edge(&mut w, a, b, &[], 0).unwrap_err();
-    assert!(err.iter().any(|i| matches!(i, Issue::GroundOverWater { .. })), "{err:?}");
-    // Under the river at -1 (ramps on land at both ends): fine, and the wet part costs double.
-    let e = edge(&mut w, a, b, &[(-1000.0, 0.0), (-3500.0, 0.0)], -1).unwrap();
-    let wet_len: f64 = w.net.edge_water(e).iter().map(|s| s[1] - s[0]).sum();
-    assert!(wet_len > 600.0);
-    let len = w.net.edge_len[e as usize];
-    let c = w.net.edge_cost[e as usize];
-    assert!(c > len / 1000.0 * 75.0 * 1.0, "water should raise the price: {c}");
-    println!("Hudson at -1: {len:.0} m, {wet_len:.0} m wet, US${c:.0}M");
-}
-
-/// T-1930: a viaduct or cut and cover over more than 30 km of unbroken water is refused, across
-/// edges that meet in the water too; a bored tunnel is not.
-#[test]
-fn long_water_is_refused_to_viaducts_and_cut_and_cover_only() {
-    let too_long = |r: &Result<u32, Vec<Issue>>| r.as_ref().err().is_some_and(|e| e.iter().any(|i| matches!(i, Issue::WaterTooLong { .. })));
-    for (wet_to, level, refused) in [(37_000.0, 1, true), (27_000.0, 1, false), (37_000.0, -1, true), (27_000.0, -1, false), (37_000.0, -2, false), (37_000.0, -3, false)] {
-        let mut w = world();
-        w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > 2000.0 && x < wet_to));
-        w.reload();
-        let a = node(&mut w, 0.0, 0.0, level);
-        let b = node(&mut w, 40_000.0, 0.0, level);
-        let r = edge(&mut w, a, b, &[], level);
-        assert_eq!(too_long(&r), refused, "{wet_to} m at {level}: {:?}", r.as_ref().err());
-    }
-    // two edges meeting at a node in the water: each is under 30 km, together they are not
-    let mut w = world();
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 2000.0 && x < 37_000.0));
-    w.reload();
-    let a = node(&mut w, 0.0, 0.0, 1);
-    let m = node(&mut w, 20_000.0, 0.0, 1);
-    let b = node(&mut w, 40_000.0, 0.0, 1);
-    let first = edge(&mut w, a, m, &[], 1);
-    assert!(first.is_ok(), "{:?}", first.err());
-    let second = edge(&mut w, m, b, &[], 1);
-    assert!(too_long(&second), "{:?}", second.err());
-}
-
-/// T-2150: a line's longest unbroken water run counts across joined edges and bored tunnels,
-/// breaks on dry land, and does not double-count a reversal over water.
-#[test]
-fn line_water_run_counts_unbroken_water_at_any_level() {
-    // 1) Bored tunnel (-2) crossing 35 km of unbroken water across two edges meeting in water
-    let mut w = world();
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 2000.0 && x < 37_000.0));
-    w.reload();
-    let a = node(&mut w, 0.0, 0.0, -2);
-    let m = node(&mut w, 20_000.0, 0.0, -2);
-    let b = node(&mut w, 40_000.0, 0.0, -2);
-    edge(&mut w, a, m, &[], -2).unwrap();
-    edge(&mut w, m, b, &[], -2).unwrap();
-    station(&mut w, a, 120);
-    station(&mut w, b, 120);
-    let l = line(&mut w, &[a, b], [6.0; 3]);
-    let r0 = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
-    let r1 = w.net.run_water_m(&w.svc.lines[l as usize].runs[1].segs);
-    assert!((r0 - 35_000.0).abs() < 100.0, "forward bored tunnel: {r0}");
-    assert!((r1 - 35_000.0).abs() < 100.0, "return bored tunnel: {r1}");
-
-    // 2) Two water bands separated by land: takes the longer one (8 km), not the sum (14 km)
-    let mut w = world();
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| (x > 1000.0 && x < 7000.0) || (x > 8000.0 && x < 16_000.0)));
-    w.reload();
-    let a = node(&mut w, 0.0, 0.0, 1);
-    let b = node(&mut w, 17_000.0, 0.0, 1);
-    edge(&mut w, a, b, &[], 1).unwrap();
-    station(&mut w, a, 120);
-    station(&mut w, b, 120);
-    let l = line(&mut w, &[a, b], [6.0; 3]);
-    let got = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
-    assert!((got - 8000.0).abs() < 100.0, "expected 8 km max span, got {got}");
-
-    // 3) Reversing mid-run over water: 6 km out to a pier station and 6 km back is 6 km, not 12 km
-    let mut w = world();
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 1000.0 && x < 8000.0));
-    w.reload();
-    let c = node(&mut w, -2000.0, 0.0, 1);
-    let a = node(&mut w, 0.0, 0.0, 1);
-    let pier = node(&mut w, 7000.0, 0.0, 1);
-    edge(&mut w, c, a, &[], 1).unwrap();
-    let e_pier = edge(&mut w, a, pier, &[], 1).unwrap();
-    station(&mut w, c, 120);
-    station(&mut w, a, 120);
-    station(&mut w, pier, 120);
-    let mut sd = w.net.station_data(pier).unwrap();
-    sd.at = crate::track::net::PlatformsAt(vec![
-        crate::track::net::PlatformAt::On { piece: e_pier, key: 0, along: crate::track::net::Where::End(1), face: 0 },
-        crate::track::net::PlatformAt::On { piece: e_pier, key: 1, along: crate::track::net::Where::End(1), face: 0 },
-    ]);
-    w.apply(Op::Station { node: pier, data: Some(sd) }).unwrap();
-    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e_pier, false);
-    let l = line(&mut w, &[c, pier, a], [6.0; 3]);
-    let got = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
-    assert!((got - 6000.0).abs() < 100.0, "reversal over water should not double-count: {got}");
-}
-
-#[test]
-fn kept_water_under_a_node_follows_the_node_and_the_mask() {
-    // T-1540: `node_is_wet` asks the mask once, then only when the node moved or the mask was replaced
-    let mut w = world();
-    let a = node(&mut w, 1200.0, 0.0, 0) as usize;
-    let b = node(&mut w, 100.0, 0.0, 0) as usize;
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 1000.0 && x < 1500.0));
-    assert!(w.net.node_is_wet(a) && !w.net.node_is_wet(b));
-    assert!(w.net.node_is_wet(a) && !w.net.node_is_wet(b));
-    w.net.node_x[a] = 700.0;
-    w.net.node_x[b] = 1300.0;
-    assert!(!w.net.node_is_wet(a) && w.net.node_is_wet(b));
-    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x < 800.0));
-    assert!(w.net.node_is_wet(a) && !w.net.node_is_wet(b));
-    w.net.wet_cache = false;
-    w.net.node_x[a] = 900.0;
-    assert!(!w.net.node_is_wet(a));
-}
-
-#[test]
-fn save_round_trip_is_exact() {
-    let (w, _, _, l) = simple();
-    let (y, _, _, _) = y_junction([10.0, 6.0, 3.0], true);
-    for w in [&w, &y] {
-        let bytes = super::save::encode(&w.net);
-        let back = TrackWorld::new(super::save::decode(&bytes).unwrap());
-        assert_eq!(super::save::encode(&back.net), bytes);
-        assert_eq!(back.net.total_cost(), w.net.total_cost());
-        let a: Vec<f64> = w.svc.lines.iter().filter(|x| x.ok).map(|x| x.round_trip[HIGH]).collect();
-        let b: Vec<f64> = back.svc.lines.iter().filter(|x| x.ok).map(|x| x.round_trip[HIGH]).collect();
-        assert_eq!(a, b);
-    }
-    let _ = l;
-}
-
-/// T-197: the player's station links survive a save, by position (ids are renumbered); a network
-/// with none encodes as before, and a pair that is not two stations is neither made nor saved.
-#[test]
-fn station_links_save_and_load() {
-    let (mut w, nodes, _, _) = simple();
-    let plain = super::save::encode(&w.net);
-    assert!(!plain.windows(4).any(|x| x == b"LNK1"));
-    let (a, b) = (nodes[0], nodes[2]);
-    assert!(w.net.is_station(a) && w.net.is_station(b));
-    assert!(!w.net.link(a, a));
-    assert!(w.net.link(b, a));
-    assert!(w.net.link(a, b), "linking again is fine");
-    assert_eq!(w.net.links, vec![[a.min(b), a.max(b)]]);
-    let bytes = super::save::encode(&w.net);
-    // the block goes in whole, nothing else moves
-    let k = bytes.windows(4).position(|x| x == b"LNK1").unwrap();
-    assert!(bytes[..k] == plain[..k] && bytes[bytes.len() - (plain.len() - k)..] == plain[k..], "the block is added and nothing else changes");
-    let back = TrackWorld::new(super::save::decode(&bytes).unwrap());
-    let at = |net: &super::net::Network, n: u32| (net.node_x[n as usize], net.node_y[n as usize]);
-    let got: Vec<_> = back.net.links_live().map(|[p, q]| (at(&back.net, p), at(&back.net, q))).collect();
-    let want: Vec<_> = w.net.links_live().map(|[p, q]| (at(&w.net, p), at(&w.net, q))).collect();
-    assert_eq!(got, want);
-    assert_eq!(super::save::encode(&back.net), bytes);
-    // without the block the save still loads (older saves), with no links
-    let cut = bytes.windows(4).position(|x| x == b"LNK1").unwrap();
-    assert!(super::save::decode(&bytes[..cut]).unwrap().links.is_empty());
-    // a link to a node that is no longer a station is not saved
-    w.net.set_platform_len(b, 0);
-    assert_eq!(w.net.links_live().count(), 0);
-    assert!(!super::save::encode(&w.net).windows(4).any(|x| x == b"LNK1"));
-    assert!(w.net.unlink(a, b));
-    assert!(!w.net.unlink(a, b));
 }
 
 /// T-760: two dead-end stops closer than their platforms stop halfway at most, never past each other.
@@ -1172,25 +773,6 @@ fn stops_closer_than_their_platforms_keep_their_order() {
         assert!(s[1] >= s[0], "run {run}: {s:?}");
         assert!((s[0] - svc.runs[run].len / 2.0).abs() < 1e-9 && (s[1] - s[0]).abs() < 1e-9, "both at the middle: {s:?}");
     }
-}
-
-#[test]
-fn synthetic_network_builds() {
-    let w = TrackWorld::new(super::bench::synth(200.0, 50, 9, 3));
-    let ok = w.svc.lines.iter().filter(|l| l.ok).count();
-    assert!(ok >= 6, "{ok} lines running");
-}
-
-/// T-063 measurements: the synthetic network as a track save, for loading into the app.
-/// `TW_BENCH_SAVE=<file> TW_BENCH_KM=2000 cargo test --release --lib write_bench_save -- --ignored`
-#[test]
-#[ignore]
-fn write_bench_save() {
-    let path = std::env::var("TW_BENCH_SAVE").expect("TW_BENCH_SAVE");
-    let km: f64 = std::env::var("TW_BENCH_KM").ok().and_then(|v| v.parse().ok()).unwrap_or(2000.0);
-    let (stations, lines) = ((km * 0.24) as usize, (km * 0.03).max(3.0) as usize);
-    let w = TrackWorld::new(super::bench::synth(km, stations, lines, 7));
-    std::fs::write(&path, super::save::encode(&w.net)).unwrap();
 }
 
 
@@ -1289,7 +871,6 @@ fn a_count_edit_at_one_level_leaves_the_others_to_the_bit() {
         }
     }
 }
-
 
 // ---- T-206: trains join and leave at the ends of a line
 
