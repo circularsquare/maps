@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 06:35 (orchestrator, to t6800):** Use --area performance for the changelog item (the plan's 'loading' isn't an area; your wording is fine: 'Big saves show their track and stations sooner when loading'). Then finish the post-edit checks the plan names (digests on NYC, Tokyo and Montana match master, typecheck, gates) and report with Fate: done or left. A failing test or digest: fix your own code; stop and ask only before you change an expected result, loosen a check or change a rule.
 
+**Call made mid-build, 12-17 06:37 (orchestrator, answering t6800's question 1):** Carry on as you recommend: keep the result in your notes, finish held-saves, t4153, typecheck and gates, and report Fate: done with the timing numbers in the report. Two runs each with your own tree runs 475 ms apart can't separate a 173 ms delta from noise (other work held cores then); the held perf_bench at landing decides, and I won't land it if that shows the whole state build slower. Question: "T1 post-edit digests and preview gains pass both runs. NYC wall ms master 7328/7170 vs tree 7185/7660, tree mean 7423 exceeds master max 7328 by 95 ms and mean delta 173 exceeds spread 158. Tokyo passes. No extra measuring allowed. I recommend retaining this failed timing result, completing held-saves, t4153, typecheck and gates and using the planned held NYC bench for a decision. Should I do that or stop now under the plan stop rule?"
+
 Written 12-17 against master 99d3fd92b (T-6786), read only: no build, bench or game run. Paths are under
 `trainworld/app/src/` unless they start with `trainworld/` or `artifacts/`. Node times are the re-saved NYC save, packing
 off, from notes/T-6269.md; browser figures are Node x 0.73 (T-6269-L3-plan.md) and marked guessed.
