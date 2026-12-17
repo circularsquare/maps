@@ -145,10 +145,13 @@ export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebG
   gl.uniform1i(u.u_level_hide, p.levelHide);
 }
 /** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
-const TOUCHED_GLSL = `vec3 touchedRgb(vec3 c, bool lighter, bool swOff, bool hot, bool muted) {
-  if (lighter) c = bpFadeRgb(c, swOff);
-  if (hot) c = mix(c, vec3(1.0), ${HOT_LINE_MIX});
-  if (muted) c = mix(c, u_casing_rgb, u_mute.y);
+const TOUCHED_GLSL = `
+const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64;
+bool strokeFlag(int bit) { return (v_stroke_flags & bit) != 0; }
+vec3 touchedRgb(vec3 c) {
+  if (strokeFlag(LIGHTER)) c = bpFadeRgb(c, strokeFlag(SWITCHED_OFF));
+  if (strokeFlag(HOT)) c = mix(c, vec3(1.0), ${HOT_LINE_MIX});
+  if (strokeFlag(MUTED)) c = mix(c, u_casing_rgb, u_mute.y);
   return c;
 }`;
 /** T-2236: a crowded stretch's red edge and darkening (the traffic view) as a share of track at
@@ -246,23 +249,20 @@ ${BAND_GLSL}
 ${TRACK_TANGENT_GLSL}
 ${ACROSS_GLSL}
 out vec3 v_color;
-out vec3 v_color_l;         // with v_split 1, the colour of the stroke's left half (across > 0), v_color its right's
-flat out float v_split;
+out vec3 v_color_l;         // with SPLIT, the colour of the stroke's left half (across > 0), v_color its right's
+flat out int v_stroke_flags; // T-6829: share one component to fit Firefox's eight varying vectors
 out float v_alpha;
 out vec4 v_cap;             // px: along from the segment's start, along to its end, across, half the width
 flat out vec4 v_stripe;     // T-817: high-speed track's centre line, its colour and half width (px), 0 none
-flat out float v_stripe_only; // 1: only that line is drawn (bare track between its parted tracks)
 flat out vec4 v_wire;       // T-2927: a tram's wires, their colour and how far each one's middle is from the centre (px)
 flat out float v_wire_hw;   // and each one's half width (px), 0 none
 flat out float v_wire_dash; // T-3378: a busway's centre line dashed at this period (px), 0 solid
-flat out float v_road;      // T-3378: 1 on a built busway, drawn as a road the bus lines under it show through
 flat out float v_dash;      // T-1284: the red band's dash period (px), 0 for every other stroke
 out float v_along;          // T-2184: px along the stroke's run, so dashes keep one length round curves
 flat out vec4 v_inner;      // T-2184: a band's red edges over its neighbours: its colour's half width, the red's and the rim's px, strength; 0 none
 flat out float v_aa;        // T-2183: a band's colour's half width (px), its sides smoothed so the gap between bands keeps its width; 0 none
 out float v_unpicked;       // T-5748: on a piece picked in part, above 0 where it is not picked (local units)
-flat out vec2 v_profit;     // T-6169: in the Profit view, an edge of more than one stretch, coloured per fragment: its id (-1
-                            // none) and its colour's touches (\`touchedRgb\`: 1 lighter, 2 switched off, 4 hot, 8 muted)
+flat out int v_profit;      // T-6169: edge id for per-fragment Profit colour on a piece of several stretches, -1 otherwise
 out float v_profit_at;      // and local units along its piece from its end a
 ${SEL_GLSL}
 float selTexel(int k) { return texelFetch(u_sel_edges, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).r; }
@@ -295,7 +295,8 @@ ${TOUCHED_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
-  v_profit = vec2(-1.0, 0.0);
+  v_profit = -1;
+  v_stroke_flags = 0;
   v_profit_at = 0.0;
   int flags = int(a_flags + 0.5);
   // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
@@ -306,11 +307,9 @@ void main() {
   bool busway = (flags & 16384) != 0;
   bool striped = hsr;
   v_stripe = vec4(0.0);
-  v_stripe_only = 0.0;
   v_wire = vec4(0.0);
   v_wire_hw = 0.0;
   v_wire_dash = 0.0;
-  v_road = 0.0;
   v_dash = u_full_pass == 1 ? u_full_dash : 0.0;
   // T-3420: a line the player hid, and track and lines on a hidden level, a ramp fading toward it
   if (u_kind == 1 && texelFetch(u_line_colours, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -540,9 +539,8 @@ void main() {
   bool bpMid = false;
   // T-6137: a stroke's Direction-view look is its own track's (R, the right, also a one-track stroke's), the left's in
   // lane mode 3 and both tracks' shared look for the band between. Anita 12-11 (ask a-23): a double drawn as one stroke
-  // is split lengthwise, each half its own track's colour as when drawn apart (\`v_split\`)
+  // is split lengthwise, each half its own track's colour as when drawn apart
   int dirLook = 0, dirLeft = 0;
-  v_split = 0.0;
   v_color_l = vec3(0.0);
   if (u_paint == 4 && u_kind == 0 && !placement) {
     int lL = (flags >> ${LOOK_SHIFT}) & 7, lR = (flags >> ${LOOK_SHIFT + 3}) & 7;
@@ -560,7 +558,7 @@ void main() {
   else if (u_paint == 3 && !placement) {
     int ei = int(a_edge);
     if (u_kind == 0 && profitParted(ei)) {
-      v_profit.x = float(ei);
+      v_profit = ei;
       v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
       v_color = u_track;
     } else v_color = profitRgb(profitAt(ei, 0.0));
@@ -571,7 +569,7 @@ void main() {
     v_color = directionRgb(dirLook, hd, u_casing_rgb);
     if (dirLeft != 0) {
       v_color_l = directionRgb(dirLeft, hd, u_casing_rgb);
-      v_split = 1.0;
+      v_stroke_flags |= SPLIT;
     }
   }
   else if (placement) v_color = ghost ? u_bp_mid : vec3(1.0);
@@ -583,9 +581,9 @@ void main() {
   bool hot = (u_kind == 1 && int(a_colour) == u_hot.x) || (u_kind == 0 && int(a_edge) == u_hot.y);
   // (T-5748: a blueprint's rails, which its casing pass draws, as well)
   bool mutedNow = muted && (u_casing <= 0.0 || bpTrack);
-  v_color = touchedRgb(v_color, lighter, swOff, hot && u_casing <= 0.0, mutedNow);
-  if (v_profit.x >= 0.0) v_profit.y = (lighter ? 1.0 : 0.0) + (swOff ? 2.0 : 0.0) + (hot && u_casing <= 0.0 ? 4.0 : 0.0) + (mutedNow ? 8.0 : 0.0);
-  if (v_split > 0.5) v_color_l = touchedRgb(v_color_l, lighter, swOff, hot && u_casing <= 0.0, mutedNow);
+  v_stroke_flags |= (lighter ? LIGHTER : 0) | (swOff ? SWITCHED_OFF : 0) | (hot && u_casing <= 0.0 ? HOT : 0) | (mutedNow ? MUTED : 0);
+  v_color = touchedRgb(v_color);
+  if (strokeFlag(SPLIT)) v_color_l = touchedRgb(v_color_l);
   // high-speed track (T-817): a thin centre line along the stroke, light on built track (dark in
   // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
   // between them
@@ -597,7 +595,7 @@ void main() {
   // (a band has none: the gap between bands is the stripe, and its own would thin the band to two light strokes, T-6176)
   if (striped && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
-    v_stripe_only = lm == 1 && (u_kind == 0 || ghost) ? 1.0 : 0.0;
+    if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
   }
   // T-2927: a tram's two wires, coming in as high-speed track's centre line does; one along each track
   // once they part (blueprint's only once the lanes part: between its rails there is no room for two more lines)
@@ -608,7 +606,7 @@ void main() {
       v_wire_hw = hw;
     }
     if (busway) {
-      v_road = bpShape || placement ? 0.0 : 1.0;
+      if (!bpShape && !placement) v_stroke_flags |= ROAD;
       v_wire.w = 0.0;
       v_wire_dash = max(6.0, 12.0 * u_band_m);
     }
@@ -626,21 +624,19 @@ precision highp float;
 precision highp int;
 in vec3 v_color;
 in vec3 v_color_l;
-flat in float v_split;
+flat in int v_stroke_flags;
 in float v_alpha;
 in vec4 v_cap;
 flat in vec4 v_stripe;
-flat in float v_stripe_only;
 flat in vec4 v_wire;
 flat in float v_wire_hw;
 flat in float v_wire_dash;
-flat in float v_road;
 flat in float v_dash;
 in float v_along;
 flat in vec4 v_inner;
 flat in float v_aa;
 in float v_unpicked;
-flat in vec2 v_profit;
+flat in int v_profit;
 in float v_profit_at;
 uniform vec3 u_full_rgb;
 uniform vec3 u_casing_rgb;
@@ -664,12 +660,9 @@ void main() {
   float a = past > 0.0 ? clamp(0.5 - (length(vec2(past, v_cap.z)) - hw), 0.0, 1.0) * v_alpha : v_alpha;
   if (v_dash > 0.0 && (v_inner.x <= 0.0 || edge) && mod(v_along, v_dash) > 0.6 * v_dash) discard;
   // (a split stroke's two halves meet over a pixel, so a thin one far out blends rather than stipples)
-  vec3 c = v_split > 0.5 ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
-  bool parted = v_profit.x >= 0.0;
-  if (parted) {
-    int t = int(v_profit.y + 0.5);
-    c = touchedRgb(profitRgb(profitAt(int(v_profit.x + 0.5), v_profit_at)), (t & 1) != 0, (t & 2) != 0, (t & 4) != 0, (t & 8) != 0);
-  }
+  vec3 c = strokeFlag(SPLIT) ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
+  bool parted = v_profit >= 0;
+  if (parted) c = touchedRgb(profitRgb(profitAt(v_profit, v_profit_at)));
   // the red edges, as a line's own outside its casing, in a rim of the casing's colour
   if (edge) {
     // (no round caps: at a run's end, where the band's width changes, they would ring it)
@@ -688,7 +681,7 @@ void main() {
   if (v_stripe.w > 0.0) {
     float s = clamp(v_stripe.w + 0.5 - abs(v_cap.z), 0.0, 1.0);
     // (the stroke's own colour between parted tracks, which on track of more stretches is the fragment's)
-    if (v_stripe_only > 0.5) { c = parted ? c : v_stripe.rgb; a *= s; }
+    if (strokeFlag(STRIPE_ONLY)) { c = parted ? c : v_stripe.rgb; a *= s; }
     else c = mix(c, v_stripe.rgb, s);
   }
   float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash) ? clamp(v_wire_hw + 0.5 - abs(abs(v_cap.z) - v_wire.w), 0.0, 1.0) : 0.0;
@@ -699,7 +692,7 @@ void main() {
   if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
   c = mix(c, v_wire.rgb, wire);
   // T-3378: a built busway's road: its kerbs solid, between them see-through, so a bus line under it shows; its dashes solid
-  if (v_road > 0.5) {
+  if (strokeFlag(ROAD)) {
     float kerb = max(1.0, 0.15 * v_cap.w);
     float k = clamp(abs(v_cap.z) - (v_cap.w - kerb) + 0.5, 0.0, 1.0);
     a *= max(max(0.3, k), wire);
