@@ -17,9 +17,24 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    freeze 20261217-034338 (0ca1d8dd6); fit board has the tree's US, JP, FR, GB, BR rows. After-check all pass (tree's
    notes/T-6732.md, now on master). The hold on master-code market writers is off. Told her: France's 300 km+ floor
    0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's far level may be ~10% low.
-4. **T-6741** stage 1 (demand explorer map): Astra `t6741` started 04:22 (tree t6741, run
+4. **T-6741** stage 1 LANDED 04:50 (398ab5903; serve.py 203813f68, GTMD data 84c47518e; twdemand registered,
+   8800 restarted). Its CARTO raster basemap now serves "API KEY REQUIRED" placeholder tiles: Sonnet builder
+   `t6741b` (run t6741b-20261217-045340, 45 min) swaps it for the game's basemap. Then stages 2-3. Old notes:
+   stage 1 (demand explorer map): Astra `t6741` started 04:22 (tree t6741, run
    artifacts/trainworld/codex/agents/t6741-20261217-042240; brief scratch/orchestrator/brief-t6741b.md). At its
-   landing: copy its serve.py over by hand, `serve.py add twdemand`, restart 8800, screenshot. Stages 2-3 after.
+   landing: copy its serve.py over by hand, regenerate tools/gtmdview/data.json with the command its report names
+   (told 04:38), `serve.py add twdemand`, restart 8800, screenshot. Stages 2-3 after. 04:40 it stopped on
+   `longtrip_fit.py --check` (r-40224d2b): the main tree's registry.json and market-rows.json were still China's
+   12-16 working copies (the T-6732 freeze came from the tree, so sync committed new json without touching the main
+   working copy, and the new tree copied the stale files). Restored both to HEAD in the main tree and t6741; resumed.
+   After any freeze made with --root elsewhere, `git restore` those game files in the main tree.
+5. **Korea's no-cut rebuild (T-6793, P2)**: plan committed (notes/T-6793-plan.md, VERDICT simplest): a prep landing
+   (borders.json KR 5; seo on the 2025 census; plan_edit spec notes/T-6793/KOR.json), then jobs t6793-kr-plan (2 min),
+   t6793-kr-test (seo, jej, bus, ~30 min), t6793-kr-rebuild (all KR, ~1.5 h, added only after the test ends clean);
+   t4876-seo dropped into it. Running: with-cut measure `fit_board.py measure KR --label "With cut, 12-17"` (cmd
+   48512, claim world-kr-measure, scratch/orchestrator/kr-measure.log) and the Neon plan check (bg, out
+   notes/T-6793-check.md: PASS WITH FIXES, committed). Prep landing: Sonnet builder `t6793` (run
+   t6793-20261217-045230; launch wrongly declared serve.py#*, harmless). After it lands: add the three jobs.
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
 - **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
