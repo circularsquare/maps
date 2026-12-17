@@ -73,16 +73,19 @@ try {
     T.settled = () => c.pending.size === 0 && pm.pendingNow().out.length === 0 && !tw.tools.waitingClicks.length && !tw.tools.clicksOut && !tw.tools.placing && tw.renderer.netVersion === tw.world.value?.version && cm.clickWorld() === tw.world.value;
     /** the counts of the world the tools pick on (as lib/reads.mjs `counts` reads `world`) */
     T.counts = () => { const w = cm.clickWorld(); return { lines: w.save.lines.length, stations: w.save.stations.length, edges: w.edges.length, nodes: w.nodes.size }; };
-    /** nodes within `m` metres of a point in the world the tools pick on, with their track degree and whether a train station */
     T.near = ([lng, lat], m) => {
-      const w = cm.clickWorld(), deg = new Map();
-      for (const e of w.edges) for (const n of [e.a, e.b]) deg.set(n, (deg.get(n) ?? 0) + 1);
+      const w = cm.clickWorld();
       const k = 111320, out = [];
       for (const n of w.nodes.values()) {
         const d = Math.hypot((n.lng - lng) * k * Math.cos((lat * Math.PI) / 180), (n.lat - lat) * k);
-        if (d <= m) out.push({ id: n.id, d: Math.round(d), deg: deg.get(n.id) ?? 0, station: n.platform > 0 && !n.bus && !n.port });
+        if (d <= m) out.push({ id: n.id, d: Math.round(d), anchor: n.anchor, station: n.platform > 0 && !n.bus && !n.port });
       }
       return out;
+    };
+    T.onTrack = ([from, to, point]) => {
+      const ends = [from, to].map((p) => T.near(p, 60).map((n) => n.id));
+      const edge = cm.clickWorld().edges.find((e) => ends.every((ids) => ids.includes(e.a) || ids.includes(e.b)));
+      return T.near(point, 150).filter((n) => edge && n.station && n.anchor === edge.id);
     };
   }, [SELF, DROPS, NOPATCH]);
   const settle = async (what) => {
@@ -129,11 +132,12 @@ try {
   await g.act.tool('station');
   await g.act.press(N);
   const a2 = await acted(), w2 = await page.evaluate(() => window.t4214.waiting()), h2 = await heldCounts(), l2 = await page.evaluate((m) => window.t4214.lag(m), m2);
-  const heldOn = (await page.evaluate((p) => window.t4214.near(p, 150), N)).filter((n) => n.station);
+  const onTrack = (a, b, p) => page.evaluate((args) => window.t4214.onTrack(args), [a, b, p]);
+  const heldOn = await onTrack(C, D, N);
   await page.evaluate(() => window.t4214.release());
   await settle('track then station');
-  const c2 = await counts(), onTrack = (await page.evaluate((p) => window.t4214.near(p, 150), N)).filter((n) => n.station);
-  report(a2 && h2.stations === c1.stations + 1 && heldOn.length === 1 && heldOn[0].deg === 2 && c2.edges === c1.edges + 2 && c2.stations === c1.stations + 1 && onTrack.length === 1 && onTrack[0].deg === 2, 'track then station: the station went on the new track before its network', { acted: a2, lag: l2, waiting: w2, before: c1, held: h2, after: c2, station: onTrack });
+  const c2 = await counts(), station = await onTrack(C, D, N);
+  report(a2 && h2.stations === c1.stations + 1 && heldOn.length === 1 && c2.edges === c1.edges + 1 && c2.stations === c1.stations + 1 && station.length === 1, 'track then station: the station went on the new track before its network', { acted: a2, lag: l2, waiting: w2, before: c1, held: h2, after: c2, station });
 
   // 3. a station, then a delete of the track past it at once
   const E = [-73.96, 40.634], F = [-73.945, 40.634], S = along(E, F, 0.4);
@@ -173,7 +177,7 @@ try {
   await page.evaluate(() => window.t4214.release());
   await settle('stations then a switch to delete');
   const c6 = await counts();
-  const onP = (await Promise.all([0.3, 0.7].map((f) => page.evaluate(([p, m]) => window.t4214.near(p, m), [along(P, Q, f), 150])))).map((ns) => ns.filter((n) => n.station && n.deg === 2).length);
+  const onP = (await Promise.all([0.3, 0.7].map((f) => onTrack(P, Q, along(P, Q, f))))).map((ns) => ns.length);
   const atGH = (await Promise.all([G, H].map((p) => page.evaluate(([p, m]) => window.t4214.near(p, m), [p, 60])))).map((ns) => ns.length);
   report(a4 && c6.stations === c5.stations + 2 && onP.every((n) => n === 1) && atGH.every((n) => n === 0), 'stations then a switch to delete: both stations went in, then the delete, before the network', { acted: a4, waiting: w4, before: c5, after: c6, stationsOnTrack: onP, leftAtDeleted: atGH });
   const wsAll = await page.evaluate(() => window.t4214.worldSets);

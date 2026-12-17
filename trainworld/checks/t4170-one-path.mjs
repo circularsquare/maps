@@ -78,10 +78,13 @@ try {
     const mid = stops.slice(1, -1).map((n) => byNum.get(n)).filter((s) => s?.built);
     const nd = (s) => w.nodes.get(s.num);
     const stopSet = new Set(stops);
-    const longEdge = w.edges.filter((e) => e.built && !e.kind && e.lengthM >= 400 && (stopSet.has(e.a) || stopSet.has(e.b))).sort((a, b) => a.lengthM - b.lengthM)[0]
-      ?? w.edges.filter((e) => e.built && !e.kind && e.lengthM >= 400).sort((a, b) => a.lengthM - b.lengthM)[0];
-    const at = longEdge ? [(w.nodes.get(longEdge.a).lng + w.nodes.get(longEdge.b).lng) / 2, (w.nodes.get(longEdge.a).lat + w.nodes.get(longEdge.b).lat) / 2] : [nd(mid[0]).lng, nd(mid[0]).lat];
-    return { line: line.num, fast: !!w.lineStats[line.id]?.fast, del: mid[Math.floor(mid.length / 2)]?.num, plat: mid[1]?.num, platLen: mid[1] ? nd(mid[1]).platform : 0, name: mid[1]?.name, at };
+    const occupied = new Set([...w.nodes.values()].map((n) => n.anchor));
+    const touches = (e) => Number(stopSet.has(e.a) || stopSet.has(e.b));
+    const edge = w.edges.filter((e) => e.built && !e.kind && e.lengthM >= 800 && !occupied.has(e.id))
+      .sort((a, b) => touches(b) - touches(a) || a.lengthM - b.lengthM)[0];
+    if (!edge) throw new Error('no built rail piece with room for the station');
+    const at = window.tw.toLngLat(...window.tw.pointAlong(window.tw.renderer.net.edgePts.get(edge.id), 0.5));
+    return { line: line.num, fast: !!w.lineStats[line.id]?.fast, del: mid[Math.floor(mid.length / 2)]?.num, plat: mid[1]?.num, platLen: mid[1] ? nd(mid[1]).platform : 0, name: mid[1]?.name, edge: edge.id, at };
   });
   console.log('site', JSON.stringify(site));
   /** `at` a quarter of the way in from the left, clear of the panels and the loading card */
@@ -93,29 +96,11 @@ try {
   if (await dlg.count()) await dlg.locator('button').first().click();
 
   // 1. a station with the station tool, on built track near the centre (its ghost's box drawn at the click)
-  const spot = await page.evaluate(() => {
-    const tw = window.tw, n = tw.renderer.net, w = tw.world.value, built = new Set(w.edges.filter((e) => e.built).map((e) => e.id));
-    const canvas = tw.map.getCanvas(), cr = canvas.getBoundingClientRect(), W = canvas.clientWidth, H = canvas.clientHeight;
-    let best = null;
-    for (const [edge, pts] of n.edgePts) {
-      if (!built.has(edge)) continue;
-      const e = w.edges.find((x) => x.id === edge);
-      if (!e || e.lengthM < 400) continue;
-      const k = 3 * Math.floor(pts.length / 6);
-      const [x, y] = tw.overlay.toScreen(pts[k], pts[k + 1]);
-      // clear of the panels, tool bars, and the loading card
-      if (x < 100 || x > W - 100 || y < 200 || y > H - 200) continue;
-      if (document.elementFromPoint(cr.left + x, cr.top + y) !== canvas) continue;
-      const d = Math.hypot(x - W * 0.25, y - H / 2);
-      if (!best || d < best.d) best = { d, x, y, edge };
-    }
-    return best;
-  });
-  if (!spot) fail('no built edge on screen for the station');
-  const stationAt = spot ? await page.evaluate(([x, y]) => { const p = window.tw.map.unproject([x, y]); return [p.lng, p.lat]; }, [spot.x, spot.y]) : null;
+  await g.act.tool('station');
+  const spot = await g.state.trackPoint({ edge: site.edge });
+  if (!spot?.screen.onMap) fail('no built edge on screen for the station: ' + spot?.screen.cover);
+  const stationAt = spot?.lngLat;
   if (spot) {
-    // as a player points before clicking: the ghost (its box is what the click draws)
-    await g.act.tool('station');
     const [{ x: px, y: py, cover }] = await g.toScreen([stationAt]);
     if (cover) fail('the station spot is under ' + cover);
     await page.mouse.move(px - 20, py - 10);
