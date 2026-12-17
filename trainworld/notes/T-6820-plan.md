@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-17 10:13 (orchestrator, to t6820):** Anita (12-17): 'yeah to be clear also the short lead to finish the Y needs to be a real track.' For your L1: when the single joins both tracks, the join to the second track must be real stored track (built, priced, selectable, deletable), not only drawn. If the plan's 'drawn as a lead' is only a drawn connection, stop and report what is stored before building on.
 
+**Call made mid-build, 12-17 10:38 (orchestrator, to t6820):** Plan check fixes (notes/T-6820-check.md item 5), fold them in: (1) preview_route reads slot_ways from the first piece in pieces with the stroke's own track count, not pieces.first() (which is the Y when lay_y splits at w == 0). (2) Both ends carrying on a short segment: cap each Y at the same length, at most (original length - BRANCH_CLEAR) / 2, and leave a non-zero single between them; test it. (3) docs/ui-building.md lines ~302-308 still say a single never joins both tracks: rewrite them with the other docs. Also, her calls since: Construct on the single builds only that piece, and Add a track stays as it is (no change for either).
+
