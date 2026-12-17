@@ -195,7 +195,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent b6804)
   - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -973,6 +973,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
+- T-6808 [P2] {L:checks} New tests outside track name the rule they check
+  - Context: Her 12-17: 'lets do cheap step now yes': new tests in other areas name the rule they check, nothing cut. Like T-6768's track gate, for areas with a rules doc: saves first, then fares and costs, demand; an area with no rule list gets the simplest pointer the planner finds. About 40 min.
+  - Goal: A new Rust or app test in those areas lands only when it names the rule it checks; no existing test is cut
+  - Other: notes/T-6768-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1035,6 +1039,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
+- T-6809 [P2] {L:borders} The Philippines rebuilt with no cut (taking, 2026-12-17, agent t6809)
+  - Context: Next in her country order after Korea. Commute reach 5 km (T-6293). Fold in what waits for its next rebuild: T-6056's 2020 census by municipality and T-5056's approved zone fixes. Plan first, as notes/T-6793-plan.md, then the queue run.
+  - Goal: The Philippines' commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
+  - Other: Template notes/T-6793-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -1153,10 +1161,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
-- T-6803 [P2] {L:world-rebuild} Demand explorer shows short stubs and the pair on hover (taking, 2026-12-17, agent t6803)
-  - Context: Her 12-17 on T-6741's stage 1: too many full-length lines. Draw lines only at 100+ trips, as short stubs at the partner city like the game's; with a city selected, hovering another shows the trips between the two; hide a real lower bound the model is over 5x above.
-  - Goal: The explorer reads at a glance: few short stubs, and the pair figure on hover.
-  - Other: notes/T-6741.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

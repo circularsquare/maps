@@ -23,7 +23,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
 6. **T-6802** landed e00c17774 (trainworld orchestrator 8, 12-17 ~09:00): `fit_board.py refresh` runs before the
    freeze, trip_bands threaded (CN 329 s vs ~20 min). World-run hold lifted. Follow-up if wanted: rebuildq finish_data
-   passes no OMP_NUM_THREADS. **Next to start:** the next no-cut country by her order (the Philippines 5, with T-6056's
+   passes no OMP_NUM_THREADS. **Philippines (T-6809, P2):** Opus design round t6809 running (run claude/builders/t6809-20261217-085447) writing notes/T-6809-plan.md; it folds T-6056's
    2020 census and T-5056's zone fixes folded in; then the US, California at 7 km first): a plan like T-6793's.
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
