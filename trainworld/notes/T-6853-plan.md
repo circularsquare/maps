@@ -1,5 +1,7 @@
 # T-6853 plan: Syria, Lebanon and Jordan (2026-12-17)
 
+**Call made mid-build, 12-17 16:34 (orchestrator, to t6853):** Anita answered both asks: JO|PS uses the regular default 0.05 (her: 'seems like it's not a closed border'), not 0.01. Syria as planned, pre-war pattern, no bespoke rules (her: 'the best we can do without any weird bespoke complexity').
+
 Her 12-17: "after we finish with the US build stuff could we actually try adding new regions for syria/lebanon/jordan?
 they're like the only remaining 'hole' in asia ... people want to play here to connect their networks on either side."
 Procedure: docs/adding-a-country.md. Modelled on notes/T-3764.md (Caucasus, Afghanistan, batch 3). Planner probes:
