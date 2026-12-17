@@ -279,7 +279,7 @@ impl Network {
     }
 
     /// Each slot's way (`WAY_*`) on piece `e`, as the compile lays them and trains run: single track's from `edge_way`;
-    /// on 2+ tracks `Tracks::run_ways` (laid way with exact-stop openings, or both ways while held until Construct).
+    /// on 2+ tracks `Tracks::run_ways` (laid way, or both ways while held until Construct).
     pub fn slot_ways(&self, e: u32) -> Vec<u8> {
         let t = &self.edge_recs[e as usize];
         if t.recs().len() == 1 {
@@ -311,7 +311,7 @@ impl Network {
             return WAY_AB | WAY_BA;
         }
         let r = &recs[slot];
-        (if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }) | r.opened
+        if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }
     }
 
     /// Piece `e` of two or more tracks runs ways other than the running side's (`Tracks::own_ways`).
@@ -560,7 +560,7 @@ impl Network {
                     // single track pairs with itself where it runs both ways, whatever its record says; so does a
                     // track held running both ways (T-4520), its partner still planned
                     let held = self.edge_recs[i].holds(slot);
-                    let partner = if n == 1 || held || r.opened != 0 {
+                    let partner = if n == 1 || held {
                         (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32))
                     } else {
                         r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)

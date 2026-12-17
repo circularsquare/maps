@@ -535,17 +535,12 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 10 & 3 != crossover as u64 {
             *unknown += 1;
         }
-        for (s, ((((((t, j), &p), &h), i), &st), &op)) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets).zip(&opens).enumerate() {
+        for (s, (((((t, j), &p), &h), i), &st)) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets).enumerate() {
             t.set = st && n >= 2 || level < WAYS_BODY_LEVEL && n == 2 && t.way != 0 && t.way != super::super::compile::default_way(2, s, net.right_hand);
             t.join = *j;
             t.end = *i;
             t.planned = p;
             t.held = h;
-            if op != 0 && (n < 2 || t.set) {
-                *unknown += 1;
-            } else {
-                t.opened = op;
-            }
         }
         // a held track with no planned track beside it (or itself planned) is no state the model holds
         for s in 0..tracks.n() as usize {
@@ -553,6 +548,23 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 *unknown += 1;
                 tracks.recs_mut()[s].held = false;
             }
+        }
+        // Level 15-16 saves may carry dropped D5 opening bits: promote valid ones to player-set ways.
+        let mut opened_any = false;
+        for (s, &op) in opens.iter().take(tracks.n() as usize).enumerate() {
+            if op == 0 {
+                continue;
+            }
+            if n < 2 || tracks.recs()[s].set {
+                *unknown += 1;
+            } else if !tracks.holds(s) {
+                let way = tracks.ways(net.right_hand)[s] | op;
+                tracks.set_slot_way(s, way, net.right_hand);
+                opened_any = true;
+            }
+        }
+        if opened_any {
+            tracks.repair(net.right_hand);
         }
         // T-4727, T-4865, T-5091: each track's base offset (`TrackRec::off`), if stored
         for (t, &o) in tracks.recs_mut().iter_mut().zip(&offs) {

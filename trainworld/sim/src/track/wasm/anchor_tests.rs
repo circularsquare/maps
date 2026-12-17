@@ -240,7 +240,7 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
         use crate::track::compile::{WAY_AB, WAY_BA};
         use crate::track::net::{Join, Tracks};
         use crate::track::tracks::TrackRec;
-        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     }
     assert_eq!(a.run(lay_piece(&a.w.net, piece, d)), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());

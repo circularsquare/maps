@@ -511,7 +511,7 @@ impl TrackApi {
                     k.runs
                 };
                 let (k0, k1) = (keep_in(0), keep_in(1));
-                let runs = self.pick_best_runs(id, &d, vec![k0.clone(), k1], &[]).unwrap_or(k0);
+                let runs = self.pick_best_runs(id, &d, vec![k0.clone(), k1]).unwrap_or(k0);
                 self.commit_runs(id, runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
             }
             (Some(i), None) | (None, Some(i)) => {

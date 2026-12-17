@@ -85,7 +85,7 @@ impl Network {
                 let slot = if left { 0 } else { recs.len() };
                 recs.insert(slot, TrackRec {
                     key, way, partner: None, join, end: [0; 2], planned: planned && d.built,
-                    held: false, set: false, opened: 0, off: None,
+                    held: false, set: false, off: None,
                 });
                 keys.push(key);
             }
