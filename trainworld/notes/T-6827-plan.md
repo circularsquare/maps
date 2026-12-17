@@ -1,5 +1,7 @@
 # T-6827 plan: drop D5, stop clicks never change a track's direction
 
+**Call made mid-build, 12-17 11:54 (orchestrator, to t6827):** Review findings: artifacts/trainworld/claude/t6827-review.md (Opus, FIX - 2). Mid-build call on its PLAN CHANGE, settled by orchestrator 11: accepted, since it is what the plan's own 'What the player will see' promises. A side's circles are the platforms whose track runs that way (side_places); only on the side this line ends by at that station do they also include stub-turn platforms (reachable_places). open_end owns it and passes whether the line ends there into exact_places_for_side; exact_plat_exists and pinned_open keep reachable_places; no change to stub-turn code. Fix the docs lines the review names. Finding 2: drop auto_off from t6827_stop_clicks_never_change_ways and compare only pieces that existed before each click. Leave t6080's edited expectations as the review says they pass. Then run agent_cargo.py check and the full suite (agent_cargo.py test --full) and report. On failing tests: fix your own code and carry on; ask before changing an expected result, loosening a check, or changing a rule.
+
 Written 12-17 against master 66f90db8c. Read-only; nothing was built or run. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`, `docs/` or `notes/`. Source: her 12-17 "D5: yeah lets drop this i think its confusing
 ing ameplay too"; diagnosis artifacts/trainworld/review/berlin-stops-2026-12-17.md section 3.
