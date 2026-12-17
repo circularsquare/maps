@@ -8800,7 +8800,7 @@
    "order": 91,
    "id": "mai",
    "name": "Manila",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -8947,27 +8947,36 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:25:38",
-    "gated": "2026-12-08T01:26:18",
-    "shipped": "2026-12-08T05:20:29",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:57:45",
+    "shipped": "2026-12-17T10:28:38",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 133.6,
-     "stations": 1.3,
-     "places": 9.5,
-     "routes": 165.3,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 156.1,
+     "stations": 11.8,
+     "places": 9.7,
+     "routes": 171.5,
+     "merge": 2.1,
+     "everyday": 1.7
     },
+    "built_sha": {
+     "json_sha256": "2579a14ab40274967a38d3aa9140ffe6dc42e841440b73df89623434e4459966",
+     "bin_sha256": "c19c45ca385651234ad6bd554f6a40b8eba578841948c80edab8f6c140f0ff88"
+    },
+    "built_on": "565b31267667bc93",
+    "gated": "2026-12-17T10:00:38",
     "gate": {
      "warn": [
-      "top_cell_jobs 52529.2578125",
       "top_school_cell_pupils 6000.00048828125"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "a7e632b67d02f4b799fcb49af2bbf7ec2672d85366d8c9d7bc0a27cb9a445a01",
+     "bin_sha256": "101012283fe4428bd0c41856b50459fa11114ac612b08261b191f77102bdc61a"
     }
    },
    "gate_relax": {
@@ -22720,7 +22729,7 @@
    "order": 241,
    "id": "ceb",
    "name": "Cebu City",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -22784,25 +22793,36 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Tabogon and Oslob lie apart from Cebu City; go to Toledo and Dumaguete zones (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-231913",
-    "built": "2026-12-07T23:55:07",
-    "gated": "2026-12-07T23:57:40",
-    "shipped": "2026-12-08T05:20:30",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:53:35",
+    "shipped": "2026-12-17T10:28:28",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 87.5,
-     "stations": 1.0,
-     "places": 3.1,
-     "routes": 28.8,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 56.7,
+     "stations": 4.7,
+     "places": 5.7,
+     "routes": 29.8,
+     "merge": 1.4,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "f555d16f303c2ed30b14a554ceae9a56ee18ebb8776318f19945f45297bdc4bc",
+     "bin_sha256": "1b4c474d35bd6b1f957e8583b4109acaf37b21cab83098bb4fc863b616eac95f"
+    },
+    "built_on": "0a3af617b999cb2e",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "b3013dc0827fddd93a5e81a5d016bc9c0aa54519afe91a9a8831d84f67219ada",
+     "bin_sha256": "b89aa48933420150d0ecfed995fcd00cec33231a92ea6ef37a8859546ce88316"
     }
    }
   },
@@ -27954,7 +27974,7 @@
    "order": 300,
    "id": "ang",
    "name": "Angeles",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -28028,34 +28048,37 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261210-042749",
-    "built": "2026-12-10T04:48:01",
-    "shipped": "2026-12-10T06:50:54",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:54:20",
+    "shipped": "2026-12-17T10:28:29",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 531.8,
-     "stations": 5.3,
-     "places": 2.6,
-     "routes": 53.1,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 65.0,
+     "stations": 8.4,
+     "places": 3.6,
+     "routes": 66.0,
+     "merge": 1.5,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "e3b8a3e6d61c51c42dac571dee6d44bf45cafb05a2183ee32b68fcd00792cd6a",
-     "bin_sha256": "b3587b2b52d930192fbc2f6d23d7a1fc066767b3e40ce4ec473dbb695a9ecba0"
+     "json_sha256": "052bc810873fc96c47e02f547fad02e0e811becccee6306722af8d85bb7f365f",
+     "bin_sha256": "334f170fc7333f63d338829cf4007a055545f20a058f1d4a549f1246bd62b1d0"
     },
-    "built_on": "715cdbc69dc5f118",
-    "gated": "2026-12-10T05:26:53",
+    "built_on": "eb248fcd554db64e",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.5022790266710415"
+      "pop_vs_fua_other 1.547928621413217",
+      "top_school_cell_pupils 5110.439453125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "f2f800dc54e74ac946f198559e69ea623dc7afbfd323cd9de21a8d7753e6757a",
-     "bin_sha256": "ce70232a18a038d544668bb98e5c8a51f93236e55633b7047ab6d589367aa140"
+     "json_sha256": "da88b4beb805f3468803116f13925244b6256a5ae334458b40b335dea0550b4f",
+     "bin_sha256": "a674f801049dfa4e03bdd205b27063278276190e04c7521e86ccab5bc377b397"
     }
    },
    "gate_relax": {
@@ -31600,7 +31623,7 @@
    "order": 347,
    "id": "dav",
    "name": "Davao City",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -31647,27 +31670,37 @@
       "30758251B32027532063507"
      ]
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:21:54",
-    "gated": "2026-12-08T01:26:10",
-    "shipped": "2026-12-08T05:20:31",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:53:51",
+    "shipped": "2026-12-17T10:28:30",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 47.5,
-     "stations": 1.3,
-     "places": 4.5,
-     "routes": 30.1,
-     "merge": 1.3,
-     "everyday": 1.7
+     "build": 53.7,
+     "stations": 22.5,
+     "places": 3.6,
+     "routes": 29.3,
+     "merge": 1.6,
+     "everyday": 2.1
     },
+    "built_sha": {
+     "json_sha256": "9c7a1880b4d97eccbe1fa15ee365b39124d2abb34805d84d1532d98a16d1a096",
+     "bin_sha256": "dbe3cf740037a879b42cb835e74067f97612d5d52d4c9f2a9ef10bab44460f50"
+    },
+    "built_on": "3f78a297713e75ff",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.5824950407436171",
-      "top_zone_jobs_share 0.11883674157910354"
+      "pop_vs_plan 0.8447149661153663",
+      "pop_vs_fua_other 1.4458917561959583"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "d4ae1237751c7237abac62aafb3a77d1e7c3c959b0d716870beb217e1d01e7a3",
+     "bin_sha256": "0a04e89ba6a3deb753ad20806c4f2a8f72698ab705dbcaefb083e7737c4ea352"
     }
    },
    "gate_relax": {
@@ -146995,7 +147028,7 @@
    "id": "smg",
    "name": "San Miguel",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147063,24 +147096,34 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:24:06",
-    "gated": "2026-12-08T01:26:14",
-    "shipped": "2026-12-08T05:20:32",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:54:47",
+    "shipped": "2026-12-17T10:28:31",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 68.9,
-     "stations": 1.3,
-     "places": 6.0,
-     "routes": 50.2,
-     "merge": 1.0,
-     "everyday": 1.2
+     "build": 88.2,
+     "stations": 9.6,
+     "places": 6.5,
+     "routes": 63.6,
+     "merge": 1.4,
+     "everyday": 1.9
     },
+    "built_sha": {
+     "json_sha256": "efa927ce52becec4b104950467063fda978d531e41931efc420a859ee132fba3",
+     "bin_sha256": "ef1b89a0ce1fc21548db8a4ab3b82cda17fea63bd5b78ba3bd6c2b4089d8b6e8"
+    },
+    "built_on": "a83ab3ba49d0715a",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "98aa253370894d72afd63daa36e0c1fa4e9a3b501fc23cc925e4b10184a034c0",
+     "bin_sha256": "c2b7b4b7a41253ae8210abadfbaf14d6485c9357a9c1230393c89093dfba31ee"
     }
    }
   },
@@ -147089,7 +147132,7 @@
    "id": "lpa",
    "name": "Lipa City",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147120,7 +147163,7 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "units": {
     "PHL": [
@@ -147139,21 +147182,31 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:32:51",
-    "gated": "2026-12-08T01:26:35",
-    "shipped": "2026-12-08T05:20:32",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:56:03",
+    "shipped": "2026-12-17T10:28:39",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 21.1,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 22.4,
-     "merge": 1.0,
-     "everyday": 1.1
+     "build": 36.4,
+     "stations": 2.7,
+     "places": 3.4,
+     "routes": 27.3,
+     "merge": 1.4,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "036297ccb9188a2c314fae210a5b970f39db2895226bd850adcd62e1f75fe7d8",
+     "bin_sha256": "1280805c8a04647f96527ad111ab0c78cac335e83a65229b71fefd81ed10582d"
+    },
+    "built_on": "422c2a23545ff5f4",
+    "gated": "2026-12-17T10:00:38",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "cdfc87957066d748bdfdc4f56831a127c1ff502d95d854d94f070e5d8739e81d",
+     "bin_sha256": "509df9f4c717f28792d8fcdc83592afa54faa08deb1f89c40a42b15584f86d1a"
     }
    }
   },
@@ -147162,7 +147215,7 @@
    "id": "spb",
    "name": "San Pablo City",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147193,7 +147246,7 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "units": {
     "PHL": [
@@ -147216,24 +147269,34 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:32:00",
-    "gated": "2026-12-08T01:26:34",
-    "shipped": "2026-12-08T05:20:33",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:55:33",
+    "shipped": "2026-12-17T10:28:37",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 17.6,
-     "stations": 1.1,
-     "places": 2.7,
-     "routes": 17.7,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 31.1,
+     "stations": 3.2,
+     "places": 4.2,
+     "routes": 23.2,
+     "merge": 1.8,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "1b5224ed356be70b67c2e9e5cc1943d1c91e0d71d57aee84d37fa014480a1718",
+     "bin_sha256": "702fb94f43c834607b8d5012dd78322fc6441473f8acb822a051f55b9e4cccd0"
+    },
+    "built_on": "27b0387b7992af0a",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.16677861331104338",
+      "pop_vs_plan 0.7728399501919093",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "105d2bff5002d85ab2d1b1529575b8fcea7171b0f38fd36f411d43be38bf91cd",
+     "bin_sha256": "1c2cc59853fe5a01e3d97f8bd6ae2e07ac394e691e82946305fb5d45b754d330"
     }
    }
   },
@@ -147242,7 +147305,7 @@
    "id": "nab",
    "name": "Nasugbu",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147306,24 +147369,34 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:25:00",
-    "gated": "2026-12-08T01:26:16",
-    "shipped": "2026-12-08T05:20:34",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:53:34",
+    "shipped": "2026-12-17T10:28:32",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 25.2,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 25.1,
-     "merge": 1.0,
-     "everyday": 1.1
+     "build": 53.7,
+     "stations": 4.3,
+     "places": 4.5,
+     "routes": 32.0,
+     "merge": 1.4,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "5accfc0d27d2dddbbe05d5f0066a34d4972233a8e0cee8a70f508c03d37776f4",
+     "bin_sha256": "614214c2c0304e712b76e7689fad1a00ef0fe74ccb3ff14d6879973e71336dd6"
+    },
+    "built_on": "c6cce1a9145ca603",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "029c7b1534da3c26dfa470b2935e9f93147e1ad7069df91265df68f9dff1af1d",
+     "bin_sha256": "9932ccde4112ba55c16985c2305e6023aacda2c4b3f7d25d037f575d87c77bfd"
     }
    }
   },
@@ -147332,7 +147405,7 @@
    "id": "tna",
    "name": "Tanay",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147400,26 +147473,37 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:26:30",
-    "gated": "2026-12-08T01:26:21",
-    "shipped": "2026-12-08T05:20:35",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:54:52",
+    "shipped": "2026-12-17T10:28:33",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 22.0,
-     "stations": 0.9,
-     "places": 2.6,
-     "routes": 16.1,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 37.0,
+     "stations": 8.8,
+     "places": 3.8,
+     "routes": 20.3,
+     "merge": 1.7,
+     "everyday": 2.4
     },
+    "built_sha": {
+     "json_sha256": "05797daad18fbc1aa89589eadd7c9dc0f2bc786c541855d29f1cabc1754aa54f",
+     "bin_sha256": "73cabb44c8560b9b72c668f5586ede87a09640d3c67f4649b75751fbe1a39262"
+    },
+    "built_on": "d7cba9c1feb32527",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
+      "drive_factor_median 2.0200555277086965",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5c376e1f7f8b1333573457555ea3bd9ffda6eca4213da4483069696db7b335d4",
+     "bin_sha256": "ad72ac9d47942b4838124d68d520fc4dc69a3f124c17e2e9b5373fb47c72efbf"
     }
    }
   },
@@ -147428,7 +147512,7 @@
    "id": "kpa",
    "name": "Kapatagan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147486,26 +147570,37 @@
      "task": "T-4686",
      "why": "Kapatagan kept as shipped before the Philippines replan, so Iligan forms from the east side of Panguil Bay only"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:27:17",
-    "gated": "2026-12-08T01:26:23",
-    "shipped": "2026-12-08T05:20:35",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:54:26",
+    "shipped": "2026-12-17T10:28:34",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 11.3,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 8.4,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 26.0,
+     "stations": 3.0,
+     "places": 2.4,
+     "routes": 12.5,
+     "merge": 1.4,
+     "everyday": 1.9
     },
+    "built_sha": {
+     "json_sha256": "a3e5c92e4e1b0e3224a095ab0134d53f88e8596d4e59c27dd75c420e326c2a15",
+     "bin_sha256": "e9d1d65f8bdbcf2593b77abfbafb5b61eb81684873e07931c8dab51443de8859"
+    },
+    "built_on": "f02bf77aa4a89825",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1532024399616344"
+      "pop_vs_plan 0.6713593066127677",
+      "pop_vs_ghsl_other 0.6737741959712163"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "fdb53b0aa4f4fdc9c18defe4674a601c4210adf235645c944c391432d183f64f",
+     "bin_sha256": "a8b4837193aba07ec8dd3103b15b5cf4aacd810df9e6eebec38fe7b0c881e176"
     }
    },
    "gate_relax": {
@@ -147517,7 +147612,7 @@
    "id": "ler",
    "name": "Lemery",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147573,27 +147668,36 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:28:55",
-    "gated": "2026-12-08T01:26:26",
-    "shipped": "2026-12-08T05:20:36",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:54:46",
+    "shipped": "2026-12-17T10:28:35",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 18.1,
-     "stations": 1.7,
-     "places": 4.2,
-     "routes": 17.9,
-     "merge": 1.9,
-     "everyday": 2.1
+     "build": 28.2,
+     "stations": 2.9,
+     "places": 2.4,
+     "routes": 16.0,
+     "merge": 1.4,
+     "everyday": 1.9
     },
+    "built_sha": {
+     "json_sha256": "1afd056146c9132b5738238bc945b7639b5c7af77fe72187e3bdd36ae008ed13",
+     "bin_sha256": "1feb732c5d258410d1397f3a7db7e78aace6452a790fc69b0b5f59cccb1641b0"
+    },
+    "built_on": "ad4e618388926eeb",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14735333537729992",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "b54bbb1d45ede1637fa0e121bd30ce70978d099d404ade539f203a4ee783f5ce",
+     "bin_sha256": "e75a5fc0c9d7ba26f5fd47f840c25bebfc04b251aac230ab5c6bea2cb79ca921"
     }
    }
   },
@@ -147602,7 +147706,7 @@
    "id": "ctg",
    "name": "City of Balanga",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -147658,26 +147762,34 @@
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
     },
-    "rebuilt_for": "T-4686"
+    "rebuilt_for": "T-6809"
    },
    "run": {
-    "run_batch": "20261207-235814",
-    "built": "2026-12-08T00:29:32",
-    "gated": "2026-12-08T01:26:27",
-    "shipped": "2026-12-08T05:20:37",
+    "run_batch": "20261217-092114",
+    "built": "2026-12-17T09:55:15",
+    "shipped": "2026-12-17T10:28:36",
     "rebuilt_from": "shipped",
+    "claim": "20261217-092114",
     "steps": {
-     "build": 21.7,
-     "stations": 1.4,
-     "places": 3.0,
-     "routes": 12.3,
-     "merge": 1.3,
-     "everyday": 2.2
+     "build": 30.1,
+     "stations": 2.8,
+     "places": 2.6,
+     "routes": 13.5,
+     "merge": 1.5,
+     "everyday": 1.9
     },
+    "built_sha": {
+     "json_sha256": "dcd7fd03f8d9ca39b7644b9e94d83bba5207000078586dc415bdd9a7f6bc9936",
+     "bin_sha256": "1c30c4960d0328242fbc0c43063044b353f76b2020fc754ad2551f7875221df8"
+    },
+    "built_on": "e77bca6a8752ba17",
+    "gated": "2026-12-17T09:58:03",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10595592456113086"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "8799924eeb3a640b1d8ac123b2671eb6e0bd0cf59375ac0eebfd82c8ce49b060",
+     "bin_sha256": "66445d5729f6a09c73be42240d1ffcd99cd4d033446099563db667e230ae4f6e"
     }
    },
    "gate_relax": {
