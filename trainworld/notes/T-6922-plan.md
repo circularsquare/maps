@@ -3,6 +3,23 @@
 Planner, world data orch 18, 12-17. Written against master 76e0d1582. Nothing here was run. Diagnosis:
 artifacts/trainworld/scratch/t6922-diag/report.md (cause: the Wikidata query's 10-sitelink gate).
 
+## Mid-build calls (orch 18, 12-17 ~19:40; these override the plan below)
+- **Her call: every kind drops to 5 sitelinks, with a cap instead of the ticketed split.** Her words: "i think we can
+  maybe just lwoer bar. perhaps we set a safety like... maybe like a city shouldn't have more than 1 attraction per
+  100k people. but yeah i think we can loer bar, churches and statues whatever." So: TICKETED and
+  MIN_SITELINKS_TICKETED go; one floor of 5 for all kinds (a usable visitor figure still passes on its own).
+- **The cap**: a city keeps at most ceil(people / 100,000) attractions, at least 1, the largest by visits first. A
+  place with a usable Wikidata visitor figure is always kept and counts toward the cap. "City" is the game zone the
+  place falls in and its people; if the pipeline has no clean place-to-zone lookup at this step, use the place's own
+  people within POP_KM and the kept places within POP_KM, and say which in the report. Applied once, after the
+  100,000 floor and the merges; OSM fill places count toward it too. Report how many places the cap drops, by country.
+- **Done when, changed**: item 5's flood check becomes: no city over its cap, and the Leeds, London and Kyoto boxes
+  list every added place by name and class in notes (she can judge churches and statues herself). Items 1-4 stand.
+- **Shared data is written by the rebuild queue, not the worker** (orch 18): worker runs may not write data/built
+  (twpaths.writable, T-5727). So this task lands in two: landing 1 is the code (gate, cap, cache paths, the hard
+  stop), with --left; then the orchestrator queues the harvest and the fetch as rebuild-queue jobs on master's code;
+  landing 2 is the build from those caches, the report, the same-run master comparison and attractions.json.
+
 ## Simplest model and invariant
 - **Invariant: a Wikidata place is a candidate when it has a visitor figure, or 10 or more sitelinks, or 5 or more
   if it is a ticketed kind** (museum, zoo, aquarium, amusement park, theme park, water park, botanical garden,
