@@ -18,9 +18,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Hurghada (domestic/abroad share per place, visitors at hotels); Africa floor in the fit, lifting open-on-paper
    borders; closed borders median x 0.01; hand guesses for important missing pairs (Egypt-Libya, Iran-Afghanistan);
    Dubrovnik via a general rule (an airport's own zone always takes a share). Visitors signal: OSM hotel and guest-house
-   counts (her 12-17). Running 11:59: Opus planner helper t6730p (board helper) rewrites the plan with all her
-   answers, sizes/splits it by landing, writes Serbia/Poland targets for her into notes/T-6730.md. Then: Neon plan
-   check, show her Serbia/Poland, file the split, build; sim/ and app/ landings are the trainworld orchestrator's. Ack filed.
+   counts (her 12-17). Plan rewritten and Neon-checked (fixes folded, 73815e605), split by landing: L1 T-6845
+   border factors, Opus builder t6845 started 12:18; L2 T-6846 OSM visitors, Opus builder t6846 started 12:19 (told
+   not to touch tools/gtmdview_plan.py, which t6845 holds: after T-6845 lands, have places_json changed as t6846's
+   report says); L3 = T-6730 itself, the switch (sim/ and app/, trainworld orchestrator lands), after both; L4
+   T-6847 explorer catchments, any slot. Serbia/Poland and "why after isn't real" told to her 12:15. Ack a-22 open.
 3. **Explorer and twtrips:** T-6812 landed 12:05 (dd2de170e). twdemand's map ask fails (KeyError 'wdc', helper.py
    prepare) while the US build has wdc out of registry.json; check it on 8800 once t6814-us-build ends. T-6841 (twtrips
    country totals on hover, Airports tab map fix, plus her tiny-country click dots) Astra t6841, started 11:59.
