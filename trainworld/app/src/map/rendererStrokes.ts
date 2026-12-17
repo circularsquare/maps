@@ -7,7 +7,7 @@ import { chunkBoxes, mergeRanges, patchSignificance, patchSimplified, significan
 import { StrokeGather, bindBands } from "./strokeGather";
 import { type Strokes } from "./networkTypes";
 import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
-import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
+import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
 
@@ -499,18 +499,34 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
     s.boxesFrom = undefined;
   }
   if (vao === s) boxes = st.boxes;
-  const ranges = visibleRanges(boxes!, vao.count, project, w, h, CULL_MARGIN_PX, cullLevel(zoom));
+  const cull = (margin: number) => visibleRanges(boxes!, vao.count, project, w, h, margin, cullLevel(zoom));
+  const ranges = cull(CULL_MARGIN_PX);
   if (!ranges) return { vao, ranges: null };
-  let total = 0;
-  for (let i = 1; i < ranges.length; i += 2) total += ranges[i];
+  const total = rangeTotal(ranges);
   if (!total) return { vao, ranges };
   // (the full set's segments as the slots they are in, T-4262; the gathered instances are read from the arrays)
   if (!rnd.strokeGather || total > GATHER_MAX) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
-  g.fill({ seg: b.seg, colour: b.colour, edge: b.edge, level: b.level, flags: b.flags, speed: shownOf(rnd, b), lane: b.lane, band: b.band, wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full: lines ? (used ? used.fu : rnd.linesFull) : trackFull(b) }, ranges, total);
+  const cpu = {
+    seg: b.seg, colour: b.colour, edge: b.edge, level: b.level, flags: b.flags, speed: shownOf(rnd, b), lane: b.lane, band: b.band,
+    wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full: lines ? (used ? used.fu : rnd.linesFull) : trackFull(b),
+  };
+  const { uploads, perSegV } = rnd;
+  if (!g.covers(cpu, ranges, uploads, perSegV)) {
+    const padded = cull(CULL_MARGIN_PX + GATHER_PAD_PX) ?? [0, vao.count];
+    const n = rangeTotal(padded);
+    if (n <= GATHER_MAX) g.fill(cpu, padded, n, uploads, perSegV);
+    else g.fill(cpu, ranges, total, uploads, perSegV);
+  }
   return { vao: g, ranges: null };
+}
+
+function rangeTotal(ranges: number[]) {
+  let total = 0;
+  for (let i = 1; i < ranges.length; i += 2) total += ranges[i];
+  return total;
 }
 
 /** T-6169: a track set's `a_full` as its buffer holds it (its pieces' local units along, for the Profit view), kept per set */

@@ -241,6 +241,8 @@ export const LOD_TOP_ZOOM = 15, LOD_TOL_PX = 0.25, CULL_ZOOM = 7, CULL_MARGIN_PX
 /** T-1644: a set's visible instances are gathered into one buffer (strokeGather.ts) when there are at most
  * this many; more are drawn by ranges, a gap of RANGE_GAP instances or fewer drawn through */
 export const GATHER_MAX = 40000, RANGE_GAP = 512;
+// Leave room for about ten frames of panning at 12 CSS px per frame between uploads.
+export const GATHER_PAD_PX = 128;
 /** the finest chunk boxes tested at `zoom` (strokeLod.ts level 0 is a chunk): below zoom 12 the globe's
  * projection makes each box test dear, and boxes of 128 or 1024 instances are fine enough */
 export const cullLevel = (zoom: number) => (zoom < 10 ? 2 : zoom < 12 ? 1 : 0);
