@@ -1,36 +1,34 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session f756d906-2e70-49a3-812c-c7626f214d98, name world data orch 23, account 1, since 2026-12-16 23:19
-Updated: 2026-12-17 08:30
+Updated: 2026-12-17 11:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-## Next (12-17 08:30, times local)
+## Next (12-17 11:55, times local)
 
-1. **Korea done** (T-6793 archived): 24 of 24 rows shipped at 5 km no cut; the run's own freeze hit the 30-min step
-   limit re-measuring ~40 stale fit rows (T-6802 filed, P2), so frozen by hand 20261217-075509 (28 min), synced
-   e18cb4a45. Fit vs with-cut: trips 1.877 to 1.862, far 0.301 to 0.199, between 3.236 to 1.891 (-42%, plan said
-   20-30%; census 1.48). After-checks clean: notes/T-6793-afterchecks.md. Told her.
-2. **China done 00:14** (T-6709): after-checks notes/T-6709-afterchecks.md; for T-5549 Hong Kong commuters 1.50x
-   published, for T-3270 Pudong's staff 0.45 of its figure.
-3. **T-6754** landed 01:12. Purposes (T-6778) are in her thinking stage ("needs a lot more thought"); start nothing.
-4. **T-6732** landed 043767897 (game json 0ca1d8dd6). All after-checks pass. Told her France's 300 km+ floor
-   0.0073 against 0.00805 in the EMP microdata (Europe's far may be ~10% low).
-5. **T-6741** stage 1 landed (398ab5903, twdemand on 8800, OpenFreeMap basemap cf89bdf7c). Next: stages 2-3.
-   Her 12-17 fixes split out as **T-6803** (100+ trips, stubs at the partner like the game's, pair figure on hover,
-   hide floors the model is 5x+ above): landed a8cb40033, checked on 8800 (review/twdemand-lyon-paris.jpg). Stub 26 px
-   is the builder's guess ("an improvement", her 12-17). **T-6810** stub colours by verdict (her green / yellowgreen / orange-red; floor near 1-1.25x, ceiling 0.8-1, estimate 1.25-2x near, 2x+ past): Sonnet builder t6810 running (run claude/builders/t6810-20261217-085722); check on 8800 at landing. T-6810 landed 09:00, helper restarted. **T-6812** (tapered 52 px triangle stubs, dots by worst verdict, country rows worst first; her "continue building as planned"): brief scratch/orchestrator/brief-t6812.md written, NOT launched: board at her max of 7 agents. When a slot frees (she said wait, 12-17), in order: T-6812, T-6813 (status warning), T-6741 stage 3 (dials). T-6741 is now only stage 3, live dials. She accepted Korea's between 1.89 ("fine").
-   After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
-6. **T-6802** landed e00c17774 (trainworld orchestrator 8, 12-17 ~09:00): `fit_board.py refresh` runs before the
-   freeze, trip_bands threaded (CN 329 s vs ~20 min). World-run hold lifted. Follow-up if wanted: rebuildq finish_data
-   passes no OMP_NUM_THREADS. **US (T-6814, P2):** prep landed 12-17 16:2x UTC (borders.json US 26 from CA sweep: 26 km gives CA between 3.10 vs census 3.12, far 0.211; NE 4.52 vs 3.37; table notes/T-6293-us.md Stage 2). Her 12-17: 25 km, landed (t6814c). t1933-us dropped; job 1 t6814-us-build queued, runner started 11:35 (pid 44620, ~2.5 h). When it ends clean: add job 2 (`world_run.py solve T-6814 US`, plan section 4), then fit vs the with-cut row (trips 3.152, far 0.234, between 4.212), to her if between outside 1.99-4.64, far < 0.157, trips > 2%. Then: rebuildq drop t1933-us, add job 1 from scratch/t6814b/job1.json, run; job 2 after. **Philippines DONE 10:38** (T-6809, T-6056 archived): 12 rows rebuilt, 99 on the 2020 census, 5 km no cut; freeze 20261217-103605 by the run itself; fit trips flat, far 0.176 to 0.146, between 3.81 to 2.94; after-checks clean (notes/T-6809-afterchecks.md). T-5056 is Peru only now.
-7. **Explorer orange (her 12-17):** nearly all flights rows (floors). Two causes: airports mapped to the nearest centre (Casablanca to Berrechid, Malpensa to Novara, Dubrovnik to Trebinje), and a real gap in leisure and diaspora trips abroad (Paris-Marrakesh 30x short). Her 12-17: airport mapping no rush; her border-ties and hub-flights words added to notes/T-6730.md; tourism boost idea (Canaries): the resort factor exists (319 places, far only, up to 2.5x), her yes: T-6730 fits its size; her hub-catchment idea and the resort-grading lead (air passengers per resident) are in notes/T-6730.md.
-- **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 CLOSED 12-17 (check 1,630 pairs 1.000), so T-6730 was free to plan: her yes 12-17, plan landed 8479a84fd (notes/T-6730-plan.md), ack filed, Neon PASS WITH FIXES (notes/T-6730-check.md: 5 gaps incl. sim/app readers that clamp factors at 1, fit before the market pass; the build touches sim/ and app/, so the trainworld orchestrator lands it; visible: Country View border factors over 1x, up to 181x, asked her); four questions to her 12-17 (level abroad 2.7x real, visitors signal OSM or air, tourist pull, Africa floor); her answers 12-17 in notes/T-6730.md (trips/day beside factor; keep Hakone; Africa floor in the fit; level open); preview viewer LANDED on twtrips (tabs Before and after, Airports, Visitors; checked on 8800, review/twtrips-plan-us.jpg; bug: the Airports tab leaves the Before and after map above it, fold into the next page fix); build waits on her look; for the build pick one visitor spread (stage3 people x exp(-km/L) vs the plan's passengers x exp(-km/50)); Dubrovnik has no place of its own (DBV goes to Trebinje), asked her; her 12-17 on it sitting stuck led to T-6819 (orchestrator 8 has it, Astra t6819). World hits of the stale-wait sweep (T-5712, T-932, T-5721, T-6742) checked: origin mentions only, nothing stuck (was: rerun `longtrip_fit.py
-  --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
-- **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
-  Japan, Indonesia 5 km, Bolivia 10, Mexico 5 (12-16). China 8, Korea 5, the Philippines 5 (12-17). Next: Brazil 5 (settled slowly), the US (California's 17 packs at 7 km first, notes/T-6293-us.md), the Philippines 5; then
-  the rest of East and Southeast Asia (~70 machine hours left, notes/T-5548-remaining-estimate.md).
-- **Queue:** the rest held, folding into each country's no-cut rebuild (India's scales its 2011 census to state
+1. **US (T-6814, P2), running.** Reach 25 km (her pick near the CA sweep's 26; notes/T-6293-us.md Stage 2). Job 1
+   t6814-us-build (9 NE metros + Kauai) on the queue since 11:35, runner pid 44620, ~2.5 h. When it ends clean: add
+   job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; then fit vs the with-cut row (trips
+   3.152, far 0.234, between 4.212); to her if between outside 1.99-4.64, far < 0.157 or trips move > 2%; after-checks
+   per the plan; NYC real save moves most (riders check to her before any publish).
+2. **T-6730 (per-border factors), plan + preview landed** (notes/T-6730-plan.md, check notes/T-6730-check.md PASS
+   WITH FIXES, preview on twtrips tabs Before and after / Airports / Visitors). Her answers are all in notes/T-6730.md
+   (three 12-17 sections): level 2.7x OK; trips/day beside the factor in Country view; one visitors rule for Hakone and
+   Hurghada (domestic/abroad share per place, visitors at hotels); Africa floor in the fit, lifting open-on-paper
+   borders; closed borders median x 0.01; hand guesses for important missing pairs (Egypt-Libya, Iran-Afghanistan);
+   Dubrovnik via a general rule (an airport's own zone always takes a share). Still unanswered: visitors signal
+   (OSM recommended). Show her Serbia/Poland's targets before the pass. Next: brief the build (Opus); it touches sim/
+   and app/, so trainworld orchestrator lands it. Ack filed.
+3. **Explorer (twdemand):** T-6803 and T-6810 landed (stubs, colours). T-6812 briefed, not launched
+   (scratch/orchestrator/brief-t6812.md; add: twtrips Airports tab leaves the Before and after map above it).
+   Then T-6813 (status warning), T-6741 stage 3 (dials).
+4. **Done 12-17:** China (T-6709), Korea (T-6793), the Philippines (T-6809, T-6056), T-6802 (freeze refresh step),
+   T-6716 (check 1,630 pairs 1.000). Thinking stage, start nothing: T-6818 (far trips from flights), T-6778 (purposes).
+5. **Plan ahead** (her 12-17 rule, orchestrator-world.md): next country plan after the US is the rest of East and
+   Southeast Asia (Brazil 5 also pending); start it when a slot frees.
+- **Commute reach (T-6293):** done for Europe's 31, Japan, Indonesia 5, Bolivia 10, Mexico 5, China 8, Korea 5, the
+  Philippines 5, US 25 (set, solving). Left: Brazil, the rest of East and Southeast Asia, then the world.- **Queue:** the rest held, folding into each country's no-cut rebuild (India's scales its 2011 census to state
   projections, her 12-16). Jobs under closed tasks (t1933-us, t4065-pull, t4366-*, t4722-*, t4876-*): fold or drop.
   Failed: t3747-br; t4876-ahw-ir (names 84 zones after the conversion: check before any `again`).
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/`. Tree t6732 kept (item 3).
