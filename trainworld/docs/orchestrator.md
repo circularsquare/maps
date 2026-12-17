@@ -27,9 +27,9 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS` and `UPNEXT_MIN` in `tools/tasks.py`. Below the target the board watch's idle
   line asks for another agent. Work outside track runs freely in parallel up to the max.
 - **Which model does what:**
-  - Code, trivial edits included: track tasks (sim/src/track and the app's track code) go to Astra (her 12-14: "we can switch back
-    to using astra for track tasks"), as do app, UI and tooling (`codex_agent.py`, same forms), whose usage needs no rationing; the rest
-    of `sim/` goes to Neon (`gemini_agent.py`). Either takes the other's work when that one is out of usage
+  - Code, trivial edits included: all of `sim/`, track included, goes to Neon (`gemini_agent.py`) (her 12-17: "lets swap over some
+    more tasks to neon"); app, UI and tooling, and a task that changes both `sim/` and app code, go to Astra (`codex_agent.py`, same
+    forms), whose usage needs no rationing. Either takes the other's work when that one is out of usage
     or can't run it; Opus (`builder.py new --model opus`) only when neither can.
   - A change a player sees: an Opus visual review of its screenshots before landing; with new or changed player text, a Neon
     text review too.
