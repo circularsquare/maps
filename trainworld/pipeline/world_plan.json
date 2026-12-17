@@ -21171,8 +21171,7 @@
     "gate_sha": {
      "json_sha256": "dbbf770ff3c0a1276f0ca792f63056a1b44a8cc073d7a275fa29d0c7104ea9ca",
      "bin_sha256": "190a6466947cd7cef771f115836219e67251f33db9756d1a3671c0ac223039ad"
-    },
-    "claim": "20261217-054919"
+    }
    }
   },
   {
@@ -45372,8 +45371,7 @@
     "gate_sha": {
      "json_sha256": "08218cde3185dbe13e02cb6ee84bd1a0d10a9a43c63be0e66d7fa6b9d1bbece6",
      "bin_sha256": "96b0b99888d411e067c7a21a0946c7343f02551aaf0bcf5e8eab0422f82c97bd"
-    },
-    "claim": "20261217-054919"
+    }
    },
    "source": {
     "rebuilt_for": "T-6793"
@@ -53117,7 +53115,6 @@
     "run_batch": "20261217-054919",
     "built": "2026-12-17T05:52:12",
     "shipped": "2026-10-25T11:51:59",
-    "claim": "20261217-054919",
     "steps": {
      "build": 43.1,
      "stations": 2.0,
