@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807p)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -811,7 +811,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks (taking, 2026-12-17, agent t6820)
+- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks (taking, 2026-12-17, agent b6820)
   - Context: Her 12-17 (a-2026-12-17-10): draw a double, keep placing and switch to single: the single joins both tracks; new row R105. L1 of notes/T-6483-plan.md: deletes the bend-side guess in single_track_pick, one test flips; a single started at a clicked track still joins only that one. About 40 min.
   - Goal: A single that carries on a double's run with no track clicked joins both tracks, and the double's rails don't move
   - Other: notes/T-6483-plan.md
@@ -832,7 +832,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way from exact stop clicks (rule D5). Her 12-17: "lets drop this i think its confusing ing ameplay too". Stop buttons show only in the direction a track runs; the player flips a track to run the other way. Deletes the opening layer (TrackRec::opened, used_openings, flex_way_ops_for). Diagnosis section 3.
   - Goal: Picking a stop never changes a track's direction.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6832 [P1] {L:track-rework} One Ctrl+Z undoes a stop drop with its automatic crossover
+- T-6832 [P1] {L:track-rework} One Ctrl+Z undoes a stop drop with its automatic crossover (taking, 2026-12-17, agent t6832)
   - Context: Found 12-17 (T-6807 diagnosis, master too): dropping a line's end stop outside Edit stops, world.ts then fires finalizeLineCrossovers, which commits as a second undo entry; one Ctrl+Z only removes the crossover, so the stop stays dropped. Fix: an automatic follow-up edit joins the player's undo entry, one owner for that in the commit path.
   - Goal: One Ctrl+Z undoes everything one player action did.
   - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
