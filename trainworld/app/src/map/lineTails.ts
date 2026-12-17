@@ -2,7 +2,7 @@
 // (T-3053) follows the curved track its platform box follows rather than the straight tangent. Made by the network
 // worker (`rowTails`), read by the train shader (`TAIL_GLSL`) and networkEval.ts (`tailAt`) alike.
 
-import { anchor, kAtY } from "./geo";
+import { WORLD_ANCHOR, kAtY } from "./geo";
 
 /** Points a row end's tail holds, and metres between them; past the last it runs straight on. */
 export const TAIL_N = 16, TAIL_STEP_M = 10;
@@ -62,7 +62,7 @@ function wayLen(w: readonly number[]): number {
 function putTail(out: Float32Array, o: number, w: readonly number[] | null) {
   out.fill(0, o * 2, (o + TAIL_N + 1) * 2);
   if (!w || w.length < 4) return;
-  const step = TAIL_STEP_M * kAtY(w[1], anchor());
+  const step = TAIL_STEP_M * kAtY(w[1], WORLD_ANCHOR);
   let k = 0, at = 0, dx = 0, dy = 0, seen = false;
   for (let j = 1; j <= TAIL_N; j++) {
     const want = j * step;
@@ -105,7 +105,7 @@ export function rowTails(out: Float32Array, row: number, path: readonly number[]
       let node = toB ? ends.b : ends.a, cur = e;
       const seen = new Set([e]);
       for (let hop = 0; hop < TAIL_MAX_HOPS; hop++) {
-        if (w && w.length >= 4 && wayLen(w) >= TAIL_N * TAIL_STEP_M * kAtY(w[1], anchor())) break;
+        if (w && w.length >= 4 && wayLen(w) >= TAIL_N * TAIL_STEP_M * kAtY(w[1], WORLD_ANCHOR)) break;
         const e2 = look.onward(node, cur), p2 = look.pts(e2), n2 = look.ends(e2);
         if (!p2 || !n2 || seen.has(e2)) break;
         seen.add(e2);

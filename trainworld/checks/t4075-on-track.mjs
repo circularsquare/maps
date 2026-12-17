@@ -35,12 +35,13 @@ export async function onTrack(g, minutes = 10, previous) {
   });
   const worker = page.workers().find(w => w.url().includes('/clock.worker.ts'));
   await worker.evaluate(async () => {
+    const { worldToLocal } = await import('/src/map/geo.ts');
     const { drawnLines } = await import('/src/workers/clockMain.ts');
     const { LINE_FADED, LINE_TERMINAL, LINE_ALT } = await import('/src/workers/railPolylines.ts');
     const paths = new Map();
     for (const [id, line] of drawnLines().rails) {
       const runs = [[], []];
-      for (const q of line.rows) if (!(q.flags & (LINE_FADED | LINE_TERMINAL | LINE_ALT))) runs[q.run].push(q.pts);
+      for (const q of line.rows) if (!(q.flags & (LINE_FADED | LINE_TERMINAL | LINE_ALT))) runs[q.run].push(worldToLocal(q.pts));
       paths.set(id, runs);
     }
     const channel = new BroadcastChannel('on-track');

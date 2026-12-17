@@ -22,7 +22,7 @@ const seen = new Set<string>();
 export const invariantBreaks = signal<readonly Row[]>([]);
 
 function place(b: InvariantBreak) {
-  // drawnJoinBreaks reports the join in detail. Its Float32 position can move when the anchor changes.
+  // Different joins can share a location, so use the pieces and run when available.
   const join = b.detail.match(/pieces \d+ -> \d+, run \d+/);
   if (join) return join[0];
   if (!b.at) return b.node == null ? b.detail : "n" + b.node;

@@ -256,11 +256,11 @@ for (const z of [0, 1]) for (const [shape, flags, lane] of shapes) {
 }
 console.log(`strokeWidth: ${n} shape/look/lane mode cases draw one track and one line width; ok`);
 
-const L = 200, k0 = kAtY(0), centre = Float32Array.from({ length: 9 }, (_, i) => (i % 3 === 0 ? (i / 3) * L * k0 / 2 : 0));
+const L = 200, k0 = kAtY(0), centre = Float64Array.from({ length: 9 }, (_, i) => (i % 3 === 0 ? (i / 3) * L * k0 / 2 : 0));
 // a piece's tracks as the sim lays them (`rail_polylines`): track t at offs[3t + i] m to the left of centre point i (the
 // centre line runs east, local y south)
-const piece = (offs: number[]) => Array.from({ length: offs.length / 3 }, (_, t) => Float32Array.from(centre, (v, k) => (k % 3 === 1 ? -offs[t * 3 + Math.floor(k / 3)] * k0 : v)));
-const tracks: [string, Float32Array, number][] = [];
+const piece = (offs: number[]) => Array.from({ length: offs.length / 3 }, (_, t) => Float64Array.from(centre, (v, k) => (k % 3 === 1 ? -offs[t * 3 + Math.floor(k / 3)] * k0 : v)));
+const tracks: [string, Float64Array, number][] = [];
 const bundle = piece([-6, -6, -6, -2, -2, -2, 2, 2, 2, 6, 6, 6]);
 const narrowing = piece([-6, -6, -2, -2, -2, -2, 2, 2, 2, 6, 6, 2]);
 const rails = piece([-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]);

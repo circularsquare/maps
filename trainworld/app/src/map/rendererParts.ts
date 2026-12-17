@@ -89,11 +89,11 @@ export const smoothstep = (a: number, b: number, x: number) => {
 export const bandStrength = (linePx: number, grow: number) =>
   smoothstep(BAND_FOLD_PX[0], BAND_FOLD_PX[1], linePx) * (1 - grow);
 
-/** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at the view's anchor: the gap in CSS
+/** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at scale `k`: the gap in CSS
  * px, the growth and parting (0-1, width ramps only: every track sits at its true offset at every zoom, track-rules
  * R38), and half the pair's drawn width in CSS px, for picking. */
-export function laneState(zoom: number) {
-  const gap = LANE_M * kAtY(0) * pxPerUnitAt(zoom);
+export function laneState(zoom: number, k = kAtY(0)) {
+  const gap = LANE_M * k * pxPerUnitAt(zoom);
   const grow = Math.max(0, Math.min(1, (gap - LANE_GROW_PX) / (LANE_PART_PX - LANE_GROW_PX)));
   const t = Math.max(0, Math.min(1, (gap - LANE_PART_PX) / (LANE_APART_PX - LANE_PART_PX)));
   const narrow = 1 - LANE_NARROW * Math.max(0, Math.min(1, (gap - LANE_APART_PX) / (LANE_NARROW_PX - LANE_APART_PX)));

@@ -485,16 +485,16 @@ export interface FerryRow {
  * them (the sim's slot), and its single-lead links' */
 export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
 
-/** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world (`wpts`) and local
+/** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1
  * where it draws itself */
-export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; wpts: Float64Array; across: Float32Array; lane: number | Uint8Array; pts: Float32Array }
+export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; across: Float32Array; lane: number | Uint8Array; pts: Float64Array }
 /** T-5854: a rail line's drawn rows: its routed rows (`rows`, each on its own rail) and (T-6004, track-rules E19) its
  * stroke rows, one per stretch of track two or more routed rows run over; `key` the clock worker's kept buffer they were
  * read from, the same array while the line's rows are, at whatever draw anchor */
 export interface LineRails { key: Float64Array; rows: readonly DrawnLineRow[]; strokes: readonly DrawnLineRow[] }
 
-/** Edges and rails stay in world units until posted. Line outputs still use local units (map/geo.ts). */
+/** Edges, rails and samples stay in world units until posted (map/geo.ts). */
 export interface ClockRender {
   /** T-1029: each edge's points (x, y, height m triples) on its own, in `ClockState.edges` order (in
    * the clock worker only: the same arrays while an edge is unchanged, never posted) */
@@ -507,11 +507,11 @@ export interface ClockRender {
   /** T-5854: each rail line's drawn rows by line id (clock worker only); absent: lines drawn on their pieces */
   lineRails?: ReadonlyMap<number, LineRails>;
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
-   * m), run 0 of each line resampled (x, y, local units), per line id (first sample, count,
+   * m), run 0 of each line resampled (x, y, world units), per line id (first sample, count,
    * length m, step m). Posted states leave samples and lineTable empty because the network carries them. */
   phases: Float32Array;
   meta: Float32Array;
-  samples: Float32Array;
+  samples: Float64Array;
   sampleSide?: Float32Array;
   lineTable: Float32Array;
   /** T-3966, in the clock worker only (never posted): each line's own table within `phases`, the same array while its

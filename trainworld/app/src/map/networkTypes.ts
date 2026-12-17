@@ -113,7 +113,7 @@ export interface Strokes {
  * per segment where its tracks' differ (a track still in the blueprint on constructed track) */
 export type TrackStrokes = Omit<Strokes, "seg" | "colour" | "edge" | "flags"> & { seg: Float64Array; flags?: Float32Array };
 /** T-4187: a kept line's strokes (`LineEntry.strokes`): no `colour` (all the line's id, `LineEntry.colour`) */
-export type LineStrokes = Omit<Strokes, "colour"> & { colour?: Uint32Array };
+export type LineStrokes = Omit<Strokes, "colour" | "seg"> & { seg: Float64Array; colour?: Uint32Array };
 
 export interface WedgeDraw {
   /** station indices of the two anchors in `stations` */
@@ -254,7 +254,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   // keyframes
   phases: Float32Array;
   meta: Float32Array;
-  samples: Float32Array;
+  samples: P;
   lineTable: Float32Array;
   /** T-4075: per sample, where the track bends between it and the next (`bendAt`): its first point in `bends` times
    * 32 plus how many (0 none, else 1, 3, 7, 15 or 31, cutting the interval in equal parts); absent: none */

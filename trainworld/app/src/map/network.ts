@@ -6,7 +6,7 @@
 import type { ClockState, LineRails } from "../workers/protocol";
 import { newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { newFacilityCache, type FacilityCache } from "./facilityPlace";
-import { anchor, writeLocal } from "./geo";
+import { anchor, writeLocal, worldToLocal } from "./geo";
 import { bandWork, newBandState, type BandLine, type BandState } from "./lineBands";
 import { newSlotState, type SlotState, type SlotStroke } from "./ribbonSlots";
 import {
@@ -142,16 +142,15 @@ export interface NetCache {
 function newOutput() {
   return {
     outputVersion: anchor().version,
-    lines: new Map<number, LineEntry>(),
     stations: new Map<number, StationCacheEntry>(),
-    samples: new Map<number, LineSamples>(),
     passages: new Map<number, PassageEntry>(), facilities: newFacilityCache(), bldBoxes: newEdgeBoxes(),
-    turnStrokes: null, outside: new Map<number, StationOutsideCache>(), stArr: null, tables: null,
+    turnStrokes: null, outside: new Map<number, StationOutsideCache>(), stArr: null,
     oneWay: null, last: null,
   };
 }
 
 export const newNetCache = (): NetCache => ({
+  lines: new Map(), samples: new Map(), tables: null,
   edges: new Map(), speeds: new Map(), trains: new Map(),
   ...newOutput(), bands: newBandState(), slots: newSlotState(), side: null, bandIn: new Map(), plans: new Map(),
   counts: null, ways: null, lined: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
@@ -189,9 +188,6 @@ export function localEdges(n: NetworkBuffers<Float64Array>): Pick<NetworkBuffers
   return { edgePts: mine };
 }
 
-/** Beyond this distance stroke ends lose sub-metre precision. */
-export const SHIFT_REACH = 2 ** 22;
-
 /** The renderer's buffers from a state. With `cache` (the clock worker's), pieces whose inputs are
  * as in the last build are reused, and `patch` says how the strokes differ from it; the buffers are
  * the same either way. `deferStrokes` (the clock worker's): `track` and `lines` hold only their
@@ -202,7 +198,7 @@ export function networkFromState(s: ClockState, cache: NetCache = newNetCache(),
     const r = g.next();
     if (r.done) {
       const { edgePts, edgeDraw, ...net } = r.value;
-      return { ...net, ...localEdges(r.value) };
+      return { ...net, samples: worldToLocal(net.samples, anchor(), 2), ...localEdges(r.value) };
     }
   }
 }

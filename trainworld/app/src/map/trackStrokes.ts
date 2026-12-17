@@ -52,7 +52,7 @@ export class StrokeBuilder {
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
    * kept by the piece, not per segment (`TrackStrokes`, `LineStrokes`) */
   constructor(private withStretch = false, private minSeg = 0, private track = false, private oneColour = track) {
-    this.seg = track ? new Float64Array(0) : new Float32Array(0);
+    this.seg = track || withStretch ? new Float64Array(0) : new Float32Array(0);
     this.banded = withStretch || track;
   }
   /** room for `n` segments in all */
@@ -194,7 +194,7 @@ export class StrokeBuilder {
   private pack(): TrackStrokes | LineStrokes {
     const n = this.count, line = this.withStretch, track = this.track, colours = !this.oneColour, banded = this.banded;
     // (8-byte numbers first, then 4-byte, then the bands' 2-byte, then the lanes' bytes, each view on its own size's boundary)
-    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 11 : (line ? 11 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
+    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 11 : (line ? 15 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
     let at = 0;
     const take = <T extends Pts | Uint32Array | Int16Array | Uint8Array>(src: T, len: number): T => {
       const v = new (src.constructor as new (b: ArrayBuffer, o: number, l: number) => T)(buf, at, len);
@@ -210,7 +210,7 @@ export class StrokeBuilder {
       const band = banded ? { band: take(this.band, n * BAND_STRIDE) } : {};
       return { seg, level, dist, ...band, lane: take(this.lane, n * 2), count: n };
     }
-    const seg = take(this.seg as Float32Array, n * 4);
+    const seg = take(this.seg as Float64Array, n * 4);
     const colour = colours ? { colour: take(this.colour, n) } : {}, edge = take(this.edge, n), level = take(this.level, n), flags = take(this.flags, n), dist = take(this.dist, n);
     const stretch = line ? take(this.stretch, n) : undefined, knot = line ? take(this.knot, n * 2) : undefined;
     const bends = line ? new Float32Array(buf, at, this.bends.length) : undefined;
@@ -227,7 +227,7 @@ export function movedTriples(p: ArrayLike<number>, dx: number, dy: number): Floa
   return q;
 }
 
-export function movedStrokes<S extends LineStrokes>(s: S, dx: number, dy: number): S {
+export function movedStrokes<S extends Strokes>(s: S, dx: number, dy: number): S {
   // Repack so the moved segments do not keep the old ones alive in the piece's buffer.
   const t = repacked(s), seg = t.seg;
   for (let k = 0; k + 1 < seg.length; k += 2) { seg[k] += dx; seg[k + 1] += dy; }
@@ -235,8 +235,8 @@ export function movedStrokes<S extends LineStrokes>(s: S, dx: number, dy: number
 }
 
 /** T-4187: a copy of kept strokes, every array a view of one new buffer as `StrokeBuilder` keeps them */
-export function repacked<S extends LineStrokes>(s: S): S {
-  const out: Record<string, unknown> = { ...s };
+export function repacked<S extends Strokes>(s: S): S {
+  const out = { ...s } as Record<string, unknown>;
   type View = Float32Array | Uint32Array | Int16Array | Uint8Array;
   const views = Object.entries(s).filter((e) => ArrayBuffer.isView(e[1])) as [string, View][];
   // (the widest numbers first, each view on its own size's boundary)

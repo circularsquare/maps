@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, worldToLocal, EARTH_C, WORLD_ANCHOR, toLocal, toMerc01, type Anchor } from "../map/geo";
+import { anchor, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
@@ -68,8 +68,6 @@ class NotedMap<K, V> extends Map<K, V> {
 }
 
 const edgeSpeedDrawn = new Map<number, Float32Array>();
-export const lineDrawn = new Map<number, Float32Array>();
-/** Edge positions in world units. Run samples in lineMerc still use Mercator 0..1. */
 export const edgeMerc = new NotedMap<number, Float64Array>();
 const lineMerc = new Map<number, Float64Array>();
 /** T-5473: each piece's rails (`rail_polylines`) in world units (x, y, height each); `railStale` the pieces an edit dirtied since they were read (null: all) */
@@ -78,11 +76,8 @@ let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
 /** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads since. */
-const lineRails = new Map<number, Float64Array>();
+const lineRails = new Map<number, LineRails>();
 let lineRailsRead = -1;
-/** T-5854: `lineRails` as the map draws them, at the draw anchor `lineRailsAt` */
-const lineRailsDrawn = new Map<number, LineRails>();
-let lineRailsAt: Anchor | null = null;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
 /** How far (ground m) a train may be drawn off its track between two samples before the interval is cut (T-4075) */
@@ -93,7 +88,7 @@ function readRun(a: TrackApi, id: number, run: number, k0 = 0, k1 = 0xffffffff, 
   const count = raw[0] ?? 0, m = kept ? kept.slice() : new Float64Array(3 * count);
   for (let i = 0; i < count * 3; i += 3) {
     const k = k0 * 3 + i;
-    m.set(toMerc01(...packLngLat(raw[i + 1], raw[i + 2])), k);
+    m.set(toLocal(...packLngLat(raw[i + 1], raw[i + 2]), WORLD_ANCHOR), k);
     m[k + 2] = raw[i + 3];
   }
   return { m, count, bends: bendsOf(raw.subarray(1 + count * 3), m) };
@@ -108,8 +103,8 @@ function bendsOf(raw: ArrayLike<number>, merc: Float64Array): Float32Array {
     out.push(k, m);
     i += 2;
     for (let j = 1; j <= m; j++, i += 3) {
-      const [x, y] = toMerc01(...packLngLat(raw[i], raw[i + 1])), f = j / (m + 1);
-      out.push((x - ax - (bx - ax) * f) * EARTH_C, (y - ay - (by - ay) * f) * EARTH_C, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
+      const [x, y] = toLocal(...packLngLat(raw[i], raw[i + 1]), WORLD_ANCHOR), f = j / (m + 1);
+      out.push(x - ax - (bx - ax) * f, y - ay - (by - ay) * f, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
     }
   }
   return new Float32Array(out);
@@ -131,22 +126,11 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
   }
   return { sampleBend, bends: at * 3 === bends.length ? bends : bends.slice(0, at * 3) };
 }
-/** mercator points (`stride` numbers each, x and y first) in the anchor's local units */
-export function localOf(m: Float64Array, stride: number, width = stride): Float32Array {
-  const a = anchor(), ax = a.merc[0], ay = a.merc[1], d = new Float32Array(m.length / stride * width);
-  for (let k = 0, i = 0; k < m.length; k += stride, i += width) {
-    d[i] = (m[k] - ax) * EARTH_C;
-    d[i + 1] = (m[k + 1] - ay) * EARTH_C;
-    for (let j = 2; j < width; j++) d[i + j] = m[k + j];
-  }
-  return d;
-}
 export function forget(all = false) {
   if (all) {
     railMerc.clear();
     railStale = null;
     edgeSpeedDrawn.clear();
-    lineDrawn.clear();
     edgeMerc.clear();
     lineMerc.clear();
     runTables = undefined;
@@ -174,7 +158,7 @@ export function forget(all = false) {
   if (moved[0] === 0xffffffff) {
     for (const l of lineMerc.keys()) keepRun0(l);
     for (const l of backDrawn.keys()) keepBack(l);
-    lineDrawn.clear(); lineMerc.clear(); lineBends.clear(); backDrawn.clear(); drift.clear();
+    lineMerc.clear(); lineBends.clear(); backDrawn.clear(); drift.clear();
     runTables = undefined;
   } else {
     // T-4281: a run that moved only in a stretch (`take_moved_spans`) is sampled again there alone; T-4149: a way back
@@ -213,7 +197,7 @@ function dropDrawnLine(l: number) {
 }
 function dropRun0(l: number) {
   keepRun0(l);
-  lineDrawn.delete(l); lineMerc.delete(l); lineBends.delete(l); drift.delete(runKey(l, 0));
+  lineMerc.delete(l); lineBends.delete(l); drift.delete(runKey(l, 0));
 }
 function dropBack(l: number) {
   keepBack(l);
@@ -236,7 +220,6 @@ function spliceRun0(a: TrackApi, l: number, span: ArrayLike<number> | undefined)
   if (!s) return false;
   lineMerc.set(l, s.merc);
   lineBends.set(l, s.bends);
-  lineDrawn.delete(l);
   if (s.changed) pathsMoved.add(l);
   return true;
 }
@@ -245,7 +228,7 @@ function spliceBack(a: TrackApi, l: number, span: ArrayLike<number> | undefined)
   const c = backDrawn.get(l);
   const s = c && splice(a, l, 1, c.merc, c.bends, span);
   if (!s) return false;
-  backDrawn.set(l, { key: (runRowsOf(a.line_run_rows(l))?.back ?? []).join(), merc: s.merc, bends: s.bends, at: null, d: null });
+  backDrawn.set(l, { key: (runRowsOf(a.line_run_rows(l))?.back ?? []).join(), merc: s.merc, bends: s.bends });
   if (s.changed) pathsMoved.add(l);
   return true;
 }
@@ -282,11 +265,7 @@ function splice(a: TrackApi, l: number, run: 0 | 1, m: Float64Array, b: Float32A
  * T-4280: a line is named where it was sampled again into other samples or bends than before (`resampled`) */
 export const pathsMoved = new Set<number>();
 export let pathsAllMoved = false;
-/** T-4149: every drawn position moved since the last network was posted (the view's anchor): `touched.all` */
-export let drawnAllMoved = false;
-export function pathsPosted() { pathsMoved.clear(); pathsAllMoved = false; drawnAllMoved = false; dropped.clear(); droppedBack.clear(); }
-/** The view's anchor moved (T-307): every drawn position again, relative to the new anchor */
-export function forgetDrawn() { lineDrawn.clear(); drawnAllMoved = true; }
+export function pathsPosted() { pathsMoved.clear(); pathsAllMoved = false; dropped.clear(); droppedBack.clear(); }
 
 /** `?patch=check` (T-4149): every line's kept run samples and bends against the model's now. A line whose runs moved and
  * whose samples were kept anyway draws its trains off its track. */
@@ -298,7 +277,7 @@ function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" |
   const near = (x: Float64Array, y: Float64Array, tol: number, from: number) => x.length === y.length && x.every((v, k) => {
     if (k % 3) return true;
     if (k < from * 3) return Object.is(v, y[k]) && Object.is(x[k + 1], y[k + 1]) && Object.is(x[k + 2], y[k + 2]);
-    const ground = Math.hypot(v - y[k], x[k + 1] - y[k + 1]) * EARTH_C / Math.cosh(Math.PI * (1 - 2 * y[k + 1]));
+    const ground = Math.hypot(v - y[k], x[k + 1] - y[k + 1]) / kAtY(y[k + 1], WORLD_ANCHOR);
     return Math.max(ground, Math.abs(x[k + 2] - y[k + 2])) <= tol + 1e-3;
   });
   const bendsBefore = (b: Float32Array, from: number) => {
@@ -376,45 +355,39 @@ export function drawnEdgeNow(a: TrackApi, id: number): Float32Array {
   edgeMerc.delete(id);
   return drawnEdge(a, id);
 }
-/** a line's first run, sampled, in local units (x, y each), made and kept if not yet */
-export function drawnLine(a: TrackApi, id: number): Float32Array {
-  let d = lineDrawn.get(id);
-  if (!d) {
-    let m = lineMerc.get(id);
-    if (!m) {
-      const fresh = readRun(a, id, 0);
-      m = fresh.m;
-      lineMerc.set(id, m);
-      const bends = fresh.bends;
-      lineBends.set(id, bends);
-      drift.delete(runKey(id, 0));
-      if (resampled(dropped.get(id), m, bends)) pathsMoved.add(id);
-      dropped.delete(id);
-    }
-    d = localOf(m, 3, 2);
-    lineDrawn.set(id, d);
-  }
-  return d;
+function firstRun(a: TrackApi, id: number): Float64Array {
+  const kept = lineMerc.get(id);
+  if (kept) return kept;
+  const { m, bends } = readRun(a, id, 0);
+  lineMerc.set(id, m);
+  lineBends.set(id, bends);
+  drift.delete(runKey(id, 0));
+  if (resampled(dropped.get(id), m, bends)) pathsMoved.add(id);
+  dropped.delete(id);
+  return m;
 }
-/** T-3250: a line's return run, sampled as `drawnLine`, where it takes its own way back (`back`, its
+
+/** The save preview shares the map's origin and needs just the x, y pairs. */
+export function drawnLine(a: TrackApi, id: number): Float32Array {
+  const m = firstRun(a, id), xy = new Float32Array(m.length / 3 * 2);
+  writeLocal(xy, 0, m, 3, anchor(), 2);
+  return xy;
+}
+/** T-3250: a line's return run, sampled as `firstRun`, where it takes its own way back (`back`, its
  * path; kept while that is unchanged) */
-const backDrawn = new Map<number, { key: string; merc: Float64Array; bends: Float32Array; at: Anchor | null; d: Float32Array | null }>();
-function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float32Array {
+const backDrawn = new Map<number, { key: string; merc: Float64Array; bends: Float32Array }>();
+function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float64Array {
   const key = back.join();
   let c = backDrawn.get(id);
   if (!c || c.key !== key) {
     const { m, bends } = readRun(a, id, 1);
     const was = c ?? droppedBack.get(id);
     droppedBack.delete(id);
-    backDrawn.set(id, (c = { key, merc: m, bends, at: null, d: null }));
+    backDrawn.set(id, (c = { key, merc: m, bends }));
     drift.delete(runKey(id, 1));
     if (resampled(was, m, c.bends)) pathsMoved.add(id);
   }
-  if (!c.d || c.at !== anchor()) {
-    c.d = localOf(c.merc, 3, 2);
-    c.at = anchor();
-  }
-  return c.d;
+  return c.merc;
 }
 
 /** T-4291: each edge's points and speeds (`worldEdge`) beside the edges' list, as the last full state's had them: only those of
@@ -493,14 +466,12 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   return { edgeRails: edges.map((e) => railMerc.get(e.id)) };
 }
 
-/** T-5854: each line's rows read again (a line whose rows are as they were keeps its array, which the drawn lines are
- * kept by), and the rows in local units at the draw anchor, made again for a line whose array changed */
 function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
   cs.timing.nHanded = cs.timing.nBuilt = 0;
   const put = (id: number, buf: Float64Array | undefined) => {
     if (!buf) lineRails.delete(id);
-    else if (!sameBytes(lineRails.get(id), buf)) lineRails.set(id, buf);
+    else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf));
   };
   if (!since) {
     const got = linesById(a.line_polylines());
@@ -527,23 +498,12 @@ function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
-  const moved = lineRailsAt !== anchor();
-  lineRailsAt = anchor();
-  for (const id of lineRailsDrawn.keys()) if (!lineRails.has(id)) lineRailsDrawn.delete(id);
-  for (const [id, buf] of lineRails) {
-    const was = lineRailsDrawn.get(id);
-    if (was?.key !== buf) lineRailsDrawn.set(id, lineRailsOf(buf, worldOf, worldToLocal));
-    else if (moved) {
-      const project = (q: LineRails["rows"][number]) => ({ ...q, pts: worldToLocal(q.wpts) });
-      lineRailsDrawn.set(id, { key: buf, rows: was.rows.map(project), strokes: was.strokes.map(project) });
-    }
-  }
   // (a copy: a network build part way through when the next state is read keeps the rows it began with)
-  return new Map(lineRailsDrawn);
+  return new Map(lineRails);
 }
 
 /** T-5853: the kept drawn rows per rail line, or null while behind the model. */
-export function keptLineRails(a: TrackApi): ReadonlyMap<number, Float64Array> | null {
+export function keptLineRails(a: TrackApi): ReadonlyMap<number, LineRails> | null {
   if (stateRows.readNumber !== lineRailsRead || a.peek_changed_lines().length > 0) return null;
   return lineRails;
 }
@@ -560,45 +520,48 @@ function viewRect(): [number, number, number, number] | undefined {
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
 
-type Run = [Float32Array, Float64Array];
+const NO_SAMPLES = new Float64Array(0);
 type RunBends = [number, Float32Array];
-function layRuns(runs: Run[], runBends: RunBends[], lineTable: Float32Array, nSamples: number) {
-  const samples = new Float32Array(nSamples * 2), sampleSide = new Float32Array(nSamples);
+function layRuns(runs: Float64Array[], runBends: RunBends[], lineTable: Float32Array, nSamples: number) {
+  const samples = new Float64Array(nSamples * 2), sampleSide = new Float32Array(nSamples);
   let sampleIndex = 0;
-  for (const [d, m] of runs) {
-    samples.set(d, sampleIndex * 2);
-    for (let k = 2; k < m.length; k += 3) sampleSide[sampleIndex++] = m[k];
+  for (const m of runs) {
+    for (let k = 0; k < m.length; k += 3) {
+      samples[2 * sampleIndex] = m[k];
+      samples[2 * sampleIndex + 1] = m[k + 1];
+      sampleSide[sampleIndex++] = m[k + 2];
+    }
   }
   return { samples, sampleSide, lineTable, ...bendTables(nSamples, runBends) };
 }
-let runTables: { runs: Run[]; runBends: RunBends[]; tables: ReturnType<typeof layRuns> } | undefined;
+let runTables: { runs: Float64Array[]; runBends: RunBends[]; tables: ReturnType<typeof layRuns> } | undefined;
 
 function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: Float32Array) {
   const nLines = meta.length / META_PER_LINE;
   const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
-  const runs: Run[] = [], runBends: RunBends[] = [];
+  const runs: Float64Array[] = [], runBends: RunBends[] = [];
   let nSamples = 0;
   for (const l of lines) {
     if (!l.ok) continue;
-    const d = drawnLine(a, l.id);
-    runs.push([d, lineMerc.get(l.id)!]);
+    const d = firstRun(a, l.id);
+    runs.push(d);
     runBends.push([nSamples, lineBends.get(l.id) ?? NO_PHASES]);
-    lineTable.set([nSamples, d.length / 2, l.lengthM, SAMPLE_STEP], l.id * 4);
-    nSamples += d.length / 2;
+    lineTable.set([nSamples, d.length / 3, l.lengthM, SAMPLE_STEP], l.id * 4);
+    nSamples += d.length / 3;
   }
   for (const l of backs) {
     const d = drawnBack(a, l.id, l.runRows!.back);
-    if (d.length < 4) continue;
-    runs.push([d, backDrawn.get(l.id)!.merc]);
+    if (d.length < 6) continue;
+    runs.push(d);
     runBends.push([nSamples, backDrawn.get(l.id)!.bends]);
-    lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
-    nSamples += d.length / 2;
+    lineTable.set([nSamples, d.length / 3, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
+    nSamples += d.length / 3;
   }
   if (postCfg.patchMode === "check") checkSamples(a, lines);
   const was = runTables;
   if (was && runs.length === was.runs.length && sameBytes(was.tables.lineTable, lineTable) &&
-      runs.every(([d, m], i) => d === was.runs[i][0] && m === was.runs[i][1] && runBends[i][1] === was.runBends[i][1])) {
+      runs.every((m, i) => m === was.runs[i] && runBends[i][1] === was.runBends[i][1])) {
     if (postCfg.patchMode === "check") {
       const full = layRuns(runs, runBends, lineTable, nSamples);
       for (const k of Object.keys(full) as (keyof typeof full)[]) {
@@ -721,7 +684,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
   // network.ts `backSlot`)
   const meta = a.profile_meta();
-  const tables = rowsOnly ? { samples: NO_PHASES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
+  const tables = rowsOnly ? { samples: NO_SAMPLES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
   const marksAt = yield* resume(ROWS_PIECES.marks, tq3d);
   // T-3542: per period, read once per slot serving periods
@@ -874,7 +837,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
 const netCache = newNetCache();
 
 export function drawnLines() {
-  return { rails: lineRailsDrawn, entries: netCache.lines };
+  return { rails: lineRails, entries: netCache.lines };
 }
 /** the lines with trains at the last full build */
 let runningLines = "";
@@ -895,7 +858,7 @@ function postRows(s: ClockState, t0: number) {
   s.ghostFirst = undefined;
   s.rows = true;
   s.noTrips = true;
-  s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_PHASES, lineTable: NO_PHASES };
+  s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_SAMPLES, lineTable: NO_PHASES };
   s.ms = [performance.now() - t0, 0];
   cs.timing.rows = s.ms[0];
   const t1 = performance.now();
@@ -957,7 +920,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const r = s.render;
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
-  s.render = { phases: NO_PHASES, meta: r.meta, samples: NO_PHASES, lineTable: NO_PHASES };
+  s.render = { phases: NO_PHASES, meta: r.meta, samples: NO_SAMPLES, lineTable: NO_PHASES };
   if (service && running === runningLines && posted.net) {
     s.service = true;
     s.ms = [t1 - t0, 0];

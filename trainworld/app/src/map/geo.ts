@@ -50,18 +50,18 @@ export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
 export type Pts = Float32Array | Float64Array;
 export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
 
-export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor()) {
+export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor(), width = stride) {
   const [dx, dy] = anchorShift(WORLD_ANCHOR, at);
-  for (let k = 0; k < w.length; k += stride) {
-    d[offset + k] = w[k] + dx;
-    d[offset + k + 1] = w[k + 1] + dy;
-    for (let j = 2; j < stride; j++) d[offset + k + j] = w[k + j];
+  for (let k = 0; k < w.length; k += stride, offset += width) {
+    d[offset] = w[k] + dx;
+    d[offset + 1] = w[k + 1] + dy;
+    for (let j = 2; j < width; j++) d[offset + j] = w[k + j];
   }
 }
 
-export function worldToLocal(w: Float64Array, at = anchor()): Float32Array {
+export function worldToLocal(w: Float64Array, at = anchor(), stride = 3): Float32Array {
   const d = new Float32Array(w.length);
-  writeLocal(d, 0, w, 3, at);
+  writeLocal(d, 0, w, stride, at);
   return d;
 }
 

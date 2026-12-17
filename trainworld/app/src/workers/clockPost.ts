@@ -18,7 +18,7 @@ import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPat
 import { diffValue } from "./valuePatch";
 import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
-import { diagramIn, drawnAllMoved, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
+import { diagramIn, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
 import { workedState } from "./clockWorked";
 
@@ -216,7 +216,7 @@ const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleCurve"
 function keepPostedField(out: NetworkBuffers, k: SameField, v: ArrayBufferView) {
   if (!BY_REFERENCE.has(k)) return keepPosted(k, v);
   keepReference(k, v);
-  (out as Record<SameField, unknown>)[k] = (v as Float32Array).slice();
+  (out as Record<SameField, unknown>)[k] = k === "samples" ? worldToLocal(v as Float64Array, anchor(), 2) : (v as Float32Array).slice();
 }
 function keepReference(k: SameField, v: ArrayBufferView) {
   posted.arrays.set(k, v);
@@ -232,7 +232,7 @@ export function netForPost(n: NetworkBuffers<Float64Array>, scratch?: NetworkBuf
   const { edgePts: pts, edgeDraw: draw, strokePieces, ...fields } = n;
   const whole = !n.patch || !posted.net || posted.net.serial !== n.patch.base || posted.net.anchor !== anchorNow;
   const pieces = strokePieces!;
-  const out: NetworkBuffers = { ...fields, ...(whole ? localEdges(n) : { edgePts: new Map<number, Float32Array>() }) };
+  const out: NetworkBuffers = { ...fields, samples: NO_PHASES, ...(whole ? localEdges(n) : { edgePts: new Map<number, Float32Array>() }) };
   const t0 = performance.now();
   const bendRanges: Partial<Record<StrokeKind, BendRange>> = {};
   const modes = {} as Record<StrokeKind, StrokeMode>, ranges = {} as Record<StrokeKind, Int32Array>, moves = {} as Record<StrokeKind, Int32Array>;
@@ -248,7 +248,7 @@ export function netForPost(n: NetworkBuffers<Float64Array>, scratch?: NetworkBuf
   cs.timing.modes = (["whole", "same", "patch"] as const).indexOf(modes.track) * 10 + (["whole", "same", "patch"] as const).indexOf(modes.lines);
   if (scratch) {
     const full = { track: strokesOfPieces("track", pieces.track), lines: strokesOfPieces("lines", pieces.lines) };
-    checkNet({ ...fields, ...(whole ? out : localEdges(n)), ...full }, scratch);
+    checkNet({ ...fields, ...(whole ? out : localEdges(n)), samples: worldToLocal(n.samples, anchor(), 2), ...full }, scratch);
     out.checkStrokes = full;
   }
   if (whole) {
@@ -464,9 +464,8 @@ function touchedOf(s: ClockState, ...d: { rows: { id: number }[]; gone: number[]
   const every = (kept: Set<number>) => [...new Set([...kept, ...s.lines.map((l) => l.id)])];
   const paths = pathsAllMoved ? every(pathsMoved) : [...pathsMoved];
   const phases = stateRows.phasesAll ? every(stateRows.phasesMoved) : [...stateRows.phasesMoved];
-  const t: EditTouched = drawnAllMoved ? touchedAll() : { edges, nodes, lines, paths, phases };
   listsPosted(s);
-  return t;
+  return { edges, nodes, lines, paths, phases };
 }
 const touchedAll = (): EditTouched => ({ all: true, edges: [], nodes: [], lines: [], paths: [], phases: [] });
 /** the lists `touched` is made from start again with what state `s` posts */

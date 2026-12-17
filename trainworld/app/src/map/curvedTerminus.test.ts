@@ -2,7 +2,7 @@
 // a station placed mid-piece; the piece carrying on through a node) rather than the straight tangent; an end with no
 // track past it still runs straight on. The train shader's `tailAt` is run from its own source against networkEval's.
 // Run with: npx vite-node src/map/curvedTerminus.test.ts
-import { anchor, kAtY } from "./geo";
+import { anchor, anchorShift, kAtY, WORLD_ANCHOR } from "./geo";
 import { rowTails, TAIL_N, TAIL_ROW, tailAt, tailBase, tailGlsl, type TailLook } from "./lineTails";
 import { lineAtX } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
@@ -36,8 +36,12 @@ const pts = new Map<number, Float32Array>([
   [13, new Float32Array([2000, 0, 0, 2100, 0, 0])],
 ]);
 const ends = new Map([[10, { a: 1, b: 2 }], [11, { a: 2, b: 3 }], [12, { a: 2, b: 4 }], [13, { a: 5, b: 6 }]]);
+const offset = [...anchorShift(anchor(), WORLD_ANCHOR), 0];
 const look: TailLook = {
-  pts: (id) => pts.get(id),
+  pts: (id) => {
+    const p = pts.get(id);
+    return p && Float64Array.from(p, (v, i) => v + offset[i % 3]);
+  },
   ends: (id) => ends.get(id),
   // (networkLines.ts `continuingEdge`'s pick at these nodes: the way most nearly straight on)
   onward: (node, from) => (node === 2 && from === 10 ? 11 : -1),

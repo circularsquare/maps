@@ -36,7 +36,7 @@ const make = (f: Field, n: number): TypedArray => (f === "colour" || f === "edge
  * speed of each of its segments (`train` empty: -1 at each). T-4187: strokes with no `colour`, `edge` or `flags` (a kept
  * piece of track or line, map/network.ts `TrackStrokes`, `LineStrokes`) have the piece's one value at every segment. */
 export interface StrokePiece {
-  strokes: TrackStrokes | LineStrokes;
+  strokes: TrackStrokes | LineStrokes | Strokes;
   speed?: Float32Array;
   train?: Float32Array;
   colour?: number;

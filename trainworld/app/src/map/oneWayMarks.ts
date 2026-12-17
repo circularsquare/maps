@@ -6,8 +6,8 @@
 // stop or station. Both are drawn in the passes the stroke cache keeps (renderer.ts), so a frame
 // that redraws nothing draws none of them.
 
-import type { Strokes } from "./networkTypes";
-import { kAtY } from "./geo";
+import type { LineStrokes, Strokes } from "./networkTypes";
+import { anchor, anchorShift, kAtY, WORLD_ANCHOR } from "./geo";
 import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_MAX } from "../game/types";
@@ -63,9 +63,10 @@ export function chevronGroup(data: ArrayLike<number>, lo: number): 0 | 1 | 2 | 3
 /** A one-way train line's chevrons, from its strokes (`edgeUses`: how often its path runs each
  * edge; `stops`: its stops' places, local units; strokes with a `skipFlags` flag get none),
  * appended to `out`. */
-export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses: ReadonlyMap<number, number>, stops: readonly (readonly [number, number])[], width: number, skipFlags: number, out: number[], base: number) {
+export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMap<number, number>, stops: readonly (readonly [number, number])[], width: number, skipFlags: number, out: number[], base: number) {
   if (!s.count) return;
-  const k = kAtY(s.seg[1]), step = CHEVRON_STEP_M * k;
+  const [ox, oy] = anchorShift(WORLD_ANCHOR, anchor());
+  const k = kAtY(s.seg[1], WORLD_ANCHOR), step = CHEVRON_STEP_M * k;
   const firstDist = s.dist[0];
   for (let i = 0; i < s.count; i++) {
     if (edgeUses.get(s.edge[i]) !== 1 || (s.flags[i] & skipFlags) !== 0) continue;
@@ -76,7 +77,7 @@ export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses
     for (let m = Math.ceil(d0 / step - 0.5); (m + 0.5) * step < d0 + len; m++) {
       const t = ((m + 0.5) * step - d0) / len;
       if (t < 0) continue;
-      const x = x0 + t * dx, y = y0 + t * dy;
+      const x = x0 + t * dx + ox, y = y0 + t * dy + oy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
       const band = s.band && bandAt(s.band, i, t);

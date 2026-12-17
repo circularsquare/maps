@@ -2,7 +2,7 @@
 // (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
 
-import { kAtY, unitPerPxAt, type Anchor } from "./geo";
+import { kAtY, unitPerPxAt, type Anchor, type Pts } from "./geo";
 import { LINE_K, LINE_SCALE_MAX, lineRampPx } from "./strokeWidth";
 export { LINE_VIEW_WIDTH } from "./strokeWidth";
 
@@ -11,7 +11,7 @@ export const BAND_SHARE = 0.8;
 /** Local units, converted at the walk's common latitude so its lines agree on each merge. */
 export const bandPitch = (lineWidth: number) => BAND_SHARE * lineWidth;
 export const pitchUnits = (zoom: number) => bandPitch(lineRampPx(zoom, 1, 1)) * unitPerPxAt(zoom);
-export const pitchAt = (zoom: number, scale = 1) => pitchUnits(zoom) * scale / kAtY(0);
+export const pitchAt = (zoom: number, scale = 1, k = kAtY(0)) => pitchUnits(zoom) * scale / k;
 export const FIT_UNITS = pitchUnits(15);
 /** Slot `slot` of a ribbon of `n` lines: its shift left of the ribbon's middle, line widths. Slots are
  * BAND_SHARE apart, the same for every line, so trains, chevrons and picking read one pitch. */
@@ -119,7 +119,7 @@ export function acrossDirection(angle: number, dx: number, dy: number, sx = dx, 
   return { x: (sy * normal + sx * along) / l, y: (-sx * normal + sy * along) / l };
 }
 
-export function acrossAt(b: Int16Array | undefined, i: number, side: number, seg: Float32Array, sx?: number, sy?: number) {
+export function acrossAt(b: Int16Array | undefined, i: number, side: number, seg: Pts, sx?: number, sy?: number) {
   const code = b?.[i * BAND_STRIDE + AXES + side], j = i * 4;
   return acrossDirection(code ? (code - 1) * STEP : NaN, seg[j + 2] - seg[j], seg[j + 3] - seg[j + 1], sx, sy);
 }
@@ -503,7 +503,7 @@ export function bandKnots(b: BandProfile, k: number): [number, number] {
 }
 
 /** Line strokes as a train sample reads them: a line's own (`LineStrokes`, no `colour`) or the network's */
-export interface StrokeRead { seg: Float32Array; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; bends?: Float32Array; count: number }
+export interface StrokeRead { seg: Pts; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; bends?: Float32Array; count: number }
 
 /** T-6076: segments `lo`..`hi` of one stroke (one piece, line and stretch, each segment starting where the last ended),
  * the segment `s` a run's last sample was on and units a metre there (`perM`), kept from sample to sample */

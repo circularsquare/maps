@@ -82,11 +82,10 @@ function load() {
   app.setAnchor(app.makeAnchor(Math.round(lng), Math.round(lat), app.anchor().version + 1));
   return api;
 }
-/** the worker's anchor message in check mode (clock.worker.ts "anchor"): laid exactly again at the new anchor */
+/** the worker's anchor message in check mode (clock.worker.ts "anchor"): posted whole at the new anchor */
 function moveAnchor(dLng, dLat) {
   const a = app.anchor();
   app.setAnchor(app.makeAnchor(a.lng + dLng, a.lat + dLat, a.version + 1));
-  app.forgetDrawn();
   app.posted.net = null;
   app.sender.forget();
 }
