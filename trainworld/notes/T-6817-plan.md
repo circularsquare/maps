@@ -1,5 +1,7 @@
 # T-6817 plan: a double drawn onto single track where a branch meets joins both tracks
 
+**Call made mid-build, 12-17 10:21 (orchestrator, to t6817):** The fixture's endpoint order is your own test setup: fix it (ask piece_between in stored order, or look the piece up the way the test helpers do) and keep going; that needs no review. Then run the four shapes (at most 2 runs). If all four pass, the bug doesn't reproduce on master: stop and report Fate: done with what the player's save would need to show. For the gate: R66 holds 5 names; replace the weakest one with your test and say which. Ask before changing any other test's expected result.
+
 Written 12-17 against master 094a7fb09, read only. Paths are under `trainworld/sim/src/track/` unless they start
 otherwise. Nothing here was run. The player's report: artifacts/trainworld/review/discord-controls-2026-12-17.md
 (complaint 2); their build was the beta 0.5.0.3 (release branch ea259a95e, cut from 9a1e5d8fc on 12-15).
