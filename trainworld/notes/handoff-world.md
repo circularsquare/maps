@@ -14,10 +14,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   pid 22484; log cn-drives-1216.log beside it). When it ends clean: `rebuildq.py drop t6709-cn-solve` (rows shipped);
   plan section 4's checks; the three fit numbers to her against the with-cut game (`fit_board.py measure CN` first if
   not on the board); as expected ships with `fit_board.py yes CN`; T-4044 closes when China ships.
-- **Long trips by purpose:** T-6753 landed 22:50 (d0babacc4, notes/T-6753.md). Next T-6754 (go or no-go report):
-  plan check first (`gemini_audit.py` plan-check-generic, out notes/T-6754-check.md), then brief: her 17:45 fourth
-  shape (steep power near, flatter power far, joined smoothly; notes/T-6742.md) added to purpose_fit.py, then the
-  design's six tests and Carbon's adds. A report, not a gate; after it her call: stage 2 or not.
+- **Long trips by purpose:** T-6753 landed 22:50 (d0babacc4, notes/T-6753.md). T-6754 (go or no-go report) running
+  as Opus builder `t6754` since 22:55 (brief artifacts/trainworld/scratch/orchestrator/brief-t6754.md, check
+  notes/T-6754-check.md): her fourth shape (fixed 300-700 km log smoothstep, two slopes) then the six tests and
+  Carbon's adds, for three and four purposes. Then a Neon review, land, summary to her; her call: stage 2 or not.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
   the board, parked. Agreed with trainworld orch 14: after China's job 5, run its 2.3 h market-only pass from t6732's
