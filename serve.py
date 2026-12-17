@@ -57,6 +57,31 @@ ACTIONS = {("diskmap", "rescan"): "diskmap/scan.py",
 RUNS = {}           # (name, action) -> {"proc", "line", "code"}
 RUNS_LOCK = threading.Lock()
 
+HELPERS = {"twdemand": "trainworld/tools/demandview/helper.py"}
+HELPER_LOCKS = {name: threading.Lock() for name in HELPERS}
+PROCESSES = {}
+
+
+def ask(name, request):
+    with HELPER_LOCKS[name]:
+        proc = PROCESSES.get(name)
+        if proc is None:
+            proc = subprocess.Popen(
+                [sys.executable, "-u", str(HERE / HELPERS[name])], cwd=HERE,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                creationflags=0x08000000 if os.name == "nt" else 0)
+            PROCESSES[name] = proc
+        try:
+            proc.stdin.write(json.dumps(request) + "\n")
+            proc.stdin.flush()
+            return json.loads(proc.stdout.readline())
+        except (OSError, ValueError):
+            # A broken stream can no longer match replies to requests.
+            del PROCESSES[name]
+            with proc:
+                proc.kill()
+            raise
+
 # Append-only files a page may write to (the trainworld board's inbox for the orchestrator).
 # POST /<name>/_inbox with a JSON object appends it as one line, with "at" added, and "id" too
 # unless it is a {"handled": <id>} line.  Nothing here ever rewrites or truncates the file.
@@ -592,6 +617,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parts = urllib.parse.urlsplit(self.path).path.split("/")
+        if len(parts) == 3 and parts[2] == "_ask" and parts[1] in HELPERS:
+            if not self.headers.get("X-Maps-Run"):
+                return self.send_error(403)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 65536:
+                    return self.send_error(413)
+                request = json.loads(self.rfile.read(size))
+            except ValueError:
+                return self.send_error(400)
+            try:
+                reply = ask(parts[1], request)
+            except (OSError, ValueError):
+                return self.send_json(502, {"error": "Helper stopped. Try again."})
+            return self.send_json(200, reply)
         if len(parts) == 3 and parts[2] == "_paste" and parts[1] in PASTES:
             return self.post_paste(parts[1])
         path = self.changelog()
