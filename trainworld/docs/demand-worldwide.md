@@ -443,8 +443,8 @@ notes/T-420.md has the tables.
 
 - **Distance curve shape.** Work gravity uses a curve d^-a exp(-d/L) carried in each pack: in every
   country with a commute reach (`commute_reach_km`, else `commute_reach_default_km`) d^-1 exp(-d/R km),
-  the US's R being 26 km (T-6814: fitted so California's commutes between its 17 packs match the ACS's
-  3.12 per 100 residents, notes/T-6293-us.md; before it d^-0.8 exp(-d/30 km), T-198, from T-185,
+  the US's R being 25 km (T-6814: Anita's round number near the sweep's 26 km, where California's commutes
+  between its 17 packs gave 3.10 per 100 residents against the ACS's 3.12, notes/T-6293-us.md; before it d^-0.8 exp(-d/30 km), T-198, from T-185,
   notes/T-198.md). London uses the UK's 12 km reach. Why it may not carry over: centre-heavy cities fit
   steeper curves (Toronto d^-1.2 exp(-d/20 km)), and sprawling car cities (Los Angeles,
   Houston) may need both parameters longer; informal-job cities have no workplace register to fit

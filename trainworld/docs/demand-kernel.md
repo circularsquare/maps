@@ -17,8 +17,8 @@ levels:
 1. **Gravity between 2 km square zones, once per city.** Doubly constrained, commuting residents to
    commuting jobs (4.1), decay by distance: **f(d) = d^-1 x exp(-d / R km), x k between zones in
    different first-level regions** (the pack's curve, carried in its gravity block). R is the country's
-   commute reach (`commute_reach_km`, else `commute_reach_default_km`); the US's is 26 km, fitted so
-   California's 17 packs' commutes between packs match the ACS's 3.12 per 100 residents (T-6814,
+   commute reach (`commute_reach_km`, else `commute_reach_default_km`); the US's is 25 km, Anita's round number near the sweep's 26 km (California's 17 packs'
+   commutes between packs: 3.10 per 100 residents at 26 km against the ACS's 3.12; T-6814,
    notes/T-6293-us.md). k is the pack's `border_factor`, **1 for every US pack**: state lines weigh
    nothing (her 12-12; the 0.23 fitted on New York and Philadelphia LODES OD, T-162, T-198, and
    Washington's 0.45, T-181, are gone). The pack's regions are still its states (a cell's state is the
