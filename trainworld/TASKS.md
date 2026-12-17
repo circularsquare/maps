@@ -210,6 +210,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
+- T-6773 [P1] {L:edit-speed} {goal:P1} Placed track stays drawn when the map's anchor moves
+  - Context: Her 12-16 report on 8800: placed track disappears, then comes back. A far pan moves the draw anchor; the stand-in drawn at the click keeps the old anchor's units, so it is drawn far away until the edit's answer arrives. Fix: each pending entry keeps its anchor and is drawn shifted. Before T-6766 L2. Needs a plan, about 40 min.
+  - Goal: Track placed while the map's anchor moves stays drawn where it was placed
+  - Other: notes/T-6766-diagnosis-2026-12-16.md
+- T-6774 [P3] {L:edit-speed} {goal:P1} Far pans don't hold edits 11 s on big saves
+  - Context: From T-6773's diagnosis: on her NA save an anchor move rebuilds the whole worker state in one task, about 11 s, holding every edit, preview and click behind it. T-1170's shift path should make it cheap. First a lap per state step to show where the time goes, then a plan.
+  - Goal: Edits right after a far pan wait no longer than they do without the pan
+  - Other: notes/T-6766-diagnosis-2026-12-16.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
