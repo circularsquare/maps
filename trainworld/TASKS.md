@@ -750,6 +750,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
+- T-6777 [P3] {L:track-simplify} Held Helsinki save keeps its station push on reload
+  - Context: The ignored test t6518_held_saves_keep_station_pushes fails on master (12-17, found under T-6726): Helsinki day 50, level 68, repaired piece 425 key 0 moves 1.8 mm against a 1 mm limit after the split 64-303 to 64-524. Unknown since when. Needs a diagnosis: real drift or a test that pins internals.
+  - Goal: The held-saves station push test passes on master, or is rewritten to check what a player would see
 - T-6618 [P2] {L:track-simplify} {goal:T3} Old saves load without fake diagonal joins
   - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
