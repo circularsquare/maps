@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 05:20 (orchestrator, to t6789):** Correction to my note's muddled middle sentence: if the Station click times out again at the same step, run nothing else; stop and report the step, the page's console errors and whether the Station tool button was visible.
 
+**Call made mid-build, 12-17 05:37 (orchestrator, to t6789):** Review findings: C:/Users/anita/projects/maps/artifacts/trainworld/gemini/t6789-review.md (Neon, VERDICT FIX, 1 finding: a pinched pair end with angle NaN still counts as a pair, which spoils the joint's weighting and the pair-wins rule). Fix it at the owner: an end with no usable axis counts for nothing in the joint. Then typecheck, gates and one t4170-one-path run on NYC (no North America run needed again). A failing test: fix your own code and carry on; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. Report with Fate: done or left.
+
 Written 12-17 against master 2ce7e032f, read-only; nothing in the app was run. Paths are under `trainworld/app/src/` unless
 they start with `trainworld/`. Builder: Astra (gpt-6.3-astra). Goal L2: "A line's drawn path has no gaps at joins, on any save."
 Sources: notes/T-6787.md (the NYC run), notes/na-banner-2026-12-14.md (cause B), notes/T-6473.md (the same function, singles).
