@@ -33,9 +33,14 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    12-17), notes/T-6730-citypairs.md. Egypt-Libya: drop the hand guess, GTMD's land rule (127) wins: do it at the
    rerun after L2's hotels. a-41 North Korea closed? with her. Workers can't run border_fit.py / attractions_osm.py / market_visitors.py (adding them to
    PIPELINE_READS was refused to me): I run those myself in the tree. pyosmium in scratch/t6846/pyosmium
-   (OSMIUM_PATH); Egypt test of the OSM pass running (scratchpad osm_egypt.ps1), then the 405-extract sweep (2.5 h,
-   2 world cores once the US build frees them). Hotels land in the tree's data/work/osm_hotels: copy to the main
-   tree before removing t6846.
+   (OSMIUM_PATH). OSM sweep running in tree t6846 (TW_SCANS=1, --jobs 6, 1 world core; log
+   artifacts/trainworld/scratch/t6846/osm_sweep.log; 21 of 403 after 33 min, download-bound): when the US build
+   frees cores, add a second run with --reverse (scratchpad osm_sweep.ps1 -Reverse -Name t6846-osm2, or the same
+   by hand). After it: run `OMP_NUM_THREADS=1 venv/Scripts/python.exe -I trainworld/pipeline/market_visitors.py --dry`
+   from the tree, 1 world core, into scratch/t6846/visitors-dry.log (20-30 min), then resume t6846's builder
+   (a2fe99ebd1441e9ee, or fresh) with that log for the hand list. Its tree also has stray market-rows.json /
+   registry.json changes: `git -C tree checkout -- trainworld/app/src/game/` before finish. Hotels land in the
+   tree's data/work/osm_hotels: copy to the main tree before removing t6846.
 3. **Explorer and twtrips:** T-6812 landed 12:05 (dd2de170e). twdemand's map ask fails (KeyError 'wdc', helper.py
    prepare) while the US build has wdc out of registry.json; check it on 8800 once t6814-us-build ends. T-6841
    landed 12:25 (8081744bf), checked on 8800: totals print 7 digits ("about 1,045,369"); round them (k/M) next time
