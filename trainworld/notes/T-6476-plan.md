@@ -1,5 +1,7 @@
 # T-6476 plan: new track always joins the track clicked
 
+**Call made mid-build, 12-17 12:56 (orchestrator, to t6483):** Note: your plan is 3 days old, and T-6820 landed today (56a647301) in wasm/draw.rs and wasm/route.rs: carry_on, Y length selection, the shared laying core, the straight-on exception removed. Re-read those functions on master before editing and fold the plan onto them. Also in scope per the task Context: a fresh stroke started on a double's end gets a track picked by app trackSnap.ts joinPoint/pickTrackEnd; that pick is one of the guesses. If the plan no longer fits the code, stop and report what changed rather than patching around it.
+
 **Amended (orchestrator, 12-14): T-6501 lands first.** "A plain extension must store exactly what it does now" means what T-6501 stores; the `StationThroatRoom` row goes; "a repeated end counts as a fan" goes into `even_hold`'s one rule.
 
 For master with T-6478 landed. Checked against master 1eb05dedf and her save; revised after notes/T-6476-check.md. Paths are under
