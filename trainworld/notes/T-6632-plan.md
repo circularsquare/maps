@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-17 15:33 (orchestrator, to t6632):** review findings: artifacts/trainworld/claude/t6632-review.md (Opus, VERDICT: FIX, 2 findings, no plan change); fix them, run your full tests and report. As always: ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
 
+**Call made mid-build, 12-17 17:35 (orchestrator, to t6855):** Opus code review PASS (artifacts/trainworld/claude/t6855-review.md; its four notes are non-blocking: act on any that's a one-line fix). Now finish: agent_cargo.py test --full --demand once, agent_cargo.py wasm, npm run check --prefix trainworld/app, gates.mjs --change fix, the changelog item, and report with Fate. Ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 Against master 6ef8463bc (12-17). Read only: nothing was built. Sim paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 Her words: 12-14 "yep they should definitely be able to stay on past the station"; 12-17 hold lifted.
 
