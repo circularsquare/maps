@@ -26,7 +26,7 @@ startable tasks; stored as board-live.json "upnext_short" with the ready tasks, 
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--design | --review | --bench-only "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
-starts an agent: puts it on the board and, with --task, marks those tasks as start does. Any {after:} must name tasks,
+starts an agent: puts it on the board and takes all requested tasks unless --bench-only. Any {after:} must name tasks,
 asks or releases. A writing launch with --tree is refused when
 a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row; code files must be `path#fn1#fn2` / `#use` or `path#*` for a whole file, no folders, other files as paths) meet another open tree's changed or declared parts or the main tree's
@@ -691,9 +691,9 @@ def cmd_upnext(r, a):
 
 def mark_heads(lines, ids, agent):
     """Add the taking mark for agent to each id's head line in lines (edited in place). Returns (held, changed): the ids
-    agent holds now (an id it already holds counts) and whether any line changed."""
+    agent holds now (an id it already holds counts) and the ids whose lines changed."""
     today = date.today().isoformat()
-    held, changed = [], False
+    held, changed = [], []
     for tid in ids:
         hits = find_head(lines, tid)
         if len(hits) != 1:
@@ -717,8 +717,7 @@ def mark_heads(lines, ids, agent):
             l = l[: -len(" Open.")]
         lines[hits[0]] = f"{l} (taking, {today}, agent {agent})"
         held.append(tid)
-        changed = True
-        print(f"{tid}: marked")
+        changed.append(tid)
     return held, changed
 
 
@@ -744,15 +743,17 @@ def put_on_board(b, agent, held, model=None, tree=None, no_task=None):
 
 
 def take(r, ids, agent, model=None, tree=None, launch=False, readonly=None, files=None, no_task=None):
-    """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
-    nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
+    """A launch needs every requested claim. A start can pick up any available subset."""
     text, eol = read(r.tasks)
     lines = text.split("\n")
     held, changed = mark_heads(lines, ids, agent)
+    required = len(ids) if launch else 1
+    if len(held) < required:
+        return 1
     if changed:
         write(r.tasks, "\n".join(lines), eol)
-    if not held and not launch:
-        return 1
+        for tid in changed:
+            print(f"{tid}: marked")
     b = r.board()
     mine = put_on_board(b, agent, held, model=model, tree=tree, no_task=no_task)
     if launch:
@@ -767,7 +768,7 @@ def take(r, ids, agent, model=None, tree=None, launch=False, readonly=None, file
     if gone:
         print(f"up next: dropped {', '.join(gone)}")
     print(f"board: {agent} on {mine['task'] or 'no task'}")
-    return 0 if len(held) == len(ids) or (held and not launch) else 1
+    return 0
 
 
 def cmd_start(r, a):
@@ -808,7 +809,7 @@ def launch_refusal(r, ids, tree, files, readonly=None, trivial=None):
 
 
 def cmd_launch(r, a):
-    """The orchestrator's one call when it starts an agent: the board entry and, with --task, the taking marks."""
+    """Record only accepted launches. Bench tasks identify the run without reserving the work."""
     ids = [t.strip() for t in (a.task or "").split(",") if t.strip()]
     if len(a.names) > 1 and (ids or a.tree):
         print("--task and --tree go with one agent name")
@@ -840,17 +841,19 @@ def cmd_launch(r, a):
         warn_old_plan(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
-    code = 0
+    claims = [] if bench_only else ids
     for name in a.names:
         if a.tree:
             retire_stale_on_tree(r, a.tree, exclude=name)
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
-        code = take(r, ids, name, model=a.model, tree=a.tree, launch=True, readonly=readonly, files=files, no_task=no_task) or code
+        code = take(r, claims, name, model=a.model, tree=a.tree, launch=True, readonly=readonly, files=files, no_task=no_task)
+        if code:
+            return code
         run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None),
                                   no_task, trivial, bench_only=bench_only)
-    return code
+    return 0
 
 
 def overlap_refusal(r, tree, files):

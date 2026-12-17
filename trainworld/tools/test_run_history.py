@@ -278,6 +278,14 @@ class RetryGate(Fixture):
         rows = run_history.jsonl(str(self.root / run_history.LAUNCHES))
         self.assertEqual([r["tasks"] for r in rows], [["T-1"], ["T-1"]])
 
+    def test_refused_claim_does_not_consume_a_run(self):
+        self.assertEqual(self.launch(name="owner")[0], 0)
+        for _ in range(2):
+            self.assertEqual(self.launch(task="T-2,T-1")[0], 1)
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["runs"], 1)
+        self.assertEqual([a["name"] for a in self.r.board()["agents"]], ["owner"])
+        self.assertEqual(self.launch(task="T-2", name="other")[0], 0)
+
     def test_third_launch_refused_without_diagnosis(self):
         self.tokens("T-1", "fix-a: one", 20)
         self.tokens("T-1", "fix-a: two", 20)
@@ -298,6 +306,19 @@ class RetryGate(Fixture):
         self.assertIn("RECONSIDER WORKFLOW + NOTIFY ANITA:", out)
         self.assertIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
         self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["diagnosis"], why)
+
+    def test_bench_only_leaves_task_available_for_fix(self):
+        self.r.save_board({"agents": [], "upnext": ["T-1"]})
+        args = SimpleNamespace(names=["speed"], task="T-1", tree="bench", model=None, diagnosis=None,
+                               bench_only="Measure NYC edit time")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.cmd_launch(self.r, args), 0)
+        board = self.r.board()
+        self.assertEqual(board["agents"][0]["task"], "")
+        self.assertEqual(board["upnext"], ["T-1"])
+        self.assertEqual((self.root / "TASKS.md").read_text(encoding="utf-8"), TASKS_MD)
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[0]["tasks"], ["T-1"])
+        self.assertEqual(self.launch()[0], 0)
 
     def test_bench_only_at_hard_limit_claims_nothing_and_adds_no_try(self):
         for i in range(tasks.HARD_RETRY_RUNS):
