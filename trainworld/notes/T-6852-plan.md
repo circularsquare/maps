@@ -1,6 +1,6 @@
 # T-6852 plan: demand rules in one doc with a rules table
 
-Planner t6852p, 12-17. Read-only pass over the 11 demand docs, docs/track-rules.md, zones.md 4-5, the code where two docs
+Planner t6852p, 12-17; Neon's check (notes/T-6852-check.md, pass with fixes) folded in. Read-only pass over the 11 demand docs, docs/track-rules.md, zones.md 4-5, the code where two docs
 disagreed, and every reader of the old names. Her 12-17 follow-up: "get docs files count down to as few as makes sense".
 
 **Simplest model.** Two files: `docs/demand-rules.md` (what the game does, hers and agents') and `docs/demand-engine.md`
@@ -122,10 +122,10 @@ propensity "fitted on six cities" (it is 0).
   code-tour 45; data-register 17-18, 35, 267, 322, 436, 451; track-and-service 506, 838, 990, 1000, 1067, 1070, 1813,
   2238, 2675, 2766, 2805, 2925, 2940, 2952, 2976, 3083, 3175, 3370; ui-demand-views 17, 39, 42, 157, 282, 394;
   ui-inspectors 99, 963, 1103, 1191; ui-map 694, 1075; ui-panels 216, 249, 365, 772, 1917; world 278; world-run 739;
-  zones 322, 383, 405, 426, 493, 559, 666, 669, 758, 767, 780.
+  zones 322, 383, 405, 426, 490, 493, 559, 666, 669, 758, 767, 780 (490 and 493 sit in the section landing 4 moves).
 - **app/src** comments: game/attractions.ts 1, days.ts 1, demand.ts 375, marketRule.ts 2, trip.ts 1,
   ui/inspector/TripInspector.tsx 94, workers/demandClusters.ts 5, demandFocus.ts 2, demandSums.ts 557.
-- **sim/src** comments: bin/pack_walk.rs 10, demand/api.rs 45, border_slice.rs 1, days.rs 1, intercity.rs 3,
+- **sim/src** comments: bin/pack_walk.rs 10, demand/api.rs 45, kernel.rs 916, border_slice.rs 1, days.rs 1, intercity.rs 3,
   intercity/drives.rs 1, kernel/fans.rs 4, kernel/gravity.rs 754 and 1056, purpose.rs 101, routes.rs 1, trip.rs 8,
   track/span.rs 1, track/span/gaps.rs 1. Point at row ids (`docs/demand-rules.md M12`), which survive heading edits.
 - **pipeline** comments: attractions_json.py 1, attractions_osm.py 2, canada.py 5 and 31, market_drives.py 1,
@@ -142,30 +142,109 @@ propensity "fitted on six cities" (it is 0).
 Track's count: `checks/track-rules.mjs` (`parseDoc` rows, `wordCount`, `rowIssues`: 30 words, one sentence, one
 condition, at most 5 tests; `brokenLinks`: Code and Check symbols exist), run by `checks/gates.mjs`
 `trackRulesGate` on any sim/app/doc change, and `ruleChanges` (called from agent-tree.mjs at landing) prints "Tell
-Anita ... grew from X to Y words". Demand gets the same by parameterising that script: `--file docs/demand-rules.md`
-(already accepted), an id prefix `M`, the third column read as Source (no kind check), Code paths rooted at
-`sim/src/demand/`. Gated on changes under `sim/src/demand/`, `pipeline/` and the doc; the landing line reports demand
-rows and words beside track's. The pointer gate also accepts `docs/demand-rules.md M12`. No "every new test named in a
-row" rule for demand: too many demand tests are figures, and that check would not earn its load. Baseline after L4:
-about 95 rows, 7,500 words.
+Anita ... grew from X to Y words". Demand gets the same by parameterising that script, one table of the two pages
+(file, id prefix, third column's meaning, code root): `--file docs/demand-rules.md` is already accepted; what is
+hardcoded to track today and must take the page as an argument:
+- `rowId` (`[RED]\d+`), `rowIssues`' kind check (demand's third column is Source: no kind check);
+- `resolveFile` (bare names go to `sim/src/track/`; demand's to `sim/src/demand/`, plus a `pipeline/` branch) and
+  `tokens` (file tokens match only `.rs|.mjs|.ts|.tsx`; add `.py` and `.json`);
+- `ruleChanges`' message text ("docs/track-rules.md grew from");
+- agent-tree.mjs `TRACK_RULES` (line 997) and its three users: the row-keyed merge (468), `ruleChanges`' read
+  (999-1000) and the landing notice (1087-1091). Each becomes a loop over the two pages.
+- gates.mjs `trackRulesGate` (155-180): run per page; demand's on changes under `sim/src/demand/`, `pipeline/` and
+  its doc; the summary line shows both counts.
+- the pointer gate (`rulePointer`, `pointsToHeading`) also accepts `docs/demand-rules.md M12`.
+
+No "every new test named in a row" rule for demand: too many demand tests are figures, and that check would not earn
+its load. Baseline after landing 4: about 95 rows, 7,500 words.
 
 ## 6. Landings (each one landing, at most about 90 minutes, in order)
 
-Each landing deletes the files it empties and fixes their readers in the same commit (the wiki build forces this).
-1. **Engine doc** (Neon, ~60 min): demand-engine.md from demand-runtime, -kernel's computing steps, -market, -views,
-   moved under subheadings with history and duplicates cut, no rule text rewritten; deletes demand-runtime,
-   -market, -views; readers of those three.
-2. **Rules page, Part A + Who travels + Calendar** (Opus, ~90 min): demand-rules.md Part A, groups 1 and 3, each
-   number read against code (conflicts 1, 2, 9, 10, 11 settled the code's way); demand-sources, demand-timing,
-   demand-plain and demand.md emptied into rows, engine and data-register and deleted; SPEC 4 shrunk; CLAUDE.md 76,
-   85, 221; wiki who-travels, rush-hours, perceived-minutes.
-3. **Mode choice + Capacity** (Opus, ~90 min): groups 4-5 (minus long-trip modes); demand-mode and demand-kernel
-   emptied and deleted; worldwide's Mode choice, Other purposes, Timing, Network sections cut to notes/demand-checks.md
-   (conflicts 4 local half, 7, 8); the other ten wiki lines.
-4. **Between cities** (Opus, ~90 min), **after T-6730 L3**: group 2 from regional.md, zones.md 4/4a/5 and
-   worldwide's Intercity, written as the rule L3 lands (conflicts 3, 5, 6); deletes regional.md; country sections ->
-   data-register, then demand-worldwide.md deleted; SPEC 5; wiki between-cities.
-5. **The gate** (Astra, tooling, ~45 min): section 5's checker change; demand-rules.md's Code/Check links made to pass.
+**One rule for every landing:** a reader (wiki "Exact rule:" line, doc link, code comment) is repointed in the
+landing that empties the heading or deletes the file it names, never later; a wiki line naming several docs is
+rewritten part by part as each part moves. Headings a wiki line names that a landing does not empty stay as they are
+(landing 1 leaves demand-kernel.md's "Gravity between zones", "Access and station-to-station times" and "Loading and
+crowding" in place). demand-rules.md's group headings, fixed from landing 2 on and named by the wiki: "Who travels
+and where to", "Between cities", "Calendar", "Mode choice", "Capacity and crowding".
+
+**Done commands, landings 1-4:** `node trainworld/checks/gates.mjs --change docs`;
+`venv/Scripts/python.exe trainworld/tools/wiki_build.py` then `... wiki_build.py --check` (rebuilds wiki/read, then
+checks every Exact rule heading); `venv/Scripts/python.exe trainworld/checks/doc_lint.py --base <into>`; and a Grep
+over trainworld/ (notes/, research/ and ARCHIVE*.md left out) for the names of the files the landing deleted: no hits.
+**Landing 5:** `node trainworld/checks/gates.mjs --change tooling`;
+`node trainworld/checks/track-rules.mjs --file trainworld/docs/demand-rules.md`;
+`node --test trainworld/checks/track-rules.test.mjs trainworld/checks/gates.test.mjs trainworld/checks/landings.test.mjs`.
+
+**1. Engine doc** (Neon, ~60 min). demand-engine.md from demand-runtime, demand-market (minus lean and touristy
+zones, left in place for landing 2), demand-views and demand-kernel's computing steps (search, leaves, skims, pair
+pass, loading, joint balance, 4 km blocks, old flat near end), under subheadings, history and duplicates cut, no rule
+text rewritten. Deletes demand-runtime, demand-views; demand-market only if nothing is left (else landing 2).
+Production files: `docs/demand-engine.md#*` (new), `docs/demand-runtime.md#*`, `docs/demand-market.md#*`,
+`docs/demand-views.md#*`, `docs/demand-kernel.md#Gravity between zones#Access and station-to-station times#Mode choice per subzone pair#Loading and crowding`,
+`docs/demand.md#*` (index rows), `SPEC.md#3. World, zones and cities` (86), `docs/architecture.md#*` (539, 547, 554,
+593, 1135), `docs/ui-demand-views.md#*` (17, 157, 282), `docs/ui-inspectors.md#*` (1103, 1191), `docs/ui-map.md#*`
+(1075), `docs/ui-panels.md#*` (216, 249, 772, 1917), `docs/track-and-service.md#*` (2925), `docs/zones.md#*` (666,
+669, 767, 780), comments `app/src/game/demand.ts` 375, `app/src/game/trip.ts` 1, `app/src/workers/demandFocus.ts` 2,
+`app/src/workers/demandClusters.ts` 5, `sim/src/demand/trip.rs` 8. No wiki line names these files.
+
+**2. Rules page: Part A, Who travels, Calendar** (Opus, ~90 min). demand-rules.md head, Part A, groups 1 and 3 and
+Part C; empty group headings for 2, 4, 5 ("Between cities": its rules are in regional.md 5.1 until landing 4). Each
+number read against code; conflicts 1, 2, 9, 10, 11 settled the code's way. Empties and deletes demand-sources,
+demand-timing, demand-plain, demand.md (and demand-market's lean and touristy rules, then the file); commute rules
+leave demand-kernel's "Gravity between zones" (heading deleted). Sources to data-register; computing to the engine.
+Production files: `docs/demand-rules.md#*` (new), `docs/demand-sources.md#*`, `docs/demand-timing.md#*`,
+`docs/demand-plain.md#*`, `docs/demand.md#*`, `docs/demand-market.md#*`, `docs/demand-kernel.md#Gravity between zones`,
+`docs/demand-engine.md#*`, `docs/data-register.md#*` (17-18 and the US cells), `CLAUDE.md#Files#Game principles`
+(76, 85, 221: "a demand rule change edits its row in docs/demand-rules.md"), `SPEC.md#4. Demand: local trips` (shrunk
+to a paragraph and a link; 18 too), `docs/adding-a-city-by-hand.md#*` (125), `docs/code-tour.md#*` (45),
+`docs/track-and-service.md#*` (2940), `docs/world.md#*` (278), `docs/ui-panels.md#*` (365), `docs/zones.md#*` (322,
+383, 426), wiki `wiki/who-travels.md` (its demand-kernel and demand-plain parts; regional stays),
+`wiki/perceived-minutes.md` (its demand-plain part -> `docs/regional.md` "Mode choice" until landing 4),
+`wiki/rush-hours.md`, comments `app/src/game/attractions.ts` 1, `app/src/game/days.ts` 1,
+`app/src/ui/inspector/TripInspector.tsx` 94, `app/src/workers/demandSums.ts` 557, `sim/src/demand/days.rs` 1,
+`sim/src/demand/kernel/gravity.rs` 754 and 1056, `pipeline/attractions_json.py` 1, `pipeline/attractions_osm.py` 2,
+`pipeline/merge_cells.py` 332; then `wiki/read/*` rebuilt.
+
+**3. Mode choice and Capacity** (Opus, ~90 min). Groups 4 and 5 (long-trip modes wait for landing 4). Empties and
+deletes demand-mode and demand-kernel; worldwide's Homes, Commute flows, Mode choice, Other purposes, Timing and
+Network sections: their "what the game does" text deleted, their "why / check" text to `notes/demand-checks.md` by row
+id (worldwide keeps its header, country and Intercity sections). Conflicts 4 (local half), 7, 8.
+Production files: `docs/demand-rules.md#Mode choice#Capacity and crowding`, `docs/demand-mode.md#*`,
+`docs/demand-kernel.md#*`, `docs/demand-engine.md#*`, `docs/demand-worldwide.md#Homes#Commute flows#Mode choice#Other purposes#Network and stations`,
+`notes/demand-checks.md#*` (new), `SPEC.md#6. Building and running` (221, 326), `docs/track-and-service.md#*` (990,
+1000, 1067, 1070, 1813, 2238, 2675, 2805, 2952, 2976, 3083, 3175, 3370), `docs/ui-demand-views.md#*` (39, 42),
+`docs/ui-inspectors.md#*` (963), `docs/ui-map.md#*` (694), `docs/data-register.md#*` (267), wiki (the demand-mode and
+demand-kernel parts only; regional parts stay): `wiki/perceived-minutes.md`, `wiki/driving.md`,
+`wiki/how-people-choose.md`, `wiki/walking-to-stations.md`, `wiki/waiting-and-changing.md`, `wiki/full-trains.md`,
+`wiki/station-buildings.md`, `wiki/station-upgrades.md`, `wiki/ferries.md`, `wiki/parking.md`; comments
+`sim/src/demand/kernel.rs` 916, `sim/src/demand/kernel/fans.rs` 4, `sim/src/demand/purpose.rs` 101,
+`sim/src/demand/api.rs` 45 (also drop "fitted on six cities": it is 0), `sim/src/demand/routes.rs` 1,
+`sim/src/bin/pack_walk.rs` 10, `sim/src/track/span.rs` 1, `sim/src/track/span/gaps.rs` 1, `pipeline/nocar.py` 1,
+`pipeline/routes.py` 32; then `wiki/read/*` rebuilt.
+
+**4. Between cities** (Opus, ~90 min), **after T-6730 L3**. Group 2 from regional.md, zones.md 4, 4a and 5's demand
+rules and worldwide's Intercity, written as L3 left the code (conflicts 3, 4's long half, 5, 6); deletes regional.md;
+country sections to data-register cells and notes/demand-checks.md; deletes demand-worldwide.md. zones.md keeps the
+joint solve's pipeline; its stale runtime paragraph (488-496) goes.
+Production files: `docs/demand-rules.md#Between cities#Mode choice`, `docs/regional.md#*`, `docs/demand-worldwide.md#*`,
+`docs/zones.md#4. Commutes between zones#4a. Everyday outings across a zone line#5` (and 405, 559, 758),
+`docs/demand-engine.md#*`, `docs/data-register.md#*` (35, 322, 436, 451 and country cells), `notes/demand-checks.md#*`,
+`SPEC.md#5. Demand: the regional layer` (shrunk; 19, 196), `TASKS.md` line 16 (one-line edit),
+`docs/adding-a-city-by-hand.md#*` (188, 292), `docs/adding-a-country.md#*` (336), `docs/track-and-service.md#*` (506,
+838, 2766), `docs/ui-demand-views.md#*` (394), `docs/ui-inspectors.md#*` (99), `docs/world-run.md#*` (739), wiki
+(their regional and zones parts): `wiki/between-cities.md` (regional.md and zones.md "Commutes between zones",
+"Everyday outings across a zone line"), `wiki/driving.md`, `wiki/how-people-choose.md`, `wiki/walking-to-stations.md`,
+`wiki/who-travels.md`, `wiki/perceived-minutes.md`; comments `app/src/game/marketRule.ts` 2,
+`sim/src/demand/intercity.rs` 3, `sim/src/demand/intercity/drives.rs` 1, `sim/src/demand/border_slice.rs` 1,
+`pipeline/canada.py` 5 and 31, `pipeline/market_drives.py` 1, `pipeline/market_zones.py` 73, `pipeline/purpose_fit.py`
+609, and the JSON notes fields in `pipeline/market_pull.json`, `pipeline/market_tourism.json`,
+`pipeline/net_commuting.json` (whichever L3 has not deleted); then `wiki/read/*` rebuilt.
+
+**5. The gate** (Astra, tooling, ~45 min). Section 5's checker change; demand-rules.md's Code and Check cells made to
+resolve. Production files: `checks/track-rules.mjs#rowId#parseDoc#rowIssues#resolveFile#tokens#ruleChanges#rulePointer#pointsToHeading`,
+`checks/track-rules.test.mjs#*`, `checks/gates.mjs#trackRulesGate`, `checks/gates.test.mjs#*`,
+`checks/agent-tree.mjs#TRACK_RULES` (and its users at 468, 999-1000, 1087-1091), `checks/landings.test.mjs#*`,
+`docs/demand-rules.md#*` (cells only), `docs/orchestrator/landing.md` lines 66 and 90 (name both pages).
 
 Between cities lands after T-6730 L3, not with it: L3 rewrites the long-trip and border rules (one factor per
 border, visitors instead of the resort factor, closed borders no longer 0), and her 12-17 replies are still moving it

@@ -75,6 +75,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md (Part A the model, Part B one row per rule with its number, source, code and check). Plan first, split by landing.
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
+- T-6857 [P3] {L:world-tooling} {after:T-6854} Demand rules counted and checked like track's (T-6852 L5)
+  - Context: T-6852's landing 5: checks/track-rules.mjs, agent-tree.mjs and gates.mjs take a second rules file, so demand-rules.md rows and words are counted and its code cells checked. Plan: notes/T-6852-plan.md L5. Astra, about 45 min.
+  - Goal: Demand's size is counted at each landing, like track's.
+  - Other: notes/T-6852-plan.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -933,6 +937,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-6854 [P2] {L:code-health} play.mjs start takes a ready wait for slow saves (taking, 2026-12-17, agent t6854)
+  - Context: 12-17: two builders (T-6837 bench, T-6838 diagnosis) lost runs when a game took over 300 s to open on a busy machine; play.mjs reads TW_READY_MS but workers can't set an env var. Add --ready <seconds> to play.mjs start, passed to the served page as TW_READY_MS, and the same flag on edit_bench. About 15 min.
+  - Goal: A worker can give a slow save a longer open wait with one flag.
 - T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
