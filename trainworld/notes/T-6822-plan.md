@@ -1,5 +1,7 @@
 # T-6822 plan: a crossover between two one-way singles gives a line its turnback
 
+**Call made mid-build, 12-17 11:27 (orchestrator, to t6822):** Your fixture fixes are right: create the empty line before the first tap, and find the lower single 295 by sampling along its curve (check the five picks are 290/294/289 upper and 292/295 lower). Then rerun the named test on master's routing and confirm the refusal is NoRoomForCrossovers at Friesenstrasse. If the fixture still doesn't reproduce after two more tries, stop and report the shape you need. Once it reproduces, build the plan (notes/T-6822-plan.md with its check fixes), run agent_cargo.py test --full plus the ignored her-save test by name, and report. On failing tests: fix your own code and carry on; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule.
+
 **Why this is a model change, not a patch.** Her case never runs through Berlin-only code. It removes the one place
 where stub turns ask how many tracks a piece holds, which the rest of the game stopped asking at R1.
 - **Adds:** one small test, "this single branches off a track at both ends". It is the track rules' own definition of
