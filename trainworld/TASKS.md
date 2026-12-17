@@ -276,9 +276,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6743 [P2] {L:small-fixes} Translation sweep fails on master for existing keys
   - Context: i18n.mjs --no-scan fails on master for keys that already exist: help.shiftTrack, help.autoClick, help.autoTrack, and trackPicture.makeAuto in 15 languages. Small Neon translation task, about 20 minutes. Blocks the next release's translation check.
   - Goal: The release translation sweep passes on master.
-- T-6824 [P2] {L:small-fixes} Map won't pan while page text is selected
-  - Context: Her 12-17: with text selected on the page, click-dragging the map moves it a tiny distance and stops; deselecting the text fixes it. Likely the browser starts a text drag over the map canvas. Small: clear the selection or block text drag when a map drag starts. About 30 min.
-  - Goal: Dragging the map pans it normally whatever text is selected on the page.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -775,7 +772,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6483 [P3] {L:track-rework} {goal:T5} Delete the leftover guesses at which track was clicked
   - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named. 12-17 (T-6820 game check): a fresh stroke started on a double's end always gets a track picked by trackSnap.ts joinPoint/pickTrackEnd, so R105's Y only comes when continuing a run; that pick is one of these guesses. Also candidate 10 (proposals.md, her 12-15 yes): R57, R66, R69 become one rule; about 90 min; counts toward T8.
   - Goal: One place decides which track a click means, and the old guesses are gone
-  - Other: Plan: notes/T-6476-plan.md
+  - Plan: notes/T-6483-plan.md
+  - Other: notes/T-6476-plan.md (the older plan it came from)
 - T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
   - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
