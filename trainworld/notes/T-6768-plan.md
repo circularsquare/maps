@@ -1,5 +1,7 @@
 # T-6768 plan: track tests keyed to rules, the gate and the clearest cuts (L1)
 
+**Call made mid-build, 12-17 04:53 (orchestrator, to t6795):** Heads-up: T-6791 and T-6794 (the two cuts before yours) add test names to many Check cells in docs/track-rules.md. Before you report, rebase your tree on master (agent-tree.mjs rebase t6795) and, on a conflict there, keep both sides' names in each cell, then agent-tree.mjs continue t6795.
+
 Written 12-16 from notes/test-review-2026-12-16.md (its L0 and L1) and her 12-16 yes; revised against master e58cf8b3c after T-6762 landed (Neon's check, notes/T-6768-check.md item 5: R89 trimmed, `t5230_spread_quad_extend_and_outer_delete_preserve_positions` kept, counts 130). Paths are under `trainworld/sim/src/track/` unless they start with `checks/` or `docs/`. Counts are from a scan of every `#[test]` under track/ (2,242) against every Check cell. Nothing was run.
 
 ## Simplest model and invariant
