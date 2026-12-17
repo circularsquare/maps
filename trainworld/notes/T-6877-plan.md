@@ -1,0 +1,4 @@
+# T-6877 plan
+
+**Call made mid-build, 12-17 14:34 (orchestrator, answering t6877's question 1):** Cover the hostname-gated checks too (game/invariants.ts localOrDev, workers included): the aim is that 8800 with ?published=1 runs exactly what the live site runs, for a fair speed comparison, so anything localhost turns on that costs work goes off. Keep explicit invariants=1 working as on live. Overriding DEV on Vite when published=1 is set is fine (it only applies when someone asks for it). Make sure the workers see the flag (they don't share the page's URL). Question: "Only runtimeInvariants and lineBands check port 8800. game/invariants.ts separately logs on localhost by hostname, including workers. Should published=1 cover hostname logs too or just the two port extras? I would scope to both port extras, overriding DEV for those on Vite too, preserving explicit invariants=1 like live and leaving hostname behavior alone."
+
