@@ -1,61 +1,100 @@
-# Plan: beta 0.5.0.4, track rework, edit speed and fewer rules
+# Plan: beta 0.5.0.4, track rework and edit speed
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-16 about 14:00 by orchestrator 12.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-17 about 16:50.
 0.5.0.3 shipped to the beta 12-15 ~09:30 (notes/plan-0.5.0.3.md). The live game is still 0.4.7.4.
+
+## In short
+
+19 tasks must go in, 16 more are nice to have, the rest wait. Track is the slow part: 6 track tasks must go in (4 have their code
+written), and the last should land about 5-6 hours of work from now, with 2-3 running at once. Her playtest asks today (frame
+rate, panning while placing) and every bug players reported in the beta are in too. Then the release checks and her test on 8800.
 
 ## The aim for 0.5.0.4
 
-0.5.0.4 is the next beta, not 0.5 replacing live (her 12-17: "i dont wanna merge until beta has been out for a bit in a state thats good enough where people aren't really complaining much"). Her speed call (12-17): she judges edit speed by feel on 8800 against live; if it feels fine, speed is fine.
+The next beta, not 0.5 replacing live (her 12-17: "i dont wanna merge until beta has been out for a bit in a state thats good
+enough where people aren't really complaining much"). Her goals in GOALS.md, track and performance first (her 12-15: "stay
+focused, finish track rework and edit speed before other goals"). She judges edit speed by feel on 8800 against live (her 12-17):
+if it feels fine, speed is fine. Publishing waits for her yes.
 
-Her goals in GOALS.md, track and performance first (her 12-15: "stay focused, finish track rework and edit speed before other
-goals"). Track goes where the player clicks and nothing already placed moves (Track 1-7). Fewer track rules, because the game
-handles more cases the same way (Track 8). A station is refused only in the listed cases (Track 9). The wait after an edit
-grows with what the edit touches, not the save (Performance 1). Publishing waits for her yes.
+Her scope call (12-17): "yeah we can prioritize the running now and planned and ready to go next, and i think msot of the "tied to
+track goals" are aso like things that we should do soon ideally, would be nice to have in 5.0.4 but if they dont end up making it
+that is also fine."
 
 ## Where it stands
 
-Most of the track-rule removals and the first edit-speed cuts landed 12-15 and 12-16. 47 raw changelog items are waiting
-(mostly track, plus schematic, scheduling and performance). Track work runs 2-3 tasks at once (her 12-16 evening). Three are
-running now.
+About 80 changelog items wait since 0.5.0.3. What players will notice from 12-16 and 12-17:
+- **Edits on big saves**: no 5-6 s wait for a click after a pause (T-6767); later clicks on running track under 100 ms on her Asia
+  save (T-6717, T-6760, T-6763); a far pan no longer rebuilds lines or track (T-6774, T-6784 to T-6786); placed track stays drawn when the map moves (T-6773).
+- **Loading**: track and stations show before line ribbons (T-6761, T-6800: NYC track 15.7 to 9.6 s); a first visit opens over the home zone (T-6888).
+- **Track**: branches leave built track whole (T-6564, T-6702, T-6710); no line runs past its last stop (T-6705, T-6825); a manual
+  crossover counts for a turnback (T-6822); a single carrying on a double joins both (T-6820); stop clicks never change a track's
+  direction (T-6827); added tracks connect by themselves (T-6491); widening keeps every join (T-6612, T-6718); stations across a change in
+  track count or type (T-6727, T-6729); platforms clear of narrowing tracks (T-6737); a dim stop circle on wrong-way track (T-6834).
+- **Map and money**: line pairs 102-106% of one line (T-6176); no drawn gaps on NYC (T-6789); Construct charges what it quotes (T-6788, T-6792); riders stay on where a looping train carries on (T-6632).
 
-| Task | What it does for players | Where it stands |
-|---|---|---|
-| T-6702 | Track code sees a planned branch as a junction (landing 9b of the T-6564 plan) | Running; lands first |
-| T-6705 | No line runs past its last stop to turn back | Diagnosis running; lands after her OK on ask a-2026-12-16-30 and after T-6702 |
-| T-6723 | Edits on big old saves calculate trips in fewer rounds | Full test run, then T-6603 (old World Sandbox save loads as fast as before) is judged |
-| T-4442 | Later clicks on her Asia save under 100 ms (318-1300 ms on 12-15) | Plan being written (suspect commit 42ada2a77); then plan check and launch |
-| T-6269 | First map time against v0.4.7.2 | Waits on the browser bench |
-| T-6564 (9c on) | Branches leave built track whole | 9a1, 9a2 (T-6710) landed; 9b running; 9c next |
-| T-6565, T-6566, T-6567 | Crossovers, unbuilt stations, Construct and New line use the change set | After T-6564 |
-| T-6661 (L3) | Stations across a change in track count | L1a landed; L1 (T-6727), L2 (T-6728) landed; L3 is T-6729, needs a start |
-| T-6737 | Station platforms drawn clear of tracks narrowing beside them | Needs a plan |
-| T-6718, T-6612 | A single drawn onto wider track joins every track; adding a track beside a single keeps every join | Queued on her R66 yes |
-| T-6483 | One rule for which track was clicked | P3, after the others |
-| Second rule pass | About 15 more rules to drop for Track 8 | Once the above land |
+## Track tasks (every open track-rework and track-simplify task, P1 and P2)
 
-Landed since 12-15 (all in the changelog): T-6578, T-6579, T-6544, T-6624, T-6562 (ghost and clicks about 3x and 40% faster
-on a big save), T-6563, T-6673, T-6657 (about 80 ms off each track click with broken lines), T-6664 (rules page 120 -> 117 rows),
-T-6580, T-6610, T-6611, T-6666, T-6667 (E28), T-6669, T-6670, T-6671, T-6672, T-6674 (Passing tracks run Add a track),
-T-6668 (ring repair and R76 gone; its leftover D6 work is in T-6705), T-6738 (NYC and Tokyo maps load faster), T-6727,
-T-6728, T-6722, T-6710, T-6736, T-6717, T-6689, T-6570, T-6534, T-6482, T-6486, T-6487, T-6495 L1, T-6661 L1a, T-5951,
-T-6617, T-6701, T-6176. Closed with no code: T-6665 (not worth it after two design rounds).
+| Task | What it does for players | Group | Minutes | Plan | Where it stands |
+|---|---|---|---|---|---|
+| T-6668 | Old saves load as they are; part 3: v0.4 turning goes (7 of 1,053 lines on 0.4 saves) | Must | L2 60, L3 100 | Yes (L3 outline) | L2 code done, landing next; L3 after T-6889 |
+| T-6821 | A narrower run carrying on a wider one joins all its tracks (her 12-17) | Must | 90 | Yes | Code written; review and landing next |
+| T-6823 | Automatic crossovers recognised one way (step 1 of her Berlin case) | Must | 45 | Yes | Code written; review and landing next |
+| T-6318 | Tram and train track snap beside each other (her yes 12-17) | Must | 80 | Yes | Code written; shares route.rs with T-6821 |
+| T-6889 | Her Berlin turnback: crossover laid between two singles past a split | Must | 90 | Yes | Next, after T-6823 |
+| T-6855 | Train loads count riders who stay on through a carry-on end | Must | 45 | Yes (T-6632 L2) | Next |
+| T-6881 | No "Too many tracks meet here" refusal (Discord; Track 4) | Should | No estimate | No | Needs a diagnosis |
+| T-6618 | Old saves load without joins that have no track under them (Track 3) | Should | 60 | Yes | After T-6668 L3 (both change Network) |
+| T-6485, T-6488 | A station at a joint, and a waypoint, stay as picked (Track 6) | Should | No estimate | No | Need plans |
+| T-6492 | A platform follows each of its tracks on its own (Track 4) | Should | 90 | No (outline in T-6362's) | Needs its own plan |
+| T-6497 | A stop can span street tram and tram track (Track 4) | Should | No estimate | No | Needs a plan |
+| T-6609, T-6334 | Track rules 30% shorter (Track 8) | Should | 85, 40 | Yes, T-6609 | Rules page only; no code clash |
+| T-6574 | Passing loops run straight along the whole platform | Later | 30 | No | Small |
+| T-6838 | Her North America save trips three model checks at load | Later | No estimate | No | Paused until NYC packs are back |
+| T-6516, T-6517 | Mark the gap an automatic crossover gets around; a line that can't turn back names the place | Later | 60, 75 | Design only | |
+| T-6366 | Old lines over 5% longer after conversion flagged | Later | 60 | Yes | Paused, hers |
+| T-5456, T-6545 | Line variants; two-way end loops evenly spaced | Later | Design, 70 | Yes | |
 
-Not in 0.5.0.4 unless she says: T-6660, T-4248, T-6318, T-6531 and T-6532 follow-ons beyond what landed, T-6545, T-6491, T-6366
-(paused). Long-trip work (T-6716, T-6730, T-6732, T-6733, T-6740, T-6741, T-6742) runs on the world-data side, not in this release.
+**Order**, 2-3 at a time, never two on the same file (Network in net.rs, save.rs, turns.rs):
+1. Now: land T-6668 L2, T-6823, T-6821, T-6318 (reviews and landings about 1-2 h; landings go one at a time).
+2. Then T-6889 (turns.rs, crossovers.rs) and T-6855 (demand files), with T-6881's diagnosis or T-6609 in the third slot.
+3. After T-6889: T-6668 L3 (turns.rs and Network). Should tasks fill free slots; T-6618 only after L3.
+The last must track task lands roughly 5-6 hours from now.
 
-## Before publishing
+## Other tasks
 
-- Land T-6702, T-6705 (after her OK) and T-6723, and judge T-6603.
-- The NYC figure diff, one run on her real NYC save, covering the landings listed under "Owed" in notes/handoff.md.
-- Browser benches: T-6738 (pre-6738 against T-6738 on NYC and Tokyo) and T-6269 (v0.4.7.2 against T-6738 on NYC, first map).
-  The distribution builds are in progress; a Sonnet bench builder runs them.
-- The release perf_bench on the three saves (her Asia save's clicks among them).
-- A release branch, changelog and translations on it, new strings OK'd by her, one light smoke run, her test of 8800
-  (pairs 102-106% thicker than one line, passing tracks at a Paulstrasse-like station, Guro lines on their tracks), her yes.
-  Steps: the `publish` skill; timings: notes/release-timings.md. 8800 is behind master; rebuild it after this round.
+| Task | What it does for players | Group | Where it stands |
+|---|---|---|---|
+| T-6891 | Frame rate holds once the map draws everything (her 12-17) | Must | Next: a read-only survey of what is drawn each frame |
+| T-6892 | Panning stays smooth while placing a station or track (her 12-17) | Must | After T-6891's survey |
+| T-6772 | Placement ghost keeps up while snapping to a street (her 12-16) | Must | Needs a diagnosis |
+| T-6311 | Stop edits within 20% of 0.4.7 (P1): T-6804 undo, T-6806 building a station (264 vs 93 ms on live), T-6807 end stop drop, T-6837 | Must | T-6804, T-6807 partly landed; T-6807's plan 35 min; T-6837 paused for NYC packs; her 8800 test decides |
+| T-6875 | Riders weigh a ferry and a train line fairly (Discord) | Must | Running |
+| T-6880 | Box-selecting over 200 segments doesn't crash (player report) | Must | Needs a diagnosis |
+| T-6879 | Fare income shows on routes with riders (two player reports) | Must | Needs a diagnosis |
+| T-6310 | The beta shows its changelog on the landing page (P1) | Must | After her board read of the changelog |
+| T-6743 | Release translation sweep passes | Must | 20 min; likely already done by T-6759 (12-16): check and close |
+| T-6560, T-6565 to T-6567 | Undo, crossovers, unbuilt stations, Construct as fast on a busy line as in open ground | Should | Planned, 70-120 min each |
+| T-6260, T-6596 | NYC and Tokyo load and edit within 20% of 0.4.7 | Should | No fix planned yet |
+| T-6805, T-6620 | Panel rows keep up with quick stop clicks; Leave works first click after a failed start | Should | No plan; small |
+
+**How I sorted.** Track, by her 12-17 call: must is what runs now or is planned and ready next; should is the rest tied to track
+goals. Other tasks: must is P1, a bug players reported in the beta (her playtest included), or an edit 2x or more slower than live;
+should is other planned performance work. Later: needs a design, measuring or tools only, or hers to decide: T-6594 (city in view
+loads first; fix steps not filed), T-6558, T-6275, T-6345 (her feel test stands in), T-6606, T-6490, T-6457 (waits on a player's
+save), T-6637, T-5217, T-4451 (replaced by T-6567).
+
+## Must before publishing
+
+- Land the must group; rebuild 8800 (36 commits behind master) and her speed test there with `?published=1` against live.
+- The NYC figure diff owed for the 12-15 to 12-17 landings (NYC packs are offline until world data's US rebuild finishes).
+- Release prep (docs/orchestrator/publish.md, the `publish` skill): a Gemini review by area and one fix round; the full text and
+  translation sweep; smoke and perf_bench on the three saves; a release branch at the tested commit on its freeze; real network
+  packs converted (T-6338's step); changelog and translations on the branch after her board read; her OK on new strings; her yes.
 
 ## After 0.5.0.4
 
-Finish the T-6564 stages and T-6565 to T-6567, then T-6729 and T-6737, the second rule pass, and the Asia click slowdown if
-T-4442 doesn't close it. Then the beta exit conditions (docs/orchestrator/track.md "Scope"), and branches and short trips on
-the same plumbing.
+Whatever should tasks slipped, first; then T-6574, T-6516, T-6517; T-6594 once its fix steps are filed. Then the beta exit list
+plus memory (a-2026-12-17-17) before 0.5 replaces live.
+
+World data runs on its own side (borders T-5548, T-6263, T-6386, T-6814; T-5959, T-6700, T-6730, T-6853 and the region and
+census rows); its work reaches 0.5.0.4 only through the release freeze.
