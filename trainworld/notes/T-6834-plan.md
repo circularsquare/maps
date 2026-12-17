@@ -1,5 +1,7 @@
 # T-6834 plan: dim stop circle on a track running the other way
 
+**Call made mid-build, 12-17 14:28 (orchestrator, to t6834):** Your diagnosis is right: compare each record with the resolved slot_ways bit, not raw rec.way (automatic running stores 0); keep both membership assertions and the disjointness check. R24's 5-test cap: fold the new test's assertions into an existing R24 test, or list it under the row the dim circle really belongs to (R24 is a hover on that rule), whichever keeps one test per behaviour; don't raise the cap. Then run the named tests, agent_cargo.py test --full once, gates, and the Berlin screenshot (her save: C:/Users/anita/Downloads/trainsworld-berlin-day-48.save) with the hover and a click. General rule: fix your own code and setup; ask before changing an expected result of an existing test, loosening a check or changing a rule. The machine is busy: play.mjs start takes --ready 900 now.
+
 Written 12-17 against master a7327bb9f, with T-6827 landed (68fe92368). Read-only; nothing was built or run. Paths are
 under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Source: her 12-17 "yeah i think the dim
 circle thing makes sense. like communicate directly like 'oh you can kinda stop here but it would mess up ur track'".
