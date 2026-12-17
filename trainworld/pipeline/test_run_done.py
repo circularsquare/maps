@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -298,6 +299,24 @@ class RunTellEnd(unittest.TestCase):
             with mock.patch.object(twpaths, "is_main", return_value=False):
                 self._run().tell_end(0)
             self.assertEqual(len(sent), 5)
+
+    def test_queue_gate_fault_alerts_before_region_join(self):
+        import inbox
+        import twpaths
+        r = self._run()
+        done = threading.Event()
+        done.set()
+        fault = world_run.RunFault("no result for Kauai\ngate crashed")
+        with mock.patch.dict("os.environ", {"REBUILDQ_JOB": "job-1"}), \
+                mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(inbox, "send") as send, \
+                mock.patch.object(r, "gate", side_effect=fault), \
+                self.assertRaises(world_run.RunFault) as caught:
+            r.gate_chunks(3, ["kauai"], ["kauai"], done, threading.Event(), {"seconds": {}})
+        self.assertIs(caught.exception, fault)
+        self.assertTrue(r.stopping)
+        send.assert_called_once_with(f"[world_run, automatic] batch {r.batch} (rq job-1): "
+                                     f"region 3 gate fault: no result for Kauai gate crashed | logs {r.logs}")
 
     def test_queue_refusal_prints_its_own_end(self):
         r = self._run()

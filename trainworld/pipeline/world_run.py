@@ -930,8 +930,10 @@ class Run(Rebuild):
         both while later rows build and after builds end. Returns the rows that ship."""
         try:
             return self._gate_chunks(k, ids, built, done, kick, rr)
-        except BaseException:
+        except BaseException as x:
             self.stopping = True  # a run fault: the builds under way finish, no new one starts
+            # Other regions can spend hours finishing reads before the run reports its end.
+            self.tell(f"region {k} gate fault: {run_report.clip(x)} | logs {self.logs}")
             raise
 
     def _gate_chunks(self, k, ids, built, done, kick, rr):
