@@ -179,32 +179,60 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     assert_eq!(pick_at(&a, l, t, side), Some(was), "undone");
 }
 
+fn platform_corridor(two_way: bool) -> (TrackApi, [u32; 3], u32) {
+    use crate::track::tests::{edge, node, station, world};
+    let mut w = world();
+    let e0 = node(&mut w, 0.0, 0.0, 0);
+    let na = node(&mut w, 1000.0, 0.0, 0);
+    let nb = node(&mut w, 2000.0, 0.0, 0);
+    let nc = node(&mut w, 3000.0, 0.0, 0);
+    let e1 = node(&mut w, 4000.0, 0.0, 0);
+    let pieces = [(e0, na), (na, nb), (nb, nc), (nc, e1)].map(|(u, v)| edge(&mut w, u, v, &[], 0).unwrap());
+    let e_tail = pieces[3];
+    for s in [na, nb, nc] {
+        station(&mut w, s, 200);
+    }
+    let mut a = api();
+    a.set_cash(1e9);
+    a.w = w;
+    if two_way {
+        for e in pieces {
+            assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        }
+    }
+    (a, [na, nb, nc], e_tail)
+}
+
+#[test]
+fn t6825_two_stop_end_beyond_turn() {
+    for two_way in [true, false] {
+        let (mut a, [west, _, east], tail) = platform_corridor(two_way);
+        let l = line(&mut a, &[west, east]);
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        let side = 1 - a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+        if !two_way {
+            TrackApi::lay_test_turnback(&mut a.w, tail, false);
+        }
+        assert_eq!(a.platform_stop(l, east, side as u32, 255), 0, "two_way={two_way}: {}", a.issues());
+        let net = &a.w.net;
+        let runs = net.line_runs(l);
+        assert_eq!((runs[0].len(), runs[1].len()), (2, 2));
+        assert_eq!((runs[0][1].node, runs[0][1].side, runs[1][0].node), (east, side, east));
+        let path = net.line_path(l);
+        assert_eq!(net.arrive_side(*path.last().unwrap()), Some(side));
+        assert!(net.path_reversals(path).iter().any(|&k| path[..k].iter().any(|&p| net.path_nodes(p).0 == east)));
+    }
+}
+
 /// T-5199: clicking an explicit platform (exact mode OR Pick platforms) must stay on that exact side/platform
 /// (never silently snapping back onto the opposite track) or refuse / offer a crossover when unreachable.
 #[test]
 fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
-    use crate::track::tests::{edge, node, station, world};
-
     // 1. 2-track corridor e0 - A - B - C - e1 (tail past C allows arriving at C on the opposite side via turnback).
     // Removing terminus C and clicking C's opposite platform must arrive on that opposite side in both Pick platforms
     // (!exact) and Exact mode (exact), never snapping back to the incoming side.
-    for exact in [false, true] {
-        let mut w = world();
-        let e0 = node(&mut w, 0.0, 0.0, 0);
-        let na = node(&mut w, 1000.0, 0.0, 0);
-        let nb = node(&mut w, 2000.0, 0.0, 0);
-        let nc = node(&mut w, 3000.0, 0.0, 0);
-        let e1 = node(&mut w, 4000.0, 0.0, 0);
-        for (u, v) in [(e0, na), (na, nb), (nb, nc)] {
-            edge(&mut w, u, v, &[], 0).unwrap();
-        }
-        let e_tail = edge(&mut w, nc, e1, &[], 0).unwrap();
-        for s in [na, nb, nc] {
-            station(&mut w, s, 200);
-        }
-        let mut a = api();
-        a.set_cash(1e9);
-        a.w = w;
+    for (exact, two_way) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (mut a, [na, nb, nc], e_tail) = platform_corridor(two_way);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         if exact {
@@ -213,9 +241,19 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
         let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
         let opp_side = 1 - orig_side;
 
-        // Without a crossover on the tail, clicking C's opposite platform must NOT snap back to orig_side;
-        // it offers a crossover (NeedCrossovers) instead.
         assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
+        if two_way {
+            // The bare track end past C lets trains come back to the clicked platform.
+            assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
+            let runs = a.w.net.line_runs(l);
+            let end = runs[0].last().unwrap();
+            assert_eq!((end.node, end.side), (nc, opp_side));
+            assert_eq!(runs[1].iter().map(|s| s.node).collect::<Vec<_>>(), [nc, nb, na]);
+            assert_eq!(a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()), Some(opp_side));
+            continue;
+        }
+
+        // On one-way tracks the opposite arrival needs a crossover.
         assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: unreachable without crossover must not snap back");
         assert!(!a.w.net.line_stops(l).contains(&nc), "exact={exact}: C was not silently added on orig_side");
         a.clear_crossover_offer();

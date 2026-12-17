@@ -967,6 +967,38 @@ fn t6141_her_tallinn_badges() {
     assert_eq!(badged.len(), 3, "T6141: expected 3 badged nodes, got {}: {badged:?}", badged.len());
 }
 
+#[test]
+#[ignore = "requires the Berlin day 48 save"]
+fn t6825_her_berlin_end_at_turn() {
+    let path = std::env::var("T6825_SAVE")
+        .or_else(|_| std::env::var("T6179_SAVE"))
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6825/fetched/trainsworld-berlin-day-48-1.save").into());
+    let (level, raw) = save_net(&path).expect("Berlin save");
+    let converted = TrackApi::convert_save_frame(&raw, 2);
+    let mut a = TrackApi::new(13.4, 52.52, true);
+    a.set_load_level(level);
+    assert!(a.load(if converted.is_empty() { &raw } else { &converted }));
+    let net = &a.w.net;
+    let id = (0..net.line_count() as u32)
+        .find(|&l| net.line_ok(l) && net.line_name[l as usize] == "Line 11").unwrap();
+    let runs = net.line_runs(id);
+    let urban = runs[0].last().unwrap().node;
+    let plu = runs[1][1].node;
+    assert_eq!((urban, plu, runs[1][2].node), (325, 326, urban));
+    assert_eq!(a.remove_exact_stop(id, 1, 1), 0);
+    assert_eq!(a.remove_exact_stop(id, 1, 1), 0);
+    assert_eq!(a.platform_stop(id, plu, 1, 0), 0, "{}", a.issues());
+    let runs = a.w.net.line_runs(id);
+    let end = runs[0].last().unwrap();
+    assert_eq!((end.node, end.side, end.place), (plu, 1, Some(0)));
+    assert_eq!(runs[1][0].node, plu);
+    let buttons = a.line_platforms(id);
+    let any: Vec<_> = buttons.chunks_exact(7).filter(|row| row[4] as u32 == super::platforms::ANY_PLACE)
+        .map(|row| row[0] as u32).collect();
+    assert!(!any.contains(&urban));
+    assert!(any.contains(&plu), "{any:?}");
+}
+
 /// T-6551: her Berlin save settles node 1 on load (tracks 1..4 straight on, 5..6 into the double, no diagonal links,
 /// no unusable badge, Line 2 runs straight on piece 45 without crossover 50, drawn forks at 36 and 40 kept, reload idempotent).
 #[test]

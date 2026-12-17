@@ -1953,10 +1953,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             }
             let runs = CycleInput::route(net, *id, &d)?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
-            if net.new_dup_refused(*id, &d, *allow_dup) {
-                return None;
-            }
-            if super::platforms::runs_turn_back_past_end(net, *id, &d) {
+            if !super::platforms::on_track_ok(net, *id, &d, *allow_dup) {
                 return None;
             }
             Some((*id, d))

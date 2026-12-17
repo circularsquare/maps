@@ -5,7 +5,7 @@ use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, matches_plat, remove_at};
+use crate::track::runs::{Pin, RunStop, Runs, autofill, departing, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -582,9 +582,28 @@ fn unrouted(net: &Network, d: &LineData) -> LineData {
     ld
 }
 
-/// Whether routed line `ld` passes the existing-track checks `commit_line_in`, loop offers and `choose_runs` share.
-fn on_track_ok(net: &Network, id: u32, ld: &LineData, allow_dup: bool) -> bool {
-    !runs_turn_back_past_end(net, id, ld) && !net.new_dup_refused(id, ld, allow_dup)
+/// A new interior stop passed before the first turn and served on the way back belongs at the shared end.
+fn end_past_turn(net: &Network, id: u32, d: &LineData) -> bool {
+    let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
+    [d.path.as_slice(), back].into_iter().enumerate().any(|(r, path)| {
+        let run = &d.runs[r];
+        if run.len() <= 2 || !departing(&d.runs, r, 0) {
+            return false;
+        }
+        let next = run[1];
+        // Keep saved lines editable when this arrival hasn't changed.
+        if net.line_runs(id)[r].get(1).is_some_and(|s| (s.node, s.side) == (next.node, next.side)) {
+            return false;
+        }
+        let nodes: Vec<_> = run.iter().map(|s| s.node).collect();
+        let visits = serve_walk(net, &stand_list(&nodes, run), &net.cycle_vias(&nodes, &d.vias, r), path);
+        let hop = &path[..visits.at[1] as usize];
+        net.path_reversals(hop).first().is_some_and(|&turn| hop[..turn].iter().any(|&p| net.path_nodes(p).0 == next.node))
+    })
+}
+
+pub(super) fn on_track_ok(net: &Network, id: u32, ld: &LineData, allow_dup: bool) -> bool {
+    !end_past_turn(net, id, ld) && !net.new_dup_refused(id, ld, allow_dup)
 }
 
 /// Whether `d` is a simple line its stops and one-way stops describe: no Pinned stop.
@@ -645,8 +664,7 @@ fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(
     (result, cut)
 }
 
-/// `route_on_track` with the turn-back-past-end and exact-line duplicate filters `commit_line_in` applies: shared
-/// with loop offers (R36) and stop-click candidate pricing (`choose_runs`).
+/// Loop offers must pass the same checks as a stop click (R36).
 pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool) -> Option<LineData> {
     route_on_track(net, id, d, f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
@@ -893,26 +911,6 @@ pub(super) fn choose_runs_cost(
     auto_xo: bool,
 ) -> Option<(usize, f64, Option<LineData>)> {
     choose_runs_in(net, id, d0, cands, auto_xo, None)
-}
-
-/// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back
-/// beyond it with no crossover: a platform of the other way reached only by turning back past the station, which a
-/// click never takes (a turnback through a crossover there comes back on another track).
-fn turns_back_past_end(net: &Network, p: &[PathEntry]) -> bool {
-    let Some((&last, before)) = p.split_last() else { return false };
-    let end = net.path_nodes(last).1;
-    let Some(pass) = before.iter().position(|&e| net.path_nodes(e).1 == end) else { return false };
-    let back = &p[pass..];
-    back.iter().all(|&e| path_key(e) == path_key(last)) && back.windows(2).any(|w| net.turns_back(w[0], w[1]))
-}
-
-/// `turns_back_past_end` for either run of line `id` routed as `d` (its return in `d.back`) that ends at a station new
-/// to the line: an end it had is left to turn as it does.
-pub(super) fn runs_turn_back_past_end(net: &Network, id: u32, d: &LineData) -> bool {
-    let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-    let old = net.line_data(id).map(|o| o.runs).unwrap_or_default();
-    let fresh = |p: &[PathEntry]| p.last().is_some_and(|&e| !old.iter().flatten().any(|s| s.node == net.path_nodes(e).1));
-    [d.path.as_slice(), back].into_iter().any(|p| fresh(p) && turns_back_past_end(net, p))
 }
 
 impl TrackApi {
