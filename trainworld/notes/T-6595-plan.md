@@ -1,5 +1,7 @@
 # T-6595 plan: workers stay at full count after a big load
 
+**Call made mid-build, 12-16 19:01 (orchestrator, to t6595):** Orchestrator: review findings in artifacts/trainworld/review/T-6595-code-review.md; fix both, they share one cause: solvedHeld() can see the previous game after an in-tab load (import, new, slot open). (1) During stationsAhead of a second load, use the packs' own in-load test (packs.inGameLoad(), which already covers ahead-not-arrived) so capPool still runs while the new game loads. (2) Scope the 'solved' check to a solve of the current game (after the last gameLoad), not demandView's final flag from the previous game. One test or game check that loads a second save in the same tab and shows capPool runs during its load. Then typecheck, gates, and report. The NYC perf_bench is still mine.
+
 Written 12-16 against master 63b2ceb0a. Paths are under `trainworld/app/src/workers/` unless they say otherwise. Nothing
 was run. Source: notes/city-load-scale-2026-12-14.md (her North America save on Auto: 3 solving workers through the
 load, cut to 1 at 288 s, 1.5 s after the load's final; 208 packs opened again and the whole network solved again, 131 s).
