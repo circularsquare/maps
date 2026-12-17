@@ -3,6 +3,20 @@
 **Call before build (orchestrator 23, 12-17):** case D, if reachable, bends the branch's last ramp to meet the host's
 moved rails. Her answer: "let it bend yeah ... thatd only really happen as a result of a station edit in which case its
 kinda just a secondary consequence of that" (a-2026-12-17-3).
+**Call before build (orchestrator 23):** leave `world/ops.rs` as it is (T-6769 holds `apply_spread_updates`); skip the
+plan's revert of the ops.rs `match`. This tree builds on master, where T-6726 has landed: work from master's code.
+
+## Production files
+```
+trainworld/sim/src/track/world/reroute.rs#lay_joins#end_ops
+trainworld/sim/src/track/ends.rs#apart_join#unmet_joins#end_eases
+trainworld/sim/src/track/lateral.rs#MAX_STORED
+trainworld/sim/src/track/save/blocks/late.rs#*
+trainworld/sim/src/track/net.rs#Issue
+trainworld/app/src/game/issues.ts#TEXT
+trainworld/app/src/i18n/messages/en.json
+trainworld/app/src/i18n/context.json
+```
 
 Read-only, design6726, master d23af7f50 plus the uncommitted t6726 tree. Her 12-17: "i dont want that refusal. they
 should just join correctly." Goal T4 lists the only reasons a drawn track is refused; rails not lining up isn't one.
