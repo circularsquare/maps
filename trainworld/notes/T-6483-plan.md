@@ -1,5 +1,7 @@
 # T-6483 plan: the last guesses at which track was clicked go; R57 and R69 fold into R66
 
+**Call made mid-build, 12-17 13:19 (orchestrator, to t6483):** Opus review: PASS (artifacts/trainworld/claude/t6483-review.md, no findings). Now run the full Rust suite (venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full) and the source gates (node trainworld/checks/gates.mjs --change delete). General rule (trainworld/CLAUDE.md 'A failing test'): fix your own code and carry on; ask before you change a test's expected result, loosen or skip a check, or change a rule. Keep her 12-17 call: a brand new single started at the end of a double picks the nearer track. Then report with Fate: done or Fate: left.
+
 **Changed since the old plan (12-17, against master 880969492):** its L1 is done: T-6820 (56a647301) laid R105 through `carry_on`
 and a real Y, and removed the straight-on exception. What is left is the old L2 (two Rust deletes, one lookup, the row fold),
 re-read on today's code, plus one open question about the app's pick at a double's end, which only an app landing waits on.
