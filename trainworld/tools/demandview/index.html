@@ -113,7 +113,8 @@ const point = p => [p.lon,p.lat]
 const collection = features => ({type:'FeatureCollection',features})
 const feature = (type,coordinates,properties) => ({type:'Feature',geometry:{type,coordinates},properties})
 const normalize = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-let places, totals, minimum, selected, generation = 0
+const DRAW_MIN = 100, STUB_PX = 26, FLOOR_IGNORED = 5
+let places, totals, minimum, selected, pairs, generation = 0
 const map = new maplibregl.Map({
   // The game's basemap source: OpenFreeMap's Positron (its style carries the OpenFreeMap and OpenStreetMap credit)
   container:'map',center:[54,36],zoom:1.4,style:'https://tiles.openfreemap.org/styles/positron'
@@ -131,7 +132,7 @@ const popup = new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:
 function initMap() {
   map.addSource('links',{type:'geojson',data:collection([])})
   map.addLayer({id:'routes',type:'line',source:'links',filter:['==',['get','real'],false],
-    paint:{'line-color':'#287f78','line-opacity':0.54,'line-width':['interpolate',['linear'],['get','trips'],minimum,0.65,100,1.4,1000,2.6,10000,5,100000,8]}})
+    paint:{'line-color':'#287f78','line-opacity':0.54,'line-width':['interpolate',['linear'],['get','trips'],100,1.4,1000,2.6,10000,5,100000,8]}})
   map.addLayer({id:'observed',type:'line',source:'links',filter:['==',['get','real'],true],
     paint:{'line-color':'#283644','line-dasharray':[3,2],'line-width':1.6}})
   map.addSource('dots',{type:'geojson',data:collection([...places.values()].sort((a,b)=>a.people-b.people)
@@ -146,22 +147,52 @@ function initMap() {
   map.on('mousemove','places',event=>{
     const p = places.get(event.features[0].properties.id)
     map.getCanvas().style.cursor='pointer'
-    popup.setLngLat(event.lngLat).setHTML(`<strong>${esc(p.name)} · ${p.country}</strong><br>${number(p.people)} people<br>${totals ? number(totals[p.id].trips)+' trips a day' : 'Calculating trips…'}`).addTo(map)
+    popup.setLngLat(event.lngLat).setHTML(`<strong>${esc(p.name)} · ${p.country}</strong><br>${number(p.people)} people<br>${totals ? number(totals[p.id].trips)+' trips/day' : 'Calculating trips…'}${p.id===selected?'':pairText(p.id)}`).addTo(map)
   })
   map.on('mouseleave','places',()=>{popup.remove();map.getCanvas().style.cursor=''})
+  map.on('move',()=>{if(linkSet.length) drawLinks()})
   map.on('click','places',event=>select(event.features[0].properties.id,false))
 }
-function links(p, data) {
-  const observed = new Set(data.comparisons.flatMap(r=>r.places.find(side=>!side.includes(p.id))))
+// Each link is a short stub at the partner, pointing toward the selected place, of fixed screen length
+let linkSet = []
+function drawLinks() {
   const lines = []
+  for(const {from,dest,real,trips} of linkSet) {
+    const a = map.project(dest), b = map.project(from)
+    const d = Math.hypot(b.x-a.x,b.y-a.y)
+    if(d<1) continue
+    const k = Math.min(STUB_PX,d)/d
+    const end = map.unproject([a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k])
+    lines.push(feature('LineString',[dest,[end.lng,end.lat]],{real,trips}))
+  }
+  map.getSource('links').setData(collection(lines))
+}
+function links(p, data) {
+  const from = point(p)
+  const observed = new Set(data.comparisons.flatMap(r=>r.places.find(side=>!side.includes(p.id))))
+  linkSet = []
   function add(id,real,trips) {
     const dest = point(places.get(id))
     dest[0] += 360*Math.round((p.lon-dest[0])/360)
-    lines.push(feature('LineString',[point(p),dest],{real,trips}))
+    linkSet.push({from,dest,real,trips})
   }
   for(const [id,,trips] of data.pairs) if(trips>=minimum) add(id,false,trips)
   for(const id of observed) add(id,true,0)
-  map.getSource('links').setData(collection(lines))
+  drawLinks()
+}
+// A real figure that is a floor and far below the model never constrains it, so it is dropped everywhere
+const keep = r => !(r.bound==='floor' && r.ratio>FLOOR_IGNORED)
+function dropIgnored(data) {
+  data.comparisons = data.comparisons.filter(keep)
+  data.national = data.national.filter(keep)
+  data.visits = data.visits.filter(keep)
+  if(data.flights && !keep(data.flights)) data.flights = null
+}
+function pairText(id) {
+  const o = pairs?.get(id)
+  if(!o) return ''
+  const rows = o.real.map(r=>`<br>Real ${figure(r.real)}${r.bound==='floor'?' or more':r.bound==='ceiling'?' or fewer':''} · ${esc(r.kind)}`)
+  return `<br><br>With ${esc(places.get(selected).name)}<br>${figure(o.trips)} trips/day (model)${rows.join('')}`
 }
 
 async function ask(ask,id) {
@@ -210,6 +241,8 @@ async function select(id, fly) {
   $('panel').innerHTML=`<section id="summary"><h2>${esc(p.name)}</h2>
     <p>${esc(country(p.country))} · ${number(p.people)} people</p></section>`
   document.querySelector('aside').scrollTop=0
+  linkSet = []
+  pairs = null
   map.getSource('links').setData(collection([]))
   map.getSource('current').setData(feature('Point',point(p),{}))
   if(fly) map.flyTo({center:point(p),zoom:Math.max(3,map.getZoom()),duration:1050})
@@ -223,6 +256,7 @@ async function select(id, fly) {
     const data = await ask('city',id)
     if(ticket!==generation) return
     $('status').textContent=''
+    dropIgnored(data)
     links(p,data)
     render(p,data)
   } catch(error) {
@@ -234,7 +268,7 @@ function histogram({edges,bins}) {
   const left=39, width=365, base=111
   const x=km=>left+width*Math.log(km/edges[0])/Math.log(edges.at(-1)/edges[0])
   const peak=Math.max(1,...bins)
-  const labels = bins.map((v,i)=>`${i ? number(edges[i-1])+'–' : 'Under '}${number(edges[i])} km · ${figure(v)} trips a day`)
+  const labels = bins.map((v,i)=>`${i ? number(edges[i-1])+'–' : 'Under '}${number(edges[i])} km · ${figure(v)} trips/day`)
   const bars = bins.map((v,i)=>{
     const start=i ? x(edges[i-1]) : 13
     const h=96*v/peak
@@ -269,7 +303,7 @@ function comparisons(rows,label) {
     <tbody>${rows.map(r=>`<tr><td>${label(r)}<small>${tag(r)}</small>${source(r)}</td>${cells(r)}</tr>`).join('')}</tbody></table></div>`
 }
 function pairList(p,data) {
-  const pairs=new Map(data.pairs.map(([z,km,trips])=>[z,{z,km,trips,real:[]}]))
+  pairs=new Map(data.pairs.map(([z,km,trips])=>[z,{z,km,trips,real:[]}]))
   const groups=[]
   for(const r of data.comparisons) {
     if(r.places.some(side=>side.length>1)) {groups.push(r); continue}
@@ -317,7 +351,7 @@ function render(p,data) {
   $('panel').insertAdjacentHTML('beforeend',`
     ${data.flights?'<section>'+comparisons([data.flights],()=> 'All airports')+'</section>':''}
     <section><div class="flex"><h3>Travel pairs</h3><small id="pairCount"></small></div>
-      <p class="sub">Trips a day, both ways</p>
+      <p class="sub">Trips/day, both ways</p>
       <div class="flex" id="filters"><input id="partner" type="search" placeholder="Filter by place" aria-label="Filter by place">
       <label><input type="checkbox" id="realOnly"> With real data</label></div>
       <div id="list"></div><div id="groups"></div></section>
@@ -333,7 +367,7 @@ function render(p,data) {
 }
 async function start() {
   const result=await ask('places')
-  minimum=result.minimum
+  minimum=Math.max(result.minimum,DRAW_MIN)
   await ready
   places=new Map(result.places.map(p=>[p.id,{...p,key:normalize(p.name)}]))
   $('count').textContent=number(places.size)+' places · average day'
