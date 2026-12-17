@@ -1,5 +1,7 @@
 # T-6784 plan: landing 2 of the T-6774 plan
 
+**Call made mid-build, 12-17 03:41 (orchestrator, to t6784):** Neon review PASS (artifacts/trainworld/gemini/t6784-review.md). Finish: one game run on NYC showing a far pan then an edit (track drawn in place at the new anchor, no gaps or offsets), gates, and report with Fate: done. Ask in the report for the one perf_bench NYC run for memory; don't run it in the tree.
+
 The plan is `notes/T-6774-plan.md`, section "Landing 2: Track drawing stays in world units until it is posted". Read that
 section whole, and the plan's "Model and invariant", "Deletes", "Edit time and derived state" and "Goals". It was checked
 with the four-landing split in `notes/T-6774-check.md` (round 2, VERDICT: simplest). Landing 1 landed as T-6774
