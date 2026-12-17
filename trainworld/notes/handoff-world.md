@@ -41,11 +41,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Queue:** the rest held, folding into each country's no-cut rebuild (India's scales its 2011 census to state
   projections, her 12-16). Jobs under closed tasks (t1933-us, t4065-pull, t4366-*, t4722-*, t4876-*): fold or drop.
   Failed: t3747-br; t4876-ahw-ir (names 84 zones after the conversion: check before any `again`).
-- **Uncommitted on purpose:** `pipeline/world_plan.json` and the files runs write in `app/src/game/`.
-- **Disk:** 45 GB at 16:20 (floor 40). Finished scratch copies t6360/root_de12 (6.3 GB) and t6329 (31.5 GB) could go,
-  with her yes.
-- **With the main orchestrator:** T-6694 is theirs; T-6700 done but `tasks.py done` refuses it (r-4730fe43): ask how
-  it closes.
+- **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/`. Tree t6732 kept (item 3).
+- **Disk:** 45 GB (floor 40); scratch copies t6360/root_de12 (6.3 GB), t6329 (31.5 GB) could go with her yes.
+- **Ask the main orchestrator** how T-6700 closes (`tasks.py done` refuses it, r-4730fe43).
 - **Standbys:** B local_4749b0b7, A local_0f8fc555 (17:40), both account 1. Nothing of mine runs in the background
   besides t6754's builder (in this tab); no core claims of mine.
 
