@@ -6,7 +6,7 @@
 
 ## Calls from the plan check (orchestrator 15, 12-17, notes/T-6823-check.md)
 - `finalize_line_crossovers`: "host built" via `linked_ends` holds only when each end has at least one link and all of them are built; an end with no links is not built, so a dangling crossover is never built or charged.
-- `lines.rs` `line_plan_info` also reads `is_crossover_single` for Construct's crossovers-only flag: switch it to the same definition (`path_crossover`) in this landing.
+- ~~`lines.rs` `line_plan_info` switches to `path_crossover`~~ Taken back after the Opus review (artifacts/trainworld/claude/t6823-review.md finding 1, orchestrator 15, 12-17): `path_crossover` is true for a passing loop's side or a chord, so Construct would call a passing loop "required crossovers". `line_plan_info` keeps `is_crossover_single || is_auto_turnback`; T-6889 makes sure its across-singles crossover is registered as an automatic turnback so this count sees it.
 
 Rewritten 12-17 against master b099c2e44 (T-6822 landed in 00aebf083), after her pick of option A
 (notes/T-6823-design.md). Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing
