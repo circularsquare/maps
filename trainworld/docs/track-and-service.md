@@ -630,7 +630,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   holds them loads each diagonal as a plain piece of its own track count with a 50 km/h piece limit (`save::OLD_CROSSOVER_KMH`),
   left out of the legacy bundle search (`Network::loaded_crossovers`, cleared after it), so its trains run as before. The pieces
   are priced, built, removed and kept as any other track (nothing is paired any more); a crossing between the two diagonals is an
-  ordinary flat crossing. `save/tests.rs` (`old_crossovers_stay_out_of_bundles_through_a_frame_conversion`) holds one.
+  ordinary flat crossing.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
 - **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-3969, T-5246, `wasm/flyover.rs`): with the ramp switch on, a
@@ -1966,7 +1966,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   partway (T-1273, `edited_stops` in `sim/src/track/wasm/lines.rs`).
   There is no manual mode (T-3109 dropped T-3023's): a stop list never holds every visit by hand. A save that has a
   trailing `LMN1` block (lines once in manual mode) loads each listed line whose stops and path read the same both ways
-  (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways; `save::fold_manual`); any other
+  (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways; `save::decode::fold_manual`); any other
   listed line loads as the normal line with those stops. Nothing writes the block now.
   Empty and one-stop lines are valid inactive drafts with an empty path. Older saves can list manually ordered
   lines in `LHO1`. The reader skips those indices and loads the saved stops in order. R77 applies at the

@@ -114,12 +114,6 @@ pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
     w.apply(Op::Station { node: n, data: Some(station_data(n, platform)) }).unwrap();
 }
 
-/// `station` as an older save leaves it: by its node's axis, set on the network past the edit that would put it on its
-/// home piece (T-5861).
-pub fn old_station(w: &mut TrackWorld, n: u32, platform: u16) {
-    set_old_station(w, n, station_data(n, platform));
-}
-
 /// Station data `st` set at node `n` on the network itself, as an older save loads it before its stations go onto their
 /// home pieces.
 pub fn set_old_station(w: &mut TrackWorld, n: u32, st: StationData) {

@@ -696,18 +696,6 @@ fn t5399_spread_double_to_spread_double_invariant() {
     }
 }
 
-pub(super) fn t5427_bumps(a: &mut TrackApi, e: u32, per: usize, k: usize) {
-    use crate::track::lateral::{q, Shape, TrackEase};
-    let mut d = a.w.net.edge_data(e).unwrap();
-    let eases = d.tracks.recs().iter().flat_map(|r| (0..per).map(move |i| {
-        let x = 100.0 + 35.0 * i as f64;
-        TrackEase { win: [q(x), q(x + 30.0)], ..TrackEase::from_m(r.key, [0.001 * (1 + i + k * per) as f64, 0.0], [x + 10.0, 0.0], [10.0, 0.0], Shape::Smooth) }
-    })).collect();
-    d.tracks.set_eases(eases);
-    // T-6583: The fixture replaces stored eases.
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
-}
-
 /// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1
 /// to 4 to every other, either running side, on a chain whose middle piece runs the other way (so an odd new track or a
 /// single's kept track lands on one side of the whole chain, with no zigzag for the ends to be eased across).

@@ -118,7 +118,6 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   autosave or a slot, or imports from a file, then writes the slot again (as TWT7 since T-3953); the old bytes are
   kept under the hidden key `old-frame-<slot>`. Money, fleet, fares and the ledger are copied. No
   curve is newly refused: a set radius, which `fit_in` reads as ground metres, behaves as before.
-  The check is the ignored test `merc_tests::t308_real_save_conversion_report`.
 
 ### Demand packs and the market
 

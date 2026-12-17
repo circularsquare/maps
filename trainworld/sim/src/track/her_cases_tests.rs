@@ -9,8 +9,6 @@
 //! - R1 running past Bastioni despite a crossover: `t5348_nearby_crossover_turnback_invariant`
 //! - R2 weird routes in edge cases: the loop tests ignored under T-5619 (`agent_cargo.py test -- --ignored` lists them)
 //! - R4 a 2-stop line lays crossovers and still loops: `t5233_terminus_crossover_beats_far_end_loop`, the `t5208_` tests
-//! - P4 platforms swap sides on nearby edits: `t5861_swinging_a_terminus_across_north_south_keeps_its_tracks` (the
-//!   `node_station` scene)
 //! - P5 12-02 playtest: `t5229_add_platform_on_third_track`, the `t5232_` tests
 //! - D1 placed track moved: rule check I3 on in every scene's build
 

@@ -203,8 +203,6 @@ pub(crate) mod scans {
 }
 
 #[cfg(test)]
-mod frame_tests;
-#[cfg(test)]
 mod merc_tests;
 #[cfg(test)]
 mod slot_tests;

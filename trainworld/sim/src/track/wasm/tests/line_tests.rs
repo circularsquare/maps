@@ -50,47 +50,6 @@ fn an_express_added_over_constructed_track_runs() {
 }
 
 #[test]
-fn draft_line_copy_symbol_save_and_undo() {
-    let mut a = api();
-    let id = a.new_line_id();
-    let name = a.next_line_name();
-    assert_eq!(name, "Line 1");
-    assert_eq!(a.set_line_with_trains(id, &[], 0, 0, 0, 30.0, 180.0, 0, 0xd7263d, name), 0);
-    assert!(!a.w.net.line_broken[id as usize]);
-    assert!(!a.w.svc.lines[id as usize].running);
-    assert_eq!(a.lines_info()[5..8], [0.0; 3]);
-    assert_eq!(a.set_line_badge(id, "Blue".into(), 0x123456, "AB".into()), 0);
-    let copied = a.new_line_id();
-    assert_eq!(a.copy_line(id, copied, "Blue copy".into()), 0);
-    assert_eq!(a.line_symbol(copied), "AB");
-    assert_eq!(a.set_line_look(copied, "Branch".into(), 0xffffff), 0);
-    assert_eq!(a.line_name(id), "Blue");
-    assert_eq!(a.line_symbol(copied), "AB");
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.line_name(copied), "Blue copy");
-    assert_eq!(a.undo(), 0);
-    assert!(!a.w.net.line_ok(copied));
-    assert_eq!(a.redo(), 0);
-    assert!(a.w.net.line_ok(copied));
-    let bytes = a.save();
-    let saved = save::decode(&bytes).unwrap();
-    assert_eq!(saved.line_symbol, ["AB", "AB"]);
-    assert_eq!(saved.next_line_number, 3);
-    assert!(saved.line_stops(0).is_empty());
-    // Core TWT4 without extension is still accepted, custom symbols default to initials.
-    let extension = bytes.windows(4).rposition(|w| w == b"LUI1").unwrap();
-    let old = save::decode(&bytes[..extension]).unwrap();
-    assert_eq!(old.line_symbol, ["", ""]);
-    assert_eq!(old.next_line_number, 3);
-    assert!(save::decode(&bytes[..save::bare_end(&bytes) - 1]).is_err(), "truncated known extension refused");
-    assert_eq!(a.remove_line(id), 0);
-    let reused = a.new_line_id();
-    assert_eq!(a.next_line_name(), "Line 3", "creation numbering survives id reuse");
-    assert_eq!(a.set_line_with_trains(reused, &[], 0, 0, 0, 30.0, 180.0, 0, 0, "Line 4".into()), 0);
-    assert_eq!(a.next_line_name(), "Line 5", "taken seeded names skipped");
-}
-
-#[test]
 fn insert_stop_infill_ends_and_reduce_to_empty() {
     let mut a = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();

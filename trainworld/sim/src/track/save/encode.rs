@@ -60,30 +60,6 @@ pub(crate) fn encode_old(net: &Network) -> Vec<u8> {
     w.0
 }
 
-/// T-4826: the network as body level 7 wrote it, links numbered by their node, for the tests of how a save with links loads.
-#[cfg(test)]
-pub(crate) fn encode_level7(net: &Network) -> Vec<u8> {
-    encode_as(net, 7, &[])
-}
-
-/// T-4775: the network as body level 9 wrote it (no track's way set by the player), for the tests of how such a save loads.
-#[cfg(test)]
-pub(crate) fn encode_level9(net: &Network) -> Vec<u8> {
-    encode_as(net, 9, &[])
-}
-
-/// T-6082: the network as body level 12 wrote it (doubles carry no set flag), for the tests of how such a save loads.
-#[cfg(test)]
-pub(crate) fn encode_level12(net: &Network) -> Vec<u8> {
-    encode_as(net, 12, &[])
-}
-
-/// T-6108: the network as body level 13 wrote it (unset 3+ tracks took their ways from connections), for load-step tests.
-#[cfg(test)]
-pub(crate) fn encode_level13(net: &Network) -> Vec<u8> {
-    encode_as(net, 13, &[])
-}
-
 #[cfg(test)]
 pub(crate) fn encode_at(net: &Network, level: u32) -> Vec<u8> {
     encode_as(net, level, &[])
@@ -254,16 +230,7 @@ fn pis_out(w: &mut W, net: &Network, d: &EdgeData, fifths: bool) {
     }
 }
 
-/// TWT7's body up to its lines (T-3953, notes/T-3444-design/07-saves.md): the frame, then nodes without stations,
-/// stations naming their node, the line sets, and one bundle per piece with its tracks. The fields the rework's later
-/// stages use are written as absent: a node's joins, line sets, a track's purpose and offset profile.
-#[cfg(test)]
-pub(super) fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32]) {
-    body_at(w, net, nodes, edges, node_id, BODY_LEVEL, &net.auto_turnbacks);
-}
-
-/// `body` as body level `level` writes it, which only a test asks for below `BODY_LEVEL` (`encode_level7`): then each
-/// linked end's number follows its joins (the node's, one per node) and there are no ids or pairs.
+/// Only tests request older body levels to reproduce the layout of earlier saves.
 fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32, auto_xos: &[u32]) {
     let auto_xos: std::collections::HashSet<_> = auto_xos.iter().copied().collect();
     let ids = level >= CONNS_BODY_LEVEL;

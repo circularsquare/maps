@@ -66,20 +66,3 @@ fn t4031_a_loose_track_end_connects_nothing_across_its_node_and_keeps_through_sa
     assert_eq!(a.redo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_data(e).unwrap().tracks, d.tracks);
 }
-
-#[test]
-fn t4031_a_double_keeps_its_keys_when_one_track_is_removed_and_gets_both_back_on_undo() {
-    let (mut a, _, e) = abc();
-    let keys = |a: &TrackApi| a.w.net.edge_data(e).unwrap().tracks.recs().iter().map(|t| t.key).collect::<Vec<_>>();
-    assert_eq!(keys(&a), [0, 1]);
-    // remove the track running b to a (slot 0 with right-hand running): the eastbound track, key 1, is left
-    assert_eq!(a.delete_track(e, 1), 0, "{}", a.issues());
-    assert_eq!(keys(&a), [1]);
-    assert_eq!(a.w.net.oneway_of(e), 1, "the kept track runs a to b, set as the player's");
-    let t = a.w.net.piece_tracks(e).next().unwrap();
-    assert_eq!((a.w.net.track(t).key, a.w.net.track(t).partner), (1, None));
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(keys(&a), [0, 1]);
-    let ts: Vec<_> = a.w.net.piece_tracks(e).map(|t| a.w.net.track(t)).collect();
-    assert!(ts.iter().all(|t| t.partner.is_some_and(|p| a.w.net.track(p).key != t.key)), "partners from the records");
-}

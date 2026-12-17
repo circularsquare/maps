@@ -30,8 +30,6 @@ pub use lattice::{Cal, Hours, Lattice, TimingKey, CAL_DAYS, CAL_WEEK, HANDOVER_M
 pub(crate) use build::{build_line, hold_plan, profile_with_plan};
 #[cfg(test)]
 pub(crate) use build::{laid_afresh, PROFILES_TAKEN};
-#[cfg(test)]
-pub(crate) use eras::{ground_at, offset_at};
 pub(crate) use lattice::{
     lattice_deps, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, move_dep, Dep, HANDOVER_TOL_S,
 };

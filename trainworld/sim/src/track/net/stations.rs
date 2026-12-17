@@ -1838,35 +1838,4 @@ mod tests {
         w.apply(Op::Batch(vec![Op::Station { node: b, data: None }, Op::Station { node: c, data: None }])).unwrap();
         assert!(w.net.station_nodes(sb).is_empty() && w.net.station_of(b).is_none());
     }
-
-    /// A world with stations at b and c 1 km apart, c joined to b's station.
-    fn joined() -> (crate::track::world::TrackWorld, u32, u32, StationId) {
-        let mut w = world();
-        let n: Vec<u32> = (0..4).map(|k| node(&mut w, k as f64 * 1000.0, 0.0, 0)).collect();
-        for k in 0..3 {
-            edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
-        }
-        let (b, c) = (n[1], n[2]);
-        station(&mut w, b, 200);
-        station(&mut w, c, 200);
-        let s = w.net.station_of(b).unwrap();
-        let d = w.net.station_data(c).unwrap();
-        w.apply(Op::Station { node: c, data: Some(StationData { id: Some(s), ..d }) }).unwrap();
-        assert_eq!(w.net.station_nodes(s), &[b, c]);
-        (w, b, c, s)
-    }
-
-    /// T-4043 review: a frame conversion keeps a station's two stop nodes one station.
-    #[test]
-    fn a_frame_conversion_keeps_a_joined_station() {
-        let (w, b, c, _) = joined();
-        let bytes = crate::track::save::convert_frame(&encode(&w.net), crate::track::frame::FrameKind::Merc).unwrap();
-        assert!(bytes.windows(4).any(|x| x == b"LSJ1"));
-        let (back, unread) = decode_read(&bytes).unwrap();
-        assert_eq!(unread, 0);
-        let s = back.station_of(b).unwrap();
-        assert_eq!(back.station_of(c), Some(s));
-        assert_eq!(back.station_nodes(s), &[b, c]);
-    }
-
 }

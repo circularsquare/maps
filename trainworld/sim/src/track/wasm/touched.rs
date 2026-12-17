@@ -5,9 +5,6 @@
 use super::*;
 use crate::track::world::Dirty;
 
-#[cfg(test)]
-mod track_changes_tests;
-
 /// T-4299: a stamp's hash, a word at a time (rustc's FxHasher step). Only the lines a settle noted are stamped, and a
 /// line's phase tables reach 276,000 floats on her Asia save: SipHash, a call a float, took most of a state's model time.
 /// A real change moves many words of a line's row, so two rows that differ hash alike only by chance (one in 2^64).

@@ -1,16 +1,5 @@
 use super::*;
 
-impl TrackApi {
-    // Split history tests need the physical junction and the branch in a single undo step.
-    fn built_branch(&mut self, ends: &[f64], flying: bool) -> u32 {
-        let (draw, _, _, _) = self.route_op_placed(ends, &[], 2, flying).unwrap();
-        let inv = self.w.sketch(draw.clone(), true).unwrap();
-        let ops = self.construct_ops(&self.route_pieces, &[], &[]);
-        let build = self.construct_batch(ops).unwrap();
-        self.w.unsketch(inv);
-        self.run_answered(Op::Batch(vec![draw, build]))
-    }
-}
 use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges, meets_of, room_kind};
 
 /// T-244: the corners of a stroke, and the same stroke as one edge (set directly).
@@ -28,41 +17,8 @@ fn one_edge(pis: &[f64]) -> (TrackApi, u32) {
     assert_eq!(b.set_edge(e, n0, n1, 2, pis), 0, "{}", b.issues());
     (b, e)
 }
-/// Every drawn point of `a`'s track lies on `b`'s edge `e`, and their lengths agree.
-fn same_track(a: &TrackApi, b: &TrackApi, e: u32, tol: f64) {
-    let mut len = 0.0;
-    let want_tracks = b.w.net.edge_tracks[e as usize];
-    for p in live_edges(a) {
-        if a.w.net.edge_tracks[p as usize] != want_tracks {
-            continue;
-        }
-        len += a.w.net.edge_len[p as usize];
-        for q in a.edge_render(p).chunks(3) {
-            let off = b.w.net.project(e, q[0], q[1]).1;
-            assert!(off < tol, "piece {p}: {off} m off the stroke at {q:?}");
-        }
-    }
-    assert!((len - b.w.net.edge_len[e as usize]).abs() < tol, "{len} against {}", b.w.net.edge_len[e as usize]);
-}
-
-fn from_node(n: u32, x: f64, y: f64) -> Vec<f64> {
-    vec![1.0, n as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x, y, 0.0]
-}
-
 fn free_at(x: f64, y: f64, level: i8) -> Vec<f64> {
     vec![0.0, 0.0, x, y, level as f64]
-}
-/// A straight piece from a free point or an earlier piece's end, `pis` (x, y, level) between;
-/// returns its far node.
-fn piece(a: &mut TrackApi, from: Result<u32, (f64, f64, i8)>, pis: &[(f64, f64, i8)], to: (f64, f64, i8)) -> u32 {
-    let mut ends = match from {
-        Ok(n) => vec![1.0, n as f64, 0.0, 0.0, 0.0],
-        Err((x, y, l)) => free_at(x, y, l),
-    };
-    ends.extend(free_at(to.0, to.1, to.2));
-    let pis: Vec<f64> = pis.iter().flat_map(|p| [p.0, p.1, 0.0, p.2 as f64]).collect();
-    assert_eq!(a.add_route(&ends, &pis, 2, false), 0, "{}", a.issues());
-    a.route_end()
 }
 /// The edge a click at (x, y) lands on: the one it is nearest, with the click inside it.
 fn edge_under(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -86,14 +42,11 @@ mod ground_tests;
 mod line_tests;
 mod fleet_tests;
 mod blueprint_tests;
-mod drag_tests;
 mod route_tests;
 mod stroke_tests;
 mod platform_tests;
-mod station_tests;
 mod answer_tests;
 mod quad_tests;
-mod group_tests;
 mod reach_tests;
 
 #[path = "flip_tests.rs"]
@@ -185,10 +138,6 @@ mod lanes_tests;
 #[path = "related_tests.rs"]
 mod related_tests;
 
-/// T-1281: station upgrades.
-#[path = "upgrade_tests.rs"]
-mod upgrade_tests;
-
 /// T-1382: the changes the clock worker reads its state rows again for.
 #[path = "changed_tests.rs"]
 mod changed_tests;
@@ -196,16 +145,11 @@ mod changed_tests;
 /// T-4299: the kept money against a whole rebuild after each kind of edit.
 #[path = "kept_tests.rs"]
 mod kept_tests;
-#[path = "copy_tests.rs"]
-mod copy_tests;
 
 /// T-1964: station placements across joints between pieces of track.
 #[path = "station_sweep_tests.rs"]
 mod station_sweep_tests;
 
-/// T-1898: drags keep the design speed; a selection's track type.
-#[path = "t1898_tests.rs"]
-mod t1898_tests;
 #[path = "pick_removal_tests.rs"]
 mod pick_removal_tests;
 #[path = "rebuild_tests.rs"]

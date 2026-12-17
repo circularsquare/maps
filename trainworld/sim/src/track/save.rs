@@ -17,17 +17,13 @@ mod migrate_runs;
 mod tests;
 
 pub use decode::{decode, decode_at, decode_read};
-#[cfg(test)]
-pub(crate) use decode::fold_links;
 pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
-pub(crate) use encode::{encode_at, encode_level12, encode_level13, encode_level7, encode_level9, encode_old};
+pub(crate) use encode::{encode_at, encode_old};
 pub use frame::convert_frame;
 
 #[cfg(test)]
-use decode::{decode_read_at, fold_manual};
-#[cfg(test)]
-use encode::body;
+use decode::decode_read_at;
 
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
 /// its whole-line train allocation; derived frequencies are not saved for allocated lines. A line

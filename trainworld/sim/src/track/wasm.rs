@@ -732,7 +732,7 @@ impl TrackApi {
 
 #[cfg(any(test, not(target_arch = "wasm32")))]
 impl TrackApi {
-    /// The API over a world a test or the synthetic network built (T-4036: the twins of `derived_tests`), money no
+    /// The API over a world a test or the synthetic network built, money no
     /// object.
     pub(crate) fn of_world(w: TrackWorld) -> TrackApi {
         let mut a = TrackApi::new(0.0, 0.0, true);

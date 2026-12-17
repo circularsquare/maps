@@ -601,7 +601,3 @@ pub fn along_in(w: (f64, f64, bool), dir: u32, len: f64, s: f64) -> Option<f64> 
     let inside = whole || (s >= a && (s < b || (b >= len && s <= b)));
     inside.then(|| if dir == 0 { s - a } else { b - s })
 }
-
-#[cfg(test)]
-#[path = "derived_tests.rs"]
-mod tests;

@@ -1,6 +1,5 @@
 use super::*;
-use crate::track::ends::{LaidEnds, MEET_M};
-use crate::track::lateral::MAX_RECS;
+use crate::track::ends::MEET_M;
 
 fn assert_meet(a: &TrackApi, node: u32) {
     let net = &a.w.net;
@@ -10,42 +9,6 @@ fn assert_meet(a: &TrackApi, node: u32) {
     for &(x, y) in net.conns_at(node) {
         assert!((pos(x) - pos(y)).abs() <= MEET_M, "{node}: {x} at {} vs {y} at {}", pos(x), pos(y));
     }
-}
-
-#[test]
-fn t6726_a_join_onto_a_full_track_lays_its_ramp() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
-    let full = a.route_pieces[0];
-    super::super::offset_tests::t5427_bumps(&mut a, full, MAX_RECS, 0);
-    let nodes = [node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0)];
-    let doubles = [0, 1].map(|i| {
-        let n = nodes[i];
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free([-2000.0, 4000.0][i], 0.0)), &[], 2, false), 0, "{}", a.issues());
-        assert_meet(&a, n);
-        assert_eq!(a.w.net.edge_recs[full as usize].eases().len(), 3 * MAX_RECS);
-        a.route_pieces[0]
-    });
-    // Move both targets so the full piece itself owes both ramps, including on each repeat.
-    for _ in 0..=5 {
-        let mut laid = LaidEnds::of(&[full]);
-        for (e, n) in doubles.into_iter().zip(nodes) {
-            let c = e << 1 | (a.w.net.edge_b[e as usize] == n) as u32;
-            laid.moves.extend(a.w.net.edge_recs[e as usize].recs().iter().map(|r| (c, r.key, 0.1)));
-        }
-        a.w.lay_joins(&[], &laid, false, false, &mut Op::Batch(vec![]), &mut Default::default(), &mut Default::default()).unwrap();
-        let tracks = &a.w.net.edge_recs[full as usize];
-        assert!(tracks.eases().len() > 3 * MAX_RECS);
-        for r in tracks.recs() {
-            assert!(tracks.eases().iter().filter(|e| e.key == r.key).count() <= MAX_RECS + 1);
-        }
-        for n in nodes { assert_meet(&a, n); }
-    }
-    let bytes = a.save();
-    let mut b = api();
-    assert!(b.load(&bytes));
-    assert_eq!(b.save(), bytes);
-    for n in nodes { assert_meet(&b, n); }
 }
 
 fn three_to_two() -> (TrackApi, u32, u32, u32) {

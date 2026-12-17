@@ -179,16 +179,6 @@ pub(crate) fn saved_row(net: &Network, l: u32) -> SavedStops {
     SavedStops { ones: ones_at(net, l), picks: stand_in_of(net, l), plats: plat_of(net, l) }
 }
 
-/// `a`'s game as a save from before stored runs held it.
-pub(crate) fn older_save(a: &mut TrackApi) -> Vec<u8> {
-    a.w.net.load_table.lines = (0..a.w.net.line_count() as u32)
-        .map(|l| if a.w.net.line_ok(l) { saved_row(&a.w.net, l) } else { SavedStops::default() })
-        .collect();
-    let bytes = a.save();
-    a.w.net.load_table = Default::default();
-    strip_lrs1(&bytes)
-}
-
 /// Distance from `p` to segment `a`-`b` in the same coordinates.
 pub(crate) fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);

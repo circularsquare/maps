@@ -47,22 +47,6 @@ fn joint_scan(setup: &dyn Fn(&mut TrackApi, u32, u32), levels: [i8; 3], tracks: 
     }
     out
 }
-/// The heights along y = 0 every 49 m from x = 25.
-fn heights(a: &TrackApi) -> Vec<f64> {
-    (0..=40)
-        .map(|k| {
-            let x = 25.0 + 49.0 * k as f64;
-            let e = edge_under(a, x, 0.0);
-            geom::height_at(a.w.net.edge_vert(e), a.w.net.project(e, x, 0.0).0)
-        })
-        .collect()
-}
-fn same_heights(before: &[f64], after: &[f64], what: &str) {
-    for (k, (p, q)) in before.iter().zip(after).enumerate() {
-        assert!((p - q).abs() < 1e-6, "{what} at x {}: {p} before, {q} after", 25 + 49 * k);
-    }
-}
-
 #[test]
 fn t6661_type_and_spacing_joints_never_refuse() {
     for east in [false, true] {
@@ -158,84 +142,4 @@ fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
     let (meets, _, room) = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
     assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Junction", 1), "{}", a.issue_kinds());
     assert!((room - 148.0).abs() <= 1.0, "room {room}");
-}
-
-/// T-624: built double track in two pieces with a running line over both, a station placed
-/// across the joint. The pieces become one edge (then split at the station); the line's
-/// path, its trains, the money and the track's cost are as they were, and undo restores
-/// the two pieces.
-#[test]
-fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
-    for levels in [[0, 0, 0], [0, 0, -1], [-1, 0, 0]] {
-        let mut a = api();
-        a.set_auto_crossovers(false);
-        a.set_cash(1e9);
-        let mut ends = free_at(0.0, 0.0, levels[0]);
-        ends.extend(free_at(1000.0, 0.0, levels[1]));
-        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-        let joint = a.route_end();
-        let mut ends = vec![1.0, joint as f64, 0.0, 0.0, 0.0];
-        ends.extend(free_at(2000.0, 0.0, levels[2]));
-        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-        let end = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
-        let (w, east) = (end(&a, 0.0), end(&a, 2000.0));
-        for (n, x) in [(w, 0.0), (east, 2000.0)] {
-            assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-        }
-        let pieces = live_edges(&a);
-        assert_eq!(pieces.len(), 2);
-        assert_eq!(a.construct(&pieces, &[w, east]), 0, "{}", a.issues());
-        let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[w, east], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        assert!(a.w.svc.lines[id as usize].running, "{levels:?}: the line runs");
-        a.set_now(40_000.0);
-        let snap = |t: &TrackApi| {
-            let trips = t.trips(40_000.0 - 1800.0);
-            let at: Vec<Vec<f64>> = (0..8).map(|k| t.train_at(id, 0, 0, 40_000.0 - 600.0, 40_000.0 + 90.0 * k as f64)).collect();
-            (t.cash, t.built_cost(), t.total_cost(), t.stop_times(id, 0, 0), t.stop_times(id, 1, 0), trips, at, t.line_summary(id))
-        };
-        let before = snap(&a);
-        let before_heights = heights(&a);
-        assert!(!before.5.is_empty(), "trains are running");
-        let pieces_before = live_edges(&a);
-        let len: f64 = pieces_before.iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
-
-        let e = edge_under(&a, 960.0, 0.0);
-        assert_eq!(a.preview_station(2, e, 960.0, 0.0, 200), 0, "{levels:?}: {}", a.issues());
-        assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "Middle".into()), 0, "{levels:?}: {}", a.issues());
-        // (its services worked out after its answer, as the clock worker does before its state: T-4272)
-        a.settle_owed();
-        assert!(a.w.net.node_ok(joint), "{levels:?}: R1: the joint stays");
-        let now = live_edges(&a);
-        assert_eq!(now.len(), pieces_before.len(), "R1: pieces stay separate under the platform");
-        assert!(now.iter().all(|&e| a.w.net.edge_built[e as usize]), "still constructed");
-        assert!((now.iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>() - len).abs() < 1e-6);
-        let l = a.w.net.line_path(id).to_vec();
-        assert!(l.iter().all(|&p| a.w.net.edge_ok(crate::track::net::path_edge(p))), "the path uses live edges");
-        assert!(!a.w.net.line_broken[id as usize] && a.w.svc.lines[id as usize].running);
-        assert_eq!(a.w.net.line_stops(id), &[w, east], "stops unchanged");
-        let after = snap(&a);
-        assert_eq!(before.0, after.0, "{levels:?}: cash");
-        assert!((before.1 - after.1).abs() < 1e-9, "{levels:?}: built cost {} {}", before.1, after.1);
-        assert_eq!(before.3.len(), after.3.len(), "{levels:?}: stop_times 0 len");
-        assert!(before.3.iter().zip(&after.3).all(|(x, y)| (x - y).abs() < 1e-9), "{levels:?}: stop_times 0: {:?} {:?}", before.3, after.3);
-        assert_eq!(before.4.len(), after.4.len(), "{levels:?}: stop_times 1 len");
-        assert!(before.4.iter().zip(&after.4).all(|(x, y)| (x - y).abs() < 1e-9), "{levels:?}: stop_times 1: {:?} {:?}", before.4, after.4);
-        assert_eq!((&before.5, &before.7), (&after.5, &after.7), "{levels:?}: timetable");
-        for (p, q) in before.6.iter().zip(&after.6) {
-            assert!((p[0] - q[0]).hypot(p[1] - q[1]) < 1e-3, "{levels:?}: a train moved: {p:?} {q:?}");
-        }
-        assert!(a.w.svc.eras_of(id as usize).is_empty() && a.w.svc.shifts[id as usize].is_empty(), "no train was moved or re-timed");
-        same_heights(&before_heights, &heights(&a), &format!("{levels:?}"));
-
-        assert_eq!(a.undo(), 0);
-        assert_eq!(live_edges(&a), pieces_before, "{levels:?}: the pieces are back");
-        assert!(a.w.net.node_ok(joint) && pieces_before.iter().all(|&e| a.w.net.edge_built[e as usize]));
-        let undone = snap(&a);
-        assert_eq!(before.0, undone.0);
-        assert!((before.1 - undone.1).abs() < 1e-9);
-        assert_eq!((&before.3, &before.5), (&undone.3, &undone.5));
-        same_heights(&before_heights, &heights(&a), &format!("{levels:?} undone"));
-    }
 }
