@@ -572,12 +572,19 @@ impl Network {
     ///   neighbour join each other in outward order (regardless of platform spacing);
     /// - any remaining fresh non-loose track beside placed tracks joins only a free (unjoined, non-loose) rail across
     ///   within `LEAD_M`, or a lone non-branch single across — never merging into an already-joined track of a 2+ piece.
-    pub fn store_joins(&self, nodes: &[u32]) -> (Vec<(u32, Tracks)>, Vec<(u32, Vec<(u32, u32)>)>) {
+    pub fn store_joins(&self, nodes: &[u32], added: &std::collections::BTreeSet<(u32, u8)>) -> (Vec<(u32, Tracks)>, Vec<(u32, Vec<(u32, u32)>)>) {
         let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.port_count(n) >= 2).collect();
         uniq.sort_unstable();
         uniq.dedup();
         let mut next = self.next_end;
         let mut edge_map: std::collections::BTreeMap<u32, Tracks> = std::collections::BTreeMap::new();
+        // Bare ends never reach the joint pass. All added ends stay loose unless paired below.
+        for &(c, key) in added {
+            let e = c >> 1;
+            let tracks = edge_map.entry(e).or_insert_with(|| self.edge_recs[e as usize].clone());
+            let slot = tracks.slot_of(key).unwrap() as usize;
+            tracks.recs_mut()[slot].join[(c & 1) as usize] = Join::Loose;
+        }
         let mut conns_out: Vec<(u32, Vec<(u32, u32)>)> = vec![];
         for n in uniq {
             let ends = self.node_ends(n);
@@ -591,7 +598,18 @@ impl Network {
                 continue;
             }
             let p = &self.ports_at(n);
-            let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+            let mut at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+            // Keep added ends out of every fan, side and single rule, even as targets.
+            let mut added_here = vec![];
+            if !added.is_empty() {
+                for (i, x) in ends.iter().enumerate() {
+                    let key = self.edge_recs[x.edge as usize].recs()[x.slot].key;
+                    if added.contains(&(x.edge << 1 | x.w as u32, key)) {
+                        at[i].loose = true;
+                        added_here.push(i);
+                    }
+                }
+            }
             let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
             let mut fresh = vec![false; ids.len()];
             for (i, id) in ids.iter_mut().enumerate() {
@@ -616,10 +634,21 @@ impl Network {
                 all_fresh[q] &= fresh[i];
                 any_fresh[q] |= fresh[i];
             }
-            let is_free = |idx: usize, cur: &[(u32, u32)]| -> bool {
-                !at[idx].loose
-                    && !at[idx].linked
-                    && !cur.iter().any(|&(u, v)| u == ids[idx] || v == ids[idx])
+            let free = |idx: usize, cur: &[(u32, u32)]| {
+                !at[idx].linked && !cur.iter().any(|&(u, v)| u == ids[idx] || v == ids[idx])
+            };
+            let nearest = |a: usize, dst: Option<usize>, cur: &[(u32, u32)]| {
+                (0..ids.len()).filter(|&b| {
+                    let port = at[b].port as usize;
+                    let across = match dst {
+                        Some(q) => port == q && !at[b].loose,
+                        None => p.side[port] != p.side[at[a].port as usize] && ends[a].edge != ends[b].edge
+                            && !self.edge_kind[ends[b].edge as usize].is_busway(),
+                    };
+                    across && free(b, cur)
+                }).map(|b| (b, (pos_m[a] - pos_m[b]).abs()))
+                    .filter(|&(_, d)| d <= crate::track::ends::LEAD_M)
+                    .min_by(|x, y| x.1.total_cmp(&y.1))
             };
             let has_pair = |cur: &[(u32, u32)], a: u32, b: u32| -> bool {
                 let pr = pair(a, b);
@@ -699,7 +728,7 @@ impl Network {
                         continue;
                     }
                     for a in (0..ids.len()).filter(|&i| at[i].port as usize == p_src && fresh[i] && !at[i].loose && !at[i].linked) {
-                        if !is_free(a, &conns) {
+                        if !free(a, &conns) {
                             continue;
                         }
                         if ranks.port_count[p_dst] == 1 {
@@ -708,17 +737,19 @@ impl Network {
                                     conns.push(pair(ids[a], ids[b]));
                                 }
                             }
-                        } else {
-                            let best = (0..ids.len())
-                                .filter(|&b| at[b].port as usize == p_dst && is_free(b, &conns))
-                                .map(|b| (b, (pos_m[a] - pos_m[b]).abs()))
-                                .filter(|&(_, d)| d <= crate::track::ends::LEAD_M)
-                                .min_by(|x, y| x.1.total_cmp(&y.1));
-                            if let Some((b, _)) = best {
-                                conns.push(pair(ids[a], ids[b]));
-                            }
+                        } else if let Some((b, _)) = nearest(a, Some(p_dst), &conns) {
+                            conns.push(pair(ids[a], ids[b]));
                         }
                     }
+                }
+            }
+            for a in added_here {
+                if !free(a, &conns) { continue; }
+                let Some((b, _)) = nearest(a, None, &conns) else { continue };
+                conns.push(pair(ids[a], ids[b]));
+                for x in [a, b].into_iter().filter(|&i| at[i].loose).map(|i| ends[i]) {
+                    edge_map.entry(x.edge).or_insert_with(|| self.edge_recs[x.edge as usize].clone())
+                        .recs_mut()[x.slot].join[x.w] = Join::Auto;
                 }
             }
             conns.sort_unstable();
@@ -1470,24 +1501,10 @@ impl Network {
         if n < 2 || self.edge_recs[last as usize].n() as usize != n {
             return vec![];
         }
-        let flip = |w: u8| if w == WAY_AB { WAY_BA } else if w == WAY_BA { WAY_AB } else { w };
-        let partner_way = |e: u32, end: usize, slot: usize| -> u8 {
-            let Some((oe, ow, oslot)) = self.carried_partner(e, end, slot, run) else { return 0 };
-            let recs = self.edge_recs[oe as usize].recs();
-            let r = &recs[oslot];
-            let w = if recs.len() == 1 {
-                if r.way == WAY_AB || r.way == WAY_BA { r.way } else { 0 }
-            } else if r.way != 0 {
-                r.way
-            } else {
-                default_way(recs.len(), oslot, self.right_hand)
-            };
-            if w == 0 { 0 } else if end != ow { w } else { flip(w) }
-        };
         let end_ways = |e: u32, end: usize| -> Option<Vec<u8>> {
             let mut out = Vec::with_capacity(n);
             for s in 0..n {
-                let w = partner_way(e, end, s);
+                let w = self.partner_way(end, self.carried_partner(e, end, s, run)?);
                 if w == 0 {
                     return None;
                 }
@@ -1496,6 +1513,23 @@ impl Network {
             Some(out)
         };
         end_ways(first, 0).or_else(|| end_ways(last, 1)).unwrap_or_default()
+    }
+
+    pub(in crate::track) fn partner_way(&self, end: usize, (e, w, slot): (u32, usize, usize)) -> u8 {
+        let recs = self.edge_recs[e as usize].recs();
+        let way = recs[slot].way;
+        let way = if recs.len() == 1 {
+            if way == WAY_AB || way == WAY_BA { way } else { 0 }
+        } else if way != 0 {
+            way
+        } else {
+            default_way(recs.len(), slot, self.right_hand)
+        };
+        Self::oriented_way(way, end == w)
+    }
+
+    pub(in crate::track) fn oriented_way(way: u8, reverse: bool) -> u8 {
+        if reverse && (way == WAY_AB || way == WAY_BA) { way ^ (WAY_AB | WAY_BA) } else { way }
     }
 
     /// T-4940 / T-5169: where track `slot` of piece `e` runs on past its end `end`: its unique mutual partner across

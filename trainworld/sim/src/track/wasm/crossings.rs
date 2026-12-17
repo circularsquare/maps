@@ -23,8 +23,8 @@ impl TrackApi {
     /// Add a track: one more track on each segment of `edges` (each picked piece's stretch out to the next junction,
     /// track end, change of track count or kind, through plain joints and stations), on `side` of the first picked
     /// piece's direction (1 left, -1 right; 0 the side with more room, the left where neither has less). The new
-    /// track runs the other way from the track beside it and connects to nothing at the segment's ends (her 11-21
-    /// call: connections are manual); along the segment it carries on from piece to piece. One undoable blueprint
+    /// track joins a free end it lines up with and takes its way. Otherwise it stays loose at that end.
+    /// Along the segment it carries on from piece to piece. One undoable blueprint
     /// edit; on constructed track the new track is in the blueprint beside the built ones (T-4085,
     /// `TrackRec::planned`), paid on Construct. Refused segments are skipped; with none left, refused with the first's
     /// reason (`Issue::AddTrack` and the station and line issues).
@@ -106,14 +106,22 @@ impl TrackApi {
             let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
             let mut seg_err: Option<Issue> = None;
             let mut accepted = false;
-            for &try_left in sides {
-                match self.segment_ops(run, nodes, try_left) {
-                    Ok(seg) => match self.w.trial(Op::Batch(seg.clone())) {
+            'sides: for &try_left in sides {
+                // A refused join must not cost the player an otherwise valid segment.
+                for connect in [true, false] {
+                    let seg = match self.segment_ops(run, nodes, try_left, connect) {
+                        Ok(seg) => seg,
+                        Err(i) => {
+                            seg_err.get_or_insert(i);
+                            break;
+                        }
+                    };
+                    match self.w.trial(Op::Batch(seg.clone())) {
                         Ok(_) => {
                             done += 1;
                             ops.extend(seg);
                             accepted = true;
-                            break;
+                            break 'sides;
                         }
                         Err(mut v) => {
                             let i = v.swap_remove(0);
@@ -121,10 +129,8 @@ impl TrackApi {
                                 Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
                                 i => i,
                             });
+                            if nodes.first() == nodes.last() { break; }
                         }
-                    },
-                    Err(i) => {
-                        seg_err.get_or_insert(i);
                     }
                 }
             }
@@ -180,7 +186,7 @@ impl TrackApi {
 
     /// T-4024: one segment's ops: each piece with one more track on the segment's `left` (or right). Refused with the
     /// reason the segment cannot take one.
-    fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool) -> Result<Vec<Op>, Issue> {
+    fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool, connect: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         let rh = net.right_hand;
         let (e0, n) = (run[0].0, net.edge_tracks[run[0].0 as usize] as usize);
@@ -193,7 +199,7 @@ impl TrackApi {
             return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
         }
         let ring = nodes.first() == nodes.last();
-        let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
+        let join_at = |m: u32| if !connect && !ring && (m == nodes[0] || m == *nodes.last().unwrap()) { Join::Loose } else { Join::Auto };
         let pieces = run.iter().map(|&(e, rev)| {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
@@ -207,12 +213,17 @@ impl TrackApi {
                 if !left_side { ways.reverse(); }
                 ways.into_iter().find(|&w| w != both).map_or(both, |w| w ^ both)
             };
-            let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
+            let join = [d.a, d.b].map(join_at);
             let news = vec![NewTrack { left: left_side, way: new_way }];
             Ok(Addition { edge: e, data: d, news, join, spans: &[] })
         });
         let mut ops = vec![];
-        for (e, widened, _, _) in net.add_tracks_on(pieces, Laying::Segment, true, true)? {
+        let built = net.add_tracks_on(pieces, Laying::Segment, true, true)?;
+        if connect && !ring {
+            let added = built.iter().zip(run).map(|((e, _, keys, _), &(_, rev))| (*e, rev, keys[0].0)).collect();
+            ops.push(Op::Laid(LaidEnds { added: vec![added], ..Default::default() }));
+        }
+        for (e, widened, _, _) in built {
             let laid = LaidEnds::gained(net, e, &widened);
             ops.push(Op::Edge { id: e, data: Some(widened) });
             ops.push(Op::Laid(laid));

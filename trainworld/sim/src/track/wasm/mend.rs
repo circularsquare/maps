@@ -244,7 +244,7 @@ impl TrackApi {
             // The first mend must leave Auto ends alone until all lines have placed their turns.
             if !self.w.net.conns_old {
                 let join_nodes: Vec<u32> = laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
-                let joins = self.w.store_joins_ops(&join_nodes);
+                let joins = self.w.store_joins_ops(&join_nodes, &[]);
                 if !joins.is_empty() {
                     let _ = self.w.sketch(Op::Batch(joins), false);
                 }

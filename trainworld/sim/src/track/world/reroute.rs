@@ -33,8 +33,9 @@ impl TrackWorld {
     }
 
     /// T-6551 (R13): ops storing track-end ids and pairs for any un-id'd track ends at `nodes`.
-    pub(crate) fn store_joins_ops(&self, nodes: &[u32]) -> Vec<Op> {
-        let (edges, conns) = self.net.store_joins(nodes);
+    pub(crate) fn store_joins_ops(&self, nodes: &[u32], added: &[Vec<(u32, bool, u8)>]) -> Vec<Op> {
+        let ends = added.iter().flat_map(|run| LaidEnds::added_ends(run)).collect();
+        let (edges, conns) = self.net.store_joins(nodes, &ends);
         let mut ops: Vec<Op> = edges
             .into_iter()
             .filter_map(|(id, tracks)| {
@@ -105,7 +106,7 @@ impl TrackWorld {
                 .copied()
                 .chain(der.edges.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]))
                 .collect();
-            let ops = self.store_joins_ops(&join_nodes);
+            let ops = self.store_joins_ops(&join_nodes, laid.as_ref().unwrap().added.as_slice());
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -445,7 +446,54 @@ impl TrackWorld {
                 }
             }
         }
+        for (run, way) in laid.added.iter().zip(self.added_ways(laid)) {
+            if way == 0 { continue; }
+            for &(e, rev, key) in run {
+                let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+                let w = Network::oriented_way(way, rev);
+                if net.edge_recs[e as usize].recs()[slot].way != w {
+                    if let Some(k) = get(&mut by_edge, e) {
+                        by_edge[k].1.tracks.recs_mut()[slot].way = w;
+                    }
+                }
+            }
+        }
         by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
+    }
+
+    fn added_ways(&self, laid: &LaidEnds) -> Vec<u8> {
+        let net = &self.net;
+        let ends: Vec<_> = laid.added.iter().map(|run| LaidEnds::added_ends(run)).collect();
+        let owner: std::collections::HashMap<_, _> = ends.iter().enumerate()
+            .flat_map(|(i, pair)| pair.iter().enumerate().map(move |(end, &rail)| (rail, (i, end)))).collect();
+        let mut ways = vec![0; ends.len()];
+        let mut links = vec![];
+        // Read placed ways first so a pick's order cannot override a direct connection.
+        for (i, pair) in ends.iter().enumerate() {
+            for (end, &(c, key)) in pair.iter().enumerate() {
+                let e = c >> 1;
+                let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+                if let Some(peer @ (p, w, s)) = net.track_partner(e, (c & 1) as usize, slot) {
+                    let rail = (p << 1 | w as u32, net.edge_recs[p as usize].recs()[s].key);
+                    if let Some(&(j, other)) = owner.get(&rail) {
+                        links.push((i, j, end == other));
+                    } else {
+                        ways[i] = net.partner_way(end, peer);
+                        if ways[i] != 0 { break; }
+                    }
+                }
+            }
+        }
+        loop {
+            let mut changed = false;
+            for &(i, j, reverse) in &links {
+                if ways[i] == 0 && ways[j] != 0 {
+                    ways[i] = Network::oriented_way(ways[j], reverse);
+                    changed = true;
+                }
+            }
+            if !changed { return ways; }
+        }
     }
 
     /// D5 (T-6119): clear exact-stop `opened` bits on any corridor touched by `inv` where no pinned exact stop needs
@@ -667,7 +715,13 @@ fn only_lost_gone_tracks(net: &Network, node: u32, next: &StationData) -> bool {
 pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.tracks.extend(&l.tracks); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
+            Op::Laid(l) => {
+                laid.ends.extend(&l.ends);
+                laid.tracks.extend(&l.tracks);
+                laid.joints.extend(&l.joints);
+                laid.runs.extend(l.runs.iter().cloned());
+                laid.added.extend(l.added.iter().cloned());
+            }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}

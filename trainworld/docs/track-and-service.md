@@ -549,12 +549,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   key), and past that it is refused as any track that does not fit. A busway takes none; street tram track takes one
   and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
   ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
-  from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
-  way on a piece of two or more tracks is opposite the first one-way track inward, or two-way if there is none.
-  A double becomes A B A then A B A B. Beside a single the new track takes its slot's default direction.
-  Existing tracks keep their directions and joins (`Tracks::widening_recs`). Partners by the bracket rule (A B A leaves it unpaired). Its
-  ends are `Join::Loose` at the segment's two end nodes and `Auto` at the joints inside it, so the new tracks carry
-  on from piece to piece and connect to nothing else: connecting is the player's. **Connecting** (T-4067): single
+  from the nearest other track within 40 m of the first piece's middle, the left where neither side has any.
+  The track carries on through the segment. At each end it joins the nearest free track end across within 0.5 m
+  (`LEAD_M`), including a loose end from an earlier edit, or stays loose (`Join::Loose`). Existing pairs and ways stay put.
+  The new track copies the joined track's way, starting end first, including through segments added together.
+  Without a way to copy it runs opposite the first one-way track inward on a piece of two or more tracks, or
+  two-way if there is none. A double then becomes A B A then A B A B. Beside a single the default is its slot's
+  direction. Partners follow the bracket rule (A B A leaves it unpaired). **Connecting** (T-4067): single
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before), except at the end of

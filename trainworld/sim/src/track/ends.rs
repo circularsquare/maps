@@ -39,6 +39,8 @@ pub struct LaidEnds {
     pub joints: Vec<(u32, f64, usize)>,
     /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
     pub runs: Vec<Vec<u32>>,
+    /// (Piece, reversed, key) in segment order, so only the added rail takes a way from its ends.
+    pub added: Vec<Vec<(u32, bool, u8)>>,
 }
 
 impl LaidEnds {
@@ -57,12 +59,18 @@ impl LaidEnds {
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.ends.is_empty() && self.tracks.is_empty() && self.joints.is_empty() && self.runs.is_empty()
+        self.ends.is_empty() && self.tracks.is_empty() && self.joints.is_empty() && self.runs.is_empty() && self.added.is_empty()
+    }
+
+    pub(super) fn added_ends(run: &[(u32, bool, u8)]) -> [(u32, u8); 2] {
+        let (a, rev_a, ka) = run[0];
+        let (b, rev_b, kb) = run[run.len() - 1];
+        [(a << 1 | rev_a as u32, ka), (b << 1 | !rev_b as u32, kb)]
     }
 
     /// Every end of `pieces`.
     pub fn of(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), tracks: vec![], joints: vec![], runs: vec![] }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), ..Default::default() }
     }
 
     /// Both ends of specific tracks (`keys`) on piece `piece`.
@@ -75,7 +83,7 @@ impl LaidEnds {
 
     /// T-6080: every end of `pieces`, also marked as one newly drawn run (`runs`) for lay-time way copying.
     pub fn run(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), tracks: vec![], joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
+        Self { runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] }, ..Self::of(pieces) }
     }
 }
 

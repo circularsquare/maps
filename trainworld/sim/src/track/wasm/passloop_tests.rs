@@ -69,7 +69,7 @@ fn t6617_widened_single_rekeys_off_stub_legs() {
     // Stop at rekeying because routing the line afresh can hide a wrong-way entry.
     let undo_edges = a.w.sketch(Op::Batch(edges.clone()), false).unwrap();
     let nodes = [0, 1].map(|w| a.w.net.end_node(parts[0], w));
-    let joins = a.w.store_joins_ops(&nodes);
+    let joins = a.w.store_joins_ops(&nodes, &[]);
     let undo_joins = a.w.sketch(Op::Batch(joins), false).unwrap();
     let rekey = a.w.rekey_edges(&parts, &parts);
     let undo_rekey = a.w.sketch(Op::Batch(rekey), false).unwrap();

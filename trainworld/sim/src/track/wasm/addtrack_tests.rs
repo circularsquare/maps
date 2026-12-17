@@ -10,6 +10,98 @@ use crate::track::net::{entry, path_edge, PlatformAt};
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, mid_of, node_near};
 
 #[test]
+fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
+    use super::offset_tests::{assert_rails_kept, snapshot_rails};
+    for rh in [true, false] {
+        for station in [false, true] {
+            let Scene { mut a, nodes: [w, x, _, y, _], xm, my } =
+                test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 4], None);
+            let wx = piece(&a, w, x, 4);
+            if station {
+                let sx = 2500.0;
+                assert_eq!(a.add_station_as(3, xm, sx, 0.0, 200, "Near X".into(), super::stations::TEMPLATE_ISLAND, 2, sx, 0.0), 0, "{}", a.issues());
+            }
+            for slot in [0, 3] {
+                assert!(!a.w.net.has_track_partner(wx, 1, slot));
+            }
+            let fan = a.w.net.conns_at(y).to_vec();
+            for (side, slot) in [(1, 0), (-1, 3)] {
+                let rails = snapshot_rails(&a.w.net, 1.0);
+                let old = a.w.net.conns_at(x).to_vec();
+                let way = a.w.net.slot_way(wx, slot);
+                let before = a.blueprint_cost();
+                let price = a.preview_add_track(&[xm], side);
+                assert_eq!(a.add_track(&[xm], side), 0, "{}", a.issues());
+                assert!((a.blueprint_cost() - before - price[0]).abs() < 1e-6);
+                let net = &a.w.net;
+                assert_rails_kept("Add a track", net, &rails, 1.0);
+                assert_eq!(net.track_partner(xm, 0, slot), Some((wx, 1, slot)));
+                assert_eq!(net.slot_way(xm, slot), way);
+                assert_eq!(net.slot_way(my, slot), way);
+                assert_eq!(net.edge_recs[my as usize].recs()[slot].join[1], Join::Loose);
+                assert_eq!(net.conns_at(y), fan.as_slice());
+                assert_eq!(net.conns_at(x).len(), old.len() + 1);
+                assert!(old.iter().all(|pair| net.conns_at(x).contains(pair)));
+            }
+        }
+    }
+}
+
+#[test]
+fn t6491_an_added_track_never_merges() {
+    use crate::track::loops::on_loop;
+    let s = test_util::scenes::single_loop();
+    let (mut a, e, station) = (s.a, s.loop_piece, s.loop_station);
+    let pairs = |a: &TrackApi| [0, 1].map(|end| a.w.net.conns_at(a.w.net.end_node(e, end)).to_vec());
+    let old = pairs(&a);
+    let price = a.w.net.station_build_price(station);
+    assert!(on_loop(&a.w.net, station, false));
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].join, [Join::Loose; 2]);
+    assert_eq!(pairs(&a), old);
+    assert!(on_loop(&a.w.net, station, false));
+    assert_eq!(a.w.net.station_build_price(station), price);
+}
+
+#[test]
+fn t6491_added_tracks_join_each_other_in_any_order() {
+    for rh in [true, false] {
+        let Scene { mut a, nodes: [w, x, _, y, e], xm, my } =
+            test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 2], Some(400.0));
+        let wx = piece(&a, w, x, 4);
+        let ye = piece(&a, y, e, 2);
+        // E's outward platform would put the added rail 6 m out of line at Y.
+        assert_eq!(a.remove_station(e), 0, "{}", a.issues());
+        // A track added first on Y-E must already run the quad's way. Later edits keep placed ways.
+        let mut reversed = a.w.net.slot_ways(ye);
+        reversed.reverse();
+        assert_eq!(a.set_tracks_way(&[ye, ye], &[0, 1], &reversed), 0, "{}", a.issues());
+        let before = a.save();
+        let way = a.w.net.slot_way(wx, 3);
+        let check = |a: &TrackApi| {
+            let net = &a.w.net;
+            assert_eq!(net.track_partner(xm, 0, 2), Some((wx, 1, 3)));
+            assert_eq!(net.track_partner(my, 1, 2), Some((ye, 0, 2)));
+            assert_eq!(net.edge_recs[ye as usize].recs()[2].join, [Join::Auto, Join::Loose]);
+            for p in [xm, my, ye] {
+                assert_eq!(net.slot_way(p, 2), way, "piece {p}");
+            }
+        };
+        assert_eq!(a.add_track(&[ye], -1), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_recs[ye as usize].recs()[2].join[0], Join::Loose);
+        assert_eq!(a.add_track(&[xm], -1), 0, "{}", a.issues());
+        check(&a);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.slot_way(ye, 1), way, "the combined pick must override the opposite-neighbour default");
+        assert_eq!(a.add_track(&[ye, xm], -1), 0, "{}", a.issues());
+        check(&a);
+    }
+}
+
+#[test]
 fn t6583_laid_ends_are_what_a_piece_gains() {
     let single = test_util::scenes::straight(1, 3000.0, &[]).a;
     let mut double = test_util::scenes::straight(2, 3000.0, &[]).a;

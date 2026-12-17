@@ -28,8 +28,7 @@ pub enum Join {
     Left,
     /// The same, the track to the right.
     Right,
-    /// Connects to nothing across its node: no move through the node starts or ends on it there (her 11-21 call for
-    /// an added track, loose at both ends until connected manually). The node's turn moves (a station's, a bare
+    /// Connects to nothing across its node. The node's turn moves (a station's, a bare
     /// end's to its partner) are kept: they stand for turnbacks no track is drawn for yet (stage 8), and the route
     /// search tests a turn at its first stop by side alone. That search also leaves a stop by any end without asking
     /// for a move from the arriving track, so an edit making an end loose at a station must check its lines itself

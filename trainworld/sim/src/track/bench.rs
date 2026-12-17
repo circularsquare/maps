@@ -165,7 +165,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     }
     let mut w = TrackWorld::new(net);
     let nodes: Vec<_> = (0..w.net.node_count() as u32).collect();
-    let joins = w.store_joins_ops(&nodes);
+    let joins = w.store_joins_ops(&nodes, &[]);
     if !joins.is_empty() {
         w.apply(Op::Batch(joins)).unwrap();
     }
