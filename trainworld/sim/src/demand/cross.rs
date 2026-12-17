@@ -811,8 +811,17 @@ mod tests {
         assert_eq!(border(&b, "FI", "FI"), 1.0);
         assert_eq!(line_factor(&b, "US"), 1.0);
         assert_eq!(line_factor(&b, "JP"), 1.0);
-        assert_eq!(commute_reach(&b, "KR"), Some(10.0));
         assert_eq!(line_factor(&b, "KR"), 1.0);
+        let reaches = b["commute_reach_km"].as_object().unwrap();
+        assert!(!reaches.is_empty());
+        for (cc, v) in reaches {
+            let km = v.as_f64().unwrap();
+            assert!(km > 0.0 && km.is_finite(), "{cc}: {v}");
+            assert_eq!(commute_reach(&b, cc), Some(km as f32), "{cc}");
+            assert_eq!(line_factor(&b, cc), 1.0, "{cc}");
+        }
+        let default_km = b["commute_reach_default_km"].as_f64().unwrap();
+        assert!(default_km > 0.0 && default_km.is_finite(), "commute_reach_default_km: {}", b["commute_reach_default_km"]);
         assert!(b.get("pack_line_default").is_none());
         assert!(b.get("admin1_default").is_none());
     }
