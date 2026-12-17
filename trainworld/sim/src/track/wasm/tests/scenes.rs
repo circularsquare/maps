@@ -37,6 +37,9 @@ impl Build {
         let [wx, xm, my, ye] = widths;
         let joint = |a: &TrackApi, x| at_node(a, node_near(a, x, 0.0));
         self.route(free(0.0, 0.0), free(2000.0, 0.0), &[], wx);
+        if wx > xm {
+            self.a.set_route_join(&[2000.0, 0.0, f64::NAN, f64::NAN]);
+        }
         self.route(joint(&self.a, 2000.0), free(4000.0, 0.0), &[], xm);
         // Only new rails can fan onto an existing approach. Drawing the narrow end last picks a subset.
         if my > ye {
@@ -193,12 +196,16 @@ pub(crate) fn eased_joint_with_pick(north: bool) -> EasedJoint {
     b.route(free(0.0, 0.0), free(1500.0, 0.0), &[], 2);
     let taper = node_near(&b.a, 1500.0, 0.0);
     b.a.set_track_spacing(4.0);
-    b.route(at_node(&b.a, taper), free(3000.0, 0.0), &[], 2);
-    let single_joint = node_near(&b.a, 3000.0, 0.0);
     if north {
+        b.route(at_node(&b.a, taper), free(3000.0, 0.0), &[], 2);
+        let single_joint = node_near(&b.a, 3000.0, 0.0);
         b.a.set_route_join(&[3000.0, 3.0, f64::NAN, f64::NAN]);
+        b.route(at_node(&b.a, single_joint), free(3500.0, 400.0), &[3300.0, 0.0, 150.0, 0.0], 1);
+    } else {
+        b.route(free(3000.0, 0.0), free(3500.0, 400.0), &[3300.0, 0.0, 150.0, 0.0], 1);
+        let single_joint = node_near(&b.a, 3000.0, 0.0);
+        b.route(at_node(&b.a, taper), at_node(&b.a, single_joint), &[], 2);
     }
-    b.route(at_node(&b.a, single_joint), free(3500.0, 400.0), &[3300.0, 0.0, 150.0, 0.0], 1);
     let wide = b.station("Wide", 600.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     let narrow = b.station("Narrow", 2400.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     let line = b.line("L", &[wide, narrow]);

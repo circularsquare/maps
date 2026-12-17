@@ -812,12 +812,12 @@ fn t5009_wider_track_to_double_and_single() {
 
     // 1. Blueprint 4-track piece with two anchor stations and a rail line -> Double, undo, then Single, undo
     let mut a = api();
-    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[0.0, 0.0, -500.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[0.0, 0.0, 6000.0, 0.0, 0.0, 0.0, 0.0, 6500.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
     let n0 = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize].abs() < 1.0).unwrap();
     let n1 = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 6000.0).abs() < 1.0).unwrap();
-    assert_eq!(a.add_route(&[1.0, n0 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -500.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
-    assert_eq!(a.add_route(&[1.0, n1 as f64, 6000.0, 0.0, 0.0, 0.0, 0.0, 6500.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    let ends = [1.0, n0 as f64, 0.0, 0.0, 0.0, 1.0, n1 as f64, 6000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
     let e = piece_at(&a, 3000.0, 0.0);
     for n in [n0, n1] {
         let mut conns = a.w.net.conns_at(n).to_vec();

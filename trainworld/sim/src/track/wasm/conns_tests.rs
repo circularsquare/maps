@@ -245,6 +245,7 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], wide, false), 0, "{}", a.issues());
         let n = node_near(&a, 2000.0, 0.0);
+        a.set_route_join(&[2000.0, 0.0, f64::NAN, f64::NAN]);
         assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], narrow, false), 0, "{}", a.issues());
         let w_edge = piece(&a, node_near(&a, 0.0, 0.0), n);
         let n_edge = piece_to(&a, n, 4000.0, 0.0);

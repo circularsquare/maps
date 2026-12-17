@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::ends::MEET_M;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, scenes};
 
 fn singles(a: &TrackApi) -> Vec<u32> {
@@ -20,49 +21,6 @@ fn double_end(right_hand: bool) -> (TrackApi, u32) {
     (a, n)
 }
 
-#[test]
-fn a_single_links_both_tracks_directly_when_no_y_fits() {
-    for (hsr, kind, r) in [(true, TrackKind::Regular, 40.0), (false, TrackKind::Tram, 21.0)] {
-        let mut a = api(true);
-        a.set_route_hsr(hsr);
-        let mut a = scenes::straight_on(a, 2, 6000.0, &[]).a;
-        let n = node_near(&a, 6000.0, 0.0);
-        let wide = live_edges(&a)[0];
-        let before = rail_points(&a.w.net, wide);
-        a.set_route_hsr(false);
-        a.set_route_kind(kind as u8);
-        a.set_route_tangent(true);
-        let stroke = ends(at_node(&a, n), free(6000.0 + r, r));
-        assert_eq!(a.preview_route(&stroke, &[], 1, false)[0], 1.0, "{kind:?}: {}", a.issues());
-        assert_eq!(a.add_route(&stroke, &[], 1, false), 0, "{kind:?}: {}", a.issues());
-        let s = singles(&a)[0];
-        assert_eq!(live_edges(&a).len(), 2);
-        assert_eq!(a.w.net.edge_kind[s as usize], kind);
-        assert_eq!(a.w.net.end_node(s, 0), n);
-        assert_eq!(a.w.net.linked_ends(s << 1, 0).len(), 2);
-        assert_eq!(rail_points(&a.w.net, wide), before);
-    }
-    for fifths in [5, 1] {
-        let (mut a, n) = double_end(true);
-        let level = Lv::of_fifths(-fifths);
-        let mut to = free(6000.0 - level.levels() * RAMP_FLOOR, 0.0);
-        to[4] = level.levels();
-        assert_eq!(a.add_route(&ends(at_node(&a, n), to), &[], 1, false), 0, "{}", a.issues());
-        let single = singles(&a)[0];
-        assert_eq!(live_edges(&a).len(), 2, "a full slope has no room for a Y");
-        assert_eq!(a.w.net.end_node(single, 0), n);
-        assert_eq!(a.w.net.linked_ends(single << 1, 0).len(), 2, "both tracks link directly");
-    }
-    let (mut a, n) = double_end(true);
-    let mut to = free(6280.0, 0.0);
-    to[4] = -1.0;
-    let stroke = ends(at_node(&a, n), to);
-    assert_eq!(a.add_route(&stroke, &[6080.0, 0.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    let s = singles(&a)[0];
-    assert_eq!(a.w.net.end_node(s, 0), n, "a cut a metre before the ramp would snap onto it");
-    assert_eq!(a.w.net.linked_ends(s << 1, 0).len(), 2);
-}
-
 fn rail_points(net: &Network, e: u32) -> Vec<Vec<(f64, f64, f64)>> {
     net.edge_recs[e as usize].recs().iter().map(|t| {
         let rail = net.rail(e, t.key);
@@ -70,63 +28,127 @@ fn rail_points(net: &Network, e: u32) -> Vec<Vec<(f64, f64, f64)>> {
     }).collect()
 }
 
-fn check_y(a: &TrackApi, wide: u32, count: usize) -> (u32, u32) {
-    let net = &a.w.net;
-    let single = singles(a)[0];
-    let y = live_edges(a).into_iter().find(|&e| e != wide && e != single).unwrap();
-    assert_eq!(live_edges(a).len(), 3);
-    assert_eq!(net.edge_recs[y as usize].recs().len(), count);
-    assert_eq!(net.edge_way(single), 0, "the single runs both ways");
-    let tip = net.end_node(y, 1);
-    assert_eq!(net.end_node(single, 0), tip);
-    assert_eq!(join_at(a, single, tip), Join::Link);
-    assert_eq!(net.linked_ends(single << 1, 0).len(), count);
-    let single_off = net.track_off_at(single, net.edge_recs[single as usize].recs()[0].key, 0.0);
-    assert_eq!(single_off, 0.0);
-    for (i, rec) in net.edge_recs[y as usize].recs().iter().enumerate() {
-        assert_eq!(net.linked_ends(y << 1, i), vec![(wide << 1 | 1, i)]);
-        assert_eq!(net.linked_ends(y << 1 | 1, i), vec![(single << 1, 0)]);
-        assert_eq!(net.track_off_at(y, rec.key, 0.0), (count as f64 - 1.0 - 2.0 * i as f64) * 2.0);
-        assert_eq!(net.track_off_at(y, rec.key, net.edge_len[y as usize]), single_off);
+fn end_offs(net: &Network, e: u32, w: usize) -> Vec<f64> {
+    let s = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+    net.edge_recs[e as usize].recs().iter().map(|r| net.track_off_at(e, r.key, s)).collect()
+}
+
+fn assert_all_joined_meet(net: &Network, node: u32) {
+    let ends = net.node_ends(node);
+    let pos = |id| net.end_pos_m(node, ends.iter().find(|e| e.at.id == id).unwrap());
+    for &(x, y) in net.conns_at(node) {
+        assert!((pos(x) - pos(y)).abs() <= MEET_M, "node {node}: {x} at {} vs {y} at {}", pos(x), pos(y));
     }
-    (y, single)
 }
 
 #[test]
-fn a_single_carrying_on_a_double_joins_both_tracks() {
+fn a_single_carrying_on_a_double_is_a_double_meeting_at_its_end() {
     for right_hand in [true, false] {
         for built in [false, true] {
             for dy in [1500.0, -1500.0, 0.0] {
-                let (mut a, n) = double_end(right_hand);
-                let wide = live_edges(&a)[0];
-                if built { assert_eq!(a.construct(&[wide], &[]), 0, "{}", a.issues()); }
-                let before = a.w.net.edge_data(wide);
-                let rails = rail_points(&a.w.net, wide);
-                let stroke = ends(at_node(&a, n), free(7500.0, dy));
-                assert_eq!(a.preview_route(&stroke, &[], 1, false)[0], 1.0, "{}", a.issues());
-                let ways = a.route_slot_ways();
-                assert_eq!(a.add_route(&stroke, &[], 1, false), 0, "{}", a.issues());
-                let (y, single) = check_y(&a, wide, 2);
-                assert_eq!(ways, a.w.net.slot_ways(single));
-                assert!((a.w.net.edge_len[y as usize] - EASE_M).abs() < 0.01);
-                assert_eq!(rail_points(&a.w.net, wide), rails);
-                assert_eq!(a.undo(), 0);
-                assert_eq!(live_edges(&a), vec![wide]);
-                assert_eq!(a.w.net.edge_data(wide), before);
+                for rev in [false, true] {
+                    let (mut a, n) = double_end(right_hand);
+                    let wide = live_edges(&a)[0];
+                    if built { assert_eq!(a.construct(&[wide], &[]), 0, "{}", a.issues()); }
+                    let before = a.w.net.edge_data(wide);
+                    let rails = rail_points(&a.w.net, wide);
+                    let stroke = if rev {
+                        ends(free(7500.0, dy), at_node(&a, n))
+                    } else {
+                        ends(at_node(&a, n), free(7500.0, dy))
+                    };
+                    let pv_double = a.preview_route(&stroke, &[], 2, false);
+                    assert_eq!(pv_double[0], 1.0, "{}", a.issues());
+                    let pv_single = a.preview_route(&stroke, &[], 1, false);
+                    assert_eq!(pv_single[0], 1.0, "{}", a.issues());
+                    assert!((pv_single[1] - pv_double[1]).abs() < 1e-3, "preview cost matches double: {} vs {}", pv_single[1], pv_double[1]);
+                    let ways = a.route_slot_ways();
+                    assert_eq!(a.add_route(&stroke, &[], 1, false), 0, "{}", a.issues());
+                    assert_eq!(live_edges(&a).len(), 2);
+                    let added = live_edges(&a).into_iter().find(|&e| e != wide).unwrap();
+                    assert_eq!(a.w.net.edge_tracks[added as usize], 2);
+                    assert_eq!(ways, a.w.net.slot_ways(added));
+                    assert_eq!(rail_points(&a.w.net, wide), rails);
+                    let open_w = if rev { 0 } else { 1 };
+                    let offs = end_offs(&a.w.net, added, open_w);
+                    assert!((offs[0] - offs[1]).abs() <= MEET_M, "open end rails meet: {offs:?}");
+                    assert_all_joined_meet(&a.w.net, n);
+                    assert_eq!(a.undo(), 0);
+                    assert_eq!(live_edges(&a), vec![wide]);
+                    assert_eq!(a.w.net.edge_data(wide), before);
+                }
             }
         }
     }
+    // One stroke with a level change.
+    let (mut a, n) = double_end(true);
+    let wide = live_edges(&a)[0];
+    let rails = rail_points(&a.w.net, wide);
+    let mut to = free(7500.0, 0.0);
+    to[4] = -1.0;
+    assert_eq!(a.add_route(&ends(at_node(&a, n), to), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(live_edges(&a).len(), 2);
+    let added = live_edges(&a).into_iter().find(|&e| e != wide).unwrap();
+    assert_eq!(a.w.net.edge_tracks[added as usize], 2);
+    assert_eq!(rail_points(&a.w.net, wide), rails);
+    let offs = end_offs(&a.w.net, added, 1);
+    assert!((offs[0] - offs[1]).abs() <= MEET_M, "level-change open end rails meet: {offs:?}");
 }
 
 #[test]
-fn a_single_carrying_on_a_quad_joins_all_four() {
+fn a_single_carrying_on_a_quad_brings_all_four_together() {
     let mut a = scenes::straight_on(api(true), 4, 6000.0, &[]).a;
     let wide = live_edges(&a)[0];
     let n = node_near(&a, 6000.0, 0.0);
     let rails = rail_points(&a.w.net, wide);
     assert_eq!(a.add_route(&ends(at_node(&a, n), free(7500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    check_y(&a, wide, 4);
+    assert_eq!(live_edges(&a).len(), 2);
+    let added = live_edges(&a).into_iter().find(|&e| e != wide).unwrap();
+    assert_eq!(a.w.net.edge_tracks[added as usize], 4);
     assert_eq!(rail_points(&a.w.net, wide), rails);
+    let offs = end_offs(&a.w.net, added, 1);
+    for o in &offs {
+        assert!((o - offs[0]).abs() <= MEET_M, "all four meet: {offs:?}");
+    }
+    assert_all_joined_meet(&a.w.net, n);
+}
+
+#[test]
+fn fewer_carrying_on_more_narrow_like_more_drawn_off_fewer() {
+    for right_hand in [true, false] {
+        for (n, k, dys) in [
+            (2u8, 1u8, &[0.0][..]),
+            (4, 2, &[0.0]),
+            (3, 2, &[0.0, 1500.0, -1500.0]),
+            (4, 3, &[0.0]),
+            (8, 7, &[0.0]),
+        ] {
+            for &dy in dys {
+                // Fewer (k) carrying on more (n): far-end places of the laid n-track piece.
+                let mut a = scenes::straight_on(api(right_hand), n, 6000.0, &[]).a;
+                let na = node_near(&a, 6000.0, 0.0);
+                assert_eq!(a.add_route(&ends(at_node(&a, na), free(7500.0, dy)), &[], k, false), 0, "{n}->{k} dy={dy}: {}", a.issues());
+                let ea = live_edges(&a).into_iter().find(|&e| a.w.net.end_node(e, 0) == na).unwrap();
+                assert_eq!(a.w.net.edge_tracks[ea as usize], n);
+                let far = end_offs(&a.w.net, ea, 1);
+                let tip = a.w.net.end_node(ea, 1);
+                assert_eq!(a.w.net.end_places(tip).len(), k as usize, "{n}->{k} right_hand={right_hand} dy={dy}: end_places={:?}", a.w.net.end_places(tip));
+
+                // More (n) drawn off fewer (k): near-end places of the laid n-track piece.
+                let mut b = scenes::straight_on(api(right_hand), k, 6000.0, &[]).a;
+                let nb = node_near(&b, 6000.0, 0.0);
+                assert_eq!(b.add_route(&ends(at_node(&b, nb), free(7500.0, dy)), &[], n, false), 0, "{k}->{n} dy={dy}: {}", b.issues());
+                let eb = live_edges(&b).into_iter().find(|&e| b.w.net.end_node(e, 0) == nb).unwrap();
+                assert_eq!(b.w.net.edge_tracks[eb as usize], n);
+                let near = end_offs(&b.w.net, eb, 0);
+
+                assert_eq!(far.len(), near.len());
+                for i in 0..far.len() {
+                    assert!((far[i] - near[i]).abs() <= MEET_M, "{n}->{k} right_hand={right_hand} dy={dy} slot {i}: far={far:?} vs near={near:?}");
+                }
+            }
+        }
+    }
 }
 
 #[test]
@@ -145,47 +167,118 @@ fn a_single_from_a_clicked_track_joins_only_that_track() {
 }
 
 #[test]
-fn a_short_single_keeps_the_y_when_deleted_and_reuses_it() {
+fn carrying_on_from_a_narrowed_end_uses_the_narrower_count() {
+    // Double -> narrowed to 1 place -> single -> delete -> redraw single.
     let (mut a, n) = double_end(true);
     let wide = live_edges(&a)[0];
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6012.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    let (y, single) = check_y(&a, wide, 2);
-    assert_eq!(a.w.net.edge_len[y as usize], 6.0);
-    let tip = a.w.net.end_node(y, 1);
-    assert_eq!(a.delete_pick(&[single], &[], &[]), 0, "{}", a.issues());
-    assert!(a.w.net.edge_ok(y));
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let carried = live_edges(&a).into_iter().find(|&e| e != wide).unwrap();
+    let tip = a.w.net.end_node(carried, 1);
+    assert_eq!(a.w.net.end_places(tip).len(), 1);
+    let carried_rails = rail_points(&a.w.net, carried);
+
     assert_eq!(a.add_route(&ends(at_node(&a, tip), free(7500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    assert_eq!(check_y(&a, wide, 2).0, y);
+    let s1 = singles(&a)[0];
+    assert_eq!(a.w.net.linked_ends(s1 << 1, 0).len(), 2);
+    assert_eq!(rail_points(&a.w.net, carried), carried_rails);
+    assert_all_joined_meet(&a.w.net, tip);
+
+    assert_eq!(a.delete_pick(&[s1], &[], &[]), 0, "{}", a.issues());
+    assert_eq!(rail_points(&a.w.net, carried), carried_rails);
+    assert_eq!(a.w.net.end_places(tip).len(), 1);
+
+    assert_eq!(a.add_route(&ends(at_node(&a, tip), free(7500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let s2 = singles(&a)[0];
+    assert_eq!(a.w.net.linked_ends(s2 << 1, 0).len(), 2);
+    assert_eq!(rail_points(&a.w.net, carried), carried_rails);
+    assert_all_joined_meet(&a.w.net, tip);
+
+    // 12 m stroke (single off double): laid, rails meet at its end, every joined pair within MEET_M.
+    let (mut b, nb) = double_end(true);
+    let wb = live_edges(&b)[0];
+    assert_eq!(b.add_route(&ends(at_node(&b, nb), free(6012.0, 0.0)), &[], 1, false), 0, "{}", b.issues());
+    let short = live_edges(&b).into_iter().find(|&e| e != wb).unwrap();
+    assert_eq!(b.w.net.edge_tracks[short as usize], 2);
+    let offs = end_offs(&b.w.net, short, 1);
+    assert!((offs[0] - offs[1]).abs() <= MEET_M, "12m open end rails meet: {offs:?}");
+    assert_all_joined_meet(&b.w.net, nb);
+
+    // Double drawn unclicked off a quad narrowed to one place.
+    let mut c = scenes::straight_on(api(true), 4, 6000.0, &[]).a;
+    let nc = node_near(&c, 6000.0, 0.0);
+    assert_eq!(c.add_route(&ends(at_node(&c, nc), free(6500.0, 0.0)), &[], 1, false), 0, "{}", c.issues());
+    let q = live_edges(&c).into_iter().find(|&e| c.w.net.end_node(e, 0) == nc).unwrap();
+    let qtip = c.w.net.end_node(q, 1);
+    assert_eq!(c.w.net.end_places(qtip).len(), 1);
+    let q_rails = rail_points(&c.w.net, q);
+    assert_eq!(c.add_route(&ends(at_node(&c, qtip), free(7500.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let d = live_edges(&c).into_iter().find(|&e| c.w.net.end_node(e, 0) == qtip).unwrap();
+    assert_eq!(c.w.net.edge_tracks[d as usize], 2);
+    for slot in 0..2 {
+        assert_eq!(c.w.net.linked_ends(d << 1, slot).len(), 4);
+    }
+    assert_eq!(rail_points(&c.w.net, q), q_rails);
+    let d_offs = end_offs(&c.w.net, d, 0);
+    let q_offs = end_offs(&c.w.net, q, 1);
+    for o in &d_offs {
+        assert!((o - q_offs[0]).abs() <= MEET_M, "double near end meets quad point: {d_offs:?} vs {q_offs:?}");
+    }
+    assert_all_joined_meet(&c.w.net, qtip);
+
+    // Quad drawn unclicked off a double narrowed to one place (fewer old tracks than drawn).
+    let (mut e_api, ne) = double_end(true);
+    assert_eq!(e_api.add_route(&ends(at_node(&e_api, ne), free(6500.0, 0.0)), &[], 1, false), 0, "{}", e_api.issues());
+    let dbl = live_edges(&e_api).into_iter().find(|&e| e_api.w.net.end_node(e, 0) == ne).unwrap();
+    let dtip = e_api.w.net.end_node(dbl, 1);
+    assert_eq!(e_api.w.net.end_places(dtip).len(), 1);
+    let dbl_rails = rail_points(&e_api.w.net, dbl);
+    assert_eq!(e_api.add_route(&ends(at_node(&e_api, dtip), free(7500.0, 0.0)), &[], 4, false), 0, "{}", e_api.issues());
+    let quad = live_edges(&e_api).into_iter().find(|&e| e_api.w.net.end_node(e, 0) == dtip).unwrap();
+    assert_eq!(e_api.w.net.edge_tracks[quad as usize], 4);
+    for slot in 0..4 {
+        assert_eq!(e_api.w.net.linked_ends(quad << 1, slot).len(), 2);
+    }
+    assert_eq!(rail_points(&e_api.w.net, dbl), dbl_rails);
+    let quad_offs = end_offs(&e_api.w.net, quad, 0);
+    let dbl_offs = end_offs(&e_api.w.net, dbl, 1);
+    for o in &quad_offs {
+        assert!((o - dbl_offs[0]).abs() <= MEET_M, "quad near end meets double point: {quad_offs:?} vs {dbl_offs:?}");
+    }
+    assert_all_joined_meet(&e_api.w.net, dtip);
+
+    // I6 still flags a stale non-meeting link crossing a meeting linked pair at a 3-to-2 node.
+    let mut f = scenes::straight_on(api(true), 3, 2000.0, &[]).a;
+    let nf = node_near(&f, 2000.0, 0.0);
+    f.set_route_join(&[2000.0, 0.0, f64::NAN, f64::NAN]);
+    assert_eq!(f.add_route(&ends(at_node(&f, nf), free(4000.0, 0.0)), &[], 2, false), 0, "{}", f.issues());
+    let w3 = live_edges(&f).into_iter().find(|&e| f.w.net.edge_tracks[e as usize] == 3).unwrap();
+    let n2 = live_edges(&f).into_iter().find(|&e| f.w.net.edge_tracks[e as usize] == 2).unwrap();
+    let mut conns = f.w.net.conns_at(nf).to_vec();
+    let w2_id = f.w.net.edge_recs[w3 as usize].recs()[2].end[1];
+    let n0_id = f.w.net.edge_recs[n2 as usize].recs()[0].end[0];
+    let stale = (w2_id.min(n0_id), w2_id.max(n0_id));
+    conns.push(stale);
+    conns.sort_unstable();
+    conns.dedup();
+    f.w.net.set_conns(nf, conns);
+    assert!(f.w.net.off_track_pairs(nf).contains(&stale), "stale crossing link must be flagged by I6: {:?}", f.w.net.off_track_pairs(nf));
+    f.w.allow_invariant_breaks();
 }
 
 #[test]
-fn a_short_single_between_doubles_has_equal_ys_or_direct_links() {
-    let mut a = api(true);
-    let stroke = ends(free(0.0, 0.0), free(16.0, 0.0));
-    assert_eq!(a.add_route(&stroke, &[6.9, 0.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-    let s = singles(&a)[0];
-    for w in 0..2 {
-        assert_eq!(draw::y_length(&a.w.net, s, w, 2.0, TrackKind::Regular, Some(TrackKind::Regular)), 0.0, "snapping 5.5 to 6.9 leaves too little middle");
-    }
-    for gap in [120.0, 15.0, 12.0, 8.0] {
+fn a_single_between_two_double_ends_is_a_double() {
+    for gap in [120.0, 15.0, 8.0] {
         let (mut a, n) = double_end(true);
         let x = 6000.0 + gap;
         assert_eq!(a.add_route(&ends(free(x, 0.0), free(x + 6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let m = node_near(&a, x, 0.0);
         let originals = live_edges(&a);
         assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "gap {gap}: {}", a.issues());
-        let s = singles(&a)[0];
-        let net = &a.w.net;
-        let ys: Vec<_> = live_edges(&a).into_iter().filter(|&e| e != s && !originals.contains(&e)).collect();
-        for w in 0..2 { assert_eq!(net.linked_ends(s << 1 | w, 0).len(), 2); }
-        if gap >= 15.0 {
-            assert_eq!(ys.len(), 2);
-            assert_eq!(net.edge_len[ys[0] as usize], net.edge_len[ys[1] as usize]);
-            assert!(net.edge_len[s as usize] >= SPLIT_ROOM);
-            assert!(net.edge_len[ys[0] as usize] >= SPLIT_ROOM);
-        } else {
-            assert!(ys.is_empty(), "gap {gap} cannot fit two equal Ys");
-            assert_eq!(net.edge_len[s as usize], gap);
-        }
+        assert!(singles(&a).is_empty(), "gap {gap}: no single laid");
+        let added: Vec<_> = live_edges(&a).into_iter().filter(|e| !originals.contains(e)).collect();
+        assert_eq!(added.len(), 1, "gap {gap}: one bridging double");
+        assert_eq!(a.w.net.edge_tracks[added[0] as usize], 2);
+        assert_all_joined_meet(&a.w.net, n);
+        assert_all_joined_meet(&a.w.net, m);
     }
 }

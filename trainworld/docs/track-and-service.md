@@ -283,12 +283,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   end's other side (`Network::join_away` / `Join::Link` pairs); one left at a node that stops qualifying is kept and ignored.
   The drawing tool sets it: `set_route_pick` names the picked track identity `(piece, slot, chainage[, slot2])` at each end (the track
   nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"). At a joint, a pick on the
-  outgoing side follows its straightest actual connection across. Without a pick, a single continuing a wider
-  segment at its loose end joins all its tracks (R105). It aims at their midpoint. A short piece of the wider
-  kind and count carries the tracks on in place and brings them together at the single. This Y is priced,
-  selected, constructed and deleted separately. Deleting the single leaves the Y. If the tracks already meet,
-  or no Y fits, they link directly at the node. This includes short segments, slopes with no legal
-  cut and curves too tight for the wider track's kind.
+  outgoing side follows its straightest actual connection across. Without a pick, drawing fewer tracks on from a wider
+  loose end lays the new stretch at the wider count (R105): all of the end's tracks carry on one to one, and the extra
+  tracks ease onto their neighbours at the open-ground far end (using `fan_pairs` and `end_eases`, mirroring more tracks
+  drawn off fewer). The stretch is priced at the wider count and uses the player's chosen track kind. An end's width is
+  how many distinct places its tracks end at (`Network::end_places`), so drawing on from a narrowed end uses the
+  narrower count and links each new track to every track sharing its place.
   At other nodes the route can take the track on
   its side of the double or beside the other single there to avoid a crossing. The sim supplies the drawn positions
   ("Where tracks are drawn", below). **On the track's line** (T-4727, T-6452): a route aims each end at its own track's

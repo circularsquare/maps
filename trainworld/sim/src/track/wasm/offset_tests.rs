@@ -1151,6 +1151,7 @@ fn t6571_two_stations_close_together_bend_between_platforms() {
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
     let n1 = a.w.net.edge_b[a.route_pieces[0] as usize];
     let (x1, y1) = (a.w.net.node_x[n1 as usize], a.w.net.node_y[n1 as usize]);
+    a.set_route_join(&[x1, y1, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&[1.0, n1 as f64, x1, y1, 0.0, 0.0, 0.0, x1 + 320.0, y1, 0.0], &[], 2, false), 0, "{}", a.issues());
     let mid_e = a.route_pieces[0];
     let n2 = a.w.net.edge_b[mid_e as usize];

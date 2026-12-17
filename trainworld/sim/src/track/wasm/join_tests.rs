@@ -15,6 +15,7 @@ fn three_to_two() -> (TrackApi, u32, u32, u32) {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let n = node_near(&a, 2000.0, 0.0);
+    a.set_route_join(&[2000.0, 0.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let wide = piece(&a, node_near(&a, 0.0, 0.0), n);
     let narrow = piece_to(&a, n, 4000.0, 0.0);

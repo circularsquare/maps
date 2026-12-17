@@ -19,10 +19,14 @@ fn terminus_track(first: f64) -> (TrackApi, Vec<u32>) {
 #[test]
 fn t6424_a_single_track_into_a_double_end_station_has_passing_tracks() {
     for two_way in [false, true] {
-        let (mut a, _) = terminus_track(3000.0);
-        let mut feeder = vec![1.0, a.route_end() as f64, 0.0, 0.0, 0.0];
+        let mut a = api_rich();
+        let mut feeder = free_at(3000.0, 0.0, 0);
         feeder.extend(free_at(6000.0, 0.0, 0));
         assert_eq!(a.add_route(&feeder, &[], 1, false), 0, "{}", a.issues());
+        let mid = a.w.net.edge_a[a.route_pieces[0] as usize];
+        let mut dbl = free_at(0.0, 0.0, 0);
+        dbl.extend([1.0, mid as f64, 3000.0, 0.0, 0.0]);
+        assert_eq!(a.add_route(&dbl, &[], 2, false), 0, "{}", a.issues());
         let e = edge_under(&a, 40.0, 0.0);
         assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
         let n = a.last_stations()[0];

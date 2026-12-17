@@ -13,8 +13,51 @@ use crate::track::compile::{default_way, WAY_AB, WAY_BA};
 use crate::track::params::TRACK_PITCH_M;
 use crate::track::tracks::{Join, Tracks};
 
-fn preferred_side(lean: f64, right_hand: bool) -> f64 {
+pub(crate) fn preferred_side(lean: f64, right_hand: bool) -> f64 {
     if lean != 0.0 { lean } else if right_hand { -1.0 } else { 1.0 }
+}
+
+/// Group `(place, item)` pairs (sorted by `place` descending) into buckets within `MEET_M`.
+pub(crate) fn group_by_place<T>(items: impl IntoIterator<Item = (f64, T)>) -> Vec<(f64, Vec<T>)> {
+    let mut groups: Vec<(f64, Vec<T>)> = vec![];
+    for (place, item) in items {
+        if let Some(g) = groups.last_mut().filter(|g| (place - g.0).abs() <= crate::track::ends::MEET_M) {
+            g.1.push(item);
+        } else {
+            groups.push((place, vec![item]));
+        }
+    }
+    groups
+}
+
+/// Pair each of `wide` (left-to-right places) onto `narrow` (left-to-right places, at most as many):
+/// the core `narrow.len()` wide indices nearest `narrow`'s midpoint carry on in order, and each extra
+/// pairs with the nearest narrow place (ties toward `prefer`).
+pub(crate) fn fan_pairs(wide: &[f64], narrow: &[f64], prefer: f64) -> Vec<(usize, usize)> {
+    if narrow.is_empty() || wide.is_empty() {
+        return vec![];
+    }
+    let mid = (narrow[0] + narrow[narrow.len() - 1]) / 2.0;
+    let mut carry: Vec<usize> = (0..wide.len()).collect();
+    carry.sort_by(|&a, &b| {
+        let (da, db) = ((wide[a] - mid).abs(), (wide[b] - mid).abs());
+        if (da - db).abs() < 1e-3 { (wide[b] * prefer).total_cmp(&(wide[a] * prefer)) } else { da.total_cmp(&db) }
+    });
+    carry.truncate(narrow.len());
+    carry.sort_unstable();
+    let mut pairs: Vec<(usize, usize)> = carry.iter().enumerate().map(|(idx, &di)| (di, idx)).collect();
+    for (i, &at) in wide.iter().enumerate() {
+        if carry.contains(&i) {
+            continue;
+        }
+        if let Some(j) = (0..narrow.len()).min_by(|&a, &b| {
+            let (da, db) = ((narrow[a] - at).abs(), (narrow[b] - at).abs());
+            if (da - db).abs() < 1e-3 { (narrow[b] * prefer).total_cmp(&(narrow[a] * prefer)) } else { da.total_cmp(&db) }
+        }) {
+            pairs.push((i, j));
+        }
+    }
+    pairs
 }
 
 /// A track end at a node as the connection rules read it.
@@ -456,14 +499,20 @@ impl Network {
                         rw == usize::MAX || rm == usize::MAX || !win.matches(rw, rm, win.auto_w0)
                     })
                 } else {
+                    let at_point = |a: usize, b: usize| {
+                        (ends[a].linked || ends[b].linked) && self.ends_meet_at_point(p, ends[a], ends[b])
+                    };
                     (0..meets.len()).any(|i| {
                         let (a1, b1) = meets[i];
+                        let p1 = at_point(a1, b1);
                         let crosses = (i + 1..meets.len()).any(|j| {
                             let (a2, b2) = meets[j];
-                            a1 != a2 && b1 != b2 && (ranks.all[a1] < ranks.all[a2]) != (ranks.all[b1] < ranks.all[b2])
+                            !(p1 && at_point(a2, b2))
+                                && a1 != a2 && b1 != b2
+                                && (ranks.all[a1] < ranks.all[a2]) != (ranks.all[b1] < ranks.all[b2])
                         });
-                        let diag = meets.iter().any(|&(a2, b2)| a2 == a1 && b2 != b1)
-                            && meets.iter().any(|&(a2, b2)| a2 != a1 && b2 == b1);
+                        let diag = meets.iter().any(|&(a2, b2)| !(p1 && at_point(a2, b2)) && a2 == a1 && b2 != b1)
+                            && meets.iter().any(|&(a2, b2)| !(p1 && at_point(a2, b2)) && a2 != a1 && b2 == b1);
                         crosses || diag
                     })
                 };
@@ -518,18 +567,24 @@ impl Network {
         self.off_track_in(p, &at, self.conns_at(n))
     }
 
+    fn end_point(&self, p: &Ports, end: EndAt) -> Option<(f64, f64)> {
+        let c = p.end[end.port as usize];
+        let (e, w) = (c >> 1, (c & 1) as usize);
+        let rec = self.edge_recs[e as usize].recs().iter().find(|r| end.id != 0 && r.end[w] == end.id)?;
+        let (x, y, _) = self.track_pos_at(e, rec.key, if w == 0 { 0.0 } else { self.edge_len[e as usize] });
+        Some((x, y))
+    }
+
+    /// Whether `other` ends at the same geometric point as `target` within `MEET_M`.
+    fn ends_meet_at_point(&self, p: &Ports, target: EndAt, other: EndAt) -> bool {
+        let Some((x, y)) = self.end_point(p, target) else { return false };
+        self.end_point(p, other).is_some_and(|(u, v)| (u - x).hypot(v - y) <= crate::track::ends::MEET_M * self.k_at(y))
+    }
+
     /// Even equal-width pieces can meet in a fan when only one track was loose.
     /// Require the actual linked rails to meet there, never infer a fan from the ids alone.
     fn linked_fan(&self, p: &Ports, target: EndAt, a: EndAt, b: EndAt) -> bool {
-        if !a.linked || !b.linked { return false; }
-        let point = |end: EndAt| {
-            let c = p.end[end.port as usize];
-            let (e, w) = (c >> 1, (c & 1) as usize);
-            let rec = self.edge_recs[e as usize].recs().iter().find(|r| end.id != 0 && r.end[w] == end.id)?;
-            Some(self.track_pos_at(e, rec.key, if w == 0 { 0.0 } else { self.edge_len[e as usize] }))
-        };
-        let Some((x, y, _)) = point(target) else { return false };
-        [a, b].into_iter().all(|end| point(end).is_some_and(|(u, v, _)| (u - x).hypot(v - y) <= 1e-3 * self.k_at(y)))
+        a.linked && b.linked && self.ends_meet_at_point(p, target, a) && self.ends_meet_at_point(p, target, b)
     }
 
     /// T-6146 / T-6150 (R13): drop from `pairs` exactly what `off_track_in` refuses at `p` (used by `route` and `rebuild`).
@@ -1188,29 +1243,38 @@ impl Network {
         }
         theirs.sort_by(|a, b| b.place.total_cmp(&a.place));
         let drawn_place: Vec<f64> = (0..k).map(|i| ((k as f64 - 1.0) / 2.0 - i as f64) * TRACK_PITCH_M).collect();
-        let mid = (theirs[0].place + theirs[theirs.len() - 1].place) / 2.0;
+        let their_places: Vec<f64> = theirs.iter().map(|t| t.place).collect();
         let prefer = preferred_side(lean, self.right_hand);
-        let mut carry: Vec<usize> = (0..k).collect();
-        carry.sort_by(|&a, &b| {
-            let (da, db) = ((drawn_place[a] - mid).abs(), (drawn_place[b] - mid).abs());
-            if (da - db).abs() < 1e-3 { (drawn_place[b] * prefer).total_cmp(&(drawn_place[a] * prefer)) } else { da.total_cmp(&db) }
-        });
-        carry.truncate(theirs.len());
-        carry.sort_unstable();
-        let mut pairs: Vec<(usize, usize)> = carry.iter().enumerate().map(|(idx, &di)| (di, theirs[idx].slot)).collect();
-        for i in 0..k {
-            if carry.contains(&i) {
-                continue;
-            }
-            let at = drawn_place[i];
-            if let Some(t) = theirs.iter().min_by(|a, b| {
-                let (da, db) = ((a.place - at).abs(), (b.place - at).abs());
-                if (da - db).abs() < 1e-3 { (b.place * prefer).total_cmp(&(a.place * prefer)) } else { da.total_cmp(&db) }
-            }) {
-                pairs.push((i, t.slot));
-            }
-        }
+        let pairs = fan_pairs(&drawn_place, &their_places, prefer)
+            .into_iter()
+            .map(|(di, ti)| (di, theirs[ti].slot))
+            .collect();
         Some(BundleWiden { edge: e, w, pairs })
+    }
+
+    /// For a one-piece loose end at node `n`, its tracks' slots grouped by end place (within `MEET_M`),
+    /// left to right looking out of the piece.
+    pub fn end_places(&self, n: u32) -> Vec<(f64, Vec<usize>)> {
+        if !self.node_ok(n) || self.port_count(n) != 1 {
+            return vec![];
+        }
+        let c = self.ports_at(n).ends()[0];
+        let (e, w) = (c >> 1, (c & 1) as usize);
+        let recs = self.edge_recs[e as usize].recs();
+        let s_end = self.port_s(n, c);
+        let mut tracks: Vec<(f64, usize)> = self
+            .piece_tracks(e)
+            .filter_map(|t| {
+                let tr = self.track(t);
+                let slot = recs.iter().position(|q| q.key == tr.key)?;
+                let off = self.track_off_at(e, tr.key, s_end);
+                Some((if w == 1 { off } else { -off }, slot))
+            })
+            .collect();
+        tracks.sort_by(|a, b| {
+            b.0.total_cmp(&a.0).then_with(|| if w == 1 { a.1.cmp(&b.1) } else { b.1.cmp(&a.1) })
+        });
+        group_by_place(tracks)
     }
 
     /// T-4913: node `n`'s track ends as compiled, each with its piece, slot and piece end (0 a, 1 b); `drawn` the pieces

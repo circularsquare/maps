@@ -216,6 +216,7 @@ impl TrackApi {
                 return vec![0.0; 5];
             }
         };
+        let tracks = self.route_tracks;
         let op = self.finish_single_way(op, tracks);
         // T-3027: the shape is fitted with the ramps it was laid with
         let kind = self.route_kind_of(tracks);
@@ -240,8 +241,7 @@ impl TrackApi {
                         vec![if rev && (way == crate::track::compile::WAY_AB || way == crate::track::compile::WAY_BA) { 3 - way } else { way }]
                     })
                 } else {
-                    let count = if ex_first.is_some() { 2 } else { tracks };
-                    pieces.iter().find(|&&e| w.net.edge_tracks[e as usize] == count).map_or_else(Vec::new, |&e| w.net.slot_ways(e))
+                    pieces.first().map_or_else(Vec::new, |&e| w.net.slot_ways(e))
                 };
                 if let Some((ex_e, ex_left)) = ex_first {
                     let ex_ways = w.net.slot_ways(ex_e);
@@ -570,28 +570,31 @@ impl TrackApi {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn lay_runs(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32),
-        targets: &[u32], runs: &[(usize, usize)], mut base: Vec<(u32, u32)>, ids: &mut u32,
-        nodes: &mut Vec<u32>, edges: &mut Vec<u32>, fan: &[usize],
-        wider: Option<(TrackKind, &[crate::track::net::conns::PickedEnd])>,
-        cut: impl FnOnce(&Network) -> Result<f64, Issue>,
-    ) -> Result<(), Issue> {
+    pub(super) fn part_route(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32), places: &[(usize, f64)], targets: &[u32], runs: &[(usize, usize)], base: Vec<(u32, u32)>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<(), Issue> {
+        let k = places.len();
+        // each run's S: from the drawn tracks' places to the picked tracks', at the route's speed
+        let place_of = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * self.route_pitch;
+        let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - place_of(i)).sum::<f64>() / (i1 - i0) as f64).abs();
+        let v = self.route_kind_of(k as u8).v_cap().min(geom::curve_speed(self.route_cap));
+        let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
+        let least = runs.iter().map(|r| geom::s_len(shift(r), 40.0 / 3.6)).fold(0.0, f64::max);
         let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
         let refuse = || Issue::StrokeTooShort { node };
         // Allocate while sketched so undo cannot hand back the stroke's own ids.
         let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|errs| errs.into_iter().next().unwrap_or_else(refuse))?;
-        let length = cut(&self.w.net);
-        if wider.is_some() && matches!(length, Ok(0.0)) {
-            self.w.unsketch(inv);
-            let id = *ids;
-            *ids += 1;
-            set_end_id(ops, &self.w.net, piece, 0, w, id);
-            set_end_join(ops, &self.w.net, piece, 0, w, Join::Link);
-            base.extend(targets.iter().map(|&t| (id.min(t), id.max(t))));
-            ops.push(Op::Conns { node, conns: base });
-            return Ok(());
-        }
         let len = self.w.net.edge_len[piece as usize];
+        let room = len - BRANCH_CLEAR;
+        let length = if want > room && least > room {
+            Err(Issue::StrokeTooShort { node })
+        } else {
+            let l = want.min(room);
+            let s = if w == 0 { l } else { len - l };
+            if geom::on_ramp(self.w.net.edge_vert(piece), s - 1.0, s + 1.0) {
+                Err(Issue::SplitRamp { edge: piece })
+            } else {
+                Ok(l)
+            }
+        };
         let (p, half) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         let more: Vec<u32> = (1..runs.len()).map(|_| self.w.net.alloc_edge()).collect();
         self.w.unsketch(inv);
@@ -622,7 +625,6 @@ impl TrackApi {
         };
         let back: Vec<_> = far.tracks.recs_mut().iter_mut().map(|rec| {
             rec.end[w] = fresh();
-            if wider.is_some() { rec.join[w] = Join::Link; }
             rec.end[w]
         }).collect();
         let mut at_p = vec![];
@@ -637,11 +639,7 @@ impl TrackApi {
                 let rec = &mut d.tracks.recs_mut()[slot(j, m)];
                 rec.join = [Join::Link; 2];
                 (rec.end[1 - w], rec.end[w]) = (to_p, to_q);
-                if let Some((kind, slots)) = wider {
-                    d.kind = kind;
-                    rec.off = Some((slots[i].place * if w == 0 { 100.0 } else { -100.0 }).round() as i16);
-                }
-                let back = back[slot(fan[i], back.len())];
+                let back = back[slot(i, back.len())];
                 at_p.push((back.min(to_p), back.max(to_p)));
                 at_q.push((to_q.min(targets[i]), to_q.max(targets[i])));
             }
@@ -670,14 +668,18 @@ impl TrackApi {
     /// Edges for the pieces of a stroke (`stroke_pieces`) from node `a` to node `b`, with new
     /// joints between them. `quad_half`: `Some((ex_left, is_express))` for a two-pair quad's half.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, quad_half: Option<(bool, bool)>, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
+    pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, quad_half: Option<(bool, bool)>, use_ways: bool, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
-        let ways: &[u8] = match quad_half {
-            Some((ex_left, is_ex)) if self.route_laid_ways.len() >= 4 => {
-                if ex_left == is_ex { &self.route_laid_ways[0..2] } else { &self.route_laid_ways[2..4] }
+        let ways: &[u8] = if !use_ways {
+            &[]
+        } else {
+            match quad_half {
+                Some((ex_left, is_ex)) if self.route_laid_ways.len() >= 4 => {
+                    if ex_left == is_ex { &self.route_laid_ways[0..2] } else { &self.route_laid_ways[2..4] }
+                }
+                Some(_) => &[],
+                None => &self.route_laid_ways,
             }
-            Some(_) => &[],
-            None => &self.route_laid_ways,
         };
         let laid = laid_tracks(tracks, self.route_pitch, ways);
         let first = edges.len();
@@ -734,6 +736,7 @@ impl TrackApi {
             Ok(v) => v,
             Err(i) => return self.refuse(i),
         };
+        let tracks = self.route_tracks;
         let op = self.finish_single_way(op, tracks);
         self.w.manual_xo = self.route_is_crossover;
         let r = self.run_answered(op);
@@ -932,51 +935,95 @@ pub(super) fn stroke_lean(mine: f64) -> f64 {
     if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 }
 }
 
-pub(super) fn carry_on(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize) -> Option<crate::track::net::conns::BundlePick> {
-    if k != 1 || pick.is_some() || !r.ops.is_empty() || !net.node_ok(r.node) || net.port_count(r.node) != 1 {
+pub(super) fn carry_on(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<crate::track::net::conns::BundlePick> {
+    if pick.is_some() || !r.ops.is_empty() || !net.node_ok(r.node) || net.port_count(r.node) != 1 {
         return None;
     }
     let edge = net.ports_at(r.node).ends()[0] >> 1;
     let n = net.edge_recs[edge as usize].n() as usize;
-    if n <= k || bundle_end_beside(net, r.node).is_some() { return None; }
+    if bundle_end_beside(net, r.node).is_some() || net.end_places(r.node).len() >= n {
+        return None;
+    }
     let th = stroke_view(out[1].x - r.x, out[1].y - r.y, &r.dirs).0;
     let mut all = net.bundle_pick(r.node, th, n, 0.0, false, true)?;
-    // A whole piece comes back in storage order. The fan looks out along the stroke.
-    if all.slots[0].w == 0 { all.slots.reverse(); }
+    all.slots.sort_by(|a, b| b.place.total_cmp(&a.place));
     Some(all)
 }
 
-pub(super) fn y_length(net: &Network, piece: u32, w: usize, shift: f64, kind: TrackKind, other: Option<TrackKind>) -> f64 {
-    if shift < crate::track::ends::MEET_M { return 0.0; }
-    let both = other.is_some();
-    let len = net.edge_len[piece as usize];
-    let room = if both { (len - SPLIT_ROOM) / 2.0 } else { (len - BRANCH_CLEAR).max(len / 2.0) };
-    if room < SPLIT_ROOM { return 0.0; }
-    let want = crate::track::lateral::ramp_lens([shift, 0.0], room, |_| false)[0];
-    let vert = net.edge_vert(piece);
-    let from_end = |end, s| if end == 0 { s } else { len - s };
-    // A split can snap to a curve boundary. Reserve the middle before either cut shortens the piece.
-    let fits_end = |end: usize, l, kind: TrackKind| {
-        let Ok((joint, a, b, at)) = net.split_plan_at(piece, from_end(end, l)) else { return false };
-        let limit = if both { room } else { len - SPLIT_ROOM };
-        if !(SPLIT_ROOM..=limit).contains(&from_end(end, at)) { return false; }
-        let mut near = if end == 0 { a } else { b };
-        if near.pis.is_empty() { return true; }
-        let outer = net.end_node(piece, end as u32) as usize;
-        let tip = Pi::new(joint.x, joint.y, 0.0, joint.level);
-        let start = Pi::new(net.node_x[outer], net.node_y[outer], 0.0, net.node_level[outer]);
-        near.pis.insert(0, if end == 0 { start } else { tip });
-        near.pis.push(if end == 0 { tip } else { start });
-        geom::with_ramps(Ramps::of(near.ramp, kind), || {
-            geom::fit_min(&near.pis, net.frame().scaled(), R_CAP, kind.spec().min_radius).issues.is_empty()
+/// Width (number of distinct end places) of a one-piece loose end with no clicked track; None otherwise.
+pub(super) fn end_width(net: &Network, r: &Resolved, pick: Option<TrackPick>) -> Option<u8> {
+    if pick.is_some() || !r.ops.is_empty() || !net.node_ok(r.node) || net.port_count(r.node) != 1 || bundle_end_beside(net, r.node).is_some() {
+        return None;
+    }
+    let n = net.end_places(r.node).len();
+    (n > 0).then_some(n as u8)
+}
+
+/// `LaidEnds.moves` easing each track at `piece`'s end `w` onto its `fan_pairs` target in `targets`
+/// (ordered left to right in the `looking_ab` frame, where `looking_ab` is along a->b).
+pub(super) fn narrow_moves(piece: u32, d: &EdgeData, w: usize, len: f64, targets: &[f64], looking_ab: bool, prefer: f64) -> Vec<(u32, u8, f64)> {
+    let recs = d.tracks.recs();
+    if targets.is_empty() || recs.len() < targets.len() {
+        return vec![];
+    }
+    let sign = if looking_ab { 1.0 } else { -1.0 };
+    let s = if w == 0 { 0.0 } else { len };
+    let mut wide: Vec<(usize, u8, f64)> = recs.iter().enumerate().map(|(slot, rec)| {
+        let off = d.tracks.slot_off_m(slot) + crate::track::lateral::ease_sum(d.tracks.eases(), rec.key, s);
+        (slot, rec.key, sign * off)
+    }).collect();
+    wide.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let places: Vec<f64> = wide.iter().map(|t| t.2).collect();
+    let c = piece << 1 | w as u32;
+    crate::track::net::conns::fan_pairs(&places, targets, prefer)
+        .into_iter()
+        .filter_map(|(wi, ti)| {
+            let by = sign * (targets[ti] - wide[wi].2);
+            (by.abs() > 1e-6).then_some((c, wide[wi].1, by))
         })
-    };
-    let fits = |&l: &f64| (!both || l <= room) && fits_end(w, l, kind) && other.is_none_or(|k| fits_end(1 - w, l, k));
-    if fits(&want) { return want; }
-    // A split needs a metre of flat track on either side. A full slope leaves only a direct join.
-    geom::ramp_spans(vert).flat_map(|(a, b, _)| [a - 1.0, b + 1.0])
-        .flat_map(|s| std::iter::once(from_end(w, s)).chain(both.then_some(from_end(1 - w, s))))
-        .filter(fits).min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs())).unwrap_or(0.0)
+        .collect()
+}
+
+/// Push `Op::Laid` moves narrowing each open-ground end (`lift`) of a carried stroke to `drawn` places.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn narrow_open_ends(
+    net: &Network, ops: &mut Vec<Op>, route_pieces: &[u32], end_lens: [f64; 2],
+    ends: [(&Resolved, &[Pi]); 2], lift: [bool; 2], drawn: u8, pitch: f64,
+) {
+    let mut moves = vec![];
+    for (end_k, w) in [(0usize, 0usize), (1, 1)] {
+        if !lift[end_k] { continue; }
+        let Some(&piece) = (if w == 0 { route_pieces.first() } else { route_pieces.last() }) else { continue };
+        let Some(d) = ops.iter().rev().find_map(|o| match o {
+            Op::Edge { id, data: Some(d) } if *id == piece => Some(d),
+            _ => None,
+        }) else { continue };
+        let (other_r, other_out) = ends[1 - end_k];
+        let lean = if !other_r.dirs.is_empty() && other_out.len() >= 2 {
+            stroke_lean(leaving(net, other_r, other_out).1)
+        } else {
+            0.0
+        };
+        let prefer = crate::track::net::conns::preferred_side(lean, net.right_hand);
+        let len = end_lens[w];
+        let looking_ab = w == 1;
+        let sign = if looking_ab { 1.0 } else { -1.0 };
+        let s = if w == 0 { 0.0 } else { len };
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for (slot, rec) in d.tracks.recs().iter().enumerate() {
+            let p = sign * (d.tracks.slot_off_m(slot) + crate::track::lateral::ease_sum(d.tracks.eases(), rec.key, s));
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        let mid = (lo + hi) / 2.0;
+        let targets: Vec<f64> = (0..drawn as usize)
+            .map(|i| mid + ((drawn as f64 - 1.0) / 2.0 - i as f64) * pitch)
+            .collect();
+        moves.extend(narrow_moves(piece, d, w, len, &targets, looking_ab, prefer));
+    }
+    if !moves.is_empty() {
+        ops.push(Op::Laid(LaidEnds { moves, ..Default::default() }));
+    }
 }
 
 /// A plain extension needs no explicit pairs, but clearance still needs to know it is loose.

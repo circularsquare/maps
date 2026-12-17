@@ -536,6 +536,7 @@ pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
             Op::Laid(l) => {
                 laid.ends.extend(&l.ends);
                 laid.tracks.extend(&l.tracks);
+                laid.moves.extend(&l.moves);
                 laid.joints.extend(&l.joints);
                 laid.runs.extend(l.runs.iter().cloned());
                 laid.added.extend(l.added.iter().cloned());

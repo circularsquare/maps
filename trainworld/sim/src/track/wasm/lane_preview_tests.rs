@@ -355,8 +355,10 @@ fn t6081_quad_rejoins_loose_ends_one_to_one() {
     let (mut b, mid_b, far_b, _, _, east_d_b) = t6081_loose_quad_setup();
     let dlen = b.w.net.edge_len[east_d_b as usize];
     let s_ed = if b.w.net.edge_a[east_d_b as usize] == far_b { 0.0 } else { dlen };
+    let mid_e = b.w.net.ports_at(mid_b).ends()[0] >> 1;
+    let s_mid = if b.w.net.edge_b[mid_e as usize] == mid_b { b.w.net.edge_len[mid_e as usize] } else { 0.0 };
     let seg_b = ends(at_node(&b, mid_b), at_node(&b, far_b));
-    let east_pick = [-1.0, -1.0, f64::NAN, -1.0, east_d_b as f64, 0.0, s_ed, 1.0];
+    let east_pick = [mid_e as f64, 1.0, s_mid, 2.0, east_d_b as f64, 0.0, s_ed, 1.0];
     b.set_route_pick(&east_pick);
     assert_eq!(b.preview_route(&seg_b, &[], 2, false)[0], 1.0, "double rejoin preview: {}", b.issues());
     let dots: Vec<[f64; 3]> = b.preview_dots().chunks_exact(3).filter(|d| d[2] == 1.0).map(|d| [d[0], d[1], 0.0]).collect();
@@ -409,9 +411,11 @@ fn t6081_quad_rejoins_loose_ends_one_to_one() {
     assert!(got_c.iter().all(|id| want_c.contains(id)) && got_c[0] != got_c[1], "s1 pick with right-hand default takes [s0, s1]: {got_c:?} vs {want_c:?}");
     assert!(!junction_crosses(&c.w.net, far_c), "s1 pick has no crossing");
 
-    // 4. Double rejoin with no pick (zoomed out, pointer on the node): takes the middle two ([s1, east_d slot 0])
+    // 4. Double rejoin with no pick at far (zoomed out, pointer on the node): takes the middle two ([s1, east_d slot 0])
     let (mut d, mid_d, far_d, _, s1_d, east_d_d) = t6081_loose_quad_setup();
-    d.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    let mid_ed = d.w.net.ports_at(mid_d).ends()[0] >> 1;
+    let s_midd = if d.w.net.edge_b[mid_ed as usize] == mid_d { d.w.net.edge_len[mid_ed as usize] } else { 0.0 };
+    d.set_route_pick(&[mid_ed as f64, 1.0, s_midd, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
     assert_eq!(d.add_route(&ends(at_node(&d, mid_d), at_node(&d, far_d)), &[], 2, false), 0, "no pick commit: {}", d.issues());
     let new_dd = *alive(&d).iter().find(|&&e| {
         let (na, nb) = (d.w.net.edge_a[e as usize], d.w.net.edge_b[e as usize]);
