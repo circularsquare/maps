@@ -75,9 +75,21 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md (Part A the model, Part B one row per rule with its number, source, code and check). Plan first, split by landing.
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
-- T-6857 [P3] {L:world-tooling} {after:T-6854} Demand rules counted and checked like track's (T-6852 L5)
+- T-6857 [P3] {L:world-tooling} {after:T-6870} Demand rules counted and checked like track's (T-6852 L5)
   - Context: T-6852's landing 5: checks/track-rules.mjs, agent-tree.mjs and gates.mjs take a second rules file, so demand-rules.md rows and words are counted and its code cells checked. Plan: notes/T-6852-plan.md L5. Astra, about 45 min.
   - Goal: Demand's size is counted at each landing, like track's.
+  - Other: notes/T-6852-plan.md
+- T-6870 [P2] {L:world-tooling} Demand rules Part A, who travels and calendar (T-6852 L2)
+  - Context: T-6852's landing 2: demand-rules.md Part A in plain words and the who-travels and calendar rows; empties demand-sources, demand-timing, demand-plain and demand.md. Plan: notes/T-6852-plan.md L2. Opus, about 90 min.
+  - Goal: Who travels and the calendar rules live once, in the rules table.
+  - Other: notes/T-6852-plan.md
+- T-6871 [P2] {L:world-tooling} {after:T-6870} Demand rules for mode choice and capacity (T-6852 L3)
+  - Context: T-6852's landing 3: mode choice and capacity rows; empties demand-mode and demand-kernel. Plan: notes/T-6852-plan.md L3. Opus, about 90 min.
+  - Goal: Mode choice and crowding rules live once, in the rules table.
+  - Other: notes/T-6852-plan.md
+- T-6872 [P2] {L:world-tooling} {after:T-6871 and T-6730} Demand rules between cities (T-6852 L4)
+  - Context: T-6852's landing 4: long trips, borders and visitors rows; empties regional.md and demand-worldwide. After T-6730 (the border switch). Plan: notes/T-6852-plan.md L4. Opus, about 90 min.
+  - Goal: Long-trip and border rules live once, in the rules table.
   - Other: notes/T-6852-plan.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
