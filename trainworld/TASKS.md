@@ -72,6 +72,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 12-17: hovering a selected country shows its total today, after and real trips from it to anywhere and to it from anywhere. Also the Airports tab leaves the Before and after map above it. Page: tools/gtmdview (twtrips). About 30 min.
   - Goal: She reads a country's whole trips abroad at a glance, and each twtrips tab shows only its own map.
   - Other: notes/T-6730.md
+- T-6847 [P3] {L:world-tooling} Explorer shows airport catchments for flight pairs (T-6730 L4)
+  - Context: T-6730's fourth landing, tools only: the demand explorer compares flight pairs with trips between the two airports' catchments. Plan: notes/T-6730-plan.md L4. About 45 min.
+  - Goal: The explorer's flight rows compare like with like.
+  - Other: notes/T-6730-plan.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -1199,6 +1203,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
+- T-6845 [P2] {L:world-rebuild} Border factors fitted per country pair (T-6730 L1)
+  - Context: T-6730's first landing, pipeline and tools only: border_fit.py fits one factor per directed country pair to GTMD, overnight surveys, air and her hand table, writes border_factors.json and the twtrips preview. Plan: notes/T-6730-plan.md L1. About 120 min.
+  - Goal: Each border's long trips sit at about 2.7x their real figure, ready for the switch.
+  - Other: notes/T-6730-plan.md
+- T-6846 [P2] {L:world-rebuild} Visitors per place from OSM hotels (T-6730 L2)
+  - Context: T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
+  - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
+  - Other: notes/T-6730-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
