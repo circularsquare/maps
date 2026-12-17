@@ -66,6 +66,7 @@ fallbacks. If the builder lands over +80 production lines, it says where.
   diagonal lead" stays true.
 
 ## Changes by file and function
+- **From the plan check (notes/T-6726-check.md, PASS WITH FIXES):** `net/derive.rs` `Touch::is_empty` destructures `Touch` with no `..`, so it reads the new `joined` field too (empty only when `joined` is empty). In `wasm/mend.rs` `mend_one`, `lay_joins` runs before `laid.sketched.clear()`, and on `Err` it unsketches its own inverse before `unlay_to`, so the not-kept path leaks no sketched track.
 - **net.rs** `Touch`: `joined: Vec<[u32; 3]>` (node, end id, end id). `Issue::JoinApart { node }`.
 - **net/conns.rs** `set_conns`: push each pair in the new list and not the old into `touch.joined`.
   `settle_old_joins`: step 3's candidates also need `old_set` to hold the pair; its doc line says so.
@@ -128,6 +129,7 @@ trainworld/sim/src/track/world/history.rs#apply_checked_core#sketch_ended#rechec
 trainworld/sim/src/track/world/ops.rs#apply_spread_updates
 trainworld/sim/src/track/world/load.rs#store_missing_ends
 trainworld/sim/src/track/wasm/mend.rs#mend_one
+trainworld/sim/src/track/net/derive.rs#Touch::is_empty
 trainworld/sim/src/track/wasm/copy.rs#named
 trainworld/sim/src/track/wasm/rebuild.rs#culprits
 trainworld/app/src/game/issues.ts#TEXT
