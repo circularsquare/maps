@@ -96,6 +96,7 @@ text. Changelog (stations, fix): "overlapping platforms are no longer drawn dark
 ## Not asked for
 - While placing a station over a laid one, the ghost's grey strips still darken the laid station's strips under
   them. Leave it (it lasts only while placing), or draw the ghost's strips in the map's own pass later?
+  **Her answer 12-17 ~00:05: "yes can leave, whatever is simpler to implement."** Not built.
 
 ## Edit time and derived state
 - **Edit time ok:** no edit or preview work. Per frame, two extra instanced draws of the already gathered strip
