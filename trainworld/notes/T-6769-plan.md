@@ -1,5 +1,11 @@
 # T-6769 plan: an added track rejoins normal spacing past a side platform
 
+**Mid-build call (orchestrator 1, 12-17 01:55), review finding 1 (artifacts/trainworld/gemini/t6769-review.md):** the
+beside walk stops at tracks that were not added, so the added track's bend closes before the joint (Room::Squeeze) and the
+joined existing track does not move (track rules precedence: existing rails staying put beats looks). No push on an added
+track may be left unclamped at a joint; if the bend cannot close in the room left, say so in the report rather than move
+the existing track.
+
 **Mid-build call (orchestrator 23, 12-16 23:40):** the platform width ("Part 2", change 5, its stationWidth test, the
 ui-map.md sentence and the screenshot of equal strips) is T-6770's (notes/T-6770-plan.md), not this task's. This task
 builds changes 1-4 and 6 only; the app files are out of its Production files.
