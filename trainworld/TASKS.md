@@ -195,9 +195,22 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6801 [P2] {L:edit-speed} {goal:P2} The edit bench times v0.4.7.2 on the same clicks (taking, 2026-12-17, agent b6801b)
-  - Context: Rerun only the live 0.4.7.4 side (dist v0474-bench) with --compare against master's NYC run m-a81b4d295-...@20261217123156-42920, and give Anita the per-action table
-  - Goal: One command times master's and v0.4.7.2's production builds on the same NYC edits
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
+  - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
+  - Goal: Undo on NYC built within 20% of live 0.4.7.4
+  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
+- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks
+  - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
+  - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
+  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
+- T-6806 [P2] {L:edit-speed} {goal:P2} Building a station is as quick as on live
+  - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
+  - Goal: Building a station on NYC within 20% of live 0.4.7.4
+  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+  - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
+  - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
+  - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
