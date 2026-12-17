@@ -1,6 +1,3 @@
-//! T-6554: laying new tracks beside placed ones (spacing, platform clearance, stored ramp copy, short-piece 10 m
-//! carry, and station push copy/prune on track-set edits).
-
 use super::*;
 use crate::track::addtrack::Laying;
 use crate::track::tracks::TrackEase;
@@ -37,11 +34,7 @@ impl Network {
         next
     }
 
-    /// Whether a track added outside `old` on `left_side` of piece `e` needs a `PLATFORM_STRIP_M` gap (10 m instead of
-    /// 4 m) to clear a station platform facing outward on that outer track. Single-to-double (`old.n() < 2`) joins into
-    /// the pair at 4 m. When `unfaced_strip` is false (passing tracks), legacy unfaced stations (`face == 0`) stay at
-    /// `pitch_m()`.
-    fn needs_platform_strip(&self, e: u32, old: &Tracks, left_side: bool, unfaced_strip: bool, only_node: Option<u32>) -> bool {
+    fn needs_platform_strip(&self, e: u32, old: &Tracks, left_side: bool, node: u32) -> bool {
         let n = old.n() as usize;
         if n < 2 || !self.edge_ok(e) {
             return false;
@@ -49,7 +42,7 @@ impl Network {
         let outer_slot = if left_side { 0 } else { n - 1 };
         let outer_key = old.recs()[outer_slot].key;
         for p in self.platforms_on(e, 0.0) {
-            if only_node.is_some_and(|node| p.node != node) {
+            if p.node != node {
                 continue;
             }
             let Some(idx) = p.keys.iter().position(|&k| k == outer_key) else { continue };
@@ -60,46 +53,20 @@ impl Network {
                     if piece == pe && key == own_key {
                         let raw = (face & FACE_SIDES) | (face_plan(face) & FACE_SIDES);
                         let all_faces = if p.flip { spread_face_swap(raw) } else { raw };
-                        let outward = if left_side {
-                            (all_faces & FACE_LEFT) != 0 || (unfaced_strip && all_faces == 0)
-                        } else {
-                            (all_faces & FACE_RIGHT) != 0 || (unfaced_strip && all_faces == 0)
-                        };
-                        if outward {
+                        let side = if left_side { FACE_LEFT } else { FACE_RIGHT };
+                        if all_faces & side != 0 {
                             return true;
                         }
                     }
                 }
             }
         }
-        if unfaced_strip {
-            for m in [self.edge_a[e as usize], self.edge_b[e as usize]] {
-                if self.platform_len(m) == 0 || self.port_count(m) == 0 {
-                    continue;
-                }
-                if !self.node_ports[m as usize].ends().iter().any(|&c| c >> 1 == e) {
-                    continue;
-                }
-                let covered = !self.by_track(m)
-                    || self.piece_tracks(e).find(|&t| self.track(t).key == outer_key).is_some_and(|t| self.platform_on(m, t).is_some());
-                if covered {
-                    return true;
-                }
-            }
-        }
         false
     }
 
-    /// T-6554: for new tracks in `tracks` laid beside `old` on piece `e` (only before the first old track or after the
-    /// last), keeps the piece's own `pitch_m()` spacing (at least 10 m where a station platform faces outward on that
-    /// outer old track) and copies the adjacent old track's stored ramps onto each new track. Returns `(tracks, widened)`
-    /// where `widened[0]` (left) and `widened[1]` (right) report whether that side was widened past `pitch_m()` for a
-    /// platform.
     pub(crate) fn beside(&self, e: u32, old: &Tracks, mut tracks: Tracks, laying: Laying) -> (Tracks, [bool; 2]) {
-        let (unfaced_strip, only_node) = match laying {
-            Laying::Segment => (true, None),
-            Laying::Station(node) => (false, Some(node)),
-        };
+        // Passing tracks need the strip along their entire run. Other adds get it from the station spread.
+        let widen = |left| matches!(laying, Laying::Station(n) if self.needs_platform_strip(e, old, left, n));
         let (old_n, new_n) = (old.n() as usize, tracks.n() as usize);
         if old_n == 0 || new_n <= old_n {
             return (tracks, [false, false]);
@@ -117,7 +84,7 @@ impl Network {
             r.off = (off_cm != def_cm).then_some(off_cm);
         };
         let mut widened = [false, false];
-        if left > 0 && pitch < strip_min - 1e-6 && self.needs_platform_strip(e, old, true, unfaced_strip, only_node) {
+        if left > 0 && pitch < strip_min - 1e-6 && widen(true) {
             let outer_off = old.slot_off_m(0);
             for i in 0..left {
                 let s = left - 1 - i;
@@ -125,7 +92,7 @@ impl Network {
             }
             widened[0] = true;
         }
-        if right > 0 && pitch < strip_min - 1e-6 && self.needs_platform_strip(e, old, false, unfaced_strip, only_node) {
+        if right > 0 && pitch < strip_min - 1e-6 && widen(false) {
             let outer_off = old.slot_off_m(old_n - 1);
             for i in 0..right {
                 let s = left + old_n + i;
@@ -158,12 +125,7 @@ impl Network {
         (tracks, widened)
     }
 
-    pub(crate) fn carry_platform_strip(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])], laying: Laying) {
-        // A short piece has no room for the ramp. A station needs the gap along its entire stretch.
-        let max_len = match laying {
-            Laying::Segment => crate::track::params::EASE_M,
-            Laying::Station(_) => f64::INFINITY,
-        };
+    pub(crate) fn carry_platform_strip(&self, items: &mut [(u32, &mut EdgeData, [bool; 2])]) {
         if !items.iter().any(|x| x.2[0] || x.2[1]) {
             return;
         }
@@ -172,7 +134,7 @@ impl Network {
             let mut changed = false;
             for i in 0..items.len() {
                 let (e, strip) = (items[i].0, items[i].2);
-                if !self.edge_ok(e) || self.edge_len[e as usize] >= max_len {
+                if !self.edge_ok(e) {
                     continue;
                 }
                 let old = &self.edge_recs[e as usize];

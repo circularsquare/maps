@@ -218,7 +218,13 @@ impl TrackWorld {
         }).collect();
         let net = &self.net;
         let mut held_relays = std::collections::BTreeMap::new();
+        let mut beside = std::collections::BTreeSet::new();
         if !plan.added.is_empty() {
+            for e in plan.added.iter().map(|&(e, _)| e).collect::<std::collections::BTreeSet<_>>() {
+                let ends = [net.edge_a[e as usize], net.edge_b[e as usize]];
+                let nodes = net.platforms_on(e, 0.0).into_iter().map(|p| p.node).chain(ends);
+                beside.extend(nodes.filter(|&n| net.station_faced(n)).map(|n| net.spread_node(n)));
+            }
             // Lay the blueprint rail where Construct will need it, leaving the working platforms in service.
             for op in self.anchor_follow_ops(der, true) {
                 let Op::Station { node, data: Some(d) } = op else { continue };
@@ -232,6 +238,7 @@ impl TrackWorld {
         if plan.laid_validate.is_empty()
             && plan.meetings.pieces.is_empty()
             && followed_stations.is_empty()
+            && beside.is_empty()
             && held_relays.is_empty()
             && plan.surviving_nodes.is_empty()
             && was.is_empty()
@@ -317,6 +324,16 @@ impl TrackWorld {
             let (cluster, res, seamed) = net.compute_station_spread(sn, ask);
             met.extend(seamed);
             record_result(net, sn, &cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
+        }
+
+        beside.retain(|sn| !done.contains(sn));
+        if !beside.is_empty() {
+            for (sn, extra) in net.added_track_pushes(beside, &plan.added) {
+                let node = net.stored_spread_group(sn).0;
+                let mut pushes = net.stored_spread(node).to_vec();
+                pushes.extend(extra);
+                spread_ops.push(Op::Spread { node, pushes });
+            }
         }
 
         for prev in &was {

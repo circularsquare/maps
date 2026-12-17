@@ -691,37 +691,44 @@ fn t4635_deleting_a_planned_end_charges_no_upgrade() {
     }
 }
 
+pub(super) fn base_cm(a: &TrackApi, e: u32) -> Vec<i16> {
+    let recs = &a.w.net.edge_recs[e as usize];
+    (0..recs.n() as usize).map(|s| (recs.slot_off_m(s) * 100.0).round() as i16).collect()
+}
+
+pub(super) fn drawn_cm(a: &TrackApi, e: u32, mid: f64) -> Vec<i16> {
+    a.w.net.edge_recs[e as usize].recs().iter()
+        .map(|r| (a.w.net.track_off_at(e, r.key, mid) * 100.0).round() as i16).collect()
+}
+
 /// T-5240: Add a track beside a station places the new track clear of the station platform box without moving
 /// existing tracks, allows same-level overlap with nearby track, and does not stretch subsequent track pitch.
 #[test]
 fn t5240_add_track_beside_station_clears_platform_without_shifting() {
-    let offs_cm = |a: &TrackApi, e: u32| -> Vec<i16> {
-        let recs = &a.w.net.edge_recs[e as usize];
-        (0..recs.n() as usize).map(|s| (recs.slot_off_m(s) * 100.0).round() as i16).collect()
-    };
-
     // 1. 2-track Side-platform station: left clears at +1200, 4th track on left lands at +1600, right clears at -1200
     let mut a = api(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
     let (mx, my, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
     assert_eq!(a.add_station_as(3, e, mx, my, 200, "Side".into(), super::stations::TEMPLATE_SIDE, 2, mx, my), 0, "{}", a.issues());
-    assert_eq!(offs_cm(&a, e), vec![200, -200]);
+    assert_eq!(drawn_cm(&a, e, 2000.0), vec![200, -200]);
 
     assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
-    assert_eq!(offs_cm(&a, e), vec![1200, 200, -200], "3rd track clears left side platform; existing tracks unmoved");
+    assert_eq!(base_cm(&a, e), vec![600, 200, -200]);
+    assert_eq!(drawn_cm(&a, e, 2000.0), vec![1200, 200, -200], "3rd track clears left side platform; existing tracks unmoved");
 
     assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
-    assert_eq!(offs_cm(&a, e), vec![1600, 1200, 200, -200], "4th track uses 4 m pitch outside bare 3rd track");
+    assert_eq!(drawn_cm(&a, e, 2000.0), vec![1600, 1200, 200, -200], "4th track uses 4 m pitch outside bare 3rd track");
 
     assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issue_kinds());
-    assert_eq!(offs_cm(&a, e), vec![1600, 1200, 200, -200, -1200], "right side clears right side platform");
+    assert_eq!(drawn_cm(&a, e, 2000.0), vec![1600, 1200, 200, -200, -1200], "right side clears right side platform");
 
     // Save/load round-trip preserves exact offsets
     let bytes = a.save();
     let mut loaded = api(true);
     assert!(loaded.load(&bytes));
-    assert_eq!(offs_cm(&loaded, e), vec![1600, 1200, 200, -200, -1200]);
+    assert_eq!(base_cm(&loaded, e), vec![1000, 600, 200, -200, -600]);
+    assert_eq!(drawn_cm(&loaded, e, 2000.0), vec![1600, 1200, 200, -200, -1200]);
 
     // 2. Same-level parallel track right where the new outer track lands (+12 m north) must NOT refuse Add a track
     let mut b = api(true);
@@ -732,7 +739,7 @@ fn t5240_add_track_beside_station_clears_platform_without_shifting() {
     let k = b.w.net.k_at(0.0);
     assert_eq!(b.add_route(&ends(free(0.0, 12.0 * k), free(4000.0, 12.0 * k)), &[], 1, false), 0, "{}", b.issues());
     assert_eq!(b.add_track(&[eb], 1), 0, "same-level nearby track must not block Add a track: {}", b.issue_kinds());
-    assert_eq!(offs_cm(&b, eb), vec![1200, 200, -200]);
+    assert_eq!(drawn_cm(&b, eb, 2000.0), vec![1200, 200, -200]);
 
     // 3. 2-track Island-platform station: existing tracks keep [+200, -200] base offsets and island spread
     let mut c = api(true);
@@ -741,7 +748,7 @@ fn t5240_add_track_beside_station_clears_platform_without_shifting() {
     let (cx, cy, _) = geom::pos_at(c.w.net.edge_pieces(ec), 2000.0);
     assert_eq!(c.add_station_as(3, ec, cx, cy, 200, "Island".into(), super::stations::TEMPLATE_ISLAND, 2, cx, cy), 0, "{}", c.issues());
     assert_eq!(c.add_track(&[ec], 1), 0, "{}", c.issue_kinds());
-    assert_eq!(offs_cm(&c, ec), vec![600, 200, -200], "island existing tracks unmoved; 3rd track spreads around island");
+    assert_eq!(base_cm(&c, ec), vec![600, 200, -200], "island existing tracks unmoved; 3rd track spreads around island");
     let mc = (0..c.w.net.node_count() as u32).find(|&n| c.w.net.node_ok(n) && c.w.net.anchor_of(n).is_some()).unwrap();
     assert_eq!(c.w.net.station_spread(mc).unwrap().len(), 3, "all 3 tracks spread cleanly around island");
 
@@ -753,7 +760,7 @@ fn t5240_add_track_beside_station_clears_platform_without_shifting() {
     let (dx, dy, _) = geom::pos_at(d.w.net.edge_pieces(ed), 200.0);
     assert_eq!(d.add_station_as(3, ed, dx, dy, 200, "CurveSide".into(), super::stations::TEMPLATE_SIDE, 2, dx, dy), 0, "{}", d.issues());
     assert_eq!(d.add_track(&[ed], 1), 0, "outside of right turn must not refuse Tight: {}", d.issue_kinds());
-    assert_eq!(offs_cm(&d, ed), vec![1200, 200, -200]);
+    assert_eq!(drawn_cm(&d, ed, 200.0), vec![1200, 200, -200]);
 }
 
 #[test]
@@ -761,7 +768,7 @@ fn t6672_passing_refused_where_add_a_track_is_tight() {
     for (corner, inside) in [(500.0, true), (1500.0, false)] {
         let mut a = api(true);
         let route = ends(free(0.0, 0.0), free(corner + 500.0, -1000.0));
-        assert_eq!(a.add_route(&route, &[corner, 0.0, 32.0, 0.0], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&route, &[corner, 0.0, 29.0, 0.0], 2, false), 0, "{}", a.issues());
         let e = test_util::edge_at(&a, 300.0);
         let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 340.0);
         assert_eq!(a.add_station_as(3, e, x, y, 200, "Side".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());

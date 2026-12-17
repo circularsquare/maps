@@ -827,11 +827,9 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
 }
 
 /// The ops putting `e` on the plan's settings (none if it has them), marked laid for a new level or tracks laid beside.
-fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> { edge_ops_strip(net, w, e).0 }
-
-fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
-    let Some(mut d) = net.edge_data(e) else { return (vec![], [false, false]) };
-    let (mut changed, mut strip) = (false, [false, false]);
+fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> {
+    let Some(mut d) = net.edge_data(e) else { return vec![] };
+    let mut changed = false;
     // judged on the piece as it is: a type change and a track count change go together
     let (wider, fewer) = (wider_ok(net, &d, w, e), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
@@ -842,7 +840,7 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
         }
     }
     if wider {
-        (d.tracks, strip) = widen(net, w, e, &d.tracks);
+        d.tracks = widen(net, w, e, &d.tracks);
         changed = true;
     } else if fewer {
         let target = w.tracks.unwrap();
@@ -856,14 +854,14 @@ fn edge_ops_strip(net: &Network, w: Want, e: u32) -> (Vec<Op>, [bool; 2]) {
         ops.push(Op::Edge { id: e, data: Some(d) });
         if !laid.is_empty() { ops.push(Op::Laid(laid)); }
     }
-    (ops, strip)
+    ops
 }
 
 /// R3: piece `e`'s tracks `t` widened to `w.tracks` beside the rails it has, an odd new one on the side `w.left` names.
-fn widen(net: &Network, w: Want, e: u32, t: &Tracks) -> (Tracks, [bool; 2]) {
+fn widen(net: &Network, w: Want, e: u32, t: &Tracks) -> Tracks {
     let extra = usize::from(w.tracks.unwrap_or(0).saturating_sub(t.n()));
     let l = (extra + usize::from(w.left.contains(&e))) / 2;
-    net.beside(e, t, t.widened(l, extra - l, net, e), crate::track::addtrack::Laying::Segment)
+    net.beside(e, t, t.widened(l, extra - l, net, e), crate::track::addtrack::Laying::Segment).0
 }
 
 /// Drop from `cand` the pieces that cannot change with the rest as it stands: a piece with no corners
@@ -997,7 +995,7 @@ fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
     };
     for &e in cand {
         let Some(d) = net.edge_data(e).filter(|d| d.tracks.n() == 1 && wider_ok(net, d, w, e)) else { continue };
-        let wide = widen(net, w, e, &d.tracks).0;
+        let wide = widen(net, w, e, &d.tracks);
         for n in [d.a, d.b].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
             if !net.one_track(n) {
                 continue;
@@ -1103,7 +1101,6 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
     };
     let mut out: Vec<(Vec<u32>, Vec<Op>)> = vec![];
     let mut of_root = std::collections::HashMap::new();
-    let mut strips: std::collections::HashMap<u32, [bool; 2]> = Default::default();
     for i in 0..cand.len() {
         let r = root(&mut up, i);
         let g = *of_root.entry(r).or_insert_with(|| {
@@ -1113,7 +1110,7 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
         out[g].0.push(cand[i]);
         match w.cuts.iter().find(|c| c.edge == cand[i]) {
             Some(c) => out[g].1.extend(c.ops.iter().cloned()),
-            None => { let (ops, s) = edge_ops_strip(net, w, cand[i]); if s[0] || s[1] { strips.insert(cand[i], s); } out[g].1.extend(ops); }
+            None => out[g].1.extend(edge_ops(net, w, cand[i])),
         }
     }
     for &n in &nodes {
@@ -1127,13 +1124,6 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
             let g = of_root[&root(&mut up, i)];
             out[g].1.extend(r.ops.iter().cloned());
         }
-    }
-    if !strips.is_empty() {
-        let mut refs: Vec<_> = out.iter_mut().flat_map(|(_, ops)| ops.iter_mut()).filter_map(|op| match op {
-            Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && d.tracks.n() > net.edge_recs[*id as usize].n() => Some((*id, d, strips.get(id).copied().unwrap_or([false, false]))),
-            _ => None,
-        }).collect();
-        net.carry_platform_strip(&mut refs, crate::track::addtrack::Laying::Segment);
     }
     out.retain(|g| !g.1.is_empty());
     out

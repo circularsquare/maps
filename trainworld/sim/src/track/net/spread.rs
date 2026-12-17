@@ -87,9 +87,15 @@ impl Before {
     }
 }
 
+pub(crate) struct Beside {
+    tracks: Covered,
+    shifts: std::collections::HashMap<(u32, u32, u8), f64>,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct SpreadAsk<'a> {
     pub(crate) added: Option<&'a [(u32, u8)]>,
+    pub(crate) beside: Option<&'a Beside>,
     pub(crate) relaid: Option<(u32, &'a PlatformsAt)>,
     pub(crate) before: Option<&'a Before>,
     pub(crate) node: u32,
@@ -101,7 +107,7 @@ pub(crate) struct SpreadAsk<'a> {
 
 impl Default for SpreadAsk<'_> {
     fn default() -> Self {
-        Self { before: None, added: None, relaid: None, node: u32::MAX, planned: false, built_only: false, allowed: None, room: Room::Others(&[]) }
+        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, built_only: false, allowed: None, room: Room::Others(&[]) }
     }
 }
 
@@ -835,7 +841,7 @@ impl Network {
                 if !near_end {
                     continue;
                 }
-                let way = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach);
+                let way = self.way_out(q.piece, slot as usize, tip.clamp(0.0, len), side == 1, reach, None);
                 for g in way.main.legs.iter().skip(1) {
                     let gk = self.edge_recs[g.piece as usize].recs()[g.slot].key;
                     let (glo, ghi) = g.span();
@@ -1015,51 +1021,6 @@ impl Network {
         (all_nodes, all_plats, cluster)
     }
 
-    /// T-5089, T-5170: how far station `m` pushes track `(piece, key)` aside (ground m, left of `piece` looking a to b).
-    /// Reads stored pushes once `spreads_known` (so an unspread station beside new track reports 0); falls back to
-    /// `lane_shifts` only during legacy load (`!spreads_known`) or for held `planned` faces.
-    fn station_track_shift(&self, m: u32, piece: u32, key: u8, planned: bool) -> f64 {
-        if !self.station_faced(m) {
-            return 0.0;
-        }
-        if self.spreads_known && !(planned && self.station_planned(m)) {
-            if let Ok(pushes) = self.station_spread(m) {
-                if let Some(p) = pushes.iter().find(|p| p.piece == piece && p.key == key) {
-                    return p.d;
-                }
-            }
-            return 0.0;
-        }
-        let (nodes, plats) = self.station_plats(m, planned);
-        let (_, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
-        if !plats.iter().any(|p| p.4 != 0) {
-            return 0.0;
-        }
-        let mut seen: Vec<u32> = vec![];
-        for &(em, _, mid, half, _) in &plats {
-            if seen.contains(&em) || self.edge_vert(em).is_empty() {
-                continue;
-            }
-            let Some(mut ls) = self.lane_shifts(em, mid, half * 2.0, &plats, None) else {
-                seen.push(em);
-                continue;
-            };
-            for l in &ls.lanes {
-                if !seen.contains(&l.piece) {
-                    seen.push(l.piece);
-                }
-            }
-            if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
-                // A full walk here could ask the same question back across the seam.
-                if self.spreads_known {
-                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None);
-                }
-                return if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
-            }
-        }
-        0.0
-    }
-
     /// T-5089 / T-5169: whether track `slot` of `piece` terminates in a loose (dead) end at `end` (0 a, 1 b), with no
     /// station at that node and no connected track across it.
     fn is_loose_end(&self, piece: u32, end: usize, slot: usize) -> bool {
@@ -1130,14 +1091,9 @@ impl Network {
             if hits_outside(&ls) {
                 return Err(());
             }
-            for ((l, corr), &d) in ls.lanes.iter().zip(&ls.corrs).zip(&ls.shift) {
-                if d.abs() < 1e-6 {
-                    continue;
-                }
-                for &(cp, ck, crev, _) in corr {
-                    if !out.iter().any(|x| x.0 == cp && x.1 == ck) {
-                        out.push((cp, ck, if l.turned ^ crev { -d } else { d }));
-                    }
+            for (piece, key, d) in ls.shifted_tracks() {
+                if !out.iter().any(|x| x.0 == piece && x.1 == key) {
+                    out.push((piece, key, d));
                 }
             }
             Ok(())
@@ -1267,7 +1223,7 @@ impl Network {
                     let n_e = self.edge_recs[e as usize].recs().len();
                     for slot in 0..n_e {
                         for fwd in [false, true] {
-                            v.extend(self.way_out(e, slot, mid, fwd, reach).main.legs.iter().skip(1).map(|g| g.piece));
+                            v.extend(self.way_out(e, slot, mid, fwd, reach, None).main.legs.iter().skip(1).map(|g| g.piece));
                         }
                     }
                     v.sort_unstable();
@@ -1279,11 +1235,11 @@ impl Network {
             };
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
-            let room = move |side: usize, way: &Way| self.room_out(&way.legs, way.ended, nodes, beside, k, built_only, planned, (dp, side == 1));
+            let room = move |side: usize, way: &Way| self.room_out(&way.legs, way.ended, nodes, beside, k, ask, (dp, side == 1));
             let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
-            let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, planned, full, least);
+            let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, ask, full, least);
             let initial = [0, 1].map(|side| {
-                let way = self.way_out(p, l.slot, span[side], side == 1, station_reach);
+                let way = self.way_out(p, l.slot, span[side], side == 1, station_reach, ask.beside);
                 let stop = room(side, &way.main);
                 Approach { way, stop, cap: f64::INFINITY, even: None, extra: None, joint_cap: None }
             });
@@ -1294,8 +1250,8 @@ impl Network {
         for (i, l) in lanes.iter().enumerate().filter(|(i, _)| specs[*i].is_none() && max_reach > 0.0) {
             let span = if l.turned { [l.chain - rel_hi, l.chain - rel_lo] } else { [l.chain + rel_lo, l.chain + rel_hi] };
             for (side, from) in span.into_iter().enumerate() {
-                let way = self.way_out(l.piece, l.slot, from, side == 1, max_reach);
-                let stop = self.room_out(&way.main.legs, way.main.ended, nodes, None, k, built_only, planned, (0.0, side == 1));
+                let way = self.way_out(l.piece, l.slot, from, side == 1, max_reach, None);
+                let stop = self.room_out(&way.main.legs, way.main.ended, nodes, None, k, ask, (0.0, side == 1));
                 stationary.push((i, side, way, stop, None));
             }
         }
@@ -1332,7 +1288,7 @@ impl Network {
             for (side, a) in lane.initial.iter_mut().enumerate() {
                 if a.joint_cap.is_none() && a.even.is_none() && matches!(a.stop, Stop::Hard(f64::INFINITY)) {
                     a.extra = seams[dir(lane.i, side)].extend(lane.i, lane.reach, |limit| {
-                        let (way, stop, _) = self.spread_walk(l.piece, l.slot, lane.span[side], side == 1, limit, allowed, |w| (lane.room)(side, w));
+                        let (way, stop, _) = self.spread_walk(l.piece, l.slot, lane.span[side], side == 1, limit, ask, |w| (lane.room)(side, w));
                         let ahead = (lane.choice)(side, &way.main, stop);
                         (way, stop, ahead)
                     });
@@ -1352,7 +1308,7 @@ impl Network {
                 if let Some(first) = even {
                     let dp = if lanes[i].turned { -d } else { d };
                     let profile = |start: f64, stop: Stop| parting::even_profile(start, stop, d, vt, full, least, clamp_room).ok_or_else(|| none.clone());
-                    let end = self.even_stop(&mut way, first, allowed, full, nodes, dp, side == 1, profile)?;
+                    let end = self.even_stop(&mut way, first, ask.beside.map(|b| &b.tracks).or(allowed), full, nodes, dp, side == 1, profile)?;
                     (hold[side], ls[side], vs[side]) = profile(0.0, end)?;
                     if matches!(end, Stop::Loose(_)) { returns[side] = Return::Open; }
                     ways[side] = way;
@@ -1601,14 +1557,15 @@ impl Network {
     /// track's distance from it at the platforms) where the piece beside parts from the station's track by more than
     /// `LANE_PARALLEL_M` (a branch). `Stop::Hard(INFINITY)` where nothing is in the way.
     #[allow(clippy::too_many_arguments)]
-    fn room_out(&self, way: &[Leg], ended: bool, own: &[u32], beside: Option<(&[u32], f64, f64)>, k: f64, built_only: bool, planned: bool, shift: (f64, bool)) -> Stop {
+    fn room_out(&self, way: &[Leg], ended: bool, own: &[u32], beside: Option<(&[u32], f64, f64)>, k: f64, ask: SpreadAsk<'_>, shift: (f64, bool)) -> Stop {
+        let (planned, built_only) = (ask.planned, ask.built_only);
         let mut hard = f64::INFINITY;
         let mut soft = Stop::Hard(f64::INFINITY);
         if ended {
             if let Some(g) = way.last() {
                 let d_end = g.at + g.len;
                 let here = (g.piece, g.fwd as usize, g.slot);
-                if self.is_loose_end(here.0, here.1, here.2) || self.joined_ends(here.0, here.1, here.2).into_iter().any(|x| self.holds_own_shift(here, x)) {
+                if self.is_loose_end(here.0, here.1, here.2) || ask.beside.is_none() && self.joined_ends(here.0, here.1, here.2).into_iter().any(|x| self.holds_own_shift(here, x)) {
                     soft = Stop::Loose(d_end);
                 } else {
                     hard = hard.min(d_end);
@@ -1631,7 +1588,7 @@ impl Network {
             // another station's platform or active push on this track (one beside the platforms, as a pair's on an old
             // quad, moves with them; one on other tracks of the piece that doesn't push this track is not in the way)
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
-            let spreads = self.spread_all();
+            let spreads = ask.beside.is_none().then(|| self.spread_all());
             for po in self.platforms_on(g.piece, 0.0).into_iter().filter(|po| !own.contains(&po.node) && (!built_only || self.station_built(po.node))) {
                 let h = self.platform_len(po.node) as f64 / 2.0;
                 if !(po.mid + h > lo + 1e-6 && po.mid - h < hi - 1e-6) {
@@ -1642,8 +1599,11 @@ impl Network {
                     matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && po.key_on(k) == Some(key) && (planned || !face_blueprint(face)))
                 });
                 let (owner, dp_g) = (self.spread_node(po.node), g.signed(shift.0, shift.1));
-                let has_push = spreads.pieces.contains(&g.piece)
-                    && spreads.on(g.piece).iter().any(|&i| spreads.pushes[i].0 == owner && spreads.pushes[i].1.key == key && (spreads.pushes[i].1.d - dp_g).abs() < parting::EVEN_M);
+                let has_push = ask.beside.and_then(|b| b.shifts.get(&(owner, g.piece, key))).is_some_and(|d| (d - dp_g).abs() < parting::EVEN_M)
+                    || spreads.as_ref().is_some_and(|all| all.on(g.piece).iter().any(|&i| {
+                        let (m, p) = all.pushes[i];
+                        m == owner && p.key == key && (p.d - dp_g).abs() < parting::EVEN_M
+                    }));
                 if has_plat || has_push {
                     let d_st = first(po.mid - h, po.mid + h);
                     if d_st < soft.dist() {
@@ -1897,19 +1857,28 @@ impl Network {
     /// `spread_split` of the moved tracks `pushes`.
     pub(crate) fn pushes_price(&self, pushes: &[Push]) -> (f64, f64) {
         let mut pieces: Vec<(u32, [(f64, f64); 2])> = Vec::new();
-        for p in pushes {
-            let i = p.piece as usize;
+        // A copied bend and the extra platform clearance can cover the same length of rail.
+        let mut spans: Vec<_> = pushes.iter().map(|p| ((p.piece, p.key), p.s[0] - p.l[0], p.s[1] + p.l[1])).collect();
+        spans.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        for track in spans.chunk_by(|a, b| a.0 == b.0) {
+            let (piece, key) = track[0].0;
+            let i = piece as usize;
             if !self.edge_built[i] && self.edge_off[i] {
                 continue;
             }
-            // (T-4940: the part on this piece, where the S runs on past its end)
-            let on = (p.s[1] + p.l[1]).min(self.edge_len[i]) - (p.s[0] - p.l[0]).max(0.0);
+            let mut end = 0.0_f64;
+            let mut on = 0.0;
+            for &(_, lo, hi) in track {
+                let hi = hi.min(self.edge_len[i]);
+                on += (hi - lo.max(end)).max(0.0);
+                end = end.max(hi);
+            }
             if on <= 0.0 {
                 continue;
             }
             let fraction = on / self.edge_len[i].max(1.0);
-            let idx = pieces.iter().position(|&(e, _)| e == p.piece).unwrap_or_else(|| {
-                pieces.push((p.piece, [(0.0, 0.0); 2]));
+            let idx = pieces.iter().position(|&(e, _)| e == piece).unwrap_or_else(|| {
+                pieces.push((piece, [(0.0, 0.0); 2]));
                 pieces.len() - 1
             });
             let [all, built] = &mut pieces[idx].1;
@@ -1918,7 +1887,7 @@ impl Network {
                 *total += fraction;
             };
             add(all);
-            if self.edge_built[i] && !self.edge_recs[i].recs().iter().any(|r| r.key == p.key && r.planned) {
+            if self.edge_built[i] && !self.edge_recs[i].recs().iter().any(|r| r.key == key && r.planned) {
                 add(built);
             }
         }

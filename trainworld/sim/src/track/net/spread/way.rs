@@ -282,7 +282,7 @@ impl Network {
     /// The pieces `pushed_legs` gives on the way out from `s` along track `slot` of `e`, to test it.
     #[cfg(test)]
     pub(crate) fn pushed_pieces(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64) -> Vec<u32> {
-        let way = self.way_out(e, slot, s, fwd, reach + 100.0);
+        let way = self.way_out(e, slot, s, fwd, reach + 100.0, None);
         self.pushed_legs(&way.main.legs, reach, 1).map(|g| g.piece).collect()
     }
 
@@ -408,7 +408,8 @@ impl Network {
     /// a end, piece after piece through the nodes the track carries on through (`track_step`: past crossovers; past
     /// turnouts too on legacy load), for `reach` m.
     /// Branches share the distance from the platform so the same S meets every outgoing rail at the node.
-    pub(super) fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64) -> WayOut {
+    pub(super) fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64, beside: Option<&Beside>) -> WayOut {
+        let movable = |piece: u32, slot: usize| beside.is_none_or(|b| b.tracks.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key));
         let mut out = WayOut::default();
         let mut way = &mut out.main;
         let mut pending = vec![];
@@ -427,7 +428,7 @@ impl Network {
                 let here = (p, end, slot);
                 let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
                 if let Some((o, which, s)) = self.track_step(p, end, slot, through)
-                    .filter(|&x| !self.holds_own_shift(here, x) && visited.insert((x.0, x.2)))
+                    .filter(|&x| movable(x.0, x.2) && !self.holds_own_shift(here, x) && visited.insert((x.0, x.2)))
                 {
                     leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
                     (p, slot, fwd) = (o, s, which == 0);
@@ -441,7 +442,7 @@ impl Network {
                     if let Some(i) = pairs.ends.iter().position(|x| (x.edge, x.w, x.slot) == (p, end, slot)) {
                         for &j in &pairs.conn[i] {
                             let x = &pairs.ends[j];
-                            if !self.is_crossover_single(x.edge) && !self.holds_own_shift(here, (x.edge, x.w, x.slot)) && visited.insert((x.edge, x.slot)) {
+                            if movable(x.edge, x.slot) && !self.is_crossover_single(x.edge) && !self.holds_own_shift(here, (x.edge, x.w, x.slot)) && visited.insert((x.edge, x.slot)) {
                                 pending.push((x.edge, x.slot, x.w == 0, self.port_s(n, x.edge << 1 | x.w as u32), at, current));
                                 way.ended = false;
                             }

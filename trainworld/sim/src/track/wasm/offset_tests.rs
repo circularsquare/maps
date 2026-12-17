@@ -2905,7 +2905,7 @@ fn t6571_add_track_beside_side_platform_bends_past_joint() {
             let end2 = a.w.net.track_off_at(e2, new_k2, 0.0);
             assert!((end1 - end2).abs() <= 1e-3, "{tracks}t side {side}: ends do not meet at joint: {end1:.4} vs {end2:.4}");
             assert!(
-                a.w.net.edge_recs[e2 as usize].eases().iter().any(|r| r.key == new_k2),
+                a.w.net.spread_push_at(e2, new_k2, 0.0, &[]).abs() > 0.0,
                 "{tracks}t side {side}: new track should bend past the joint on e2"
             );
             let cap = a.w.net.edge_kind[e1 as usize].v_cap();

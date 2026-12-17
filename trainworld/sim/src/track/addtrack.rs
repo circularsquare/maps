@@ -101,7 +101,7 @@ impl Network {
         }
         if items.len() > 1 && items.iter().any(|x| x.3.contains(&true)) {
             let mut refs: Vec<_> = items.iter_mut().map(|x| (x.0, &mut x.1, x.3)).collect();
-            self.carry_platform_strip(&mut refs, laying);
+            self.carry_platform_strip(&mut refs);
             let strips: Vec<_> = refs.into_iter().map(|r| r.2).collect();
             for (item, strip) in items.iter_mut().zip(strips) {
                 item.3 = strip;

@@ -334,7 +334,8 @@ fn t5229_add_platform_on_third_track() {
 
     // Add a 3rd track on the right (south): existing 2 tracks keep their [+200, -200] offsets and the new track clears the right side platform (-1200)
     assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[e as usize].recs().iter().map(|r| (a.w.net.edge_recs[e as usize].slot_off_m(a.w.net.edge_recs[e as usize].slot_of(r.key).unwrap() as usize) * 100.0).round() as i16).collect::<Vec<_>>(), vec![200, -200, -1200]);
+    assert_eq!(super::addtrack_tests::base_cm(&a, e), vec![200, -200, -600]);
+    assert_eq!(super::addtrack_tests::drawn_cm(&a, e, 2000.0), vec![200, -200, -1200]);
 
     let parse_rows = |a: &TrackApi| key_rows(a, m);
 

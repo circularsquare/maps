@@ -6408,8 +6408,6 @@ fn t6578_held_quote_after_a_delete() {
 
 #[test]
 fn t6554_platform_edit_after_add_or_middle_delete() {
-    // 1) After a first-row add at a 4- and 6-track side platform station, lengthening 20 m keeps pushes
-    //    and gives the new track its neighbour's push.
     for tracks in [4u8, 6u8] {
         let mut a = api();
         let e = route(&mut a, tracks);
@@ -6430,7 +6428,7 @@ fn t6554_platform_edit_after_add_or_middle_delete() {
         }
         let d_new = a.w.net.spread_push_at(e, recs[0].key, 2000.0, &[]);
         let d_adj = a.w.net.spread_push_at(e, recs[1].key, 2000.0, &[]);
-        assert!((d_new - d_adj).abs() < 0.01, "tracks={tracks}: new={d_new:.3} vs adj={d_adj:.3}");
+        assert!((d_new - d_adj - 6.0).abs() < 0.01, "tracks={tracks}: new={d_new:.3} vs adj={d_adj:.3}");
     }
 
     // 2) After deleting the two middle tracks of 6 (island), lengthening 20 m still pushes both halves across the 12 m gap.
@@ -6471,8 +6469,126 @@ fn t6554_panel_widen_and_narrow_at_side_platform() {
     assert_rails_kept("t6554 panel 6->4", &a.w.net, &before_narrow, 1.0);
 }
 
+fn outer_gap(a: &TrackApi, e: u32, side: i32, s: f64) -> f64 {
+    let net = &a.w.net;
+    let recs = net.edge_recs[e as usize].recs();
+    let i = if side == 1 { 0 } else { recs.len() - 2 };
+    net.rail(e, recs[i].key).off_at(s) - net.rail(e, recs[i + 1].key).off_at(s)
+}
+
+fn add_quoted(a: &mut TrackApi, e: u32, side: i32) {
+    let before = a.blueprint_cost();
+    let quote = a.preview_add_track(&[e], side)[0];
+    assert_eq!(a.add_track(&[e], side), 0, "{}", a.issues());
+    let charge = a.blueprint_cost() - before;
+    assert!(near(quote, charge), "{quote} vs {charge}");
+}
+
 #[test]
-fn t6554_short_piece_keeps_ten_m_spacing() {
+fn t6769_both_orders_give_the_same_gap() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    for side in [-1, 1] {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+        let before = a.save();
+        let rails = snapshot_rails(&a.w.net, 10.0);
+        add_quoted(&mut a, e, side);
+        assert_rails_kept("side platform", &a.w.net, &rails, 1.0);
+        let after = a.save();
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.save(), after);
+
+        let mut b = api();
+        let f = route(&mut b, 3);
+        assert_eq!(place(&mut b, f, 2000.0, TEMPLATE_SIDE, 2, -2.0 * f64::from(side)), 0, "{}", b.issues());
+        let profile: Vec<_> = (1500..=2500).step_by(10).map(|x| {
+            (x, outer_gap(&a, e, side, x as f64), outer_gap(&b, f, side, x as f64))
+        }).collect();
+        for &(x, gap, other) in &profile {
+            assert!((gap - other).abs() <= 0.05, "side {side} at {x}: {profile:?}");
+            if (1900..=2100).contains(&x) { assert!((gap - 10.0).abs() <= 0.05, "{x}: {gap}"); }
+            if x == 1500 || x == 2500 { assert!((gap - 4.0).abs() <= 0.05, "{x}: {gap}"); }
+        }
+    }
+}
+
+#[test]
+fn t6769_added_track_closes_before_existing_rail() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    let scene = crate::track::wasm::test_util::scenes::chain_with_tracks(api(), [4, 2, 2, 4], None);
+    let (mut a, e) = (scene.a, scene.xm);
+    assert_eq!(place(&mut a, e, 2130.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let before = snapshot_rails(&a.w.net, 1.0);
+    add_quoted(&mut a, e, 1);
+    assert_rails_kept("joined existing track", &a.w.net, &before, 1.0);
+    let net = &a.w.net;
+    let (f, end, slot) = net.track_partner(e, 0, 0).unwrap();
+    assert_eq!((net.edge_tracks[f as usize], end, slot), (4, 1, 0));
+    assert!(near(outer_gap(&a, e, 1, 0.0), 4.0));
+    assert!(near(outer_gap(&a, e, 1, 30.0), 10.0));
+    assert!(net.stored_spread(station_on(&a, e)).iter().all(|p| p.piece != f));
+}
+
+#[test]
+fn t6769_added_track_uses_own_piece_beside_parallel_rails() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let y = 16.0 * a.w.net.k_at(0.0);
+    let f = t6557_double(&mut a, 0.0, 4000.0, y);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    add_quoted(&mut a, e, 1);
+    assert!(a.w.net.lanes_around(e, 2000.0, 200.0).0.iter().any(|l| l.piece == f));
+    assert!(near(outer_gap(&a, e, 1, 2000.0), 10.0));
+}
+
+#[test]
+fn t6769_added_track_stays_open_between_nearby_platforms() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    for x in [1500.0, 1780.0] {
+        assert_eq!(place(&mut a, e, x, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    }
+    add_quoted(&mut a, e, 1);
+    for x in 1400..=1880 {
+        let gap = outer_gap(&a, e, 1, x as f64);
+        assert!(near(gap, 10.0), "{x}: {gap}");
+    }
+}
+
+#[test]
+fn t6769_station_edits_keep_or_take_the_room() {
+    for tracks in [2, 4, 6] {
+        let mut a = api();
+        let e = route(&mut a, tracks);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, tracks, 0.0), 0, "{}", a.issues());
+        let st = station(&a);
+        add_quoted(&mut a, e, 1);
+        let net = &a.w.net;
+        let recs = net.edge_recs[e as usize].recs();
+        let pushes: Vec<_> = net.stored_spread(st).iter().copied().filter(|p| p.piece == e && p.key == recs[0].key).collect();
+        assert_eq!(pushes.len(), if tracks == 2 { 1 } else { 2 });
+        let longest = pushes.iter().max_by(|p, q| p.l[0].total_cmp(&q.l[0])).unwrap();
+        assert_eq!(net.pushes_price(&pushes), net.pushes_price(std::slice::from_ref(longest)));
+        let middle = |a: &TrackApi| a.w.net.edge_recs[e as usize].recs().iter()
+            .map(|r| a.w.net.spread_push_at(e, r.key, 2000.0, &[])).collect::<Vec<_>>();
+        let before = middle(&a);
+        assert_eq!(a.set_station_props(st, 220, "S".into()), 0, "{}", a.issues());
+        assert_eq!(middle(&a), before);
+        for x in (1890..=2110).step_by(10) {
+            assert!((outer_gap(&a, e, 1, x as f64) - 10.0).abs() < 0.05);
+        }
+        assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+        for x in (0..=4000).step_by(10) {
+            assert!((outer_gap(&a, e, 1, x as f64) - 4.0).abs() < 0.05);
+        }
+    }
+}
+
+#[test]
+fn t6769_added_track_bends_back_across_joints() {
     use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     let mut a = api();
     // Piece 1: [0..430] with 200 m side-platform station at 300 (joint 30 m past platform).
@@ -6493,15 +6609,29 @@ fn t6554_short_piece_keeps_ten_m_spacing() {
     };
     assert_eq!(place(&mut a, e1, 300.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
     let before = snapshot_rails(&a.w.net, 10.0);
-    assert_eq!(a.add_track(&[e1], 1), 0, "{}", a.issues());
-    assert_rails_kept("t6554 short piece", &a.w.net, &before, 1.0);
-    // Piece 2 (20 m) must keep 10 m spacing; Piece 3 (400 m) carries the 6 m ramp down to 4 m.
-    let gap_at = |e: u32, s: f64| {
-        let recs = a.w.net.edge_recs[e as usize].recs();
-        (a.w.net.rail(e, recs[0].key).off_at(s) - a.w.net.rail(e, recs[1].key).off_at(s)).abs()
-    };
-    assert!((gap_at(e2, 10.0) - 10.0).abs() < 0.05, "20 m piece gap={:.3}", gap_at(e2, 10.0));
-    assert!((gap_at(e3, 350.0) - 4.0).abs() < 0.05, "far end of piece 3 gap={:.3}", gap_at(e3, 350.0));
+    for panel in [false, true] {
+        if panel {
+            assert_eq!(a.set_edges_tracks(&[e1, e2, e3], 4), 0, "{}", a.issues());
+        } else {
+            assert_eq!(a.add_track(&[e1], 1), 0, "{}", a.issues());
+        }
+        assert_rails_kept("short piece", &a.w.net, &before, 1.0);
+        for &side in if panel { &[1, -1][..] } else { &[1][..] } {
+            let slot = if side == 1 { 0 } else { 3 };
+            for (e, f) in [(e1, e2), (e2, e3)] {
+                assert_eq!(a.w.net.joined_ends(e, 1, slot), vec![(f, 0, slot)]);
+            }
+            for (e, len) in [(e1, 430), (e2, 20), (e3, 400)] {
+                for x in 0..=len {
+                    let gap = outer_gap(&a, e, side, x as f64);
+                    assert!(gap >= 4.0 - 1e-6, "{e} at {x}: {gap}");
+                    if e == e1 && (200..=400).contains(&x) { assert!((gap - 10.0).abs() < 0.05); }
+                }
+            }
+            assert!((outer_gap(&a, e3, side, 350.0) - 4.0).abs() < 0.05);
+        }
+        assert_eq!(a.undo(), 0);
+    }
 }
 
 #[test]
@@ -6595,27 +6725,8 @@ fn t6554_wide_spaced_track_keeps_pitch_and_clears_platform() {
     assert_eq!(a.undo(), 0);
     assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
     assert_eq!(a.add_track(&[e], 1), 0, "side-platform 6 m add: {}", a.issues());
-    assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].off, Some(1300), "6 m double beside outward platform must sit at +1300 cm (10 m gap)");
-}
-
-#[test]
-fn t6554_panel_short_piece_keeps_ten_m_spacing() {
-    // Finding 2: a multi-piece panel widen carries 10 m across a 20 m short piece even with w.level = None.
-    let mut a = api();
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 430.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let e1 = a.route_pieces[0];
-    let n1 = a.w.net.edge_b[e1 as usize];
-    assert_eq!(a.add_route(&[1.0, n1 as f64, 430.0, 0.0, 0.0, 0.0, 0.0, 450.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let e2 = a.route_pieces[0];
-    let n2 = a.w.net.edge_b[e2 as usize];
-    assert_eq!(a.add_route(&[1.0, n2 as f64, 450.0, 0.0, 0.0, 0.0, 0.0, 850.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let e3 = a.route_pieces[0];
-    assert_eq!(place(&mut a, e1, 300.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
-    assert_eq!(a.set_edges_tracks(&[e1, e2, e3], 4), 0, "{}", a.issues());
-    // Both new outer tracks on the 20 m piece must have 10 m base spacing (+1200 / -1200 cm), not 4 m (+600 / -600 cm).
-    let recs = a.w.net.edge_recs[e2 as usize].recs();
-    assert_eq!(recs[0].off, Some(1200), "panel short piece left track must carry 10 m spacing");
-    assert_eq!(recs[3].off, Some(-1200), "panel short piece right track must carry 10 m spacing");
+    assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].off, Some(900));
+    assert!(outer_gap(&a, e, 1, 2000.0) >= 10.0 - 1e-6);
 }
 
 #[test]

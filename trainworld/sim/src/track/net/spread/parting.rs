@@ -91,18 +91,19 @@ impl Network {
         }))
     }
 
-    pub(super) fn spread_walk(&self, piece: u32, slot: usize, from: f64, fwd: bool, reach: f64, allowed: Option<&Covered>,
+    pub(super) fn spread_walk(&self, piece: u32, slot: usize, from: f64, fwd: bool, reach: f64, ask: SpreadAsk<'_>,
         room: impl Fn(&Way) -> Stop) -> (WayOut, Stop, f64) {
-        let mut way = self.way_out(piece, slot, from, fwd, reach);
+        let mut way = self.way_out(piece, slot, from, fwd, reach, ask.beside);
         let mut stop = room(&way.main);
-        let cap = self.finish_branches(&mut way, &mut stop, allowed, room);
+        let cap = self.finish_branches(&mut way, &mut stop, ask.allowed, room);
         (way, stop, cap)
     }
 
-    pub(super) fn seam_choice(&self, way: &Way, stop: Stop, dp: f64, fwd: bool, planned: bool, full: f64, least: f64) -> (Ahead, bool) {
+    pub(super) fn seam_choice(&self, way: &Way, stop: Stop, dp: f64, fwd: bool, ask: SpreadAsk<'_>, full: f64, least: f64) -> (Ahead, bool) {
         match stop {
             Stop::Station { dist, node, piece, key, span } => {
-                let d = self.station_track_shift(node, piece, key, planned);
+                let d = ask.beside.map_or_else(|| self.station_track_shift(node, piece, key, ask.planned),
+                    |batch| batch.shifts.get(&(self.spread_node(node), piece, key)).copied().unwrap_or_default());
                 let leg = way.legs.iter().find(|g| g.piece == piece).unwrap();
                 if (d - leg.signed(dp, fwd)).abs() < EVEN_M {
                     let other = geom::s_len(d.abs(), self.spread_speed(piece, span[0], span[1]));

@@ -1,6 +1,54 @@
 use super::*;
 
+fn pushed_d(pushes: &[Push], piece: u32, key: u8, [lo, hi]: [f64; 2]) -> Option<f64> {
+    pushes.iter().filter(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
+        .map(|p| p.d).reduce(|a, b| a + b)
+}
+
+impl LaneShifts {
+    pub(super) fn shifted_tracks(&self) -> impl Iterator<Item = (u32, u8, f64)> + '_ {
+        self.lanes.iter().zip(&self.corrs).zip(&self.shift).filter(|(_, d)| d.abs() >= 1e-6)
+            .flat_map(|((l, corr), &d)| corr.iter().map(move |&(piece, key, rev, _)| {
+                (piece, key, if l.turned ^ rev { -d } else { d })
+            }))
+    }
+}
+
 impl Network {
+    pub(crate) fn added_track_pushes(&self, mut stations: std::collections::BTreeSet<u32>, added: &[(u32, u8)]) -> Vec<(u32, Vec<Push>)> {
+        let mut tracks = added.to_vec();
+        tracks.sort_unstable();
+        let mut beside = Beside { tracks: Covered(tracks), shifts: Default::default() };
+        let mut work = vec![];
+        // Both approaches need the other station's shift before either can choose a return curve.
+        while let Some(sn) = stations.pop_first() {
+            let (nodes, plats) = self.station_plats(sn, false);
+            let (nodes, plats, cluster) = self.expand_cluster(&nodes, plats, false, None);
+            for m in &cluster { stations.remove(m); }
+            let mut groups = vec![];
+            self.for_each_group(&plats, None, |e, mid, mut ls| {
+                if Self::beside_delta(&mut ls, added) {
+                    for (piece, key, d) in ls.shifted_tracks() {
+                        for &m in &cluster {
+                            beside.shifts.insert((m, piece, key), d);
+                        }
+                    }
+                    groups.push((e, mid, ls));
+                }
+                Ok::<_, std::convert::Infallible>(())
+            }).unwrap();
+            work.push((sn, nodes, groups));
+        }
+        work.into_iter().filter_map(|(sn, nodes, groups)| {
+            let ask = SpreadAsk { node: sn, beside: Some(&beside), room: Room::Squeeze, ..Default::default() };
+            let mut extra = vec![];
+            for (e, mid, ls) in groups {
+                extra.extend(self.spread_group(e, mid, ls, &nodes, ask, &mut vec![]).expect("squeezed spread needs no clearance"));
+            }
+            (!extra.is_empty()).then_some((sn, extra))
+        }).collect()
+    }
+
     /// Each lane around `(e, mid)` over `plen`, its corridor pieces, outside neighbours, faces (in `e`'s frame),
     /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
     /// platforms. None when no lane has a platform face.
@@ -170,6 +218,65 @@ impl Network {
         Some(shift)
     }
 
+    /// T-5089, T-5170: how far station `m` pushes track `(piece, key)` aside (ground m, left of `piece` looking a to b).
+    /// Reads stored pushes once `spreads_known` (so an unspread station beside new track reports 0); falls back to
+    /// `lane_shifts` only during legacy load (`!spreads_known`) or for held `planned` faces.
+    pub(super) fn station_track_shift(&self, m: u32, piece: u32, key: u8, planned: bool) -> f64 {
+        if !self.station_faced(m) {
+            return 0.0;
+        }
+        if self.spreads_known && !(planned && self.station_planned(m)) {
+            if let Ok(pushes) = self.station_spread(m) {
+                return pushed_d(&pushes, piece, key, [0.0, self.edge_len[piece as usize]]).unwrap_or_default();
+            }
+            return 0.0;
+        }
+        let (nodes, plats) = self.station_plats(m, planned);
+        let (_, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
+        if !plats.iter().any(|p| p.4 != 0) {
+            return 0.0;
+        }
+        let mut seen: Vec<u32> = vec![];
+        for &(em, _, mid, half, _) in &plats {
+            if seen.contains(&em) || self.edge_vert(em).is_empty() {
+                continue;
+            }
+            let Some(mut ls) = self.lane_shifts(em, mid, half * 2.0, &plats, None) else {
+                seen.push(em);
+                continue;
+            };
+            for l in &ls.lanes {
+                if !seen.contains(&l.piece) {
+                    seen.push(l.piece);
+                }
+            }
+            if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
+                // A full walk here could ask the same question back across the seam.
+                if self.spreads_known {
+                    self.spread_delta(&mut ls, &self.spread_before(m, self.stored_spread_group(m).0), None);
+                }
+                return if ls.lanes[i].turned { -ls.shift[i] } else { ls.shift[i] };
+            }
+        }
+        0.0
+    }
+
+    fn nearest_kept(lanes: &[Lane], i: usize, added: &[(u32, u8)]) -> Option<usize> {
+        let kept = |j: usize| !added.contains(&(lanes[j].piece, lanes[j].key));
+        if kept(i) { Some(i) } else { (0..lanes.len()).filter(|&j| kept(j)).min_by_key(|&j| (lanes[j].piece != lanes[i].piece, i.abs_diff(j))) }
+    }
+
+    pub(super) fn beside_delta(ls: &mut LaneShifts, added: &[(u32, u8)]) -> bool {
+        // The new track already has its neighbour's stored pushes.
+        let mut extra = vec![0.0; ls.lanes.len()];
+        for (i, d) in extra.iter_mut().enumerate() {
+            let Some(j) = Self::nearest_kept(&ls.lanes, i, added) else { return false };
+            *d = ls.shift[i] - ls.shift[j];
+        }
+        ls.shift = extra;
+        ls.shift.iter().any(|d| d.abs() >= 1e-6)
+    }
+
     pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before, added: Option<&[(u32, u8)]>) -> bool {
         if (added.is_none() && before.pushes.is_empty()) || before.plats.iter().any(|p| !self.edge_ok(p.0))
             || (added.is_some() && before.pushes.iter().any(|p| !self.edge_ok(p.piece))) {
@@ -185,22 +292,13 @@ impl Network {
             None
         };
         let mut pinned = Vec::with_capacity(ls.lanes.len());
-        let kept = |l: &Lane| !added.is_some_and(|a| a.contains(&(l.piece, l.key)));
-        for (i, lane) in ls.lanes.iter().enumerate() {
-            // The copied push on a new track predates the relay. Only kept tracks give a reliable origin.
-            let j = if kept(lane) {
-                i
-            } else {
-                let Some((j, _)) = ls.lanes.iter().enumerate().filter(|(_, l)| kept(l))
-                    .min_by_key(|(j, _)| i.abs_diff(*j)) else { return false };
-                j
-            };
+        for i in 0..ls.lanes.len() {
+            let Some(j) = Self::nearest_kept(&ls.lanes, i, added.unwrap_or_default()) else { return false };
             let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
             let stored = corr.iter().find_map(|&(piece, key, rev, chain)| {
                 let turned = l.turned ^ rev;
-                let [lo, hi] = Self::lane_span(turned, chain, ls.rel);
-                before.pushes.iter().find(|p| p.piece == piece && p.key == key && p.s[1] > lo && p.s[0] < hi)
-                    .map(|p| if turned { -p.d } else { p.d })
+                pushed_d(&before.pushes, piece, key, Self::lane_span(turned, chain, ls.rel))
+                    .map(|d| if turned { -d } else { d })
             }).unwrap_or(0.0);
             let base = if added.is_some() { ls.shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
             pinned.push(stored + (ls.shift[i] - base));
