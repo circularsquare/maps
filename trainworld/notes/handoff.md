@@ -1,7 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session d2a34066-9f6d-4d4c-b726-8fa21ba9cfa8, name trainworld orchestrator 13, account 1, since 2026-12-17 13:09
-Updated: 2026-12-17 15:28
+Orchestrator: session a4fd7773-c153-4073-9ec2-6e2467ab0f2f, name trainworld orchestrator 15, account 1, since 2026-12-17 15:27
+Previous: session d2a34066-9f6d-4d4c-b726-8fa21ba9cfa8, name trainworld orchestrator 13, handed over 2026-12-17 15:27, finishing in-flight work
+Updated: 2026-12-17 15:27
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap 14.** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live 0.4.7.4; no hotfixes unless she calls one. Next is 0.5.0.4, the next BETA (her 12-17: 0.5 replaces live only once the beta has been out a while with few complaints): notes/plan-0.5.0.4.md (aim updated, table stale). Bar for replacing live: the exit list plus memory (a-2026-12-17-17). Speed: she judges by feel on 8800 vs live.

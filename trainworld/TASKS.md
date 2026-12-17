@@ -161,6 +161,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
 - T-3215 [P3] {L:jobs-places} {after:T-1375} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
+- T-6888 [P1] {L:loading} A first visit opens over the home zone, not Manhattan (taking, 2026-12-17, agent t6888)
+  - Context: Blocks the US rebuild (T-6814). mapView.ts startView's first-visit default is hard-coded to Manhattan; the rebuild unregisters nyc, so the world gate's fresh game opens over dead space, demand never starts and every gate times out. Take the default from cityById(HOME_CITY) instead. Players see no change (nyc is first). Diagnosis: artifacts/trainworld/scratch/t6814-gate-diag/notes.md.
+  - Goal: The gate's new game reaches round 0 whatever a run unregisters.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
 - T-2093 [P3] {L:ridership-checks} Rest of the Japan ridership check
@@ -248,6 +251,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Scripts are in ../artifacts/trainworld/t2830/scripts/. notes/T-2830.md "Not measured"
 - T-2872 [P4] {L:small-fixes} Timeline of what was built
   - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
+- T-6880 [P2] {L:edit-speed} Box-selecting over 200 segments crashes the game
+  - Context: Player report bzhc (zh) 12-15: selecting a lot of track is slow to react, and above about 200 segments the game crashes. Reach: some. Needs a diagnosis from the code first.
+  - Goal: A box select of 500 segments reacts quickly and doesn't crash.
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
   - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
@@ -305,6 +311,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3501 [P2] {L:airports} {goal:D5} Border airports lose ground trips in the build
   - Context: Built in T-4657 (tree air4657b): people across a border weigh the border factor in the pack share; Luton's loss was London's header missing its country. Waits for the queue job t3501-air (held until the tree lands).
   - Goal: Outside people weighed by the border factor in the pack share at the next world rebuild; Hong Kong near its published ground trips.
+- T-6875 [P2] {L:small-fixes} Riders ignore a ferry once a train line is built
+  - Context: Discord, demi, 12-17 (via Anita): after building a train line, people stopped using the ferry; the trip explorer seems to show the train route's time with the ferry route's cost. Reach unknown: any save with a ferry and a competing rail line. Needs a diagnosis from the code first.
+  - Goal: Riders weigh a ferry and a train line by each one's own time and cost, and the trip explorer shows the route they take.
+- T-6878 [P2] {L:small-fixes} Trip explorer row reads Effective time, all zones
+  - Context: Her 12-17 yes: demi read 'Effective time' 325 and 'Average effective time' 933 as one number twice. Rename the second row's label to 'Effective time, all zones' (en.json, its context entry; translations follow in the release sweep). About 10 min, Astra.
+  - Goal: The trip explorer's second time row reads 'Effective time, all zones'.
+- T-6879 [P2] {L:small-fixes} Fare income shows zero on routes with riders
+  - Context: Player reports 12-17 ('express fares do not come in', ja) and Discord Mitarashi 12-15: two routes with about 100,000 riders show zero fare income (board group g319). Version and save unknown. Reach: some. Needs a diagnosis from the code first.
+  - Goal: A line with riders earns and shows its fare income.
   - Other: notes/T-3485.md
 - T-4242 [P2] {L:timetables} Weekend riders follow weekend trains
   - Context: You, 11-25: decide once loads are faster (it makes loads 45-55% longer where weekends differ). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
@@ -779,9 +794,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
-- T-6318 [P3] {L:track-rework} High-speed beside normal track as one bundle
-  - Context: max xiong, Anita agrees, low prio, not needed in 0.5: 'we should maybe be able to snap next to and lay a high speed next to a normal track, and have that recognized as one bundle and have stations on them be joined as one station.' No fast way to lay mixed classes needed. 12-14: 'different types of stations in one bundle? like tram and different length train stations'.
-  - Goal: Parallel tracks of different class and speed form one bundle, and its stations can mix kinds (tram, train) and platform lengths
+- T-6318 [P2] {L:track-rework} Tram and train track snap beside each other (taking, 2026-12-17, agent t6318)
+  - Context: max xiong, Anita agrees. Her 12-17: 'tram beside train: wait why dont we allow snap beside for this? i feel like theres no reason for that from a gameplay perspective' and 'ok lets do 6318'. Landing 1 of notes/T-6318-plan.md (12-14, needs a refresh against master): Snap beside works across tram and train, any track count joins the bundle, a level tram stop joins a planned train station as one. About 80 min, Neon. Landings 2 and 3 are T-6873 and T-6874.
+  - Goal: Tram and train track drawn side by side form one bundle, and level stations on them join as one station
+- T-6873 [P3] {L:track-rework} {after:T-6318} Platforms of different lengths on one piece of track
+  - Context: Landing 2 of T-6318 (notes/T-6318-plan-L2.md, 12-14): on 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level, the second click takes the first's length. About 60 min, Neon. Held under her 12-16 rule until the track goals are done.
+  - Goal: A station click lays platforms of the length the bar shows, whichever piece they are on
+- T-6874 [P3] {L:track-rework} {after:T-6873} Joining a station that is already built
+  - Context: Landing 3 of T-6318 (notes/T-6318-plan-L3.md, a sketch): a station placed level with a built one is a second station with the same name; open what Construct charges for the new part. About 90 min, needs its own plan. Held under her 12-16 rule.
+  - Goal: A station placed level with a built one joins it as one station, priced as the plan settles
 - T-6334 [P2] {L:track-rework} {goal:T8} Track rules: the rows the rework changed, folded
   - Context: Her 12-12 trim pass and her 12-15 word target. T-6609 shortens the rows no open work touches. This task does the placement rows and the other rows T-6609 left alone, once the rework is in. E16 and E29 go; R8, R59, R85 and R86 merge. About 40 min, Opus.
   - Goal: docs/track-rules.md is about 3,800 words and still covers every behaviour, its close check finding nothing missing
@@ -792,11 +813,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6483 [P3] {L:track-rework} {goal:T5} Delete the leftover guesses at which track was clicked
-  - Context: Landing 4 of notes/T-6476-plan.md (Neon, about 40 min): once the clicked track is kept as a fact, the code that worked it out again from headings and sideways distance has no use. bundle_widen stays for draws with no track named. 12-17 (T-6820 game check): a fresh stroke started on a double's end always gets a track picked by trackSnap.ts joinPoint/pickTrackEnd, so R105's Y only comes when continuing a run; that pick is one of these guesses. Also candidate 10 (proposals.md, her 12-15 yes): R57, R66, R69 become one rule; about 90 min; counts toward T8.
-  - Goal: One place decides which track a click means, and the old guesses are gone
-  - Plan: notes/T-6483-plan.md
-  - Other: notes/T-6476-plan.md (the older plan it came from)
 - T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
   - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
   - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
@@ -831,30 +847,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
   - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
-- T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on
+- T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on (taking, 2026-12-17, agent t6632)
   - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
   - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
+- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (taking, 2026-12-17, agent t6668b)
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6821 [P2] {L:track-rework} {goal:T5} Narrower runs carrying on a wider one join all tracks
+- T-6821 [P2] {L:track-rework} {goal:T5} Narrower runs carrying on a wider one join all tracks (taking, 2026-12-17, agent t6821)
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
   - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
   - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
-- T-6825 [P1] {L:track-rework} An open line ends where its trains turn back (taking, 2026-12-17, agent t6825)
-  - Context: Her Berlin playtest 12-17: the A showed at Urbanstrasse, where trains carry on, not at Paul-Lincke-Ufer, where they turn. The stored runs end at run 0's last stop, not the routed turn. Fix: runs re-split at the routed turn in one place, with an invariant. Not a rule change. Diagnosis section 2. Needs an Opus plan.
-  - Goal: On an open line the A and the end stop sit where trains turn back.
-  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
 - T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
   - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
-- T-6834 [P2] {L:track-rework} Dim stop circle on a track running the other way
+- T-6834 [P2] {L:track-rework} Dim stop circle on a track running the other way (taking, 2026-12-17, agent t6834)
   - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
   - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
@@ -867,6 +879,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: artifacts/trainworld/review/smoke-2026-12-17.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
+- T-6855 [P2] {L:track-rework} {after:T-6632} Riders stay on through a carry-on end in boarding
+  - Context: Landing 2 of notes/T-6632-plan.md: simulate_day feeds run p's riders still aboard into run after(p); alight_shares takes fed and rides-on in place of wrap. Until it lands, loads on the run after a carry-on end read low. About 45 min, Neon.
+  - Goal: Train loads on a carry-on line count the riders who stay on past the end station.
+- T-6856 [P3] {L:track-rework} Return-run riders on asymmetric lines with unequal stop counts
+  - Context: Found 12-17 planning T-6632: an exact line whose two directions have different stop counts (her Helsinki Line 62 since Vana-Veerenni) gets no return-run riders in the boarding account; demandSums.ts copies run 1 only when the counts match, and boarding keeps one stop count for both runs. Trips are right; train loads on the return run read empty.
+  - Goal: Train loads on both runs of an asymmetric line count their riders.
+- T-6881 [P2] {L:track-rework} {goal:T4} No 'Too many tracks meet here' refusal
+  - Context: Discord ttcm 12-17 (and Katia): connecting an eight-track station's inlet tracks is refused with 'Too many tracks meet here' (issues.tooManyPorts). That refusal isn't in goal Track 4's list, so it breaks the goal. Board group g335. Needs a diagnosis: what limit it guards and the simplest model without it.
+  - Goal: Connecting any number of tracks at a node is never refused for their count.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
 - T-6280 [P3] {L:timetables} Headway lines' weekend trips use weekend end waits
@@ -949,9 +970,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6257 [P3] {L:code-health} Fortnightly code health review
   - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
   - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6854 [P2] {L:code-health} play.mjs start takes a ready wait for slow saves (taking, 2026-12-17, agent t6854)
-  - Context: 12-17: two builders (T-6837 bench, T-6838 diagnosis) lost runs when a game took over 300 s to open on a busy machine; play.mjs reads TW_READY_MS but workers can't set an env var. Add --ready <seconds> to play.mjs start, passed to the served page as TW_READY_MS, and the same flag on edit_bench. About 15 min.
-  - Goal: A worker can give a slow save a longer open wait with one flag.
 - T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
