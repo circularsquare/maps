@@ -141,7 +141,8 @@ its slot: stop that one, and it goes back to Up next.
 ### Telling her
 
 - **Explain a design exactly before it is built**: for one that changes what a player sees, say in plain words what the player will
-  see step by step, what is measured and what is guessed, and how it differs from now. A one-line summary is not enough.
+  see step by step, what is measured and what is guessed, and how it differs from now. A one-line summary is not enough. A design
+  round that widens her ask says plainly which of her lines newly break before asking.
 - **Rule wording she approves is plain**: what the player does and what the game does, in everyday words (trip, stop, outward,
   return), no internal terms (run 0, slot, cycle); explain the rule it changes in a line first. Every message that asks about a
   rule quotes its old and new wording in that message, however often it was quoted before (her 12-16: "i don't like how you
