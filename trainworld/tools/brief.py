@@ -430,13 +430,13 @@ def build(a, root):
                  "full suite once at the end.")
     L.append(gate_line(a, kind))
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
-    L.append(f"If a rebase stops on conflicts, resolve them, then run `node trainworld/checks/agent-tree.mjs continue {a.tree}`. "
-             "It stages the resolved files and continues the rebase. Do not run git add.")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     own_vite = kind != "Translate" and worker_models.is_builder(a.model)
     vite_line = f" Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}." if own_vite else ""
     if kind != "Translate":
+        L.append(f"If a rebase stops on conflicts, resolve them, then run `node trainworld/checks/agent-tree.mjs continue {a.tree}`. "
+                 "It stages the resolved files and continues the rebase. Do not run git add.")
         L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder.{vite_line}")
     filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
                                                          "the orchestrator files it.")

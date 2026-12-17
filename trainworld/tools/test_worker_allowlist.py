@@ -445,7 +445,9 @@ class SharedRules(Rooted):
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         hold = "powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1"
         edit, perf = "node trainworld/tools/edit_bench.mjs", "node trainworld/tools/perf_bench.mjs"
+        fps = "node trainworld/tools/fps_bench.mjs"
         dist = f"{twpaths.maps().as_posix()}/artifacts/trainworld/perfbench/dist/mine"
+        win_dist = dist.replace("/", "\\")
         mine, other = wl.scratch_dir("mine"), wl.scratch_dir("other")
         py = f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"
         win_py, win_mine = py.replace("/", "\\"), mine.replace("/", "\\")
@@ -460,6 +462,8 @@ class SharedRules(Rooted):
                     f'{hold} -Run "{edit} --compare abc12345+changes"', f'{hold} -Timeout 600 -Run "{perf} build . --label mine"',
                     f'{hold} -Run "{perf} build . --label mine-before"', f'{hold} -Run "{perf} run {dist} --label mine --saves nyc"',
                     f'{hold} -Run "{perf} compare {dist} {dist}-before --runs 1"',
+                    f'{hold} -Run "{fps} {dist} --save nyc"',
+                    f'{hold} -Cores 4 -Run "{fps} {win_dist}-master --save nyc --workers 0 --tool station --label mine-master"',
                     f"{edit} --show", f"{edit} --show abc12345@20261208101112-42"):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
         refused = [f'{hold} -Run "{edit} --baseline"', f'{hold} -Run "{perf} run {dist} --label mine --baseline"',
@@ -476,7 +480,11 @@ class SharedRules(Rooted):
                    f'{hold} -Run "{perf} build . --label other"', f'{hold} -Run "{perf} build . --label mine2"',
                    f'{hold} -Run "{perf} build master --label mine"', f'{hold} -Run "{edit} --url http://localhost:8800/"',
                    f'{hold} -Run "{edit} & del x"', f'{hold} -Run "{edit} > x"', f'{hold} -Run "{edit}" -Name other',
-                   f'{hold} -Run "{edit}" -Restore', f"{hold} -Restore", f'{hold} -Run "node trainworld/tools/fps_bench.mjs"',
+                   f'{hold} -Run "{edit}" -Restore', f"{hold} -Restore", f'{hold} -Run "{fps}"',
+                   f"{fps} {dist} --save nyc", f'{hold} -Run "{fps} {dist}"',
+                   f'{hold} -Run "{fps} {dist}2 --save nyc"', f'{hold} -Run "{fps} {dist}/../other --save nyc"',
+                   f'{hold} -Run "{fps} trainworld/app/dist --save nyc"', f'{hold} -Run "{fps} {dist} --save nyc > x"',
+                   f'{hold} -Run "{fps} {dist} --save nyc --shots x"', f'{hold} -Run "{fps} {dist} --save ../x"',
                    f'{hold} -Run "{edit}" trainworld/tools/ops/snap8800.py', edit, f"{edit} --compare abc12345",
                    f"{edit} --show --baseline", f"{perf} run {dist}", f'{hold.replace("bench_hold", "reserve_cores")} -Run "{edit}"',
                    f'{hold}x -Run "{edit}"', "powershell -Command ls",
@@ -484,10 +492,12 @@ class SharedRules(Rooted):
         for cmd in refused:
             self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
         self.assertEqual(wl.verdict(f'{hold} -Run "{edit}"'), none)   # no tree
+        self.assertEqual(wl.verdict(f'{hold} -Run "{fps} {dist} --save nyc"', "other"), none)
         # the denies hold on their own, whatever a global grant allows
         deny = gemini_agent.settings("mine")["permissions"]["deny"]
         for cmd in [f"python trainworld/tools/ops/{s}" for s in ("", "bench", "bench_hold.ps", "bench_hold.ps10", "x.py")] + [
-                edit, f"{edit} --compare x", f"{edit} --show --baseline", f"{perf} run x", "node --check x/perf_bench.mjs"]:
+                edit, f"{edit} --compare x", f"{edit} --show --baseline", f"{perf} run x", "node --check x/perf_bench.mjs",
+                f"{fps} {dist} --save nyc"]:
             self.assertFalse(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
 
     def test_figure_diff_writes_where_the_write_guard_lets_python_write(self):
@@ -624,10 +634,11 @@ class BriefCommands(Rooted):
     def test_every_command_the_brief_gives_is_allowed(self):
         for ids in ("none", "T-2"):
             text = self.build(ids)
-            cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)(?: \d+)?", text)
+            cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)"
+                              r"(?: continue [\w.-]+| \d+)?", text)
             self.assertTrue(cmds)
             for cmd in cmds:
-                self.assertEqual(wl.verdict(cmd), {"gemini": True, "claude": True}, cmd)
+                self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
             self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
             self.assertIn("If a command you need is refused, please don't work around it", text)
 

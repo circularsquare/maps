@@ -69,12 +69,12 @@ DIAGNOSIS_OTHER_TESTS = (
     r"(-m (%s)|\S*[/\\]test_\S+\.py|trainworld[/\\]checks[/\\]\S+\.py))( .*)?" % "|".join(PY_MODULES)
 )
 # A worker times its own tree with these, under the core hold (T-5809); every other form of them is refused (bench_forms).
-BENCHES = ("edit_bench.mjs", "perf_bench.mjs")
+BENCHES = ("edit_bench.mjs", "perf_bench.mjs", "fps_bench.mjs")
 BENCH_HOLD = "bench_hold.ps1"
 _BENCH_WORD = r"[A-Za-z0-9_.,:=/\\+@-]+"   # nothing that cmd /c, which runs bench_hold's -Run, reads as more than text
 # What no bench run takes: --baseline and --published set the numbers every tree is judged against, --shots writes into
 # any folder, and ".." in a label would put a run's files elsewhere.
-BENCH_DENY = r'(.*[ "])?node .*(edit|perf)_bench\.mjs.*( --(baseline|published|shots)\b|\.\.).*'
+BENCH_DENY = r'(.*[ "])?node .*(%s).*( --(baseline|published|shots)\b|\.\.).*' % "|".join(map(re.escape, BENCHES))
 # The board, inbox, agents and handoff are the orchestrator's; deploy, queue and cleanup scripts act outside the tree, and
 # the benchmarks and the save converter write the shared ledgers, baselines and saves.
 REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py", "agent_tokens.py",
@@ -82,7 +82,7 @@ REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py",
                    "codex_agent.py", "codex_audit.py", "claude_play.py", "chain.py", "rebuildq.py", "inbox.py", "watch.py", "scratch_sweep.py", "deploy.py", "r2_purge.py",
                    "restart_serve.py", "serve.py", "brief.py", "verdict.py", "packzip.py", "keep_assets.py",
                    "snap_wasm.py", "setbuilt.py", "restore.py", "export.py", "builder.py",
-                   *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
+                   *BENCHES, "convert_legacy_saves.mjs")
 REFUSED_DIRS = ("ops", "aws")
 # Shared deny data rendered per runner (agy_deny_rules, claude_deny_rules).
 # Git subcommands denied by backstop rules; `apply` is allowed for Claude (applies patches from artifacts/, checked by _git_refusal).
@@ -329,17 +329,21 @@ def agy_allow(sep, arg, tree=None):
 
 
 def bench_forms(sep, tree):
-    """The whole timing commands as regexes, less BENCH_DENY. Under the core hold: an own scratch script, edit_bench, or
+    """The whole timing commands as regexes, less BENCH_DENY. Under the core hold: an own scratch script, edit_bench,
+    fps_bench on a dist built under the tree's label, or
     perf_bench run, compare or a build of the own tree. A build empties its label's dist folder, which every tree shares,
     so the label starts with the tree's name. Without the hold: edit_bench --show, which only prints (--compare starts a
     run). None with no tree: the paths are from a tree's root."""
     if not tree:
         return []
     tools = "trainworld%stools%s" % (sep, sep)
-    perf = r"perf_bench\.mjs ((run|compare)( %s)+|build \. --label %s(-[A-Za-z0-9_-]+)?)" % (_BENCH_WORD, _lit(tree))
-    bench = r"node %s(edit_bench\.mjs( %s)*|%s)" % (tools, _BENCH_WORD, perf)
     # cmd /c needs Windows paths, without the Bash spellings or shell syntax.
     win = agy_session.SEP
+    label = _lit(tree) + r"(-[A-Za-z0-9_-]+)?"
+    dists = _path_lit(f"{twpaths.maps().as_posix()}/artifacts/trainworld/perfbench/dist/", win)
+    perf = rf"perf_bench\.mjs ((run|compare)( {_BENCH_WORD})+|build \. --label {label})"
+    fps = rf"fps_bench\.mjs {dists}{label} --save {_BENCH_WORD}( {_BENCH_WORD})*"
+    bench = rf"node {tools}(edit_bench\.mjs( {_BENCH_WORD})*|{perf}|{fps})"
     script = _path_lit(scratch_dir(tree), win) + rf"({win}{_SEG})+"
     py = "|".join(_path_lit(s, win) for s in py_spellings() if not s.startswith(("/", "'")))
     scratch = rf"(node {script}\.mjs|({py})( -I)? {script}\.py)( {_BENCH_WORD})*"
@@ -538,8 +542,8 @@ def agy_deny():
     node = r"(.*[/\\])?node(\.exe)?['\"]?( -[^ ]+)* [^ ]*"
     return (_agy_run_deny(names)
             + _agy_run_deny(ops_target, suffix="")
-            + [r"command(regex:%sperf_bench\.mjs.*)" % node,
-               r"command(regex:%sedit_bench\.mjs['\"]?( %s)?)" % (node, agy_session.other_than("--show")),
+            + [rf"command(regex:{node}{_lit(s)}.*)" for s in BENCHES if s != "edit_bench.mjs"]
+            + [r"command(regex:%sedit_bench\.mjs['\"]?( %s)?)" % (node, agy_session.other_than("--show")),
                "command(regex:%s)" % BENCH_DENY,
                r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
                r"command(regex:%s)" % _PY_NO_SITE])
@@ -593,7 +597,8 @@ def prompt_lines(tree=None):
                    "reproduction of a failing build step on real data")
         hold = f"powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}"
         out += [f'{hold} [-Cores 4] -Run "node trainworld/tools/edit_bench.mjs ..." (or perf_bench.mjs run | compare ..., '
-                f"or perf_bench.mjs build . --label {tree}[-name], or either read-only scratch command above "
+                f"perf_bench.mjs build . --label {tree}[-name], fps_bench.mjs <absolute dist from that build> --save <save> ..., "
+                "or either read-only scratch command above "
                 r"with simple arguments, using venv\Scripts\python.exe for Python), only the timings your brief asks for; never "
                 "--baseline, --published or --shots",
                 "node trainworld/tools/edit_bench.mjs --show [run id]   (prints a stored run)"]
