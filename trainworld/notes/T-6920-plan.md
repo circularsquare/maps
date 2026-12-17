@@ -3,6 +3,13 @@
 Written 12-17 against master bf5d8e167. Paths are under `trainworld/pipeline/` unless they say otherwise. Read-only
 probes in `artifacts/trainworld/scratch/t6920p/` (compare_wor.py; logs wor.log, nhv.log, nhv2.log, why.log).
 
+**Plan check (Neon, 12-17, notes/T-6920-check.md): VERDICT: simplest, PASS WITH FIXES.** Part of the plan:
+(1) test_enrich_medical.py: also drop `test_queries_use_out_geom_for_relation_members` (calls the deleted query
+builders) and update the assertion on `seen_q` from `overpass.fetch`; (2) build_city.py: set `"extract"` for the nine
+US metros and `tor` from the one `world_plan.json` load the module already does, not a load per metro, and let
+`water_source` read `CITIES[cid]["extract"]`; (3) `enrich_osm(city)` is called in `canada.py#finish` (not `#main`);
+also drop tier0.py's unused `import canada` and the stale `overpass.fetch` mention in campus_outlines.py's docstring.
+
 ## Worth doing? Yes: small, one landing, about 45 min
 - **Most of it exists.** Canada (T-277) and every tier 0 row already write these caches from the extract:
   `canada.osm_caches` reads `osm_features` (T-363 made its .areas/.points files a superset for exactly these reads)
