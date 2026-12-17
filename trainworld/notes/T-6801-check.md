@@ -1,0 +1,27 @@
+VERDICT: simplest
+One local commit on `v0.4.7.4` (tagged `bench/v0.4.7.4`, touching only `trainworld/app/src/main.ts`) keeps `edit_bench.mjs` and `checks/lib/` on their single post-T-6758 path with zero master code changes. Every export and line number cited in [T-6801-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6801-plan.md#L15-L31) and [:56-59](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6801-plan.md#L56-L59) matches `v0.4.7.4` (including `window.tw` at `main.ts:1031`, `edit` at `game/world.ts:144`, `pendingVersion` at `game/pending.ts:103`, `pointAlong` at `map/stationSnap.ts:234`, `trackAt`/`SLOP_PX` at `map/pick.ts:344,:25`, and the absent symbols).
+
+2. edit time ok
+Master is untouched; on `bench/v0.4.7.4`, `window.tw` is only populated under `?debug=1` and only read when the harness invokes it.
+
+3. derived state: none
+The added `window.tw` entries bind directly to `v0.4.7.4`'s existing module exports plus constant/throwing stand-ins (`slotLines`, `trackUnder`, `addTrackPieces`, `legacyPromptPending`, `loadChanges`, `invariants`).
+
+4. visible: as asked
+Tooling only: `bench/v0.4.7.4` is a local tag never pushed or published, and live `0.4.7.4` is unchanged.
+
+4b. limits: ok
+No fixed speed or memory stop-rule numbers (the stop rule checks that NYC loads and prints rows for `stop`, `burst`, and `track` without `"predates T-6758"`, comparing `master` and `v0474-bench` in the same held session via `--compare`). No penalty, rule, or test limit is removed.
+
+5. gaps: one future-rebuild caveat for `notes/T-4139.md`
+- **Readers and actions verified:** all `window.tw` readers in [edit_bench.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L207), [:616](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L616), [:684](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L684), [:1197](file:///C:/Users/anita/projects/maps/trainworld/tools/edit_bench.mjs#L1197), [checks/lib.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib.mjs#L144-L145), and [checks/lib/reads.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib/reads.mjs#L221) match the plan's table. All 14 `--only` actions' `EditOp`s (`dropStop`, `endLineAt`, `groupMembers`, `groupName`, `groupLook`, `busSpacing`, `busRoute`, `busHand`, `copyLine`, `ferryBoat`, `constructAll`) and `.line-list-actions` exist in `v0.4.7.4`, while `addTrack` and `finalizeLineCrossovers` do not (matching [:107-109](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6801-plan.md#L107-L109)). No new mode/setting or edit pricing step is added.
+- **Future rebuild trap (`copyGameJson`):** [agent-tree.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/agent-tree.mjs#L358-L368) only copies *uncommitted* `app/src/game/*.json` from the main tree. Today those five files are uncommitted ([handoff.md](file:///C:/Users/anita/projects/maps/trainworld/notes/handoff.md#L25)), so `perf_bench.mjs build bench/v0.4.7.4` gets `+main-json` matching `data/packs/`. Once a `run_commit.py sync` commits them to master, a later rebuild of `bench/v0.4.7.4` will copy nothing and pair `v0.4.7.4`'s old committed `registry.json`/`market-rows.json` with today's `data/packs/`, which [agent-tree.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/agent-tree.mjs#L352-L354) and [T-6732-readcheck.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6732-readcheck.md#L67-L70) warn can fail to open market packs. Note this in the `notes/T-4139.md` line (or pass/copy master's `app/src/game/*.json` if rebuilding when the main tree is clean).
+
+6. goal P2 still untrue: T-6801 only enables timing master against 0.4.7.4 on `edit_bench`; actual edit/load speed parity within 20% of 0.4.7 on test and players' big saves is held by T-6311, T-6345, T-6596, T-6269, and the T-6558–T-6567 line.
+goals: none further away
+
+**Data judgment (today's packs + master's copied game JSON vs release's own):**
+- **For quiet-pass `edit_bench` on NYC: today's packs + master's game JSON are fine (and actually preferable for A/B code comparison).** `edit_bench` runs after trips are final and times track/station/line UI + clock worker + WebGL draw, not demand solving. The NYC pack files used on the edit path (`nyc.json`, `nyc.bin`, `nyc.boundary.geojson`, `nyc.places.json`) are byte-identical between `20261214-114527` and `20261217-034338` ([manifest.json](file:///C:/Users/anita/projects/maps/trainworld/data/frozen/20261214-114527/manifest.json#L11-L26) vs [20261217-034338/manifest.json](file:///C:/Users/anita/projects/maps/trainworld/data/frozen/20261217-034338/manifest.json#L11-L26)), and `terrain-world-v2` is unchanged since 11-12. T-6732's market changes parse without error on older code ([T-6732-readcheck.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6732-readcheck.md#L3-L8)) and `v0.4.7.2+main-json` already loaded NYC cleanly ([T-6786-bench.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6786-bench.md#L23-L25)). Moreover, `v0.4.7.4`'s own frozen packs are no longer in `trainworld/data/frozen/` (oldest is `20261214-114527`).
+- **Where it does NOT time what live players get:** `perf_bench` (load/trips/memory) or `edit_bench --calculating` (where demand workers compete during edits), and saves in regions whose packs/place IDs diverged (e.g., China). Don't reuse `dist/v0474-bench` as a live-player baseline for demand/trip timing, and note the `copyGameJson` caveat above for future rebuilds.
+
+CHECK: PASS WITH FIXES
