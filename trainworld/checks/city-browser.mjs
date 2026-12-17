@@ -13,9 +13,8 @@
 // ROWS (T-928): a JSON list of {id, row, out, json} (a row file, the screenshot prefix, the result
 // file), every zone checked in turn in one sandbox game, ZONES_PER_PAGE (8) to a page load: each
 // zone's test line is removed after its result is written, so the next zone's solve does not carry
-// it; a zone that throws closes the page and the rest go on in a fresh one, and a zone whose wait
-// timed out (the solve's SOLVE_WAIT_S, 180; the whole zone's ZONE_LIMIT_S, 1500) or whose page
-// crashed is tried once more in it (T-2040). Exit 0 when every zone passes.
+// it. A crash or a timeout during zone checks gets a fresh page and one retry. A new game
+// already gets the full opening budget in one attempt. Exit 0 when every zone passes.
 //
 // Needs a Vite dev server (BASE, default http://localhost:6125) and Playwright (PLAYWRIGHT_MODULE,
 // else `playwright`, else the npx cache). Screenshots artifacts/trainworld/<task>-<id>-homes.png and
@@ -24,6 +23,7 @@ import { writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
+import { progress } from './lib/progress.mjs';
 
 // name: as the top bar shows it; water: two points either side of a river or bay; line: [station, lon, lat]
 const CITIES = {
@@ -250,8 +250,7 @@ const settle = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: m
 // the map drawn with its tiles, for a screenshot, at most `ms`
 const idle = (page, ms) => page.evaluate(ms => new Promise(r => { const m = window.tw.map, t = setTimeout(r, ms); m.once('idle', () => { clearTimeout(t); r(); }); m.triggerRepaint(); }), ms);
 
-// T-2040: a waiting step says so first, so a session whose log stops growing is stuck (the gate
-// stops a session silent for 10 minutes; no wait here is over 300 s)
+// The gate uses log silence to detect a stuck session.
 const say = (id, what) => console.log(`.. ${id}: ${what}`);
 // p, or a TimeoutError after ms, or the page's crash, whichever comes first. A crashed page leaves
 // Playwright's waits pending past their own timeouts (Jakarta's page after its line's removal, T-2040).
@@ -264,11 +263,11 @@ function within(p, dead, ms, what) {
 const never = new Promise(() => {});
 const ZONE_LIMIT_MS = 1000 * Number(process.env.ZONE_LIMIT_S ?? 1500);
 // from the first request to the game ready: the gate's Vite compiles the app on its first load
-const NEW_GAME_MS = 240000;
+const NEW_GAME_MS = Number(process.env.TW_READY_MS) || 600000;
 
 /** A new game (a sandbox when checking several zones, so later zones' lines are not short of money). */
 async function openPage() {
-  const page = await ctx.newPage(), errors = [];
+  const page = await within(ctx.newPage(), never, 300000, 'creating a page'), errors = [];
   let crashed;
   const dead = new Promise((_, no) => { crashed = no; });
   dead.catch(() => {});
@@ -278,15 +277,18 @@ async function openPage() {
   page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(NET_ERROR.test(m.text()) ? `${m.text()} (${m.location().url})` : m.text()); });
   const url = `${BASE}/?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
   const load = async () => {
-    await page.goto(url, GAME_NAVIGATION);
+    await page.goto(url, { ...GAME_NAVIGATION, timeout: 0 });
     await page.waitForFunction(() => window.tw?.world.value && window.twDemand?.client && window.twDemand.view()?.round >= 0, undefined, { timeout: 0 });
   };
+  const opening = progress('opening a new game');
   try {
     await within(load(), dead, NEW_GAME_MS, 'a new game');
   } catch (e) {
     await closePage({ page });
     // pack_gate compares rows by the error's first line, and all rows failing alike is a run fault
-    throw Object.assign(Error(`opening ${url}: ${e.message.split('\n')[0]}`), { retry: true });
+    throw Object.assign(Error(`opening ${url}: ${e.message.split('\n')[0]}`), { retry: e.name !== 'TimeoutError' });
+  } finally {
+    opening.done();
   }
   return { page, errors, dead };
 }
@@ -415,15 +417,13 @@ let pass = true, cur = null, onPage = 0;
 for (const z of zones) {
   let result, lineName = null;
   const t = Date.now();
-  // a page that did not open, a wait that timed out (the machine busy, T-788), a refused or dropped load or a
-  // crashed page is tried once more in a fresh page
   for (let tries = 1; tries <= 2; tries++) {
     result = { city: z.id, checks: [], tries };
     try {
       if (!cur || onPage >= ZONES_PER_PAGE || cur.page.__twStale) {
         if (cur) await closePage(cur);
         cur = null;
-        cur = await within(openPage(), never, 300000, 'opening a page');
+        cur = await openPage();
         onPage = 0;
       }
       onPage++;
@@ -438,7 +438,8 @@ for (const z of zones) {
       console.log('FAIL', z.id, result.error.split('\n')[0]);
       if (cur) await closePage(cur);
       cur = null;
-      if (!(e?.retry || e?.name === 'TimeoutError' || /TimeoutError|page crashed|net::ERR_/.test(result.error))) break;
+      const retry = e?.retry ?? (e?.name === 'TimeoutError' || /TimeoutError|page crashed|net::ERR_/.test(result.error));
+      if (!retry) break;
     }
   }
   result.seconds = Math.round((Date.now() - t) / 100) / 10;

@@ -1050,7 +1050,7 @@ BROWSER_SESSIONS = int(os.environ.get("BROWSER_SESSIONS", 3))  # T-965: a zone's
 BIG_ZONE_PEOPLE = 20e6
 # T-2040: a session whose log has not grown this long is stopped (its zone retried alone, or failed
 # if it was alone) and its other zones go on in a fresh one. city-browser.mjs prints before each
-# wait, and no wait there is over 300 s.
+# wait and reports progress during the longer new-game wait.
 BROWSER_STALL_S = int(os.environ.get("BROWSER_STALL_S", 600))
 
 
@@ -1094,8 +1094,7 @@ def _kill_tree(p):
 
 def browser_run(rows, out_dir, stall_s=None, script=None):
     """city-browser.mjs on the rows, BROWSER_SESSIONS sessions at once (T-928, T-965; browser_parts):
-    {id: its result}. city-browser.mjs tries a zone whose wait timed out once more in a fresh page
-    (the machine busy, T-788); a session silent for BROWSER_STALL_S is stopped (T-2040)."""
+    {id: its result}. A session silent for BROWSER_STALL_S is stopped (T-2040)."""
     stall_s = BROWSER_STALL_S if stall_s is None else stall_s
     maps = checkout.MAPS
     for r in rows:

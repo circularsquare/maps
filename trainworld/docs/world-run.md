@@ -250,12 +250,14 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   Sainshand's school_rate 0.21 passes it, as a purpose missing from the line alone only a solve on the line shows.
   The sampled rows split in plan order over
   three browser sessions at once (T-928, T-965; `city-browser.mjs` with `ROWS`, 8 zones a page
-  load, a 180 s solve wait, a zone whose wait timed out or whose page crashed tried once more in a
-  fresh page). A zone over 20M people gets a session of its own (`pack_gate.BIG_ZONE_PEOPLE`): the
-  removal of Jakarta's test line for the next zone crashed its page out of memory, and Playwright's
-  waits on a crashed page never end (T-2040). A session whose log has not grown for 10 minutes
-  (`BROWSER_STALL_S`; each wait in `city-browser.mjs` prints first and is at most 300 s) is stopped:
-  its stuck zone is tried once alone (failed if it sticks alone too) and its later zones go on in a
+  load, a 180 s solve wait). A new game has 600 seconds to open (`TW_READY_MS` overrides in
+  milliseconds). An opening timeout fails the row on the first try. Page crashes and waits
+  that time out after opening get one retry on a fresh page. A zone over 20M people gets a
+  session of its own (`pack_gate.BIG_ZONE_PEOPLE`) because removing Jakarta's test line for the
+  next zone crashed its page out of memory, and Playwright's waits on a crashed page never end
+  (T-2040). The new game logs progress every minute while opening. The gate stops a session
+  whose log has not grown for 10 minutes (`BROWSER_STALL_S`).
+  Its stuck zone is tried once alone (failed if it sticks alone too) and its later zones go on in a
   fresh session. **In chunks** (T-1978): while the region builds, its built rows are gated whenever
   `GATE_CHUNK` (10, `TW_GATE_CHUNK`, at least 1) wait, capped at `GATE_CHUNK` rows per chunk even
   after builds end (T-5932), each chunk with its own
