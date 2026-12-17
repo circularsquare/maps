@@ -207,7 +207,7 @@ gives them) [T-1286]. Commutes and outings between zones keep one group, the car
 minutes a dollar and the fare at their home's weight in mode choice, but share the longer trips'
 route search, so they too pick routes at 0.4 (the lie; notes/T-3239.md). Rail's cost covers the
 whole rail trip, access included, and is chosen as in the local layers (T-718, demand-mode.md
-4.3, T-710): the pair's riders spread over its station pairs (up to 10 access stations at each end, 5.2)
+4.3, T-710): the pair's riders spread over its station pairs (up to 8 access stations at each end, 5.2)
 by their whole cost, access and egress included, at the station choice's scale for the zones'
 distance (0.33 a perceived minute from 12 km, so nearly every pair), softened past 60 minutes by
 sqrt(60 / T) with T the car's perceived minutes (`rel_soft`: 0.19 at 3 hours by car, 0.12 at 8),
@@ -299,13 +299,12 @@ on routed drives.
 
 Origin access is population-weighted; destination access uses population and jobs. Each site offers
 nearby stations through the local layer's walk and, where it applies, rides (5.3). Each zone end
-keeps its 8 best-weighted stations, then up to 10 in all: first the best station of the line longest
-along its stops, if longer than any line the list has (an inter-city line the metro does reach, whose
-own station a zone of many metro stops would otherwise drop, sending every long trip by metro to it)
-[T-4567, T-3483], then the best station of each track component none of those is on (an inter-city
-line not linked to a city's metro) [T-1506]; a station only bus routes or lines with no trains stop at
-takes neither slot. The long line goes first so a city's small separate lines (a monorail, a tram)
-cannot take every spare slot. The longer trips, commutes and outings between zones and the trip explorer use the same
+keeps up to 8 stations (`ACCESS_MAX`): its 6 best-weighted stations, then up to 2 line slots
+(`LINE_SLOTS`) for the best station of each of the longest train lines none of the kept stations is
+on (one station covering every line stopping there), then the next best stations for any place left
+[T-6875]; a station only bus routes or lines with no trains stop at takes no line slot. Because
+slots are per line rather than per track component, joining track far away never drops a ferry or
+inter-city station from a zone's list. The longer trips, commutes and outings between zones and the trip explorer use the same
 lists. They feed the common strategy graph. Local feeder lines, transfers and the
 intercity service receive actual loads and boardings. No express-only route or station-city
 affiliation bypasses the player's local network.
@@ -328,11 +327,12 @@ loads the lines, so they add up to its entries and exits.
 The regional layer rides to stations as the local layer does ([demand-mode.md](demand-mode.md) 4.3, T-371),
 through the same `kernel::access_options` [T-373]: from each 2 km zone of the market's sites
 (their homes and jobs, as a local zone's, give the drive's speeds and the parking), the cheapest
-station of each of the 6 cheapest lines within 15 km, then up to 2 more, the cheapest line of each
-track component none of those 6 is on, its station needing a line with trains [T-1511], the first of
-the 2 going to the cheapest station of the line longest along its stops, if longer than any of the 6's
-[T-3483]: so a zone in a city of many metro lines still rides to an inter-city station, linked to the
-metro or not, and that station can take its slot in the access list (5.2). The local layers keep the 6 alone. Each ride
+station of each of 6 lines (`ride_lines`) within 15 km: the 4 cheapest lines, then up to 2 line
+slots (`LINE_SLOTS`) for the cheapest station of each of the longest train lines none of the kept
+stations is on (never a bus line or a line with no trains), then the next cheapest lines for any
+place left [T-6875]: so a zone in a city of many metro lines still rides to a ferry or inter-city
+station, linked to the metro or not, and that station can take its slot in the access list (5.2).
+The local layers keep the 6 cheapest alone. Each ride
 costs `p_ride` 15 + 2.66 x the drive (T-916) + at the station a cost that depends on the end:
 
 - **Commutes between zones**: at the home end, the cheaper of parking at the station and a

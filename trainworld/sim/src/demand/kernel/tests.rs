@@ -245,9 +245,11 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
     net.line_crush[1] = network::BUS_CARS * crate::demand::api::CRUSH_PER_CAR;
     assert!(net.st_bus.is_empty() && net.bus_line(1) && !net.bus_line(0));
     // both its stations have the train line too; a bus alone would give them none
-    assert_eq!(on_train(&net), vec![true, false, true, false]);
+    let slots = LineSlots::new(&net);
+    assert_eq!((0..4).map(|s| slots.has_train(s)).collect::<Vec<_>>(), vec![true, false, true, false]);
     net.line_crush[0] = network::BUS_CARS * crate::demand::api::CRUSH_PER_CAR;
-    assert_eq!(on_train(&net), vec![false; 4]);
+    let slots = LineSlots::new(&net);
+    assert_eq!((0..4).map(|s| slots.has_train(s)).collect::<Vec<_>>(), vec![false; 4]);
 }
 
 /// T-5901: a bus every minute has the room of 60 buses an hour, not of the 15 its wait floor
@@ -2948,7 +2950,8 @@ fn a_reverse_run_boards_at_its_own_platform_beside_the_stop() {
     assert!(near(l.rn_board[4], 10.0) && near(l.rn_alight[4], 5.0), "{:?} {:?}", l.rn_board, l.rn_alight);
     assert!(near(l.board[4], 10.0) && near(l.alight[4], 5.0) && near(l.alight[1], 3.0) && near(l.board[1], 0.0));
     // the station is one of the line's for access, as its listed stops are
-    assert_eq!(on_train(&net), vec![true, true, true, false, true]);
+    let slots = LineSlots::new(&net);
+    assert_eq!((0..5).map(|s| slots.has_train(s)).collect::<Vec<_>>(), vec![true, true, true, false, true]);
 }
 
 /// T-3160: two graphs of one network hold each array once; a crowding that differs makes costs of its own, and

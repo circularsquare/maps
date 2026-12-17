@@ -2459,49 +2459,52 @@ fn sampled_selection_rail_stays_within_trips() {
     }
     assert!(any > 0., "the lines carry some of the selections");
 }
-/// T-1506: past the best `ACCESS_TOP`, an access list keeps a slot for each track component none of
-/// those is on, best first, up to `ACCESS_MAX`; a station with no train line takes none.
+/// T-6875 (docs/regional.md "5.2 Where a long-distance trip starts and ends"): an access list keeps
+/// up to `ACCESS_MAX` stations: the `ACCESS_MAX - LINE_SLOTS` best, then up to `LINE_SLOTS`
+/// stations of the longest uncovered train lines (one station covering all its lines), then the
+/// next best to `ACCESS_MAX`, with the tail sorted by weight; a bus-only station never takes a slot.
 #[test]
-fn access_lists_reserve_slots_for_unlinked_track() {
-    // stations 0-10 metro on one track; 11 a bus stop on its own; 12, 13 and 14 three unlinked
-    // inter-city lines, 14 at two stations (14 and 15)
-    let comp: Vec<u32> = (0..16).map(|s| if s >= 11 { s.min(14) as u32 } else { 0 }).collect();
-    let mut on_train = vec![true; 16];
-    on_train[11] = false;
+fn access_lists_keep_a_station_per_line() {
+    // stations 0-9 on metro line 0 (len 5); 10 bus-only; 11 on line 1 (len 20); 12 on line 2
+    // (len 80); 13 and 14 on line 3 (len 50); 15 a terminus serving both lines 2 and 3
+    let slots = LineSlots::from_parts(
+        vec![5., 20., 80., 50.],
+        &[&[0], &[0], &[0], &[0], &[0], &[0], &[0], &[0], &[0], &[0], &[], &[1], &[2], &[3], &[3], &[2, 3]],
+    );
     let w = |s: usize| match s {
-        11 => 5.,
+        10 => 5.,
+        11 => 0.4,
         12 => 0.3,
         13 => 0.2,
-        14 => 0.1,
-        15 => 0.25,
+        14 => 0.25,
+        15 => 0.15,
         _ => 10. - 0.5 * s as f32,
     };
-    let all: BTreeMap<usize, f32> = (0..16).map(|s| (s, w(s))).collect();
-    let flat = vec![1f32; 16];
-    let got: Vec<usize> = access_list(all.clone(), false, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 12, 15]);
-    // track already listed takes no slot
-    let some: BTreeMap<usize, f32> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13].into_iter().map(|s| (s, w(s))).collect();
-    let got: Vec<usize> = access_list(some.clone(), false, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 13]);
-    // T-4567: past those, the best station of a line reaching farther than any listed one's, on
-    // track already listed: 10 (its line longer than the metro's), not 9 (as long as 8's), and the
-    // bus stop 11 never (no train)
-    let mut reach = flat.clone();
-    reach[10] = 50.;
-    reach[11] = 90.;
-    let got: Vec<usize> = access_list(some, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 13]);
-    let more: BTreeMap<usize, f32> = (0..12).map(|s| (s, w(s))).collect();
-    let got: Vec<usize> = access_list(more, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 10]);
-    // T-3483: the long line's slot comes before the unlinked tracks', which take only what is left
-    let got: Vec<usize> = access_list(all, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 10, 12]);
-    // up to `ACCESS_TOP` the list is the best stations, as before
-    let few: BTreeMap<usize, f32> = [(12, 0.1), (3, 2.), (11, 1.), (5, 0.)].into_iter().collect();
-    let got: Vec<usize> = access_list(few, true, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
-    assert_eq!(got, vec![3, 11, 12]);
+    let map = |xs: &[usize]| -> BTreeMap<usize, f32> { xs.iter().map(|&s| (s, w(s))).collect() };
+    // the 6 best, then the best station of each of the two longest uncovered train lines (2 and 3)
+    let all = map(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    let got: Vec<usize> = access_list(all, false, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 12, 14]);
+    // no uncovered train line (only line 0 and bus stop 10): the 7th and 8th best fill in
+    let metro_only = map(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let got: Vec<usize> = access_list(metro_only, false, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7]);
+    // one uncovered train line takes one slot, the 7th best fills the other
+    let one = map(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13]);
+    let got: Vec<usize> = access_list(one, false, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 13]);
+    // one station serving two uncovered lines (15: lines 2 and 3) takes one slot, leaving the
+    // second for line 1 (station 11), tail sorted by weight
+    let shared = map(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15]);
+    let got: Vec<usize> = access_list(shared, false, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 11, 15]);
+    // at most `ACCESS_MAX` candidates come back as they are (filtering non-positive when asked)
+    let few: BTreeMap<usize, f32> = [(12, 0.1), (3, 2.), (10, 1.), (5, 0.)].into_iter().collect();
+    let got: Vec<usize> = access_list(few, true, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![3, 10, 12]);
+    let eight = map(&[0, 1, 2, 3, 4, 5, 6, 10]);
+    let got: Vec<usize> = access_list(eight, false, &slots).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 10]);
 }
 /// T-1506: a zone among nine metro lines reaches an inter-city station that no metro line links to,
 /// so the inter-city line carries its trips (with the best 8 stations alone it carried none).
@@ -2538,8 +2541,8 @@ fn an_unlinked_inter_city_station_gets_a_slot() {
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let list = &a.access[z];
-    assert!(list.len() > ACCESS_TOP && list.len() <= ACCESS_MAX);
-    assert!(list[..ACCESS_TOP].iter().all(|e| e.0 != h), "the metro fills the best 8: {list:?}");
+    assert_eq!(list.len(), ACCESS_MAX);
+    assert!(list[..ACCESS_MAX - LINE_SLOTS].iter().all(|e| e.0 != h), "the metro fills the best 6: {list:?}");
     assert!(list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
     a.solve(0);
     assert!(a.summary(0)[2] > 0., "rail between the zones");
@@ -2582,8 +2585,8 @@ fn a_linked_inter_city_station_keeps_its_slot() {
     let svc = a.svc.as_ref().unwrap();
     let h = svc.st_map[10] as usize;
     let list = &a.access[z];
-    assert!(list[..ACCESS_TOP].iter().all(|e| e.0 != h), "the metro fills the best 8: {list:?}");
-    assert!(list.len() <= ACCESS_MAX && list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
+    assert!(list[..ACCESS_MAX - LINE_SLOTS].iter().all(|e| e.0 != h), "the metro fills the best 6: {list:?}");
+    assert!(list.len() == ACCESS_MAX && list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
     a.solve(0);
     let e = a.entries(0);
     let all: f32 = e.iter().sum();
@@ -2657,17 +2660,78 @@ fn a_ride_reaches_a_linked_inter_city_station_past_the_cheapest_lines() {
     let list = &a.access[z];
     assert!(list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
 }
-/// T-1511: past the `ride_lines` cheapest lines, a place's rides add the cheapest station of each
-/// track component those miss, at most `RIDE_TRACK_MAX`, never one without a train line; without
-/// `track` they are the cheapest lines' alone.
+/// T-6875 (docs/regional.md "5.2 Where a long-distance trip starts and ends",
+/// docs/regional.md "5.3 Park-and-ride"): closing a long rail loop from a metro to the ferry's far
+/// port puts the port on the metro's track component; the port stays in the zone's rides and access
+/// list and the ferry keeps carrying more A-B rail trips than the loop's first line.
 #[test]
-fn rides_reserve_track_components() {
-    // one place at the origin; lines 0-11 start 1-12 km east of it and run 50 km north; lines 0-7
-    // are taken as one track, lines 8-11 each its own, line 9 as without trains
+fn a_ferry_keeps_its_slot_once_rail_joins_the_long_way_around() {
+    let run = |with_loop: bool| {
+        let mut sites: Vec<String> = (0..10).map(|k| format!("[{},200,20000,10000,0]", 500 * k)).collect();
+        sites.push("[82500,5000,200000,100000,1]".into());
+        let mut a = IntercityApi::new(&format!(r#"{{"zone_m":6000,"trip_rate":0.015,"sites":[{}]}}"#, sites.join(","))).unwrap();
+        let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
+        xy.extend([2500., 5000., 82500., 5000.]);
+        let mut segs: Vec<(usize, usize, f32)> = (0..9).map(|k| (k, k + 1, 90f32)).collect();
+        let ferry_line = segs.len();
+        segs.push((10, 11, 2400.));
+        let loop_line = segs.len();
+        if with_loop {
+            xy.extend([154500., 0.]);
+            segs.push((9, 12, 5400.));
+            segs.push((12, 11, 3600.));
+        }
+        let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
+        for (s0, s1, sec) in segs {
+            n.push(2u32);
+            stops.extend([s0 as u32, s1 as u32]);
+            let mut t = [0f32; 12];
+            for lev in 0..3 {
+                t[lev * 2] = sec;
+                t[(3 + lev) * 2 + 1] = sec;
+            }
+            times.extend(t);
+        }
+        let tph = vec![12f32; 3 * n.len()];
+        let cars = vec![6f32; n.len()];
+        a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+        let svc = a.svc.as_ref().unwrap();
+        let port = svc.st_map[10] as usize;
+        let g = &a.m.groups[0];
+        let c = (0..g.city.len()).min_by(|&i, &j| (g.city.x[i].powi(2) + (g.city.y[i] - 200.).powi(2)).total_cmp(&(g.city.x[j].powi(2) + (g.city.y[j] - 200.).powi(2)))).unwrap();
+        let z = a.m.cell_zone[g.lo + c];
+        let net = DemandApi::period_net(svc, 0);
+        let slots = LineSlots::new(&net);
+        let (r_off, rides) = access_options(&g.kz, &net, &a.base, &g.kplace, End::Home, Some(&slots));
+        let kz = g.kz.cell_zone[c] as usize;
+        let zone_rides = &rides[r_off[kz] as usize..r_off[kz + 1] as usize];
+        assert!(zone_rides.iter().any(|r| r.0 as usize == port), "loop={with_loop}: port P in A's rides: {zone_rides:?}");
+        let list = &a.access[z];
+        assert!(list.iter().any(|e| e.0 == port), "loop={with_loop}: port P in A's access list: {list:?}");
+        a.solve(0);
+        if with_loop {
+            let b = a.board(0);
+            let on_line = |l: usize| b[4 * l..4 * (l + 1)].iter().sum::<f32>();
+            let (ferry, loop1) = (on_line(ferry_line), on_line(loop_line));
+            assert!(ferry > loop1, "ferry ({ferry}) should carry more A-B trips than loop's first line ({loop1})");
+        }
+    };
+    run(false);
+    run(true);
+}
+/// T-6875 (docs/regional.md "5.3 Park-and-ride"): with `LineSlots`, a place's rides take the
+/// `ride_lines - LINE_SLOTS` cheapest lines, then up to `LINE_SLOTS` stations of the longest
+/// uncovered train lines (never one without trains), then the next cheapest to `ride_lines`;
+/// without `LineSlots`, the `ride_lines` cheapest alone.
+#[test]
+fn rides_keep_a_line_past_the_cheapest() {
+    // one place at the origin; lines 0-11 start 1-12 km east and run north by differing lengths,
+    // line 9 without trains
     let mut a = IntercityApi::new(r#"{"zone_m":6000,"trip_rate":0.015,"sites":[[0,0,20000,10000,0],[100000,0,200000,100000,1]]}"#).unwrap();
+    let lengths = [10_000., 10_000., 10_000., 10_000., 10_000., 10_000., 20_000., 80_000., 50_000., 90_000., 60_000., 30_000.];
     let mut xy: Vec<f32> = vec![];
-    for k in 0..12 {
-        xy.extend([1000. * (k + 1) as f32, 0., 1000. * (k + 1) as f32, 50000.]);
+    for (k, &len) in lengths.iter().enumerate() {
+        xy.extend([1000. * (k + 1) as f32, 0., 1000. * (k + 1) as f32, len]);
     }
     let n = vec![2u32; 12];
     let stops: Vec<u32> = (0..24).collect();
@@ -2680,36 +2744,30 @@ fn rides_reserve_track_components() {
         }
         times.extend(t);
     }
-    let tph = vec![12f32; 36];
+    let mut tph = vec![12f32; 36];
+    for q in 0..3 {
+        tph[9 * 3 + q] = 0.;
+    }
     let cars = vec![6f32; 12];
     a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
     let svc = a.svc.as_ref().unwrap();
     let net = DemandApi::period_net(svc, 0);
     let first = |line: usize| svc.st_map[2 * line];
-    let mut comp = vec![0u32; net.n_stations()];
-    let mut on_train = vec![true; net.n_stations()];
-    for line in 8..12 {
-        comp[first(line) as usize] = line as u32;
-    }
-    on_train[first(9) as usize] = false;
     let p = a.base.clone();
     let g = &a.m.groups[0];
     let place = [(g.kz.cell_zone[0] as usize, 0f32, 0f32)];
     let st = |rides: &[Ride]| rides.iter().map(|r| r.0).collect::<Vec<_>>();
     let (_, plain) = access_options(&g.kz, &net, &p, &place, End::Home, None);
     assert_eq!(st(&plain), (0..p.ride_lines).map(first).collect::<Vec<_>>());
-    let flat = vec![1f32; net.n_stations()];
-    let (_, with) = access_options(&g.kz, &net, &p, &place, End::Home, Some((&comp, &on_train, &flat)));
-    assert_eq!(st(&with[..p.ride_lines]), st(&plain));
-    assert_eq!(st(&with[p.ride_lines..]), vec![first(8), first(10)], "the next unlinked lines, the one without trains passed over");
-    // T-3483: a line on the cheapest lines' track reaching farther than any of theirs takes the
-    // first extra ride, ahead of the unlinked track; the farthest of two such, not the cheaper
-    let mut reach = flat.clone();
-    reach[first(6) as usize] = 20.;
-    reach[first(7) as usize] = 50.;
-    let (_, long) = access_options(&g.kz, &net, &p, &place, End::Home, Some((&comp, &on_train, &reach)));
-    assert_eq!(st(&long[..p.ride_lines]), st(&plain));
-    assert_eq!(st(&long[p.ride_lines..]), vec![first(7), first(8)]);
+    let slots = LineSlots::new(&net);
+    let (_, with) = access_options(&g.kz, &net, &p, &place, End::Home, Some(&slots));
+    let base = p.ride_lines - LINE_SLOTS;
+    assert_eq!(st(&with[..base]), (0..base).map(first).collect::<Vec<_>>());
+    assert_eq!(st(&with[base..]), vec![first(7), first(10)], "the two longest train lines past the 4 cheapest, line 9 (no trains) passed over");
+    // with no uncovered train line, the 6 cheapest fill in
+    let no_trains = LineSlots::from_parts(vec![], &vec![&[][..]; net.n_stations()]);
+    let (_, filled) = access_options(&g.kz, &net, &p, &place, End::Home, Some(&no_trains));
+    assert_eq!(st(&filled), st(&plain));
 }
 #[test]
 fn compact_columns_give_back_the_numbers_they_were_given() {

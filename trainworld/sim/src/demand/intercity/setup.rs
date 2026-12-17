@@ -406,8 +406,7 @@ impl IntercityApi {
         let theta = self.base.band_unsoftened(self.base.n_bands() - 1);
         let mut walks: Vec<(usize, f32)> = Vec::with_capacity(K);
         let comp = station_components(&build_graph(&net0, &self.base));
-        let on_train = on_train(&net0);
-        let reach = train_reach(&net0);
+        let slots = LineSlots::new(&net0);
         // T-2216 stage 2: a zone's sites walk and ride only to stations on its land (`zone_land`; a
         // station's is its nearest site's), as the local layer between land parts
         let st_land = zone_lands_on().then(|| m.station_lands(&net0));
@@ -433,11 +432,9 @@ impl IntercityApi {
                 }
             }
             let acc = build_access(&g.city, &net, &self.base);
-            // T-373: rides from each site's 2 km zone
-            // T-1511, T-3483: and rides to the farthest-reaching line and each track component the cheapest lines miss
-            let track = Some((&comp[..], &on_train[..], &reach[..]));
-            let (h_off, h_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Home, track);
-            let (f_off, f_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Far, track);
+            // T-373, T-6875: rides from each site's 2 km zone, reserving `LINE_SLOTS` for the longest uncovered train lines
+            let (h_off, h_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Home, Some(&slots));
+            let (f_off, f_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Far, Some(&slots));
             for c in 0..g.city.len() {
                 let z = m.cell_zone[g.lo + c];
                 let zz = &m.zones[z];
@@ -484,7 +481,7 @@ impl IntercityApi {
         for mm in cw_home.iter_mut().chain(cw_walk.iter_mut()).chain(cw_work.iter_mut()).chain(ew.iter_mut()) {
             at_beta(mm, beta_c, theta);
         }
-        let lists = |maps: Vec<BTreeMap<usize, f32>>, positive: bool| -> Vec<Vec<(usize, f32)>> { maps.into_iter().map(|mm| access_list(mm, positive, &comp, &on_train, &reach)).collect() };
+        let lists = |maps: Vec<BTreeMap<usize, f32>>, positive: bool| -> Vec<Vec<(usize, f32)>> { maps.into_iter().map(|mm| access_list(mm, positive, &slots)).collect() };
         self.access = lists(weights, false);
         self.access_work = lists(work, false);
         self.access_c = if commuting { lists(cw_home, true) } else { vec![] };

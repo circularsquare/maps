@@ -1337,14 +1337,17 @@ notes/T-420.md has the tables.
   a pack counts as many people as the world field around it, its jobs only moving where in it trips
   end. Where Kontur and a pack's census differ (the Northeast's near pairs rose 2-7% on the switch
   from the zones' own normaliser) the pack's near pairs move by the gap.
-- **A zone's stations** (T-1506, T-1511, docs/regional.md 5.2 and 5.3). Each zone end keeps its 8
-  best-weighted stations, then up to 10 with a slot each for track none of those is on and for a
-  line longer than any of theirs (T-4567, first), and its rides take the 6 cheapest lines and then up to 2
-  more, the longest line's first (T-3483), then track those miss, so an inter-city station, linked to a big city's metro or not, is still
-  in the lists of the zones near it and of those that ride to it. Why it may not carry over: a city with
-  more than two unlinked rail networks near one zone (separate suburban, metro and high-speed
-  operators with no shared stations) still loses some. Check: the trip explorer's served share on
-  a country's main inter-city pairs, against the share of trips with a station in reach.
+- **A zone's stations** (T-6875, docs/regional.md 5.2 and 5.3). Each zone end keeps up to 8
+  stations: its 6 best-weighted stations, then up to 2 line slots for the best station of each of
+  the longest uncovered train lines (one station covering every line stopping there), then the next
+  best for any place left. Its rides take 6 lines the same way: the 4 cheapest, up to 2 line slots,
+  then the next cheapest for any place left. Which stations a zone keeps depends only on the lines
+  in its reach, never on how track far away joins them, so a ferry or inter-city station stays
+  listed whether linked to the metro or not. Why it may not carry over: a zone with more than two
+  uncovered long train lines each from its own separate terminus (London or Paris style) keeps the
+  two longest and can still crowd out a shorter ferry or regional line. Check: the trip explorer's
+  served share on a country's main inter-city pairs, against the share of trips with a station in
+  reach.
 - **An inter-city trip's planned wait** (T-1430, docs/regional.md 5.1). The market's inter-city
   trips wait at their first boarding the least of half the headway, 5 minutes plus a sixth of the
   headway, and 30 minutes, with no tolerance penalty: a planned trip leaves on average a quarter of

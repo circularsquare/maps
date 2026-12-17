@@ -119,35 +119,121 @@ pub fn wait_factor(net: &Network, s: usize) -> f32 {
     if net.ups(s) & (crate::shared::WAITING_ROOM | crate::shared::IN_BUILDING | crate::shared::BRT_STATION) != 0 { crate::shared::WAITING_ROOM_WAIT } else { 1.0 }
 }
 
-/// Past the `ride_lines` cheapest, a place's rides take up to this many more: the cheapest station
-/// of the line reaching farthest, if farther than any of theirs (T-3483), then the cheapest line of
-/// each track component none of those is on (T-1511).
-pub const RIDE_TRACK_MAX: usize = 2;
+/// Line slots reserved inside the market's access lists (`ACCESS_MAX`) and rides (`ride_lines`):
+/// up to this many stations of the longest uncovered train lines (T-6875).
+pub const LINE_SLOTS: usize = 2;
 
-/// Of candidate stations (station, eligible), best first, the place of the eligible one whose line
-/// reaches farthest (`reach`), the best on a tie: the one long-line slot of the market's access lists
-/// and rides (T-4567, T-3483).
-pub fn farthest(cands: impl Iterator<Item = (usize, bool)>, reach: &[f32]) -> Option<usize> {
-    let mut best: Option<(usize, f32)> = None;
-    for (i, (s, ok)) in cands.enumerate() {
-        if ok && best.is_none_or(|b| reach[s] > b.1) {
-            best = Some((i, reach[s]));
+/// Per-station train lines and each line's length along its stops, for the market's access-list
+/// and ride line slots (T-6875): built once per network.
+pub struct LineSlots {
+    line_len: Vec<f32>,
+    st_off: Vec<u32>,
+    st_lines: Vec<u32>,
+}
+
+impl LineSlots {
+    pub fn new(net: &Network) -> Self {
+        let mut line_len = vec![0f32; net.n_lines()];
+        let mut by_st: Vec<Vec<u32>> = vec![vec![]; net.n_stations()];
+        for l in 0..net.n_lines() {
+            if net.bus_line(l) || net.line_headway_min[l].iter().all(|h| !h.is_finite()) {
+                continue;
+            }
+            let stops = net.stops(l);
+            line_len[l] = stops
+                .windows(2)
+                .map(|w| (net.st_x[w[1] as usize] - net.st_x[w[0] as usize]).hypot(net.st_y[w[1] as usize] - net.st_y[w[0] as usize]))
+                .sum();
+            let lid = l as u32;
+            for s in stops.iter().copied().chain(net.back_only(l)) {
+                let v = &mut by_st[s as usize];
+                if v.last() != Some(&lid) {
+                    v.push(lid);
+                }
+            }
         }
+        Self::from_station_lines(line_len, &by_st)
     }
-    best.map(|b| b.0)
+
+    fn from_station_lines(line_len: Vec<f32>, by_st: &[Vec<u32>]) -> Self {
+        let mut st_off = Vec::with_capacity(by_st.len() + 1);
+        st_off.push(0);
+        let mut total = 0usize;
+        for v in by_st {
+            total += v.len();
+            st_off.push(total as u32);
+        }
+        let mut st_lines = Vec::with_capacity(total);
+        for v in by_st {
+            st_lines.extend_from_slice(v);
+        }
+        Self { line_len, st_off, st_lines }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_parts(line_len: Vec<f32>, by_st: &[&[u32]]) -> Self {
+        let owned: Vec<Vec<u32>> = by_st.iter().map(|s| s.to_vec()).collect();
+        Self::from_station_lines(line_len, &owned)
+    }
+
+    pub fn lines(&self, st: usize) -> &[u32] {
+        &self.st_lines[self.st_off[st] as usize..self.st_off[st + 1] as usize]
+    }
+
+    pub fn has_train(&self, st: usize) -> bool {
+        self.st_off[st] < self.st_off[st + 1]
+    }
+
+    /// Picks up to `room` candidate indices (from `cands`, ordered best first): each pick is the
+    /// best candidate on the longest train line not yet covered by `kept` or earlier picks;
+    /// taking a candidate covers every train line stopping there.
+    pub fn pick(&self, kept: impl IntoIterator<Item = usize>, cands: &[usize], room: usize) -> Vec<usize> {
+        if room == 0 || cands.is_empty() {
+            return vec![];
+        }
+        let mut covered: Vec<u32> = Vec::new();
+        for s in kept {
+            for &l in self.lines(s) {
+                if !covered.contains(&l) {
+                    covered.push(l);
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(room);
+        for _ in 0..room {
+            let mut best: Option<(usize, f32)> = None;
+            for (i, &s) in cands.iter().enumerate() {
+                for &l in self.lines(s) {
+                    if !covered.contains(&l) {
+                        let len = self.line_len[l as usize];
+                        if best.is_none_or(|b| len > b.1) {
+                            best = Some((i, len));
+                        }
+                    }
+                }
+            }
+            let Some((i, _)) = best else { break };
+            out.push(i);
+            for &l in self.lines(cands[i]) {
+                if !covered.contains(&l) {
+                    covered.push(l);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// The ride options from each place (its zone, x, y), CSR, for every layer (local commutes and
 /// everyday trips, the regional market, T-362's long trips): walks come from `build_access` per
 /// cell, rides from here. For each line, its station with the cheapest ride within `ride_max_m`;
-/// then the stations of the `ride_lines` cheapest lines, and with `track` (each station's track
-/// component, whether a train line stops there and its longest such line, `train_reach`) up to
-/// `RIDE_TRACK_MAX` more (that constant says which): without the long line's, a zone beyond walking
-/// reach lost its ride to an inter-city station once the station was linked to a metro, and so the
-/// station's place in its access list (T-3483). The drive is the whole-trip drive's (`drive_min_f` with the zones' routed
-/// factor) from the place, in its zone, to the station's zone; at the station, the cheaper of
-/// parking there and `d_drop` at the home end, `d_drop` at the far end.
-pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize, f32, f32)], end: End, track: Option<(&[u32], &[bool], &[f32])>) -> (Vec<u32>, Vec<Ride>) {
+/// then the stations of the `ride_lines` cheapest lines, or with `slots` (`LineSlots`, T-6875) the
+/// `ride_lines - LINE_SLOTS` cheapest lines, up to `LINE_SLOTS` picks of the longest uncovered
+/// train lines, and the next cheapest lines for any place left. The drive is the whole-trip drive's
+/// (`drive_min_f` with the zones' routed factor) from the place, in its zone, to the station's
+/// zone; at the station, the cheaper of parking there and `d_drop` at the home end, `d_drop` at
+/// the far end.
+pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize, f32, f32)], end: End, slots: Option<&LineSlots>) -> (Vec<u32>, Vec<Ride>) {
     let mut off = vec![0u32; places.len() + 1];
     let mut out = vec![];
     if p.ride_lines == 0 || net.n_stations() == 0 {
@@ -184,6 +270,7 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
     // per line: (cost, station, metres, minutes), or none yet from this place
     let mut best: Vec<(f32, u32, f32, f32)> = vec![(f32::INFINITY, NONE, 0.0, 0.0); net.n_lines()];
     let mut seen: Vec<u32> = vec![];
+    let mut cands: Vec<usize> = vec![];
     for (pi, &(i, x, y)) in places.iter().enumerate() {
         {
             let a = place(Some(i));
@@ -210,32 +297,38 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
             });
             seen.sort_by(|&a, &b| best[a as usize].0.total_cmp(&best[b as usize].0));
             let start = out.len();
-            for &l in seen.iter().take(p.ride_lines) {
+            let push_line = |out: &mut Vec<Ride>, l: u32| {
                 let (cost, s, d, t) = best[l as usize];
                 if !out[start..].iter().any(|e: &Ride| e.0 == s) {
                     out.push((s, cost, d, t));
                 }
-            }
-            if let Some((comp, on_train, reach)) = track {
-                let mut comps: Vec<u32> = out[start..].iter().map(|e| comp[e.0 as usize]).collect();
-                let far = out[start..].iter().map(|e| reach[e.0 as usize]).fold(0f32, f32::max);
-                let past = || seen.iter().skip(p.ride_lines).map(|&l| best[l as usize]);
-                let longest = farthest(past().map(|b| (b.1 as usize, on_train[b.1 as usize] && reach[b.1 as usize] > far)), reach);
-                let mut extra = 0;
-                if let Some((cost, s, d, t)) = longest.and_then(|i| past().nth(i)) {
-                    comps.push(comp[s as usize]);
-                    out.push((s, cost, d, t));
-                    extra += 1;
+            };
+            if let Some(slots) = slots.filter(|_| seen.len() > p.ride_lines) {
+                let base = p.ride_lines.saturating_sub(LINE_SLOTS);
+                let room = p.ride_lines - base;
+                for &l in &seen[..base] {
+                    push_line(&mut out, l);
                 }
-                for (i, (cost, s, d, t)) in past().enumerate() {
-                    if extra >= RIDE_TRACK_MAX {
+                let rest = &seen[base..];
+                cands.clear();
+                cands.extend(rest.iter().map(|&l| best[l as usize].1 as usize));
+                let picked = slots.pick(out[start..].iter().map(|e| e.0 as usize), &cands, room);
+                for &idx in &picked {
+                    push_line(&mut out, rest[idx]);
+                }
+                let mut fill = room - picked.len();
+                for (idx, &l) in rest.iter().enumerate() {
+                    if fill == 0 {
                         break;
                     }
-                    if Some(i) != longest && on_train[s as usize] && !comps.contains(&comp[s as usize]) {
-                        comps.push(comp[s as usize]);
-                        out.push((s, cost, d, t));
-                        extra += 1;
+                    if !picked.contains(&idx) {
+                        push_line(&mut out, l);
+                        fill -= 1;
                     }
+                }
+            } else {
+                for &l in seen.iter().take(p.ride_lines) {
+                    push_line(&mut out, l);
                 }
             }
             for &l in &seen {
@@ -246,24 +339,6 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
         off[pi + 1] = out.len() as u32;
     }
     (off, out)
-}
-
-/// Whether each station has a train line: one with trains in some period that is no bus line.
-pub fn on_train(net: &Network) -> Vec<bool> {
-    let mut out = vec![false; net.n_stations()];
-    for l in 0..net.n_lines() {
-        let stops = net.stops(l);
-        if net.bus_line(l) || net.line_headway_min[l].iter().all(|h| !h.is_finite()) {
-            continue;
-        }
-        for &s in stops {
-            out[s as usize] = true;
-        }
-        for s in net.back_only(l) {
-            out[s as usize] = true;
-        }
-    }
-    out
 }
 
 /// Each station's component of the graph (edges taken both ways), named by its lowest station.

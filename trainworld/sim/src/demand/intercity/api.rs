@@ -358,56 +358,35 @@ pub(super) fn at_beta(m: &mut BTreeMap<usize, f32>, beta: f32, theta: f32) {
         *v = (*v as f64).powf(p) as f32;
     }
 }
-/// An access list's stations: its `ACCESS_TOP` best, then up to `ACCESS_MAX` in all, best first:
-/// (T-4567) the best station of the line reaching farthest (`reach`, `train_reach`), if farther than
-/// any of theirs, then (T-1506) the best station of each track component none of those is on
-/// (`on_train`: a station some train line stops at). Without the second a city of many metro lines
-/// filled the list with metro stations and an inter-city station not linked to the metro was in no
-/// zone's list; without the first, linking it to the metro dropped it again, and every long trip rode
-/// the metro to it. The first goes first so small separate lines (a monorail) cannot take its slot (T-3483).
-pub(crate) const ACCESS_TOP: usize = 8;
-pub(crate) const ACCESS_MAX: usize = 10;
-pub(super) fn access_list(weights: BTreeMap<usize, f32>, positive: bool, comp: &[u32], on_train: &[bool], reach: &[f32]) -> Vec<(usize, f32)> {
+/// An access list's stations (up to `ACCESS_MAX`): its `ACCESS_MAX - LINE_SLOTS` best, then up to
+/// `LINE_SLOTS` stations of the longest uncovered train lines (`LineSlots::pick`, T-6875), then
+/// the next best for any place left, with the tail sorted by weight. Keeping slots per line rather
+/// than per track component means building or joining track far away never drops a ferry or
+/// inter-city station from a zone's list.
+pub(crate) const ACCESS_MAX: usize = 8;
+pub(super) fn access_list(weights: BTreeMap<usize, f32>, positive: bool, slots: &LineSlots) -> Vec<(usize, f32)> {
     let mut v: Vec<_> = weights.into_iter().filter(|e| !positive || e.1 > 0.).collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1));
-    if v.len() <= ACCESS_TOP {
+    if v.len() <= ACCESS_MAX {
         return v;
     }
-    let rest = v.split_off(ACCESS_TOP);
-    let far = v.iter().map(|e| reach[e.0]).fold(0f32, f32::max);
-    let longest = farthest(rest.iter().map(|e| (e.0, on_train[e.0] && reach[e.0] > far)), reach);
-    let mut comps: Vec<u32> = v.iter().map(|e| comp[e.0]).collect();
-    if let Some(i) = longest {
-        comps.push(comp[rest[i].0]);
+    let base = ACCESS_MAX - LINE_SLOTS;
+    let rest = v.split_off(base);
+    let cands: Vec<usize> = rest.iter().map(|e| e.0).collect();
+    let picked = slots.pick(v.iter().map(|e| e.0), &cands, LINE_SLOTS);
+    for &i in &picked {
         v.push(rest[i]);
     }
     for (i, e) in rest.into_iter().enumerate() {
         if v.len() >= ACCESS_MAX {
             break;
         }
-        if Some(i) != longest && on_train[e.0] && !comps.contains(&comp[e.0]) {
-            comps.push(comp[e.0]);
+        if !picked.contains(&i) {
             v.push(e);
         }
     }
-    v[ACCESS_TOP..].sort_by(|a, b| b.1.total_cmp(&a.1));
+    v[base..].sort_by(|a, b| b.1.total_cmp(&a.1));
     v
-}
-/// T-4567: per station, the length of the longest line with trains stopping there (`on_train`'s
-/// lines), along its stops in the network's units; 0 where none does.
-pub(super) fn train_reach(net: &crate::demand::network::Network) -> Vec<f32> {
-    let mut out = vec![0f32; net.n_stations()];
-    for l in 0..net.n_lines() {
-        if net.bus_line(l) || net.line_headway_min[l].iter().all(|h| !h.is_finite()) {
-            continue;
-        }
-        let stops = net.stops(l);
-        let len: f32 = stops.windows(2).map(|w| (net.st_x[w[1] as usize] - net.st_x[w[0] as usize]).hypot(net.st_y[w[1] as usize] - net.st_y[w[0] as usize])).sum();
-        for s in stops.iter().copied().chain(net.back_only(l)) {
-            out[s as usize] = out[s as usize].max(len);
-        }
-    }
-    out
 }
 
 /// T-409: the pack's own data is shared (`Rc`) by every market `beside` it; the rest is one
