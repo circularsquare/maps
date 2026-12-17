@@ -756,7 +756,7 @@ impl TrackApi {
 
     /// T-5432: line `line`'s whole plan as its panel shows it, `[length m, crossovers only]`: the length of
     /// `line_path`, and 1 where Construct would build something and all of it is crossover pieces
-    /// (`is_crossover_single`), else 0. Empty for no rail line.
+    /// (`is_crossover_single` or `is_auto_turnback`), else 0. Empty for no rail line.
     pub fn line_plan_info(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
@@ -766,7 +766,7 @@ impl TrackApi {
         let len: f64 = path.iter().zip(net.line_windows(line, net.line_stops(line), path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
         let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![] };
         let ops = self.construct_ops(&edges, &stops, &buses);
-        let crossovers = !ops.is_empty() && ops.iter().all(|o| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id)));
+        let crossovers = !ops.is_empty() && ops.iter().all(|o| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id) || self.is_auto_turnback(id)));
         vec![len, crossovers as u8 as f64]
     }
 

@@ -2193,16 +2193,15 @@ impl TrackApi {
         }
         // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
         let xos = self.line_crossovers(line);
-        let mut to_build: Vec<(u32, u32)> = vec![];
+        let mut to_build: Vec<u32> = vec![];
         let mut stay_bp: usize = 0;
-        for xo in xos {
-            if !self.is_blueprint_turnback(xo) {
-                continue;
-            }
-            let host_built = self.w.net.crossover(xo).and_then(|r| r.only_host()).is_some_and(|h| self.w.net.edge_built[h as usize]);
+        for xo in xos.into_iter().filter(|&xo| self.is_blueprint_turnback(xo)) {
+            let host_built = (0..2).all(|w| {
+                let links = self.w.net.linked_ends(xo << 1 | w, 0);
+                !links.is_empty() && links.iter().all(|&(c, _)| self.w.net.edge_built[(c >> 1) as usize])
+            });
             if host_built {
-                let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
-                to_build.push((xo, end0));
+                to_build.push(xo);
             } else {
                 stay_bp += 1;
             }
@@ -2210,7 +2209,7 @@ impl TrackApi {
         if to_build.is_empty() {
             return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
         }
-        let cost: f64 = to_build.iter().map(|&(xo, _)| self.w.net.edge_cost[xo as usize]).sum();
+        let cost: f64 = to_build.iter().map(|&xo| self.w.net.edge_cost[xo as usize]).sum();
         let cash = self.spendable();
         if cost > cash + 1e-6 {
             // Insufficient cash on built track: do not revert stop edits; leave unpaid crossovers in blueprint.
@@ -2219,7 +2218,7 @@ impl TrackApi {
         }
         let ops: Vec<Op> = to_build
             .iter()
-            .filter_map(|&(xo, _)| {
+            .filter_map(|&xo| {
                 let mut d = self.w.net.edge_data(xo)?;
                 d.built = true;
                 d.tracks = d.tracks.all_built();

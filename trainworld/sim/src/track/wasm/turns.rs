@@ -22,6 +22,11 @@ pub(super) fn host_room(net: &Network, e: u32, w: u32, slots: [usize; 2], turn: 
     }))
 }
 
+/// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
+fn path_crossover(net: &Network, e: u32) -> bool {
+    net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.stub_crossover(e, 0)
+}
+
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
 #[derive(Default)]
@@ -175,7 +180,7 @@ impl TrackApi {
             let back = net.line_back[l as usize].as_ref();
             for &p in net.line_path(l).iter().chain(back.into_iter().flat_map(|b| &b.path)) {
                 let xo = path_edge(p);
-                if net.is_crossover_single(xo) {
+                if path_crossover(net, xo) {
                     record(xo);
                 }
             }
@@ -729,7 +734,7 @@ impl TrackApi {
         let mut out: Vec<u32> = vec![];
         let back = net.back_path(l).unwrap_or_default();
         for e in net.line_path(l).iter().chain(back.iter()).map(|&p| path_edge(p)) {
-            if net.is_crossover_single(e) && !out.contains(&e) {
+            if path_crossover(net, e) && !out.contains(&e) {
                 out.push(e);
             }
         }
@@ -754,13 +759,20 @@ impl TrackApi {
     /// Sketch removal of one crossover `xo` (clearing its links, restoring any turnback track ways /
     /// station pin, and rejoining the three split halves into one piece where compatible), appending ops and inverses.
     pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
-        let (n1, n2, mid, rec) = {
+        let (n1, n2, mid, linked, rec) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
-            let mid = net.crossover(xo).and_then(|r| r.only_host()).or_else(|| net.orphan_host(xo));
+            let host = net.crossover(xo);
+            let orphan = net.orphan_host(xo);
+            let mid = host.as_ref().and_then(|r| r.only_host()).or(orphan);
+            let linked = (host.is_none() && orphan.is_none()).then(|| {
+                std::array::from_fn::<_, 2, _>(|w| {
+                    net.linked_ends(xo << 1 | w as u32, 0).first().map(|&(c, _)| (c >> 1, c & 1))
+                })
+            });
             let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
             let rec = self.placed_turnbacks.get(&(xo, end0)).cloned();
-            (n1, n2, mid, rec)
+            (n1, n2, mid, linked, rec)
         };
         let mut del_ops = vec![Op::DeleteEdge { id: xo }];
         for n in [n1, n2] {
@@ -856,6 +868,23 @@ impl TrackApi {
                         sketched.push(inv2);
                         ops_out.extend(join_ops);
                     }
+                }
+            }
+        } else if let Some(linked) = linked {
+            let mut join_ops = vec![];
+            for (e, w) in linked.into_iter().flatten() {
+                if !self.w.net.edge_ok(e) {
+                    continue;
+                }
+                let s = if w == 0 { 0.0 } else { self.w.net.edge_len[e as usize] };
+                if let Some((ops, _)) = self.w.unjoin_near_after(e, s, 1e-6, &join_ops) {
+                    join_ops.extend(ops);
+                }
+            }
+            if !join_ops.is_empty() {
+                if let Ok(inv2) = self.w.sketch(Op::Batch(join_ops.clone()), false) {
+                    sketched.push(inv2);
+                    ops_out.extend(join_ops);
                 }
             }
         }

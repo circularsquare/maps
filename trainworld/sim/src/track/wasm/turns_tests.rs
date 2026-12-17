@@ -580,3 +580,94 @@ fn t6215_a_terminal_x_takes_the_partner_track() {
         "two-way slot 0 is its own partner, so nearest platform slot (1) wins"
     );
 }
+
+#[test]
+fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
+    use crate::track::wasm::stubturn_tests::station;
+    use crate::track::wasm::test_util::ends;
+
+    let leg_counts = |a: &TrackApi| -> [usize; 2] {
+        let n = &a.w.net;
+        let mut counts = [0usize; 2];
+        for e in singles(a) {
+            let (na, nb) = (n.edge_a[e as usize], n.edge_b[e as usize]);
+            let mx = (n.node_x[na as usize] + n.node_x[nb as usize]) * 0.5;
+            if !(200.0..1200.0).contains(&mx) {
+                continue;
+            }
+            let my = (n.node_y[na as usize] + n.node_y[nb as usize]) * 0.5;
+            counts[usize::from(my > 0.0)] += 1;
+        }
+        counts
+    };
+
+    let build = || {
+        let mut a = api();
+        a.set_auto_crossovers(false);
+        for (x, y) in [(0.0, 200.0), (1200.0, 3000.0)] {
+            assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
+        scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+        let (w, es) = (station(&mut a, 100.0, "W"), station(&mut a, 2600.0, "E"));
+        let before = leg_counts(&a);
+
+        let click = |a: &TrackApi, (x, y)| {
+            let e = scenes::piece_near(a, x, y);
+            let n = &a.w.net;
+            let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+            [2.0, e as f64, px, py, 0.0]
+        };
+        let (near, far) = (click(&a, (340.0, -4.0)), click(&a, (550.0, 8.0)));
+        a.set_route_join(&[near[2], near[3], far[2], far[3]]);
+        assert_eq!(a.add_route(&ends(near, far), &[], 1, false), 0, "{}", a.issues());
+        let xo = scenes::piece_between(&a, node_near(&a, near[2]), node_near(&a, far[2]));
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let mut d = a.w.net.edge_data(xo).unwrap();
+        d.built = false;
+        a.w.apply(lay_piece(&a.w.net, xo, d)).unwrap();
+        assert!(!a.w.net.edge_built[xo as usize], "drawn crossover starts as blueprint");
+        assert!(a.w.net.orphan_host(xo).is_none(), "no host double beside two singles");
+        let end0 = a.w.net.edge_recs[xo as usize].recs()[0].end[0];
+        a.placed_turnbacks.insert((xo, end0), TurnbackRecord::default());
+
+        a.set_auto_crossovers(true);
+        let l = 0;
+        add_line(&mut a, l, w, es);
+        (a, l, xo, before)
+    };
+
+    let (mut a, l, xo, _) = build();
+    assert!(a.line_crossovers(l).contains(&xo), "line_crossovers lists crossover across singles");
+    assert!(
+        a.droppable_crossovers(l).chunks_exact(3).any(|c| c[0] as u32 == xo),
+        "droppable_crossovers lists crossover across singles"
+    );
+    assert_eq!(a.line_plan_info(l)[1], 1.0, "Construct plan sees only crossovers");
+
+    let fin = a.finalize_line_crossovers(l);
+    assert!(fin[0] >= 1.0, "finalize built at least our crossover: {fin:?}");
+    assert!(a.w.net.edge_built[xo as usize], "crossover across built singles is built");
+
+    let (mut b, l, xo, before) = build();
+    let orig_end0 = b.w.net.edge_recs[xo as usize].recs()[0].end[0];
+    let xo_mid = |a: &TrackApi, e: u32| {
+        let n = &a.w.net;
+        let (na, nb) = (n.edge_a[e as usize], n.edge_b[e as usize]);
+        [(n.node_x[na as usize] + n.node_x[nb as usize]) * 0.5, (n.node_y[na as usize] + n.node_y[nb as usize]) * 0.5]
+    };
+    let orig_mid = xo_mid(&b, xo);
+    let spot = b.drop_spot(xo);
+    assert_eq!(b.drop_auto_crossover(l, spot[0], spot[1]), 0, "{}", b.issues());
+    assert!(
+        !b.w.net.edge_ok(xo) || b.w.net.edge_recs[xo as usize].recs()[0].end[0] != orig_end0,
+        "dropped crossover is removed"
+    );
+    for s in singles(&b) {
+        let m = xo_mid(&b, s);
+        let dist = (m[0] - orig_mid[0]).hypot(m[1] - orig_mid[1]);
+        assert!(dist > 30.0, "single {s} at {m:?} lies within {dist:.1} m of dropped midpoint {orig_mid:?}");
+    }
+    assert!(b.w.net.line_xo_drops(l).contains(&spot), "drop spot recorded (R63)");
+    assert_eq!(leg_counts(&b), before, "both legs rejoin to their pre-draw piece counts");
+}
