@@ -217,6 +217,34 @@ fn t5951_a_turnback_runs_past_a_junction_beyond_the_crossover() {
     }), "{back:?}");
 }
 
+fn pending_rail_line(a: &TrackApi, stops: &[u32]) -> LineData {
+    let mut data = crate::track::tests::line_data(&a.w, stops, 0, Some([4, 2, 0]));
+    data.runs = crate::track::runs::autofill(&a.w.net, &data.runs, stops, false, None);
+    data
+}
+
+#[test]
+fn t6705_far_turn_sketch_prices_a_real_turnback() {
+    use crate::track::wasm::stubturn_tests::{double, station};
+    let mut a = double(9000.0, false);
+    let stops = [station(&mut a, 1500.0, "A"), station(&mut a, 4000.0, "E")];
+    draw_xo(&mut a, 1300.0, 2.0, 1150.0, -2.0);
+    draw_xo(&mut a, 8500.0, -2.0, 8650.0, 2.0);
+    let data = pending_rail_line(&a, &stops);
+    let inp = CycleInput::of(&a.w.net, 0, &data, false).unwrap();
+    let before = a.w.net.route_cycle(&inp.runs()).unwrap();
+    let mut laid = Laid::default();
+    let mark = laid.mark();
+    let after = a.lay_far_end(&inp, &before, false, &mut laid).unwrap();
+    assert!(after.cost_s + crate::track::params::XO_TIE_S < before.cost_s);
+    assert_eq!(laid.singles.len(), 1);
+    assert_eq!(laid.specs.len(), laid.singles.len());
+    assert!(laid.specs[0].turn);
+    assert!(after.runs.iter().flatten().any(|&p| path_edge(p) == laid.singles[0]));
+    a.unlay_to(&mut laid, mark);
+    assert_eq!(a.w.net.route_cycle(&inp.runs()).unwrap(), before);
+}
+
 #[test]
 fn t5951_a_turnback_past_the_platform_steps_past_a_junction() {
     let (a, far, xo) = junction_turnback(20.0, true);
@@ -224,6 +252,111 @@ fn t5951_a_turnback_past_the_platform_steps_past_a_junction() {
     let x = net.node_x[far as usize];
     assert!((x..x + 129.0).contains(&mid_x(&a, xo)));
     assert!(net.back_path(0).unwrap().iter().any(|&p| path_edge(p) == xo));
+}
+
+fn split_beyond_end(approach: bool, room: bool) -> (TrackApi, [u32; 2]) {
+    use crate::track::wasm::test_util::{api_no_auto, at_node, ends};
+    use crate::track::wasm::stubturn_tests::station;
+    let mut a = api_no_auto();
+    let join = if room { 3680.0 } else { 6400.0 };
+    let start = if approach { 1800.0 } else { 2782.0 };
+    assert_eq!(a.add_route(&ends(free(start, 0.0), free(3080.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let west = a.route_end();
+    assert_eq!(a.add_route(&ends(free(join, 0.0), free(6680.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let east = node_near(&a, join);
+    // Separate bends keep the two singles from merging into one double.
+    for sign in [-1.0, 1.0] {
+        a.set_route_join(&[3080.0, sign * 2.0, join, sign * 2.0]);
+        a.set_route_ways(&[if sign < 0.0 { 1 } else { 2 }]);
+        let bend = [(join + 3080.0) / 2.0, sign * 50.0, 400.0, 0.0];
+        assert_eq!(a.add_route(&ends(at_node(&a, west), at_node(&a, east)), &bend, 1, false), 0, "{}", a.issues());
+    }
+    a.set_route_ways(&[]);
+    a.set_route_join(&[]);
+    let tail = if approach { 0.0 } else { 2600.0 };
+    assert_eq!(a.add_route(&ends(at_node(&a, node_near(&a, start)), free(tail, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let first = if approach {
+        assert_eq!(a.add_station(3, a.route_pieces[0], 1000.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+        node_near(&a, 1000.0)
+    } else {
+        station(&mut a, 2862.0, "A")
+    };
+    let stops = [first, station(&mut a, 3000.0, "E")];
+    if approach {
+        // A station would also block a wrong-way run from the first fitting piece.
+        for x in (2380..=2920).step_by(20) {
+            let x = x as f64;
+            assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+        }
+    }
+    if room { station(&mut a, 3760.0, "D"); }
+    draw_xo(&mut a, 6425.0, -2.0, 6575.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, stops)
+}
+
+#[test]
+fn t6705_a_crossover_is_laid_along_the_run_past() {
+    use crate::track::wasm::stubturn_tests::{cycle, propose};
+    for room in [false, true] {
+        let (mut a, stops) = split_beyond_end(false, room);
+        let base = propose(&a, &stops).unwrap();
+        let bare = node_near(&a, 6680.0);
+        assert!(base.cycle.runs[1].iter().any(|&p| a.w.net.path_nodes(p).1 == bare));
+        let count = singles(&a).len();
+        a.set_auto_crossovers(true);
+        if room {
+            let data = pending_rail_line(&a, &stops);
+            let edit = PendingLineEdit::Line { id: 0, data, allow_dup: false };
+            let offer = a.plan_crossovers_for_edit_inner(edit).1.unwrap();
+            assert!(offer.turns_only());
+            assert_eq!(offer.specs.len(), 1);
+        }
+        add_line(&mut a, 0, stops[0], stops[1]);
+        assert!(a.runs_join(0) && !a.line_broken(0));
+        assert_eq!(singles(&a).len(), count + usize::from(room));
+        let after = cycle(&a, &stops).unwrap();
+        if !room {
+            assert!(after.runs[1].iter().any(|&p| a.w.net.path_nodes(p).1 == bare));
+            continue;
+        }
+        assert!(after.cost_s + crate::track::params::XO_TIE_S < base.cycle.cost_s);
+        let xs = singles_in(&a, 3820.0, 6425.0);
+        assert_eq!(xs.len(), 1);
+        let net = &a.w.net;
+        let back = &after.runs[1];
+        assert!(net.shunts(net.shunt_m(&stops), &[stops[1], stops[0]], back).iter()
+            .any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])));
+        let [x, y] = a.drop_spot(xs[0]);
+        assert_eq!(a.drop_auto_crossover(0, x, y), 0, "{}", a.issues());
+        assert_eq!(a.set_stops(0, &stops), 0, "{}", a.issues());
+        assert!(singles(&a).iter().all(|&s| !a.passes_through(s, [x, y])));
+    }
+    let (mut a, stops) = split_beyond_end(false, true);
+    add_line(&mut a, 0, stops[0], stops[1]);
+    let bytes = a.save();
+    for (older, auto) in [(false, true), (true, false), (true, true)] {
+        let mut b = api();
+        if !auto { crate::track::wasm::test_util::auto_off(&mut b); }
+        b.set_load_older_update(older);
+        assert!(b.load(&bytes));
+        assert!(!b.line_broken(0));
+        assert_eq!(singles_in(&b, 3820.0, 6425.0).len(), usize::from(older && auto));
+        if !older { assert_eq!(a.stored_paths(0), b.stored_paths(0)); }
+    }
+}
+
+#[test]
+fn t6705_a_crossover_is_laid_before_the_stop() {
+    let (mut a, stops) = split_beyond_end(true, false);
+    a.set_auto_crossovers(true);
+    add_line(&mut a, 0, stops[0], stops[1]);
+    assert!(a.runs_join(0) && !a.line_broken(0));
+    let xs = singles_in(&a, 1560.0, 2380.0);
+    assert_eq!(xs.len(), 1);
+    let path = a.w.net.line_path(0);
+    assert!(path.iter().any(|&p| path_edge(p) == xs[0]));
+    assert!(crate::track::wasm::stubturn_tests::wrong_way(&a.w.net, *path.last().unwrap()));
 }
 
 #[test]

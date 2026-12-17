@@ -328,6 +328,63 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     assert_settled("relayed", &mut b);
 }
 
+#[test]
+fn t6705_old_save_line_gets_its_own_far_crossover() {
+    use crate::track::wasm::stubturn_tests::{double, draw_xo, edge_at, station};
+    for main in [0, 1] {
+        let mut a = double(9000.0, false);
+        let fork = [2.0, edge_at(&a, 2920.0) as f64, 2920.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&[fork, free(0.0, 1000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let branch = a.route_pieces[0];
+        assert_eq!(a.add_station(3, branch, 1460.0, 500.0, 120, "B".into()), 0, "{}", a.issues());
+        let b = node_near(&a, 1460.0, 500.0);
+        // Leave the branch's crossover visibly clear of the main at the junction.
+        let mut e = branch;
+        for _ in 0..10 {
+            let net = &a.w.net;
+            let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(e), 20.0);
+            let far = net.edge_b[e as usize];
+            assert_eq!(a.add_point(e, x, y), 0, "{}", a.issues());
+            e = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_b[p as usize] == far).unwrap();
+        }
+        let w = station(&mut a, 1500.0, "W");
+        let e = station(&mut a, 3000.0, "E");
+        // Only the branch has a clear approach inside the throat.
+        for x in [2420.0, 2560.0, 2700.0, 2840.0, 3140.0, 3280.0, 3420.0, 3560.0, 3700.0, 3840.0] {
+            station(&mut a, x, "C");
+        }
+        draw_xo(&mut a, 1300.0, 2.0, 1150.0, -2.0);
+        draw_xo(&mut a, 8500.0, -2.0, 8650.0, 2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        for l in 0..2 {
+            old_line(&mut a, l, &[if l == main { w } else { b }, e]);
+        }
+        let back = std::mem::replace(&mut a.w.net.line_back, vec![None, None]);
+        let bytes = a.save();
+        a.w.net.line_back = back;
+        let mut loaded = api();
+        loaded.set_load_level(OLD_CYCLES);
+        loaded.set_load_older_update(true);
+        assert!(loaded.load(&bytes));
+        let net = &loaded.w.net;
+        for l in 0..2 {
+            assert!(!loaded.line_broken(l) && loaded.runs_join(l));
+            if l == main {
+                assert!(loaded.line_crossovers(l).iter().any(|&s| {
+                    let x = net.node_x[net.edge_a[s as usize] as usize];
+                    (3900.0..8500.0).contains(&x)
+                }));
+            }
+            assert!(loaded.line_crossovers(l).iter().any(|&s| {
+                let n = net.edge_a[s as usize] as usize;
+                let x = net.node_x[n];
+                if l == main { (1560.0..2360.0).contains(&x) && net.node_y[n].abs() < 5.0 }
+                else { x > 2400.0 && net.node_y[n] > 5.0 }
+            }), "line {l}, main {main}");
+        }
+    }
+}
+
 fn rolled_back_save() -> TrackApi {
     let (_, mut a) = old_save();
     let trials = a.legacy_trials(0).unwrap();

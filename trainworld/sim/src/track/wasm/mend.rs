@@ -181,6 +181,14 @@ impl TrackApi {
             .collect()
     }
 
+    pub(super) fn far_end_lines(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        self.rail_lines().filter(|&l| {
+            !net.line_broken[l as usize] && crate::track::net::CycleInput::line(net, l)
+                .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.stored_paths(l)).is_empty())
+        }).collect()
+    }
+
     pub(super) fn relay_load_lines(&mut self, mut lines: Vec<u32>) {
         lines.sort_unstable();
         lines.dedup();

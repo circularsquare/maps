@@ -4,6 +4,13 @@ use super::*;
 use crate::track::derived::DEntry;
 use crate::track::runs::{serve_walk, stand_list, Visits};
 
+pub(crate) struct FarEnd<'a> {
+    pub approach: &'a [PathEntry],
+    pub past: &'a [PathEntry],
+    pub returning: &'a [PathEntry],
+    pub reach: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Turn {
     RunEnd,
@@ -780,6 +787,38 @@ impl Network {
             lent.swap(0, 1);
             turns
         })
+    }
+
+    pub(crate) fn far_end_turns<'a>(&self, c: &CycleRuns, paths: [&'a [PathEntry]; 2]) -> Vec<FarEnd<'a>> {
+        use crate::track::runs::{run_stands, stops_closed};
+        use crate::track::throat::THROAT_MAX_M;
+
+        if c.one_way || stops_closed(c.runs[0]) {
+            return vec![];
+        }
+        let visits = [0, 1].map(|r| serve_walk(self, &run_stands(c, r), c.vias[r], paths[r]));
+        let turns = self.open_end_turns(c, paths, [&visits[0], &visits[1]]);
+        let mut ends = Vec::new();
+        for (r, run) in turns.iter().enumerate() {
+            let Some(&(k, _)) = run.iter().find(|(_, t)| *t == Turn::RunEnd) else { continue };
+            let path = paths[r];
+            // Shunt legs retrace one track. Only the distance to the switch counts.
+            let span = self.shunt_span(path, k).unwrap_or(0);
+            let past = &path[..k - span];
+            let reach = self.platform_reach(c.runs[r][0]);
+            if past.iter().map(|&p| self.entry_len(p)).sum::<f64>() - reach > THROAT_MAX_M {
+                let previous = visits[1 - r].entries().map(|i| i as usize)
+                    .take_while(|&i| i < paths[1 - r].len()).last().unwrap_or(0);
+                let next = visits[r].entries().nth(1).map_or(path.len(), |i| i as usize);
+                ends.push(FarEnd {
+                    approach: &paths[1 - r][previous..],
+                    past,
+                    returning: &path[(k + span).min(next)..next],
+                    reach,
+                });
+            }
+        }
+        ends
     }
 
     /// Changes of ends in the closed cycle formed by the non-empty `laps` in order, beyond `ends`

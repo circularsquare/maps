@@ -252,6 +252,9 @@ impl TrackApi {
                 }
                 let mut routed = std::mem::take(&mut self.w.load_routed);
                 routed.extend(changed);
+                if older && self.turnbacks_enabled() {
+                    routed.extend(self.far_end_lines());
+                }
                 self.relay_load_lines(routed);
                 // Both old cycles and relayed lines need their original joins to place turnbacks.
                 if self.w.net.conns_old {

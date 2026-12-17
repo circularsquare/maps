@@ -513,8 +513,17 @@ impl TrackWorld {
             Err(_) => inv,
         })
     }
+    /// Inside a batch, keep planned forks on their hosts until the final edit can split
+    /// the track, station anchors and line paths together. Inverses already undo those splits.
+    pub(crate) fn sketch_partial(&mut self, op: Op) -> Result<Op, Issue> {
+        let inv = self.apply_raw(op);
+        let t = self.net.take_touch();
+        self.net.derive_trial(&t);
+        inv
+    }
+
     pub(crate) fn unsketch(&mut self, inv: Op) {
-        let _ = self.apply_and_derive_trial(inv);
+        let _ = self.sketch_partial(inv);
     }
 
     pub fn undo(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
