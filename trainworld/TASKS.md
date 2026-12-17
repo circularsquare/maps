@@ -984,6 +984,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
+- T-6819 [P2] {L:checks} Closing a task lists open tasks that name it
+  - Context: Her 12-17: T-6716 sat open for a day waiting on China (T-6709) in plain words, with no after tag, and held T-6730 up until she asked. tasks.py done only says 'grep TASKS.md for T-x' and the orchestrator skipped it. Done should print the open tasks whose text names the closed id, as it prints dropped after tags.
+  - Goal: No task is left waiting on one that already closed.
+  - Other: Sweep 12-17: artifacts/trainworld/scratch/orchestrator/stale-waits-1217.txt
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
