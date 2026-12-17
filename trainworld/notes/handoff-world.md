@@ -54,6 +54,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    gate in checks/track-rules.mjs (Astra). Neon plan check running (notes/T-6852-check.md); then file landings 2-5
    as tasks and start 1 and 2. 11 conflicts found; keep the code's reading (car $2.10 + $0.1365/km, fare power 0.5,
    cross-zone commutes on the ratio curve).
+4c. **Syria, Lebanon, Jordan (T-6853, P2, her 12-17 "after we finish with the US build stuff"):** the hole in Asia.
+   Opus planner started 13:45 (notes/T-6853-plan.md); then Neon check, run after the US solve.
 5. **Plan ahead** (her 12-17 rule, orchestrator-world.md): next country plan after the US is the rest of East and
    Southeast Asia (Brazil 5 also pending); start it when a slot frees.
 - **Commute reach (T-6293):** done for Europe's 31, Japan, Indonesia 5, Bolivia 10, Mexico 5, China 8, Korea 5, the
