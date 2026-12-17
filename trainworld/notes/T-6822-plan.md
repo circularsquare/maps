@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 11:39 (orchestrator, to t6822):** You've run t6822_her_friesenstrasse_turns_at_her_crossover 3 times without a pass. If the failure you see now is the expected one on master's routing (the second stop refused with NoRoomForCrossovers at Friesenstrasse), say so in one line and go on to build the plan. If it is still the fixture (wrong line, wrong piece picked, a different error), stop now and report the exact error and the shape you need; don't try another fixture variation.
 
+**Call made mid-build, 12-17 11:41 (orchestrator, to t6822):** Your connection diagnostics show the plan's directions were backwards for this layout, not a fault in the rule: each single must run the same way as the double and quad track it continues. First read the singles' directions as stored in her save; if they are already one-way, keep them. Otherwise set 290/294/289 and 292/295 to the way of the track each joins at 332 and 321 (so OneWayReach can't occur). One try: if the baseline then gives NoRoomForCrossovers at Friesenstrasse, build the plan and run the full suite plus the ignored test; if it gives anything else, stop and report the error. On failing tests: fix your own code and carry on; ask before changing an expected result, loosening a check, or changing a rule.
+
 **Why this is a model change, not a patch.** Her case never runs through Berlin-only code. It removes the one place
 where stub turns ask how many tracks a piece holds, which the rest of the game stopped asking at R1.
 - **Adds:** one small test, "this single branches off a track at both ends". It is the track rules' own definition of
