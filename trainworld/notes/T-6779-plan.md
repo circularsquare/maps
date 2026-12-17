@@ -1,5 +1,9 @@
 # T-6726 design 2: every join lays correctly, nothing refused for it (12-17, for T-6779)
 
+**Call before build (orchestrator 23, 12-17):** case D, if reachable, bends the branch's last ramp to meet the host's
+moved rails. Her answer: "let it bend yeah ... thatd only really happen as a result of a station edit in which case its
+kinda just a secondary consequence of that" (a-2026-12-17-3).
+
 Read-only, design6726, master d23af7f50 plus the uncommitted t6726 tree. Her 12-17: "i dont want that refusal. they
 should just join correctly." Goal T4 lists the only reasons a drawn track is refused; rails not lining up isn't one.
 Paths under `trainworld/sim/src/track/`. Nothing here was run.
