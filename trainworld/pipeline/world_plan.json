@@ -8800,7 +8800,7 @@
    "order": 91,
    "id": "mai",
    "name": "Manila",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -8816,8 +8816,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B44068258109216",
@@ -21171,8 +21171,7 @@
     "gate_sha": {
      "json_sha256": "062a195630a354eb0ea23e7b6eac9eaa37c678e605f0791b7438fb6be0db4c82",
      "bin_sha256": "43fdf70d12d32c73a2cf3371ab91721dcd48133075616c5bc3b3c99de41eafa8"
-    },
-    "claim": "20261217-055522"
+    }
    }
   },
   {
@@ -22721,7 +22720,7 @@
    "order": 241,
    "id": "ceb",
    "name": "Cebu City",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -22737,8 +22736,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B26189357704702",
@@ -27594,7 +27593,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:13:04",
     "shipped": "2026-12-17T06:44:31",
-    "claim": "20261217-055522",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.7,
@@ -27956,7 +27954,7 @@
    "order": 300,
    "id": "ang",
    "name": "Angeles",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -27972,8 +27970,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B17687282333707",
@@ -31602,7 +31600,7 @@
    "order": 347,
    "id": "dav",
    "name": "Davao City",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -31618,8 +31616,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B91191595931392",
@@ -35644,7 +35642,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:12:17",
     "shipped": "2026-12-17T06:44:32",
-    "claim": "20261217-055522",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 39.5,
@@ -37255,7 +37252,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:12:50",
     "shipped": "2026-12-17T06:44:32",
-    "claim": "20261217-055522",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 51.8,
@@ -45409,7 +45405,6 @@
      "json_sha256": "e4ac4d51d3b3c82f17f1284f17d976c1b0038e28d9a754356fbdeda22c1b052a",
      "bin_sha256": "b20e5be6b5cc7647b9af9ffda33b1fbf7873e7cd5553b422d24e5d0f87d77ce9"
     },
-    "claim": "20261217-055522",
     "shipped": "2026-12-17T06:44:30"
    },
    "source": {
@@ -49781,7 +49776,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:13:19",
     "shipped": "2026-12-17T06:44:33",
-    "claim": "20261217-055522",
     "steps": {
      "build": 79.2,
      "stations": 4.5,
@@ -49974,7 +49968,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:11:53",
     "shipped": "2026-12-17T06:44:34",
-    "claim": "20261217-055522",
     "steps": {
      "build": 32.5,
      "stations": 3.5,
@@ -50452,7 +50445,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:13:41",
     "shipped": "2026-12-17T06:44:35",
-    "claim": "20261217-055522",
     "steps": {
      "build": 50.3,
      "stations": 16.3,
@@ -50837,7 +50829,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:14:15",
     "shipped": "2026-12-17T06:44:35",
-    "claim": "20261217-055522",
     "steps": {
      "build": 42.5,
      "stations": 6.2,
@@ -51033,7 +51024,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:13:48",
     "shipped": "2026-12-17T06:44:36",
-    "claim": "20261217-055522",
     "steps": {
      "build": 30.6,
      "stations": 5.5,
@@ -51350,7 +51340,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:14:56",
     "shipped": "2026-12-17T06:44:38",
-    "claim": "20261217-055522",
     "steps": {
      "build": 51.0,
      "stations": 8.0,
@@ -51643,7 +51632,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:15:29",
     "shipped": "2026-12-17T06:44:39",
-    "claim": "20261217-055522",
     "steps": {
      "build": 44.4,
      "stations": 4.1,
@@ -51835,7 +51823,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:14:40",
     "shipped": "2026-12-17T06:44:37",
-    "claim": "20261217-055522",
     "steps": {
      "build": 32.6,
      "stations": 4.0,
@@ -51959,7 +51946,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:14:42",
     "shipped": "2026-12-17T06:44:38",
-    "claim": "20261217-055522",
     "steps": {
      "build": 22.8,
      "stations": 3.6,
@@ -52198,7 +52184,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:15:54",
     "shipped": "2026-12-17T06:44:40",
-    "claim": "20261217-055522",
     "steps": {
      "build": 55.7,
      "stations": 15.7,
@@ -52474,7 +52459,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:16:26",
     "shipped": "2026-12-17T06:44:41",
-    "claim": "20261217-055522",
     "steps": {
      "build": 84.3,
      "stations": 4.7,
@@ -52706,7 +52690,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:16:25",
     "shipped": "2026-12-17T06:44:42",
-    "claim": "20261217-055522",
     "steps": {
      "build": 32.8,
      "stations": 9.2,
@@ -52963,7 +52946,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:16:14",
     "shipped": "2026-12-17T06:44:42",
-    "claim": "20261217-055522",
     "steps": {
      "build": 34.5,
      "stations": 6.2,
@@ -53148,7 +53130,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:17:38",
     "shipped": "2026-12-17T06:44:43",
-    "claim": "20261217-055522",
     "steps": {
      "build": 34.8,
      "stations": 3.3,
@@ -53319,8 +53300,7 @@
     "gate_sha": {
      "json_sha256": "86183cd3d75d47d9b2d4dc6bd7aabd2810f4b976245476552ce13ed547a91bbf",
      "bin_sha256": "76ae4b94bbeb61f91b22a300e7223f6ba377d2d578cd94add760cdf57373a073"
-    },
-    "claim": "20261217-055522"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6793: the 2025 census puts Jeju at about 669k against the plan row's GHSL 443k (1.51); the census is the real figure, as in China's T-4044 relaxes"
@@ -53599,7 +53579,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:21:10",
     "shipped": "2026-12-17T06:44:46",
-    "claim": "20261217-055522",
     "steps": {
      "build": 144.8,
      "stations": 10.3,
@@ -53745,7 +53724,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:17:09",
     "shipped": "2026-12-17T06:44:44",
-    "claim": "20261217-055522",
     "steps": {
      "build": 29.5,
      "stations": 2.7,
@@ -53855,7 +53833,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:17:05",
     "shipped": "2026-12-17T06:44:45",
-    "claim": "20261217-055522",
     "steps": {
      "build": 28.3,
      "stations": 2.1,
@@ -53953,7 +53930,6 @@
     "run_batch": "20261217-055522",
     "built": "2026-12-17T06:17:11",
     "shipped": "2026-12-17T06:44:45",
-    "claim": "20261217-055522",
     "steps": {
      "build": 25.9,
      "stations": 1.7,
@@ -147019,7 +146995,7 @@
    "id": "smg",
    "name": "San Miguel",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147035,8 +147011,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B36193121708082",
@@ -147113,7 +147089,7 @@
    "id": "lpa",
    "name": "Lipa City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147129,8 +147105,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "bbox": [
     120.957,
     13.763,
@@ -147186,7 +147162,7 @@
    "id": "spb",
    "name": "San Pablo City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147202,8 +147178,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "bbox": [
     121.206,
     13.963,
@@ -147266,7 +147242,7 @@
    "id": "nab",
    "name": "Nasugbu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147282,8 +147258,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B8927375136038",
@@ -147356,7 +147332,7 @@
    "id": "tna",
    "name": "Tanay",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147372,8 +147348,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B99469843476303",
@@ -147452,7 +147428,7 @@
    "id": "kpa",
    "name": "Kapatagan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147468,8 +147444,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B5960415358541",
@@ -147531,6 +147507,9 @@
       "top_zone_jobs_share 0.1532024399616344"
      ]
     }
+   },
+   "gate_relax": {
+    "pop_vs_plan": "T-6809: the 2020 census by municipality puts Kapatagan at about 418k against the plan row's GHSL 623k (0.67); the census is the real figure, as in T-2106's and T-6793's relaxes"
    }
   },
   {
@@ -147538,7 +147517,7 @@
    "id": "ler",
    "name": "Lemery",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147554,8 +147533,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B5665377491734",
@@ -147623,7 +147602,7 @@
    "id": "ctg",
    "name": "City of Balanga",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "PHL"
@@ -147639,8 +147618,8 @@
    "extracts": [
     "asia/philippines"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "PHL": [
      "30758251B46674947380799",
