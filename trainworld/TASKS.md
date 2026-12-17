@@ -162,8 +162,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The code landed 12-12 (24375d488). Left: one edit_bench run on NYC on master, to see whether removing a station now shows up in under 0.8 s; it was 1.06 s at landing, and T-6269 has cut more since. A bench builder runs it once T-6471 lets Claude builders run commands.
   - Goal: Removing a station on NYC shows up in under 0.8 s, with T-6273
   - Other: notes/T-6275.md, notes/T-6275-check.md
-- T-6311 [P1] {L:edit-speed} {goal:P2} Stop edits show up faster
-  - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' Beta exit condition: edits within 20% of 0.4.7. Survey: notes/T-6311-survey.md. Its parts: T-6320 (measure the players' 10-20 s wait first), T-6321 (panel stop edits send rows before the network), T-6322 (bounded slot search, needs her OK).
+- T-6311 [P1] {L:edit-speed} {goal:P2} Stop edits are within 20% of 0.4.7
+  - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' The slow slot search is fixed (T-6342) and quick clicks are grouped (T-6320). What's left is T-6345's browser bench on the three test saves; T-6804-T-6807 chase the edits still slower on NYC.
   - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
@@ -686,9 +686,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-5899 [P2] {L:buses} Buses carry too many riders against rail
-  - Context: Her call on rule A (buses pay the 2+2 boarding minutes trains pay) once T-5901 fixes the rider count
-  - Goal: Find which demand rule makes a slow bus this strong, and propose a fix to her
+- T-5899 [P2] {L:buses} Should buses pay rail's boarding minutes?
+  - Context: The inflated rider count is fixed (T-5901). What's left of "buses too strong" is rule A: buses pay the 2+2 boarding minutes trains pay. It would cut Bus 7 about 25-35% (a guess) and hit short feeders hardest. Options and numbers: notes/T-5899.md. Judge it on T-5954's figures.
+  - Goal: She picks rule A or leaves buses as they are, and the pick is built
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
   - Goal: She sees how much this round's bus changes move NYC and Belgrade
@@ -815,6 +815,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Discord 12-17 (player Shubun, picture in artifacts/trainworld/review/discord-controls-2026-12-17.png): drawing double onto single track where a leftover branch meets, only one track joined, the single went one-way and the line was refused. R66 says both join and the single stays two-way. Reproduce on master first (T-6612, T-6718, T-6491, T-6726 may have changed it). About 40-60 min.
   - Goal: A double drawn onto single track at a branch point joins both tracks and the single stays two-way
   - Other: artifacts/trainworld/review/discord-controls-2026-12-17.md
+- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks
+  - Context: Her 12-17 (a-2026-12-17-10): draw a double, keep placing and switch to single: the single joins both tracks; new row R105. L1 of notes/T-6483-plan.md: deletes the bend-side guess in single_track_pick, one test flips; a single started at a clicked track still joins only that one. About 40 min.
+  - Goal: A single that carries on a double's run with no track clicked joins both tracks, and the double's rails don't move
+  - Other: notes/T-6483-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

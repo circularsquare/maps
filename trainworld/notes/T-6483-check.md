@@ -1,0 +1,25 @@
+VERDICT: simplest
+L1 drops one condition (`mine.abs() <= STRAIGHT_ON_M`) in [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1613-L1618) so "no track clicked" (`goOn` in [trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L210-L228)) naturally fans both tracks without a new flag or state; L2 deletes dead/duplicate fallback code and folds R57, R66, and R69 into one row.
+
+2. edit time ok
+L1 removes a check in `single_track_pick` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1613)) and L2 removes a lateral-offset fallback ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1495-L1510)) and a heading loop ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L992-L1008)); no scans, caches, or whole-save work added.
+
+3. derived state: none
+No stored fields or derived state added; L1 relies on existing `lay_joins` / `pair_window` and L2 only deletes fallbacks.
+
+4. visible: as asked
+L1 matches Anita's 12-17 choice (double continuing to single with no track clicked joins both tracks, including zoomed-out no-pick; clicked track stays one track; placed double does not move). L2 is player-invisible.
+
+4b. limits: ok
+No speed or memory stop rules. Dropping `mine.abs() <= STRAIGHT_ON_M` in `single_track_pick`'s node branch ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1613)) only removes the old T-3956 bend-side guess that Anita explicitly chose to replace, and the plan names what it held up.
+
+5. gaps: three small fixes needed before launch (all readers in the plan's Readers table match `git grep`; done commands, fixtures, and pricing are fine; no new off-by-default mode):
+- **L2 R66 Check cell exceeds `MAX_TESTS = 5`:** [T-6483-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6483-plan.md#L90) says "Check: the union of their tests", but R57 (4) + R66 (5) + R69 (4) = 13 tests ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L81), [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L97), [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L102)), which [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L9) / [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L110-L111) will reject. Pick at most 5 tests covering end, branch, and multi-piece cases.
+- **L2 `link_pick` crossover-port guard:** `link_pick` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L994)) currently skips crossover singles via `net.linked_onto(r.node, p, j).is_some()`, which `Network::clicked_end` ([conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L974-L987)) does not check. Keep that crossover-port filter when switching `link_pick` to `clicked_end` (e.g. find the port in `p` and check `linked_onto(r.node, p, j).is_none()`).
+- **L1 test helper name & Check cell:** [T-6483-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6483-plan.md#L64) says "`set_route_join` naming slot 0 then 1", but `set_route_join` ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L2470)) takes coordinates while `set_route_pick` ([draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L434)) names slots. Also, if "Clicked stays one track" is a separate `#[test]` in [trackedit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/trackedit_tests.rs#L25), name it in R68's Check cell ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L98), currently 3 tests) or fold it into `a_single_carrying_on_a_double_joins_both_tracks` so `track-rules.mjs` passes. (Minor naming note: [T-6483-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6483-plan.md#L29) calls the rollback `apart_join`; in master it is `unmet_joins` in [ends.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ends.rs#L157-L172), called at [reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L80), which does filter `edge_tracks >= 2` at [ends.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ends.rs#L163).)
+
+6. goal T5: true after this plan
+goals: none further away
+T-6820 and T-6483 are the only open tasks tagged `{goal:T5}` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L767), [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L818)); after L1 + L2, clicked tracks stay exact and the leftover click guesses are gone. No new refusal or rollback is introduced (Track 4, Track 9 unaffected); Track 1 holds and is tested for blueprint and built doubles; Track 8 is net -1 rule row across L1 (+1, R105 per Anita's 12-17 call) and L2 (-2).
+
+CHECK: PASS WITH FIXES
