@@ -126,20 +126,20 @@ fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
 
 /// I5 over every line of `a`, the same three checks as `railPolylines.ts`'s `i5Breaks`: consecutive entries of one
 /// chain (same line, run and branch) drawn more than `JOIN_M` apart, branches with neither end node on a spine of
-/// their line, and stand points more than `STAND_M` off every routed polyline of their line. Returns the joins checked
+/// their line, and stand points more than `STAND_M` off their line's routed rows on their own piece. Returns the joins checked
 /// and every break as text.
 pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let rows = routed(&all);
     let (mut joins, mut out) = (0, vec![]);
-    let mut by_line: std::collections::HashMap<u32, Vec<&[f64]>> = std::collections::HashMap::new();
+    let mut by_piece: std::collections::HashMap<(u32, u32), Vec<&[f64]>> = std::collections::HashMap::new();
     let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
     let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
     for (k, &q) in rows.iter().enumerate() {
         assert!(row_pts(q, &pts).len() >= 2, "entry {q:?}");
         let l = q[0] as u32;
-        by_line.entry(l).or_default().push(q);
+        by_piece.entry((l, q[3] as u32)).or_default().push(q);
         if q[13] == -1.0 {
             let s = spine_nodes.entry(l).or_default();
             s.insert(q[11] as u32);
@@ -175,7 +175,8 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     for s in sv.chunks(STAND_STRIDE) {
         let l = s[0] as u32;
         let p = [s[12], s[13]];
-        let d = by_line.get(&l).into_iter().flatten().map(|r| dist_to(p, row_pts(r, &pts))).fold(f64::INFINITY, f64::min);
+        let d = by_piece.get(&(l, s[10] as u32)).into_iter().flatten()
+            .map(|r| dist_to(p, row_pts(r, &pts))).fold(f64::INFINITY, f64::min);
         if !(d <= STAND_M) {
             out.push(format!("line {l} node {}: run {} stop {} stands {d:.2} m off its line (piece {})", s[3], s[1], s[2], s[10]));
         }

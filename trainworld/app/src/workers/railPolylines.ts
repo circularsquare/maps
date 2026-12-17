@@ -127,11 +127,9 @@ export function linesById(buf: Float64Array): Map<number, Float64Array> {
   return out;
 }
 
-/** Line ids whose packed rows differ between `kept` and `fresh` under `sameBytes` (missing on either side counts as different). */
-export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: ReadonlyMap<number, Float64Array>): number[] {
+export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: ReadonlyMap<number, Float64Array>, ids: Uint32Array): number[] {
   const out: number[] = [];
-  for (const [id, b] of fresh) if (!sameBytes(kept.get(id), b)) out.push(id);
-  for (const id of kept.keys()) if (!fresh.has(id)) out.push(id);
+  for (const id of ids) if (!sameBytes(kept.get(id), fresh.get(id))) out.push(id);
   return out;
 }
 
@@ -200,10 +198,11 @@ export function consecutiveRows(p: ChainRow, q: ChainRow) {
 
 /** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`), on the routed rows (T-6004: stroke rows left
  * out): consecutive entries of one chain (same line, run and branch) that end and start more than `I5_JOIN_M` apart,
- * branches with neither end node on a spine of their line, and stand points more than `I5_STAND_M` off every polyline of
- * their line. */
+ * branches with neither end node on a spine of their line, and stand points more than `I5_STAND_M` off their line's
+ * routed rows on their own piece. */
 export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame): I5Break[] {
-  const rows = lineEntryRows(lines).filter((q) => !(q.flags & LINE_STROKE)), out: I5Break[] = [], byLine = new Map<number, LineEntryRow[]>();
+  const rows = lineEntryRows(lines).filter((q) => !(q.flags & LINE_STROKE)), out: I5Break[] = [];
+  const byLine = new Map<number, Map<number, LineEntryRow[]>>();
   // a row's first and last point
   const ends = (q: LineEntryRow): [number, number, number, number] | null => {
     if (q.pts.length < LINE_PT_STRIDE) return null;
@@ -213,9 +212,12 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame
   const spineNodes = new Map<number, Set<number>>();
   const branches: { line: number; run: number; branch: number; first: LineEntryRow; lastB: number }[] = [];
   for (let k = 0; k < rows.length; k++) {
-    const q = rows[k], v = byLine.get(q.line);
+    const q = rows[k];
+    let pieces = byLine.get(q.line);
+    if (!pieces) byLine.set(q.line, (pieces = new Map()));
+    const v = pieces.get(q.piece);
     if (v) v.push(q);
-    else byLine.set(q.line, [q]);
+    else pieces.set(q.piece, [q]);
     if (q.branch === -1) {
       let s = spineNodes.get(q.line);
       if (!s) spineNodes.set(q.line, (s = new Set()));
@@ -242,7 +244,8 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame
     }
   }
   for (const s of standRows(stands)) {
-    const d = Math.min(...(byLine.get(s.line) ?? []).map((r) => distTo(s.x, s.y, r.pts)));
+    let d = Infinity;
+    for (const r of byLine.get(s.line)?.get(s.piece) ?? []) d = Math.min(d, distTo(s.x, s.y, r.pts));
     if (!(d <= I5_STAND_M)) out.push({ inv: "I5", line: s.line, node: s.node, cause: "stand off its line", at: frame.toLonLat(s.x, s.y),
       size: Number.isFinite(d) ? { value: d, unit: "m" } : undefined, detail: `run ${s.run} stop ${s.stop} stands ${Number.isFinite(d) ? d.toFixed(1) : "?"} m off its line (piece ${s.piece})` }); // i18n-ignore: dev only
   }

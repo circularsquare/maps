@@ -1,11 +1,11 @@
 // T-5477: the track model's runtime invariants (sim/src/track/invariants.rs), on for dev builds, the 8800 server and
-// `?invariants=1`: the lines an edit touched once its follow-up has run, and an idle sweep of every line, a few a second
-// (faster once after a game opens), each break posted to the page (ui/InvariantPill.tsx).
+// `?invariants=1`: immediate edit checks after follow-up, then I1, I2 and I5 together while quiet.
+// Changed lines go first, so a break can still be traced to the edit that caused it.
 
 import type { InvariantBreak } from "./protocolState";
-import { cs, send } from "./clockState";
+import { cs, lappedAsync, send } from "./clockState";
 import { drawnJoinBreaks } from "../map/drawnJoins";
-import { drawnLines, game, keptLineRails } from "./clockMain";
+import { drawnLines, game, keptLineRails, stateRows } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
 import { i5Breaks, linesById, linesDiffer } from "./railPolylines";
@@ -15,12 +15,13 @@ const TICK_MS = 200;
 const IDLE_LINES = 1, OPEN_LINES = 50;
 
 let on = false;
-let queue: number[] = [];
+let queue = new Set<number>();
+const priority = new Set<number>();
 let sweptGame = -1;
 let opening = false;
 let editedGame = -1;
 let queued = false;
-let drawnDirty = false;
+let drawnRead = -1;
 
 export function startInvariants() {
   on = true;
@@ -35,57 +36,70 @@ function post(json: string) {
   if (breaks.length) send({ kind: "invariants", breaks });
 }
 
-/** T-5473 I5 (drawn equals routed) over every line's drawn polylines and stand points */
-function checkDrawn(model: NonNullable<typeof cs.api>) {
-  const fresh = model.line_polylines();
-  const breaks = i5Breaks(fresh, model.stop_stand_points(), cs.frame);
-  const kept = keptLineRails(model);
+function checkDrawn(model: NonNullable<typeof cs.api>, ids: Uint32Array, kept: ReturnType<typeof keptLineRails>) {
+  const fresh = model.line_polylines_of(ids);
+  const breaks = i5Breaks(fresh, model.stop_stand_points_of(ids), cs.frame);
   if (kept) {
     const { rails, entries } = drawnLines();
-    for (const b of drawnJoinBreaks(rails, entries)) breaks.push(b);
-    for (const line of linesDiffer(kept, linesById(fresh))) {
+    for (const b of drawnJoinBreaks(rails, entries, ids)) breaks.push(b);
+    for (const line of linesDiffer(kept, linesById(fresh), ids)) {
       breaks.push({ inv: "I5", line, node: null, cause: "kept rows out of date", detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }
   }
   if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, opening, name: model.line_name(b.line) })) });
 }
 
-/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4); full-map I5 waits for a quiet sweep */
+/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4) */
 export function checkEditInvariants() {
   if (!on || !cs.api) return;
   editedGame = game;
   opening = false;
   post(cs.api.check_invariants_edit());
-  drawnDirty = true;
+}
+
+function canSweep() {
+  return cs.api && !panicState.modelDown && !cs.midLoad && !followUp && quiet() ? cs.api : null;
 }
 
 function tick() {
-  if (queued || !cs.api || panicState.modelDown || cs.midLoad || followUp) return;
+  if (queued || !canSweep()) return;
   queued = true;
   // (in the message queue, so it never reads a model a message is part way through)
-  cs.messages = cs.messages.then(sweepSome).catch((err) => send({ kind: "error", message: String(err) })).finally(() => { queued = false; });
+  cs.messages = cs.messages.then(() => lappedAsync("invariants sweep", sweepSome))
+    .catch((err) => send({ kind: "error", message: String(err) })).finally(() => { queued = false; });
 }
 
 async function sweepSome() {
-  const model = cs.api;
-  if (!model || panicState.modelDown || cs.midLoad || followUp) return;
+  const model = canSweep();
+  if (!model) return;
   try {
     // (a model rebuilt after a panic starts its switch off again)
     model.set_invariants(true);
-    const lines = () => Array.from(model.invariant_lines()).reverse();
-    // (I5 reads every line at once, so once a lap or once quiet after an edit)
-    const newLap = sweptGame !== game || !queue.length;
-    if (newLap) {
+    const kept = keptLineRails(model);
+    const changed = kept && sweptGame === game && drawnRead !== stateRows.readNumber
+      ? stateRows.changedSince(drawnRead, 2) : undefined;
+    if (sweptGame !== game || (!queue.size && !priority.size) || changed === null) {
       opening = sweptGame !== game && editedGame !== game;
       sweptGame = game;
-      queue = lines();
+      priority.clear();
+      queue = new Set(model.invariant_lines());
+      if (kept) for (const id of kept.keys()) queue.add(id);
+      else drawnRead = -1;
     }
-    if (newLap || (drawnDirty && quiet())) {
-      drawnDirty = false;
-      checkDrawn(model);
+    if (kept) drawnRead = stateRows.readNumber;
+    if (changed) for (const id of changed) {
+      queue.delete(id);
+      priority.add(id);
     }
-    const ids = queue.splice(Math.max(0, queue.length - (opening ? OPEN_LINES : IDLE_LINES)));
-    post(model.check_invariants_lines(Uint32Array.from(ids)));
+    const ids = new Uint32Array(Math.min(opening ? OPEN_LINES : IDLE_LINES, priority.size + queue.size));
+    for (let i = 0; i < ids.length; i++) {
+      const pending = priority.size ? priority : queue;
+      ids[i] = pending.values().next().value!;
+      pending.delete(ids[i]);
+    }
+    post(model.check_invariants_lines(ids));
+    if (!ids.length) return;
+    checkDrawn(model, ids, kept);
   } catch (err) {
     if (isPanic(err)) await recover(err, "the invariants sweep", MODEL_RESTORED); // i18n-ignore: diagnostics
     else send({ kind: "error", message: String(err) });

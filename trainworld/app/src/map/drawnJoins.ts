@@ -39,11 +39,11 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   return { x, y, px: x + axis.x * offset, py: y + axis.y * offset, axis, shift };
 }
 
-export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: ReadonlyMap<number, LineEntry>): I5Break[] {
+export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: ReadonlyMap<number, LineEntry>, ids: Uint32Array): I5Break[] {
   const out: I5Break[] = [], views = bandViews();
-  for (const [line, lr] of rails) {
-    const entry = entries.get(line);
-    if (!entry || entry.rails !== lr.key) continue;
+  for (const line of ids) {
+    const lr = rails.get(line), entry = entries.get(line);
+    if (!lr || !entry || entry.rails !== lr.key) continue;
     const pair = (r: DrawnLineRow) => (lr.strokes[r.drawnBy]?.flags & LINE_PAIR) !== 0;
     for (let i = 1; i < lr.rows.length; i++) {
       const p = lr.rows[i - 1], q = lr.rows[i];
