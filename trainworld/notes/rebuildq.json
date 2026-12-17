@@ -2,6 +2,35 @@
   "world_cores": 6,
   "jobs": [
     {
+      "id": "t6809-ph-rebuild",
+      "task": "T-6809",
+      "what": "the 12 rows built again on the 2020 census, then the Philippines solved with no cut at 5 km (unit ceb-ph, 98 packs), the market, the fit settle and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "rebuild",
+        "T-6809",
+        "mai,ceb,ang,dav,smg,lpa,spb,nab,tna,kpa,ctg,ler",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t6809-ph-plan"
+      ],
+      "need_gb": 4,
+      "est_min": 110,
+      "note": "one region asia/philippines; fixed in the solve: ID ktt, MY kta sep sna tua; mpn in no unit; world_run backs up ID,MY,PH (335 packs, 0.48 GB); exit 3 names the restore.py undo"
+    },
+    {
       "id": "t1933-us",
       "task": "T-1933",
       "what": "the nine US metro packs built again so each airport's jobs sit on its terminals, then places, routes, merge, everyday rates, gate, the NE corridor join and a freeze",
@@ -62,10 +91,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -97,139 +126,6 @@
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
     },
     {
-      "id": "t3033-cn-w1",
-      "task": "T-6052",
-      "what": "wuq built again after the unit moves (wave 1 of 2), then the join for CHN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "wuq",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t3033-cn-w2",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      },
-      "task": "T-6052",
-      "what": "tia built again after the unit moves (wave 2 of 2), then the join for CHN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "tia",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-cn-w1"
-      ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-cn-k2-w1",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      },
-      "task": "T-6052",
-      "what": "ksg and yrk built again under the REST_MIN_KM2 outline rule (kind 2, wave 1 of 2): they leave Akto and Peyziwat (753 and 485 km2) to pey; then the join for CHN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "ksg,yrk",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-cn-w2"
-      ],
-      "est_min": 40,
-      "note": "only after T-3033's REST_MIN_KM2 osm_units change has landed; cutters first, pey second (check build log for any other neighbour row left land); exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-cn-k2-w2",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      },
-      "task": "T-6052",
-      "what": "pey built again under the REST_MIN_KM2 outline rule (kind 2, wave 2 of 2): it fills Akto and Peyziwat left by ksg and yrk, mending its split; then the join for CHN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "pey",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-cn-k2-w1"
-      ],
-      "est_min": 30,
-      "note": "takes back the land ksg and yrk left; run after t3033-cn-k2-w1; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t3033-in-w1",
       "task": "T-6054",
       "what": "bku built again after the unit moves (wave 1 of 2), then the join for IND and a freeze",
@@ -254,10 +150,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -313,10 +209,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -542,38 +438,6 @@
       }
     },
     {
-      "id": "t1765-cn",
-      "task": "T-1765",
-      "what": "China's 61 county-town zones whose origin sits over 25 km outside their town, rebuilt with origins on their town's densest pixel, then their joint solve and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-1765",
-        "nnh,yzo,hzu,hnd,jgx,zug,fag,zox,nne,xau,jla,puh,sba,mlx,lgs,xni,sso,xca,lik,xus,zoa,jua,jnc,llg,lcg,nna,yit,sbb,lti,xud,yab,pah,til,yyn,nee,hbc,xya,sim,fsu,fni,wmi,puj,goh,yzn,tyu,wns,jut,yal,zoh,wec,ygx,roh,lgg,zaj,ery,lgl,jaw,sgd,gca,gyn,kei",
-        "--jobs",
-        "{cores}"
-      ],
-      "writes": [
-        "packs",
-        "registry",
-        "plan"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 300,
-      "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
-      "need_gb": 7,
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
       "id": "t1375-ca-replan",
       "task": "T-1375",
       "what": "Canada's zones replanned (Fraser Valley one zone, Whistler arm to Vancouver; ~30 rows regrouped by rules since T-1239)",
@@ -680,10 +544,10 @@
       "est_min": 60,
       "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -709,38 +573,6 @@
       "backup": false,
       "est_min": 480,
       "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, BRA has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt) | sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
-    },
-    {
-      "id": "t4065-pull",
-      "task": "T-4065",
-      "what": "the long-trip pull table rewritten in market_pull.json (rank line 19.755 - 1.0005 ln(people), 1,298 places): every zone file's pull and every market row worked out again, then local trips and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "trainworld/pipeline/light_pass.py",
-        "run",
-        "--jobs",
-        "{cores}",
-        "--steps",
-        "backup,market,trips,freeze",
-        "--backup",
-        "pre-T4065"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 60,
-      "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs.",
-      "hold": {
-        "until": [
-          "T-4065"
-        ],
-        "why": "Check market_pull.json against current zone boundaries before the full market refresh (T-4065)"
-      }
     },
     {
       "id": "t4366-mwh-plan",
@@ -878,38 +710,6 @@
       "note": "the sea work is cached, so a run redoes only the zones whose boundaries changed (docs/world-run.md says when outlines are rebuilt); notes/T-4722.md"
     },
     {
-      "id": "t4876-seo",
-      "task": "T-4876",
-      "what": "Seoul built again on today's code so ICN gets its staff figure in jobs (94k), then places, routes, merge, everyday rates, gate, Korea's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "seo",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "est_min": 140,
-      "need_gb": 1.5,
-      "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md\nHand-built rows now configured in the world plan. See notes/T-4876.md.",
-      "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
-      },
-      "backup": false
-    },
-    {
       "id": "t4876-riy-sa",
       "task": "T-4876",
       "what": "Riyadh, Dammam built again on today's code so RUH, DMM get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -942,102 +742,6 @@
       }
     },
     {
-      "id": "t4876-xia-cn-shaanxi",
-      "task": "T-4876",
-      "what": "Xi'an, Yuyang built again on today's code so XIY, UYN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "xia,yya",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 100,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-kun-cn-yunnan",
-      "task": "T-4876",
-      "what": "Kunming, Lanping built again on today's code so KMG, LJG get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "kun,lpx",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 105,
-      "need_gb": 5.8,
-      "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-yic-cn-hubei",
-      "task": "T-4876",
-      "what": "Wuhan, Qianjiang built again on today's code so WUH, SHS get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "wuh,qaj",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 105,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
       "id": "t4876-tor-ca",
       "task": "T-4876",
       "what": "Vancouver, Halifax built again on today's code so YVR, YHZ get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -1067,70 +771,6 @@
           "T-1375"
         ],
         "why": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-      }
-    },
-    {
-      "id": "t4876-lan-cn-gansu",
-      "task": "T-4876",
-      "what": "Jingyuan, Suzhou built again on today's code so LHW, DNH get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "jga,szu",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 95,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-chc-cn-jilin",
-      "task": "T-4876",
-      "what": "Changchun built again on today's code so CGQ get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "chc",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 70,
-      "need_gb": 3.7,
-      "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
       }
     },
     {
@@ -1269,166 +909,6 @@
       ]
     },
     {
-      "id": "t4876-shi-cn-jingjinji",
-      "task": "T-4876",
-      "what": "Gaocheng built again on today's code so SJW get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "goe",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 90,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-shn-cn-guangdong",
-      "task": "T-4876",
-      "what": "Zhuhai built again on today's code so ZUH get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "zhu",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 85,
-      "need_gb": 3.1,
-      "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-nac-cn-jiangxi",
-      "task": "T-4876",
-      "what": "Nanchang built again on today's code so KHN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "nac",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 80,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-yin-cn-ningxia",
-      "task": "T-4876",
-      "what": "Litong built again on today's code so INC get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "lit",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 65,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-jin-cn-shandong",
-      "task": "T-4876",
-      "what": "Longkou, Dongying built again on today's code so YNT, DOY get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "lnk,dgy",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 115,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
       "id": "t4876-mum-in-maharashtra",
       "task": "T-4876",
       "what": "Salcete built again on today's code so GOX get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -1461,38 +941,6 @@
       }
     },
     {
-      "id": "t4876-bao-cn-innermongolia",
-      "task": "T-4876",
-      "what": "Dongsheng, Xilinhot built again on today's code so DSN, XIL get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "dns,xln",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 100,
-      "need_gb": 3.7,
-      "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
       "id": "t4876-ahw-ir",
       "task": "T-4876",
       "what": "Isfahan County built again on today's code so IFN get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -1517,70 +965,6 @@
       "est_min": 105,
       "need_gb": 1.3,
       "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
-      "id": "t4876-chg-cn-sichuan",
-      "task": "T-4876",
-      "what": "Yibin built again on today's code so YBP get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "ybi",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 85,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
-    },
-    {
-      "id": "t4876-uru-cn-xinjiang",
-      "task": "T-4876",
-      "what": "Yizhou, Fukang built again on today's code so HMI get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "yik",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 75,
-      "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "China's switch to no cut (T-5548): fold into one China rebuild"
-      }
     },
     {
       "id": "t3375-kyi",
@@ -1609,10 +993,10 @@
       "need_gb": 2,
       "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -1640,10 +1024,10 @@
       "est_min": 60,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -1699,10 +1083,10 @@
       "est_min": 40,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -1734,59 +1118,6 @@
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
     },
     {
-      "id": "t5571-bo-w1",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "wae built again without the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "wae",
-        "--jobs",
-        "{cores}"
-      ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t5571-bo-w2",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "sac built again with the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "sac",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-bo-w1"
-      ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t5571-pk-w1",
       "task": "T-5571",
       "kind": "rebuild",
@@ -1811,10 +1142,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -1846,98 +1177,6 @@
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
     },
     {
-      "id": "t5571-cn-hfe-plan",
-      "task": "T-5571",
-      "what": "Plan edit: fii retired into hef (Feixi (Hefei airport))",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5571/t5571-cn-hefei.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "est_min": 2,
-      "note": "retires fii into hef in the plan, sets hef planned",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      }
-    },
-    {
-      "id": "t5571-cn-hfe-ret",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      },
-      "task": "T-5571",
-      "what": "fii unregistered and its pack files moved to data/work/pre-T5571/retired/ before hef rebuilds",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5571/t5571-cn-hefei.json",
-        "retire",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "packs",
-        "registry",
-        "successors"
-      ],
-      "locks": "packs",
-      "backup": true,
-      "after": [
-        "t5571-cn-hfe-plan"
-      ],
-      "est_min": 2,
-      "note": "unregisters fii; keep adjacent to t5571-cn-hfe-build"
-    },
-    {
-      "id": "t5571-cn-hfe-build",
-      "hold": {
-        "until": [
-          "T-5548"
-        ],
-        "why": "T-5548 (maps-a4 12-08 09:35, plan section 4): China's switch (T-5548: China's reach measured and looked at, notes/no-cut-plan.md)"
-      },
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "hef built again with Feixi (Hefei airport)'s land, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "hef",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-cn-hfe-ret"
-      ],
-      "est_min": 40,
-      "note": "retired row gives nothing; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t5571-kh-ret",
       "task": "T-5571",
       "what": "knd unregistered and its pack files moved to data/work/pre-T5571/retired/ before phn rebuilds",
@@ -1961,10 +1200,10 @@
       "est_min": 2,
       "note": "unregisters knd; keep adjacent to t5571-kh-build",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     },
     {
@@ -1995,10 +1234,10 @@
       "est_min": 30,
       "note": "retired row gives nothing; exit 3 names the restore.py undo",
       "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "her": {
+          "on": "2026-12-15",
+          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
+        }
       }
     }
   ]
