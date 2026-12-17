@@ -21,8 +21,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    counts (her 12-17). Running 11:59: Opus planner helper t6730p (board helper) rewrites the plan with all her
    answers, sizes/splits it by landing, writes Serbia/Poland targets for her into notes/T-6730.md. Then: Neon plan
    check, show her Serbia/Poland, file the split, build; sim/ and app/ landings are the trainworld orchestrator's. Ack filed.
-3. **Explorer and twtrips:** T-6812 (twdemand stubs, place colours) Astra t6812 started 11:58. T-6841 (twtrips
-   country totals on hover, Airports tab map fix) Astra t6841 started 11:59. Land both, check on 8800.
+3. **Explorer and twtrips:** T-6812 landed 12:05 (dd2de170e). twdemand's map ask fails (KeyError 'wdc', helper.py
+   prepare) while the US build has wdc out of registry.json; check it on 8800 once t6814-us-build ends. T-6841 (twtrips
+   country totals on hover, Airports tab map fix, plus her tiny-country click dots) Astra t6841, started 11:59.
    Then T-6813 (status warning), T-6741 stage 3 (dials).
 4. **Done 12-17:** China (T-6709), Korea (T-6793), the Philippines (T-6809, T-6056), T-6802 (freeze refresh step),
    T-6716 (check 1,630 pairs 1.000). Thinking stage, start nothing: T-6818 (far trips from flights), T-6778 (purposes).
