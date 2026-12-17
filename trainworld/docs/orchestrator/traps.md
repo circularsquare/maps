@@ -12,7 +12,12 @@ notes/T-4088.md.
   editing them to pause): `cmd /c "git diff -- <files> > x.patch"` (PowerShell's Out-File adds a BOM and CRLFs), `git checkout -- <files>`,
   land, `git apply --3way` it, `git reset -- <files>`.
 - Staging only some hunks of a file: `checks/keep_hunks.py`. Of a JSON file: parse the staged blob (`git show :<path>`) first; a line-level
-  stage can put keys after the closing brace.
+  stage can put keys after the closing brace. After `tasks.py` moved a task block (launch, finish), keep_hunks on TASKS.md can commit a
+  duplicate or drop a task: count the ids in `git show HEAD:trainworld/TASKS.md` after staging.
+- `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths.
+- Persistent processes, never kill: `serve.py` (8800) and `rebuildq.py run`.
+- Never clear `trainworld/data/work/pre-T5548`: Anita wants it kept indefinitely (her 12-14). The queue's disk limit is 40 GB.
+- A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
 - A new tree copies the main tree's uncommitted game json (market-rows, registry, local-splits, zone-aliases):
   `git -C .tw-trees/<t> checkout -- <those files>` (to the tree's HEAD, never master) before a review diff or a landing. A review diff misses
   untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.

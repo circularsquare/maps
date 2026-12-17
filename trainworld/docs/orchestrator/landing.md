@@ -41,7 +41,9 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
   (`pipeline/run_commit.py sync`); sync by hand (`run_commit.py sync [--freeze STAMP]`) only when a report says sync was skipped or refused.
   `agent-tree.mjs` refuses direct edits to `freeze.GAME` files, and the next sync overwrites any stray commit.
 - **Shared files** (`notes/handoff.md`, `notes/handoff-world.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`): stage only your own lines
-  (`checks/keep_hunks.py`); the other orchestrator may have uncommitted lines there.
+  (`checks/keep_hunks.py`); the other orchestrator may have uncommitted lines there. After keep_hunks commit with no `--` paths.
+- **Uncommitted on purpose**: `TODO.md` (hers), `notes/asks-log.jsonl`, `board-live.json`, `orch-messages.jsonl`, `agent-rounds.json`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`.
+- **Figure-diff scripts in a tree** end with `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/` before the tree remove line, or `agent-tree.mjs remove` refuses the dirty tree.
 - **Taking back a rule or doc change**: retype the lines by hand; revert a file only when it is many lines.
 
 ## Land and archive a tree
@@ -84,7 +86,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   report, then finish again.
 - The watch's `land together:` line groups unread trees ready for finish into one `--and` round. Fill its placeholders.
   A new round needs a new report, even when a temporary hold lifts.
-- **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).
+- **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved, for that tree (`release` ends it).
+- **Two trees adding names to the same track-rules row** conflict on rebase: merge the code column by hand, then `agent-tree.mjs continue <t>`.
+- **Land first, thank after**: a SendMessage to a builder, even a thanks, reopens its session, and `finish` refuses its tree until it hands back.
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 - **The landing's NYC figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours:

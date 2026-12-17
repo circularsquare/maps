@@ -58,15 +58,18 @@ have been going faster), and tell her which.
 - For a builder running only speed tests with no edits, use
   `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `builder.py new`.
   Omit `--files`. The launch records the reason, claims no files, skips overlap and leaves the retry count unchanged.
+- A bench or measuring brief names only the commands the worker runs; never `reports.py show` (orchestrator-only, `tree_guard` refuses it and the worker stops on it).
+- A resume note after a run with more than 10 failures says so: agent_cargo.py's rerun-note check needs a NEW `## Before rerun N` section each time and reads its cause table only with leading pipes (`| cause | count | what to do |`).
 - Agents don't call the advisor unless the brief says so; log each of your own advisor calls in notes/handoff-log.md (what was
   asked, whether it changed anything).
-- **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB each).
+- **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB each). In the Claude app never tick its Worktree box. Keep sessions in one permission mode (a held cross-session message drops after 5 minutes), and keep the terminal `claude` on PATH for claude_agent.py workers.
 
 ## Overlap (`checks/overlap.mjs`)
 
 - **Launch a writing tree with `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
   items, `#use` for use/import lines, or `path#*` to hold the whole file on purpose. Folders and bare code files are refused; an
-  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) never count, so they are never listed.
+  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) and test files never count, so they are never listed.
+- **A brief that has the worker rebase its tree** names `agent-tree.mjs continue <t>` for resolved conflicts (`git add` is refused).
 - **The launch refuses**, naming the owner and shared functions, when they meet another open tree's changed or declared parts or the main
   tree's uncommitted files (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner
   holds a shared hotspot (the save-format files and the others in `HOTSPOTS`).
@@ -115,7 +118,7 @@ have been going faster), and tell her which.
 
 **Helpers are Agent-tool subagents** for research, diagnosis, plans and reviews, which you can message while they run (SendMessage). They
 write notes, docs and artifacts only, and the code guard refuses a helper's recursive copy; building, benchmarks and data copies are a
-builder's, in its own tree, and a builder that measures or copies data removes what it made before it reports. `claude_audit.py` and
+builder's, in its own tree (an Agent-tool subagent has your permissions, so it can `git apply` or rebase; claude_agent.py workers rebase their own tree), and a builder that measures or copies data removes what it made before it reports. `claude_audit.py` and
 `gemini_audit.py` stay for the other model's checks; a Gemini orchestrator starts helpers only with those. So the board shows a
 helper: `venv\Scripts\python.exe trainworld/board/helpers.py add <name> --stage diagnosis|planning|helper [--task T-x] [--topic "..."]`
 when you start it, `helpers.py end <name>` when it reports.
