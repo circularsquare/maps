@@ -1,20 +1,23 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 7efad927-1bca-4472-b5d0-66adcde48838, name world data orch 14, account 1, since 2026-12-16 14:38
-Updated: 2026-12-16 19:50
+Updated: 2026-12-16 22:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-## Next (12-16 19:50, times local)
+## Next (12-16 22:55, times local)
 
-- **China (T-6709, notes/T-6709-plan.md):** job 5 `t6709-cn-solve` running since 15:45 (log
-  artifacts/trainworld/rebuildq/t6709-cn-solve-20261216-154541.log); 17 of 28 units passed by 18:32, ends ~21-22:00.
-  Then plan section 4's checks and the three fit numbers to her against the with-cut game; as expected ships with
-  `fit_board.py yes CN`; T-4044 closes when China ships. Until it ends nothing else writes packs and `finish` refuses
-  pipeline code.
-- **Then:** land t6753 (`finish t6753 --task T-6753`; read-only purpose fit, Neon fixes in, results notes/T-6753.md).
-  Launch T-6754 (go or no-go report): first her 17:45 fourth shape (steep power near, flatter power far, joined
-  smoothly; notes/T-6742.md), then the design's six tests. A report, not a gate; after it her call: stage 2 or not.
+- **China (T-6709, notes/T-6709-plan.md):** job 5 shipped all 716 rows; fit settle (1,542 s), freeze 20261216-224509
+  and sync c6160a349 done (434 zones moved over 20% since the 12-14 beta: data/frozen/20261216-224509/moved.md). Only
+  the drive table step hit its 60 min limit at tile 689/881 (searches cached), so the job ended failed. Rerun by hand
+  22:50 as artifacts/trainworld/scratch/orchestrator/cn-drives-1216.cmd (drives, @corridors, freeze, run_commit sync;
+  pid 22484; log cn-drives-1216.log beside it). When it ends clean: `rebuildq.py drop t6709-cn-solve` (rows shipped);
+  plan section 4's checks; the three fit numbers to her against the with-cut game (`fit_board.py measure CN` first if
+  not on the board); as expected ships with `fit_board.py yes CN`; T-4044 closes when China ships.
+- **Long trips by purpose:** T-6753 landed 22:50 (d0babacc4, notes/T-6753.md). Next T-6754 (go or no-go report):
+  plan check first (`gemini_audit.py` plan-check-generic, out notes/T-6754-check.md), then brief: her 17:45 fourth
+  shape (steep power near, flatter power far, joined smoothly; notes/T-6742.md) added to purpose_fit.py, then the
+  design's six tests and Carbon's adds. A report, not a gate; after it her call: stage 2 or not.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
   the board, parked. Agreed with trainworld orch 14: after China's job 5, run its 2.3 h market-only pass from t6732's
