@@ -72,8 +72,9 @@ Aim for 2.5-5 hours of continuous work a session, strictly orchestrating and ans
    review, a diff's file list is enough.
 8. **Chain commands only on success**: in PowerShell `A; if ($LASTEXITCODE -eq 0) { B }`, never a bare `;` between steps;
    independent commands go in separate calls.
-9. **The handoff is one block**: `notes/handoff.md` "Next" is one current-state block of at most 60 lines, rewritten in place,
-   older state deleted (git has it). Its other sections (questions tab, world data, only a person knows) stay.
+9. **The handoff is one block**: `notes/handoff.md` "Next" is one current-state block, rewritten in place, older state deleted
+   (git has it); the whole file stays within `HANDOFF_LINES` in `tools/tasks.py` (`tasks.py check` flags it). Its other sections
+   (from the questions tab, from world data) stay. State only: lessons and rules go in these docs.
 10. **Write-ups for her come from the agent that made them** (an assessment, a sort, a survey): it writes the message, you check
     and pass it on. More than about three tasks to file go to a Sonnet helper, which files them from a notes file and returns the ids.
 11. **Don't read files inside a tree**: it loads that tree's CLAUDE.md files (about 10k tokens). Use a screenshot's copy in

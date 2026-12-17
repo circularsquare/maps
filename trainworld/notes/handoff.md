@@ -1,21 +1,26 @@
 ﻿# Orchestrator handoff, trainworld
 
-Orchestrator: session 511bf1cc-fba0-4d47-ac11-52c026ec57b7, name trainworld orchestrator 16, account 1, since 2026-12-16 16:57
-Updated: 2026-12-16 20:05 (orch 16 handing over to standby D)
+Orchestrator: session 881c4fad-4f29-4b31-b764-8c36ea13b7f2, name trainworld orchestrator 19, account 1, since 2026-12-16 19:24
+Updated: 2026-12-16 19:24
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap 14.** **Goals: trainworld/GOALS.md.** Her 12-15: track rework and edit speed first; 2-3 track tasks at once. Live: beta 0.5.0.3, live game 0.4.7.4; no hotfixes unless she calls one. Next release 0.5.0.4: notes/plan-0.5.0.4.md (not updated for 12-16's landings).
 **8800:** 63b2ceb0a (freeze 20261216-020638). Since: T-6759, T-6647, T-6760 (landing now). Rebuild after the next round; tell her: waypoint-row add buttons, Add a track at stations, faster later clicks, lengthening onto curved track.
 **Landing now:** t6760 (T-6760, finish running in orch 16's session, log artifacts/trainworld/scratch/orchestrator/finish-t6760.log; Asia later clicks 145 -> 87 ms median, 293 -> 112 max). Then push master (50+ unpushed).
 **Running (reports reach the inbox):**
-- t6491 (T-6491, Astra): R90 her 30-word wording (a-2026-12-16-43): 'Adding a track takes its neighbour's drawn shape and spacing (10 m or more beside an outward platform); its ends join free ends they line up with, taking their way.' Review ok; test setup fixes approved 19:35 (plan top). Then full suite, land; tell her rule counts.
-- t6705c (T-6705, Astra, 19:21): plan notes/T-6705-plan4.md (her direction: auto crossovers at the nearest place along the line; R27 unchanged with its lent clause; R80 her approved wording, a-2026-12-16-46). Land with finish --goal-ok a-2026-12-16-46. Its held-saves run counts run-pasts removed: tell her. t6705b is obsolete: remove after reading its diff.
+- t6491 (T-6491, Astra): R90 her 30-word wording (a-2026-12-16-43): 'Adding a track takes its neighbour's drawn shape and spacing (10 m or more beside an outward platform); its ends join free ends they line up with, taking their way.' Done 19:30 (r-b76c9e6b): full suite 2197 passed, R90 updated, changelog t6491-1. Land after 16's T-6760 landing ends; add the DECISIONS line reversing the manual-only rule; tell her R90 row and word counts.
+- t6705c (T-6705, Astra, 19:21): plan notes/T-6705-plan4.md (her direction: auto crossovers at the nearest place along the line; R27 unchanged with its lent clause; R80 her approved wording, a-2026-12-16-46). Land with finish --goal-ok a-2026-12-16-46. R80 as approved is 35 words (gate cap 30): worker told to use a 29-word version; her OK asked (a-2026-12-16-48). The watch's t6491/t6764 reroute.rs clash is p6764's temporary timers (never land). Its held-saves run counts run-pasts removed: tell her. t6705b is obsolete: remove after reading its diff.
 - T-6595 ready to land (tree t6595; review fixed, r-b24a0756; bench b6595 done: NYC memory flat or better, bytes same, rail identical, load +10% one busy run, artifacts/trainworld/perfbench/compare-2026-12-170020.json). Add its DECISIONS lines from notes/T-6595.md; remove the hold file .tw-trees/t6595/artifacts/trainworld/benchhold/20261216-192041.json first.
+- p6764 (T-6764, Opus builder, tree t6764, 19:27, orch 19): native profile of the station hover check, Asia and NYC; report names which step grew. Then plan.
+- plan6762 (T-6762, Opus planner helper, 19:28, orch 19): design round, writes notes/T-6762-plan.md; then a Neon plan check.
+- t6705b obsolete, not yet removed: `agent-tree.mjs remove t6705b --force` was refused by auto mode (19:26); its three notes copied to notes/. Needs her OK or her own run.
 - Helper (orch 16, 19:40): moving "Only a person knows" lessons into docs; the section itself was dropped from this file (her 19:40 "yes drop 'only a person knows'").
 **Up next (planned + checked):** T-6761 (track first on load; starts after t6760 lands; her -44 "no": only track and station boxes early), T-6758 (edit_bench click run on --dist; after t6760, shares edit_bench.mjs), T-6763 (station tool sends no hover check while its click is on its way; plan 8e7214520, check PASS, commit notes/T-6763-check.md first).
-**To plan:** T-6764 (P2: station hover check 40-73 ms on her Asia save vs 10-19 ms on 11-29; profile first). T-6762 (P3, T-6647's two known limits; design round). T-6750 left: Asia pair once T-6758 lands. T-6603 left: one native World Sandbox day-73 load, master vs pre-T-6551.
-**Her OK pending:** two brief.py fixes (name agent-tree.mjs continue in every brief; take the plan the task names, not the first plan file under its id, as T-6705's brief took the dropped plan.md). Her handoff cap: whole file at most 70 lines (her 19:40 "lower handoff cap to 70 lines"); docs/orchestrator.md item 9 and the handoff skill (via the settings changer) still say 60 and list the dropped section: update both.
-**Waiting on her:** none open in asks.py (12-16 20:00). T-6553 strings pasted to her; her "text acknowledged" not yet given.
+**To plan:** T-6764 and T-6762 (running above). T-6750 left: Asia pair once T-6758 lands. T-6603 left: one native World Sandbox day-73 load, master vs pre-T-6551.
+- t6765 (T-6765, Astra, 19:33, orch 19): the two brief.py fixes she approved ("yes can do the 2 fbrief fixes"); tooling, no review needed.
+**Uncommitted from orch 19:** handoff cap 70: tasks.py HANDOFF_LINES and docs/orchestrator.md item 9 done (uncommitted, commit after 16 is done); handoff skill done (c17ab4d6f).
+**Unproven or owed (from orch 16):** gemini_agent.py resume after a stop is not yet proven live (T-6194's landing check proves it). A stale worktree entry for an old scratchpad `before` folder: `git worktree prune` clears it (after 16 is done). The publish skill still lacks the release-branch step (via the settings changer).
+**Waiting on her:** none open in asks.py; T-6553 strings acknowledged ("6553 ack").
 **Owed:** NYC figure diff for the 12-15/16 landings (list in git: this file at 2322f431a). T-6668 open though its main change landed; close with T-6705.
 **World data:** T-6732 lands from t6732 after world data's market-only pass ("From world data" below). China packs out on purpose (a "missing: data/packs" China line is expected).
 **Trees kept, no agent:** t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t5960l, t6720, t6731, t6732 world data's. t6305/t6431/t6438 and artifacts/trainworld/scratch/figdiff-t5668/A, B: data junctions inside, never delete recursively.

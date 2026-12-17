@@ -104,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
 - T-4442 [P2] {L:edit-speed} {goal:P1} Later clicks on running track under 100 ms
-  - Context: Next stage is T-6750 (each line's drawn rows built once per read). Asia later clicks 12-16: median 207 ms, waiting 139-243 ms behind rows; settle timing (106-152 ms) is the stage after.
+  - Context: Next stage: cut the rows read behind later clicks. Asia master 12-16 (b6750, loaded machine): later clicks median 145 ms, max 293 ms; rows read 100-229 ms (64-79%) in three of six; settle timing 35 ms and services 54 ms are smaller (T-6757 closed). T-6750's before-and-after pair waits on T-6758.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -139,6 +139,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
   - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
   - Other: notes/city-load-scale-2026-12-14.md
+- T-6761 [P2] {L:loading} First map shows track and stations before line ribbons
+  - Context: Her 12-16 (ask a-2026-12-16-37): 'can draw track first, doesn't matter that much to me'. NYC's first map is about 11 s on the beta against 7.7 s on 0.4.7.2; the last 2-3 s is working out where each line's ribbon goes beside the others (notes/T-6269*.md). Draw track and stations when ready, ribbons when that work ends. Needs a plan.
+  - Goal: NYC's map is usable (track and stations drawn) 2-3 s sooner; line ribbons follow
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -207,11 +210,17 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Deleting a station and undoing it raises no line.path-edge-missing on real NYC
   - Other: notes/T-6701.md
 - T-6750 [P2] {L:edit-speed} {goal:P1} Each line's drawn rows built once after a click
-  - Context: Left: a quiet-machine Asia clickrun pair, master after this landing vs master before (edit_bench has sLineRails only from this landing), to confirm later clicks wait less; 12-16's pair ran on a busy machine (tree 403-628 ms, master 5.8 s behind page long tasks).
+  - Context: The before-and-after Asia pair waits on T-6758 (the click run fails on production builds). Master 12-16 (loaded machine): rows read is the largest later-click wait, 100-229 ms, 64-79% of the slow clicks.
   - Goal: Asia later clicks wait less behind rows: the tree's rows read and line rails time below master's on the Asia pair.
-- T-6757 [P2] {L:edit-speed} {goal:P1} Settle timing splits into three pieces a click can interrupt (taking, 2026-12-16, agent t6757)
-  - Context: Next landing of T-4442, its own task. After T-6750 the settle timing piece (106-152 ms) is the biggest wait behind later clicks on running track; this splits it into gap pass, fit and end stands, each a point a click can commit on. Step 1 measures on her Asia save first. Astra, about 75 min. Plan: notes/T-4442-plan.md Plan: notes/T-4442-check.md
-  - Goal: Later clicks on running track wait about 50-70 ms less behind the settle timing
+- T-6758 [P3] {L:edit-speed} Edit bench click run works on a production build
+  - Context: The click run's track point helper (checks/lib/actions.mjs trackPoint) imports src/map/trackStrokes.ts, which a production build from perf_bench build doesn't serve, so edit_bench --dist dies at the first click (b6750, 12-16). Before-and-after pairs on old commits then need a tree per commit under Vite. About 20 min, Astra.
+  - Goal: edit_bench --dist runs the Asia click run, so a pair of production builds can be timed back to back
+- T-6763 [P2] {L:edit-speed} {goal:P1} Later clicks wait less behind the station preview
+  - Context: Next landing of T-4442 after T-6760. Asia 12-16 with T-6760 (b6760, artifacts/trainworld/scratch/t6760/b6760.md): later clicks median 87 ms, max 112 ms; the largest wait left is previewStation, 26-59 ms, 36-53% of four of six later clicks. Needs a plan (Opus planner).
+  - Goal: Every later click on running track on her Asia save confirmed within 0.1 s
+- T-6764 [P2] {L:edit-speed} {goal:P1} Station hover check is fast again on her Asia save (taking, 2026-12-16, agent p6764)
+  - Context: Found planning T-6763 (notes/T-6763-plan.md): the station tool's hover check (preview_station_pick, a trial add_station rolled back) costs 40-73 ms on her Asia trunk, against 10-19 ms on 11-29; it now costs more than a click's own apply. Needs a native profile first (which step grew), then a plan.
+  - Goal: The station hover check on her Asia save costs about what it did on 11-29 (10-19 ms)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -749,6 +758,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
   - Other: notes/T-6604.md
 - T-6621 [P3] {L:track-simplify} Delete the old add-point functions
+- T-6762 [P3] {L:track-simplify} {goal:T4} Lengthened platforms on drawn-off track refuse nothing with room
+  - Context: Two limits Neon's T-6647 review confirmed (artifacts/trainworld/review/T-6647-code-review.md): a parallel track close beside the connector can be refused (NoRoomToSpread) by mistake; a continuation with a permanent offset (TrackRec off, e.g. t5230's single-template station on 4 tracks) gets a short ramp under the platform, against R89. Test: t5230 lengthened 280 m, 30 m onto the connector (diagnosis r-f1f735b1). Needs a design round.
+  - Goal: Lengthening a platform onto track drawn off its curve never refuses a track that has room, and lays no ramp under the platform
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
@@ -832,12 +844,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6705 [P2] {L:track-rework} No line runs past its last stop to turn back
-  - Context: Her 12-15 (a-2026-12-15-45), as a fallback only: when the 450 m turnback search finds no spot, a line never runs on past its last stop to reverse at a far branch (game-day-324 L41 ran 27.7 km). Old saves turn at the last station by v0.4 turning; an edit is refused. Her 12-15 23:55 also folds in the lent turn point (an end station that can't turn trains, e.g. on one-way single track, lends its turnaround to the nearest place it can turn): it goes, the line shows broken; "measure how many cases get messed up" on held saves first. Changes R27 and D6, wording to her with the plan.
-  - Goal: No line runs past its last stop to reverse, lent turn points included; held saves lose the 14-172 km run-past detours
-- T-6752 [P3] {L:track-rework} Add a track runs through platforms across count changes
-  - Context: From T-6729: Add a track's station stretch (R97, station_stretch) stops where the track count or kind changes, so an added track ends partway along a platform that now crosses such a change. Needs a design round first (orchestrator's call at T-6729).
-  - Goal: An added track continues to the platform's end across a change in track count or kind
+- T-6705 [P2] {L:track-rework} Lines stop running far past their last stop (taking, 2026-12-16, agent t6705c)
+  - Context: Her 12-16 ~19:25: keep turning back at a station, a track end and past a junction (R27 unchanged); the run-past 'should juts be soolvable by adding mroe auto crossovers somewhere.' Design 3 (450 m from any stop) dropped. On game-day-324, lines 16 and 41 run 27-69 km past their last stop. Needs a design round.
+  - Goal: No line runs far past its last stop to turn back where an auto crossover could fit, and no line newly shows broken
+  - Other: Plan: notes/T-6705-plan4.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -991,6 +1001,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
 - T-6721 [P2] {L:checks} Landing never commits a tree's build output
   - Context: 12-16: finish's work-in-progress step committed t6564's sim/target-demand (7,500 build files) and t4442's (360) into their branches, because trees made before fdfc7dfb2 lack that ignore line. The round was stopped before master moved and the files were untracked by hand. About 20 min.
+- T-6765 [P2] {L:checks} Briefs give the plan the task names (taking, 2026-12-16, agent t6765)
+  - Context: Her 12-16 yes ('yes can do the 2 fbrief fixes'). T-6705's brief gave its worker the dropped notes/T-6705-plan.md, though its task named plan4 (brief.py plan_lines takes notes/<id>-plan.md first). Workers stopped on rebase conflicts not knowing agent-tree.mjs continue <tree> stages resolved files (git add is refused). Tooling, about 20 minutes.
+  - Goal: brief.py hands over the plan the task names and its check, never an older plan under the id; every brief names agent-tree.mjs continue for rebase conflicts
   - Goal: agent-tree.mjs finish and its WIP commit never stage sim/target-demand or other build output, whatever the tree's own .gitignore says
 - T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo
   - Context: agent_cargo.py's core wait, run inside a Codex (Astra) sandbox, can't create cores.json.lock, so Astra workers can't claim cores through it. Tooling.

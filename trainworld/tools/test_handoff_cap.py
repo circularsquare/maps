@@ -39,14 +39,14 @@ class HandoffCapCheckTest(unittest.TestCase):
         n = tasks.HANDOFF_LINES + 1
         code, out = self.check({"notes/handoff.md": n})
         self.assertEqual(code, 1)
-        self.assertIn(f"notes/handoff.md is {n} lines (keep it to about 80-{tasks.HANDOFF_LINES})", out)
+        self.assertIn(f"notes/handoff.md is {n} lines (keep it to at most {tasks.HANDOFF_LINES})", out)
         self.assertNotIn("handoff-world.md", out)
 
     def test_over_world_cap_fails(self):
         n = tasks.HANDOFF_WORLD_LINES + 1
         code, out = self.check({"notes/handoff-world.md": n})
         self.assertEqual(code, 1)
-        self.assertIn(f"notes/handoff-world.md is {n} lines (keep it to about 80-{tasks.HANDOFF_WORLD_LINES})", out)
+        self.assertIn(f"notes/handoff-world.md is {n} lines (keep it to at most {tasks.HANDOFF_WORLD_LINES})", out)
         self.assertNotIn("notes/handoff.md", out)
 
     def test_both_over_cap_flags_both(self):

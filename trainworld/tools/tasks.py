@@ -108,7 +108,7 @@ RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
 HARD_RETRY_RUNS = 6
 PIECES_WARN = 2   # launch warns once this many landings have left the task open
 PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
-HANDOFF_LINES = 80   # check flags a longer notes/handoff.md (Anita 12-10)
+HANDOFF_LINES = 70   # check flags a longer notes/handoff.md (Anita 12-16)
 HANDOFF_WORLD_LINES = 60   # check flags a longer notes/handoff-world.md (Anita 12-10)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 # The lines whose tasks the world-data orchestrator owns (docs/orchestrator-world.md "What you own" names them)
@@ -1585,7 +1585,7 @@ def cmd_check(r, a):
         if os.path.exists(path):
             n = len(read(path)[0].split("\n"))
             if n > cap:
-                problems.append(f"{name} is {n} lines (keep it to about 80-{cap})")
+                problems.append(f"{name} is {n} lines (keep it to at most {cap})")
     legacy = 0
     if os.path.exists(r.decisions):
         for n, l in enumerate(read(r.decisions)[0].split("\n"), 1):
