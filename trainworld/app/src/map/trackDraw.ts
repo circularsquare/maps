@@ -583,7 +583,13 @@ export function cameraMoved(tk: Tools) {
   const p = tk.pointer, t = tool.peek();
   if (!p || touchInput.peek()) return;
   if (t !== "point" && ((t !== "track" && t !== "station") || (!tk.hover && !tk.hoverBeside))) return;
-  tk.move({ point: { x: p.px, y: p.py }, lngLat: tk.map.unproject([p.px, p.py]) } as MapMouseEvent);
+  const h = tk.hoverInput, map = tk.map;
+  if (h && h.tool === t && h.zoom === map.getZoom() && h.pitch === map.getPitch() &&
+      h.bearing === map.getBearing() && h.world === clickWorld()) {
+    const spot = map.project(h);
+    if (Math.hypot(spot.x - p.px, spot.y - p.py) <= 0.5) return;
+  }
+  tk.move({ point: { x: p.px, y: p.py }, lngLat: map.unproject([p.px, p.py]) } as MapMouseEvent);
 }
 
 export function waitFrom(tk: Tools, click: boolean) {

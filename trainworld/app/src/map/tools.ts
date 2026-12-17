@@ -210,7 +210,11 @@ export class Tools {
       clearXoHover(this);
       this.place();
     });
-    effect(() => { buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value; if (tool.value === "station") this.place(); });
+    effect(() => {
+      buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value;
+      this.hoverInput = null;
+      if (tool.value === "station") this.place();
+    });
     // T-3999: an open-ground station's first end goes with the tool or the kind; Auto never starts one
     effect(() => { if (tool.value !== "station" || (stationChoice.value !== "rail" && stationChoice.value !== "tram")) this.cancelFreeStation(); });
     // the place lists name stations where the tiles have no streets (T-065); the view's zones' are
@@ -530,6 +534,10 @@ export class Tools {
     this.streetSwitch();
     this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
+    this.hoverInput = {
+      lng: e.lngLat.lng, lat: e.lngLat.lat, tool: t, world: clickWorld(),
+      zoom: this.map.getZoom(), pitch: this.map.getPitch(), bearing: this.map.getBearing(),
+    };
     if (t === "point") {
       this.pointSpot = pointHover(this, e.point.x, e.point.y);
       return schedulePaint(this, false);
@@ -790,6 +798,9 @@ export class Tools {
   ghost: SVGSVGElement | null = null;
   /** the last pointer position, in screen px and degrees */
   pointer: { px: number; py: number; lng: number; lat: number } | null = null;
+  // Free station clicks can replace the pointer without computing a hover.
+  hoverInput: { lng: number; lat: number; tool: Tool; world: ReturnType<typeof clickWorld>;
+    zoom: number; pitch: number; bearing: number } | null = null;
 
   /** Faint rings 1 and 2 km, or miles in US units (ground distance), round the station being placed (T-312), under the
    * ghost, labelled at their tops; 0.5 and 1 for a tram stop, spaced closer (T-3001). */
