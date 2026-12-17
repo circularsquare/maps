@@ -48,6 +48,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Then T-6813 (status warning), T-6741 stage 3 (dials).
 4. **Done 12-17:** China (T-6709), Korea (T-6793), the Philippines (T-6809, T-6056), T-6802 (freeze refresh step),
    T-6716 (check 1,630 pairs 1.000). Thinking stage, start nothing: T-6818 (far trips from flights), T-6778 (purposes).
+4b. **Demand docs (T-6852, P2, her 12-17 "as few as makes sense"):** plan notes/T-6852-plan.md, 11 files to 2
+   (demand-rules.md with a table like track's, demand-engine.md), five landings (~375 min): engine doc (Neon),
+   Part A + who travels + calendar (Opus), mode + capacity (Opus), between cities after T-6730 L3 (Opus), a row/word
+   gate in checks/track-rules.mjs (Astra). Neon plan check running (notes/T-6852-check.md); then file landings 2-5
+   as tasks and start 1 and 2. 11 conflicts found; keep the code's reading (car $2.10 + $0.1365/km, fare power 0.5,
+   cross-zone commutes on the ratio curve).
 5. **Plan ahead** (her 12-17 rule, orchestrator-world.md): next country plan after the US is the rest of East and
    Southeast Asia (Brazil 5 also pending); start it when a slot frees.
 - **Commute reach (T-6293):** done for Europe's 31, Japan, Indonesia 5, Bolivia 10, Mexico 5, China 8, Korea 5, the
