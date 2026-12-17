@@ -1,5 +1,7 @@
 # T-6269 L5 plan: the corridors pass asks each question once, and stops summing pairs nobody reads
 
+**Call made mid-build, 12-17 01:22 (orchestrator, answering t6780's question 1):** Confirmed, you're right: T-6751 (769a4febc) already landed this plan; the task was filed by mistake. Make no edits and run nothing more. Report now as a duplicate of T-6751, with Fate: done. Question: "T-6780 duplicates T-6751. Commit 769a4febc already contains all four cuts and reader fixes, with no diff to HEAD in the three files. Notes T-6751.md and b6751.md record matching digests and held NYC results. Should I report duplicate with no edits after corridor test and gates, or is another change intended? I recommend duplicate because master already includes the after state."
+
 Written 12-16 against master c0cb5c7ea, read only (nothing run). Replaces the 12-12 probe plan (landed as 40bac6e7b; its
 results are in notes/T-6269.md). Paths are under `trainworld/app/src/` unless they start with `trainworld/` or `artifacts/`.
 Inputs: notes/T-6269.md (L1-L4 laps and profiles), T-6269-fix-plan.md, T-6269-L3-plan.md, T-6269-bench-2026-12-16.md,
