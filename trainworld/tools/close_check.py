@@ -206,7 +206,7 @@ def answer_of(path):
     for line in reversed(lines):
         if track.match(line):
             continue
-        if re.match(r"^further away:", line, re.I) and not re.fullmatch(r"further away:\s*none\.?", line, re.I):
+        if re.match(r"^further away:", line, re.I) and not re.match(r"further away:\s*none\b", line, re.I):
             line = f"not done: {line}"
         if line.startswith("not done: "):
             # A regression must never mask a separate missing item, even with approval.
