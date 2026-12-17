@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 02:34 (orchestrator, answering t6774's question 2):** Yes: the I5 drawn-gap banner after a pan on her NA save is known on master (landing 3, T-6785, removes its cause). Log it separately in the step 0 table, carry on, and stop only on a new error or banner that master's run doesn't show. Question: "Step 0 on master wait.final timed out at 168 s and reported red invariant I5 drawn gap, found later, the existing issue named in landing 3. play persists that banner on all subsequent calls. I recommend continuing step 0 logging this known master banner separately and stopping on any new errors. Is that the right interpretation of the stop rule?"
 
+**Call made mid-build, 12-17 02:47 (orchestrator, answering t6774's question 3):** Use performance --fix (it's a wait players notice, like T-6764's item). Yes, request the NYC edit_bench in your report; don't run it in the tree. Question: "Changelog has no map area. I would use performance --fix for the exact planned sentence, or schematic for map. Which should I use? Also CLAUDE.md assigns the one NYC edit_bench to the orchestrator builder, so I plan to request that in report unless directed otherwise."
+
 Rewritten 12-17 as the anchor-free model, the coordinator's call after the Neon check (notes/T-6774-check.md). Written
 against master aa9115ecf from notes/T-6766-diagnosis-2026-12-16.md, her diagnostics (30) and the code. Read-only; nothing
 was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. Builder for every landing: Astra
