@@ -1,0 +1,4 @@
+# T-6896 plan
+
+**Call made mid-build, 12-17 16:59 (orchestrator, answering t6896's question 1):** Orchestrator: yes to both. --rail-loss <held.save> --why <reason>, repeatable, on finish and standalone pin, with --rail kept for missing totals only. Extending the Polska compare test's expected failure to the same reasons plus the exact railMetres is fine: it checks more, not less. An unapproved loss must still block; keep or add the test that shows it. Question: "T-6896: I propose --rail-loss <held.save> --why <reason> on finish (repeatable) and standalone pin, preserving --rail for missing totals. May I extend the Polska compare test expected failure from reasons alone to the same reasons plus exact railMetres 6549372.6? This lets the verdict carry the precise replacement total without parsing rounded text or reloading WASM."
+
