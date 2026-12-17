@@ -9,13 +9,13 @@ import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
 import { autoRamp, buildWaysFor, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
 import { edgesNear } from "./snapIndex";
-import { clickWorld, patchFresh } from "./clickMap";
+import { clickWorld } from "./clickMap";
 import { edit, say } from "../game/world";
 import { type PiInput, type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { type PreviewAnswer } from "../workers/clockClient";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { endHeading } from "./curveCircle";
-import { ahead, asRun, editsSentCount, lastSentSeq, type Ahead, type Show } from "../game/pending";
+import { ahead, asRun, editsSentCount, lastSentSeq, type Ahead } from "../game/pending";
 import { facing, ghostTangent, laidStrokes, leaveOf, LOCAL_PX, sameRoute, type Leave, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
 import { ghostChevrons, strokesFromPreview } from "./trackStrokes";
@@ -88,13 +88,6 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
   /** the run goes on from this segment's end before its answer (stage D); `hold`: the run waits for the answer as before
    * (a segment sent on a ghost already refused, which the worker will most likely refuse too) */
   let onward = false, hold = false;
-  // T-4214 stage E: from its word on, the segment is drawn as the tools' map has it (its patch's new edges, by id), so an
-  // edit after it (a delete, a station cutting it) draws on it at once
-  const fromMap = (laid: number): Show | null => {
-    const f = laid >= 0 ? patchFresh(laid) : null;
-    if (!f?.size) return null;
-    return { track: [], pieces: new Map(f) };
-  };
   // T-1001: whatever happens to this click, later clicks are not ignored
   try {
     // T-727d: near real track at both clicks, the real route (waited for if still being found)
@@ -129,12 +122,12 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
     // T-4208: shown placed at the click, the ghost going on from its end; a ghost already refused stays as it is
     if (p?.ok !== false && !rc && !sc && !tk.snapped) {
       const stamp = clickAhead(tk, p, s, chain);
-      mark = stamp ? ahead({ track: [stamp] }, { atWord: fromMap }) : null;
+      mark = stamp ? ahead({ track: [stamp] }) : null;
       ow = tk.clicked?.onward ?? null;
     } else if (p?.ok !== false && (rc || sc)) {
       // T-4214 stage D: a real or street route's ghost as its snap shows it, the run going on from its end at once
       const st = tk.overlay.renderer.previewSrc;
-      mark = st?.count ? ahead({ track: [{ ...st, marks: undefined, chevrons: undefined }] }, { atWord: fromMap }) : null;
+      mark = st?.count ? ahead({ track: [{ ...st, marks: undefined, chevrons: undefined }] }) : null;
     }
     // T-1407: answered before its state, so the next ghost is asked at once
     const go = () => asRun(run, () => edit({ op: "route", ...req }, false, true, true));

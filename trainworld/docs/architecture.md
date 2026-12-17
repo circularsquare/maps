@@ -278,14 +278,12 @@ Web first, so it can be shared as a link.
   without rebuilding lines or rails ahead of the next click [T-6675]. Undo and redo
   wait for names still being looked up. The station tool's check and the delete question's trial of a removal leave
   the services as they are (`trial_light`), and the removal's trial goes ahead of a follow-up as previews do.
-  **What is drawn ahead is the tools' map's** [T-4214 stage E]: at its word (its patch laid first) a track segment's
-  stand-in becomes the patch's new edges, by id, drawn with the look their rows give (`Show.pieces`), and a station's box
-  is laid on its node in that map as its ghost's is (map/stationTool.ts `placedBox`; a station clicked before its ghost's
-  verdict shows the ghost's box until then). An edge hidden ahead that the drawn network, or a piece drawn ahead, holds
-  only as part of an edge since cut (the far half of an edge a station just split, a piece trimmed or joined) hides that
-  whole edge and draws the tools' map's edges lying on it that stay (map/clickMap.ts `openUnder`: within 1.5 m and 3 m
-  of height of it; a piece gone from that map is opened the same way). The lines on an edge so opened are not drawn
-  until the network. The renderer draws the list (map/lineAhead.ts): a line drawn ahead on its own segments it keeps and
+  **Drawing and picking share the pending edits** [T-4214 stage E, T-6781]. Each edit keeps its patch in
+  game/pending.ts. Outside changes such as re-pricing have their own entries. At the drawn anchor, later patches
+  replace earlier ones by edge id. The tools use their points and rails. The map hides removed edges and draws new
+  or reshaped track from the patch's own points, row and rails. Lines on reshaped track wait for the network.
+  Where the points match, the word restyles the drawn track and its lines together. A station's ghost box gives
+  way to the box on the patched node (map/stationTool.ts `placedBox`). The renderer draws the list (map/lineAhead.ts): a line drawn ahead on its own segments it keeps and
   the track's in its colour on the edges it gained, its network strokes off by a per-line texture; edges off by a
   per-edge texture, or redrawn with their new look; station boxes by a second draw of the station shader; a deleted
   line's colour transparent (a new line's colour drawn opaque past the network's ones). **Pieces** [T-4148]: a track type

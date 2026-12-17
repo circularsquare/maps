@@ -9,12 +9,12 @@
 // T-6773: a click can outlive its draw anchor, so each entry keeps the anchor of all its positions.
 
 import { computed, signal } from "@preact/signals";
-import type { EdgeLook, EditOp, EditWord, StationBox } from "../workers/protocol";
+import type { EdgeLook, EditOp, EditWord, MapPatch, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
-import type { NetworkBuffers, Strokes } from "../map/networkTypes";
+import type { DrawnEdge, NetworkBuffers, Strokes } from "../map/networkTypes";
 import { movedBox, movedRawStations, type RawStations } from "../map/lineAhead";
 import { anchor, anchorShift, type Anchor } from "../map/geo";
-import { movedStrokes, movedTriples } from "../map/trackStrokes";
+import { movedStrokes } from "../map/trackStrokes";
 import type { BusAhead } from "../map/busAhead";
 
 /** What an edit shows ahead of the worker: every part optional (notes/T-4145.md). */
@@ -46,9 +46,6 @@ export interface Show {
   /** bus and ferry lines drawn on a new route in the bus layer (map/busAhead.ts), until the rows that hold them: a part
    * of the panel's kind */
   buses?: Map<number, BusAhead>;
-  /** T-4214 stage E: edges of the map the tools pick on drawn as track, by id with their points (local units), with the
-   * look their rows there give: a segment's stand-in once its patch is in (map/aheadShow.ts) */
-  pieces?: Map<number, Float32Array>;
 }
 
 /** T-3060: the look of edges while a choice is made for them (the Select bar's rebuild), drawn under every edit's. It is not
@@ -73,13 +70,11 @@ export interface Composed {
   hideLines: Set<number>;
   rawStations: RawStations[];
   buses: Map<number, BusAhead>;
-  /** the pieces drawn (later edits' over earlier ones'), and those a later edit hides, which map/aheadShow.ts opens */
-  pieces: Map<number, Float32Array>;
-  opened: Map<number, Float32Array>;
+  patches: readonly MapPatch[];
 }
 
 interface Entry {
-  /** the edit's seq, -1 while unkeyed (a guess not sent yet, or a try refused) */
+  /** -1 for an outside change or a guess without a current try */
   seq: number;
   show: Show;
   anchor: Anchor;
@@ -95,9 +90,8 @@ interface Entry {
    * goes after a while (`changed`) */
   at: number;
   tries: boolean;
-  /** T-4214 stage E: what it draws read off the tools' map at its word (`ahead`'s `atWord`; `laid`: the word's number
-   * when its patch is laid, else -1) */
-  atWord?: (laid: number) => Show | null;
+  patch?: MapPatch;
+  atWord?: (laid: boolean) => Show | null;
 }
 
 /** A guess never sent (a caller that never sent its edit) goes after this, ms */
@@ -116,19 +110,20 @@ export const pendingVersion = signal(0);
 /** when each edit went, by seq (for a word that comes with no entry made at the click) */
 const sentAt = new Map<number, number>();
 let sending: Entry | null = null;
-let sink: ((c: Composed, build: boolean) => void) | null = null;
+let sink: ((c: Composed, incoming?: NetworkBuffers) => void) | null = null;
 let sweep = 0;
 
-/** map/aheadShow.ts: where the composed map parts go (`build` false: a network is about to be set, which builds them). */
-export function setAheadSink(f: (c: Composed, build: boolean) => void) { sink = f; }
+/** map/aheadShow.ts: where the composed map parts go. */
+export function setAheadSink(f: (c: Composed, incoming?: NetworkBuffers) => void) { sink = f; }
 
-function changed(mapToo: boolean, build = true) {
+function changed(mapToo: boolean, incoming?: NetworkBuffers) {
   pendingVersion.value++;
-  if (mapToo) sink?.(compose(), build);
+  if (mapToo) sink?.(compose(incoming ?? netNow()), incoming);
   if (!sweep && entries.length) sweep = window.setTimeout(() => {
     sweep = 0;
     const now = performance.now(), was = entries.length;
     entries = entries.filter((e) => {
+      if (e.map && e.patch) return true;
       const keep = now - e.at < (e.armed >= 0 ? ARMED_MAX_MS : e.seq >= 0 && sentAt.has(e.seq) ? ANSWER_MAX_MS : GUESS_MAX_MS);
       if (!keep && e.armed >= 0) { swept++; console.warn("T-4170: an edit's entry outlived its states", e.seq, { map: e.map, panel: e.panel, money: e.money }); }
       return keep;
@@ -144,7 +139,7 @@ let doubled = 0, swept = 0;
 /** (an empty list draws nothing, and an entry with only that would wait for a network that may never come) */
 const some = (x: Iterable<unknown> | undefined) => !!x && !x[Symbol.iterator]().next().done;
 /** what the network draws (an entry waits for the network that holds it) */
-const hasDrawn = (s: Show) => !!(s.lines?.size || some(s.hideEdges) || s.edges?.size || some(s.hideStations) || s.stations?.length || s.colours?.size || s.track?.length || s.lineStrokes?.length || some(s.hideLines) || s.rawStations?.length || s.pieces?.size);
+const hasDrawn = (s: Show) => !!(s.lines?.size || some(s.hideEdges) || s.edges?.size || some(s.hideStations) || s.stations?.length || s.colours?.size || s.track?.length || s.lineStrokes?.length || some(s.hideLines) || s.rawStations?.length);
 /** anything drawn at the click: the network's, or the bus layer's */
 const hasMap = (s: Show) => hasDrawn(s) || !!s.buses?.size;
 
@@ -162,7 +157,6 @@ function moveShow(s: Show, dx: number, dy: number): Show {
   if (s.lineStrokes) moved.lineStrokes = s.lineStrokes.map((t) => movedStrokes(t, dx, dy));
   if (s.stations) moved.stations = s.stations.map((b) => movedBox(b, dx, dy));
   if (s.rawStations) moved.rawStations = s.rawStations.map((r) => movedRawStations(r, dx, dy));
-  if (s.pieces) moved.pieces = new Map([...s.pieces].map(([id, p]) => [id, movedTriples(p, dx, dy)]));
   return moved;
 }
 
@@ -175,24 +169,57 @@ function atNow(e: Entry): Show {
   return e.show;
 }
 
-function compose(): Composed {
-  const c: Composed = { lines: new Map(), hideEdges: new Set(), edges: new Map(), hideStations: new Set(), stations: [], colours: new Map(), track: [], lineStrokes: [], hideLines: new Set(), rawStations: [], buses: new Map(), pieces: new Map(), opened: new Map() };
+// An outside change can arrive between a click and its word. Only unanswered guesses still use click order.
+const order = (e: Entry) => e.armed < 0 ? Infinity : e.armed;
+const inOrder = () => [...entries].sort((a, b) => order(a) - order(b) || a.t - b.t);
+const changesPoints = (p: MapPatch) => !!(p.edges.length || p.goneEdges.length);
+
+export function canLayPatch(p: MapPatch, drawn = netNow()): boolean {
+  return p.anchor === anchor().version && (!changesPoints(p) || (!!drawn && (drawn.anchor?.version ?? 0) === p.anchor));
+}
+
+// The list's identity is its version. A preview or a panel change must not rebuild the tools' snap grid.
+let laid: readonly MapPatch[] = [];
+export const pendingPatches = () => laid;
+
+export function patchEdges(patches: readonly MapPatch[], start = 0) {
+  type Piece = { row: MapPatch["edges"][number]; pts: Float32Array; drawn?: DrawnEdge | null };
+  const edges = new Map<number, Piece | null>();
+  for (let k = start; k < patches.length; k++) {
+    const p = patches[k];
+    for (const id of p.goneEdges) edges.set(id, null);
+    p.edges.forEach((row, i) => edges.set(row.id, { row, pts: p.pts[i], drawn: p.draw?.[i] }));
+  }
+  return edges;
+}
+
+export function hideEdge(c: Composed, id: number) {
+  c.hideEdges.add(id);
+  c.edges.delete(id);
+  for (const edges of c.lines.values()) edges?.delete(id);
+}
+
+function lay(ordered: Entry[], drawn: NetworkBuffers | null) {
+  const patches = ordered.flatMap(e => e.map && e.patch && changesPoints(e.patch) && canLayPatch(e.patch, drawn) ? [e.patch] : []);
+  if (patches.length !== laid.length || patches.some((p, i) => p !== laid[i])) laid = patches;
+  return laid;
+}
+
+function compose(drawn: NetworkBuffers | null): Composed {
+  const ordered = inOrder();
+  const c: Composed = { lines: new Map(), hideEdges: new Set(), edges: new Map(), hideStations: new Set(), stations: [], colours: new Map(), track: [], lineStrokes: [], hideLines: new Set(), rawStations: [], buses: new Map(), patches: lay(ordered, drawn) };
   if (preview) for (const [x, look] of preview) c.edges.set(x, look);
-  for (const e of [...entries].sort((a, b) => a.t - b.t)) {
+  for (const e of ordered) {
     // (the bus layer's routes come from the world, so they go with the rows, not the network)
     if (e.panel) for (const [l, b] of e.show.buses ?? []) c.buses.set(l, b);
     if (!e.map) continue;
     const s = atNow(e);
     for (const [l, edges] of s.lines ?? []) c.lines.set(l, edges ? new Set(edges) : null);
     // (an edge hidden by a later edit is not drawn by an earlier one's look or line)
-    for (const x of s.hideEdges ?? []) {
-      c.hideEdges.add(x);
-      c.edges.delete(x);
-      for (const edges of c.lines.values()) edges?.delete(x);
-      const p = c.pieces.get(x);
-      if (p) { c.pieces.delete(x); c.opened.set(x, p); }
+    for (const id of s.hideEdges ?? []) hideEdge(c, id);
+    if (e.patch && canLayPatch(e.patch, drawn)) {
+      for (const { id } of e.patch.edges) c.hideEdges.delete(id);
     }
-    for (const [x, pts] of s.pieces ?? []) { c.pieces.set(x, pts); c.opened.delete(x); }
     for (const [x, look] of s.edges ?? []) c.edges.set(x, mergeLook(c.edges.get(x), look));
     for (const x of s.hideStations ?? []) c.hideStations.add(x);
     c.stations.push(...(s.stations ?? []));
@@ -219,7 +246,7 @@ export interface Ahead {
 /** Show an edit at the click. `tries`: a refusal leaves it shown, unkeyed, until `drop()` or the next `send` (an edit
  * sent several ways until one is taken). `atWord` (T-4214 stage E): parts read off the map the tools pick on when the
  * edit's word comes, its patch laid by then (workers/clockClient.ts), in place of the same parts drawn at the click. */
-export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: number) => Show | null } = {}): Ahead {
+export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: boolean) => Show | null } = {}): Ahead {
   const now = performance.now();
   const e: Entry = { seq: -1, show, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t: now, at: now, tries: !!opts.tries, atWord: opts.atWord };
   entries.push(e);
@@ -249,7 +276,7 @@ export function ahead(show: Show, opts: { tries?: boolean; atWord?: (laid: numbe
 function drop(e: Entry) {
   const was = entries.length;
   entries = entries.filter((x) => x !== e);
-  if (entries.length !== was) changed((e.map && hasDrawn(e.show)) || (e.panel && !!e.show.buses?.size));
+  if (entries.length !== was) changed((e.map && (!!e.patch || hasDrawn(e.show))) || (e.panel && !!e.show.buses?.size));
 }
 
 // ---------------------------------------------------------------- from clockClient
@@ -257,7 +284,7 @@ function drop(e: Entry) {
 /** Two shows as one: `b`'s parts over `a`'s where both say something of the same record, lists joined. */
 export function mergeShow(a: Show, b: Show): Show {
   const out: Show = { ...a, ...b };
-  const maps = ["lines", "edges", "colours", "buses", "pieces"] as const;
+  const maps = ["lines", "edges", "colours", "buses"] as const;
   for (const k of maps) if (a[k] && b[k]) (out as Record<string, unknown>)[k] = new Map<number, unknown>([...a[k]!, ...b[k]!]);
   if (a.fields && b.fields) {
     const f = new Map(a.fields);
@@ -336,7 +363,7 @@ function arm(e: Entry, upTo: number, noNet = false): boolean {
   e.armed = upTo;
   e.at = performance.now();
   // (no network follows a service edit or a rename: whatever it guessed on the map is not what the network will draw)
-  e.map = !noNet && hasDrawn(e.show);
+  e.map = !noNet && (!!e.patch || hasDrawn(e.show));
   e.panel = !!(e.show.fields?.size || e.show.buses?.size);
   e.money = !!e.show.cost;
   return e.map || e.panel || e.money;
@@ -381,28 +408,46 @@ function noteEdit(seq: number, op: EditOp, quiet: boolean) {
   last = !drawnOffHistory(op) && quiet && was && !entries.some((e) => e.armed >= 0 && e.map) ? { seq, was, ok: false, word: -1, netIn: false } : null;
 }
 
-/** The worker's word for `seq`; `noNet`: no network follows it; `laid`: its patch is laid on
- * the map the tools pick on (T-4214). */
-export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = false, laid = false) {
-  const o = out.find((x) => x.seq === seq);
-  if (o && (noNet || laid)) releaseClickWait(seq);
-  else if (o) o.word = upTo;
+export function pendingOutside(patch: MapPatch, upTo: number) {
+  const t = performance.now(), map = changesPoints(patch);
+  entries.push({ seq: -1, show: {}, anchor: anchor(), armed: upTo, patch, map, panel: !map, money: false, t, at: t, tries: false });
+  changed(map);
+}
+
+export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = false, patch?: MapPatch) {
   // (an edit an undo would not take back whole: none is drawn at the undo's click)
   if (last?.seq === seq) { if (word.noUndo) last = null; else last.word = upTo; }
+  showWord(seq, wordShow(word), upTo, noNet, patch);
+  // A waiting click may immediately read both points and rows.
+  const o = out.find((x) => x.seq === seq);
+  if (o && (patch || noNet)) releaseClickWait(seq);
+  else if (o) o.word = upTo;
+}
+
+function showWord(seq: number, fromWord: Show, upTo: number, noNet: boolean, patch?: MapPatch) {
   let e = entries.find((x) => x.seq === seq);
-  const fromWord = wordShow(word);
-  let late: Show | null = null;
-  try { late = e?.atWord?.(laid ? upTo : -1) ?? null; } catch (err) { console.error("T-4214: an edit's drawing from the tools' map failed", err); }
-  if (late) Object.assign(fromWord, late);
-  // (a one-way word names no end nodes: the guess's are the same edges')
-  if (fromWord.edges && e?.show.edges) for (const [id, look] of fromWord.edges) { const ends = e.show.edges.get(id)?.ends; if (look.oneWay !== undefined && ends) look.ends = ends; }
+  const points = patch && changesPoints(patch) ? patch : undefined;
   if (!e) {
-    if (!hasMap(fromWord) && !fromWord.cost) return;
+    if (!hasMap(fromWord) && !fromWord.cost && !points) return;
     const t = sentAt.get(seq) ?? performance.now();
     e = { seq, show: {}, anchor: anchor(), armed: -1, map: true, panel: true, money: true, t, at: t, tries: false };
     entries.push(e);
   }
-  const drawn = hasMap(e.show) || hasMap(fromWord);
+  if (points) {
+    e.patch = points;
+    fromWord.track = [];
+    // placedBox reads the patched points as well as the rows.
+    if (e.atWord) {
+      e.armed = upTo;
+      lay(inOrder(), netNow());
+    }
+  }
+  let late: Show | null = null;
+  try { late = e.atWord?.(!!patch) ?? null; } catch (err) { console.error("T-4214: an edit's drawing from the tools' map failed", err); }
+  if (late) Object.assign(fromWord, late);
+  // (a one-way word names no end nodes: the guess's are the same edges')
+  if (fromWord.edges && e.show.edges) for (const [id, look] of fromWord.edges) { const ends = e.show.edges.get(id)?.ends; if (look.oneWay !== undefined && ends) look.ends = ends; }
+  const drawn = !!e.patch || hasMap(e.show) || hasMap(fromWord);
   e.show = { ...atNow(e), ...fromWord };
   if (!arm(e, upTo, noNet)) drop(e);
   // (a word with nothing to draw, a cost alone, leaves the map as it is)
@@ -442,13 +487,13 @@ export function pendingAnswer(seq: number, ok: boolean, upTo: number) {
 
 /** Release the parts covered through this change number.
  * `net`: a network is about to be set (it builds what is drawn ahead, so this only updates the model). */
-export function pendingTaken(upTo: number, what: { net?: boolean; rows?: boolean; money?: boolean }): Map<number, Set<number> | null> {
+export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: boolean; money?: boolean }): Map<number, Set<number> | null> {
   let map = false, any = false;
   /** the lines the cleared entries drew, the newest's edges each, for the dev check that the network holds them */
   const held = new Map<number, Set<number> | null>();
   if (what.net && last && !last.netIn && last.word >= 0 && last.word <= upTo) { last.netIn = true; warmLater(last); }
-  for (const e of [...entries].sort((a, b) => a.t - b.t)) {
-    if (what.net && e.map && e.anchor !== anchor()) map = any = true;
+  for (const e of inOrder()) {
+    if (what.net && e.map && (e.patch || e.anchor !== anchor())) map = any = true;
     if (e.armed < 0 || e.armed > upTo) continue;
     if (what.net && e.map) {
       e.map = false;
@@ -466,7 +511,7 @@ export function pendingTaken(upTo: number, what: { net?: boolean; rows?: boolean
   const redraw = !!what.rows && !what.net && entries.some((e) => e.map && e.show.lines?.size);
   if (!any && !redraw) return held;
   entries = entries.filter((e) => e.map || e.panel || e.money);
-  changed(map || redraw, !what.net);
+  changed(map || redraw, what.net);
   return held;
 }
 

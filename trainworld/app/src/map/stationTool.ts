@@ -208,7 +208,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   // the tools' map holding it, at the spot taken
   const box = !(v && !v.ok) && tk.hover && tk.hover.kind !== "free" && tk.lastBoxAt && tk.lastBoxAt === (v ? v.spot : tk.hover) ? tk.lastBox : null;
   let trying: Exclude<Snap, { kind: "free" }> | null = null;
-  const shown = ahead(box ? { stations: [box] } : {}, { tries: true, atWord: (laid) => { const b = laid >= 0 && trying ? placedBox(tk, trying) : null; return b ? { stations: [b] } : null; } });
+  const shown = ahead(box ? { stations: [box] } : {}, { tries: true, atWord: (laid) => { const b = laid && trying ? placedBox(tk, trying) : null; return b ? { stations: [b] } : null; } });
   let tried = 0;
   // T-5787: only try a worker-confirmed spot ahead of `tk.alts`, never an unconfirmed layout guess (`tk.guess`),
   // so the sim alone decides whether a click near a joint fits.

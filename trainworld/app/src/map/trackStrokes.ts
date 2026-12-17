@@ -343,8 +343,7 @@ export function strokesFromDrawnPiece(
   return b.build();
 }
 
-/** T-4214 stage E: pieces of the map the tools pick on drawn in place of the drawn edges they replace (map/clickMap.ts
- * `openUnder`), and the move plan's pieces, with the look network.ts lays an edge with (built or blueprint, switched off,
+/** Pending edits and the move plan draw their pieces with the look network.ts lays an edge with (built or blueprint, switched off,
  * high speed, tram, busway, its tracks); `pts` are local units, x, y, z each, and `drawn` its sim rails (`addDrawn`). Its
  * junction tapers and single-track splits wait for the network. */
 export function strokesFromRows(

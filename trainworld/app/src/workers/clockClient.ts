@@ -42,7 +42,7 @@ import { applyLinePatch } from "./clockPatchLines";
 import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
-import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
+import type { NetworkBuffers } from "../map/networkTypes";
 import { setDrawParams } from "../map/trackStrokes";
 import { anchor, anchorShift, anchorWanted, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
@@ -59,7 +59,7 @@ import { askBeforeLeaving, keepStorage } from "../game/saveSafety";
 import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "../game/busy";
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
-import { breakRun, pendingAnswer, pendingClear, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
+import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
 import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
@@ -373,9 +373,6 @@ export class ClockClient {
   private loadedInto = "";
   /** the renderer's hooks, set by main.ts */
   onState: (s: ClockState) => void = () => {};
-  /** T-4214: lay an edit's edges on the network the tools pick on (map/clickMap.ts), at its change number; false
-   * when it cannot be (no network drawn, or drawn at another anchor) */
-  onPatch: (set: Map<number, Float32Array>, gone: number[], upTo: number, anchor: number, draw?: Map<number, DrawnEdge | null>) => boolean = () => false;
   /** T-2159: the network diagram's graph, while the diagram is shown (diagram/view.ts) */
   /** T-3409: `cut`: the graphs are of the chosen cities alone; `whole`: the whole network's too, when a share asked */
   onDiagram: (graphs: DiagramGraph[], cut: boolean, whole?: DiagramGraph[]) => void = () => {};
@@ -805,23 +802,12 @@ export class ClockClient {
   /** T-4150 stage 2: the edges and nodes the states taken since the last world name as touched; null: any may differ */
   private since: { edges: Set<number>; nodes: Set<number> } | null = null;
 
-  /** T-4214: an edit's patch (workers/clockPatch.ts) laid on the map the tools click on: its edges on the drawn network
-   * (`onPatch`), its rows on the last state's for the tools' world (`clickWorld`), whose other parts (lines, money,
-   * marks) stay the state's. `world` waits for the state, so nothing subscribed to it runs for a patch. False when it
-   * cannot be, and the clicks waiting for the edit then wait for its network as before. */
+  /** Only the tools read these rows. Publishing them to world would run every panel and layer twice. */
   private takePatch(p: MapPatch, upTo: number): boolean {
     const st = this.taken;
-    if (!st || !world.peek() || p.anchor !== anchor().version) return false;
+    if (!st || !world.peek() || !canLayPatch(p)) return false;
     // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
     if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0) + (p.newLines?.length ?? 0))) return true;
-    // (a station's name alone moves no edge: the drawn network's points stand)
-    if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(
-      new Map(p.edges.map((e, i) => [e.id, p.pts[i]])),
-      p.goneEdges,
-      upTo,
-      p.anchor,
-      p.draw ? new Map(p.edges.map((e, i) => [e.id, p.draw![i]])) : undefined,
-    ))) return false;
     this.patchLog.push({ upTo, p });
     timed("patch.layPatch", () => this.layPatch(p));
     return true;
@@ -1336,7 +1322,8 @@ export class ClockClient {
       case "outside":
         // T-4214 stage A: stations named after their edit, and (T-4506) ground that re-priced track: the tools' map takes
         // their rows (the state's follow)
-        if (!(msg.patch && this.takePatch(msg.patch, msg.upTo))) this.patchLog.push({ upTo: msg.upTo, p: null });
+        if (msg.patch && this.takePatch(msg.patch, msg.upTo)) pendingOutside(msg.patch, msg.upTo);
+        else this.patchLog.push({ upTo: msg.upTo, p: null });
         break;
       case "applied": {
         // T-4214: the map the tools click on holds the edit now, so the clicks waiting for it go; laid before the word is
@@ -1344,7 +1331,7 @@ export class ClockClient {
         const prevClick = clickWorld(), { upTo } = msg;
         const laid = !!msg.patch && this.takePatch(msg.patch, upTo);
         if (msg.patch) this.shares.noteApplied(msg.seq, upTo, prevClick, clickWorld());
-        pendingWord(msg.seq, msg.word, upTo, !!msg.noNet, laid);
+        pendingWord(msg.seq, msg.word, upTo, !!msg.noNet, laid ? msg.patch : undefined);
         if (!laid && !msg.noNet) this.patchLog.push({ upTo, p: null });
         break;
       }
