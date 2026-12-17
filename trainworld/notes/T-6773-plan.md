@@ -115,7 +115,8 @@ Nothing.
 
 ## Production files
 - trainworld/app/src/game/pending.ts#Entry#ahead#pendingSent#pendingWord#pendingTaken#compose#wordShow#atNow#moveShow
-- trainworld/app/src/map/network.ts#shiftNetCache#movedStrokes
+- trainworld/app/src/map/network.ts#shiftNetCache
+- trainworld/app/src/map/trackStrokes.ts#movedStrokes (check finding 1: network.ts is worker-only, so the shared helper lives here)
 - trainworld/app/src/map/lineAhead.ts#movedRawStations#movedBox
 - trainworld/app/src/workers/protocolState.ts#EditWord
 - trainworld/app/src/workers/clockClient.ts#toCurrentAnchor
