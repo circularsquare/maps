@@ -1,0 +1,4 @@
+# T-6895 plan
+
+**Call made mid-build, 12-17 17:28 (orchestrator, answering t6895's question 1):** Orchestrator: leave the Neon review to me. Finish the edits and tests, report with Fate: done, and I'll run the review of the new rule on your diff before landing. Your scope (bare fps_bench still refused; only the held form on the tree's own perfbench/dist folder with --save and safe arguments) is right. Question: "T-6895 requires a Neon review. I have no Neon launcher here. Can you arrange the independent Neon review of my diff before landing and send the result here, or should I leave review for you after report? I suggest review here once edits are ready in about two minutes. I am keeping bare fps refused and allowing only held fps on the absolute perfbench/dist/<tree>[-name] with --save and safe arguments."
+
