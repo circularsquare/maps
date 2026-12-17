@@ -26,12 +26,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    12:30 her third round (notes/T-6730.md): maybe additive instead of x2.74, border jumps, land borders' 0.16.
    Design round done (notes/T-6730-level.md). Her 12:50 picks: rule A, land targets overnight x home ratio (GTMD
    x 0.86 without), keep land jumps, floor goes. Fresh Opus builder on tree t6845 (run t6845-20261217-125142)
-   built them (Fate: done; lambda 0.0179, world 25.52M kept); border_fit.py and gtmdview_plan.py run in its tree
-   (plan-places.json left, as expected). Landing waits for t6814-us-build to end (pipeline code can't land during a
-   run): then `agent-tree.mjs finish t6845 ... --left T-6845 "<border_fit.py --dry worker line, her yes>"`. Its
-   worker_allowlist.py hunk is taken out (permission change refused to me: asked her). City pairs: checks only (her
-   12-17), notes/T-6730-citypairs.md. Egypt-Libya: drop the hand guess, GTMD's land rule (127) wins: do it at the
-   rerun after L2's hotels. a-41 North Korea closed? with her. Workers can't run border_fit.py / attractions_osm.py / market_visitors.py (adding them to
+   built them plus her 13:00 calls (closed = 10% of open, North Korea closed with China and Russia, bridges and
+   tunnels as land borders: 5 fixed links, Egypt-Libya guess dropped); fit run 3 and gtmdview_plan.py done in its
+   tree 13:25 (lambda 0.018, world 25.70M). Landing waits for t6814-us-build to end (pipeline code can't land during
+   a run): then `git -C .tw-trees/t6845 checkout -- trainworld/app/src/game/` and `agent-tree.mjs finish t6845 "..."
+   --left T-6845 "Workers may run border_fit.py --dry once Anita says yes"` (no --task; that permission is asked in
+   chat, not filed). City pairs: checks only, read loosely (her 12-17), notes/T-6730-citypairs.md. Workers can't run border_fit.py / attractions_osm.py / market_visitors.py (adding them to
    PIPELINE_READS was refused to me): I run those myself in the tree. pyosmium in scratch/t6846/pyosmium
    (OSMIUM_PATH). OSM sweep running in tree t6846 (TW_SCANS=1, --jobs 6, 1 world core; log
    artifacts/trainworld/scratch/t6846/osm_sweep.log; 21 of 403 after 33 min, download-bound): when the US build
