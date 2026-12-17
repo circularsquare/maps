@@ -10,3 +10,5 @@
 
 **Call made mid-build, 12-17 10:41 (orchestrator, to t6820):** Your question, settled (reversible, no refusal: goal Track 4 forbids a new one): both ends get Ys of equal length, each capped so the two Ys and the single between them keep SPLIT_ROOM on every side of every split. An end whose Y would come out shorter than SPLIT_ROOM gets no Y piece: it links every wider track to the single at the node, exactly the plan's case 1 (wider tracks already together), reusing that path. Test: a short single between two doubles, one long enough for one Y only, and one too short for either. The tunnel case: verify per the plan; if stroke_pieces can't move the cut off the ramp, stop and report. Then build L1 and stop at Code written.
 
+**Call made mid-build, 12-17 10:53 (orchestrator, to t6820):** Your tunnel question, settled (no new refusal, goal Track 4): when the whole new stroke is slope and a real Y has no room, join every wider track to the single directly at the existing end: the plan's case 1 path (no Y piece), same as the short-segment end with no room. Say so in notes and the test. Now build L1 with both settled cases and stop at Code written.
+
