@@ -29,12 +29,14 @@ These steps live here; other files point to them.
 
 ## Shape
 
-**With a state command (trainworld):** up to ~192 lines for notes/handoff.md and ~144 for notes/handoff-world.md (`tasks.py check` warns past that), holding only what no command can print: the plan, her
-words and judgement. Live state (trees, agents, uncommitted paths, builds, asks, runs, core claims) comes from the
+**With a state command (trainworld):** within the caps `tasks.py check` enforces (HANDOFF_LINES and
+HANDOFF_WORLD_LINES in trainworld/tools/tasks.py; never copy the numbers here), holding only what no command can
+print: the plan and judgement. Live state (trees, agents, uncommitted paths, builds, asks, runs, core claims) comes from the
 command; don't copy it in. Open asks are never written here: `trainworld/tools/asks.py add|answer|list` is their
 only editor, and an ask she answers is `asks.py answer <id> --note "..."` in the same turn.
 The Next section says only what is true now. Rewrite it in place: when something is done, delete or rewrite its
 line; never add a dated entry on top of older ones. History lives in git and ARCHIVE.md.
+`notes/handoff.md` (`notes/handoff-world.md` keeps its own sections, world data's call):
 
     # Orchestrator handoff, <project>
 
@@ -44,13 +46,11 @@ line; never add a dated entry on top of older ones. History lives in git and ARC
     ## Next
     1. In order, with task ids and rough durations; what to start, what to hold and why.
 
-    ## Her words
-    Standing asks that still hold, in her words where short; calls she has made this week. Drop an
-    answered item once its task, DECISIONS line or a rule file holds it.
+    ## From the questions tab
 
-    ## Only a person knows
-    Why something is held, which uncommitted file is left on purpose and whose, what a tree is for when its
-    name does not say, a run's restart command if the command cannot find it.
+    ## From world data
+
+State only. Her words go to the successor by message, lessons and rules go in docs/orchestrator/, never here.
 
 **Without one:** keep it under about 60 lines. Pointers, not detail: task ids, notes/ paths, commands. Detail
 belongs in `notes/T-###.md`, TASKS.md, DECISIONS.md. Procedures and lessons that outlast this run
