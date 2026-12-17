@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 14:09 (orchestrator, to t6632):** Scope: build landing 1 of notes/T-6632-plan.md only (trips). Landing 2 (boarding, TrainStops.tsx alightShares, LineStats runsOn) is task T-6855 and comes after; don't touch boarding.rs or the train panel.
 
+**Call made mid-build, 12-17 15:10 (orchestrator, to t6632):** Your report was held because sim/ changed after your last compile check: run venv/Scripts/python.exe trainworld/tools/agent_cargo.py check and fix what it finds. For the game run, start Vite with node trainworld/checks/dev-nowatch.mjs <free port in 6100-6199> (never npm run dev), and play.mjs start with --ready 900 (the machine is busy). One run on the Helsinki save against master as the plan says; if the game can't open after that wait, say so and report anyway. Then report with Fate.
+
 Against master 6ef8463bc (12-17). Read only: nothing was built. Sim paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 Her words: 12-14 "yep they should definitely be able to stay on past the station"; 12-17 hold lifted.
 
