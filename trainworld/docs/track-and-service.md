@@ -1146,7 +1146,7 @@ stops places crossovers); onto a single track across, each drawn track pairs wit
 side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
 to the left joins the two left ones; of two equally
 near, the one toward that side, else nearer the running side. When a 2+ track route splits a wider piece with a picked
-adjacent window (R69, T-6189, `pick_window`), `pair_route_ends` hands `nearest_pairs` only that window's ends across so
+adjacent window (R66, T-6189, `pick_window`), `pair_route_ends` hands `nearest_pairs` only that window's ends across so
 they pair one to one in lateral order for any spacing, and `end_target_offs` starts the route on those rails.
 **At a picked end** (`Network::clicked_ends`, `end_pick`), clearance, the preview and the connections use the same
 left-to-right selection. At a joined track, the selection stays on its piece if it fits and extends to neighbouring

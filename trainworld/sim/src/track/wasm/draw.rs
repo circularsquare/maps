@@ -1125,35 +1125,18 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tr
     if r.dirs.is_empty() || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) || !net.edge_ok(pk.piece) {
         return None;
     }
-    let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
-    let along = |th: f64| th.cos() * dx + th.sin() * dy;
-    let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
-    let p = &net.node_ports[r.node as usize];
-    let recs = net.edge_recs[pk.piece as usize].recs();
-    let slot = recs.iter().position(|q| q.key == pk.key)?;
-    let (pcs, len) = (net.edge_pieces(pk.piece), net.edge_len[pk.piece as usize]);
-    if pcs.is_empty() {
+    let th = stroke_view(out[1].x - r.x, out[1].y - r.y, &r.dirs).0;
+    let (edge, which, slot) = net.clicked_end(r.node, th, pk)?;
+    if edge != pk.piece {
         return None;
     }
-    let mut best: Option<(f64, u32)> = None;
-    for (j, &c) in p.ends().iter().enumerate() {
-        if (c >> 1) != pk.piece || net.linked_onto(r.node, p, j).is_some() {
-            continue;
-        }
-        let which = c & 1;
-        let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
-        if (h - th).cos() > 0.0 {
-            continue;
-        }
-        let s_end = if which == 0 { 0.0 } else { len };
-        let d = if pk.chainage.is_finite() { (pk.chainage - s_end).abs() } else { 0.0 };
-        if best.is_none_or(|b| d < b.0) {
-            best = Some((d, c));
-        }
+    let c = (edge << 1) | which as u32;
+    let p = &net.node_ports[r.node as usize];
+    let j = p.ends().iter().position(|&ec| ec == c)?;
+    if net.linked_onto(r.node, p, j).is_some() {
+        return None;
     }
-    let (_, c) = best?;
-    let which = (c & 1) as usize;
-    matches!(recs[slot].join[which], Join::Loose | Join::Link).then_some((c, slot))
+    matches!(net.edge_recs[edge as usize].recs()[slot].join[which], Join::Loose | Join::Link).then_some((c, slot))
 }
 
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on.

@@ -1573,7 +1573,7 @@ impl Network {
     }
 }
 
-/// T-4913 / T-6111 / T-6150 (R13, R57): the pairs from each drawn track end at a node to the tracks across it joins,
+/// T-4913 / T-6111 / T-6150 (R13, R66): the pairs from each drawn track end at a node to the tracks across it joins,
 /// every end with an id. Where the drawn ends on a side and a port group across have the same count of 2 or more, they
 /// pair 1-to-1 in lateral `pos` order (track for track, R13). For different counts onto a 2+ group across, each drawn
 /// track pairs with the single nearest track across by position, ways aside (Edit stops places crossovers). Onto a
@@ -1644,7 +1644,7 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
                             if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
                         })
                     };
-                    // T-5121 / T-6150 (R13, R57): a track drawn onto a piece of 2+ tracks joins only the single nearest
+                    // T-5121 / T-6150 (R13, R66): a track drawn onto a piece of 2+ tracks joins only the single nearest
                     // track by position, ways aside (Edit stops places crossovers).
                     if group.len() >= 2 {
                         if let Some(y) = nearest(&|_| true) {

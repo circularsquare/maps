@@ -321,7 +321,7 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
     }
 }
 
-/// T-6188 + T-6189 (R68, R69): a double branched mid-way off a quad joins whichever adjacent pair the pointer picked
+/// T-6188 + T-6189 (R68, R66): a double branched mid-way off a quad joins whichever adjacent pair the pointer picked
 /// (middle or either side), starts on their rails, copies their ways (unset, preview == laid), keeps unpicked lean
 /// pairing unchanged, and pairs in lateral order even when the drawn double is wider spaced than the quad.
 #[test]
@@ -376,7 +376,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
                     "rh {rh}, side {side}, ({s0},{s1}): quad slot {sl} carries on"
                 );
             }
-            // For bend-side windows (R13/R57): the branch's two moves never cross each other, every crossing pair at `j`
+            // For bend-side windows (R13/R66): the branch's two moves never cross each other, every crossing pair at `j`
             // is a branch move against the outer picked slot's through move (real flat double junction diamond), and no
             // unpicked slot's through move is crossed.
             if (side > 0.0 && (s0, s1) == (0, 1)) || (side < 0.0 && (s0, s1) == (2, 3)) {

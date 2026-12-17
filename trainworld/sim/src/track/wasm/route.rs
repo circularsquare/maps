@@ -825,16 +825,17 @@ impl TrackApi {
                         }
                     }
                     // Determine picked slot on `e_host` at `n_bundle`.
-                    let picked_slot = picks[bundle_k].and_then(|pk| {
-                        if pk.piece == e_host {
-                            net.edge_recs[e_host as usize].slot_of(pk.key).map(|s| s as usize)
-                        } else {
-                            Self::carry_pick_across(net, pk, e_host, n_bundle)
-                        }
-                    });
                     let tail_host_slot = net.linked_slot(e_tail_0 << 1 | w_tail_0 as u32, 0, e_host << 1 | w_host as u32);
-                    let slot_src = match picked_slot {
-                        Some(s) => s,
+                    let slot_src = match picks[bundle_k] {
+                        Some(pk) => {
+                            let picked = if pk.piece == e_host {
+                                net.edge_recs[e_host as usize].slot_of(pk.key).map(|s| s as usize)
+                            } else {
+                                Self::carry_pick_across(net, pk, e_host, n_bundle)
+                            };
+                            let Some(s) = picked else { continue };
+                            s
+                        }
                         None if net.edge_recs[e_host as usize].n() == 2 => match tail_host_slot {
                             Some(ts) => 1 - ts,
                             None => continue,
@@ -1489,25 +1490,7 @@ impl TrackApi {
         let at: Vec<_> = ends.iter().map(|x| x.at).collect();
         let connect = net.connector(node, p, &at, true);
         let mine = ends.iter().position(|x| x.edge == pk.piece && x.slot == pk_slot)?;
-        if let Some(other) = (0..ends.len()).find(|&y| ends[y].edge == target_e && connect(mine, y)) {
-            return Some(ends[other].slot);
-        }
-        // Fallback when not connected: match lateral offset at `node`.
-        let w_pk = ends[mine].w;
-        let s_pk = net.port_s(node, pk.piece << 1 | w_pk as u32);
-        let h_pk = geom::pos_at(net.edge_pieces(pk.piece), s_pk).2;
-        let off_pk = net.track_off_at(pk.piece, pk.key, s_pk);
-        let target_end = ends.iter().find(|x| x.edge == target_e)?;
-        let s_t = net.port_s(node, target_e << 1 | target_end.w as u32);
-        let h_t = geom::pos_at(net.edge_pieces(target_e), s_t).2;
-        let sign = (h_t - h_pk).cos().signum();
-        let want = off_pk * sign;
-        let recs = net.edge_recs[target_e as usize].recs();
-        (0..recs.len()).min_by(|&a, &b| {
-            let da = (net.track_off_at(target_e, recs[a].key, s_t) - want).abs();
-            let db = (net.track_off_at(target_e, recs[b].key, s_t) - want).abs();
-            da.total_cmp(&db)
-        })
+        (0..ends.len()).find(|&y| ends[y].edge == target_e && connect(mine, y)).map(|y| ends[y].slot)
     }
 
     /// A split has no node ends yet. At existing nodes only unnamed singles need the heading rules.
@@ -1694,11 +1677,6 @@ impl TrackApi {
             None => vec![],
         };
         if k == 1 {
-            if let Some((e, s, h, slot)) = pick.and_then(|pk| ends.iter().find(|&&(e, ..)| e == pk.piece).and_then(|&(e, s, h, _)| net.edge_recs[e as usize].slot_of(pk.key).map(|sl| (e, s, h, sl as usize)))) {
-                let dir = (th - h).cos();
-                let key = net.edge_recs[e as usize].recs()[slot].key;
-                return Some(net.rail(e, key).off_at(s) * dir.signum());
-            }
             if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
                 let dir = (th - h).cos();
@@ -1714,7 +1692,7 @@ impl TrackApi {
             }
             return None;
         }
-        // Tracks met across: the picked window on a split of a wider piece (R69), else same-count, else nearest non-loose window on wider.
+        // Tracks met across: the picked window on a split of a wider piece (R66), else same-count, else nearest non-loose window on wider.
         let across_slots = split
             .and_then(|_| ends.first().and_then(|&(e, s, h, _)| pick.and_then(|pk| pick_window(net, pk, e, k, s, toward)).map(|w| (e, s, h, w))))
             .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)).map(|&(e, s, h, _)| (e, s, h, (0..k).collect())))
