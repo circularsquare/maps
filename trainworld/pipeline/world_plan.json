@@ -20884,7 +20884,7 @@
    "order": 220,
    "id": "bus",
    "name": "Busan",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -21149,7 +21149,7 @@
    "run": {
     "run_batch": "20261217-050709",
     "built": "2026-12-17T05:37:35",
-    "shipped": "2026-11-18T06:07:22",
+    "shipped": "2026-12-17T06:44:28",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 57.0,
@@ -21169,9 +21169,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "dbbf770ff3c0a1276f0ca792f63056a1b44a8cc073d7a275fa29d0c7104ea9ca",
-     "bin_sha256": "190a6466947cd7cef771f115836219e67251f33db9756d1a3671c0ac223039ad"
-    }
+     "json_sha256": "062a195630a354eb0ea23e7b6eac9eaa37c678e605f0791b7438fb6be0db4c82",
+     "bin_sha256": "43fdf70d12d32c73a2cf3371ab91721dcd48133075616c5bc3b3c99de41eafa8"
+    },
+    "claim": "20261217-055522"
    }
   },
   {
@@ -27586,24 +27587,36 @@
       "71637012B53585266250632",
       "71637012B49402560281599"
      ]
-    }
+    },
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261026-021649",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:13:04",
+    "shipped": "2026-12-17T06:44:31",
+    "claim": "20261217-055522",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 41.0,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 115.8,
-     "merge": 1.8,
-     "nocar": 2.6,
-     "everyday": 1.8
+     "build": 42.7,
+     "stations": 6.9,
+     "places": 3.2,
+     "routes": 89.3,
+     "merge": 1.9,
+     "everyday": 2.0
     },
-    "built": "2026-10-26T02:24:11",
+    "built_sha": {
+     "json_sha256": "e4e0caf15c9462c5bda09345f0ff7eb6177363348de2ec579b42a7b5c495b562",
+     "bin_sha256": "0f3bc122b293ba9da874a5fb58ce92d5f4112fb97bb2cb9dc7ed65e6fa23e761"
+    },
+    "built_on": "16232b5d87daed4e",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-26T02:56:58"
+    "gate_sha": {
+     "json_sha256": "00c6f5a60e699af30df719ade7f721d2ba1356045e00db1001fb91e3871b74df",
+     "bin_sha256": "3a690a9d7b7be7de5040df7ca5b1beeff98aa74b7c5b3f8a568a64a8ddb35f5c"
+    }
    }
   },
   {
@@ -35624,24 +35637,36 @@
       "71637012B78400327932063",
       "71637012B82114883890909"
      ]
-    }
+    },
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:12:17",
+    "shipped": "2026-12-17T06:44:32",
+    "claim": "20261217-055522",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 127.5,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 38.9,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 39.5,
+     "stations": 9.9,
+     "places": 2.7,
+     "routes": 44.8,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-10-25T10:50:59",
+    "built_sha": {
+     "json_sha256": "f13378ef3d43dcfa05b0ec6f398347773f0f690a9b3754201811e53fa1583554",
+     "bin_sha256": "634fffa4de322f3cd1c2575faa335c762918391c7891cc3e0b1303da30838403"
+    },
+    "built_on": "11494a3494733f57",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:55"
+    "gate_sha": {
+     "json_sha256": "ac1c7e127e8c17bf982e60e3d6e7cd141c38d54e75a447f9f6c10d3e413bf4b7",
+     "bin_sha256": "fccc29bdaf7888f9456ac5e901224162235d5a3c3545de15760a00d2c4873f29"
+    }
    }
   },
   {
@@ -37223,24 +37248,36 @@
       "71637012B25992282402473",
       "71637012B84986881358555"
      ]
-    }
+    },
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:12:50",
+    "shipped": "2026-12-17T06:44:32",
+    "claim": "20261217-055522",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 129.3,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 57.8,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 51.8,
+     "stations": 6.3,
+     "places": 3.0,
+     "routes": 65.6,
+     "merge": 1.7,
+     "everyday": 1.8
     },
-    "built": "2026-10-25T10:51:20",
+    "built_sha": {
+     "json_sha256": "de1dd7c4273803d16a782b998c23b50a6ee8fb201a3d8af6b7690c72fe91d7d2",
+     "bin_sha256": "06aa0649c834716398272e2e1f9a4ef256a18943b16b69e9c037f6bf3749d021"
+    },
+    "built_on": "33b3c90e7aead7c9",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:56"
+    "gate_sha": {
+     "json_sha256": "cf1ff8723cb5af0ff289465fa999dcf7d9876ba16043d5f7913fc6d0cdcd1583",
+     "bin_sha256": "5955cfb47cca2dcd90706d160ebeebaa6685d9ac90c185f2292b39aefdd7cd96"
+    }
    }
   },
   {
@@ -45339,7 +45376,7 @@
   {
    "id": "seo",
    "name": "Seoul",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "KR",
    "order": 6629,
    "extracts": [
@@ -45369,9 +45406,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "08218cde3185dbe13e02cb6ee84bd1a0d10a9a43c63be0e66d7fa6b9d1bbece6",
-     "bin_sha256": "96b0b99888d411e067c7a21a0946c7343f02551aaf0bcf5e8eab0422f82c97bd"
-    }
+     "json_sha256": "e4ac4d51d3b3c82f17f1284f17d976c1b0038e28d9a754356fbdeda22c1b052a",
+     "bin_sha256": "b20e5be6b5cc7647b9af9ffda33b1fbf7873e7cd5553b422d24e5d0f87d77ce9"
+    },
+    "claim": "20261217-055522",
+    "shipped": "2026-12-17T06:44:30"
    },
    "source": {
     "rebuilt_for": "T-6793"
@@ -49459,7 +49498,7 @@
    "id": "cno",
    "name": "Changwon",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -49735,24 +49774,35 @@
      "Goseong-gun",
      "Haman-gun",
      "Namhae-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:13:19",
+    "shipped": "2026-12-17T06:44:33",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 132.0,
-     "stations": 1.2,
-     "places": 15.0,
-     "routes": 41.4,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 79.2,
+     "stations": 4.5,
+     "places": 16.9,
+     "routes": 54.9,
+     "merge": 1.4,
+     "everyday": 1.7
     },
-    "built": "2026-10-25T10:51:20",
+    "built_sha": {
+     "json_sha256": "9a50f7e4b8ccbdf9e1bfee723d67c2e3ea3175f80f8eaa9cc80702e6a5830aac",
+     "bin_sha256": "bca32670ea5e0bd7cace5b4054b6538db348d6238da9db564e6fb91efd8eb94c"
+    },
+    "built_on": "2aa324d593a9faab",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:56"
+    "gate_sha": {
+     "json_sha256": "761b190aa5d1713ea71cf8ba84654c040deeffbccf83e09768be2aeb393d9597",
+     "bin_sha256": "8daae6bbed2e9fc6038d3f004585620d863e8b46164ae7916d530a182b312c18"
+    }
    }
   },
   {
@@ -49760,7 +49810,7 @@
    "id": "uls",
    "name": "Ulsan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -49917,24 +49967,35 @@
      "Yangsan-si",
      "Gijang-gun",
      "Bangeo-dong"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:11:53",
+    "shipped": "2026-12-17T06:44:34",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 124.0,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 25.2,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 32.5,
+     "stations": 3.5,
+     "places": 2.2,
+     "routes": 31.3,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-10-25T10:50:42",
+    "built_sha": {
+     "json_sha256": "da1899990918c2483394835e2e7a9e75b60876318a10c05189c9951d28c18d34",
+     "bin_sha256": "bacaab6a7b4066c3455b422f499ee83882e9c790408f588b71eab237de877b64"
+    },
+    "built_on": "0675259da7455b22",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:56"
+    "gate_sha": {
+     "json_sha256": "423a87cdf5544efdfbaf405b3c6d5eb29ebbfb0f28d89ae1c2ab72529896487a",
+     "bin_sha256": "58b884db8154ee5ccdb5ed3127f18aabc89a89598f34549e80f2a0e07c566eee"
+    }
    }
   },
   {
@@ -49942,7 +50003,7 @@
    "id": "gum",
    "name": "Gumi",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -50384,24 +50445,35 @@
      "Bonghwa-gun",
      "Gunwi-gun",
      "Yeongyang-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:13:41",
+    "shipped": "2026-12-17T06:44:35",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 135.0,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 90.2,
-     "merge": 1.7,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 50.3,
+     "stations": 16.3,
+     "places": 3.4,
+     "routes": 105.0,
+     "merge": 2.3,
+     "everyday": 1.9
     },
-    "built": "2026-10-25T10:52:00",
+    "built_sha": {
+     "json_sha256": "3d5a8b0ce4ac0f34999c3df52cc1be59ac9162c76c261f9efbeeb0709924fc77",
+     "bin_sha256": "79bf3077d1f05c907c4ca44cae0c48445c671d997d4ca986c3052a181bf29d41"
+    },
+    "built_on": "d1390cfb055257ec",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:56"
+    "gate_sha": {
+     "json_sha256": "114d24da9cdf268ceb17786522a65073e6d5ccb798d75c190a1e331189620b33",
+     "bin_sha256": "4af82bcb72f73ea731e445ea5b2375f18ebcb6db3ab90b6dd77917d8d8e923ae"
+    }
    }
   },
   {
@@ -50409,7 +50481,7 @@
    "id": "jeo",
    "name": "Jeonju",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -50758,24 +50830,35 @@
      "Muju-gun",
      "Jangsu-gun",
      "Jinan-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:14:15",
+    "shipped": "2026-12-17T06:44:35",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 127.8,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 66.4,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 42.5,
+     "stations": 6.2,
+     "places": 3.4,
+     "routes": 83.6,
+     "merge": 1.9,
+     "everyday": 2.0
     },
-    "built": "2026-10-25T10:51:29",
+    "built_sha": {
+     "json_sha256": "ae44188f03eef320cf5556490b0a1a2aba67d3b15aa8a0d7d44f5f83d9d7236d",
+     "bin_sha256": "5024d7732659d5d3b4da42b629d3f10e373ba388f427ebbc90d06872410a55b5"
+    },
+    "built_on": "b510542433ed7daf",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:56"
+    "gate_sha": {
+     "json_sha256": "cd7e2b66bf8c2d78cbea382a9d6861876e3946d5da2b2b92253f575183a476de",
+     "bin_sha256": "7d83d33d4ffab89f75d497c784ae0200aa872236d63131548e04f3ec0a169b94"
+    }
    }
   },
   {
@@ -50783,7 +50866,7 @@
    "id": "ceo",
    "name": "Cheongju",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -50943,26 +51026,35 @@
      "Cheongju-si",
      "Gongju-si",
      "Sejong-si"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:13:48",
+    "shipped": "2026-12-17T06:44:36",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 47.1,
-     "stations": 1.0,
-     "places": 2.5,
-     "routes": 36.6,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 30.6,
+     "stations": 5.5,
+     "places": 4.2,
+     "routes": 44.6,
+     "merge": 1.5,
+     "everyday": 2.2
     },
-    "built": "2026-10-25T10:50:58",
+    "built_sha": {
+     "json_sha256": "a74265775edfe5932ecb77fa662cdac3c08736e870f6fd1d945139ad557369f7",
+     "bin_sha256": "8a29786340011119c3cad71b9bcc64d847b6288df7982ddd079e23541e708a64"
+    },
+    "built_on": "aa3d4a9bd6ca6c59",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11572906910139384"
-     ]
+     "warn": []
     },
-    "shipped": "2026-10-25T11:51:57"
+    "gate_sha": {
+     "json_sha256": "21f2677e8e46644ba5f831e8073fd3127e3d29c99d2f91f737a56c653b93ade4",
+     "bin_sha256": "e0c4c60fb76cf686f534ac3c79d063443bc04157c0ab074500392271206c1a6e"
+    }
    }
   },
   {
@@ -50970,7 +51062,7 @@
    "id": "won",
    "name": "Wonju",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -51251,24 +51343,35 @@
      "Pyeongchang-gun",
      "Jeongseon-gun",
      "Yeongwol-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:14:56",
+    "shipped": "2026-12-17T06:44:38",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 35.8,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 40.9,
-     "merge": 1.2,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 51.0,
+     "stations": 8.0,
+     "places": 3.4,
+     "routes": 57.2,
+     "merge": 2.2,
+     "everyday": 2.0
     },
-    "built": "2026-10-25T10:52:06",
+    "built_sha": {
+     "json_sha256": "7008f0166ad401f91a749abb32769aae9f2acfccccdfff7c44d60f810217feed",
+     "bin_sha256": "d971825ac24570f01b02c6c0a5304f6d80528f02b10278a02c4fef1547abf11d"
+    },
+    "built_on": "4948e3f7456fcc2e",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:57"
+    "gate_sha": {
+     "json_sha256": "bccd728135aff361853f45c99c8ccf97bda5ac088473d1888cf5ef2caedfd11c",
+     "bin_sha256": "68dc883feda7380dacc8e72f1d406660d0bb0a57e896d6d4a3258928136013a9"
+    }
    }
   },
   {
@@ -51276,7 +51379,7 @@
    "id": "asn",
    "name": "Asan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -51534,25 +51637,34 @@
      "Seocheon-gun",
      "Cheongyang-gun"
     ],
-    "rebuilt_for": "T-3455"
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261118-015913",
-    "built": "2026-11-18T02:30:07",
-    "shipped": "2026-11-18T06:07:24",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:15:29",
+    "shipped": "2026-12-17T06:44:39",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 57.2,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 75.1,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 44.4,
+     "stations": 4.1,
+     "places": 3.8,
+     "routes": 86.7,
+     "merge": 1.5,
+     "everyday": 1.7
     },
+    "built_sha": {
+     "json_sha256": "828156c290ef6ca6700f6f7668d5d648ac01e11e02d4d942c3ee5aa7dcd10f00",
+     "bin_sha256": "24193cb7b8b3bf52cb9943a0c914194f08f9a39ff38ab3ed25cb54f6aa00dfbe"
+    },
+    "built_on": "61e1a4dae30dd568",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-18T04:09:42"
+    "gate_sha": {
+     "json_sha256": "bccd9542b01dfbaa3a5eecc6332a7fad30442edc9bbd0ecdd6c6460b54eec216",
+     "bin_sha256": "eb156b68aa03b97a3b3485f2da97ee7a8fd5888da50dbb61f3c55a15f9fa283f"
+    }
    }
   },
   {
@@ -51560,7 +51672,7 @@
    "id": "pog",
    "name": "Pohang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -51716,24 +51828,35 @@
      "Pohang-si",
      "Gyeongju-si",
      "Yeongdeok-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:14:40",
+    "shipped": "2026-12-17T06:44:37",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 19.2,
-     "stations": 1.0,
-     "places": 3.0,
-     "routes": 23.1,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 32.6,
+     "stations": 4.0,
+     "places": 5.4,
+     "routes": 33.6,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-10-25T10:51:48",
+    "built_sha": {
+     "json_sha256": "4ed64ae26b9c1475c07245a2e444aabdc64f8173535cb23fa0c0116dd50d13a8",
+     "bin_sha256": "eff0cdbe0a903c8415b1cc44c44f836a9b42f31d9a94db7a7dd49b05d575b136"
+    },
+    "built_on": "e9e6ad8ba9452f93",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:57"
+    "gate_sha": {
+     "json_sha256": "5594295f2861e52a3111c2fc9a8cc530fe0b468d66a7d090bdc94438ab4e6074",
+     "bin_sha256": "a17311fb69187bec1956e5f8a13db45c8209167301056bfbe7fae4cc043136d5"
+    }
    }
   },
   {
@@ -51741,7 +51864,7 @@
    "id": "cna",
    "name": "Cheonan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -51829,27 +51952,37 @@
     ],
     "groups": [
      "Cheonan-si"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:14:42",
+    "shipped": "2026-12-17T06:44:38",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 13.1,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 17.1,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 22.8,
+     "stations": 3.6,
+     "places": 2.8,
+     "routes": 25.0,
+     "merge": 1.2,
+     "everyday": 2.0
     },
-    "built": "2026-10-25T10:51:35",
+    "built_sha": {
+     "json_sha256": "c22d207cf0fa3eaeadd4754637c660bf579cb3945be1f25f0113d3d1e6ef4945",
+     "bin_sha256": "f01051b0ed350d01522cb6d036aca6e3fccb5be776bfdbafe5b69e989c7059b8"
+    },
+    "built_on": "222d920e3e797d34",
+    "gated": "2026-12-17T06:17:32",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10948111203824071",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-10-25T11:51:57"
+    "gate_sha": {
+     "json_sha256": "bdd64d83f40f9daa66f748b3f028f71e806b99566b551712f080ec9ecc763ec2",
+     "bin_sha256": "05651d929658a0e3aee991e91bf769228123e95db0d3300922e9c43fe61f08e9"
+    }
    }
   },
   {
@@ -51857,7 +51990,7 @@
    "id": "cuc",
    "name": "Chuncheon",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -52059,25 +52192,34 @@
      "Gangneung-si",
      "Geundong-myeon"
     ],
-    "rebuilt_for": "T-3455"
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261118-015913",
-    "built": "2026-11-18T02:29:23",
-    "shipped": "2026-11-18T06:07:24",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:15:54",
+    "shipped": "2026-12-17T06:44:40",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 47.9,
-     "stations": 1.0,
-     "places": 4.1,
-     "routes": 42.3,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 55.7,
+     "stations": 15.7,
+     "places": 2.6,
+     "routes": 46.0,
+     "merge": 1.6,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "9192cc6b2f9ac0d5613833ed2d38d182be501f462cc14d5696d64eae78c07aec",
+     "bin_sha256": "d1eca74c3d7c9dd4bd29b2cf405a5a5d78016e9416f6641c941c7627c1131218"
+    },
+    "built_on": "1367a0781196e0e8",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-18T04:09:42"
+    "gate_sha": {
+     "json_sha256": "3c4b648b6b44b740507c56aca1920544c6744403724a79e0567ab057ba815b6d",
+     "bin_sha256": "292803fc9f3917b1fb89225a213cffc771c2981654921c7746de573d037aa1ee"
+    }
    }
   },
   {
@@ -52085,7 +52227,7 @@
    "id": "sne",
    "name": "Suncheon",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -52322,28 +52464,39 @@
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
     },
-    "rebuilt_for": "T-3455",
+    "rebuilt_for": "T-6793",
     "hand_edit": {
      "task": "T-6793",
      "why": "GHS-POP against the 2025 census by si, gun and gu in the plan's rows (notes/T-2714.md), and six small islands no pack held (T-4918, state_gaps KOR) joined to their zones; the rows take admin_totals KR on rebuild"
     }
    },
    "run": {
-    "run_batch": "20261118-015913",
-    "built": "2026-11-18T02:51:48",
-    "shipped": "2026-11-18T06:07:25",
-    "gated": "2026-11-18T04:09:43",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:16:26",
+    "shipped": "2026-12-17T06:44:41",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 1418.6,
-     "stations": 0.8,
-     "places": 1.6,
-     "routes": 22.1,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 0.8
+     "build": 84.3,
+     "stations": 4.7,
+     "places": 3.7,
+     "routes": 31.7,
+     "merge": 1.5,
+     "everyday": 1.6
     },
+    "built_sha": {
+     "json_sha256": "9be591c6352bbecf5622deb9cebda28fc2dce34309551b5c62da16709264a859",
+     "bin_sha256": "da6fda216a62c4e8e4d7a3ea403ff64f46a4d57c8b716ef3366d6828cef38bb9"
+    },
+    "built_on": "fb0739267c5853ba",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
-     "warn": []
+     "warn": [
+      "pop_vs_plan 1.2171636243564707"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c64f2ac26dfdc1b2b380aa0fc24a7b8a386a241d6560e366239e46c152f1ad40",
+     "bin_sha256": "5f5c350c81a7fb7180d52b456514e1ef4d412803d2c21a76136ce44bc5c0b246"
     }
    }
   },
@@ -52352,7 +52505,7 @@
    "id": "cug",
    "name": "Chungju",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -52546,24 +52699,35 @@
      "Jeungpyeong-gun",
      "Goesan-gun",
      "Danyang-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:16:25",
+    "shipped": "2026-12-17T06:44:42",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 23.7,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 46.9,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 32.8,
+     "stations": 9.2,
+     "places": 2.8,
+     "routes": 54.8,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-25T10:52:46",
+    "built_sha": {
+     "json_sha256": "eff10cf57d429a009966d50d6d251f497e9d86d10fab36b07ee7785e9f944658",
+     "bin_sha256": "66f4d1115f7954837baf8d036ce1a954904191c5d810978f94f9a675f598e814"
+    },
+    "built_on": "cdd4aa6ca38fd410",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:58"
+    "gate_sha": {
+     "json_sha256": "2d332d6cad77cd0efa2ae7ce09446e2729270560372c6e53de19417d0811f47b",
+     "bin_sha256": "4fe6fd28320ffa31ee5d906073eadc27e4ad78a0361a88440ecf4a281d99ad13"
+    }
    }
   },
   {
@@ -52571,7 +52735,7 @@
    "id": "jij",
    "name": "Jinju",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -52792,26 +52956,35 @@
      "Hamyang-gun",
      "Sancheong-gun",
      "Uiryeong-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:16:14",
+    "shipped": "2026-12-17T06:44:42",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 27.0,
-     "stations": 0.9,
-     "places": 3.0,
-     "routes": 33.2,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 34.5,
+     "stations": 6.2,
+     "places": 4.4,
+     "routes": 41.6,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-25T10:52:43",
+    "built_sha": {
+     "json_sha256": "e70774d30deaa534f2e9dc3bc6fb0e4493e7f9c6493b1f6b29f823e2bc76fdba",
+     "bin_sha256": "91379eb646646a542aa04377a222be16e0033fdfc11bdcdfc837d056301f4f8d"
+    },
+    "built_on": "8298d4dcfec83002",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10656642815543264"
-     ]
+     "warn": []
     },
-    "shipped": "2026-10-25T11:51:58"
+    "gate_sha": {
+     "json_sha256": "db62ee446089eaa64e48ff09d7336624ec951823b33f9b83fb3f145f9a29a0ad",
+     "bin_sha256": "23cdcaa731e2e058e2a9f831a30f69fe4821c545811099d3965dcd3d15684c8c"
+    }
    }
   },
   {
@@ -52819,7 +52992,7 @@
    "id": "iks",
    "name": "Iksan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -52965,30 +53138,37 @@
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
     },
-    "rebuilt_for": "T-3455",
+    "rebuilt_for": "T-6793",
     "hand_edit": {
      "task": "T-6793",
      "why": "GHS-POP against the 2025 census by si, gun and gu in the plan's rows (notes/T-2714.md), and six small islands no pack held (T-4918, state_gaps KOR) joined to their zones; the rows take admin_totals KR on rebuild"
     }
    },
    "run": {
-    "run_batch": "20261118-015913",
-    "built": "2026-11-18T02:28:36",
-    "shipped": "2026-11-18T06:07:25",
-    "gated": "2026-11-18T04:09:43",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:17:38",
+    "shipped": "2026-12-17T06:44:43",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 24.9,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 19.7,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 34.8,
+     "stations": 3.3,
+     "places": 4.9,
+     "routes": 23.0,
+     "merge": 1.2,
+     "everyday": 1.5
     },
+    "built_sha": {
+     "json_sha256": "c3b52d3f68c06f9b242baeccbb8e5418834ac323f967b7868e5b6bc7cd384c6b",
+     "bin_sha256": "ce779eec8390e4c1809df6707ff00d6efa656ef1a2f25df0f8e2ee8fc94f41f9"
+    },
+    "built_on": "ce19f797d65d729c",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "a4b9c62df35df65794ae58c5f0b432746fa7b21f92261f2f9383eec37e972434",
+     "bin_sha256": "b0b52347f4cfa11e4fde1b2b202ecf73498e30848dde1e03395c2a25001652b5"
     }
    }
   },
@@ -52997,7 +53177,7 @@
    "id": "jej",
    "name": "Jeju",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -53114,7 +53294,7 @@
    "run": {
     "run_batch": "20261217-054919",
     "built": "2026-12-17T05:52:12",
-    "shipped": "2026-10-25T11:51:59",
+    "shipped": "2026-12-17T06:44:29",
     "steps": {
      "build": 43.1,
      "stations": 2.0,
@@ -53137,9 +53317,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "45499cce31f5e985bfa35b7a35795ce8ead6bd13f94a8e1353e4cb7eb849b631",
-     "bin_sha256": "65fe47a4ca5f10c079c8fa7e49ac1e9694f5770fdbf122a37f4f2e512b430e90"
-    }
+     "json_sha256": "86183cd3d75d47d9b2d4dc6bd7aabd2810f4b976245476552ce13ed547a91bbf",
+     "bin_sha256": "76ae4b94bbeb61f91b22a300e7223f6ba377d2d578cd94add760cdf57373a073"
+    },
+    "claim": "20261217-055522"
    },
    "gate_relax": {
     "pop_vs_plan": "T-6793: the 2025 census puts Jeju at about 669k against the plan row's GHSL 443k (1.51); the census is the real figure, as in China's T-4044 relaxes"
@@ -53150,7 +53331,7 @@
    "id": "mop",
    "name": "Mokpo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -53408,31 +53589,39 @@
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
     },
-    "rebuilt_for": "T-3455",
+    "rebuilt_for": "T-6793",
     "hand_edit": {
      "task": "T-6793",
      "why": "GHS-POP against the 2025 census by si, gun and gu in the plan's rows (notes/T-2714.md), and six small islands no pack held (T-4918, state_gaps KOR) joined to their zones; the rows take admin_totals KR on rebuild"
     }
    },
    "run": {
-    "run_batch": "20261118-042356",
-    "built": "2026-11-18T04:46:23",
-    "shipped": "2026-11-18T06:07:26",
-    "gated": "2026-11-18T04:53:15",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:21:10",
+    "shipped": "2026-12-17T06:44:46",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 186.3,
-     "stations": 1.4,
-     "places": 35.0,
-     "routes": 28.0,
-     "merge": 1.0,
-     "nocar": 1.3,
-     "everyday": 0.7
+     "build": 144.8,
+     "stations": 10.3,
+     "places": 51.0,
+     "routes": 34.4,
+     "merge": 1.3,
+     "everyday": 1.7
     },
+    "built_sha": {
+     "json_sha256": "5f225ef746421a2b8f04c8427f3cfa89bdf8c11b2315d6d168cccb75ec183e81",
+     "bin_sha256": "79048f4aa655da3f4179fa221c7309a739f9a818771a99c525322b83e179d4cc"
+    },
+    "built_on": "36406e115cb6ce6c",
+    "gated": "2026-12-17T06:22:48",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1017839651195071",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "af0250f0036a1fe3f9174c0feb822ad9da4c007bfb71472de19e5053bde4e02a",
+     "bin_sha256": "dc6bddf710be1e665af433ceb4f955d9ba87a881ab445734bd51efaf12977e1e"
     }
    }
   },
@@ -53441,7 +53630,7 @@
    "id": "dnj",
    "name": "Dangjin",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -53549,24 +53738,35 @@
      "Dangjin-si",
      "Seosan-si",
      "Taean-gun"
-    ]
+    ],
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:17:09",
+    "shipped": "2026-12-17T06:44:44",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 19.1,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 19.1,
-     "merge": 0.7,
-     "nocar": 1.0,
-     "everyday": 0.7
+     "build": 29.5,
+     "stations": 2.7,
+     "places": 4.3,
+     "routes": 32.8,
+     "merge": 1.3,
+     "everyday": 1.8
     },
-    "built": "2026-10-25T10:53:06",
+    "built_sha": {
+     "json_sha256": "d41f2b88d1582bdac01733b1a89274d44f65af43bd5b24bfc9a11ce471e50292",
+     "bin_sha256": "b29585ec8cb4ea1b32a31f397491defb7d2d693ad2e8fba7c24749f0a2ddaf66"
+    },
+    "built_on": "ad0f0a6ad61ee6d3",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-25T11:51:59"
+    "gate_sha": {
+     "json_sha256": "22f294c0c38530c5c7ed70f70b84086c995df7d3194a7553f417ba8290dec4ee",
+     "bin_sha256": "7b78ad459511e13ca30c8a5fba54dcd747369f760ed1caeb21f6ab09ed1df1fc"
+    }
    }
   },
   {
@@ -53574,7 +53774,7 @@
    "id": "geo",
    "name": "Geoje",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -53648,27 +53848,37 @@
     "hand_edit": {
      "task": "T-6793",
      "why": "GHS-POP against the 2025 census by si, gun and gu in the plan's rows (notes/T-2714.md), and six small islands no pack held (T-4918, state_gaps KOR) joined to their zones; the rows take admin_totals KR on rebuild"
-    }
+    },
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261025-104133",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:17:05",
+    "shipped": "2026-12-17T06:44:45",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 15.3,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 4.6,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 1.0
+     "build": 28.3,
+     "stations": 2.1,
+     "places": 3.5,
+     "routes": 11.2,
+     "merge": 1.6,
+     "everyday": 1.9
     },
-    "built": "2026-10-25T10:52:52",
+    "built_sha": {
+     "json_sha256": "3b54ce7abbd4dc32b6a32a3eebd9b20c0c17ef2bf4b0feefd73505f9fdccda79",
+     "bin_sha256": "dfc213513ca003eb77f4c4e21dbcd30467a16b2b3f33985308eea4f7ead213af"
+    },
+    "built_on": "f4968261ed8c0561",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.141199818468581",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-10-25T11:51:59"
+    "gate_sha": {
+     "json_sha256": "343b6540d30dc56a3dfca8b5df6e8fb60aec5bef1f870ccca44759292b74c70b",
+     "bin_sha256": "bbe631468724bf9b66119c1536fa73af516c8f9bcc6ce42e0e2b958f3c1b382d"
+    }
    }
   },
   {
@@ -53676,7 +53886,7 @@
    "id": "too",
    "name": "Tongyeong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KOR"
@@ -53737,28 +53947,37 @@
     "groups": [
      "Tongyeong-si"
     ],
-    "rebuilt_for": "T-3455"
+    "rebuilt_for": "T-6793"
    },
    "run": {
-    "run_batch": "20261118-015913",
-    "built": "2026-11-18T02:30:06",
-    "shipped": "2026-11-18T06:07:26",
+    "run_batch": "20261217-055522",
+    "built": "2026-12-17T06:17:11",
+    "shipped": "2026-12-17T06:44:45",
+    "claim": "20261217-055522",
     "steps": {
-     "build": 130.3,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 8.1,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 25.9,
+     "stations": 1.7,
+     "places": 2.5,
+     "routes": 10.5,
+     "merge": 1.2,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "8a3a8321a2df3c4597e06d0e73a4fa568a24c63ae0b756bffbf4a37ec18ff026",
+     "bin_sha256": "31bd18c100b9200f4ad8f8d03a1d52877ecf66193cb62d4612edd2bbf9fc5353"
+    },
+    "built_on": "1027c8a4c9466523",
+    "gated": "2026-12-17T06:20:09",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.24148040163328843",
-      "fleet_range 2"
+      "top_zone_jobs_share 0.28575923466270003",
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-18T04:09:44"
+    "gate_sha": {
+     "json_sha256": "f3f88b289656118c198bcb0e43d59693ef593559ffd3599fb661c1f34475fda2",
+     "bin_sha256": "139f04739005e9aa3979a8575ed04c283dbe5e3c24f6180e678ae0cdef18ee17"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "0.2501 against 0.25 (orchestrator 2026-10-25, T-1262)"
