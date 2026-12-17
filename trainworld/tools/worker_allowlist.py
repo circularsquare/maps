@@ -229,7 +229,7 @@ def sandbox_roots(tree, run_dir):
     """Folders outside the tree a sandboxed Astra worker command may write (Codex permissions.astra)."""
     return (
         Path(scratch_dir(tree)),                                               # screenshots, notes, scratch scripts
-        Path(run_dir),                                                         # play.mjs call count, warned.flag
+        Path(run_dir),                                                         # warned.flag
         twpaths.maps() / "trainworld" / "app" / "node_modules" / ".vite-temp", # Vite bundled-config temp file (test:ts)
     )
 

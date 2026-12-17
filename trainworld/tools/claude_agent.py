@@ -415,7 +415,7 @@ def run(a):
         state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
         gemini_agent.set_aside(run_dir, len(state["continued"]),
                                ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "claude-perm.json",
-                                "claude-perm-stderr.txt", "report.md", question.QUESTION, question.REPLY), a.note)
+                                "claude-perm-stderr.txt", "report.md", question.QUESTION, question.REPLY))
     state["hook"] = True
     gemini_agent.save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
@@ -449,7 +449,7 @@ def run(a):
             "resuming" if a.resume else "starting", a.model, a.account, a.timeout))
 
         warn_at, until, stop = worker_clock.times(t0, a.timeout)
-        run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account),
+        run_env = gemini_agent.worker_env(run_dir, tree, base=claude_audit.clean_env(a.account),
                                           task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION,
                                           diagnosis="diagnosis" in state)
         timeout_ms = str((question.WAIT_MIN + 3) * 60 * 1000)

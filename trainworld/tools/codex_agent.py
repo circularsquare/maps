@@ -284,7 +284,6 @@ def run(a):
             ("codex.jsonl", "codex-stderr.txt", "last.md", "codex-wrapup.jsonl", "codex-wrapup-last.md",
              "codex-wrapup-stderr.txt", "codex-perm.jsonl", "codex-perm-stderr.txt", "codex-perm-last.md",
              "report.md", question.QUESTION, question.REPLY),
-            a.note,
         )
     state["hook"] = True
     gemini_agent.save_json(state_path, state)
@@ -320,7 +319,7 @@ def run(a):
 
         warn_at, until, stop = worker_clock.times(t0, a.timeout)
         run_env = gemini_agent.worker_env(
-            run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION,
+            run_dir, tree, task=a.task, pool=getattr(a, "pool", None), question=run_dir / question.QUESTION,
         )
         run_env["TW_WORKER_WARN_AT"] = str(warn_at)
         run_env["TW_WORKER_DEADLINE"] = str(until)

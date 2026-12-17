@@ -222,11 +222,11 @@ class Pools(unittest.TestCase):
         (root / "TASKS.md").write_text(
             "- T-1 [P1] {L:world-tooling} World job\n- T-2 [P1] {L:track-rework} Track job\n", encoding="utf-8")
         base = self.env()
-        e_world = gemini_agent.worker_env(root / "r", root / "t", None, base=base, task="T-1")
-        e_track = gemini_agent.worker_env(root / "r", root / "t", None, base=base, task="T-2")
+        e_world = gemini_agent.worker_env(root / "r", root / "t", base=base, task="T-1")
+        e_track = gemini_agent.worker_env(root / "r", root / "t", base=base, task="T-2")
         e_track_inherited = gemini_agent.worker_env(
-            root / "r", root / "t", None, base=self.env(pool="world"), task="T-2")
-        e_explicit = gemini_agent.worker_env(root / "r", root / "t", None, base=base, task=None, pool="world")
+            root / "r", root / "t", base=self.env(pool="world"), task="T-2")
+        e_explicit = gemini_agent.worker_env(root / "r", root / "t", base=base, task=None, pool="world")
         self.assertEqual(e_world.get("TW_CORE_POOL"), "world")
         self.assertEqual(e_world.get("TW_CLAIM_PID"), str(os.getpid()))
         self.assertNotIn("TW_CORE_POOL", e_track)

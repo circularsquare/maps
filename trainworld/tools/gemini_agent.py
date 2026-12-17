@@ -11,7 +11,7 @@
 
 resume continues the conversation of the latest run of <name> (as the write-up does, agy --conversation) in the same tree,
 model, effort, game and run folder, with the note as what changed (review findings, a new allow rule); one run record, so
-no new try (claude_agent.py resume works the same way). A resume with --note also starts the play.mjs call cap again.
+no new try (claude_agent.py resume works the same way).
 
 say appends a message to <run dir>/messages.jsonl for a live run (status running and its runner process alive); the runner delivers
 unread messages as soon as the current tool call ends (interrupting the turn and continuing the same conversation) or at a turn
@@ -475,15 +475,12 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     return brief, game_text
 
 
-PLAY_COUNT = "play-count.txt"
-
-
 # Inbox pipe/token env vars are the orchestrator's only; workers never inherit them (T-6002).
 STRIPPED_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
 
 
-def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=None, diagnosis=False):
-    """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
+def worker_env(run_dir, tree, base=None, task=None, pool=None, question=None, diagnosis=False):
+    """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run.
     TW_WORKER_TASK names the notes file agent_cargo.py's gates point to; TW_CLAIM_PID anchors hand claims in cores.py so
     child claims nest inside them; TW_CORE_POOL tags world workers' claims under cores.py POOLS.
     The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files.
@@ -509,8 +506,6 @@ def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=No
     else:
         env.pop(twpaths.WORKER_QUESTION, None)
         env.pop(twpaths.WORKER_DELIVERED, None)
-    if game:
-        env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / PLAY_COUNT)   # play.mjs caps a worker's calls (soft 3, hard 10)
     return twpaths.dedupe_path(env, worker_allowlist.venv_scripts())
 
 
@@ -552,10 +547,9 @@ def continued(state, note, at):
             "continued": [*state.get("continued", []), {"at": at, "after": state.get("status"), "note": note}]}
 
 
-def set_aside(run_dir, n, names, note):
-    """Keep the earlier session's output, and clear the flag that would keep the resumed one unwarned. A note means new
-    work from the orchestrator, so the game call count is set aside too (T-5818)."""
-    for name in (*names, PLAY_COUNT) if note else names:
+def set_aside(run_dir, n, names):
+    """Keep the earlier session's output, and clear the flag that would keep the resumed one unwarned."""
+    for name in names:
         p = run_dir / name
         if p.exists():
             p.replace(run_dir / ("%s-%d%s" % (p.stem, n, p.suffix)))
@@ -752,7 +746,7 @@ def run(a):
         changed_before = old.get("changed")
         state = {**continued(old, a.note, now()), "timeout": a.timeout}
         set_aside(run_dir, len(state["continued"]),
-                  ("agy.log", "report.md", "steps.txt", question.QUESTION, question.REPLY), a.note)
+                  ("agy.log", "report.md", "steps.txt", question.QUESTION, question.REPLY))
     save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
@@ -776,7 +770,7 @@ def run(a):
             name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
             py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
             note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
-        env = worker_env(run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None),
+        env = worker_env(run_dir, tree, task=a.task, pool=getattr(a, "pool", None),
                          question=run_dir / question.QUESTION, diagnosis="diagnosis" in state)
         def on_conversation(cid):
             state["conversation"] = cid

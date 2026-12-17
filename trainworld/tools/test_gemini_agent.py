@@ -340,9 +340,9 @@ class PrepareRunTreeTests(unittest.TestCase):
         self.assertIsNone(gemini_agent.report_held(tree, self.fail, resumed))
         with mock.patch.object(gemini_agent.run_history, "tree_snapshot", return_value=None):
             self.assertIn("could not compare", gemini_agent.report_held(tree, self.fail, resumed))
-        env = gemini_agent.worker_env(self.run_dir, tree, None, base={}, diagnosis=True)
+        env = gemini_agent.worker_env(self.run_dir, tree, base={}, diagnosis=True)
         self.assertEqual(env["TW_WORKER_DIAGNOSIS"], "1")
-        self.assertNotIn("TW_WORKER_DIAGNOSIS", gemini_agent.worker_env(self.run_dir, tree, None, base=env))
+        self.assertNotIn("TW_WORKER_DIAGNOSIS", gemini_agent.worker_env(self.run_dir, tree, base=env))
 
     def test_refuses_missing_and_half_made_worktree_and_accepts_finished(self):
         with self.assertRaisesRegex(RuntimeError, "no tree at"):
@@ -619,9 +619,9 @@ class QuestionTests(unittest.TestCase):
 
     def test_worker_env_question_only_for_gemini_run(self):
         q_path = self.run_dir / question.QUESTION
-        env_with = gemini_agent.worker_env(self.run_dir, self.root / "t1", None, base={}, question=q_path)
+        env_with = gemini_agent.worker_env(self.run_dir, self.root / "t1", base={}, question=q_path)
         self.assertEqual(env_with.get(twpaths.WORKER_QUESTION), str(q_path))
-        env_without = gemini_agent.worker_env(self.run_dir, self.root / "t1", None,
+        env_without = gemini_agent.worker_env(self.run_dir, self.root / "t1",
                                               base={twpaths.WORKER_QUESTION: str(q_path)})
         self.assertNotIn(twpaths.WORKER_QUESTION, env_without)
 

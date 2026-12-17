@@ -225,7 +225,7 @@ class SharedRules(Rooted):
             for n in names:
                 (d / n).write_bytes(b"")
         self.assertEqual(scripts, twpaths.maps() / wl.VENV_PY.rsplit("/", 1)[0])
-        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", None, base={"Path": str(other)})
+        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", base={"Path": str(other)})
         self.assertEqual([k for k in env if k.upper() == "PATH"], ["PATH"])
         for name in wl.BARE_PY:   # Windows paths compare in any case (which may answer python.EXE)
             self.assertEqual(Path(shutil.which(name, path=env["PATH"])), scripts / "python.exe", name)
@@ -246,7 +246,7 @@ class SharedRules(Rooted):
         scripts = Path(wl.venv_scripts())
         scripts.mkdir(parents=True)
         (scripts / "python.exe").write_bytes(b"")
-        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", None, base=dict(os.environ, TERM_PROGRAM="vscode"))
+        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", base=dict(os.environ, TERM_PROGRAM="vscode"))
         r = subprocess.run([str(bash), "-l", "-i", "-c", 'cygpath -w "$(command -v python)"'], env=env, cwd=str(twpaths.maps()),
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, **gemini_agent.hidden())
         found = r.stdout.strip().splitlines()

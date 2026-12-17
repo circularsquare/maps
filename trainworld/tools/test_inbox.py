@@ -237,7 +237,7 @@ class Inbox(unittest.TestCase):
             "CLAUDE_CODE_MESSAGING_TOKEN": "secret-token",
             "KEEP_ME": "1",
         }
-        env = gemini_agent.worker_env(self.root / "run", self.root / "tree", None, base=base)
+        env = gemini_agent.worker_env(self.root / "run", self.root / "tree", base=base)
         self.assertNotIn("CLAUDE_CODE_MESSAGING_SOCKET", env)
         self.assertNotIn("CLAUDE_CODE_MESSAGING_TOKEN", env)
         self.assertEqual(env["KEEP_ME"], "1")

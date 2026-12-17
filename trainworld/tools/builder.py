@@ -222,7 +222,7 @@ def check_launch(data, run, tree, diagnosis=False):
 def launch(name, command):
     import gemini_agent
     run, state, tree = run_paths(name)
-    env = gemini_agent.worker_env(run, tree, True, task=state.get("task"), diagnosis="diagnosis" in state)
+    env = gemini_agent.worker_env(run, tree, task=state.get("task"), diagnosis="diagnosis" in state)
     env.pop(NO_PATHCONV, None)
     # Windows needs explicit handles here or the nested Git Bash can lose the tool's output pipes.
     return subprocess.run([git_bash(), "-c", command], cwd=tree, env=env, stdout=sys.stdout, stderr=sys.stderr,
