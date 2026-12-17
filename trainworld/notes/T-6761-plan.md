@@ -1,5 +1,7 @@
 # T-6761 plan: the first map shows track and stations before the line ribbons
 
+**Call made mid-build, 12-16 20:03 (orchestrator, to t6761):** Neon review PASS (trainworld/notes/T-6761-review.md). Finish your plan's remaining checks: Tokyo, Montana, the browser check and the remaining tests your budget row names; record the preview rule's DECISIONS line text in your report for me to add. On a failing test, fix your own code and carry on; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule. Then report with Fate: done.
+
 Written 12-16 against master 55adb14a6, read only. Paths under `trainworld/app/src/` unless they start with `trainworld/`.
 Her words (12-16, a-2026-12-16-37): "can draw track first, doesn't matter that much to me". Timings below are Node laps on the
 re-saved NYC save (notes/T-6269.md part B, L1-L6); nothing here was run.
