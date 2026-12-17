@@ -10,7 +10,7 @@ The formula has one new idea: **staying home competes with going somewhere**. Th
 
 **Invariant:** a long trip belongs to a purpose, never to a distance range. A destination's draw for a purpose is a sum of things stored at that place (people, jobs, visitors), never a multiplier on the whole place. A country's trip counts and distances come out of where its people and resorts are, not from a per-country number.
 
-T-6732 lands first, as she decided. This design replaces it only if stage 1 passes. Stage 1 is a read-only fit with a go or no-go test written down before the run.
+T-6732 lands first, as she decided. Stage 1 is a read-only fit with its tests written down before the run; its result is a report, not a gate (her 12-16, notes/T-6742.md: no stop rule, the point is a more intuitive, gamelike model, not a better fit). Whether stage 2 builds it is her call on that report.
 
 ## 1. The simplest model
 

@@ -7,25 +7,38 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 
 ## Next (12-16 23:08, times local)
 
-1. **China (T-6709, notes/T-6709-plan.md): shipped, after-checks owed.** Job 5 shipped all 716 rows; fit settle,
+1. **China done 00:14:** measure trips 2.666, far 0.196, between 6.66 against with-cut 2.675, 0.211, 6.61 (far 7%
+   down, the plan guessed a little up; small, within 40% of the range's 0.22 end, so shipped); `fit_board.py yes CN`
+   (freeze 20261217-001401); T-6709 and T-4044 archived. Old notes, for reference:
+   **China (T-6709, notes/T-6709-plan.md): shipped, after-checks owed.** Job 5 shipped all 716 rows; fit settle,
    freeze and sync done. Its drive table (timed out at 689/881 tiles) finished by hand 23:05 (cn-drives-1216.cmd and
    .log in artifacts/trainworld/scratch/orchestrator/: drives, corridors, freeze 20261216-225447 all exit 0; nothing
    new to sync); queue job dropped. 434 zones moved over 20% since the 12-14 beta (data/frozen/20261216-225447/moved.md).
    Running (23:21): `fit_board.py measure CN --label "No cut, 12-16"` (cmd pid 10936, python 8752, claim
    world-cn-measure 4 cores; cn-measure-1216.cmd/.log in scratch/orchestrator/), ~2 h; compare against the with-cut
    12-15 measure (trips 1.0, far 0.96, between 1.0 relative); as expected ships with `fit_board.py yes CN`, a surprise
-   goes to her; T-4044 closes when China ships. Helper `cn-checks` (Sonnet, in this tab) runs section 4's after-checks
-   into notes/T-6709-afterchecks.md.
-2. **T-6754** (go or no-go report on long trips by purpose): Opus builder `t6754` restarted 23:24 on tree t6754 (run
-   artifacts/trainworld/claude/builders/t6754-20261216-232342; resume brief scratch/orchestrator/brief-t6754-resume.md).
-   First builder's diff read: bent shape and its tests correct. Then a Neon review, land, summary to her; her call:
-   stage 2 or keep T-6732. T-6753's results: notes/T-6753.md.
+   goes to her; T-4044 closes when China ships. After-checks done (notes/T-6709-afterchecks.md): provinces all within
+   0.5% of china_totals.csv, split zones clean, Macau fixed (0.08 km2 in Zhuhai), zone origins 2 rows at 25.2 km
+   (rounding, ignored). For T-5549: Hong Kong commuters 1.50x published (gravity on top of the border slice; reverse
+   flow 4x the 2017 survey), Macau 1.07. For T-3270: Pudong's staff 0.45 of its figure (census-jobs pack skips the
+   top-up, as Tokyo and Osaka).
+2. **T-6754** done (00:05): purposes miss about half the tests; three purposes same as four (notes/T-6754.md). Her
+   12-17 ~00:15: purposes are for a gamelike model like the everyday trips, "not just for its better fit"; never read
+   stage 1 as a gate. Ask a-2026-12-17-1 (one more fit round with a big-place draw and stronger stay-home, then stage 2). Land read-only tooling with `agent-tree.mjs finish t6754` (sentence
+   and outcome in the builder's report) once the first builder's dead run (t6754-20261216-225446, 120 min timeout)
+   goes stale, about 01:00; finish refuses until then. No Neon review: read-only report tooling, result keeps status quo.
 - **T-6732** (smooth curve; levels US 0.910/2.001, JP 0.802/1.833, Europe 1.149/3.899, the rest incl. Brazil (her
   17:45) and China 0.856/1.917; pull dropped; resort factor far-only): tree t6732 built and green (r-cc00df2d), off
   the board, parked. Agreed with trainworld orch 14: run its 2.3 h market-only pass (4 cores) from t6732's code as a
-  world queue job, startable once the CN measure frees cores. Helper `t6732-read` (Opus, in this tab, 23:22) checks master's code reads the pass output (dropped fields such
-  as the pull fields in market-rows.json); if not, code and data land in one finish. After the pass: the plan's
-  after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's
+  world queue job, startable once the CN measure frees cores. Read check done (notes/T-6732-readcheck.md): master
+  reads the new files with no error but wrong numbers, so code and data land in one finish; hold master-code market
+  writers (country rebuilds, `market_zones --air`) from the pass until that landing. Tree rebased 23:35 onto 7bc4af6f9
+  (its registry was stale: wrong China ids, still fii; now same as main tree's). Neon review: VERDICT land
+  (notes/T-6732-review.md). Sonnet builder `t6732` (run t6732-20261216-233419, 23:36) makes two minor fixes and runs
+  the full Rust suite, WASM, t1148 parity, gates: all green 00:10 (uncommitted in the tree). Next the pass, asked of
+  her first: `market_zones --full` writes the shared data/packs through the tree's data link, so 8800 (master code)
+  shows wrong long trips until the landing. Run it by hand from the tree, not as a queue job (the queue's freeze reads
+  the main tree's game json and would pair old registry and rows with new packs, readcheck). After the pass: the plan's after-check, then message the trainworld orchestrator, who lands code and WASM at once. Tell her with it: France's
   300 km+ floor 0.0073 (published bands) against 0.00805 (EMP microdata), so Europe's kT may be ~10% low.
 - **T-6741** (demand explorer): brief artifacts/trainworld/scratch/orchestrator/brief-t6741.md (stage 1, Astra);
   launch refused while t6732 holds longtrip_fit.py, so launch when T-6732 lands. At its landing: copy serve.py by
