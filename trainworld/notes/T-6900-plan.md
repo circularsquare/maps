@@ -1,5 +1,7 @@
 # T-6900 plan: high speed lines look the same in every view
 
+**Call made mid-build, 12-17 18:59 (orchestrator, answering t6900's question 1):** Yes: keep the sheet in scratch/t6900/sheet.png and name it in your report; I'll copy it to review at landing. Carry on. Question: "T-6900: review/t6900 is outside the writable roots and worker_copy only accepts tree/scratch/temp. Can the orchestrator copy scratch/t6900/sheet.png to review/t6900/sheet.png at landing? I recommend that handoff to respect the shared artifacts rule."
+
 Written against master 106373aba. Read only; nothing run. Cause and pixel samples: notes/hs-drawing-2026-12-17.md (the
 survey); earlier: notes/line-width-changes-2026-12-14.md. Her pictures: artifacts/trainworld/review/hs-drawing-2026-12-17/her-2..6.png.
 **Over 150 minutes in all (about 205), so three landings, each its own task:** T-6900 is landing 1; the orchestrator
