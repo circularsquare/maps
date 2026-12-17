@@ -1,0 +1,9 @@
+{
+ "task": "T-6793",
+ "iso": "KOR",
+ "set": {
+  "jej": {"gate_relax": {"pop_vs_plan": "T-6793: the 2025 census puts Jeju at about 669k against the plan row's GHSL 443k (1.51); the census is the real figure, as in China's T-4044 relaxes"}}
+ },
+ "moves": [],
+ "why": "Jeju parked on pop_vs_plan 1.509 in t6793-kr-test; the pack's census people are right and GHSL undercounts the island"
+}

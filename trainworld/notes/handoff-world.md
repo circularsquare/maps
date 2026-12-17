@@ -39,6 +39,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    failed on two tests using KR as the unlisted example (now TH). Prep landed 05:01 (3bf822772). t4876-seo dropped;
    t6793-kr-plan and t6793-kr-test queued, runner started 05:03 (rebuildq-run.cmd, cores 6). When kr-test ends clean:
    add t6793-kr-rebuild (JSON in the plan, "Job 3"); check seo.json credits KOSTAT's 2025 census.
+   05:45: seo and bus gated, jej PARKED on pop_vs_plan 1.509 (census 669k vs plan GHSL 443k). Relax spec
+   notes/T-6793/KOR-relax.json (dry run clean): once kr-test ends, `plan_edit.py ... KOR-relax.json --go`, then
+   `rebuildq.py again t6793-kr-test --why "jej relaxed: census 669k vs GHSL 443k, T-6793"` (re-gates only).
+   05:55 done both (plan written for jej), runner restarted; seo.json credits KOSTAT's 2025 census (checked).
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
 - **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
