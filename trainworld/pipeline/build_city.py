@@ -43,7 +43,6 @@ import packio
 import regions
 import simbin
 import spread
-import water
 import wfh
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,21 +77,6 @@ STATES = {"01": "al", "02": "ak", "04": "az", "05": "ar", "06": "ca", "08": "co"
           "45": "sc", "46": "sd", "47": "tn", "48": "tx", "49": "ut", "50": "vt", "51": "va", "53": "wa",
           "54": "wv", "55": "wi", "56": "wy", "72": "pr"}
 
-# T-162: the work gravity's decay between zones in different states is multiplied by this
-# (notes/archive/t0001-0499/T-162.md: fitted jointly with the decay on LODES OD for New York and Philadelphia). It is
-# a per-pack value, shipped in the pack's gravity block: a pack from another country's pipeline
-# sets its own from its own commuting data, and a pack that sets none gets 1 (no effect). A city
-# config's own "border_factor" overrides it: Washington's 0.45 (T-181, Anita 2026-10-12; refitted
-# at the T-198 curve), its own fit, because DC is a city counted as a state. T-198 rechecked 0.23 at
-# the flatter curve: New York's own fit 0.228, Philadelphia's 0.207.
-BORDER_FACTOR_US = 0.23
-# The work gravity's distance curve, f(d) = d^-DECAY_POW_US exp(-d / DECAY_KM_US km), shipped in the
-# pack's gravity block (T-198, from T-185's diagnosis: the flatter near end sends job-rich homes'
-# commuters out as far as LODES does). The sim crate's `Params` default is the same pair; since T-277
-# the game takes each pack's shipped curve at opening (`DemandApi::new`), so a pack with its own fitted
-# curve (Toronto's "decay_pow"/"decay_km") opens from its shipped factors too.
-DECAY_POW_US = 0.8
-DECAY_KM_US = 30.0
 # Japan's telework share of the workers not at home, outside the three big metros: MLIT 2024, 16.8%
 # of employed, at 2 days in 5 (research/japan.md)
 TELEWORK_JP = 0.168 * 0.4
@@ -188,7 +172,6 @@ CITIES = {
         "boundary_notes": "notes/archive/t0001-0499/T-134-packs.md",
         # Broad Washington-Arlington-Alexandria metro extent. Keep Calvert's
         # established DC commuter catchment rather than chasing recent MSA revisions.
-        "border_factor": 0.45,  # its own LODES fit (0.454 at T-198's curve; 0.486 at T-162's), not the US 0.23
         "counties": {
             "11001": "District of Columbia",
             "24009": "Calvert", "24017": "Charles", "24021": "Frederick MD",
@@ -513,6 +496,19 @@ CITIES = {
         "counties": {"25027": "Worcester MA"},
     },
 }
+
+
+def _us_metro_keys(cid):
+    """What the nine hand US configs share with the plan rows (T-3568, T-6814): the country, and OSM water over the
+    Geofabrik extracts of the world plan row, read when the build runs (the row owns the list)."""
+    def water_source(bbox):
+        rows = __import__("plan_config").load()[0]
+        return __import__("osm_water").source(next(r["extracts"] for r in rows if r["id"] == cid))(bbox)
+    return {"iso2": "US", "water_source": water_source}
+
+
+for _cid in ("bal", "bos", "nhv", "nyc", "phl", "pvd", "spf", "wdc", "wor"):
+    CITIES[_cid].update(_us_metro_keys(_cid))
 
 
 def _japan_zone(zid, z):
@@ -854,24 +850,13 @@ def adjust_jobs(df, cfg, rates=None):
 
 
 def build_water(cfg, boundary):
-    """The water mask over the boundary's bounding box (T-030): TIGER water at `cell_m`, then
-    water narrower than `min_width_px` pixels dropped (pipeline/water.py)."""
+    """The water mask over the boundary's bounding box (T-030) at `cell_m`, then water narrower than
+    `min_width_px` pixels dropped: the config's `water_source` (OSM), or StatCan's for a Canadian pack."""
     if cfg.get("country") == "ca":  # T-277: StatCan lakes and the land outside its shorelines
         import canada
         return canada.build_water(cfg, boundary)
-    t = time.time()
-    lon0, lat0 = cfg["origin"]
-    wc = cfg["water"]
-    mask, info = water.build_mask(lon0, lat0, boundary.bounds, wc["cell_m"], fetch, fetch(COUNTIES))
-    raw_runs = len(mask.xs) // 2
-    if wc["min_width_px"] > 1:
-        mask = mask.without_narrow(wc["min_width_px"])
-    info["min_width_m"] = wc["min_width_px"] * wc["cell_m"]
-    print(f"water: {mask.W} x {mask.H} pixels of {mask.cell:.0f} m, {info['counties']} counties' AREAWATER "
-          f"({info['areawater_polygons']:,} polygons); {raw_runs:,} runs, {len(mask.xs) // 2:,} after dropping "
-          f"water under {info['min_width_m']:.0f} m wide; {(mask.row_off.nbytes + mask.xs.nbytes) / 1e6:.2f} MB; "
-          f"water {mask.water_pixels() / (mask.W * mask.H):.1%} of the extent; {time.time() - t:.0f} s")
-    return mask, info
+    import tier0
+    return tier0.build_water(cfg, boundary)
 
 
 def commute_by_county(city, cfg, df):
@@ -962,21 +947,13 @@ def add_gravity(cells_json, city, extra=None):
     """Solve the 2 km zone gravity with the sim crate's own code (sim/src/bin/pack_gravity.rs)
     and write the finished pack to data/packs/. One implementation of the gravity: the game
     rebuilds zone trips from these factors with the same decay table (notes/archive/t0001-0499/T-019.md). Zones
-    split by the cells' regions; packs with a commute reach (borders.json `commute_reach_km` or
-    `commute_reach_default_km`) build at factor 1 with power 1 and no flat near end, else the
-    config's "border_factor" (or BORDER_FACTOR_US); `extra` passes other pack_gravity arguments
-    (a later --border-factor wins)."""
-    cfg = CITIES[city]
-    reach = listed_reach(cfg)
-    if reach is not None:
-        factor, decay_pow, decay_km = 1.0, 1.0, reach
-        extra = ["--decay-flat-km", "0", *(extra or [])]
-    else:
-        factor = cfg.get("border_factor", BORDER_FACTOR_US)
-        if isinstance(cfg.get("curve"), str) and "decay_km" not in cfg:
-            __import__("tier0").choose_curve(cfg)
-        decay_pow = cfg.get("decay_pow", DECAY_POW_US)
-        decay_km = cfg.get("decay_km", DECAY_KM_US)
+    split by the cells' regions; every pack builds at its country's commute reach (borders.json
+    `commute_reach_km` or `commute_reach_default_km`) with factor 1, power 1 and no flat near end;
+    `extra` passes other pack_gravity arguments (a later --border-factor wins)."""
+    reach = listed_reach(CITIES[city])
+    assert reach is not None, "borders.json has no commute_reach_default_km"
+    factor, decay_pow, decay_km = 1.0, 1.0, reach
+    extra = ["--decay-flat-km", "0", *(extra or [])]
     out_json = os.path.join(PACKS, f"{city}.json")
     if GRAVITY_ONCE:
         extra = list(extra or []) + ["--tol", "1e9"]
@@ -1118,8 +1095,7 @@ def main(city):
         {"what": "boundary", "name": BOUNDARY_NAME + cfg.get("boundary_notes", "notes/archive/t0001-0499/T-003.md"),
          "url": BOUNDARY_URL},
     ]
-    sources.append({"what": "water", "name": "TIGER/Line 2020 AREAWATER by county, and the sea outside "
-                    "the TIGER 2020 state polygons", "url": "https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/"})
+    sources.append({"what": "water", "name": mask_info.get("source", ""), "url": ""})
     sources.append({"what": "work from home", "name": "ACS 2019-2023 5-year, B08301 by tract (home end) and "
                     "B08126 by industry over the city's tracts (work end), table-based summary files",
                     "url": "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/"})

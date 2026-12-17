@@ -1,11 +1,9 @@
 """Water mask for a city pack (T-030) and the scanline rasterizer it shares with block spreading
 (T-013). Format of the shipped mask: notes/T-004.md, "Water mask".
 
-Source (M1, US only): TIGER/Line 2020 AREAWATER for every county near the city, which covers
-rivers, bays, sounds, reservoirs and the sea out to the state line (3 nautical miles), plus the
-open sea beyond: the extent minus the TIGER 2020 state polygons (which run out to that line).
-Outside the US a `source` replaces it: Canada's (pipeline/canada.py) or OpenStreetMap's for any
-country (pipeline/osm_water.py, T-041; within 0.6% of these TIGER pixels on New York's grid).
+Source: a `source(bbox_ll)` of water polygons, Canada's (pipeline/canada.py) or OpenStreetMap's
+(pipeline/osm_water.py, T-041; within 0.6% of the TIGER/Line AREAWATER pixels the US packs had
+before T-3568, on New York's grid).
 
 The grid is in the pack's local frame (metres east and north of the pack origin, equirectangular,
 as x_m/y_m). A pixel is water when its centre is inside a water polygon.
@@ -16,13 +14,10 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np
 import shapefile  # pyshp
 import shapely
-from shapely.geometry import box, shape
+from shapely.geometry import shape
 from shapely import make_valid
-from geom import overlay, unite
 
 R_EARTH = 6371008.8
-TIGER_AREAWATER = "https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/tl_2020_{fips}_areawater.zip"
-TIGER_STATES = "https://www2.census.gov/geo/tiger/TIGER2020/STATE/tl_2020_us_state.zip"
 
 
 # ---------------------------------------------------------------- frame
@@ -133,31 +128,6 @@ def read_shp(path, bbox_ll=None):
     return geoms, recs
 
 
-def water_geometries(bbox_ll, fetch, counties_zip):
-    """Water polygons (lon/lat) over bbox_ll = (w, s, e, n): AREAWATER of every county within
-    ~30 km of it (sounds and bays are split between counties whose land may be that far away),
-    and the open sea outside every state. Returns (geoms, info)."""
-    w, s, e, n = bbox_ll
-    pad = 0.35
-    cgeoms, crecs = read_shp(counties_zip, (w - pad, s - pad, e + pad, n + pad))
-    near = box(w - pad, s - pad, e + pad, n + pad)
-    fips = sorted(r["GEOID"] for g, r in zip(cgeoms, crecs) if g.intersects(near))
-    ext = box(w, s, e, n)
-    geoms = []
-    for f in fips:
-        gs, _ = read_shp(fetch(TIGER_AREAWATER.format(fips=f)), bbox_ll)
-        geoms += [g for g in gs if g.intersects(ext)]
-    n_area = len(geoms)
-    sgeoms, srecs = read_shp(fetch(TIGER_STATES), bbox_ll)
-    land_states = unite([overlay(g, "intersection", ext) for g in sgeoms])
-    sea = overlay(ext, "difference", land_states)
-    if not sea.is_empty:
-        geoms.append(sea)
-    info = {"counties": fips, "areawater_polygons": n_area,
-            "states": sorted(r["STUSPS"] for r in srecs), "open_sea_km2_deg": sea.area}
-    return geoms, info
-
-
 # ---------------------------------------------------------------- the mask
 
 class WaterMask:
@@ -240,10 +210,9 @@ class WaterMask:
         }
 
 
-def build_mask(lon0, lat0, bbox_ll, cell, fetch, counties_zip, pad_m=2000.0, source=None):
+def build_mask(lon0, lat0, bbox_ll, cell, source, pad_m=2000.0):
     """Water mask over bbox_ll (plus pad_m), pixel size `cell` metres, grid snapped to `cell`.
-    `source(bbox_ll) -> (lon/lat water polygons, info dict)` replaces the TIGER water for a pack
-    outside the US (T-277, pipeline/canada.py); its info goes into the header as it is."""
+    `source(bbox_ll) -> (lon/lat water polygons, info dict)`; its info goes into the header as it is."""
     w, s, e, n = bbox_ll
     k = np.cos(np.radians(lat0))
     xw, xe = R_EARTH * np.radians(w - lon0) * k - pad_m, R_EARTH * np.radians(e - lon0) * k + pad_m
@@ -254,14 +223,8 @@ def build_mask(lon0, lat0, bbox_ll, cell, fetch, counties_zip, pad_m=2000.0, sou
     # source polygons over the padded grid, in lon/lat
     gw, gs_ = to_lonlat(np.array([x0]), np.array([y0]), lon0, lat0)
     ge, gn = to_lonlat(np.array([x0 + W * cell]), np.array([y0 + H * cell]), lon0, lat0)
-    if source is not None:
-        geoms, info = source((gw[0], gs_[0], ge[0], gn[0]))
-    else:
-        geoms, info = water_geometries((gw[0], gs_[0], ge[0], gn[0]), fetch, counties_zip)
+    geoms, info = source((gw[0], gs_[0], ge[0], gn[0]))
     local = [to_local(g, lon0, lat0) for g in geoms]
     x1, y1, x2, y2, gid = polygon_edges(local)
     _, row, c0, c1 = scanline_runs(x1, y1, x2, y2, gid, x0, y0, cell, W, H)
-    if source is None:
-        info = {"source": "TIGER/Line 2020 AREAWATER per county + open sea outside TIGER 2020 states",
-                "counties": len(info["counties"]), "areawater_polygons": info["areawater_polygons"]}
     return WaterMask.from_runs(float(x0), float(y0), float(cell), W, H, row, c0, c1), info

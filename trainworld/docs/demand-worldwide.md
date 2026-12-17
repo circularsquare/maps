@@ -110,8 +110,8 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   curves (`pipeline/fitted_curves.json`), the one that misplaces the fewest commuters beyond each
   city's own, averaged by country; today d^-1.8 exp(-d/80 km). Held out a country at a time it
   beat nearest by population and vehicles, by income group, a world median and a length scaled to
-  the city's size (T-314). Why it may not carry over: no fitted country has the US's flat d^-0.8
-  curve, so a sprawling car city would be served worst. A **non-city zone** with no flow table (a
+  the city's size (T-314). Why it may not carry over: no fitted country has a flat d^-0.8
+  curve like the US's before T-6814, so a sprawling car city would be served worst. A **non-city zone** with no flow table (a
   countryside zone of a covered country, T-723; Anita, T-719 decision 5) borrows by the same rule
   over the fitted Japanese prefecture zones only (`"curve": "borrowed_zone"`): today d^-1.4
   exp(-d/16 km), where the metros' curve would send rural commuters far too far. Why it may not carry over:
@@ -441,13 +441,12 @@ notes/T-420.md has the tables.
 
 ## Commute flows (SPEC 4, docs/demand-kernel.md 4.4)
 
-- **Distance curve shape.** Work gravity uses a curve d^-a exp(-d/L) carried in each pack: in the
-  US d^-0.8 exp(-d/30 km) (T-198, from T-185), one value for the nine US packs, fitted on LODES
-  (notes/T-198.md). Elsewhere, use the national reach where listed, otherwise a fitted or borrowed curve
-  ("Tier 0" above). London uses the UK's 12 km reach. The US curve reflects that people living among many jobs still take
-  jobs about as far down the list of nearest ones as anyone else (two-earner households, matching
-  by skill). Why it may not carry over: centre-heavy cities fit steeper curves (Toronto d^-1.2
-  exp(-d/20 km)), and sprawling car cities (Los Angeles,
+- **Distance curve shape.** Work gravity uses a curve d^-a exp(-d/L) carried in each pack: in every
+  country with a commute reach (`commute_reach_km`, else `commute_reach_default_km`) d^-1 exp(-d/R km),
+  the US's R being 26 km (T-6814: fitted so California's commutes between its 17 packs match the ACS's
+  3.12 per 100 residents, notes/T-6293-us.md; before it d^-0.8 exp(-d/30 km), T-198, from T-185,
+  notes/T-198.md). London uses the UK's 12 km reach. Why it may not carry over: centre-heavy cities fit
+  steeper curves (Toronto d^-1.2 exp(-d/20 km)), and sprawling car cities (Los Angeles,
   Houston) may need both parameters longer; informal-job cities have no workplace register to fit
   to. Check: one commuting-flow table per new country, fit the two parameters, compare with
   T-185's relative measures (local job ratio, nearest-job rank), not absolute density.
@@ -456,9 +455,9 @@ notes/T-420.md has the tables.
   everything under 4 km in one), so nothing fitted its near end; extended inward from there, the
   steep ones kept two to three times the census's walking commutes in the home square (London
   18.5% walking against the census's 9.4%, Tokyo 23.9% against 7.5%). So a job in the home square
-  weighs as one in the next square, f(d) = f(max(d, 2 km)), except on national reach curves
-  and the US curve. The US curve, fitted on LODES block pairs, matches short commutes
-  already (3.2% in the home square against LODES's 3.5%) and keeps its near end. Why it may not
+  weighs as one in the next square, f(d) = f(max(d, 2 km)), except on national reach curves.
+  The US's old curve, fitted on LODES block pairs, matched short commutes
+  already (3.2% in the home square against LODES's 3.5%) and kept its near end. Why it may not
   carry over: where the units are small enough to see the near end (Japan's municipalities, the
   Mumbai and Sao Paulo surveys' bands), the flows want more short commutes than the flat end gives
   (2-3 points more commuters misplaced in Japan, 4-8 in Mumbai and Sao Paulo, under 1 in Europe and
@@ -473,13 +472,13 @@ notes/T-420.md has the tables.
   counting short walks (some drop trips under a few hundred metres or a few minutes, some count
   every one), so a survey's mode shares may already hold or leave out what this cuts. Check: a
   survey's share of trips under 0.5 km, and whether its mode shares include them.
-- **Border factor.** Cross-state US commutes are multiplied by 0.23 (Washington 0.45), fitted to
-  LODES; outside the US the policy is national borders only, weaker inside Schengen (T-181). It
-  does not stop NJ to NYC commuting (Hudson to Manhattan stays near the real figure); it removes
-  the excess the plain gravity produced. Anita is unsure state lines matter much in practice; the factor goes when
-  the US is re-solved with no cut (her 12-12, notes/no-cut-plan.md).
-  Neither the distance curve, water or toll crossings nor a factor between metros explains the
-  gap, so in the US the effect is the state line itself, inside metros too (T-171, T-185, T-198).
+- **Border factor.** Commutes cross US state lines at factor 1 (her 12-12, notes/no-cut-plan.md; T-6814 put
+  the US on its fitted reach); the 0.23 (Washington 0.45) fitted to LODES before it is gone. The policy
+  everywhere is national borders only, weaker inside Schengen (T-181). Before the cut was removed the
+  factor kept NJ to NYC commuting (Hudson to Manhattan) near the real figure by removing the excess the
+  plain gravity produced; neither the distance curve, water or toll crossings nor a factor between metros
+  explained that gap, so in the US the effect was the state line itself, inside metros too (T-171,
+  T-185, T-198).
   Check: for each new country, whether its regional
   borders show any measurable effect in its flow data, and whether a city-state (Berlin, Vienna,
   Mexico City) behaves like DC (a weak factor) rather than a state.

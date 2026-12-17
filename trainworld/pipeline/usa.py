@@ -322,8 +322,7 @@ def plan_hooks(row):
             "jobs": lambda city, boundary, sig, weight: jobs(cid, counties, sig, weight),
             "jobs_url": "https://lehd.ces.census.gov/data/lodes/LODES8/",
             "everyday": lambda city, lat, lon, j: everyday(cid, lat, lon, j),
-            "regions": lambda lat, lon: regions(cid, counties, lat, lon),
-            "decay_pow": b.DECAY_POW_US, "decay_km": b.DECAY_KM_US, "border_factor": b.BORDER_FACTOR_US}
+            "regions": lambda lat, lon: regions(cid, counties, lat, lon)}
 
 
 # ---------------------------------------------------------------- check

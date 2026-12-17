@@ -15,16 +15,16 @@ notes/demand-measurements.md; how this design was reached: notes/demand-kernel-h
 levels:
 
 1. **Gravity between 2 km square zones, once per city.** Doubly constrained, commuting residents to
-   commuting jobs (4.1), decay by distance: **f(d) = d^-0.8 x exp(-d / 30 km), x k between zones in
-   different first-level regions** (the US packs' curve, carried in each pack's gravity block). The regions are US states (a cell's state is the one holding
-   most of its census blocks' people and jobs); a square a state line cuts is one zone per state,
-   both at the square's position. k is the pack's `border_factor`: **0.23 for the US packs**,
-   fitted with the decay length on New York and Philadelphia LODES OD (T-162, T-198), and **0.45
-   for Washington**, its own fit, since DC is a city counted as a state (T-181; `build_city.py`
-   `CITIES[...]["border_factor"]` overrides `BORDER_FACTOR_US`). It stands for everything that
-   keeps people working in their own state (separate labour markets, residency rules, tolls;
-   T-159). A pack with no factor has 1. The fits and the alternatives tested (T-171): notes/T-159.md,
-   T-162.md, T-171.md, T-181.md, T-198.md.
+   commuting jobs (4.1), decay by distance: **f(d) = d^-1 x exp(-d / R km), x k between zones in
+   different first-level regions** (the pack's curve, carried in its gravity block). R is the country's
+   commute reach (`commute_reach_km`, else `commute_reach_default_km`); the US's is 26 km, fitted so
+   California's 17 packs' commutes between packs match the ACS's 3.12 per 100 residents (T-6814,
+   notes/T-6293-us.md). k is the pack's `border_factor`, **1 for every US pack**: state lines weigh
+   nothing (her 12-12; the 0.23 fitted on New York and Philadelphia LODES OD, T-162, T-198, and
+   Washington's 0.45, T-181, are gone). The pack's regions are still its states (a cell's state is the
+   one holding most of its census blocks' people and jobs), and a square a state line cuts is still one
+   zone per state, both at the square's position. The fits and the alternatives tested before
+   (T-171): notes/T-159.md, T-162.md, T-171.md, T-181.md, T-198.md.
 
    **Borders outside the US**. National borders default to 0.05. Open European land borders
    take 0.07 except Italy–Slovenia, which keeps the default (see
@@ -54,12 +54,10 @@ levels:
    between cells, walking with no rail) are those with squares within reach of each other; the
    routes' windows go by each zone's lower-left square. A pack without `zone_size` is all squares.
 
-   **The curve** (T-198, from T-185's diagnosis): d^-0.8 exp(-d / 30 km), one value for every US
-   pack, flatter at the near end so residents of job-rich places commute out to suburban jobs as
-   LODES has them, undershooting as Anita asked (how it was fitted and its effect per pack:
-   notes/T-185.md, notes/T-198.md). It does not depend on the network, so edits never rerun it.
+   **The curve** (T-6814; before it T-198's d^-0.8 exp(-d / 30 km), notes/T-185.md, notes/T-198.md): d^-1
+   exp(-d / R km), one value for every US pack. It does not depend on the network, so edits never rerun it.
    **The flat near end**. Every country's commute reach (`commute_reach_km`, else
-   `commute_reach_default_km` 10 km) and the US curve keep their near end. Older packs built before
+   `commute_reach_default_km` 10 km) keeps its near end. Older packs built before
    a country's reach solve may still carry a 2 km flat near end (`kernel::Curve`, `FLAT_NEAR_KM`),
    so a job in the home square (its own pair 1.04 km) weighs as one in the next square. Pairs 2 km apart and more are unchanged.
    A pack carries its value in its gravity block (`decay_flat_km`,

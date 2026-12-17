@@ -185,7 +185,7 @@ def build_water(cfg, boundary):
     t = time.time()
     lon0, lat0 = cfg["origin"]
     wc = cfg["water"]
-    mask, info = water.build_mask(lon0, lat0, boundary.bounds, wc["cell_m"], b.fetch, None, source=water_source)
+    mask, info = water.build_mask(lon0, lat0, boundary.bounds, wc["cell_m"], water_source)
     raw_runs = len(mask.xs) // 2
     if wc["min_width_px"] > 1:
         mask = mask.without_narrow(wc["min_width_px"])

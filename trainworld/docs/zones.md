@@ -375,15 +375,15 @@ A non-city zone's local layer is the same as a city's: commutes and everyday pur
 ## 4. Commutes between zones
 
 **One commute gravity for every zone together.** The local gravity (doubly constrained, 2 km zones,
-f(d) = d^-0.8 exp(-d / 30 km)) is solved offline once over every zone pack's gravity zones at once,
+f(d) = d^-1 exp(-d / R km), R the country's commute reach) is solved offline once over every zone pack's gravity zones at once,
 by a native bin (`joint_gravity`) with the kernel's own code. Every home's commuters are shared
 over every job in reach, in its own zone or another, so moving a zone line moves no commuter.
 
 - **Within one pack** a pair uses the pack's own decay table and border factor, exactly as the pack
   does at runtime (with thin country's 4 km blocks too, docs/demand-kernel.md 1, T-852). Across
   packs a block stands at the middle of its four squares. Every pack the solve balances takes the
-  curve's flat near end of today's rule (T-1091: flat inside 2 km on every curve but the US one) and
-  ships it in its gravity block, so a rerun join applies it; a fixed neighbour keeps its own.
+  its country's reach as a curve with no flat near end (T-1091's flat end is only for a pack in a
+  country with no reach) and ships it in its gravity block; a fixed neighbour keeps its own.
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
   links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:

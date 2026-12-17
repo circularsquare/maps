@@ -287,6 +287,8 @@ class UnifiedBordersTests(unittest.TestCase):
             self.assertNotIn("decay_km", cfg)
             self.assertNotIn("decay_pow", cfg)
         self.assertEqual(build_city.listed_reach({"iso2": "BQ"}), 16)
+        for city in ("bal", "bos", "nhv", "nyc", "phl", "pvd", "spf", "wdc", "wor"):
+            self.assertEqual(build_city.listed_reach(build_city.CITIES[city]), 26, city)
         cfg = {"iso2": "TH", "curve": "borrowed"}
         self.assertEqual(build_city.listed_reach(cfg), 10)
         tier0.choose_curve(cfg, None, None, None, None)

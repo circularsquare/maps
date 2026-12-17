@@ -559,7 +559,7 @@ def build_water(cfg, boundary):
         raise ValueError("tier 0 needs a water_source, such as osm_water.source([<Geofabrik extract>]) (T-041)")
     lon0, lat0 = cfg["origin"]
     wc = cfg["water"]
-    mask, info = water.build_mask(lon0, lat0, boundary.bounds, wc["cell_m"], b.fetch, None, source=cfg["water_source"])
+    mask, info = water.build_mask(lon0, lat0, boundary.bounds, wc["cell_m"], cfg["water_source"])
     if wc["min_width_px"] > 1:
         mask = mask.without_narrow(wc["min_width_px"])
     info["min_width_m"] = wc["min_width_px"] * wc["cell_m"]

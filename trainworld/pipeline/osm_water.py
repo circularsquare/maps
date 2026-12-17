@@ -355,7 +355,7 @@ def build(name, extracts, bbox_ll, origin, cell=25.0, min_width_px=2, png=None):
     import read_pack
     t0 = time.time()
     lon0, lat0 = origin
-    mask, info = water.build_mask(lon0, lat0, bbox_ll, cell, None, None, source=source(extracts))
+    mask, info = water.build_mask(lon0, lat0, bbox_ll, cell, source(extracts))
     raw_runs = len(mask.xs) // 2
     if min_width_px > 1:
         mask = mask.without_narrow(min_width_px)

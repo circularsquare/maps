@@ -28,7 +28,7 @@ def build_test_mask(sea_polys, inland_polys, pier_polys, opening=2):
          patch.object(osm_water, "inland", return_value=list(inland_polys)), \
          patch.object(osm_water, "piers", return_value=list(pier_polys)):
         mask, info = water.build_mask(
-            LON0, LAT0, bbox, 25.0, None, None, pad_m=0.0, source=osm_water.source(["us/new-york"])
+            LON0, LAT0, bbox, 25.0, osm_water.source(["us/new-york"]), pad_m=0.0
         )
     if opening > 1:
         mask = mask.without_narrow(opening)
