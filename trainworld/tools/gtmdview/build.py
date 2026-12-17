@@ -22,23 +22,31 @@ def outline(geometry):
                    for polygon in polygons for ring in polygon)
 
 
-def build():
-    shapes, pops, names, flows = {}, {}, {}, {}
-    for feature in json.loads((RAW / "ne_110m_admin_0_countries.geojson").read_text("utf8"))["features"]:
-        props = feature["properties"]
-        code = props["ISO_A3_EH"]
-        if code == "-99":
-            code = props["ADM0_A3"]
-        shapes[code] = outline(feature["geometry"])
-
+def country_tables():
+    pops, iso2 = {}, {}
     population = Path("religiondots/data/geo/ne_10m_admin_0_countries.geojson")
     source = next(root / population for root in HERE.parents if (root / population).is_file())
     for feature in json.loads(source.read_text("utf8"))["features"]:
         props = feature["properties"]
         code = props["ISO_A3_EH"]
         # Dependencies can share the parent ISO code and overwrite its population.
-        if props["POP_EST"] > 0 and (props["ISO_A3"] == code or props["ADM0_A3"] == code):
-            pops[code] = [props["POP_EST"], props["POP_YEAR"]]
+        if props["ISO_A3"] == code or props["ADM0_A3"] == code:
+            if props["POP_EST"] > 0:
+                pops[code] = [props["POP_EST"], props["POP_YEAR"]]
+            if len(props["ISO_A2_EH"]) == 2:
+                iso2[code] = props["ISO_A2_EH"]
+    return pops, iso2
+
+
+def build():
+    shapes, names, flows = {}, {}, {}
+    pops, iso2 = country_tables()
+    for feature in json.loads((RAW / "ne_110m_admin_0_countries.geojson").read_text("utf8"))["features"]:
+        props = feature["properties"]
+        code = props["ISO_A3_EH"]
+        if code == "-99":
+            code = props["ADM0_A3"]
+        shapes[code] = outline(feature["geometry"])
 
     with (RAW / "gtmd2/GTMD2_trips.csv").open(encoding="utf8", newline="") as src:
         rows = csv.reader(src)
@@ -64,7 +72,7 @@ def build():
     for i, j in [("DEU", "AUT"), ("CAN", "USA"), ("GBR", "ESP"), ("JPN", "KOR"), ("SGP", "MYS"), ("HKG", "CHN")]:
         print(i, j, flows[i].get(j))
     target = HERE / "data.json"
-    target.write_text(json.dumps(dict(names=names, shapes=shapes, pops=pops, flows=flows),
+    target.write_text(json.dumps(dict(names=names, shapes=shapes, pops=pops, flows=flows, iso2=iso2),
                                  separators=(",", ":")), encoding="utf8")
     print(target.stat().st_size, "bytes")
 

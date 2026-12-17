@@ -58,6 +58,20 @@ FAR, NEAR = {"places": [["p"], ["q"]]}, {"places": [["p"], ["n"]]}
 
 
 class StopRule(unittest.TestCase):
+    def test_legs_recover_both_ways_even_below_onset(self):
+        m = tiny_market()
+        for lon in (1.5, 0.1):
+            m.lon[m.at["n"]] = lon
+            sc = m.scenario()
+            directed = {}
+            for i in range(len(m.ids)):
+                js, _, _, parts, unassigned = sc.legs(i)
+                parts[0] += unassigned
+                for j, part in zip(js, parts.T):
+                    directed[i, j] = part
+            for i, j in directed:
+                np.testing.assert_allclose(directed[i, j] + directed[j, i], sc.both_ways(i, j)[0], rtol=1e-12)
+
     def test_master_through_the_scenario_path_is_1(self):
         m = tiny_market()
         ks = list(range(len(m.ids)))

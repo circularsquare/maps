@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demand explorer</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+* {box-sizing:border-box}
+:root {font:14px/1.45 system-ui,sans-serif;color:#172936;--line:#dde4e7;--muted:#516776;--accent:#12645f}
+body {margin:0;display:grid;grid-template-columns:1fr clamp(435px,36vw,590px);height:100dvh;background:white}
+main {position:relative;min-width:0;background:#e3eaec}
+#map {position:absolute;inset:0}
+aside {overflow:auto;box-shadow:-2px 0 10px #17364815;z-index:1;font-variant-numeric:tabular-nums}
+section, footer, header {padding:17px 21px;border-bottom:1px solid var(--line)}
+header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1,h2,h3,p {margin:0}
+h1 {font-size:16px;letter-spacing:-.3px}
+h2 {font-size:25px;line-height:1.2;letter-spacing:-.65px}
+h3 {font-size:15px}
+small, footer, .muted, .sub {font-size:12px;color:var(--muted)}
+.sub {margin:3px 0 10px}
+footer p+p {margin-top:8px}
+button,input {font:inherit;color:inherit}
+button,a {color:var(--accent);cursor:pointer}
+button {background:none;border:0;padding:0;text-align:left}
+button:hover,a:hover {text-decoration:underline}
+input[type=search] {width:100%;background:#fff;border:1px solid #bacacf;border-radius:6px;padding:7px 10px;min-width:0}
+#finder {position:absolute;top:16px;left:16px;width:min(340px,calc(100% - 80px));border-radius:9px;background:white;box-shadow:0 3px 15px #152f4224;overflow:hidden}
+#search {padding:13px 15px;border:0;font-size:15px}
+#search:focus {outline-offset:-2px}
+#results {max-height:35vh;overflow:auto}
+#results>small {display:block;padding:6px 15px 12px}
+#results button {width:100%;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:9px 14px}
+#results button:hover,#results button:focus {background:#eaf5f3}
+#legend {position:absolute;bottom:34px;left:16px;background:white;border-radius:7px;padding:10px 13px;box-shadow:0 2px 9px #142c411a;font-size:12px}
+#legend div {display:flex;gap:9px;align-items:center}
+#legend i {display:inline-block;width:20px;border-top:2px solid #287f78}
+#legend i.dashed {border-top:2px dashed #283644}
+#legend b {width:9px;height:9px;border-radius:50%;background:#68727a;margin:3px 6px}
+#status {background:#f0f6f6;padding:10px 20px;color:#31515e}
+#status:empty {display:none}
+#summary {background:#f7fafb}
+#summary p {margin-top:4px;color:var(--muted)}
+.metrics {display:grid;grid-template-columns:repeat(2,1fr);margin-top:12px;gap:12px}
+.metrics strong {display:block;font-size:22px;letter-spacing:-.6px}
+.metrics div+div {border-left:1px solid var(--line);padding-left:16px}
+.flex {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#filters {margin:10px 0}
+#filters label {white-space:nowrap;font-size:12px}
+#list,.scroll {max-height:310px;overflow:auto;scrollbar-width:thin}
+#list {max-height:clamp(180px,26vh,310px)}
+table {width:100%;font-size:12px;border-collapse:separate;border-spacing:0}
+th,td {text-align:right;padding:7px 4px;border-bottom:1px solid #e6ebed}
+th {font-size:11px;color:var(--muted);font-weight:600;position:sticky;top:0;background:#fff;z-index:1}
+td:first-child,th:first-child {text-align:left;padding-left:0}
+td:not(:first-child) {white-space:nowrap}
+td:first-child {width:100%;overflow-wrap:anywhere}
+td small {display:block;font-size:11px}
+td button {font-weight:600}
+.tag,.ratio {display:inline-block;border-radius:4px;background:#eef1f3;padding:2px 5px;font-size:11px}
+.tag {color:#465565;margin-right:4px}
+#hist {width:100%;display:block}
+#hist rect {fill:#297b74}
+#hist rect:hover,#hist rect:focus {fill:#193e49}
+#hist text {font-size:11px;fill:var(--muted)}
+#bin {min-height:18px;text-align:right}
+.maplibregl-popup-content {font:13px/1.55 system-ui,sans-serif;border-radius:7px;padding:9px 13px}
+@media(max-width:820px){
+  body {grid-template-columns:100%;grid-template-rows:42dvh 1fr}
+  #legend {bottom:24px;left:6px;padding:5px 8px;font-size:10px}
+  #finder {left:8px;top:8px}
+  #results {max-height:24vh}
+  section,footer,header {padding:13px}
+  th,td {padding:6px 2px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="map"></div>
+  <div id="legend">
+    <div><b></b>Population</div>
+    <div><i></i><span id="threshold">Trips per day</span></div>
+    <div><i class="dashed"></i>Survey or flight data</div>
+  </div>
+  <form id="finder" role="search">
+    <input id="search" type="search" aria-label="Find a place" placeholder="Find a place" autocomplete="off">
+    <div id="results"></div>
+  </form>
+</main>
+<aside>
+  <header><h1>Demand explorer</h1><small id="count">Average day</small></header>
+  <div id="status" role="status">Loading places…</div>
+  <div id="panel"></div>
+  <footer>
+    <p>Longer trips by all modes on an average day. <span id="weekday"></span> City totals count both directions and exclude trips within the city. Elsewhere counts departures to areas outside the mapped places.</p>
+    <p>Distances use place centres. National figures exclude elsewhere, which has no distance. Bands starting below 100 km can include commutes and everyday outings.</p>
+    <p>Model ÷ real compares each figure with a floor, an estimate or a ceiling. A dash means there is no comparable figure.</p>
+    <p>Flights use two May days from FR24, divided by 1.3. Airports go to the nearest centre within 75 km. Connections at the 50 busiest airports make comparisons there uncertain.</p>
+    <p>GTMD 2.0 (EUI, CC BY 4.0) includes overnight and same-day visits in 2019. If the nearest places are under 300 km apart, short visits make the figure a ceiling.</p>
+  </footer>
+</aside>
+<script type="module">
+const $ = id => document.getElementById(id)
+const number = n => Math.round(n).toLocaleString('en-US')
+const figure = n => n == null ? '—' : n === 0 ? '0' : n >= 100 ? number(n) : n.toLocaleString('en-US', {maximumSignificantDigits:3})
+const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const countries = new Intl.DisplayNames(['en'],{type:'region'})
+const country = c => /^[A-Z]{2}$/.test(c) ? countries.of(c) : c
+const point = p => [p.lon,p.lat]
+const collection = features => ({type:'FeatureCollection',features})
+const feature = (type,coordinates,properties) => ({type:'Feature',geometry:{type,coordinates},properties})
+const normalize = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+let places, totals, minimum, selected, generation = 0
+const map = new maplibregl.Map({
+  container:'map',center:[54,36],zoom:1.4,style:{
+    version:8,
+    sources:{base:{type:'raster',tiles:['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png'],
+      tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}},
+    layers:[{id:'base',type:'raster',source:'base',paint:{'raster-opacity':0.8}}]
+  }
+})
+map.addControl(new maplibregl.NavigationControl({showCompass:false}))
+const ready = new Promise(resolve => map.once('load',resolve))
+const popup = new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10})
+function initMap() {
+  map.addSource('links',{type:'geojson',data:collection([])})
+  map.addLayer({id:'routes',type:'line',source:'links',filter:['==',['get','real'],false],
+    paint:{'line-color':'#287f78','line-opacity':0.54,'line-width':['interpolate',['linear'],['get','trips'],minimum,0.65,100,1.4,1000,2.6,10000,5,100000,8]}})
+  map.addLayer({id:'observed',type:'line',source:'links',filter:['==',['get','real'],true],
+    paint:{'line-color':'#283644','line-dasharray':[3,2],'line-width':1.6}})
+  map.addSource('dots',{type:'geojson',data:collection([...places.values()].sort((a,b)=>a.people-b.people)
+    .map(p=>feature('Point',point(p),{id:p.id,people:p.people})))})
+  map.addLayer({id:'places',type:'circle',source:'dots',paint:{'circle-radius':['interpolate',['linear'],['zoom'],
+    1,['interpolate',['linear'],['sqrt',['get','people']],0,1.6,5000,7],
+    7,['interpolate',['linear'],['sqrt',['get','people']],0,3,5000,14]],
+    'circle-color':'#586571','circle-opacity':0.7,'circle-stroke-width':0.6,'circle-stroke-color':'white'}})
+  map.addSource('current',{type:'geojson',data:collection([])})
+  map.addLayer({id:'current',type:'circle',source:'current',paint:{'circle-radius':7,'circle-color':'#09665e',
+    'circle-stroke-width':2,'circle-stroke-color':'white'}})
+  map.on('mousemove','places',event=>{
+    const p = places.get(event.features[0].properties.id)
+    map.getCanvas().style.cursor='pointer'
+    popup.setLngLat(event.lngLat).setHTML(`<strong>${esc(p.name)} · ${p.country}</strong><br>${number(p.people)} people<br>${totals ? number(totals[p.id].trips)+' trips a day' : 'Calculating trips…'}`).addTo(map)
+  })
+  map.on('mouseleave','places',()=>{popup.remove();map.getCanvas().style.cursor=''})
+  map.on('click','places',event=>select(event.features[0].properties.id,false))
+}
+function links(p, data) {
+  const observed = new Set(data.comparisons.flatMap(r=>r.places.find(side=>!side.includes(p.id))))
+  const lines = []
+  function add(id,real,trips) {
+    const dest = point(places.get(id))
+    dest[0] += 360*Math.round((p.lon-dest[0])/360)
+    lines.push(feature('LineString',[point(p),dest],{real,trips}))
+  }
+  for(const [id,,trips] of data.pairs) if(trips>=minimum) add(id,false,trips)
+  for(const id of observed) add(id,true,0)
+  map.getSource('links').setData(collection(lines))
+}
+
+async function ask(ask,id) {
+  const response = await fetch('./_ask',{method:'POST',headers:{'Content-Type':'application/json','X-Maps-Run':'1'},
+    body:JSON.stringify({ask,id})})
+  if(!response.ok) throw Error('Could not load demand data. Reload to try again.')
+  const data = await response.json()
+  if(data.error) throw Error(data.error)
+  return data
+}
+function matches(query) {
+  const q = normalize(query.trim())
+  if(!q || !places) return []
+  const rank = p => p.id===q || p.key===q ? 0 : p.key.startsWith(q) ? 1 : 2
+  return [...places.values()].filter(p=>p.key.includes(q) || p.id===q)
+    .sort((a,b)=>rank(a)-rank(b)||b.people-a.people).slice(0,10)
+}
+$('search').oninput = () => {
+  const found = matches($('search').value)
+  if(places && !found.length && $('search').value.trim()) {
+    $('results').innerHTML='<small>No matching places</small>'
+    return
+  }
+  $('results').innerHTML = found.map(p=>`<button type="button" data-id="${esc(p.id)}">${esc(p.name)}<small>${p.country} · ${esc(p.id)}</small></button>`).join('')
+}
+$('finder').onsubmit = event => {
+  event.preventDefault()
+  const [p] = matches($('search').value)
+  if(p) select(p.id,true)
+}
+document.addEventListener('click',event=>{
+  const button = event.target.closest('[data-id]')
+  if(button) select(button.dataset.id,true)
+  else if(!event.target.closest('#finder')) $('results').replaceChildren()
+})
+$('search').onfocus = $('search').oninput
+$('search').onkeydown = event => {if(event.key==='Escape') $('results').replaceChildren()}
+async function select(id, fly) {
+  const p = places.get(id)
+  selected = id
+  const ticket = ++generation
+  popup.remove()
+  $('results').replaceChildren()
+  $('search').value=''
+  $('search').blur()
+  $('panel').innerHTML=`<section id="summary"><h2>${esc(p.name)}</h2>
+    <p>${esc(country(p.country))} · ${number(p.people)} people</p></section>`
+  document.querySelector('aside').scrollTop=0
+  map.getSource('links').setData(collection([]))
+  map.getSource('current').setData(feature('Point',point(p),{}))
+  if(fly) map.flyTo({center:point(p),zoom:Math.max(3,map.getZoom()),duration:1050})
+  if(!totals) return
+  const t = totals[id]
+  $('summary').insertAdjacentHTML('beforeend',`<div class="metrics">
+    <div><small>Trips with places</small><strong>${number(t.trips)}</strong></div>
+    <div><small>Elsewhere</small><strong>${number(t.elsewhere)}</strong></div></div>`)
+  $('status').textContent='Loading pairs…'
+  try {
+    const data = await ask('city',id)
+    if(ticket!==generation) return
+    $('status').textContent=''
+    links(p,data)
+    render(p,data)
+  } catch(error) {
+    if(ticket===generation) $('status').textContent=error.message
+  }
+}
+
+function histogram({edges,bins}) {
+  const left=39, width=365, base=111
+  const x=km=>left+width*Math.log(km/edges[0])/Math.log(edges.at(-1)/edges[0])
+  const peak=Math.max(1,...bins)
+  const labels = bins.map((v,i)=>`${i ? number(edges[i-1])+'–' : 'Under '}${number(edges[i])} km · ${figure(v)} trips a day`)
+  const bars = bins.map((v,i)=>{
+    const start=i ? x(edges[i-1]) : 13
+    const h=96*v/peak
+    return `<rect x="${start}" y="${base-h}" width="${Math.max(1,x(edges[i])-start-2)}" height="${h}"
+      tabindex="0" aria-label="${labels[i]}" data-bin="${i}"><title>${labels[i]}</title></rect>`
+  })
+  const ticks = [50,100,200,500,1000,2000,5000,10000,20000]
+    .map(k=>`<text x="${x(k)}" y="128" text-anchor="middle">${k>=1000 ? k/1000+'k' : k}</text>`)
+  $('hist').innerHTML=`<path stroke="#d2dddf" d="M13 15H405 M13 63H405 M13 111H405"/>
+    ${bars.join('')}${ticks.join('')}<text x="13" y="128">&lt;25</text>`
+  const show = i => $('bin').textContent=labels[i]
+  show(bins.indexOf(Math.max(...bins)))
+  for(const bar of $('hist').querySelectorAll('rect')) bar.onfocus=bar.onmouseenter=()=>show(bar.dataset.bin)
+}
+
+const button = z => `<button data-id="${esc(z)}">${esc(places.get(z).name)}</button>`
+const head = labels => `<thead><tr>${labels.map(s=>`<th>${s}</th>`).join('')}</tr></thead>`
+const modes = r => r.modes==='all' ? 'All modes' : [].concat(r.modes).join(' + ')
+function cells(r) {
+  return `<td>${figure(r.real)}</td><td>${figure(r.model)}</td><td><span class="ratio">${r.ratio==null?'—':figure(r.ratio)+'×'}</span></td>`
+}
+function tag(r) {
+  return `<span class="tag">${esc(r.kind)}${r.bound?' · '+r.bound:''}</span>${r.hub?'Hub · connections':''}`
+}
+function source(r) {
+  if(!r.source) return ''
+  return `<small>${esc([r.source,modes(r),r.purposes==='all'?'All purposes':r.purposes].join(' · '))}</small>`
+}
+function comparisons(rows,label) {
+  if(!rows.length) return ''
+  return `<div class="scroll"><table>${head(['Source','Real','Model','Ratio'])}
+    <tbody>${rows.map(r=>`<tr><td>${label(r)}<small>${tag(r)}</small>${source(r)}</td>${cells(r)}</tr>`).join('')}</tbody></table></div>`
+}
+function pairList(p,data) {
+  const pairs=new Map(data.pairs.map(([z,km,trips])=>[z,{z,km,trips,real:[]}]))
+  const groups=[]
+  for(const r of data.comparisons) {
+    if(r.places.some(side=>side.length>1)) {groups.push(r); continue}
+    const z = r.places.flat().find(id=>id!==p.id)
+    pairs.get(z).real.push(r)
+  }
+  const list=$('list')
+  function filter() {
+    const q=normalize($('partner').value.trim())
+    const shown=[...pairs.values()].filter(o=>(!$('realOnly').checked||o.real.length) && (places.get(o.z).key.includes(q)||o.z===q))
+    $('pairCount').textContent=number(shown.length)+(shown.length===1?' pair':' pairs')
+    list.innerHTML=`<table>${head(['Place','km','Real','Model','Ratio'])}<tbody></tbody></table>`
+    list.scrollTop=0
+    const body=list.querySelector('tbody')
+    let start=0
+    function more() {
+      const batch=shown.slice(start,start+100)
+      body.insertAdjacentHTML('beforeend',batch.map(({z,km,trips,real})=>{
+        const name=button(z)+` <small>${places.get(z).country}</small>`
+        if(!real.length) return `<tr><td>${name}</td><td>${number(km)}</td><td>—</td><td>${figure(trips)}</td><td>—</td></tr>`
+        return real.map(r=>`<tr><td>${name}${tag(r)}${source(r)}</td><td>${number(km)}</td>${cells(r)}</tr>`).join('')
+      }).join(''))
+      start+=batch.length
+      if(start<shown.length) {
+        const next=document.createElement('button')
+        next.textContent='Show more pairs'
+        next.onclick=()=>{next.remove();more()}
+        list.append(next)
+      }
+    }
+    more()
+  }
+  $('partner').oninput=$('realOnly').onchange=filter
+  filter()
+  if(groups.length) $('groups').innerHTML=`<h3>Grouped places</h3>${comparisons(groups,r=>
+    r.places.map(side=>side.map(button).join(' + ')).join(' ↔ '))}`
+}
+
+function render(p,data) {
+  const bands = comparisons(data.national,r=>{
+    const [a,b]=r.band
+    return esc([r.region,r.scope,r.dest,`${a}${b==null?'+':'–'+b} km`].filter(Boolean).join(' · '))
+  })
+  const visits = comparisons(data.visits,r=>esc(r.name))
+  $('panel').insertAdjacentHTML('beforeend',`
+    ${data.flights?'<section>'+comparisons([data.flights],()=> 'All airports')+'</section>':''}
+    <section><div class="flex"><h3>Travel pairs</h3><small id="pairCount"></small></div>
+      <p class="sub">Trips a day, both ways</p>
+      <div class="flex" id="filters"><input id="partner" type="search" placeholder="Filter by place" aria-label="Filter by place">
+      <label><input type="checkbox" id="realOnly"> With real data</label></div>
+      <div id="list"></div><div id="groups"></div></section>
+    <section><h3>Trips by distance</h3><div class="sub">Kilometres · log scale</div>
+      <svg id="hist" viewBox="0 0 425 136" role="img" aria-label="Daily trips by distance"></svg><div id="bin" class="muted"></div></section>
+    ${bands||data.fit?`<section><h3>${esc(country(p.country))}</h3>
+      ${bands?`<p class="sub">One-way trips per resident per day · domestic, international or both</p>${bands}`:''}
+      ${data.fit?'<p><a href="/twfit/">Local trips and commutes against census ↗</a></p>':''}</section>`:''}
+    ${visits?`<section><h3>Visits abroad from ${esc(country(p.country))}</h3>
+      <p class="sub">One-way trips per million residents per day</p>${visits}</section>`:''}`)
+  histogram(data)
+  pairList(p,data)
+}
+async function start() {
+  const result=await ask('places')
+  minimum=result.minimum
+  await ready
+  places=new Map(result.places.map(p=>[p.id,{...p,key:normalize(p.name)}]))
+  $('count').textContent=number(places.size)+' places · average day'
+  $('threshold').textContent=minimum+'+ trips per day · width by trips'
+  $('weekday').textContent=`The default weekday is about ${number(100*(1-1/result.day))}% lower before tourism adjustments.`
+  initMap()
+  $('search').oninput()
+  const start=Date.now()
+  const progress=()=> $('status').textContent='Calculating trips… '+Math.floor((Date.now()-start)/1000)+' s'
+  progress()
+  const timer=setInterval(progress,1000)
+  try {totals=await ask('map')} finally {clearInterval(timer)}
+  await select(selected||'yak',!selected)
+}
+start().catch(error=>{$('status').textContent=error.message})
+</script>
+</body>
+</html>

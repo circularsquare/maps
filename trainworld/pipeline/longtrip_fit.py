@@ -21,6 +21,7 @@ import math
 import re
 import sys
 import time
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -71,14 +72,19 @@ def day_factors():
     return rate, (w[1] * r[0] * t[0] + w[2] * r[1] * t[1]) / rate
 
 
+@cache
+def tour_constants():
+    costs = (SIM / "intercity/costs.rs").read_text(encoding="utf-8")
+    return tuple(rust_const(costs, k) for k in ("TOUR_FROM", "TOUR_TO", "TOUR_REACH"))
+
+
 def place_tour(zid, attractions):
     """How touristy (0-1) a place is, as intercity/market.rs `set_tourism` and costs.rs `touristy` work it out,
     for the place alone (an attraction near two places counts for both): the visits of each attraction with one of
     its sites within TOUR_REACH 600 m squares, plus its zones' resort-town visits (`zone_tw` x 365 / `tw_beta`),
     against its people."""
     import shared_lock
-    costs = (SIM / "intercity/costs.rs").read_text(encoding="utf-8")
-    t_from, t_to, reach = (rust_const(costs, k) for k in ("TOUR_FROM", "TOUR_TO", "TOUR_REACH"))
+    t_from, t_to, reach = tour_constants()
     site_m = 600.0
     z = shared_lock.read_json(ROOT / f"data/packs/{zid}.market.json")
     f = z["frame"]
@@ -87,9 +93,12 @@ def place_tour(zid, attractions):
     s = np.array([r[:3] for r in z["sites"]], float)
     keys = {(math.floor(a / site_m), math.floor(b / site_m)) for a, b in s[:, :2]}
     r = int(reach)
+    # Only attractions inside the expanded site bounds can reach a square in this pack.
+    pad = (r + 1) * site_m
+    near = (x >= s[:, 0].min() - pad) & (x <= s[:, 0].max() + pad) & (y >= s[:, 1].min() - pad) & (y <= s[:, 1].max() + pad)
     hit = [any((math.floor(a / site_m) + dx, math.floor(b / site_m) + dy) in keys
-               for dx in range(-r, r + 1) for dy in range(-r, r + 1)) for a, b in zip(x, y)]
-    visits = float(attractions[np.array(hit, bool), 2].clip(min=0).sum())
+               for dx in range(-r, r + 1) for dy in range(-r, r + 1)) for a, b in zip(x[near], y[near])]
+    visits = float(attractions[near, 2][np.array(hit, bool)].clip(min=0).sum())
     if z.get("tw_beta"):
         visits += sum(z.get("zone_tw", [])) * 365.0 / z["tw_beta"]
     if visits <= 0:
@@ -205,6 +214,10 @@ class Market:
             self._tours[k] = place_tour(self.ids[k], self._att)
         return self._tours[k]
 
+    def average_day(self, a, b):
+        """Weekday to average-day factor given the touristiness at each end."""
+        return self.day * (1 + self.tilt * (a + b))
+
 
 def whole(parts):
     """A (ground, far) pair of figures summed."""
@@ -247,14 +260,18 @@ class Scenario:
         was = whole(m.directed(m.rule, i, np.array([j]), d, m.g[i], m.t[i]))[0] + whole(m.directed(m.rule, j, np.array([i]), d, m.g[j], m.t[j]))[0]
         return (2 * v * now / was if was > 0 else np.array([2 * v, 0.0])), float(d[0])
 
+    def average_pair(self, i, j):
+        v, d = self.both_ways(i, j)
+        return v * self.m.average_day(self.m.tour(i), self.m.tour(j)), d
+
     def parts(self, row):
         """A pair row's (ground, far) figures on the average day, both ways, and its least centre distance."""
         m, tot, kms = self.m, np.zeros(2), []
         for x in row["places"][0]:
             for y in row["places"][1]:
                 i, j = m.at[x], m.at[y]
-                v, d = self.both_ways(i, j)
-                tot += v * m.day * (1 + m.tilt * (m.tour(i) + m.tour(j)))
+                v, d = self.average_pair(i, j)
+                tot += v
                 kms.append(d)
         return float(tot[0]), float(tot[1]), min(kms)
 
@@ -263,38 +280,47 @@ class Scenario:
         g, t, d = self.parts(row)
         return g + t, d
 
+    def legs(self, i):
+        """Partners, centre km, domestic mask, (ground, far) weekday resident legs, and unassigned trips each way.
+        Where the centres give zero, both_ways still has the packed near trips but rates cannot assign residents."""
+        m, R = self.m, self.R
+        every = np.arange(len(m.ids))
+        (g,), (t,) = self.gt([i])
+        d = m.km(i, every)
+        far = (d >= m.rule["near_km"]) & (every != i)
+        js = every[far]
+        legs, dist = [np.array(m.directed(R, i, js, d[far], g, t))], [d[far]]
+        near = [(m.of_place[p], v) for p, v in m.near[i].items() if m.of_place.get(p, i) != i]
+        unassigned = np.zeros(len(js) + len(near))
+        if near:
+            nj = np.array([j for j, _ in near])
+            v = np.array([v for _, v in near])
+            dn = d[nj]
+            was = whole(m.directed(m.rule, i, nj, dn, m.g[i], m.t[i])) + np.array(
+                [whole(m.directed(m.rule, j, np.array([i]), dn[k:k + 1], m.g[j], m.t[j]))[0] for k, j in enumerate(nj)])
+            now = np.array(m.directed(R, i, nj, dn, g, t))
+            legs.append(np.where(was > 0, 2 * v * now / np.where(was > 0, was, 1), 0.0))
+            unassigned[len(js):] = np.where(was > 0, 0.0, v)
+            dist.append(dn)
+            js = np.concatenate([js, nj])
+        legs, dist = np.concatenate(legs, axis=1), np.concatenate(dist)
+        dom = m.c[js] == m.c[i]
+        return js, dist, dom, legs, unassigned
+
     def rates(self, countries=None):
         """{country: {"pop", each of BANDS (domestic), "abroad", "km", "km_300", "parts": the same as [ground, far]}}:
         residents' one-way legs (and km) to market places a resident on the average day, without the touristy tilt or
         trips to unzoned cells; of `countries` only, if given."""
-        m, R = self.m, self.R
+        m = self.m
         every = np.arange(len(m.ids))
         mine = every if countries is None else every[np.isin(np.array(m.codes)[m.c], list(countries))]
-        g, t = np.zeros(len(every)), np.zeros(len(every))
-        g[mine], t[mine] = self.gt(mine)
         keys = [b[0] for b in BANDS] + ["abroad"]
         out = {c: {"pop": 0.0, "km": 0.0, "km_300": 0.0, "parts": {k: np.zeros(2) for k in keys}}
                for c in m.codes if countries is None or c in countries}
         for i in mine:
             o = out[m.codes[m.c[i]]]
             o["pop"] += m.pop[i]
-            d = m.km(i, every)
-            far = (d >= m.rule["near_km"]) & (every != i)
-            js = every[far]
-            legs, dist = [np.array(m.directed(R, i, js, d[far], g[i], t[i]))], [d[far]]
-            near = [(m.of_place[p], v) for p, v in m.near[i].items() if m.of_place.get(p, i) != i]
-            if near:
-                nj = np.array([j for j, _ in near])
-                v = np.array([v for _, v in near])
-                dn = d[nj]
-                was = whole(m.directed(m.rule, i, nj, dn, m.g[i], m.t[i])) + np.array(
-                    [whole(m.directed(m.rule, j, np.array([i]), dn[k:k + 1], m.g[j], m.t[j]))[0] for k, j in enumerate(nj)])
-                now = np.array(m.directed(R, i, nj, dn, g[i], t[i]))
-                legs.append(np.where(was > 0, 2 * v * now / np.where(was > 0, was, 1), 0.0))
-                dist.append(dn)
-                js = np.concatenate([js, nj])
-            legs, dist = np.concatenate(legs, axis=1), np.concatenate(dist)
-            dom = m.c[js] == m.c[i]
+            _, dist, dom, legs, _ = self.legs(i)
             for name, lo, hi in BANDS:
                 o["parts"][name] += legs[:, dom & (dist >= lo) & (dist < hi)].sum(axis=1)
             o["parts"]["abroad"] += legs[:, ~dom].sum(axis=1)
