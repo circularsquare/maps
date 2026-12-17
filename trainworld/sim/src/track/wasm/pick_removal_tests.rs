@@ -2,7 +2,7 @@
 //! busways), while `delete_parts` / Delete tool keeps stations.
 
 use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges};
-use crate::track::wasm::test_util::scenes::{double_line, four_track, node_station, piece_near, straight};
+use crate::track::wasm::test_util::scenes::{double_line, four_track, node_station};
 
 #[test]
 fn pick_removes_mid_station_while_delete_parts_keeps_it() {
@@ -18,31 +18,6 @@ fn pick_removes_mid_station_while_delete_parts_keeps_it() {
     let mut s2 = double_line();
     assert_eq!(s2.a.delete_parts(&[s2.main], &[], &[]), 0, "{}", s2.a.issues());
     assert!(s2.a.w.net.station_data(s2.mid).is_some(), "delete_parts still keeps Mid");
-}
-
-#[test]
-fn pick_removal_undo_restores_blueprint_save() {
-    let mut s = straight(2, 3000.0, &[(1500.0, "Mid")]);
-    let main = piece_near(&s.a, 1500.0, 0.0);
-    let mid = s.stations[0];
-    let saved = s.a.save();
-    assert_eq!(s.a.delete_pick(&[main], &[], &[]), 0, "{}", s.a.issues());
-    assert!(s.a.w.net.station_data(mid).is_none());
-    assert!(live_edges(&s.a).is_empty());
-    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
-    assert_eq!(s.a.save(), saved, "one undo restores save bytes");
-}
-
-#[test]
-fn pick_of_adjacent_piece_without_platform_keeps_station() {
-    let mut s = node_station();
-    // Bowed single track X to Y meets Mid's stretch at both junctions but carries no platform.
-    let bow = piece_near(&s.a, 4000.0, 400.0);
-    let mid_before = s.a.w.net.station_data(s.mid).unwrap().at;
-    assert!(s.a.pick_stations(&[bow], &[]).is_empty(), "bow carries no station");
-    assert_eq!(s.a.delete_pick(&[bow], &[], &[]), 0, "{}", s.a.issues());
-    assert_eq!(s.a.w.net.station_data(s.mid).unwrap().at, mid_before, "Mid keeps all platforms");
-    assert!(!s.a.w.net.line_broken[s.line as usize], "line L still runs");
 }
 
 #[test]

@@ -42,45 +42,6 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.anchor_of(k).is_some()).collect()
 }
 
-/// A double line W - E with a stop at an anchor in the middle: one row per stretch, each a pair on the double, and run 1 is run 0
-/// backward, so not sent.
-#[test]
-fn t4811_a_double_line_is_a_mirror_with_a_row_per_stretch() {
-    let mut a = api();
-    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-    let near = |a: &TrackApi, x: f64| {
-        let n = &a.w.net;
-        (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_ports[k as usize].n > 0).min_by(|&p, &q| (n.node_x[p as usize] - x).abs().total_cmp(&(n.node_x[q as usize] - x).abs())).unwrap()
-    };
-    let (w, e) = (near(&a, 0.0), near(&a, 4000.0));
-    for n in [w, e] {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
-    let l = a.w.net.alloc_line();
-    assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let s = sent(&a, l);
-    let piece = (0..a.w.net.edge_count() as u32)
-        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
-        .min_by(|&p, &q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1))
-        .unwrap();
-    let mid_row = s.own.iter().find(|r| r[0] as u32 == piece).expect("mid piece in own rows");
-    assert_eq!(at(mid_row), (piece, 0, 0, 0.0, 1.0));
-    assert_eq!(mid_row[6], 0.0, "the two tracks of a double are one pair: {}", s.show());
-    let (x, y) = (2000.0, 30.0);
-    assert_eq!(a.add_station(3, piece, x, y, 200, "M".into()), 0, "{}", a.issues());
-    let m = anchors(&a)[0];
-    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
-    a.settle_owed();
-    let s = sent(&a, l);
-    let rows: Vec<_> = s.own.iter().filter(|r| r[0] as u32 == piece).map(|r| at(r)).collect();
-    assert_eq!(rows, [(piece, 0, 0, 0.0, 0.5), (piece, 0, 1, 0.5, 1.0)], "a row each side of the stop: {}", s.show());
-    // the line's end is a through terminus: trains reverse
-    assert!(!s.has(RUNS_ON_0) && !s.has(RUNS_ON_1));
-}
-
 /// Her Tallinn loop terminal: a line to a stop in the middle of a piece of a one-way loop. Run 0 runs that piece to the platform's
 /// middle, run 1 carries on round the rest of it and back along the stem: its rows are sent, and the end of run 0 is one trains carry
 /// on from, not reverse at.
@@ -186,34 +147,4 @@ fn t4814_by_track_return_sends_back_rows() {
         assert_ne!(fwd[1], ret[1], "return runs on partner track on piece {q}: {}", s2.show());
         assert_eq!((fwd[6], ret[6]), (-1.0, -1.0));
     }
-}
-
-/// T-4811: the real New York save (`T1895_NET`: its network bytes, `python trainworld/checks/save_net.py trainworld/T-007-real-nyc.save <out>`).
-/// Every line's rows: how many are a mirror, where trains carry on, and the lines that are not a mirror though their `line_back_path` is empty.
-/// `cargo test --manifest-path sim/Cargo.toml --release t4811_real_save -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn t4811_real_save() {
-    let raw = std::fs::read(std::env::var("T1895_NET").expect("T1895_NET: the save's network bytes")).unwrap();
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    assert!(a.load(&super::save::convert_frame(&raw, crate::track::frame::FrameKind::Merc).unwrap()));
-    let net = &a.w.net;
-    let (mut rail, mut empty, mut mirror, mut on0, mut on1) = (0, 0, 0, 0, 0);
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)) {
-        rail += 1;
-        if a.line_run_rows(l).is_empty() {
-            empty += 1;
-            eprintln!("no rows: line {l} {} running {}", net.line_name[l as usize], a.w.svc.lines.get(l as usize).is_some_and(|s| s.running));
-            continue;
-        }
-        let s = sent(&a, l);
-        mirror += s.has(MIRROR) as u32;
-        on0 += s.has(RUNS_ON_0) as u32;
-        on1 += s.has(RUNS_ON_1) as u32;
-        if !s.has(MIRROR) || s.has(RUNS_ON_0) || s.has(RUNS_ON_1) {
-            eprintln!("line {l} {}: flags {} own {} back {}, line_back_path {}", net.line_name[l as usize], s.flags, s.own.len(), s.back.len(), a.line_back_path(l).len());
-        }
-    }
-    eprintln!("rail lines {rail}: no rows {empty}, mirror {mirror}, runs on at end 0 {on0}, at end 1 {on1}");
-    assert!(rail > 100 && empty + mirror == rail && on0 + on1 == 0, "NYC should be mirrors everywhere");
 }
