@@ -14,7 +14,7 @@ import { backPathOf } from "../map/runRows";
  * holding the edit); undefined for an edit of another kind. A station placed, moved or changed needs no word: the page
  * draws its box from the ghost or the drawn station, and the track under it is drawn as it was. */
 export function stationWord(api: TrackApi, op: EditOp, _answer: Applied, posted: Posted): Partial<EditWord> | undefined {
-  const drawn = posted.net?.pts;
+  const drawn = posted.net?.edgePts;
   if (!drawn) return undefined;
   if (op.op === "removeEdge") {
     const gone = [op.edge];

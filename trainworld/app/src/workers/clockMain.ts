@@ -23,7 +23,7 @@ import { forgetWorked } from "./clockWorked";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
-import { checkRows, DiagramIn, keepPosted, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
+import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
 import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
@@ -300,7 +300,7 @@ function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" |
 }
 
 /** `TrackApi.markers_in`'s rows (`flat_loads_in`'s too), their places in local units. */
-function markerRows(m: Float64Array): CapacityMarker[] {
+export function markerRows(m: Float64Array): CapacityMarker[] {
   const out: CapacityMarker[] = [];
   for (let k = 0; k < m.length; k += 7) {
     const [x, y] = packLocal(m[k], m[k + 1]);
@@ -309,11 +309,10 @@ function markerRows(m: Float64Array): CapacityMarker[] {
   return out;
 }
 
-/** The track model's mark rows (`crossings_info`, `preview_marks`) with x, y moved to local units. */
-function markPoints(rows: Float64Array, stride: number): Float32Array {
-  const out = new Float32Array(rows.length);
+function markPoints(rows: Float64Array, stride: number, at = WORLD_ANCHOR) {
+  const out = new Float64Array(rows.length);
   for (let k = 0; k < rows.length; k += stride) {
-    const [x, y] = packLocal(rows[k], rows[k + 1]);
+    const [x, y] = toLocal(...packLngLat(rows[k], rows[k + 1]), at);
     out.set([x, y], k);
     for (let j = 2; j < stride; j++) out[k + j] = rows[k + j];
   }
@@ -324,7 +323,7 @@ function markPoints(rows: Float64Array, stride: number): Float32Array {
  * for a junction, or for a crossing its tram tracks packed as a placed crossing's level carries them (`packCross`
  * at level 0), so the ghost draws the mark the placed track will. */
 export function previewMarkRows(rows: Float64Array): Float32Array {
-  const m = markPoints(rows, 4), out = new Float32Array((m.length / 4) * 3);
+  const m = markPoints(rows, 4, anchor()), out = new Float32Array((m.length / 4) * 3);
   for (let k = 0, j = 0; k + 3 < m.length; k += 4, j += 3) out.set([m[k], m[k + 1], m[k + 2] === 1 ? 1 : packCross(0, m[k + 3])], j);
   return out;
 }
@@ -693,15 +692,14 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     const by = new Map<number, T>();
     return PERIODS.map((_, p) => (by.has(slots[p]) ? by.get(slots[p])! : by.set(slots[p], read(p)).get(slots[p])!));
   };
-  const markers = perSlot((p) => markerRows(a.markers_in(p)));
-  const flatLoads = perSlot((p) => markerRows(a.flat_loads_in(p)));
+  const loads = { markers: perSlot(p => a.markers_in(p)), flatLoads: perSlot(p => a.flat_loads_in(p)) };
   const conflicts = a.guard_conflicts();
   const singles = a.guard_singles();
   const platforms = rowsOnly ? undefined : a.guard_platforms();
   // T-3062: a flat crossing's level carries its tram tracks, for the mark's drawing (markData.ts)
   // T-5245: inactive/blueprint flat crossings ride with kind=3 so placing track can show them
   const info = markPoints(a.crossings_info(), 6), inactive = markPoints(a.inactive_crossings_info(), 6);
-  const crossings = new Float32Array(((info.length + inactive.length) / 6) * 5);
+  const crossings = new Float64Array(((info.length + inactive.length) / 6) * 5);
   let j = 0;
   for (let k = 0; k + 5 < info.length; k += 6, j += 5) {
     crossings.set(info.subarray(k, k + 5), j);
@@ -728,8 +726,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
   const state: ClockState = {
     version: ++version,
-    markers,
-    flatLoads,
+    loads, markers: [], flatLoads: [],
     fullTrack,
     turnLimits: a.turn_limits(),
     periods: a.game_periods(),
@@ -890,6 +887,27 @@ function strokeBuffers(net: NetworkBuffers) {
   return bufs;
 }
 
+function networkBuffers(out: NetworkBuffers) {
+  const bufs = strokeBuffers(out);
+  for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
+  for (const v of out.edgePts.values()) bufs.add(v.buffer);
+  if (out.edgeDraw) for (const d of out.edgeDraw.values()) {
+    for (const p of d.rails) bufs.add(p.buffer);
+    if (typeof d.lane !== "number") bufs.add(d.lane.buffer);
+  }
+  if (out.patch) for (const v of [out.patch.track, out.patch.lines, out.patch.edgeIds]) bufs.add(v.buffer);
+  return bufs;
+}
+
+export function redrawNetwork() {
+  if (!posted.net) return;
+  // A page cache may skip the redraw. Its old local positions cannot be a base for the next patch.
+  const serial = ++netCache.serial;
+  if (netCache.last) netCache.last.serial = serial;
+  const net = netForPost({ ...posted.net, serial });
+  send({ kind: "redraw", net, anchor: anchorSpec(), ...localLoads() }, [...networkBuffers(net)] as Transferable[]);
+}
+
 function postTrackAhead(net: NetworkBuffers) {
   const start = performance.now();
   // Only the strokes are disposable. The station arrays still belong to the build in progress.
@@ -920,14 +938,15 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const r = s.render;
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
-  s.render = { phases: NO_PHASES, meta: r.meta, samples: NO_SAMPLES, lineTable: NO_PHASES };
+  s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_SAMPLES, lineTable: NO_PHASES };
   if (service && running === runningLines && posted.net) {
     s.service = true;
     s.ms = [t1 - t0, 0];
     cs.timing.state = t1 - t0;
     s.render.phases = r.phases.slice();
-    posted.arrays.set("phases", r.phases);
-    keepPosted("meta", r.meta);
+    s.render.meta = r.meta;
+    posted.net.phases = r.phases;
+    posted.net.meta = r.meta.slice();
     const later = trips && loadsLater(boardAt);
     if (later) s.loadsFollow = true;
     postState(s, [s.render.phases.buffer, r.meta.buffer]);
@@ -976,15 +995,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];
   for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) cs.timing["bw." + k] = v;
-  const bufs = strokeBuffers(out);
-  bufs.add(r.meta.buffer);
-  for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
-  for (const v of out.edgePts.values()) bufs.add(v.buffer);
-  if (out.edgeDraw) for (const d of out.edgeDraw.values()) {
-    for (const p of d.rails) bufs.add(p.buffer);
-    if (typeof d.lane !== "number") bufs.add(d.lane.buffer);
-  }
-  if (out.patch) for (const v of [out.patch.track, out.patch.lines, out.patch.edgeIds]) bufs.add(v.buffer);
+  const bufs = networkBuffers(out);
   if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
   const later = trips && loadsLater(boardAt);
   if (later) s.loadsFollow = true;

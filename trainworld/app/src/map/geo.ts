@@ -7,8 +7,8 @@
 // the view centre is more than ANCHOR_REACH_M of ground from it at ANCHOR_ZOOM or deeper, the
 // anchor moves to the view, snapped to an ANCHOR_GRID_DEG grid so small pans never move it. The
 // main thread asks the clock worker for the new anchor (workers/clockClient.ts `followView`); the
-// worker rebuilds its draw buffers relative to it, and the main thread switches `anchor()` when that
-// state arrives, so the network drawn and every local-unit conversion change together. Caches in
+// worker posts the kept network relative to it, and the main thread switches `anchor()` when that
+// post arrives, so the network drawn and every local-unit conversion change together. Caches in
 // local units rebuild with the world it comes with, or key on `anchor().version`.
 //
 // The demand views follow it too (T-317): every disc set (bubbles, a selection's ends, longer
@@ -65,11 +65,9 @@ export function worldToLocal(w: Float64Array, at = anchor(), stride = 3): Float3
   return d;
 }
 
-/** Local layout readers only need one segment at a time, including on long edges. */
-export function localSegments(p: Float64Array, visit: (ax: number, ay: number, bx: number, by: number) => void) {
-  const [dx, dy] = anchorShift(WORLD_ANCHOR, anchor());
+export function worldSegments(p: Float64Array, visit: (ax: number, ay: number, bx: number, by: number) => void) {
   for (let k = 0; k + 5 < p.length; k += 3) {
-    visit(Math.fround(p[k] + dx), Math.fround(p[k + 1] + dy), Math.fround(p[k + 3] + dx), Math.fround(p[k + 4] + dy));
+    visit(p[k], p[k + 1], p[k + 3], p[k + 4]);
   }
 }
 

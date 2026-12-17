@@ -37,14 +37,14 @@ import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./cloc
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
+import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
-import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
+import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
@@ -1148,9 +1148,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (msg.version !== anchor().version) {
       cs.timing = {};
       setAnchor(makeAnchor(msg.lng, msg.lat, msg.version));
-      posted.net = null;
-      sender.forget();
-      sendState();
+      redrawNetwork();
     }
   },
 };

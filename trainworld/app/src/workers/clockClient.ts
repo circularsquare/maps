@@ -32,7 +32,7 @@ import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, se
 import { showCrossoverOffer } from "../game/crossoverOffer";
 import { dropEstimatedQuotes } from "../game/quotes";
 import { money } from "../game/format";
-import { checkPatches, sameBuilt } from "../game/worldDiff";
+import { checkPatches, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
@@ -59,7 +59,7 @@ import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
-import { clickNetClear, clickUpTo, clickWorld, setClickBase } from "../map/clickMap";
+import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
   downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
@@ -371,7 +371,7 @@ export class ClockClient {
   /** T-3933: the slot the last "loaded" named ("" for none): noted for a retry once the saves list shows it written */
   private loadedInto = "";
   /** the renderer's hooks, set by main.ts */
-  onState: (s: ClockState) => void = () => {};
+  onState: (s: Pick<ClockState, "net" | "upTo" | "version" | "service" | "touched" | "effectiveAt" | "loadsFollow"> & { render: Pick<ClockState["render"], "phases" | "meta"> }) => void = () => {};
   /** T-2159: the network diagram's graph, while the diagram is shown (diagram/view.ts) */
   /** T-3409: `cut`: the graphs are of the chosen cities alone; `whole`: the whole network's too, when a share asked */
   onDiagram: (graphs: DiagramGraph[], cut: boolean, whole?: DiagramGraph[]) => void = () => {};
@@ -386,11 +386,11 @@ export class ClockClient {
   editLog: { worker?: Record<string, number>; stateMs?: number }[] = [];
   private lastStateMs = 0;
   /** Draw anchors (T-307, map/geo.ts) by version: the one asked for last, and the ones states and
-   * previews may still arrive in. `anchor()` switches when the worker's state built at a new one
+   * previews may still arrive in. `anchor()` switches when the network posted at a new one
    * arrives, so the drawn network and every local-unit conversion change together. */
   private anchors = new Map<number, Anchor>([[HOME_ANCHOR.version, HOME_ANCHOR]]);
   private wantedAnchor: Anchor = HOME_ANCHOR;
-  /** called after `anchor()` moved, before the state built at it is handed over (main.ts) */
+  /** called after the network at the new anchor is in place (main.ts) */
   onAnchor: (a: Anchor) => void = () => {};
 
   /** The view moved (MapLibre's moveend): ask for a new draw anchor when it has travelled far. */
@@ -887,10 +887,10 @@ export class ClockClient {
     if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
     if (msg.kind === "error") trace("clock-error", msg.message);
     if (this.deferred) { this.deferred.push(msg); return; }
-    if (msg.kind === "state" && !this.stateBusy) {
-      const st = msg.state;
-      const units = (st.delta ? st.delta.edges.rows.length + st.delta.nodes.rows.length : st.edges.length + st.nodes.length) + 1;
-      const kind = this.stateKind(st);
+    if ((msg.kind === "state" || msg.kind === "redraw") && !this.stateBusy) {
+      const st = msg.kind === "state" ? msg.state : null;
+      const units = st ? (st.delta ? st.delta.edges.rows.length + st.delta.nodes.rows.length : st.edges.length + st.nodes.length) + 1 : 1;
+      const kind = st ? this.stateKind(st) : "redraw";
       if (expectedMs(kind, units, STATE_MS_GUESS[kind]) > BUSY_MS) {
         this.deferred = [msg];
         this.stateBusy = { token: showBusy(t(kind === "load" || kind === "redraw" ? "clockClient.drawing" : "clockClient.updating")), kind, units };
@@ -905,7 +905,7 @@ export class ClockClient {
       }
       // T-1407: an early-answered edit's state (tens of ms here) after the next paint, so the
       // ghost the track tool asked on the answer shows first
-      if (st.ghostFirst) {
+      if (st?.ghostFirst) {
         this.deferred = [msg];
         afterPaint(() => {
           const q = this.deferred ?? [];
@@ -926,12 +926,25 @@ export class ClockClient {
   /** before/after worlds for paid edits answered ahead of `state` (via `MapPatch` or `early`) */
   private shares = new ChargeShareTracker<WorldView>();
 
-  private takeState(msg: Extract<ClockDelivery, { kind: "state" }>) {
-    const st = msg.state, sb = this.stateBusy;
-    const kind = sb?.kind ?? this.stateKind(st);
+  private takeState(msg: Extract<ClockDelivery, { kind: "state" | "redraw" }>) {
+    const st = msg.kind === "state" ? msg.state : null, sb = this.stateBusy;
+    const kind = sb?.kind ?? (st ? this.stateKind(st) : "redraw");
     const t0 = performance.now();
-    try { this.takeStateNow(msg); } finally {
-      learnBusy(kind, sb?.units ?? st.edges.length + st.nodes.length + 1, performance.now() - t0);
+    try {
+      if (msg.kind === "state") this.takeStateNow(msg);
+      else this.atAnchor(msg, () => {
+        const w = world.peek();
+        if (!w) return;
+        this.lastNet = msg.net;
+        this.lastService = null;
+        const next = { ...w, capacity: msg.markers, flatLoads: msg.flatLoads };
+        noteStep(w, next, { edges: new Set(), nodes: new Set() });
+        redrawClickBase(msg);
+        world.value = next;
+        this.onState({ net: msg.net, render: msg.net, version: w.version, upTo: msg.upTo });
+      });
+    } finally {
+      learnBusy(kind, sb?.units ?? (st ? st.edges.length + st.nodes.length + 1 : 1), performance.now() - t0);
       if (sb) { hideBusy(sb.token); this.stateBusy = null; }
     }
   }
@@ -1117,6 +1130,9 @@ export class ClockClient {
         break;
       case "diagramCities":
         takeDiagramCities(msg.cities);
+        break;
+      case "redraw":
+        this.takeState(msg);
         break;
       case "trackAhead":
         if (!world.peek()?.save.stations.length) this.atAnchor(msg, () => trackAheadSink?.(msg.net));

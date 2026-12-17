@@ -26,8 +26,8 @@ follows the view.**
    with `k` at that place. Nothing depends on how far a place is from an origin, so there is no
    origin and no seam.
 2. **The renderer draws relative to an anchor near the view.** Float32 offsets from the anchor stay
-   small, so precision is the same everywhere. The anchor moves when the view travels far, which
-   rebuilds the draw buffers (a subtraction in Mercator, not trigonometry).
+   small, so precision is the same everywhere. When the view travels far, the worker posts
+   the same network relative to the new anchor by subtraction in Mercator.
 
 Mercator is also MapLibre's own plane, so the track's straight lines are straight on the basemap,
 the render tiles are plain arithmetic, and the globe takes the same coordinates.
@@ -145,7 +145,7 @@ selection) is built relative to the anchor in force and carries it; `DemandOverl
 with its own anchor's matrix, so an old set stays put while its replacement is built; the hover
 finders get the pointer as longitude and latitude (`discAt(discs, pointer, anchor)`); the bubble
 workers keep each cell's longitude and latitude, are told the anchor with their cells and again
-whenever `anchorVersion` (`map/anchorVersion.ts`, set by the clock client when the new state
+whenever `anchorVersion` (`map/anchorVersion.ts`, set by the clock client when the new network
 arrives) changes, and every answer names its anchor. Disc sizes use k at the disc.
 
 - **One draw anchor, following the view.** `geo.ts`'s `anchor()` is the current anchor, with a
@@ -153,13 +153,12 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   100 km of ground from it at zoom 10 or deeper (shallower zooms do not need it: a metre is under
   a pixel there). Every vertex on screen is then within a few hundred km of the anchor, which is
   centimetre-exact in Float32. The anchor snaps to a coarse grid so small pans never move it.
-- **What follows the anchor.** The clock worker keeps line layout and track geometry in float64 world units,
-  measured from the equator and prime meridian (`WORLD_ANCHOR`). A pan leaves the network rows,
-  station splits, line bands, corridors, plans and ribbon slots unchanged. The worker projects track and line
-  strokes, train samples and picking geometry into local float32 units when posting [T-6784, T-6785].
-  At a new anchor it redraws station arrays and marks and posts the whole network [T-6774].
-  A long pan can still delay an edit
-  while this drawing and posting finishes. Main-thread caches in view units (demand discs, bubbles,
+- **What follows the anchor.** The clock worker keeps network positions in float64 world units,
+  measured from the equator and prime meridian (`WORLD_ANCHOR`). Only the post subtracts the draw
+  anchor and rounds positions to float32. This covers strokes, train samples, picking geometry,
+  stations, marks, buildings and facilities [T-6774, T-6784, T-6785, T-6786].
+  A far pan posts the kept network whole at the new anchor. The rows and trips stay in place.
+  An edit can still wait for the post and the page's upload. Main-thread caches in view units (demand discs, bubbles,
   the trip view, label positions and station shapes) rebuild on the anchor version.
 - **`k` is per vertex.** Shaders and views that turn ground metres into view units (train and car
   lengths, disc sizes, catchments) use `k` at the vertex, from a `u_anchor_y` uniform plus the

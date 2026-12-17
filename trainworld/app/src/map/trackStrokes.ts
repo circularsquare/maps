@@ -165,10 +165,19 @@ export class StrokeBuilder {
     }
     return d;
   }
+  static worldStrokes(calls: Parameters<StrokeBuilder["add"]>[]): Strokes<Float64Array> {
+    const b = new StrokeBuilder();
+    b.seg = new Float64Array(0);
+    for (const call of calls) b.add(...call);
+    return b.finish(b.seg);
+  }
   build(): Strokes {
+    return this.finish(this.seg as Float32Array);
+  }
+  private finish<P extends Pts>(seg: P): Strokes<P> {
     const n = this.count;
     return {
-      seg: (this.seg as Float32Array).slice(0, n * 4),
+      seg: seg.slice(0, n * 4) as P,
       colour: this.colour.slice(0, n),
       edge: this.edge.slice(0, n),
       level: this.level.slice(0, n),

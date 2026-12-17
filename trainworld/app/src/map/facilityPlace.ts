@@ -6,7 +6,7 @@
 // nearest spot along one of the complex's platforms that overlaps no box, track, waiting room, other
 // lot or the label, shrinking if none does, and the least bad spot if nothing fits.
 
-import { localSegments } from "./geo";
+import { worldSegments } from "./geo";
 import { fault } from "./selfTest";
 import { sameNumbers } from "../same";
 import { ShapeGrid } from "./shapeGrid";
@@ -46,14 +46,14 @@ export interface LotOutline { corners: ArrayLike<number>; members: readonly numb
 
 /** Where station `i`'s waiting room stands on the floor, as placed (ST_ROOM, ST_FLIP): the patch the
  * room search reserves, half sizes in m. */
-export function roomRect(i: number, stations: Float32Array, stationLine: Float32Array, perM: number): Rect {
+export function roomRect(i: number, stations: Float64Array, stationLine: Float32Array, perM: number): Rect {
   const f = platformFrame(i, stations, stationLine);
   const side = Math.round(stations[i * 3 + 2]) & ST_FLIP ? 1 : -1;
   return { x: f.mx + f.nx * side * 24 * perM, y: f.my + f.ny * side * 24 * perM, ux: f.dx, uy: f.dy, hl: 30, hd: 12 };
 }
 
 /** A platform's middle, its way there and the left of it (+), local units. */
-function platformFrame(i: number, stations: Float32Array, stationLine: Float32Array) {
+function platformFrame(i: number, stations: Float64Array, stationLine: Float32Array) {
   const x = stations[i * 3], y = stations[i * 3 + 1], o = i * 2 * PLATFORM_POINTS, m = PLATFORM_POINTS >> 1;
   let dx = stationLine[o + m * 2 + 2] - stationLine[o + m * 2 - 2], dy = stationLine[o + m * 2 + 3] - stationLine[o + m * 2 - 1];
   const dl = Math.hypot(dx, dy) || 1;
@@ -161,7 +161,7 @@ const cellKey = (cx: number, cy: number) => cx * 1_000_003 + cy;
  * looks at those alone. Returns the lots, LOT_STRIDE numbers each. */
 export function placeFacilities(
   st: { id: number; lat: number; stationBuilt?: boolean; stationOff?: boolean; platform: number }[],
-  stations: Float32Array,
+  stations: Float64Array,
   stationLine: Float32Array,
   stationShape: Float32Array,
   edgePts: Map<number, Float64Array>,
@@ -170,14 +170,14 @@ export function placeFacilities(
   outlines: readonly LotOutline[] = [],
   cache: FacilityCache = newFacilityCache(),
   edgesChanged?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> },
-): Float32Array {
+): Float64Array {
   const flag = (i: number) => Math.round(stations[i * 3 + 2]);
   const want: number[] = [];
   for (let i = 0; i < st.length; i++) if (flag(i) & (ST_ROOM | ST_PARK)) want.push(i);
   if (!want.length) {
     cache.perM = NaN;
     cache.complexes.clear();
-    return new Float32Array(0);
+    return new Float64Array(0);
   }
   const perM = 1 / Math.cos(st[want[0]].lat * Math.PI / 180), cell = CELL_M * perM;
   const keyOf = (i: number) => {
@@ -245,7 +245,7 @@ export function placeFacilities(
   };
   const edgeSegments = (id: number, pts: Float64Array) => {
     const segs: number[] = [];
-    localSegments(pts, (ax, ay, bx, by) => {
+    worldSegments(pts, (ax, ay, bx, by) => {
       if (passesNear(ax, ay, bx, by)) add(ax, ay, bx, by, id, segs);
     });
     return { pts, segs };
@@ -353,12 +353,12 @@ export function placeFacilities(
     }
   });
   cache.complexes = placedNow;
-  return new Float32Array(lots);
+  return new Float64Array(lots);
 }
 
 interface PlaceCtx {
   st: { id: number; stationBuilt?: boolean; stationOff?: boolean; platform: number }[];
-  stations: Float32Array;
+  stations: Float64Array;
   stationLine: Float32Array;
   stationShape: Float32Array;
   waysAt: { get(node: number): number[] | undefined };
@@ -384,7 +384,7 @@ function addRect(grid: ShapeGrid<Rect>, r: Rect, perM: number) {
 }
 
 /** Station `i` draws its complex's waiting room, on `side`. */
-function setRoom(stations: Float32Array, i: number, side: number) {
+function setRoom(stations: Float64Array, i: number, side: number) {
   const flag = () => Math.round(stations[i * 3 + 2]);
   stations[i * 3 + 2] += ST_ROOM;
   if (side > 0 && !(flag() & ST_FLIP)) stations[i * 3 + 2] += ST_FLIP;

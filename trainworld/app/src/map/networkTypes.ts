@@ -69,9 +69,9 @@ export const MIN_SEG_M = 8;
  * built track segment's middle, km/h. */
 export const SPEED_LEVEL = 1;
 
-export interface Strokes {
+export interface Strokes<P extends Pts = Float32Array> {
   /** per segment: x0, y0, x1, y1 */
-  seg: Float32Array;
+  seg: P;
   /** per segment: line id (colour, selection), or TRACK */
   colour: Uint32Array;
   /** per segment: edge id */
@@ -115,14 +115,14 @@ export type TrackStrokes = Omit<Strokes, "seg" | "colour" | "edge" | "flags"> & 
 /** T-4187: a kept line's strokes (`LineEntry.strokes`): no `colour` (all the line's id, `LineEntry.colour`) */
 export type LineStrokes = Omit<Strokes, "colour" | "seg"> & { seg: Float64Array; colour?: Uint32Array };
 
-export interface WedgeDraw {
+export interface WedgeDraw<P extends Pts = Float32Array> {
   /** station indices of the two anchors in `stations` */
   a: number;
   b: number;
   /** 26 local (x, y) vertices: 13 along leg A's centreline + 13 reversed along leg B's centreline */
-  outer: Float32Array;
+  outer: P;
   /** 26 local (x, y) vertices: 13 along leg A's inner platform edge + 13 reversed along leg B's inner platform edge */
-  inner: Float32Array;
+  inner: P;
   /** station flags of anchor A (blueprint / off state) */
   flags: number;
 }
@@ -187,10 +187,10 @@ export class DrawMap<P extends Pts = Float32Array> implements ReadonlyMap<number
 /** T-5063: additional platform boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`):
  * same per-instance layout as `stations`, plus `owner[k]` = canonical station index `0..stationCount-1` so drawing,
  * selection, hover, hiding, and picking stay tied to that one station. */
-export interface ExtraStationBoxes {
+export interface ExtraStationBoxes<P extends Pts = Float32Array> {
   count: number;
   owner: Int32Array;
-  st: Float32Array;
+  st: P;
   axis: Float32Array;
   shape: Float32Array;
   line: Float32Array;
@@ -209,7 +209,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
    * on double track or single track that splits there (T-3212): a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
    * room drawn on this box, T-1528; ST_PARK park and ride here; ST_TERMINAL, T-1416; ST_BUFFER a
    * terminal at a track end, T-1527) */
-  stations: Float32Array;
+  stations: P;
   /** Per station: half the platform along its track at the platform's middle, local units (T-144). */
   stationAxis?: Float32Array;
   /** Per station, 4 each (T-189, `PlatformShape`): the platform's middle from the node (x, y; away
@@ -228,29 +228,29 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   /** Packed strip bits 7 and above select a one-based row of PLATFORM_POINTS edge shifts shared by all boxes. */
   platformOffsets?: Float32Array;
   /** T-3979: derived tapering wedge polygons connecting diverging anchors of one station */
-  stationWedges?: WedgeDraw[];
+  stationWedges?: WedgeDraw<P>[];
   stationIds: string[];
   stationCount: number;
   /** T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), drawn with `stationProg`. */
-  plannedStations?: { count: number; st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
+  plannedStations?: { count: number; st: P; axis: Float32Array; shape: Float32Array; line: Float32Array };
   /** T-5063: additional boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`). */
-  extraBoxes?: ExtraStationBoxes;
+  extraBoxes?: ExtraStationBoxes<P>;
   /** Per station: its platform's length, m (the room riders have to wait on it, T-219). */
   stationLength?: Float32Array;
   /** The player's links (T-197) drawn as bridges (T-217): per link its two stations' indices here. */
   stationLinkIdx?: Int32Array;
   /** Per link: the bridge's two ends, local units (`bridgeEnds` in stationGeometry.ts). */
-  stationLinks?: Float32Array;
+  stationLinks?: P;
   /** The complexes' car parks (T-1528, map/facilityPlace.ts), LOT_STRIDE numbers each. */
-  lots?: Float32Array;
+  lots?: P;
   /** The station buildings as drawn (T-2219, map/buildingNet.ts); their members have ST_BUILDING. */
-  buildings?: BuildingDraw[];
+  buildings?: BuildingDraw<P>[];
   /** junction nodes (3+ edge ends, no station): x, y per node, for picking */
-  junctions: Float32Array;
+  junctions: P;
   junctionIds: number[];
   /** the marks for flat crossings, flat junctions, ramps and portals (T-629, T-655), `MARK_STRIDE`
    * numbers each (map/markData.ts) */
-  marks?: Float32Array;
+  marks?: P;
   // keyframes
   phases: Float32Array;
   meta: Float32Array;
@@ -286,18 +286,18 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   /** T-6077: the Traffic view's ribbons and each line's knots (bandConstants.ts `SlotTable`, map/ribbonSlots.ts) */
   corridor?: Float32Array;
   /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
-  turnbacks?: Strokes;
+  turnbacks?: Strokes<P>;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */
-  oneWay?: Float32Array;
+  oneWay?: P;
   /** T-3094: chevrons along one-way single track, the same layout */
-  oneWayTrack?: Float32Array;
+  oneWayTrack?: P;
   /** per edge id: polyline (x, y, z triples), world until posted for snapping and picking */
   edgePts: Map<number, P>;
   /** T-5146, T-5837: per edge id with >1 track or a rail off its centre line: its `DrawnEdge` (sim rails in slot
    * order). Absent for plain singles and busways. */
   edgeDraw?: ReadonlyMap<number, DrawnEdge<P>>;
   /** The draw anchor every position here is relative to (T-307, geo.ts): the clock worker's when
-   * it built them. Absent (a synthetic network): the current one. */
+   * it posted them. Absent (a synthetic network): the current one. */
   anchor?: Anchor;
   /** per train sample, its stop-to-stop stretch (`Strokes.stretch` of its stroke, -1 none) */
   sampleStretch?: Float32Array;
@@ -318,7 +318,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   platforms?: Float64Array;
   /** T-3297: the side trains keep to, 1 right of their travel, -1 left (`ClockState.rightHand`); absent: 1 */
   keep?: number;
-  /** T-1029: the clock worker's number for this build, and `patch` when it was posted as changes to
+  /** T-1029: the clock worker's number for this post, and `patch` when it was posted as changes to
    * the build numbered `patch.base` (`NetPatch`) */
   serial?: number;
   patch?: NetPatch;

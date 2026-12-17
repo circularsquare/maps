@@ -508,7 +508,7 @@ export interface ClockRender {
   lineRails?: ReadonlyMap<number, LineRails>;
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, world units), per line id (first sample, count,
-   * length m, step m). Posted states leave samples and lineTable empty because the network carries them. */
+   * length m, step m). Only service posts need phases and meta here. The network carries the full tables. */
   phases: Float32Array;
   meta: Float32Array;
   samples: Float64Array;
@@ -567,6 +567,8 @@ export interface ClockState {
   version: number;
   /** busy resources per demand period (T-3542: five, `PERIODS`; periods served by one slot share one array) */
   markers: CapacityMarker[][];
+  /** Worker only, in pack metres until posted at the requested draw anchor. */
+  loads?: { markers: Float64Array[]; flatLoads: Float64Array[] };
   /** T-4794: per demand period, every flat junction and crossing with trains through it as `markers` has them, at any
    * utilisation (`TrackApi.flat_loads_in`), for their marks' hover */
   flatLoads: CapacityMarker[][];
@@ -619,9 +621,9 @@ export interface ClockState {
   /** the clock worker only: each of `buildings`' corners as lng, lat pairs, for drawing them (T-2219) */
   buildingLL?: number[][];
   render: ClockRender;
-  /** where two tracks cross at one height (T-629), 5 numbers each: x, y (local units), kind (0
+  /** where two tracks cross at one height (T-629), 5 numbers each: x, y (world units), kind (0
    * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761, 3 inactive flat: T-5245), level, built (1 when both tracks are) */
-  crossings?: Float32Array;
+  crossings?: Float64Array;
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */
   conflicts?: Float64Array;
@@ -896,6 +898,7 @@ export type FromClock =
   /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`); T-5453: `saved`,
    * the game just written's, sent when it changed */
   | { kind: "netAhead"; key: string; saved?: true }
+  | { kind: "redraw"; net: NetworkBuffers; anchor: NonNullable<ClockState["anchor"]>; markers: CapacityMarker[][]; flatLoads: CapacityMarker[][] }
   | { kind: "trackAhead"; net: NetworkBuffers; anchor: NonNullable<ClockState["anchor"]> }
   /** T-2901: a terrain block in the view (a `.terrain` file), for the map's tint and hillshade */
   | { kind: "terrain"; key: number; bytes: ArrayBuffer }

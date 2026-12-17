@@ -7,7 +7,7 @@
 // that redraws nothing draws none of them.
 
 import type { LineStrokes, Strokes } from "./networkTypes";
-import { anchor, anchorShift, kAtY, WORLD_ANCHOR } from "./geo";
+import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
 import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_MAX } from "../game/types";
@@ -65,7 +65,6 @@ export function chevronGroup(data: ArrayLike<number>, lo: number): 0 | 1 | 2 | 3
  * appended to `out`. */
 export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMap<number, number>, stops: readonly (readonly [number, number])[], width: number, skipFlags: number, out: number[], base: number) {
   if (!s.count) return;
-  const [ox, oy] = anchorShift(WORLD_ANCHOR, anchor());
   const k = kAtY(s.seg[1], WORLD_ANCHOR), step = CHEVRON_STEP_M * k;
   const firstDist = s.dist[0];
   for (let i = 0; i < s.count; i++) {
@@ -77,7 +76,7 @@ export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMa
     for (let m = Math.ceil(d0 / step - 0.5); (m + 0.5) * step < d0 + len; m++) {
       const t = ((m + 0.5) * step - d0) / len;
       if (t < 0) continue;
-      const x = x0 + t * dx + ox, y = y0 + t * dy + oy;
+      const x = x0 + t * dx, y = y0 + t * dy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
       const band = s.band && bandAt(s.band, i, t);
@@ -90,7 +89,7 @@ export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMa
 /** One individual track of a segment, for `sampleOneWayTracks` (T-5264, T-6069). */
 export interface OneWayTrack {
   /** track polyline: x, y, z triples in local units */
-  pts: Float32Array;
+  pts: Pts;
   /** 1: a to b (along pts), 2: b to a (against pts), 3: two-way (sampled along pts) */
   way: 1 | 2 | 3;
   /** whether the player set this track's way (R55) rather than automatic */
@@ -106,7 +105,7 @@ export interface OneWayTrack {
 }
 
 /** Sample position, level (z / 8), unit tangent and `d` itself at distance `d` along polyline `pts` (`cum` cumulative lengths). */
-function samplePolyline(pts: Float32Array, cum: Float64Array, n: number, d: number, sign: number): [number, number, number, number, number, number] | null {
+function samplePolyline(pts: Pts, cum: Float64Array, n: number, d: number, sign: number): [number, number, number, number, number, number] | null {
   let lo = 0, hi = n - 2;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
@@ -124,7 +123,7 @@ export const SINGLES_SCALES = [160, 80, 40, 20, 10, 5] as const;
 export const BUNDLES_SCALES = [40, 20, 10, 5, 2.5] as const;
 
 /** Sample chevrons for `tracks` into `out` (with `peerM = 1e9`), without running peer clearance. */
-export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGrid, out: number[]) {
+export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGrid, out: number[], frame = anchor()) {
   for (const tr of tracks) {
     const pts = tr.pts, n = pts.length / 3;
     if (n < 2) continue;
@@ -132,7 +131,7 @@ export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGr
     for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
     const L = cum[n - 1];
     if (!(L > 0)) continue;
-    const k = kAtY(pts[1]), Lm = L / k, sign = tr.way === 2 ? -1 : 1;
+    const k = kAtY(pts[1], frame), Lm = L / k, sign = tr.way === 2 ? -1 : 1;
     const count = Math.max(1, Math.floor(Lm / CHEVRON_STEP_M));
     const bpVal = -(tr.bpCode + 1);
     if (count === 1) {
@@ -162,10 +161,9 @@ export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGr
 /** Assign `peerM` (`a_band.y`) to each one-way track chevron in `out[start..]` via a greedy spatial hierarchy
  * so no two visible chevrons overlap at any zoom. Standalone single-track chevrons are ranked first so hidden
  * bundle chevrons never suppress them zoomed out. */
-export function assignPeerClearance(out: number[], start: number) {
+export function assignPeerClearance(out: number[], start: number, k0 = kAtY(0) || 1) {
   const total = (out.length - start) / CHEVRON_STRIDE;
   if (total <= 1) return;
-  const k0 = kAtY(0) || 1;
   const groups: [number[], number[], number[], number[]] = [[], [], [], []];
   for (let i = 0; i < total; i++) {
     const o = start + i * CHEVRON_STRIDE;

@@ -96,8 +96,11 @@ export function runsAgainst(first: ArrayLike<number>, pts: ArrayLike<number>, at
 }
 
 /** A polyline of x, y, z triples turned round. */
-export function reversed(p: ArrayLike<number>): Float32Array {
-  const n = p.length / 3, out = new Float32Array(n * 3);
+export function reversed(p: Float64Array): Float64Array;
+export function reversed(p: Float32Array): Float32Array;
+export function reversed(p: ArrayLike<number>): Float32Array | Float64Array;
+export function reversed(p: ArrayLike<number>): Float32Array | Float64Array {
+  const n = p.length / 3, out = p instanceof Float64Array ? new Float64Array(p.length) : new Float32Array(p.length);
   for (let k = 0; k < n; k++) out.set([p[(n - 1 - k) * 3], p[(n - 1 - k) * 3 + 1], p[(n - 1 - k) * 3 + 2]], k * 3);
   return out;
 }

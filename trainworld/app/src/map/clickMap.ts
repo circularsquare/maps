@@ -27,6 +27,9 @@ export function setClickBase(state: ClockState | null) {
   base = state;
   cached = null;
 }
+export function redrawClickBase({ anchor, net, markers, flatLoads }: Pick<ClockState, "anchor" | "net" | "markers" | "flatLoads">) {
+  if (base) setClickBase({ ...base, anchor, net, markers, flatLoads });
+}
 export const clickUpTo = () => base?.upTo;
 
 function prefix<T>(was: readonly T[] | null, now: readonly T[]) {
