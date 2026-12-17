@@ -18,7 +18,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    0.0073 against 0.00805 in the EMP microdata (Europe's far may be ~10% low).
 5. **T-6741** stage 1 landed (398ab5903, twdemand on 8800, OpenFreeMap basemap cf89bdf7c). Next: stages 2-3.
    After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
-6. **Next to start:** T-6802's fix (a builder); the next no-cut country by her order (the Philippines 5, then the US
+6. **T-6802** running: Opus builder t6802 (tree t6802, run claude/builders/t6802-20261217-080211, brief
+   scratch/orchestrator/brief-t6802.md). Land on its report. **Next to start:** the next no-cut country by her order (the Philippines 5, then the US
    with California at 7 km first).
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
   --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
