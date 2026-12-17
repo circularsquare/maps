@@ -1,167 +1,244 @@
-# T-6774 plan: a far pan keeps the network's layout, so edits after it don't wait 11 s
+# T-6774 plan: positions stay in world units until the post, so a far pan rebuilds nothing
 
-Written 12-17 against master aa9115ecf from notes/T-6766-diagnosis-2026-12-16.md, her diagnostics (30) and the code.
-Read-only; nothing was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. One landing,
-Astra (gpt-6.3-astra). No earlier plan or landing for this under another id (ARCHIVE.md, git log since 12-10: only T-6773,
-which keeps pending stand-ins drawn across the move; T-1170 2026-10-27 made the shift; T-356 was folded into it).
+Rewritten 12-17 as the anchor-free model, the coordinator's call after the Neon check (notes/T-6774-check.md). Written
+against master aa9115ecf from notes/T-6766-diagnosis-2026-12-16.md, her diagnostics (30) and the code. Read-only; nothing
+was run. Paths are under `trainworld/app/src/` unless they start with `trainworld/`. Builder for every landing: Astra
+(gpt-6.3-astra). No earlier plan or landing under another id (ARCHIVE.md, git log since 12-10: only T-6773 and T-1170).
 
-## Does T-1170's shift path make it cheap in master? No
-- T-1170 (notes/archive/t1000-1499/T-1170.md) measured about 0.3 s a move on Japan. Its `shiftNetCache` (map/network.ts)
-  moves the edges', lines' and speeds' stroke pieces and remaps the bands' point identities (`shiftKept`, T-4103).
-- Caches added since key on the build's `diff`, and the shift drops what `diff` needs. It sets `side`, `loop` (with the
-  split state), `oneWay`, `stArr`, `turnStrokes` and `last` to null, and clears `bandIn` and `plans`.
-- With `side` null, `networkStepsFrom` gets no `diff`. So the splits are worked out whole, every edge row is walked,
-  `lineKept` is false for every line, and the bands get no `changed` set. Band rows, bands, plans and slots
-  (`read.changed` null) all run whole, every line's strokes are laid again, and the station arrays are made again.
-- The slots also compare each stroke's `drawn` points by bytes (ribbonSlots.ts `sameStrokes`). Points at a new anchor
-  never match, so even a kept plan would be "moved".
-- `rowsCanGo()` is false while a shift waits, so the whole state is one task, never split.
-- Her file: the anchor task ran 51.51-62.2 s. Its rows took 0.62 s (build-state 51.51-52.13), so about 94% (10.1 of
-  10.7 s) came after the rows: the network, its post and the trips. Which piece takes most of that is step 0's job.
+## Why the move costs 11 s today
+- T-1170's `shiftNetCache` (map/network.ts) moves stroke pieces, then drops `side`, `loop`, `bandIn`, `plans`, `stArr`,
+  `oneWay`, `turnStrokes` and `last`. With no `side`, the build has no `diff`, so splits, band rows, bands, plans, slots,
+  every line's strokes and the station arrays all run whole.
+- The slots compare points by bytes (ribbonSlots.ts `sameStrokes`), and points at a new anchor never match.
+- Every layout cache keys on local-unit arrays, which an anchor move replaces. That one fact is why the shift has to
+  repair them.
+- Her file: rows took 0.62 s of the 10.7 s task (51.51-52.13). Every 8th move (`SHIFTS_EXACT`) and any move over 2^22
+  local units also lay everything exactly.
 
-## Simplest model and invariant
-- **Invariant: an anchor move is a translation.** It changes no row, no mercator input (`edgeMerc`, `lineMerc`, `railMerc`,
-  `LineRails.key`) and no layout decision. So the state after a move does the layout work of a state after no edit (none),
-  and only moves positions.
-- **Fail-safe by construction:** every kept cache that holds local units is either moved in `shiftNetCache` or dropped
-  there. Nothing else learns about moves.
-- **What this plan keeps across a move:**
-  - `side`: rows and node ends, which hold no local units. `side.input.parts` and `.rails` are swapped for the arrays
-    re-read at the new anchor, by edge id (`was` -> `given`, `railDrawn`), so `edgeDiff` finds no change.
-  - `loop`: its `edgePts` become the given arrays and its `edgeDraw` rails the moved rails, as `cache.edges` already
-    does. Its ramps move. The split state, `splitEdge` and `trackOrder` hold ids and metres, so they stay as they are.
-  - `bandIn`: offsets in metres, kept as is.
-  - `plans` and the slot state's strokes: each `drawn` is swapped for the same row's array at the new anchor. That is the
-    line rail row (old -> new, from `lineLists`) or the edge's `lpts` (old -> new, the shift's `movedPts`). The slot state
-    gets the same new stroke arrays, so `sameStrokes` passes on identity.
-- **Why nothing simpler fits one landing:**
-  - *Positions anchor-free through the whole build* (float64 mercator, local units made only at the post) would delete
-    `shiftNetCache` and every move rule. It is the simpler model, but it rewrites network.ts, networkLines.ts,
-    lineBands.ts, ribbonSlots.ts and the station builders: several landings.
-  - *One build anchor, shifted on the GPU:* float32 positions 1,800 km out lie by about 0.12 m before any shift, and every
-    page reader of local units would need a second anchor. Several landings, and no better than today's lie.
-  - *Re-expressing kept arrays in place* (same identity, new values): every cache keyed on those arrays would keep
-    derived positions it thinks are fresh, a quiet wrong drawing. Today's new-array rule fails safe, and this plan keeps it.
-  - *Splitting the anchor state into pieces:* edits would be answered sooner, but they would still show up only after
-    the whole rebuild, so the goal stays unmet.
-- **Track rules:** 0 rows added, 0 removed. docs/track-rules.md says nothing on anchors.
+## Model and invariant
+- **Invariant: no position the network build keeps depends on the draw anchor.**
+  - Positions are world units: web mercator metres from mercator (0, 0) (`toMerc01` times `EARTH_C`), in float64.
+  - The anchor is subtracted, and positions rounded to float32, only where they are posted.
+  - So an anchor move changes nothing the build keeps. It is a post of the kept network at the new anchor, exact, with
+    no shift, no lie and no exact rebuild every 8th move.
+- **Store once:** the worker already keeps the float64 sources: `edgeMerc`, `lineMerc`, `railMerc`, and the sim's
+  `lineRails` buffers. They become the only positions it keeps. The float32 copies at the anchor (`edgeDrawn`, `railDrawn`,
+  `lineRailsDrawn`) go, and with them `shiftNetCache`, `shiftKept`, `shiftBeside`, `SHIFTS_EXACT`, `SHIFT_REACH`,
+  `anchorMoves`, `shiftFrom`/`shiftWas` and `forgetDrawn`.
+- **The type does the audit.** Point inputs change from `Float32Array` to `Float64Array`. The typecheck then names every
+  function that took float32 points, and each is fixed by reading float64 or by subtracting at a writer. A float32 array
+  that holds world units is the one slip to look for (1-2 m steps), so each landing greps its files for
+  `new Float32Array` fed from points.
+- **Why not stay with the shift:** it repairs derived state in one place for every cache, and its float32 lie and exact
+  rebuilds stay forever (the check's section 6). This model deletes all of that.
+- **Track rules:** 0 rows added, 0 removed.
 
-## Step 0: a lap per state step on her save, before any change (gate)
-- **Setup:** the worker's own tree and Vite (a DEV build, so states carry `timing`).
-  `play.mjs start artifacts/trainworld/scratch/t6766/fetched/trainsworld-north-america-day-792.save --cores 4`, then
-  `wait.final()`.
-- **Temporary laps** (removed before landing):
-  - the anchor handler starts `cs.timing` empty (today it carries the last edit's keys);
-  - `shift` times `shiftNetCache` in `stateSteps`;
-  - the trips' `timing` is logged.
-- **Probe** (scratch, `play.mjs do --file`). It wraps `tw.client.arrive` the way edit_bench.mjs does (`kind === 'state'`
-  -> `msg.timing`, `msg.state.ms`; `trips` -> `msg.timing`).
-  1. At zoom 16, jump from New York to [-98.124, 38.432], as T-6773's probe did. Log the state whose anchor version
-     changed: every `s*`, `shift`, `n.*`, `b.*`, `strokes`, `post` and `state`/`buffers`, plus its trips' timing.
-  2. With no pan, draw one segment there. Log its state the same way, and the `edited` answer's `queued`.
-  3. Jump back to New York and draw one segment at once. Log its `queued` and `behind:anchor`.
-- **Table in notes/T-6774.md:** each piece, master's anchor state beside master's no-pan edit state.
-- **Stop rule (master's figures, same run):** the plan removes the pieces that run whole only because the move drops
-  `side`, `loop`, `plans` and `bandIn`: `n.pre.counts+splits`, `n.edges.loop`, `n.lines.*` (and the `b.*` under them),
-  minus what the no-pan edit spends on each. If that sum is smaller than the largest anchor-state piece this plan doesn't
-  touch (the rows `s*`, `strokes`+`post`, the trips, `n.stations.loop`), stop. Report the table and that piece as the
-  task's next step; nothing is built.
+## Landings (one task each, in order)
+1. **T-6774: A far pan keeps line layout and redraws only positions.** Layout reads world units, outputs are laid again.
+2. **(new) Track drawing stays in world units until it is posted.** Track strokes, edge points and ramps are kept.
+3. **(new) Line drawing and train samples stay in world units.** Line strokes, samples and the far-join skip go.
+4. **(new) A far pan posts the network without rebuilding anything.** Stations, marks and buildings go anchor-free.
 
-## Changes
-- **map/network.ts `shiftNetCache`:** keep `side`, `loop`, `bandIn` and `plans` as described above. It takes the line
-  rows' old -> new map, and its `movedPts` also maps `lpts`. `shiftKept` gets the moved `edgePts` map as `last.pts`, so
-  lineBands' `changed.pts === last.pts` holds. It still drops `oneWay`, `stArr`, `turnStrokes`, `bldBoxes` and `last`:
-  they are cheap to make again, and `last` must go because every position moved and the post is whole.
-- **map/ribbonSlots.ts `shiftSlots` (new, beside the state type):** swaps each kept stroke list in `SlotState.lines`
-  for the moved list given (the same objects as the kept plans). The slot table and places hold metres and ids.
+Each is about 75-90 min. Landing 1 removes the layout work, which is the part step 0 must show is most of the 11 s.
+
+---
+
+## Landing 1 (T-6774): A far pan keeps line layout and redraws only positions
+Context: on her North America save a far pan works out the whole network's layout again, about 11 s, because layout
+caches key on anchor-bound points.
+
+**Step 0 (gate), before any change, in the worker's tree:**
+- **Setup:** her save `artifacts/trainworld/scratch/t6766/fetched/trainsworld-north-america-day-792.save`, with
+  `play.mjs start ... --cores 4` and then `wait.final()`. The worker's own Vite is a DEV build, so states carry `timing`.
+- **Temporary laps:** the anchor handler empties `cs.timing` first (a fix that stays); time `shiftNetCache` (`shift`);
+  log the trips' `timing`.
+- **Probe in scratch.** It wraps `tw.client.arrive` as edit_bench.mjs does: `state` gives `msg.timing` and `msg.state.ms`,
+  `trips` gives `msg.timing`.
+  - At zoom 16, make 8 jumps between New York and [-98.124, 38.432]. Moves 1-7 are shifted; the 8th is exact.
+  - Log each move's state: `s*`, `shift`, `n.*`, `b.*`, `strokes`, `post`, and its trips.
+  - Then, with no pan, draw one segment and log its state and its `edited` `queued`.
+  - Then jump once more and draw at once. Log `queued` and `behind:anchor`.
+- **Table in notes/T-6774.md:** split each lap into *layout* or *output*.
+  - Layout: `n.pre.counts+splits`, `n.lines.bandRows`/`bands`/`plans`/`slots` and the `b.*` under them.
+  - Output: the stroke, station, speed and mark laps, `strokes`, `post`, `sSamples`, the trips.
+- **Stop rule (master's figures, same run):** after landing 1 a move costs about the output laps of master's exact
+  (8th) move, plus the rows. If that is not below master's shifted move, stop. Re-laying outputs would cost more than the
+  layout saves. Report the table and propose landing 2 first. Nothing is built.
+
+**Changes:**
 - **workers/clockMain.ts:**
-  - `lineLists`: on an anchor change, before `lineRailsDrawn` is cleared, map each old row's `pts` to the new row's
-    (same key, same row index). It goes in `mainState`, beside `shiftWas`.
-  - `stateSteps`: passes that map to `shiftNetCache` and clears it with `shiftWas`. The check's scratch is built for
-    shifted builds too, and goes to `checkShifted`.
-- **workers/clock.worker.ts `MESSAGE_HANDLERS.anchor`:** under `?patch=check`, a move takes the shift path too. Today it
-  lays every move exactly.
-- **workers/clockPost.ts `checkShifted` (new, beside `checkNet`):** a moved build against a fresh `networkFromState` at
-  the new anchor. Every array with no local units (sample tables, corridor, line ids and colours, stroke counts and
-  flags) must have the same bytes. Stroke and edge positions must be within T-1170's 0.25 local units. Any difference is
-  a console error naming the field, as the T-4291 and T-6563 checks do.
-- **trainworld/docs/world.md** "What follows the anchor": the shift also keeps the edge side, the kept loop, band rows,
-  line plans and slots, moving their points [T-6774].
+  - `edgeMerc`, `railMerc` and the line rail rows are held in world units (float64), and `localOf` subtracts the anchor
+    in metres.
+  - The build's layout inputs are these arrays. Their identity survives an anchor move.
+  - The float32 copies stay this landing, for the output writers only: `edgeDrawn`, `railDrawn`, `lineRailsDrawn`, still
+    re-read at a move.
+- **workers/railPolylines.ts `lineRailsOf`:** gives world-unit rows and strokes (check gap 2: `rows[i].pts` and
+  `strokes[i].pts` both), and the float32 copy beside them for outputs.
+- **map/network.ts:**
+  - `shiftNetCache` is deleted.
+  - `NetCache` records the anchor version its outputs were laid at. When it differs, `networkStepsFrom` drops only the
+    output caches: edge and line stroke pieces, samples, speeds, `stArr`, `turnStrokes`, `oneWay`, `bldBoxes`, `last`, and
+    the loop's `edgePts`/`edgeDraw`/`ramps`.
+  - Layout caches stay: `side`, splits, `bandIn`, `plans`, `slots`, bands, counts, ways, `edgeLines`/`edgeRows`.
+  - Dropping is fail-safe: any cache found holding local units is dropped too.
+- **map/networkEdges.ts:**
+  - `side.input` holds the world arrays, so `edgeDiff` finds nothing after a move.
+  - `LoopKept` splits its layout part (splits, split state, `splitEdge`, `trackOrder`) from its output part.
+  - `NodeEnds.xy` leaves `side` (check gap 1). It becomes the stations' own output, keyed with them.
+- **map/networkLines.ts `buildLines`:**
+  - `rowOffsets`/`offset`, `planOf` and the band rows read world points: `SlotStroke.drawn` from world rows, strokes or
+    `lpts`.
+  - `lineKept` keeps its rails-key test in a layout cache, so dropping a line's strokes doesn't drop its layout.
+  - Stroke laying (`addAlong`, `rowStrokes`) still reads the float32 copies.
+- **map/lineBands.ts `lineBands`, map/corridors.ts, map/ribbonSlots.ts `ribbonSlots`:** take world points; `shiftKept`
+  and `shiftBeside` are deleted.
+- **map/networkStations.ts `buildStations`:** `nodeLocal` is its own, keyed with the station arrays.
+- **workers/clock.worker.ts `MESSAGE_HANDLERS.anchor`:**
+  - Sets the anchor, then `posted.net = null` and `sendState()`.
+  - No shift, so `SHIFTS_EXACT`, `anchorMoves`, the check-mode exclusion, `shiftFrom` and `shiftWas` go.
+  - Check gaps 3 and 4 are moot: nothing is shifted, and `?patch=check` compares exact builds as it does after edits.
+- **trainworld/docs/world.md** "What follows the anchor": rewritten for the model. Layout is in world units; outputs are
+  laid at the anchor until landing 4 [T-6774].
 
-## Readers, from a search (owner in bold)
-- `shiftNetCache`, **network.ts**:155: called only at clockMain.ts:1008.
-- `cache.side`, **network.ts**: dropped :197, read :242-243 (`edgeDiff`, networkEdges.ts:415-417 reads `input`), written
-  :307-308. `side.leads` is read at networkStations.ts:383-388, compared by value, so it is made again after a move.
-- `cache.loop` (`LoopKept`, networkEdges.ts:516), **network.ts**: dropped :198, read :242, :257-264, :313, written :312.
-  Also read at networkEdges.ts:560, :713-728 (`edgePts`, `edgeDraw`, `ramps`, `trackOrder`), networkLines.ts:991
-  (`changed.pts`), networkStations.ts:423-425 (`splits`).
-- `cache.bandIn`, **network.ts**: :157 cleared, :305 written; read networkLines.ts:995.
-- `cache.plans`, **network.ts**: :158 cleared, :306 written; read networkLines.ts:1107. `SlotStroke.drawn` is written at
-  networkLines.ts:1089 (rail row) and :1099 (edge `lpts`), and read at ribbonSlots.ts:93, :478, :502.
-- `cache.slots` (`SlotState`), **ribbonSlots.ts**: passed at networkLines.ts:1109 only.
-- `shiftKept`, **lineBands.ts**:249: called at network.ts:202; `last.pts` checked at lineBands.ts:76-78.
-- `lineRailsDrawn`/`lineRailsAt`, **clockMain.ts**:90-91: rebuilt at :554-556.
-- `mainState.shiftFrom`/`shiftWas`, **clockMain.ts**:571-572: clock.worker.ts:1153-1158; clockFollowUp.ts:96, :195;
-  clockMain.ts:171, :928, :997, :1007-1010.
+**Readers, from a search (owner in bold):**
+- `shiftNetCache`, **network.ts**:155, called at clockMain.ts:1008.
+- `shiftKept`, **lineBands.ts**:249, called at network.ts:202.
+- `shiftBeside`, **corridors.ts**:204, called at lineBands.ts:252.
+- `SHIFTS_EXACT`, **clockMain.ts**:901, read at clock.worker.ts:1153.
+- `mainState.shiftFrom`/`shiftWas`/`anchorMoves`, **clockMain.ts**:571-573: clock.worker.ts:1153-1158; clockFollowUp.ts:96,
+  :195 (`hasShift`); clockMain.ts:171, :928 (`rowsCanGo`), :997, :1007-1010.
+- `edgeMerc`, **clockMain.ts**:77: :178, :375-398; clockPost.ts:43, :122.
+- `railMerc`, **clockMain.ts**:81: :152, :480-515.
+- `localOf`, **clockMain.ts**:141: :387, :416, :436, :477 (`planeToLocal`), :515.
+- `planeToLocal`: clock.worker.ts:1114; clockPatch.ts:94 (the edit's word, built at the anchor, carries `MapPatch.anchor`;
+  unchanged); clockMain.ts:556.
+- `lineRailsOf`, **railPolylines.ts**:138, called at clockMain.ts:556.
+- `cache.side`/`cache.loop`/`bandIn`/`plans`, **network.ts**:157-158, :197-198, :242-264, :305-313.
+- Loop fields are also read at networkEdges.ts:560, :713-728, networkLines.ts:991 and networkStations.ts:423-425.
+- `lineKept`, `bandIn` and `plans`: networkLines.ts:978, :995, :1107. `SlotStroke.drawn` is written at networkLines.ts:1089
+  and :1099 and read at ribbonSlots.ts:93, :478, :502.
+- `nodeLocal`, **networkStations.ts**:396, read at :440, :714 and networkMarks.ts:156-472.
+- `NodeEnds.xy`, networkEdges.ts:330-339.
 
-## Deletes
-- `cache.side = null`, `cache.loop = null`, `cache.bandIn.clear()` and `cache.plans.clear()` in `shiftNetCache`.
-- The `postCfg.patchMode !== "check"` exclusion from the shift (clock.worker.ts) and the `!shifted` guard on the check's
-  scratch (clockMain.ts `stateSteps`): check mode now checks moved builds instead of skipping them.
-- Step 0's temporary laps. The empty `cs.timing` at a move stays: it is a correction.
+**Done:**
+- `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change refactor`.
+- One changelog item, area map, `--fix`: "Edits right after a long pan on a big map no longer wait for the map's layout".
+- The step 0 probe again on the new build, in the same session:
+  - every move, the 8th included, below master's shifted move;
+  - the edit after the pan `queued` below master's;
+  - what is left against the no-pan edit is reported.
+- One load with `?patch=check` and two moves: no check error.
+
+**Leaves:** every move lays all outputs again at the new anchor (strokes, stations, marks, samples) and posts whole.
+The rows still re-read the float32 copies (0.62 s in her file). There is no float32 lie, and no exact rebuild every 8th or
+far move.
+
+**Estimate:** 85-90 min (25 of them step 0); about 25 if step 0 stops it.
+
+```
+trainworld/app/src/workers/clockMain.ts#localOf#drawnLists#railLists#lineLists#forget#stateSteps#mainState#SHIFTS_EXACT
+trainworld/app/src/workers/railPolylines.ts#lineRailsOf
+trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS
+trainworld/app/src/map/network.ts#NetCache#newNetCache#shiftNetCache#networkStepsFrom
+trainworld/app/src/map/networkEdges.ts#LoopKept#NodeEnds#edgeSide#edgeDiff#buildEdges
+trainworld/app/src/map/networkLines.ts#buildLines
+trainworld/app/src/map/lineBands.ts#lineBands#shiftKept
+trainworld/app/src/map/corridors.ts#shiftBeside
+trainworld/app/src/map/ribbonSlots.ts#ribbonSlots#sameStrokes
+trainworld/app/src/map/networkStations.ts#buildStations
+trainworld/docs/world.md
+```
+
+## Landing 2: Track drawing stays in world units until it is posted
+Context: after T-6774 a far pan still lays every track stroke again, because track pieces are kept in local units.
+- **map/trackStrokes.ts:** `StrokeBuilder` and `TrackStrokes` keep positions in world units (float64). `strokesOfPieces`
+  and the `StrokeSender` (clockPost.ts `netForPost`) subtract the anchor while writing the posted float32.
+- **map/networkEdges.ts `buildEdges`:** edge entries keep only world `pts`, `lpts`, `more` and rails; ramps are world too.
+  `netForPost` makes the posted `edgePts`/`edgeDraw` at the anchor.
+- **map/network.ts:** edge and speed pieces leave the dropped-at-a-move list. `postTrackAhead` converts its pieces at
+  the post too.
+- **workers/clockMain.ts:** `edgeDrawn` and `railDrawn` are deleted. Their `NotedMap` change tracking moves to the world
+  map, so the post still names the changed edges.
+- **Measure:** worker memory rises by the float64 positions. The orchestrator asks for one `perf_bench` NYC run (the
+  "Loading, memory" row) and reports it against master. If her call is that the rise matters, the fallback is float32
+  relative to each edge's first point, with the post adding the origin.
+- **Leaves:** line strokes, samples, stations and marks are laid again at each move. **About 75-90 min.**
+```
+trainworld/app/src/map/trackStrokes.ts#StrokeBuilder#strokesOfPieces
+trainworld/app/src/map/networkEdges.ts#buildEdges#EdgeEntry
+trainworld/app/src/map/network.ts#networkStepsFrom
+trainworld/app/src/workers/clockPost.ts#netForPost#StrokeSender
+trainworld/app/src/workers/clockMain.ts#edgeDrawn#drawnLists#railLists#postTrackAhead
+```
+
+## Landing 3: Line drawing and train samples stay in world units
+Context: after landing 2 a far pan still lays every line stroke and the train samples again.
+- **map/networkLines.ts:** stroke laying (`addAlong`, `rowStrokes`, `linePoints`, `windowPoints`) reads world rows.
+  Line pieces keep world strokes, and the post subtracts the anchor.
+- **workers/clockMain.ts:** `lineRailsDrawn`, `lineRailsAt` and `lineDrawn` are deleted. `tablesForRuns` keeps samples
+  in world units, and the post writes the `samples` field at the anchor.
+- **map/drawnJoins.ts:** reads world points. Its skip of far endpoints goes, and `SHIFT_REACH` goes with it. This also
+  ends the false "I5 drawn gap, found later" banner after a pan (T-6773's note).
+- **Leaves:** stations, marks, buildings and facilities are laid again at each move. **About 75-90 min.**
+```
+trainworld/app/src/map/networkLines.ts#buildLines#rowStrokes#addAlong
+trainworld/app/src/map/network.ts#SHIFT_REACH
+trainworld/app/src/map/drawnJoins.ts#*
+trainworld/app/src/workers/clockMain.ts#lineLists#lineDrawn#tablesForRuns#layRuns#drawnLines
+trainworld/app/src/workers/clockPost.ts#netForPost
+```
+
+## Landing 4: A far pan posts the network without rebuilding anything
+Context: after landing 3 a far pan still lays the stations, marks and buildings again before it posts.
+- **map/networkStations.ts, map/networkMarks.ts, map/buildingNet.ts, map/facilityPlace.ts:**
+  - station boxes and arrays, turn strokes, links and lots, chevrons and crossing marks, building boxes and waiting
+    rooms keep world units;
+  - `nodeLocal` becomes world (`toLocal` at mercator 0);
+  - the post subtracts the anchor.
+- **map/network.ts:** the anchor version on `NetCache` and the dropped-at-a-move list are deleted. Nothing the build
+  keeps has an anchor any more.
+- **workers/clock.worker.ts `MESSAGE_HANDLERS.anchor`:** sets the anchor and posts the kept network whole at it
+  (`netForPost` with no build). Step 0's laps show whether the trips need sending again; they are sample indices.
+- **trainworld/docs/world.md:** the final form of "What follows the anchor".
+- **Leaves:** a move costs a whole post and the page's take of it (454 ms in her file). **About 75-90 min.**
+```
+trainworld/app/src/map/networkStations.ts#buildStations#stationBoxes
+trainworld/app/src/map/networkMarks.ts#buildMarks#buildOneWayTrack
+trainworld/app/src/map/buildingNet.ts#*
+trainworld/app/src/map/facilityPlace.ts#*
+trainworld/app/src/map/network.ts#NetCache#networkStepsFrom
+trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS
+trainworld/app/src/workers/clockPost.ts#netForPost
+trainworld/docs/world.md
+```
+
+---
+
+## Deletes (across the four)
+- `shiftNetCache`, `shiftKept`, `shiftBeside`, `SHIFTS_EXACT`, `anchorMoves`, `shiftFrom`/`shiftWas` (landing 1).
+- `edgeDrawn`, `railDrawn` (landing 2).
+- `lineRailsDrawn`, `lineRailsAt`, `lineDrawn`, `SHIFT_REACH` and drawnJoins' far skip (landing 3).
+- `forgetDrawn` and `drawnAllMoved`'s anchor use (landing 3, when no copy is left).
+- The output anchor key (landing 4).
 
 ## What the player will see
-On a big save, track, stations and clicks placed right after a long pan show up about as fast as without the pan. Before,
-they waited about 11 s on her North America save while the map was worked out again. Nothing else changes. No new player
-text. Changelog, one item, area map, `--fix`: "Edits right after a long pan on a big map no longer wait for the whole map
-to redraw".
+On a big save, track, stations and clicks placed right after a long pan show up about as fast as without the pan.
+Today they wait about 11 s on her North America save. The few-centimetre offset T-1170 allowed on moved strokes goes too.
+No new player text. Nothing else changes.
 
 ## Not asked for
 Nothing.
 
-## Left after this landing (for the task's "left", not built here)
-- Every 8th move (`SHIFTS_EXACT`) and any move over 2^22 local units (about 3,200 km, coast to coast) still lay
-  everything exactly. That is the 11 s again, 1 time in 8. A follow-up could keep the layout there too and lay only the
-  strokes again.
-- The whole post of moved buffers, and the page's take of them (454 ms in her file), are the floor of a move.
-
 ## Edit time and derived state
-- **Edit time ok.** No scan is added to any edit or preview. A move does linear work over kept arrays, which T-1170
-  already does. Edits are untouched.
-- **Derived state:** the kept caches' local-unit arrays come from the mercator store and the anchor. `shiftNetCache` is
-  the one place they move, and anything it doesn't move it drops. `checkShifted` proves a moved build matches a fresh one.
+- **Edit time ok.** No scan is added to any edit or preview. The post's subtraction is linear in what it posts, which it
+  already copies.
+- **Derived state:** none at the end. Landings 1-3 keep float32 copies for writers not yet moved; each is re-read from
+  the world source and deleted by landing 3.
 
 ## Goals
-P1 ("The wait after an edit grows with what the edit touches, not with the size of the save") is made more true. No goal
-is made less true, and nothing new is refused or rolled back.
+- P1 ("The wait after an edit grows with what the edit touches, not with the size of the save") is made more true at
+  each landing. Nothing is refused or rolled back.
+- Memory is not a goal, but landings 2-4 raise the worker's memory, measured in landing 2 and her call (see landing 2).
 
-## Production files
-- trainworld/app/src/map/network.ts#shiftNetCache
-- trainworld/app/src/map/ribbonSlots.ts#shiftSlots
-- trainworld/app/src/workers/clockMain.ts#lineLists#stateSteps#mainState
-- trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS
-- trainworld/app/src/workers/clockPost.ts#checkShifted
-- trainworld/docs/world.md
-
-## Done command and tests
-- `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change fix`; one changelog item.
-- **Step 0 on master's code, then the same probe on the new build, in one session.**
-  - Must show: each `n.*` piece of the new anchor state is no larger than the same piece of master's no-pan edit state.
-  - Must show: the edit after the second pan has a `queued` no longer than master's no-pan edit's, give or take what is
-    left (the `strokes`+`post` of the move, reported).
-- **One load with `?patch=check`** on the same save, one move: no `checkShifted` error.
-- Fixture: her save above (T-6773's). No hand-built save: speed is measured on real saves.
-- Budget: "Edit speed" row. edit_bench has no anchor moves, so the probe stands in for it. The NYC edit_bench run is the
-  orchestrator's call. Her save loads in minutes: one start, then `reload` after Vite restarts.
-
-## Estimate
-About +120 / -20 lines. Similar work:
-- T-6773 (Astra, +61/-23, probe runs on this save; 6.5 min of code);
-- T-6764 (Astra, Edit speed, +106/-42, 12.7 min of code).
-
-**75-90 min**, about half of it her save's loads and the two probe runs. **About 25 min** if step 0 stops it.
-Builder: **Astra (gpt-6.3-astra)**.
-
-VERDICT: not simplest overall. Keeping positions anchor-free through the whole build (local units made only at the
-post) would delete the shift code and every move rule, but that is several landings. This plan finishes T-1170's shift
-in one.
+VERDICT: simplest. In this model no position the build keeps has an anchor. Landings 1-3 keep float32 copies only until
+their writers move, and landing 4 removes the last of them.
