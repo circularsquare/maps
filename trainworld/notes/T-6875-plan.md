@@ -1,5 +1,7 @@
 # T-6875 plan: a zone keeps a station per line, never per track component
 
+**Call made mid-build, 12-17 16:45 (orchestrator, to t6875):** Opus code review PASS (artifacts/trainworld/claude/t6875-review.md). Now finish: agent_cargo.py test --full --demand once, agent_cargo.py wasm, npm run check --prefix trainworld/app, gates.mjs --change fix, the changelog item, and report with Fate. Ask before changing a test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 Planner, 12-17, against master dfee40d4e. From notes/T-6875-diagnosis.md. Read from the code; nothing run. Paths are
 under `trainworld/sim/src/demand/` unless they start otherwise. Revised the same day after the Neon check
 (notes/T-6875-check.md, point 2): the line slots now take the last places inside today's sizes instead of adding to
