@@ -52,16 +52,19 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
 - Changes to save levels, conversions or load repair run `checks/held-saves.mjs` before the lock and check its verdict
-  again after rebase. Dry runs print the trigger. A refusal lists affected lines and the full verdict file. Compare
+  again after rebase. Dry runs print the trigger. A refusal lists losses, affected lines and the full verdict file. Compare
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
   from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes,
   retry the printed `finish` command with `--pin "<held.save>:<id,id,...>" --why "<decision and reason>"` per save.
   Only running lines with unchanged stop counts qualify for `--pin`. For approved lines whose sole failure is
   `stopped`, use `--stopped "<held.save>:<id,id,...>" --why "<decision and reason>"` to remove them from the
-  reference. Other failures still block landing. The landing writes approvals after master fast-forwards, while
+  reference. For an approved loss over 1 m, repeat `--rail-loss "<held.save>" --why "<decision and reason>"`
+  per affected save. This updates only that save's rail total. Other failures still block landing.
+  The landing writes approvals after master fast-forwards, while
   it still holds the lock. Standalone `held-saves.mjs pin` accepts main or archived WASM with `--lines` for routes
-  or `--stopped` for removals. Use `--rail` with master's WASM to fill only missing rail totals. A missing total
-  warns and a loss over 1 m blocks landing even when every route matches. Use `--all` only when Anita approves
+  or `--stopped` for removals. It also accepts the same repeated `--rail-loss` and `--why` pairs.
+  A missing rail total warns. Use `--rail` with master's WASM to fill only missing totals.
+  Use `--all` only when Anita approves
   replacing the entire reference.
 - If `docs/track-rules.md` gains rule rows or words, tell Anita directly in the message reporting that landing.
   Include the before and after counts for both rule rows and words for that tree, even in a round.

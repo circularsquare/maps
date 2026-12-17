@@ -6,15 +6,43 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedRoutes, approveFailures, checkPinSource, compare, loadSaveLayout, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+import { acceptedRoutes, approveFailures, checkPinSource, compare, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
 
 test('Polska day 15922 lost passing track without changing running routes', () => {
   const lines = { 12: { stops: 3, length: 700, runs: [[], []] } };
   const old = { lines, railMetres: 6550615.3 };
-  assert.deepEqual(compare(old, lines, 6549372.6), [{ reasons: ['lost 1242.7 m of rail'] }]);
+  assert.deepEqual(compare(old, lines, 6549372.6), [{ railMetres: 6549372.6, reasons: ['lost 1242.7 m of rail'] }]);
   assert.deepEqual(compare(old, lines, old.railMetres - 1), []);
   assert.deepEqual(compare(old, lines, old.railMetres + 2), []);
   assert.deepEqual(compare({ lines }, lines, 6549372.6), []);
+});
+
+test('rail approvals match each save and reason and leave other failures blocking', () => {
+  const a = 'Polska day 15922.save', b = 'Korea.save';
+  const lines = { 93: { stops: 3, length: 700, runs: [[], []] } };
+  const saves = { [a]: { lines, railMetres: 6550615.3 }, [b]: { lines, railMetres: 890 } };
+  const losses = Object.entries(saves).flatMap(([save, old]) =>
+    compare(old, lines, old.railMetres - 12.345).map(failure => ({ save, ...failure })));
+  const first = ['--rail-loss', a, '--why', 'removed retry'];
+  const second = ['--rail-loss', b, '--why', 'approved crossover loss'];
+  const standalone = (...args) => parseHeldArgs(['pin', '--wasm', 'main', ...args]).reviews;
+  const pins = standalone(...first, ...second);
+  assert.deepEqual(pins, [parseApproval(...first), parseApproval(...second)]);
+  assert.deepEqual(pins.map(p => p.why), [first[3], second[3]]);
+  assert.throws(() => standalone('--rail-loss', a, ...second), /--why/);
+  assert.throws(() => standalone('--rail', ...first), /Expected/);
+  assert.throws(() => parseApproval('--rail-loss', a, '--why', '  '), /--why/);
+  const review = (approved, extra = []) => approveFailures(structuredClone(saves), [...losses, ...extra], approved, ['t6668']);
+  assert.throws(() => review([]), /--rail-loss 'Polska day 15922.save' --why/);
+  assert.throws(() => review([pins[0]]), /--rail-loss 'Korea.save' --why/);
+  assert.throws(() => review([...pins, pins[0]]), /No matching failure/);
+  assert.throws(() => review(pins, [{ save: a, reasons: ['save no longer loads'] }]), /Only rail losses/);
+  assert.throws(() => approveFailures(structuredClone(saves), losses, [pins[0]]), /remain unapproved/);
+  const stopped = { save: a, id: '93', reasons: ['stopped'] };
+  assert.throws(() => review(pins, [stopped]), /--stopped/);
+  review([...pins, parseLines(a + ':93', '--stopped')], [stopped]);
+  approveFailures(saves, losses, pins);
+  for (const { save, railMetres } of losses) assert.deepEqual(saves[save], { lines, railMetres });
 });
 
 test('standalone pins reject tree WASM and allow main and archived builds', t => {
@@ -49,7 +77,7 @@ test('preparing a pin leaves the reference alone until publication under the loc
   writeFileSync(check, '');
   writeFileSync(join(wasm, 'sim_bg.wasm'), 'build');
   const save = 'Korea.save', file = join(held, 'reference.json');
-  const bytes = JSON.stringify({ pins: [], saves: { [save]: { lines: { 93: { stops: 3 } } } } });
+  const bytes = JSON.stringify({ pins: [], saves: { [save]: { railMetres: 900, lines: { 93: { stops: 3 } } } } });
   writeFileSync(file, bytes);
   const memo = verdict(held, createHash('sha1').update('build').digest('hex'), bytes, check);
   writeFileSync(memo, JSON.stringify([{ save, id: '93', route: { stops: 3, length: 700, runs: [[], []] } }]));
@@ -73,6 +101,18 @@ test('preparing a pin leaves the reference alone until publication under the loc
   assert.deepEqual(updated.saves[save].lines, {});
   assert.deepEqual(updated.pins[1].stopped, ['93']);
   assert.equal(updated.pins[1].why, stopped.why);
+  const rail = parseApproval('--rail-loss', save, '--why', 'approved retry removal');
+  const last = verdict(held, ref.pins[0].wasm, readFileSync(file), check);
+  writeFileSync(last, JSON.stringify(compare(updated.saves[save], {}, 890.123).map(f => ({ save, ...f }))));
+  assert.throws(() => preparePins(tree, [], ['t6668'], last, () => {}), /--rail-loss/);
+  const acceptLoss = preparePins(tree, [rail], ['t6668'], last, () => assert.ok(locked));
+  assert.deepEqual(JSON.parse(readFileSync(file)), updated);
+  acceptLoss();
+  const accepted = JSON.parse(readFileSync(file));
+  assert.equal(accepted.saves[save].railMetres, 890.123);
+  assert.deepEqual(accepted.pins[2].saves, [save]);
+  assert.equal(accepted.pins[2].railLoss, true);
+  assert.equal(accepted.pins[2].why, rail.why);
 });
 
 test('finish needs every affected save approved and cannot approve a load or stop failure', () => {

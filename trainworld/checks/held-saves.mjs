@@ -1,6 +1,7 @@
 // Save conversions and repairs must preserve rail length and running routes on every held save.
 // node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
+// pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
 import { execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -112,10 +113,14 @@ function off(a, b, scale) {
   return { metres: Math.round(length), at };
 }
 
-export function compare(old, lines, railMetres) {
-  const failures = [];
+function railLossReason(old, railMetres) {
   const lost = (old.railMetres ?? railMetres) - railMetres;
-  if (lost > toleranceMetres) failures.push({ reasons: ['lost ' + tenth(lost) + ' m of rail'] });
+  return lost > toleranceMetres ? 'lost ' + tenth(lost) + ' m of rail' : null;
+}
+
+export function compare(old, lines, railMetres) {
+  const loss = railLossReason(old, railMetres);
+  const failures = loss ? [{ railMetres, reasons: [loss] }] : [];
   for (const [id, before] of Object.entries(old.lines)) {
     const after = lines[id], reasons = [];
     if (!after) reasons.push('stopped');
@@ -250,7 +255,7 @@ export function checkPinSource(wasm) {
   const file = join(wasm, 'sim_bg.wasm');
   for (const path of [realpathSync(wasm), realpathSync(file)]) {
     if (path.toLowerCase().split(sep).includes('.tw-trees')) {
-      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... --pin|--stopped "<save>:<ids>" --why "<decision and reason>"');
+      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... (--pin|--stopped "<save>:<ids>" or --rail-loss "<save>") --why "<decision and reason>"');
     }
   }
 }
@@ -274,21 +279,45 @@ export function parseLines(value, flag = '--pin') {
   return { saves: [match[1]], [flag === '--stopped' ? 'stopped' : 'lines']: lines };
 }
 
+export function parseApproval(flag, value, whyFlag, reason) {
+  const why = reason?.trim();
+  if (whyFlag !== '--why' || !why || why.startsWith('--')) throw new Error('Expected --why "<decision and reason>"');
+  if (flag === '--rail-loss') {
+    if (!value?.trim() || value.includes(':') || value.startsWith('--')) throw new Error('Expected <held save>');
+    return { saves: [value], railLoss: true, why };
+  }
+  return { ...parseLines(value, flag), why };
+}
+
 export function approveFailures(saves, failures, pins, finish) {
   const pending = new Map();
-  for (const { save, id, route, reasons } of failures) {
+  for (const { save, id, route, reasons, railMetres } of failures) {
+    if (!pending.has(save)) pending.set(save, { routes: { '--pin': {}, '--stopped': {} } });
+    const changes = pending.get(save);
+    const loss = Number.isFinite(railMetres) && railMetres >= 0 && saves[save] && railLossReason(saves[save], railMetres);
+    if (id == null && loss && reasons?.length === 1 && reasons[0] === loss) {
+      changes.railMetres = railMetres;
+      continue;
+    }
     const stopped = !route && reasons?.length === 1 && reasons[0] === 'stopped';
     const rerouted = route && !reasons?.includes('stopped');
     if (id == null || (!stopped && !rerouted)) {
-      throw new Error('Only stopped lines or running lines with unchanged stop counts can be approved.');
+      throw new Error('Only rail losses, stopped lines or running lines with unchanged stop counts can be approved.');
     }
-    if (!pending.has(save)) pending.set(save, { '--pin': {}, '--stopped': {} });
-    pending.get(save)[stopped ? '--stopped' : '--pin'][id] = route ?? true;
+    changes.routes[stopped ? '--stopped' : '--pin'][id] = route ?? true;
   }
-  for (const { saves: [save], lines, stopped } of pins) {
+  for (const { saves: [save], lines, stopped, railLoss, why } of pins) {
+    const changes = pending.get(save);
+    if (railLoss) {
+      if (!why?.trim()) throw new Error('Rail loss needs --why');
+      if (changes?.railMetres == null) throw new Error('No matching failure for --rail-loss ' + save);
+      saves[save].railMetres = changes.railMetres;
+      delete changes.railMetres;
+      continue;
+    }
     const ids = stopped ?? lines;
     const flag = stopped ? '--stopped' : '--pin';
-    const remaining = pending.get(save)?.[flag];
+    const remaining = changes?.routes[flag];
     const before = saves[save]?.lines;
     for (const id of ids) {
       if (!remaining?.[id] || !before?.[id]) throw new Error('No matching failure for ' + flag + ' ' + save + ':' + id);
@@ -299,14 +328,18 @@ export function approveFailures(saves, failures, pins, finish) {
   }
   const quote = s => /^[\w-]+$/.test(s) ? s : "'" + s.replaceAll("'", "''") + "'";
   const flags = [];
-  for (const [save, changes] of pending) for (const [flag, after] of Object.entries(changes)) {
-    const ids = Object.keys(after);
-    if (ids.length) flags.push(flag, save + ':' + ids.join(','), '--why', '<decision and reason>');
+  const suggest = (flag, value) => flags.push(flag, value, '--why', '<decision and reason>');
+  for (const [save, changes] of pending) {
+    if (changes.railMetres != null) suggest('--rail-loss', save);
+    for (const [flag, after] of Object.entries(changes.routes)) {
+      const ids = Object.keys(after);
+      if (ids.length) suggest(flag, save + ':' + ids.join(','));
+    }
   }
-  if (flags.length && !finish) throw new Error('Other held line failures remain unapproved.');
-  if (flags.length) throw new Error('Only with approval for those lines:\nnode trainworld/checks/agent-tree.mjs finish ' +
+  if (flags.length && !finish) throw new Error('Other held save failures remain unapproved.');
+  if (flags.length) throw new Error('Only with approval for these changes:\nnode trainworld/checks/agent-tree.mjs finish ' +
     [...finish, ...flags].map(quote).join(' '));
-  if (!failures.length) throw new Error('No held line failures to approve.');
+  if (!failures.length) throw new Error('No held save failures to approve.');
 }
 
 // The verdict belongs to the rebased tree. Keep approvals in memory until its fast-forward succeeds.
@@ -327,17 +360,35 @@ export function preparePins(dir, pins, finish, output, requireLanding) {
   };
 }
 
-async function main() {
+function parseRailLosses(tokens) {
+  const pairs = tokens.filter(t => t.name === 'rail-loss' || t.name === 'why');
+  const pins = [];
+  for (let i = 0; i < pairs.length; i += 2) {
+    if (pairs[i].name !== 'rail-loss') throw new Error('Expected --rail-loss <save> before --why');
+    pins.push(parseApproval('--rail-loss', pairs[i].value, pairs[i + 1]?.rawName, pairs[i + 1]?.value));
+  }
+  return pins;
+}
+
+export function parseHeldArgs(argv) {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
-  const { values: args, positionals } = parseArgs({ allowPositionals: true, options: {
+  const { values: args, positionals, tokens } = parseArgs({ args: argv, allowPositionals: true, tokens: true, options: {
+    'rail-loss': multiple,
     root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, rail: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
-  const modes = [args.all, args.rail, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
+  const modes = [args.all, args.rail, args['rail-loss'].length, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
   if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
-    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --rail, --all, --lines, --stopped or additions');
+    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --rail, --rail-loss, --all, --lines, --stopped or additions');
   }
+  const reviews = args['rail-loss'].length ? parseRailLosses(tokens) : [];
+  if (args.stopped != null) reviews.push(parseApproval('--stopped', args.stopped, '--why', args.why));
+  return { args, pin, reviews };
+}
+
+async function main() {
+  const { args, pin, reviews } = parseHeldArgs(process.argv.slice(2));
   const root = resolve(args.root ?? heldRoot());
   const folder = join(root, 'saves'), reference = join(root, 'reference.json');
   const wasm = resolve(args.wasm ?? args.new ?? join(dirname(script), '../app/src/wasm/track'));
@@ -354,23 +405,25 @@ async function main() {
     if (!missing.length) return console.log('No missing rail totals');
     names = missing;
     approval = { rail: true };
-  } else if (args.lines != null || args.stopped != null) {
-    approval = parseLines(args.lines ?? args.stopped, args.stopped != null ? '--stopped' : '--pin');
+  } else if (reviews.length) {
+    names = [...new Set(reviews.flatMap(review => review.saves))];
+  } else if (args.lines != null) {
+    approval = parseLines(args.lines);
     names = approval.saves;
-    if (!Object.hasOwn(saves, names[0])) throw new Error('Unknown held save: ' + names[0]);
   } else if (pin && !args.all) names = add(files, folder, saves);
+  for (const name of names) if (!Object.hasOwn(saves, name)) throw new Error('Unknown held save: ' + name);
   if (!names.length) throw new Error('No saves to check or add');
   if (!pin) for (const name of missing) console.warn(name + ': no pinned rail total');
   const memo = pin ? null : verdict(root, hash, bytes, script);
   const cached = memo && existsSync(memo);
   const failures = cached ? JSON.parse(readFileSync(memo))
-    : await run(names, saves, folder, wasm, pin && !approval.stopped && approval);
-  if (approval.stopped) {
-    approveFailures(saves, failures, [approval]);
+    : await run(names, saves, folder, wasm, pin && !reviews.length && approval);
+  if (reviews.length) {
+    approveFailures(saves, failures, reviews);
     failures.length = 0;
   }
   if (pin && !failures.length) {
-    publish(root, wasm, hash, ref, [{ saves: names, ...approval, why: args.why }]);
+    publish(root, wasm, hash, ref, reviews.length ? reviews : [{ saves: names, ...approval, why: args.why }]);
   }
   if (memo && !cached) write(memo, failures);
   const lines = names.reduce((sum, name) => sum + Object.keys(saves[name].lines ?? {}).length, 0);
