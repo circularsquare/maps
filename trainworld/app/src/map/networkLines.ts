@@ -1069,9 +1069,12 @@ export function buildLines(
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
     const lastStretch = Math.max(0, l.stops.length - 2);
     // (`SlotStroke.key`: stretch s by its first stop's node and how many times that node came earlier in the stops, so a
-    // line through one station twice keeps two; -2 on a line with no stops, apart from a faded stroke's -1)
+    // line through one station twice keeps two; -2 on a line with no stops). A faded row takes `stretch` -1. It keeps its key when
+    // every row of the line is faded (a service still being worked out), so that does not renumber the line's ribbons; a
+    // faded row beside running ones (a detour) takes key -1, so the Traffic table never counts it as a running stretch.
     const seenAt = new Map<number, number>(), keys = l.stops.map((n) => { const c = seenAt.get(n) ?? 0; seenAt.set(n, c + 1); return c * 2 ** 32 + n; });
-    const stroke = (e: number, w0: number, w1: number, rev: boolean, stretch: number): SlotStroke => ({ e, w0, w1, rev, stretch, key: stretch < 0 ? -1 : keys[stretch] ?? -2 });
+    const stroke = (e: number, w0: number, w1: number, rev: boolean, at: number, faded = false, lineFaded = false): SlotStroke =>
+      ({ e, w0, w1, rev, stretch: faded ? -1 : at, key: faded && !lineFaded ? -1 : keys[at] ?? -2 });
     const strokes: SlotStroke[] = [];
     if (lr) {
       const pairs = new Map<DrawnLineRow, number[]>();
@@ -1084,11 +1087,13 @@ export function buildLines(
         if (!tracks.includes(t)) tracks.push(t);
         pairs.set(pair, tracks);
       }
-      for (const q of [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes]) {
+      const drawn = [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
+      const lineFaded = drawn.length > 0 && drawn.every((q) => q.flags & LINE_FADED);
+      for (const q of drawn) {
         const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
         const s = q.flags & LINE_ALT ? q.stretch : q.run ? lastStretch - q.stretch : q.stretch;
         if (q.pts.length < 6 || !edgesSeen.has(q.piece) || !(len > 0)) { strokes.push(NO_STROKE); continue; }
-        const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, q.flags & LINE_FADED ? -1 : Math.max(0, Math.min(lastStretch, s)));
+        const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, Math.max(0, Math.min(lastStretch, s)), (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
         strokes.push(plan);

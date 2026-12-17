@@ -14,7 +14,7 @@ import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails } from "./protocol";
-import { lineRailsOf, linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
+import { lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, STEP_SLICE_MS, takeSnapWhy } from "./clockDemand";
@@ -128,7 +128,6 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
 }
 export function forget(all = false) {
   if (all) {
-    railMerc.clear();
     railStale = null;
     edgeSpeedDrawn.clear();
     edgeMerc.clear();
@@ -431,16 +430,20 @@ function worldOf(p: Float64Array): Float64Array {
 /** sim plane points (x, y, height each) to local units at the current draw anchor */
 export const planeToLocal = (p: Float64Array): Float32Array => worldToLocal(worldOf(p));
 
-const putRails = (piece: number, r: PlaneRails) => {
-  railMerc.set(piece, { tracks: r.tracks.map(worldOf), keys: r.keys, order: r.order, leads: r.leads.map(worldOf), leadBuilt: r.leadBuilt });
+const putRails = (got: Map<number, PlaneRails>, want: Iterable<number>) => {
+  for (const id of want) if (!got.has(id)) railMerc.delete(id);
+  for (const [piece, r] of got) {
+    const prev = railMerc.get(piece);
+    const next = { ...r, tracks: r.tracks.map(worldOf), leads: r.leads.map(worldOf) };
+    if (!prev || !sameRails(prev, next)) railMerc.set(piece, next);
+  }
 };
 
 /** T-5473: each edge's rails as the sim draws them, beside the edges' list: read whole at a load, else only for the pieces an
  * edit dirtied or whose rows changed, with every piece their drawn ends or holds reach (`railReach`) */
 function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   if (!railStale) {
-    railMerc.clear();
-    for (const [piece, r] of railsByPiece(a.rail_polylines())) putRails(piece, r);
+    putRails(railsByPiece(a.rail_polylines()), railMerc.keys());
     railStale = new Set();
   } else {
     // (a piece gone still reaches its old neighbours, by its old row)
@@ -456,8 +459,7 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
     }
     if (railStale.size) {
       const want = railReach(railStale, gone.length ? [...edges, ...gone] : edges), got = railsByPiece(a.rail_polylines_of(Uint32Array.from(want)));
-      for (const id of want) if (!got.has(id)) railMerc.delete(id);
-      for (const [piece, r] of got) putRails(piece, r);
+      putRails(got, want);
       railStale.clear();
     }
   }

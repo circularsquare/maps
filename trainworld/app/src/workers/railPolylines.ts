@@ -4,7 +4,7 @@
 import type { Frame } from "../game/frame";
 import type { InvariantBreak } from "./protocolState";
 import { axisAngle } from "../map/bandConstants";
-import { sameBytes } from "../same";
+import { sameBytes, sameNumbers } from "../same";
 import type { DrawnLineRow, LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
@@ -32,6 +32,15 @@ export function packed(buf: Float64Array, stride: number, pointStride = PT_STRID
  * and their keys, `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its
  * single-lead links, each with whether it is built (both its pieces are). */
 export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
+
+const samePaths = (a: Float64Array[], b: Float64Array[]) =>
+  a.length === b.length && a.every((p, i) => sameBytes(p, b[i]));
+
+export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
+  return sameNumbers(a.keys, b.keys) && sameNumbers(a.order, b.order) &&
+    a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
+    samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads);
+}
 
 /** `rail_polylines` by piece. */
 export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {

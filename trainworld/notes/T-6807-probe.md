@@ -99,3 +99,27 @@ drop: nEdges 2, nLines 1.
   Master's cores were 10% busy before the game, live's 41%.
 
 Benchmark runs: 2 edit_bench runs (about 2.8 and 2.4 minutes).
+
+# Rewrite 5, Step 1 probe (tree t6807, DEV, NYC, one edit_bench run under bench_hold -Cores 4, 1 sample per edit)
+
+Counters ran as `bandWork` fields (out in `stateTiming` as `bw.*`; a counter at 0 is not printed). Removed afterwards.
+
+| count | end drop (dropStop index 0) | middle drop | endLineAt |
+|---|---|---|---|
+| (a) relChanged came / went / flipped | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| (b) edges `lows` adds beyond record's | 0 | 0 | 0 |
+| (b2) edges the helper would add | 0 (relChanged empty) | 0 | 0 |
+| (c) ribbonSlots dirty.size | 42 | 1 | 10 |
+| (c) near.size | 105 | 6 | 14 |
+| (c) lines redone | 14 | 2 | 2 |
+| (c) lines whose slots came out different | 14 | 2 | 1 |
+| (d) speeds loop: samePhasesOf failed | 108 (of 109 lines; w.speedsMade 106) | 0 | 0 |
+| bw.whole (record's changed edges) | 12 | not printed | 9 |
+
+Same sample, end drop: buffers 583 ms, n.lines.slots 330, n.lines.loop 80, n.lines.bands 102 (b.steady 67), n.speeds 40.
+
+Reading: `relChanged` is empty on the end drop, so `lows` adds nothing and the plan's premise (a flipped pair rule widens
+`ribbon.changed`) does not hold. The widening is in ribbonSlots: line 1's strokes changed (dirty 42 against 12 record
+edges), the corridor walk grows it to 105 edges, 14 lines are redone and all 14 come out different (a real redraw).
+Separately 108 of 109 lines fail `samePhasesOf` on the end drop (n.speeds 40 ms): the sim retimed nearly every line.
+Run notes: 6 page errors incl. "pack.unreachable market:nyc" (harness). Typecheck passed with the counters.

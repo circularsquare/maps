@@ -25,7 +25,8 @@ const LOOP_MIN_M = 25;
 const SAMPLE_KEY = 65536;
 
 /** One of a line's drawn strokes: its piece, the window of it it covers (shares from a), whether it runs b to a, its
- * stretch (`Strokes.stretch`), and `key`, the stretch named by the stop it starts from (-1 where `stretch` is).
+ * stretch (`Strokes.stretch`, -1 while no train runs it yet), and `key`, the stretch named by the stop it starts from
+ * (-1 on a faded stroke of a line whose other strokes run).
  * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
  * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
