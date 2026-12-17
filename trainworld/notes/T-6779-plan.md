@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 01:29 (orchestrator, to t6779):** You're right, thanks: case A disproves the 16 bound. The call at the top of notes/T-6779-plan.md on master is replaced (02:10): no per-track storage limit tied to editing; the save decode keeps only a generous corrupt-data guard (a high cap on the count, well above what editing makes), MAX_STORED goes; the 16-record merge limit in corridor.rs stays; re-easing an end replaces its own earlier ramp records rather than adding slivers beside them (flat on a platform-covered end included); case A's assertion stands. Then finding 2 (end_ops back to Vec<Op>), agent_cargo.py test --full, and report. General rule: fix your own code and carry on; ask before changing a test's expected result, loosening or skipping a check, or changing a rule.
 
+**Call made mid-build, 12-17 01:34 (orchestrator, to t6779):** Note on world/ops.rs: t6769 also changes apply_spread_updates and keeps it. Keep your ops.rs edit to the few lines the end_ops caller needs and touch nothing else there. t6769 lands first; I'll have you rebase onto it before your landing.
+
 **Mid-build call (orchestrator 1, 12-17 02:10; replaces the 02:00 call, which the worker disproved: a track can hold 16
 interior records and still need an end ramp, case A):** storage has no per-track record limit tied to editing. The save
 decode keeps only a generous guard against corrupt data (a high cap on the count, well above anything editing makes), not
