@@ -21,16 +21,21 @@ visitors are one count a day, split home / abroad, added to its attraction where
   that moved domestic trips up to 20% (Serbia -20%, Pakistan -20%, Austria +27%) in countries the levels refit can't
   reach. Keeping today's weight leaves domestic trips as they are and T-6732's levels need no refit.
 - **Level s = 2.74**, her number ("2.7x looks reasonable yeah"), stored, not re-derived.
-- **Visitors added, not multiplied:** ground weight `a + beta x V_side`, far weight `ta + kappa x V_side`, V_side the
-  part of a place's visitors from the origin's side (home or abroad). Replaces Japan's resort-town rule and the
-  resort factor with one rule. Nothing simpler: a multiplier ties visitors to residents, which she ruled out.
+- **Visitors added, not multiplied, stored once and split by side at use.** Each zone file carries `zone_v` (visitors
+  a day landing in that zone, by its hotels; replaces `zone_tw` and `tw_beta`) and `v_abroad` (its place's share from
+  abroad, f). build.rs bakes three weights per zone and place: `a` = people + beta x V(1-f) (ground trips are nearly
+  all inside one country, so the ground part sees the home share only), `ta` = far people + kappa x V(1-f) for home
+  origins, `tx` = far people + kappa x V f for foreign origins. Every far pair reads `ta` when both ends share a
+  country, else `tx`, through one helper (`Market::far_attr`). The resort `pull` slot on each pair goes. Replaces
+  Japan's resort-town rule and the resort factor with one rule. Nothing simpler: a multiplier ties visitors to
+  residents, which she ruled out, and a single `ta` would send Hurghada's foreign visitors to Egyptians.
 
 ## L1. The factor fit (pipeline and tools only)
 
 `pipeline/border_fit.py` writes `pipeline/border_factors.json` (one owner): `factors` {"FR>MA": 4.83, ...}, `s`, and
 per pair the source it was fitted to. Unit terms from `Field.normalisers(by_country=True)` at today's weight. Targets,
 residents of A's legs a day to B, first that applies:
-1. **Hand table** `pipeline/border_guesses.json`: the few dozen pairs with no figure, or a filled figure plainly off,
+1. **Hand table** `pipeline/border_targets.json` (also holds rule 3's StatCan and INEGI figures with their sources): the few dozen pairs with no figure, or a filled figure plainly off,
    ranked by the model's trips; each a written guess with its reason. Starts with Egypt-Libya, Tunisia-Libya,
    Iran-Afghanistan (pilgrims, migrants; GTMD 40 a day per million, model 4.9), Albania-Serbia (GTMD's crossings
    fill gives 9,740 a day per million, which looks like Kosovo counted under Serbia), and India-Pakistan both ways at
@@ -51,6 +56,11 @@ residents of A's legs a day to B, first that applies:
 Then every factor x s. The twtrips preview is rebuilt from this file (`tools/gtmdview_plan.py` reads it instead of
 the scratch outputs), so she sees the final Serbia and Poland rows before L3's pass.
 
+L1 files: `pipeline/border_fit.py#*` (new), `pipeline/border_factors.json#*` (new, written by it),
+`pipeline/border_targets.json#*` (new), `pipeline/test_border_fit.py#*` (new: the rules' order, closed at x 0.01,
+the floor, the two-sided default), `tools/gtmdview_plan.py#countries#main`, `tools/gtmdview/plan-countries.json#*`,
+`tools/worker_allowlist.py#*`, `docs/data-register.md#*` (GTMD, Eurostat, StatCan, INEGI cells).
+
 ## L2. Visitors (pipeline and tools only)
 
 `pipeline/market_visitors.py` writes `pipeline/market_visitors.json` (one owner), replacing market_pull.py,
@@ -67,6 +77,13 @@ market_resorts.py and market_tourism.py (market_tourism.csv stays: it is the pub
 - **Where they land:** each r5 cell and each pack site takes its place's V by its share of the place's hotels; a
   Japanese town with no OSM hotel in its outline uses its point. Japan's `spots` and the 3 km `spot_km` go.
 - kappa fitted on the field so the far term adds 2 x 0.8 x V legs a day over the world (0.8: Hakone's share from 25 km+).
+- Output per place: V, f, and its r5 cells' and pack sites' shares of V. Nothing in the game reads it until L3.
+
+L2 files: `pipeline/attractions_osm.py#scan#harvest#_harvest#main` (hotels kept in a second output),
+`pipeline/market_visitors.py#*` (new), `pipeline/market_visitors.json#*` (new), `pipeline/test_market_visitors.py#*`
+(new: Japan's towns keep their published V, the excess is 0 at the country's rate, shares sum to 1 per place),
+`tools/gtmdview_plan.py#places_json`, `tools/gtmdview/plan-places.json#*`, `tools/worker_allowlist.py#*`,
+`docs/data-register.md#*` (OSM hotels).
 
 ## L3. The switch, with one market-only pass (sim/ and app/: the orchestrator's)
 
@@ -76,48 +93,40 @@ are baked with the final factors. A later factor change needs a market-only pass
 
 | Where | What |
 |---|---|
-| `pipeline/market_zones.py#normalisers#site_tourism#cell_excess#PULL` | weight unchanged; per-zone abroad parts weighted by factor / weight (`zone_ag`, `zone_at`); visitors into `a`, `ta`, `zone_tw`; resort excess goes |
-| `pipeline/borders.py#long_factor#long_pair_floor#long_floor_matrix` | normaliser weight only; `border_floors` goes; trip factor read from border_factors.json |
-| registry build (`market.rule`) | copies `border_factors` and `s` in; the sim and app stop importing longhaul.json (check fix 2) |
-| `sim/src/demand/intercity.rs#Rule#pair_floor#border_factor#pull_gamma_of#longhaul_defaults` | `border_factors` lookup for trips; today's weight renamed the normaliser weight; pull fields go |
-| `sim/src/demand/intercity/borders.rs#long_b#rule_b` | trip factor x the sandbox ratio, no cap at 1 |
-| `sim/src/demand/intercity/corridor_file.rs#TripPrep::of` | nc x nc factor table; pull vectors go |
-| `sim/src/demand/intercity/build.rs#*` | `dep` from `zone_ag`/`zone_at`; `zone_tw` as visitors |
-| `sim/src/demand/intercity/api.rs#place_elsewhere_split` | foreign parts x factor / weight |
-| `sim/src/demand/intercity/mem.rs#*`, `market.rs`, `selection.rs`, `t4632.rs`, `tests.rs` | new arrays counted; tests on the old fields rewritten |
-| `app/src/game/marketRule.ts#ruleBorder#pairFloor#border#pullOf#acrossOf#borderShare#countrySums` | parity with the sim |
-| `app/src/game/borderMults.ts#stepBorder#ratioOf#NO_BORDER` | factors over 1: no fallback to 1, ratio = v / own |
+Closed borders: the factor table holds them (median x 0.01), so every runtime "closed means 0 long trips" goes;
+commutes and outings across them stay 0. Every file:line reader is in notes/T-6730-readers.md.
+
+| Where | What |
+|---|---|
+| `pipeline/market_zones.py#Field#normalisers#site_tourism#cell_excess#PULL#TOURISM` | weight unchanged; per-zone abroad parts by factor / weight (`zone_ag`, `zone_at`); r5 cells carry home and abroad visitors, foreign cells counted at `tx`; `zone_v`, `v_abroad` written; resort excess goes |
+| `pipeline/borders.py#long_factor#long_pair_floor#long_floor_matrix` | normaliser weight only; closed returns the table's factor, not 0; `border_floors` goes |
+| registry build (`market.rule`) | copies `border_factors`, `s`, beta and kappa in; sim and app stop importing longhaul.json |
+| `sim/src/demand/intercity.rs#Rule#ZoneRaw#Place#pair_floor#border_factor#pull_gamma_of#longhaul_defaults#pair_rule` | factor lookup for trips; today's weight named the normaliser weight; `zone_v`, `v_abroad`, `tx`; pull fields and `PairRule.pull` go |
+| `sim/src/demand/intercity/borders.rs#Borders::of#long_b#rule_b` | no closed -> 0 on long trips; factor x sandbox ratio, no cap at 1 |
+| `sim/src/demand/intercity/build.rs#*` | `a`, `ta`, `tx` baked from `zone_v`; `dep` from `zone_ag`/`zone_at`; touristiness from `zone_v` x 365; `Row` gains `tx` |
+| `sim/src/demand/intercity/market.rs#*`, `selection.rs#*`, `corridor_file.rs#TripPrep::of#trip`, `api.rs#place_elsewhere_split` | far pairs read `far_attr`; selection's summed incoming far trips split by side (8 sums to 10); elsewhere's foreign parts x factor / weight |
+| `sim/src/demand/intercity/mem.rs#*`, `tests.rs#*`, `t4632.rs#*` | new arrays counted; closed-border and resort tests rewritten (closed: long trips at median x 0.01, commutes 0) |
+| `app/src/game/marketRule.ts#MarketRow#ruleBorder#pairFloor#borderX#border#pullOf#directed#acrossOf#borderShare#countrySums` | parity: `tx`, no closed -> 0 in `borderX`, no cap at 1 |
+| `app/src/game/borderMults.ts#ownFactor#stepBorder#ratioOf#NO_BORDER` | closed pairs' own factor is the rule's; factors over 1 |
 | `app/src/ui/inspector/CountryView.tsx#CountryView` | typed value no longer capped at 1 |
-| `checks/t1148-market-rule.mjs`, `checks/market_check.py`, `tools/worker_allowlist.py` | parity, zone arrays, allowlist |
-| `pipeline/longtrip_fit.py`, `longhaul_fit.py`, `purpose_fit.py`, `test_longtrip_fit.py`, `test_crossunit_borders.py`, `test_market_tourism.py` | readers of the old knobs and files |
-| docs | regional.md 5.1 (border, closed, resort pieces), demand-worldwide.md "The world market's long trips" and "Resort towns", demand-market.md "Touristy zones", demand-plain.md, data-register.md (GTMD, Eurostat, StatCan, INEGI, OSM hotels), code-map.md, wiki/between-cities.md markers, DECISIONS.md (directed factor after the normalisers, s, the default and floor, visitors) |
+| `checks/t1148-market-rule.mjs`, `checks/market_check.py`, `tools/worker_allowlist.py`, `tools/gtmdview_plan.py`, `tools/gtmdview/index.html` | parity, zone arrays, allowlist, `pull_off` gone from the Visitors tab |
+| `pipeline/longtrip_fit.py#place_tour#Market#tables#directed`, `longhaul_fit.py`, `purpose_fit.py`, `test_longtrip_fit.py`, `test_crossunit_borders.py`, `test_market_tourism.py` (becomes the visitors test) | `tx` column, closed and floor tables go, visitors from market_visitors.json |
+| docs, wiki | regional.md 5.1, demand-worldwide.md "The world market's long trips" and "Resort towns", demand-market.md "Touristy zones", demand-plain.md, data-register.md, code-map.md, wiki/between-cities.md (its market_pull, market_tourism and longhaul markers), DECISIONS.md |
 
 ## L4. Airport catchments in the explorer (tools only)
 
 `tools/demandview/helper.py` and the twtrips Airports tab: a place's far trips split over airports within 150 km by
 passengers x exp(-km / 50); the zone an airport lies in always takes a share, measured to the zone's land, not its
-centre (DBV gives its own zone its share). Also her 12-17 twtrips ask: dots for tiny countries (Luxembourg) so they
-can be clicked.
-
-## Readers (grep, 12-17; owner in brackets)
-
-- `border_eps`, `border`, `open_area_border` [pipeline/longhaul.json]: intercity.rs:66,91-120,245; corridor_file.rs:86;
-  marketRule.ts:23,54-62,417-427,534; borders.py:83-102; market_zones.py:285,313; longtrip_fit.py:40,139-160,192-202;
-  purpose_fit.py:17; registry.json (market.rule)
-- `border_floors` [longhaul.json, empty]: intercity.rs:99-120,228-238; marketRule.ts:57,62,418; borders.py:72,102
-- resort factor `px`, `pull_*` [market_pull.json]: intercity.rs:75-80,148-149,179-185,950; corridor_file.rs:97-101;
-  marketRule.ts:55,452-456,536,571; market_zones.py:66-71,145-147,216-223,633; gtmdview_plan.py:132-147,263-269;
-  market_resorts.json read at purpose_fit.py:154-187; worker_allowlist.py:55
-- `zone_tw`, `tw_beta`, `spot_km` [market_tourism.json]: build.rs:286-297; intercity.rs:351-355,537-538,596-597;
-  market_zones.py:72-94,639; test_market_tourism.py
-- the sandbox's cap at 1: borders.rs:132; marketRule.ts:443,512; borderMults.ts:31-48; CountryView.tsx:110
-- `dep` and elsewhere: build.rs:194-198,267; api.rs:179-217; mem.rs:107; market_check.py:69
+centre (DBV gives its own zone its share). (Tiny-country dots are T-6841's.)
 
 ## Deletes
 
-- market_pull.py, market_pull.json, market_resorts.py, market_resorts.json, market_tourism.py (into market_visitors.py)
-- `px`, `pull_gamma`, `pull_gamma_x`, `pull_off`, `pull_gamma_of`, `pullOf`, `cell_excess`, `PULL`, Japan's `spots`, `spot_km`
+- market_pull.py, market_pull.json, market_resorts.py, market_resorts.json, market_tourism.py, market_tourism.json
+  (all into market_visitors.py and its .json; market_tourism.csv stays as the published counts)
+- `px`, `pull_gamma`, `pull_gamma_x`, `pull_off`, `pull_gamma_of`, `pullOf`, `PairRule.pull`, `cell_excess`, `PULL`,
+  `TOURISM`, `zone_tw`, `tw_beta`, Japan's `spots`, `spot_km`
 - `border_floors` and its fallbacks; the longhaul.json defaults compiled into the sim and app; `NO_BORDER`
+- every "closed means 0 long trips": `Borders::of`, `borderX`, `ownFactor`, `long_factor`, longtrip_fit's `closed` table
 - the sandbox's cap at 1 on a pair's long-trip factor (`min(1, b x)`: borders.rs once, marketRule.ts twice)
 
 ## What the player will see
@@ -141,7 +150,8 @@ Japan's resort towns do now. In a sandbox, a factor can be typed above 1.
 
 Edit time: nothing per edit or preview; the nc x nc factor table is built once per composition as today (a lookup
 replaces a power). Derived state: zone `dep`, "elsewhere" and the rows' near totals are baked with the factors in
-the pass (owner border_fit.py's file); visitors baked into `a`, `ta`, `zone_tw` (owner market_visitors.json).
+the pass (owner border_fit.py's file); visitors stored once as `zone_v` and `v_abroad` (owner market_visitors.json),
+baked into `a`, `ta`, `tx` at build. One added array per zone and per place (`tx`); `zone_tw` goes.
 
 ## Done when
 
@@ -166,7 +176,7 @@ after-check over about 14 h), T-6048 (42 min), T-4632 (46 min over two runs), T-
 - L2 visitors: about 100 min plus the 2.5 h sweep, Opus. Pipeline and tools only.
 - L3 switch: about 150 min plus a 1.5-2.3 h pass, Opus. Needs the trainworld orchestrator (sim/ and app/).
   If it runs over, split the app's sandbox pieces out; never split the border and visitor switches (two passes).
-- L4 catchments and tiny-country dots: about 60 min, Sonnet. Tools only.
+- L4 catchments: about 45 min, Sonnet. Tools only.
 Order: L1 and L2 in parallel, then L3; L4 any time.
 
 VERDICT: simplest
