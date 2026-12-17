@@ -9,8 +9,18 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 
 1. **US (T-6814, P2), running.** Reach 25 km. Job 1 t6814-us-build (9 NE metros + Kauai) on the queue since 11:35,
    ~2.5 h. First try faulted 14:35 after 169 min (download 73, read 86): kuc's gate game hit city-browser.mjs's fixed
-   240 s NEW_GAME_MS on a starved machine (14/14 claimed); no data fault, extracts cached, 9 metros still planned.
-   `again` + runner restarted 14:45 (runner pid 44240); waits for cores. When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
+   240 s NEW_GAME_MS on a starved machine (14/14 claimed); no data fault, downloads and reads all cached (14 states' caches on disk), 9 metros still planned.
+   `again` + runner restarted 14:41 (runner pid 44240); batch 20261217-145608 started 14:56. 15:04 nhv FAILED: an
+   Overpass 200 with a non-JSON body crashed overpass.query (no retry). T-6887 (P1) filed, Astra t6887 launched 15:05;
+   land it after the run, then queue an nhv-only rebuild (no `after` on the run), then the solve.
+   15:19 second fault: kuc's gate game again over 240 s (and mcu), plus 5 rows on the Overpass bug. T-6887 LANDED
+   (6fb69bd70). Gate cause (Opus, artifacts/trainworld/scratch/t6814-gate-diag/notes.md): the app's first-visit view
+   is hard-coded Manhattan; nyc unregistered = dead space, demand never starts. Not load. T-6888 (P1, app) filed for
+   the trainworld orchestrator (message + "From world data" line). Runner stopped; requeue `again` once T-6888 is on master. Main holds ~8 cores until ~16:45. Her yes
+   ("yes lets raise the required time"): filed T-6885 (gate's new game 240 -> 600 s, reads TW_READY_MS, no retry after an open
+   timeout: her "i'd rather not do 2 waits of 10 minutes") and T-6886 (alert at a gate fault, not at run end); launch
+   both (trivial) after the US build, since checks/ and pipeline/ can't land mid-run. The nine metros' packs are unregistered until
+   rebuilt: tell trainworld orchestrator 13 when build + solve are done (it holds its US-save checks). When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
    the with-cut row (trips 3.152, far 0.234, between 4.212); to her only if between outside 1.99-4.64, far < 0.157 or
    trips move > 2%; after-checks per the plan; NYC real save riders check to her before any publish. Then check
    twdemand on 8800 (its map ask failed with KeyError 'wdc' while the build had wdc out of registry.json).
