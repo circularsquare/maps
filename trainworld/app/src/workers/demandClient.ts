@@ -173,6 +173,8 @@ export class DemandClient {
   }
 
   version = 0;
+  /** A previous game's final can stay on screen after the new game's load hold ends. */
+  versionBeforeGame = 0;
   cur: Solve | null = null;
   /** a service waiting for the pool to start */
   waiting: { svc: Service; arrivedAt: number } | null = null;
@@ -662,7 +664,11 @@ export class DemandClient {
     // T-2045: the focus pool is a game load's; an edit's network ends it (T-4220: the side pool stays for the edit)
     if (!gameLoad) this.asides.endFocus();
     else { this.asides.endAside(); this.asides.dropSide(); if (svc.stations.length) this.asides.startFocus(); }
-    if (gameLoad) { this.shownSnap.clear(this.version); this.pub.pushed.clear(); } // (T-4220, T-4265: another game's figures)
+    if (gameLoad) {
+      this.versionBeforeGame = this.version;
+      this.shownSnap.clear(this.version);
+      this.pub.pushed.clear();
+    }
     demandUpdating.value = true;
     demandStep.value = { done: 0, of: 1 }; // T-1790: no count until the solve's own steps are known
     // T-1223: a game loaded with no stations ahead makes its fine set afresh; an edit marks its zones

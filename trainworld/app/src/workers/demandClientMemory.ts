@@ -483,16 +483,6 @@ export class DemandClientMemory {
     this.memTimer = 0;
     this.restartWaits = false;
     if (this.h.failed) return;
-    // T-3757: the budget's cut once quiet after a final too, so a big save opened on a picked count does not hold
-    // every worker until the next solve; the workers left hold periods they never solved, so the network is solved
-    // again as after a growth
-    if (this.h.computeN > 1) {
-      const wait = this.quietIn();
-      if (wait > 0) return this.memSoon(wait);
-      const n0 = this.h.computeN;
-      this.capPool();
-      if (this.h.computeN < n0) return this.solveAgain();
-    }
     const over = this.overNeed();
     const n0 = this.h.computeN, n = this.growTo(new Set(over.map((o) => o.i)));
     if (!over.length && n <= n0) return void (this.waitSince = null);
@@ -508,8 +498,7 @@ export class DemandClientMemory {
       return void (this.waitSince = null);
     }
     // T-2757: what is left (a restart, a growth) makes the whole network solve again with every question waiting, so it
-    // waits for the player to be away: the tab hidden, or no click, key or pan for AWAY_MS. A cut of the pool (above) is
-    // the budget's line and does not wait. A player who never stops keeps the workers' slack, which a solve does not grow.
+    // waits for the player to be away. A player who never stops keeps the workers' slack, which a solve does not grow.
     const away = this.awayWait();
     if (away > 0) {
       if (!this.restartWaits) console.info(`demand: restart waits for the player to be away: ${over.length} workers over their need, ${n - n0} to add`); // i18n-ignore
@@ -547,7 +536,7 @@ export class DemandClientMemory {
   /** T-1366: the solving workers the pool may have now, `computeN` or more, up to its size at the start
    * (`poolN`; T-3072's remembered cap, `poolSize`). Each counts as the most any of them holds now (its WASM)
    * or needs, a new worker opening all they hold; `restarting`, about to restart, as its need. Room: GROW_ROOM
-   * of `capPool`'s two limits, so a pool grown is a step away from being cut again. */
+   * of `capPool`'s two limits. Once solved, even a grown pool shrinks only on an out-of-memory failure. */
   private growTo(restarting: Set<number>): number {
     const n0 = this.h.computeN, max = Math.min(this.poolN, poolSize(this.picked));
     if (n0 >= max || this.respawn.size || perfOff("cap") || perfOff("grow") || !shareCapped(this.picked)) return n0;
@@ -595,12 +584,15 @@ export class DemandClientMemory {
     this.grew = true;
   }
 
-  /** Before a solve, and as zones open while none runs: fewer solving workers when together they would
-   * pass `SOLVING_SHARE` of the budget (`memBudget`), or with the rest of the page the budget itself. Each
-   * holds every open zone and the market, so a worker less saves its whole need, at a slower solve; no
-   * figure changes. T-1366: `memCheck` grows it back (`growTo`). */
+  private solvedHeld(): boolean {
+    const view = demandView.peek();
+    return !this.h.packs.inGameLoad() && !this.h.cache.cacheShown() && !!view?.final && view.version > this.h.versionBeforeGame;
+  }
+
+  /** A cut after the load's solve would force the remaining workers to calculate the whole network
+   * again for the periods they inherit, even when the split pool saves little memory. */
   capPool() {
-    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked)) return;
+    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked) || this.solvedHeld()) return;
     let per = 0, sum = 0;
     for (let i = 0; i < this.h.computeN; i++) { per = Math.max(per, this.needOf(i) ?? 0); sum += this.needOf(i) ?? 0; }
     if (!per) return;
@@ -619,9 +611,8 @@ export class DemandClientMemory {
 
   /** T-3373: a loading save's pool cut to what workers of `perWorker` bytes may be (`workersFor`), before
    * its packs open; `capPool` judges again by what they then hold. T-3757: by the budget too, the rest of the page
-   * guessed as `capPool` does (a 7,000-station save otherwise loaded on 5 workers, 13 GB). T-4263: `capPool`'s own
-   * test, the aux worker (`auxWasm` bytes of WASM) counted as it counts it: a pool it would cut after the load's
-   * first final is solved again whole on the rest, every question waiting for that (minutes on a big save). */
+   * guessed as `capPool` does (a 7,000-station save otherwise loaded on 5 workers, 13 GB). Count the aux
+   * worker's WASM too so the estimate covers the same workers as `capPool`. */
   capAhead(perWorker: number, auxWasm: number) {
     if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked) || this.solving()) return;
     const aux = auxWasm * MEM_NEED[0] + MEM_BASE + MEM_WORKER;
@@ -731,8 +722,7 @@ export class DemandClientMemory {
     this.refreshing = true;
     // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
     if (this.h.holding) this.applyRedeal(this.h.holding.shrinkPlan(n), respawning);
-    // T-3868: only a game already solved is solved again; a load's cut (`capAhead` on every big save) frees nothing
-    if (!this.h.hold && !gameLoadArmed() && !this.h.cache.cacheShown() && demandView.peek()?.final) memoryResolve.value = true;
+    if (this.solvedHeld()) memoryResolve.value = true;
   }
 
   /** T-1205: the page's memory outside the workers' WASM, where the browser can say (a cross-origin

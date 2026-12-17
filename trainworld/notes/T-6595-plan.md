@@ -7,7 +7,7 @@ was run. Source: notes/city-load-scale-2026-12-14.md (her North America save on 
 load, cut to 1 at 288 s, 1.5 s after the load's final; 208 packs opened again and the whole network solved again, 131 s).
 
 ## Simplest model and invariant
-- **Invariant: once the workers hold a solved game's figures, Auto's memory rule never changes the pool's size. The
+- **Invariant: once the workers hold a solved game's figures, Auto's memory rule never cuts the pool. The
   pool is sized while a game loads (`capAhead` on estimates, `capPool` as packs open and before the load's solve);
   after that only a real out of memory cuts it (`memoryShort`, `restartForSave`).**
 - Why the cut happens. Before a solve, `needOf` has no solve peak (`solvePeak` 0), so neither `capAhead`'s estimate
@@ -95,6 +95,7 @@ is asked. Nothing is stored.
 - `trainworld/app/src/workers/demandClientMemory.ts#solvedHeld#capPool#memCheck#shrink#capAhead#growTo`
   (capAhead and growTo: doc comments only)
 - `trainworld/docs/architecture.md` (pool paragraph), `trainworld/DECISIONS.md` (two lines)
+- `trainworld/docs/test-scenes.md` (North America fixture under Her saves)
 
 Test files: none. The fault happened twice, and the fix removes the path: one guard on the one function every
 after-load cut goes through. A standing check would need a 5-minute big-save load, and that cost is not worth it.

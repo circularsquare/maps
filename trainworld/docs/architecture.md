@@ -697,24 +697,24 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   from their needs, not their WASM) past 95% of the budget below, or the pool grows (T-4204), and then until the
   player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (T-2757, `game/playerAway.ts`,
   `?awayMs=N` for checks). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
-  device of one solving worker and a budget under 4 GB; a cut of the pool does not wait either. A player who never
-  stops keeps the workers' slack, which a solve does not grow. Before
-  each solve the pool drops solving workers while the page outside the workers' WASM (at least 0.6 GB, and as
+  device of one solving worker and a budget under 4 GB. A player who never
+  stops keeps the workers' slack, which a solve does not grow. During loading, Auto
+  drops solving workers while the page outside the workers' WASM (at least 0.6 GB, and as
   the live memory reading counts it, `liveMemory.ts`: about 5 GB on a 7,000-station game, T-3757), each worker's need plus 0.15 GB
   for its JS heap (or, on a cross-origin isolated page, `measureUserAgentSpecificMemory`'s measure of
   everything outside the WASM) would pass `memBudget`: 8 GB (Anita's target, T-1199), the device's
   memory (`deviceGB`) x 0.75 under 8, 6 GB where it is not reported; or while the solving workers
-  together (need plus 0.15 GB each) would pass 17.5% of that budget (`SOLVING_SHARE`, T-3373: 1.4 GB on a
-  reported 8, so New York's real save runs 2 and all of China 1; memory over speed, Anita 2026-11-16; not with a
-  count picked on Settings' Cores slider, which overrides both stage A's share and `memBudget` so `capAhead`, `capPool`
-  and `growTo` skip a pick; a real out-of-memory still halves the pool and retries with fewer). The
-  same test runs whenever a zone opens in a solving worker while no solve is out and once the pool is quiet after a
-  final (T-3757), and a loading save's pool is cut before its packs open by the same test on `memoryCheck`'s
-  estimates of a solving worker and of the aux worker for the zones its stations reach (`capAhead`; with the aux
-  worker counted, T-4263, the pool a load runs on is the one the test keeps after its first final). The periods are
-  dealt again (`periods`, taken up between solves) and every worker composes afresh; no figure changes. A pool cut
-  after a solve holds periods it never solved, so the network is solved once more and questions wait for that final
-  (4-6 minutes on a 160-zone Asia save on one worker). The pool grows back (T-1366) once it is quiet, as for a restart: up to its size at
+  together (need plus 0.15 GB each) would pass their share of that budget. The default split pool gets
+  25% (`SPLIT_SHARE`, 2 GB on a reported 8). A count picked on Settings' Cores slider overrides both limits,
+  so `capAhead`, `capPool` and `growTo` skip it. Before packs open, `capAhead` uses `memoryCheck`'s estimates
+  for the solving and aux workers. As zones open between solves and before dispatch, `capPool` checks
+  what the workers need. A cut redistributes periods among the remaining workers.
+  Packs can open ahead of a new game's network, while the previous final is still on screen. Auto sizes
+  the pool throughout that load (`inGameLoad`). When a load changes the network, only a final newer than
+  `versionBeforeGame` counts. Once the workers hold that game's solved figures (`solvedHeld`), Auto keeps them even if the solve needed
+  more memory than estimated. A cut would force a whole new calculation and the split pool would still
+  hold the same data. A real out-of-memory failure still halves the pool and retries with fewer workers.
+  The pool grows back (T-1366) once it is quiet, as for a restart: up to its size at
   the start, to the most solving workers that fit 95% of both limits, each counted at the most any of them holds
   or needs, and never within 2 minutes of its last change (doubled by each cut after a growth, so zones opening
   and closing near the line cannot start and stop workers in turn). A new worker opens what the pool holds as a
