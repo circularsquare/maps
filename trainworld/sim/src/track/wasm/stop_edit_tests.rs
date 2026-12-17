@@ -2,6 +2,31 @@ use super::*;
 use crate::track::tests::{edge, node, single, station, world};
 use crate::track::wasm::test_util::api_bare as api;
 
+#[test]
+fn undo_express_stop_drop_restores_every_lines_departures() {
+    let (w, _, _, express) = crate::track::overtake::tests::shinkansen();
+    let mut a = api();
+    a.w = w;
+    let departures = |w: &TrackWorld| {
+        let n = &w.net;
+        (0..n.line_count() as u32)
+            .map(|l| [n.line_phase_of(l), n.line_split_of(l), n.line_phase_rest_of(l), n.line_split_rest_of(l)])
+            .collect::<Vec<_>>()
+    };
+    let before = departures(&a.w);
+    assert_eq!(a.drop_stop(express, 1), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(departures(&a.w), before);
+
+    assert!(!a.w.net.rest_solved);
+    assert_eq!(a.set_line_weekend_share(express, 50), 0, "{}", a.issues());
+    assert!(a.w.net.rest_solved && !a.w.net.line_phase_rest.is_empty());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.w.net.rest_solved);
+    assert!(a.w.net.line_phase_rest.is_empty() && a.w.net.line_split_rest.is_empty());
+    assert_eq!(departures(&a.w), before);
+}
+
 /// T-1674: S0 - S1 - T - J - M along x, and a branch J - B1 - B2 - B3 leaving J towards M (from T
 /// a train may take either; from M to the branch it has to turn back).
 fn y_fixture() -> (TrackWorld, [u32; 8]) {

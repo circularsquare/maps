@@ -1512,25 +1512,25 @@ impl TrackWorld {
             #[cfg(test)]
             crate::track::scans::lap(&mut t_step, "tw.settle");
         }
-        let mut direct = lines.clone();
-        direct.extend_from_slice(&t.schedules);
-        direct.sort_unstable();
-        direct.dedup();
-        // T-1925: the lines the edit changed take departure slots among the others
-        self.place_departures(&direct);
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tw.place_week");
-        // T-3735: and on weekends, with the lines whose weekends alone the edit changed
-        let mut weekend = direct.clone();
-        weekend.extend_from_slice(&t.weekend);
-        weekend.sort_unstable();
-        weekend.dedup();
-        self.place_weekend(&weekend);
         if let Some((set, _)) = &restored {
+            // History omits unchanged lines, so placing them again would lose their original slots.
             self.put_phases(set);
+            self.clear_weekend_if_shared();
+        } else {
+            let mut direct = lines.clone();
+            direct.extend_from_slice(&t.schedules);
+            direct.sort_unstable();
+            direct.dedup();
+            self.place_departures(&direct);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_step, "tw.place_week");
+            direct.extend_from_slice(&t.weekend);
+            direct.sort_unstable();
+            direct.dedup();
+            self.place_weekend(&direct);
+            #[cfg(test)]
+            crate::track::scans::lap(&mut t_step, "tw.place_weekend");
         }
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tw.place_weekend");
     }
 
     /// The rest of `services_end`: the timing, and what the edit touched.

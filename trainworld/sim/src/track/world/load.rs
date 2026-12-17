@@ -515,15 +515,23 @@ impl TrackWorld {
         self.net.line_split = split;
     }
 
+    // Missing weekend entries inherit weekday timing, even when the weekdays have nonzero phases.
+    pub(super) fn clear_weekend_if_shared(&mut self) -> bool {
+        if self.net.rest_solved {
+            return false;
+        }
+        self.net.line_phase_rest.clear();
+        self.net.line_split_rest.clear();
+        true
+    }
+
     /// T-3735: `place_departures` on weekends, into `line_phase_rest` and `line_split_rest`: those of
     /// `lines` that run other rates then (`Network::runs_own_weekend`) are placed among every line's
     /// weekend trains, on the weekends' rates, headways and pacing swapped in as `settle_weekend`
     /// swaps them. The service placed on is the weekdays': weekend trains run its timetables. Every
     /// other line keeps a copy of its weekday phases and splits, as it runs its weekday departures.
     pub(super) fn place_weekend(&mut self, lines: &[u32]) {
-        if !self.net.rest_solved {
-            self.net.line_phase_rest.clear();
-            self.net.line_split_rest.clear();
+        if self.clear_weekend_if_shared() {
             return;
         }
         let n = self.net.line_count();
