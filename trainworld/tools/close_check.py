@@ -112,12 +112,13 @@ def task_lines(r, tid):
 def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
     (worker, report), later = tasks.closing_reports(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
-    plan_names = {n for n in names if n.endswith("-plan.md")}
+    plan = tasks.plan_path(r, tid)
+    plan_names = {n for n in names if re.search(r"-plan\d*\.md$", n) or os.path.normpath(os.path.join(r.root, n)) == plan}
     names -= plan_names
     note_files = [os.path.normpath(os.path.join(root, n)) for n in sorted(names) for root in (os.path.join(tree, "trainworld"), r.root)
                   if os.path.exists(os.path.join(root, n))]
     # Plans live on master: calls made mid-build are added at the plan's top there and don't reach an un-rebased tree.
-    plans = {tasks.plan_path(r, tid)} | {os.path.join(r.root, n) for n in plan_names}
+    plans = {plan} | {os.path.join(r.root, n) for n in plan_names if not re.fullmatch(rf"notes/{tid}-plan\d*\.md", n)}
     plan_files = sorted({os.path.normpath(p) for p in plans if os.path.exists(p)})
     rest_ids = [t.strip() for t in str(rest or "").split(",") if t.strip()]
     rest_block = []
@@ -266,7 +267,10 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
             after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
             has_after = write_patch(tree, after_patch, rev=rev)
         post_review = (rev, after_patch, has_after, review_patch)
-    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
+    try:
+        write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
+    except tasks.PlanError as exc:
+        return 1, str(exc)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
     order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
     failed = []

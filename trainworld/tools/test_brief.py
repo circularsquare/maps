@@ -127,6 +127,52 @@ class FiledUnderTheId(unittest.TestCase):
         self.assertIn("Fix every gap its check lists (trainworld/notes/T-100-check.md)", out)
         self.assertEqual(err, "")
 
+    def test_named_plan_owns_check_launch_and_calls(self):
+        self.write("TASKS.md", "- T-100 [P1] The task\n  - Other: Plan: notes/T-100-plan4.md.\n")
+        old = self.write("notes/T-100-plan.md", "dropped")
+        self.write("notes/T-100-check.md", "VERDICT: simplest")
+        plan = self.write("notes/T-100-plan4.md", "# Current\n")
+        root = tasks.Root(str(self.root))
+        self.assertIn("draft plan", self.brief()[0])
+        self.assertIn("not checked", tasks.plan_problem(root, "T-100"))
+        check = self.write("notes/T-100-plan4-check.md", "VERDICT: simplest")
+        out, err = self.brief()
+        self.assertIn("Plan: trainworld/notes/T-100-plan4.md is approved", out)
+        self.assertIn("Fix every gap its check lists (trainworld/notes/T-100-plan4-check.md)", out)
+        self.assertNotIn("T-100-plan.md", out)
+        self.assertIn("node trainworld/checks/agent-tree.mjs continue t100", out)
+        self.assertEqual(err, "")
+        self.assertEqual(tasks.plan_files(root, "T-100", tasks.task_block(root, "T-100")), [str(plan), str(check)])
+        with mock.patch.object(tasks, "git_out", return_value="test"):
+            tasks.add_plan_call(root, "T-100", "call", "message")
+        self.assertIn("call", plan.read_text(encoding="utf-8"))
+        self.assertEqual(old.read_text(encoding="utf-8"), "dropped")
+
+    def test_ambiguous_and_missing_plan_never_fall_back(self):
+        old = self.write("notes/T-100-plan.md", "dropped")
+        self.write("notes/T-100-design3.md", "design")
+        self.write("notes/T-100-plan4.md", "plan")
+        root = tasks.Root(str(self.root))
+        with self.assertRaises(SystemExit) as refusal:
+            self.brief()
+        for name in ("T-100-design3.md", "T-100-plan.md", "T-100-plan4.md", "Plan: <path>"):
+            self.assertIn(name, str(refusal.exception))
+        self.assertIn("multiple plans", tasks.add_plan_call(root, "T-100", "call", "message"))
+        self.assertEqual(old.read_text(encoding="utf-8"), "dropped")
+        self.write("TASKS.md", "- T-100 [P1] The task\n  - Other: Plan: notes/missing.md\n")
+        with self.assertRaisesRegex(SystemExit, "missing.md not found"):
+            self.brief()
+
+    def test_shared_plans_follow_their_tasks_and_skip_ambiguity(self):
+        self.write("TASKS.md", "- T-100 [P1] {after:T-90} See notes/T-80-plan.md\n"
+                               "- T-80 [P1] Shared\n  - Other: Plan: notes/T-80-plan4.md\n")
+        for name in ("T-80-plan", "T-80-plan4", "T-90-plan", "T-90-design"):
+            self.write(f"notes/{name}.md", "plan")
+        out, err = self.brief()
+        self.assertIn("trainworld/notes/T-80-plan4.md (draft plan)", out)
+        self.assertNotIn("trainworld/notes/T-90-plan.md", out)
+        self.assertIn("omitting shared plan: T-90", err)
+
     def test_names_plans_the_entry_mentions_and_its_after_tasks(self):
         self.write("notes/T-80-plan.md", "plan")
         self.write("notes/T-90-plan.md", "plan")

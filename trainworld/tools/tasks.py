@@ -18,8 +18,8 @@ but tasks, asks or releases. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] [--trivial "<why>"] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done
 and close drop their ids from it. Every reader orders it by chain_first: the task most open tasks wait on first, and --at places a
 task only among those with as many waiting. add refuses a task with {waits:Anita}, a pending wait or an unfinished rebuild job,
-and (T-5763) one with no plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>" in its
-block. A plan never expires (her 12-08); add and launch print a caution over one older than PLAN_OLD_DAYS. --trivial "<why>"
+and (T-5763) one with no checked plan. Set "Plan: <path>" in the task when several plans or designs share its id.
+A plan never expires (her 12-08); add and launch print a caution over one older than PLAN_OLD_DAYS. --trivial "<why>"
 passes a simple task.
 upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
@@ -401,14 +401,39 @@ def start_candidates(r, ends=None):
     return agents, upnext, others, titles
 
 
-PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
 PLAN_CALL = "**Call made mid-build, "
 PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 
 
-def plan_path(r, tid):
-    return os.path.join(r.root, "notes", PLAN_NAMES[0].format(tid))
+class PlanError(ValueError):
+    pass
+
+
+def plan_path(r, tid, block=None):
+    """An explicit plan wins. Only a task with no candidates gets a new default on its first call."""
+    root = Path(r.root)
+    named = set(PLAN_FIELD.findall(task_block(r, tid) if block is None else block))
+    if named:
+        if len(named) != 1:
+            raise PlanError(f"{tid}: keep one Plan: <path> in the task: {', '.join(sorted(named))}")
+        name = named.pop()
+        for base in (root, root.parent):
+            path = base / name
+            if path.exists() and path.resolve().is_relative_to(root.parent.resolve()):
+                return str(path)
+        raise PlanError(f"{tid}: Plan: {name} not found in the project, correct the task's Plan: <path>")
+    notes = root / "notes"
+    candidates = sorted(p for p in notes.glob(f"{tid}-*")
+                        if re.fullmatch(r"-plan\d*\.md|-design.*", p.name[len(tid):]))
+    if len(candidates) > 1:
+        names = ", ".join(p.name for p in candidates)
+        raise PlanError(f"{tid}: multiple plans ({names}), add Plan: <path> to the task")
+    return str(candidates[0] if candidates else notes / f"{tid}-plan.md")
+
+
+def plan_check(plan):
+    return plan.removesuffix(".md").removesuffix("-plan") + "-check.md"
 
 
 def _plan_git(root, *args):
@@ -425,11 +450,14 @@ def _plan_git(root, *args):
 def add_plan_call(r, tid, line, msg):
     if not PURE_ID.fullmatch(tid):
         return f"plan: invalid task id {tid!r}"
-    path = plan_path(r, tid)
-    rel = Path(path).relative_to(r.root).as_posix()
+    rel = tid
     written = False
     try:
         with FileLock(r.lock):
+            path = plan_path(r, tid)
+            if not path.endswith(".md") or os.path.isdir(path):
+                return f"plan: {tid}: add Plan: <path> naming a Markdown file to the task, add the message by hand"
+            rel = Path(os.path.relpath(path, r.root)).as_posix()
             text, eol = read(path) if os.path.exists(path) else (f"# {tid} plan\n", "\n")
             head = ""
             if text.startswith("# "):
@@ -451,37 +479,37 @@ def add_plan_call(r, tid, line, msg):
         _plan_git(r.root, "commit", "-m", msg, "--", rel)
         commit = git_out(r.root, "rev-parse", "--short", "HEAD").strip()
         return f"plan: committed {commit} {rel}"
-    except (OSError, RuntimeError, UnicodeError, subprocess.SubprocessError) as exc:
+    except (OSError, RuntimeError, UnicodeError, PlanError, subprocess.SubprocessError) as exc:
         action = "commit it by hand" if written else "add the message by hand"
         return f"plan: {rel}: {' '.join(str(exc).splitlines())}, {action}"
 
 
 def task_block(r, tid):
     """The head line and fields of open task tid, or ""."""
+    if not os.path.exists(r.tasks):
+        return ""
     lines = read(r.tasks)[0].split("\n")
     hits = find_head(lines, tid)
     return "\n".join(lines[hits[0]:block_end(lines, hits[0])]) if len(hits) == 1 else ""
 
 
 def plan_files(r, tid, block):
-    """The files of tid's plan: notes/T-<id>-plan.md, -check.md, -design* (a folder gives its files), and each "Plan: <path>"
-    in its block (from trainworld/, else the maps folder)."""
-    maps = os.path.dirname(os.path.abspath(r.root))
-    found = [p for pat in PLAN_NAMES for p in glob.glob(os.path.join(r.root, "notes", pat.format(tid)))]
-    for m in PLAN_FIELD.finditer(block):
-        found += [p for p in (os.path.join(r.root, m.group(1)), os.path.join(maps, m.group(1))) if os.path.exists(p)][:1]
-    out = []
-    for p in found:
-        out += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs] if os.path.isdir(p) else [p]
-    return out
+    plan = plan_path(r, tid, block)
+    if os.path.isdir(plan):
+        return [os.path.join(d, f) for d, _, fs in os.walk(plan) for f in fs]
+    return [p for p in (plan, plan_check(plan)) if os.path.isfile(p)]
 
 
 def plan_problem(r, tid):
     """Why tid has no checked plan, or None: a plan file, and VERDICT: simplest (without simpler exists) in one of them."""
-    if not plan_files(r, tid, task_block(r, tid)):
-        return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
-    if not any(PLAN_VERDICT.search(text) for text in plan_texts(r, tid)):
-        return f"plan not checked: no \"VERDICT: simplest\" (the plan check, --out notes/{tid}-check.md)"
+    try:
+        files = plan_files(r, tid, task_block(r, tid))
+    except PlanError as exc:
+        return str(exc)
+    if not files:
+        return f"no plan (notes/{tid}-plan.md or \"Plan: <path>\" in its block)"
+    if not any(PLAN_VERDICT.search(text) for text in plan_texts(files)):
+        return 'plan not checked: no "VERDICT: simplest"'
     return None
 
 
@@ -539,7 +567,11 @@ def warn_old_plan(r, ids):
     """A caution, never a refusal (her 12-08): a plan whose newest file was last saved over PLAN_OLD_DAYS ago may
     no longer fit the code."""
     for tid in ids:
-        files = plan_files(r, tid, task_block(r, tid))
+        try:
+            files = plan_files(r, tid, task_block(r, tid))
+        except PlanError as exc:
+            print(exc)
+            continue
         days = (time.time() - max(map(os.path.getmtime, files))) / 86400 if files else 0
         if days > PLAN_OLD_DAYS:
             print(f"caution: {tid}'s plan is {days:.0f} days old; re-check it against the current code before launch")
@@ -551,9 +583,9 @@ def world_task(rest):
     return bool(tags) and all(t.strip() in WORLD_LINES for t in tags)
 
 
-def plan_texts(r, tid):
-    """The text of each readable file of tid's plan."""
-    for p in plan_files(r, tid, task_block(r, tid)):
+def plan_texts(files):
+    """The text of each readable plan file."""
+    for p in files:
         try:
             with open(p, encoding="utf-8", errors="replace") as f:
                 yield f.read()

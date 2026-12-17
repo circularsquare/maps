@@ -26,7 +26,8 @@ import goals  # noqa: E402
 import twpaths  # noqa: E402
 import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
-from tasks import AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
+from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
+                   task_block as read_task_block, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
@@ -179,15 +180,7 @@ PATH = re.compile(r"[\w./\\-]+\.(?:tsx|ts|rs|py|mjs|js|css)\b")
 
 
 def task_block(live, tid):
-    """The task's TASKS.md entry: its line and the indented lines under it."""
-    lines = text(os.path.join(live, "TASKS.md")).split("\n")
-    i = next((i for i, l in enumerate(lines) if l.startswith(f"- {tid} [")), None)
-    if i is None:
-        return ""
-    j = i + 1
-    while j < len(lines) and lines[j].startswith(" "):
-        j += 1
-    return "\n".join(lines[i:j])
+    return read_task_block(Root(live), tid)
 
 
 def line_limit_warning(root, sources):
@@ -258,40 +251,57 @@ def purpose_lines(live, tid, block):
     return out
 
 
-def plan_checked(live, pid):
-    return PLAN_VERDICT.search(text(os.path.join(live, "notes", f"{pid}-check.md"))) is not None
+def plan_checked(path):
+    return PLAN_VERDICT.search(text(plan_check(path))) is not None
 
 
 def plan_lines(live, tid, block):
     """Its own plan (approved only when its check passed: T-5835's rejected first plan sat at the same path), then the
     plans its TASKS entry names and its {after:} tasks' plans (stage tasks share another task's plan)."""
-    plan, check = f"notes/{tid}-plan.md", f"notes/{tid}-check.md"
+    root = Root(live)
+    try:
+        path = plan_path(root, tid, block)
+    except PlanError as exc:
+        sys.exit(str(exc))
+
+    def relative(p):
+        return os.path.relpath(p, live).replace(os.sep, "/")
+
+    plan, check = relative(path), relative(plan_check(path))
     after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
-    shared = [p for p in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\.md", block) + after)
-              if p != tid and os.path.exists(os.path.join(live, "notes", f"{p}-plan.md"))][:FILED_CAP]
-    cited = [os.path.join(live, plan), os.path.join(live, check)]
-    cited += [os.path.join(live, "notes", f"{p}-{s}.md") for p in shared for s in ("plan", "check")]
+    shared = {}
+    for pid in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\d*\.md", block) + after):
+        if pid == tid or len(shared) >= FILED_CAP:
+            continue
+        try:
+            other = plan_path(root, pid)
+        except PlanError as exc:
+            warn(f"omitting shared plan: {exc}")
+            continue
+        if other != path and os.path.exists(other):
+            shared[other] = pid
+    cited = [f for p in (path, *shared) for f in (p, plan_check(p))]
     if why := uncommitted_plan_error(live, cited):
         sys.exit(why)
     out = []
     drafts = []
-    if os.path.exists(os.path.join(live, plan)):
-        if plan_checked(live, tid):
+    if os.path.exists(path):
+        if plan_checked(path):
             out.append(f"Plan: trainworld/{plan} is approved and newer than the task text. Its model and invariant, its readers and "
                        f"owners, its Deletes list and what the player will see are settled. Its steps and line numbers were written "
                        f"without a compiler: where the code disagrees with them, take the route that keeps the settled parts and say "
                        f"in your report what you changed and why. Stop and report when a settled part can't hold, or a test the plan "
                        f"names fails. Fix every gap its check lists (trainworld/{check}).")
         else:
-            drafts.append(tid)
+            drafts.append((tid, check))
             out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
                        "and where it disagrees with the task text or the code, stop and report.")
     if shared:
-        drafts += [p for p in shared if not plan_checked(live, p)]
+        drafts += [(pid, relative(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
-            f"trainworld/notes/{p}-plan.md ({'approved' if plan_checked(live, p) else 'draft plan'})" for p in shared) + ".")
-    for p in drafts:
-        warn(f"{p}'s plan has no passing check (notes/{p}-check.md lacks \"VERDICT: simplest\"); the brief calls it a draft plan")
+            f"trainworld/{relative(p)} ({'approved' if plan_checked(p) else 'draft plan'})" for p in shared) + ".")
+    for pid, missing in drafts:
+        warn(f"{pid}'s plan has no passing check ({missing} lacks \"VERDICT: simplest\"); the brief calls it a draft plan")
     return out
 
 
@@ -420,6 +430,8 @@ def build(a, root):
                  "full suite once at the end.")
     L.append(gate_line(a, kind))
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
+    L.append(f"If a rebase stops on conflicts, resolve them, then run `node trainworld/checks/agent-tree.mjs continue {a.tree}`. "
+             "It stages the resolved files and continues the rebase. Do not run git add.")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     own_vite = kind != "Translate" and worker_models.is_builder(a.model)

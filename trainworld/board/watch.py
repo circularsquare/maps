@@ -115,7 +115,10 @@ def next_launch(r, upnext, planned=(), heads=None):
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
     for t in pool:
         tree = "t" + t.split("-")[1]
-        plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
+        try:
+            plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
+        except tasks.PlanError:
+            continue
         files, _ = brief.production_files(r.root, t, plans)
         problems = tasks.launch_refusal(r, [t], tree, files or [])
         hint = ""
