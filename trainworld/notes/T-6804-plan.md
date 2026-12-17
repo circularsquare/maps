@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 08:59 (orchestrator, to t6804):** Step 1's split is in: trainworld/notes/T-6804-split.md on master (read it from the main tree path C:/Users/anita/projects/maps/trainworld/notes/T-6804-split.md). Undo built master 395 vs live 227 ms; the gap is in the worker before the page: buffers +62, queued +38, state +36, apply +27 ms; master's n.* laps show lines.slots 47.5 and lines.loop 21.5. Build Fix A as briefed; in your report say which of those legs Fix A should shrink and name the rest as left (the plan's state/buffers branch).
 
+**Call made mid-build, 12-17 09:21 (orchestrator, to t6804):** Diagnosis (report r-c3bdcf3e): Fix A is right and changes nothing else; the failure is a master bug: on a matched restore, services_settle still re-places the direct lines (place_departures) and put_phases only restores lines in rates_moved, so another line's phase moves on undo. That gets its own task (T-6816). Keep Fix A as is. Change your new test to keep the Scan::TotalCost == 0 and non-phase state assertions and drop the phase equality (say so in your report). Then run the full Rust suite (agent_cargo.py test --full); ask before changing any other test's expected result. Report Code written.
+
 Written 12-17 against master 53d57e1d3, read only (nothing run). Live is bench/v0.4.7.4 (882d5358c, base 0.4.7.1 of 11-26 plus
 the 0.4.7.x app fixes). Paths are under `trainworld/` unless they start with `sim/` or `app/` (then under `trainworld/`).
 
