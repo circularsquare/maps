@@ -1,5 +1,10 @@
 # T-6825 plan: an open line ends where its trains turn back
 
+**Her call, 12-17 (a-2026-12-17-30):** take the new end. The platform she clicks is exact: trains pull into that
+platform and stop there. Where they turn (a crossover before it, or running past to a track end and back) is the
+game's choice. Her words: "'clicking the westbound platform' does literally mean that exact platform. i dont want to
+relax that ... trains pull in to that platform and stop ... they shoudl be able to turn wherever."
+
 Written 12-17 against master 0a7bec493, read-only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Nothing here was run; step 1 of the build confirms the cause before any code changes.
 

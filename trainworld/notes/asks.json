@@ -8,30 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-18",
-    "title": "visitors signal: OSM hotel and guest-house counts, or",
-    "text": "Ask Anita: visitors signal: OSM hotel and guest-house counts, or air with a hand list of the connecting share at about 15 hubs? (from r-2b67964a T-6730, report)",
-    "since": "2026-12-17",
-    "by": "t6730",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-17-19",
-    "title": "the visitors term gives tourist cities extra far",
-    "text": "Ask Anita: the visitors term gives tourist cities extra far pull (Paris x1.45), the evidence-based cousin of the dropped big-city pull: accept? (from r-2b67964a T-6730, report)",
-    "since": "2026-12-17",
-    "by": "t6730",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-17-20",
-    "title": "the Africa floor (no pair under a tenth",
-    "text": "Ask Anita: the Africa floor (no pair under a tenth of its origin's median; 5,837 pairs, 6% of trips abroad): now or later? (from r-2b67964a T-6730, report)",
-    "since": "2026-12-17",
-    "by": "t6730",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-17-22",
     "title": "ack: T-6730 per-border factors and tourist pull as added visitors",
     "text": "A complicating factor added to demand (notes/T-6730-plan.md): one fitted factor per directed country pair replaces the income border rule, the open-area border and border floors; tourist pull becomes added visitors (fitted on air) in place of the resort factor. Her four questions on it are in the world orchestrator's message of 12-17.",
@@ -48,27 +24,11 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-27",
-    "title": "26 km is more than twice any other",
-    "text": "Ask Anita: 26 km is more than twice any other country's reach (10 default, 16 FR/NL, 5 KR/ID/PH/MX); the census fit demands it. (from r-8ce80bb8 T-6814, report)",
-    "since": "2026-12-17",
-    "by": "t6814b",
-    "role": "world"
-  },
-  {
     "id": "a-2026-12-17-33",
     "title": "leaving Edit stops builds that session's crossovers as",
     "text": "Ask Anita: leaving Edit stops builds that session's crossovers as a final edit, which clears undo, as it does today. Should that build also become one undoable step that gives its price back? Undo would then leave the line's crossovers in blueprint, and the line would stop running until she leaves Edit stops again. (from r-b4186807 T-6832, report)",
     "since": "2026-12-17",
     "by": "Plan T-6832 one undo per action",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-17-34",
-    "title": "Leaving Edit stops: one undoable step for the crossovers it builds?",
-    "text": "Not asked for, not built unless you say yes. Today, when you leave Edit stops, the game builds the crossovers the session needs as a final edit, which clears undo, so you can't Ctrl+Z it. Option: make it one undoable step that gives the price back. Undo would then leave that line's crossovers as plans, and the line stops running until you leave Edit stops again. I'd keep today's behaviour.",
-    "since": "2026-12-17",
-    "by": "trainworld orchestrator 11",
     "role": "main"
   }
 ]

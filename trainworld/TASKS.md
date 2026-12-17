@@ -207,10 +207,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807p)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
+- T-6837 [P2] {L:edit-speed} End stop drop retimes almost every line
+  - Context: Found 12-17 (T-6807 probe, NYC): dropping a line's end stop fails the speeds phase check on 108 of 109 lines and remakes 106 speed tables (40-49 ms); a middle drop remakes none. Likely the sim retimes every line after the automatic turnback crossover. Probe notes in tree t6807, trainworld/notes/T-6807-probe.md.
+  - Goal: A stop drop remakes speeds only for lines whose timing changed.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -832,10 +835,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way from exact stop clicks (rule D5). Her 12-17: "lets drop this i think its confusing ing ameplay too". Stop buttons show only in the direction a track runs; the player flips a track to run the other way. Deletes the opening layer (TrackRec::opened, used_openings, flex_way_ops_for). Diagnosis section 3.
   - Goal: Picking a stop never changes a track's direction.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6832 [P1] {L:track-rework} One Ctrl+Z undoes a stop drop with its automatic crossover (taking, 2026-12-17, agent t6832)
-  - Context: Found 12-17 (T-6807 diagnosis, master too): dropping a line's end stop outside Edit stops, world.ts then fires finalizeLineCrossovers, which commits as a second undo entry; one Ctrl+Z only removes the crossover, so the stop stays dropped. Fix: an automatic follow-up edit joins the player's undo entry, one owner for that in the commit path.
-  - Goal: One Ctrl+Z undoes everything one player action did.
-  - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
 - T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
@@ -843,10 +842,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6834 [P2] {L:track-rework} {after:T-6827} Dim stop circle on a track running the other way
   - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
   - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
-- T-6835 [P3] {L:track-rework} {after:T-6832} One Ctrl+Z for actions sent as several messages
-  - Context: Found 12-17 (T-6832 plan): 'Longer trains' (LineInspector.tsx loop, then setLineCars) and station renames (bridge.ts) send one player action as several edit messages, so undo takes several Ctrl+Z. Same invariant as T-6832: one action, one undo entry; reuse its join in clockEdits.ts apply.
-  - Goal: One Ctrl+Z undoes a longer-trains change or a station rename.
-  - Other: trainworld/notes/T-6832-plan.md
 - T-6830 [P3] {L:code-health} Smoke check picks a free port for its Vite
   - Context: 12-17: smoke.mjs starts Vite on fixed port 6190 with strictPort; a leftover Vite there made the whole browser half of the smoke skip, and the error tail cut off the strictPort message. Fix: pickFreePort() as other checks do, and keep the message. About 15 min.
   - Goal: A smoke run never fails or skips its browser checks because another Vite holds its port.
@@ -1196,7 +1191,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
-- T-6812 [P2] {L:world-rebuild} Demand explorer tapered stubs and place colours
+- T-6812 [P2] {L:world-rebuild} Demand explorer tapered stubs and place colours (taking, 2026-12-17, agent t6812)
   - Context: Her 12-17: stubs taper to a point like triangles and are twice as long (52 px). Also the rest of T-6741's planned stage 2 in her colours (T-6810): each place's dot by its worst verdict, the country rows sorted worst first.
   - Goal: The explorer's map shows where the model disagrees with real data before she clicks a place.
   - Other: notes/T-6741-plan.md
