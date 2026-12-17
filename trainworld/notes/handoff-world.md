@@ -18,8 +18,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    0.0073 against 0.00805 in the EMP microdata (Europe's far may be ~10% low).
 5. **T-6741** stage 1 landed (398ab5903, twdemand on 8800, OpenFreeMap basemap cf89bdf7c). Next: stages 2-3.
    Her 12-17 fixes split out as **T-6803** (100+ trips, stubs at the partner like the game's, pair figure on hover,
-   hide floors the model is 5x+ above): Sonnet builder t6803 running (run claude/builders/t6803-20261217-084637).
-   At landing, screenshot it on 8800 myself. She accepted Korea's between 1.89 ("fine").
+   hide floors the model is 5x+ above): landed a8cb40033, checked on 8800 (review/twdemand-lyon-paris.jpg). Stub 26 px
+   is the builder's guess. She accepted Korea's between 1.89 ("fine").
    After any freeze made with --root elsewhere, `git restore` the game files in the main tree.
 6. **T-6802** done in tree t6802 (report r-35c63c1f): `fit_board.py refresh` step before the freeze, trip_bands
    threaded (CN 329 s vs ~20 min). It touches sim/, so handed to trainworld orchestrator 4 to land (12-17 08:40). Neon
