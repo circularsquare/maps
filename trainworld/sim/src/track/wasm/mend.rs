@@ -248,20 +248,19 @@ impl TrackApi {
         };
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
-            laid.sketched.clear();
             // The first mend must leave Auto ends alone until all lines have placed their turns.
+            let mut nodes = vec![];
             if !self.w.net.conns_old {
-                let join_nodes: Vec<u32> = laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
-                let joins = self.w.store_joins_ops(&join_nodes, &[]);
-                if !joins.is_empty() {
-                    let _ = self.w.sketch(Op::Batch(joins), false);
-                }
+                nodes.extend(laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]));
             }
-            // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
-            let ends = self.w.end_ops(&laid_ends);
-            if !ends.is_empty() {
-                let _ = self.w.sketch(Op::Batch(ends), false);
+            let mut inv = Op::Batch(vec![]);
+            if self.w.lay_joins(&nodes, &laid_ends, false, false, &mut inv, &mut Default::default(), &mut Default::default()).is_err() {
+                self.w.unsketch(inv);
+                keep = false;
             }
+        }
+        if keep {
+            laid.sketched.clear();
             for &x in &laid.singles {
                 if self.w.net.edge_ok(x) {
                     self.w.net.auto_turnbacks.push(x);

@@ -959,6 +959,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::StationGroundOverWater { node }
             | Issue::StationInUse { node, .. }
             | Issue::BranchNoRoom { node }
+            | Issue::JoinApart { node }
             | Issue::NotAtPort { node }
             | Issue::NotAtBrtStation { node }
             | Issue::PortBerth { node }

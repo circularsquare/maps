@@ -192,6 +192,11 @@ impl Network {
         }
         let old = std::mem::replace(&mut self.node_conns[n as usize], conns);
         if old != self.node_conns[n as usize] {
+            for &(a, b) in &self.node_conns[n as usize] {
+                if old.binary_search(&(a, b)).is_err() {
+                    self.touch.joined.push([n, a, b]);
+                }
+            }
             let built = |id| self.node_ports[n as usize].ends().iter().any(|&c| {
                 let e = (c >> 1) as usize;
                 self.edge_built[e] && self.edge_recs[e].recs().iter().any(|r| !r.planned && r.end[(c & 1) as usize] == id)
@@ -541,7 +546,7 @@ impl Network {
     }
 
     /// Signed drawn lateral offset (m) of `end` in node `n`'s frame (same axis as `leads_at`).
-    fn end_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
+    pub(in crate::track) fn end_pos_m(&self, n: u32, end: &NodeEnd) -> f64 {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
         let s = self.port_s(n, end.edge << 1 | end.w as u32);
         self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
@@ -779,7 +784,7 @@ impl Network {
     }
 
     /// After `drop_cross_pairs`, store Auto joins and settle non-meeting joins between two 2+ pieces.
-    /// Keep meeting joins, pair displaced ends with meeting rails, then pair the rest nearest-first 1-to-1.
+    /// Keep meeting joins, pair displaced ends with meeting rails, then keep only saved pairs nearest-first 1-to-1.
     pub fn settle_old_joins(&mut self) -> Vec<u32> {
         self.conns_old = false;
         let mut changed = vec![];
@@ -870,7 +875,9 @@ impl Network {
                     let mut rest_cands = vec![];
                     for a in (0..ends.len()).filter(|&i| had_non_meeting_a[i] && !used_a[i] && !ends[i].at.loose && !ends[i].at.linked) {
                         for b in (0..ends.len()).filter(|&i| had_non_meeting_b[i] && !used_b[i] && !ends[i].at.loose && !ends[i].at.linked) {
-                            rest_cands.push((a, b, (pos_m[a] - pos_m[b]).abs()));
+                            if old_set.contains(&pair(ends[a].at.id, ends[b].at.id)) {
+                                rest_cands.push((a, b, (pos_m[a] - pos_m[b]).abs()));
+                            }
                         }
                     }
                     rest_cands.sort_by(|x, y| x.2.total_cmp(&y.2).then(x.0.cmp(&y.0)).then(x.1.cmp(&y.1)));

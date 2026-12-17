@@ -679,7 +679,7 @@ fn t6233_single_between_tracks_runs_straight() {
             let laid = LaidEnds { ends: vec![e << 1 | 1], ..Default::default() };
             let changes = a.w.net.end_eases(&laid);
             assert_eq!(changes.len(), 1);
-            let (piece, records) = changes.into_iter().next().unwrap();
+            let (piece, _, records) = changes.into_iter().next().unwrap();
             assert_eq!(piece, e);
             assert_eq!(records.len(), 1);
             let mut data = a.w.net.edge_data(e).unwrap();

@@ -1174,9 +1174,12 @@ other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; 
 lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. At a
 plain joint (two pieces end to end), tracks can fan into one track even when both pieces have the same number
 of tracks. Joins stay in order across the node whatever ways the tracks run. Every joint stores its track-end ids
-and pairs when track is laid (`store_joins` in
-`apply_rerouted_inner` and `mend_one`, and once on load/paste below `STORED_JOINS_LEVEL` via `settle_old_joins`), so
-deleting or adding a track changes no other track's joins and never shifts or merges placed tracks. A new track laid
+and pairs when track is laid. Edits and `mend_one` use `lay_joins` to store each new pair with its ramp.
+The rails at a join meet within `LEAD_M` (0.5 m). Where a join between multi-track pieces can't yet be laid
+that way, the game refuses the edit for now, a known gap against Track 4 that T-6779 closes.
+On load or paste below `STORED_JOINS_LEVEL`, `settle_old_joins` stores Auto joins and keeps only saved pairs
+when matching leftover ends whose rails do not meet. Deleting or adding a track changes no other track's joins
+and never shifts or merges placed tracks. A new track laid
 beside placed tracks first joins a new track of the same edit following the same paired neighbour across the
 joint. Only after these pairs are made across the whole node can remaining tracks join a free rail across
 within `LEAD_M` or a lone non-branch single. Passing tracks inherit joins

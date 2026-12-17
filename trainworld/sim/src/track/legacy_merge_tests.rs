@@ -301,7 +301,9 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
                 let eases: Vec<TrackEase> = tracks.recs().iter().flat_map(|r| {
                     (0..per).map(move |i| {
                         let x = 100.0 + 300.0 * i as f64;
-                        TrackEase::from_m(r.key, [sign * 0.01 * (i + 1) as f64, 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], old_ramp(2, [0.0; 2], 0.0).0)
+                        // Alternate the shifts so their sum still lets the rails meet in every orientation.
+                        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+                        TrackEase::from_m(r.key, [side * sign * 0.01 * (i + 1) as f64, side * 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], old_ramp(2, [0.0; 2], 0.0).0)
                     })
                 }).collect();
                 tracks.set_eases(eases.clone());

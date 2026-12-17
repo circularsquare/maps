@@ -47,6 +47,30 @@ impl TrackWorld {
         ops
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn lay_joins(
+        &mut self, nodes: &[u32], laid: &LaidEnds, watch: bool, note: bool,
+        inv: &mut Op, t: &mut super::net::Touch, der: &mut super::net::Derived,
+    ) -> Result<(), Vec<Issue>> {
+        // The ramp targets depend on the pairs stored by the first batch.
+        let mut apply = |world: &mut Self, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
+            if !ops.is_empty() {
+                let (undo, touched, derived) = world.apply_and_derive_with(Op::Batch(ops), watch, note)?;
+                merge_derived(t, der, touched, derived);
+                *inv = Op::Batch(vec![undo, std::mem::replace(inv, Op::Batch(vec![]))]);
+            }
+            Ok(())
+        };
+        let joins = self.store_joins_ops(nodes, &laid.added);
+        apply(self, joins)?;
+        let ends = self.end_ops(laid).map_err(|i| vec![i])?;
+        apply(self, ends)?;
+        if let Some(node) = self.net.apart_join(&t.joined) {
+            return Err(vec![Issue::JoinApart { node }]);
+        }
+        Ok(())
+    }
+
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
         fn has_move_plan_op(op: &Op) -> bool {
@@ -96,33 +120,16 @@ impl TrackWorld {
         });
         let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
-        // T-6551 (R13): store joins for any un-id'd track ends at touched joints before `end_ops` reads them.
-        // Legacy station cuts use Auto until the whole batch settles. A newly laid loop
-        // needs its ends sooner so the line can turn before the loop is accepted.
-        if rerouted && (!self.net.conns_old || laid.as_ref().is_some_and(|l| !l.ends.is_empty())) {
-            let join_nodes: Vec<u32> = der
-                .nodes
-                .iter()
-                .copied()
-                .chain(der.edges.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]))
-                .collect();
-            let ops = self.store_joins_ops(&join_nodes, laid.as_ref().unwrap().added.as_slice());
-            if !ops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
-                    merge_derived(&mut t, &mut der, t2, der2);
-                    inv = Op::Batch(vec![inv2, inv]);
-                }
-            }
-        }
-        // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
-        // they meet the rails across, in the same edit; undo and redo put back the records as they were
+        let mut issues = vec![];
         if let Some(laid) = laid {
-            let ops = self.end_ops(&laid);
-            if !ops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
-                    merge_derived(&mut t, &mut der, t2, der2);
-                    inv = Op::Batch(vec![inv2, inv]);
-                }
+            // Legacy station cuts use Auto until the batch settles. A new loop needs its ends sooner to turn.
+            let mut nodes = vec![];
+            if !self.net.conns_old || !laid.ends.is_empty() {
+                nodes.extend_from_slice(&der.nodes);
+                nodes.extend(der.edges.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]));
+            }
+            if let Err(err) = self.lay_joins(&nodes, &laid, watch, !trial, &mut inv, &mut t, &mut der) {
+                issues.extend(err);
             }
         }
         // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or
@@ -157,10 +164,9 @@ impl TrackWorld {
         // T-5170: compute and store station spreads ONLY on forward edits (`rerouted`) when platforms were placed or
         // edited (or track count changed on a piece already carrying a spread). Undo, redo, and rollbacks (`!rerouted`)
         // restore exact stored spreads via recorded `Op::Spread` ops without recalculating.
-        let spread_issues = match spread_plan {
-            Some(plan) => self.apply_spread_updates(plan, &followed_stations, true, !trial, &mut inv, &mut t, &mut der),
-            None => vec![],
-        };
+        if let Some(plan) = spread_plan {
+            issues.extend(self.apply_spread_updates(plan, &followed_stations, true, !trial, &mut inv, &mut t, &mut der));
+        }
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = pre.as_ref().map_or_else(Vec::new, |(_, info)| self.rekey_ops(&der, &info.widened));
@@ -255,7 +261,7 @@ impl TrackWorld {
                 }
             }
         }
-        Ok((inv, t, der, spread_issues, rows))
+        Ok((inv, t, der, issues, rows))
     }
 
     /// T-4037: ops moving each anchor on a piece `der` derived again to its platforms' middle on the piece as it is now
@@ -403,7 +409,7 @@ impl TrackWorld {
 impl TrackWorld {
     /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
     /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
-    pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
+    pub(super) fn end_ops(&self, laid: &LaidEnds) -> Result<Vec<Op>, Issue> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
         let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
@@ -414,7 +420,10 @@ impl TrackWorld {
             by_edge.push((e, d));
             Some(by_edge.len() - 1)
         };
-        for (e, recs) in net.end_eases(laid) {
+        for (e, node, recs) in net.end_eases(laid) {
+            if !crate::track::lateral::fits(&recs) {
+                return Err(Issue::JoinApart { node });
+            }
             if let Some(k) = get(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }
@@ -458,7 +467,7 @@ impl TrackWorld {
                 }
             }
         }
-        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
+        Ok(by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect())
     }
 
     fn added_ways(&self, laid: &LaidEnds) -> Vec<u8> {
@@ -760,6 +769,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.paths_changed |= t2.paths_changed;
     t.busways |= t2.busways;
     t.keeps.extend(t2.keeps);
+    t.joined.extend(t2.joined);
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
     der.crossings.extend(der2.crossings);

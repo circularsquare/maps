@@ -403,6 +403,7 @@ impl TrackWorld {
                 | Issue::BuswayStation { node }
                 | Issue::StationFamily { node }
                 | Issue::NodeOneSided { node }
+                | Issue::JoinApart { node }
                 | Issue::NotAtPort { node }
                 | Issue::PortBerth { node }
                 | Issue::NotAtBrtStation { node }
@@ -464,13 +465,8 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let (laid, _) = super::reroute::marked(&op);
-        let mut inv = self.sketch(op, false)?;
-        let ops = self.end_ops(&laid);
-        if !ops.is_empty() {
-            if let Ok(inv2) = self.sketch(Op::Batch(ops), false) {
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
+        let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
+        let _ = self.lay_joins(&[], &laid, false, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
     /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
@@ -1201,9 +1197,9 @@ impl TrackWorld {
         let info = checked.then(|| impact::op_info(&self.net, &op));
         let op_lines = info.as_ref().map(|i| i.lines.clone());
         let again = op.clone();
-        let (inv, t, der, spread_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
+        let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, manual_xo, mend, info.clone())?;
         let mut issues = if checked { self.check(&t, &der, op_lines.as_deref()) } else { vec![] };
-        if issues.is_empty() && (!checked || spread_issues.is_empty()) {
+        if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
         let _ = self.apply_raw(inv);
@@ -1213,7 +1209,7 @@ impl TrackWorld {
         if !trial { self.note_lines_with(&t2, &der2, watch); }
         let before = self.check(&t, &der, op_lines.as_deref());
         issues.retain(|i| !before.iter().any(|b| same_issue(i, b)));
-        for issue in spread_issues {
+        for issue in edit_issues {
             // R42: a platform stopped at a joint cannot use the span the spread tried to clear.
             if let Issue::NoRoomToSpread { node } = issue {
                 use crate::track::net::Meets;

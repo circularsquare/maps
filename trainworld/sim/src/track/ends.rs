@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::drawn::Lead;
-use super::lateral::{ease_sum, fits, min_ramp_len, old_ramp, q, ramp_lens, Shape, TrackEase};
+use super::lateral::{ease_sum, min_ramp_len, old_ramp, q, ramp_lens, Shape, TrackEase};
 use super::net::{EdgeData, EndsState, Join, Network};
 use super::params::TRACK_PITCH_M;
 
@@ -111,6 +111,20 @@ impl Network {
             if c & 1 == 0 { rail.off_at(0.0) } else { -rail.off_at(rail.len()) }
         });
         (a + b).abs()
+    }
+
+    pub(super) fn apart_join(&self, joined: &[[u32; 3]]) -> Option<u32> {
+        joined.iter().find_map(|&[node, a, b]| {
+            // A later batch can replace the pair or remove one of its ends.
+            self.conns_at(node).binary_search(&(a, b)).ok()?;
+            let ends = self.node_ends(node);
+            // A blueprint host meets its branch partway along the piece.
+            let pos = |id| {
+                let x = ends.iter().find(|x| x.at.id == id)?;
+                (self.edge_tracks[x.edge as usize] >= 2).then(|| self.end_pos_m(node, x))
+            };
+            ((pos(a)? - pos(b)?).abs() > LEAD_M).then_some(node)
+        })
     }
 
     /// Capture each node before its first push changes, including station removal before the spread batches.
@@ -299,7 +313,7 @@ impl Network {
     /// eased onto the track it meets (`end_target`), each track's two ends in one record laid by
     /// `ramp_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
     /// replaced, not stacked.
-    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, Vec<TrackEase>)> {
+    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, u32, Vec<TrackEase>)> {
         let live = |e: u32| self.edge_ok(e);
         let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
         let track_ends: HashSet<(u32, u8)> = laid.tracks.iter().copied().filter(|&(c, _)| live(c >> 1)).collect();
@@ -356,7 +370,7 @@ impl Network {
         let mut pieces: Vec<u32> = owed.keys().map(|k| k.0).chain(laid.joints.iter().map(|j| j.0).filter(|&e| live(e))).collect();
         pieces.sort_unstable();
         pieces.dedup();
-        let mut out: Vec<(u32, Vec<TrackEase>)> = vec![];
+        let mut out = vec![];
         for e in pieces {
             let (len, n) = (self.edge_len[e as usize], self.edge_tracks[e as usize] as usize);
             let tracks = &self.edge_recs[e as usize];
@@ -369,6 +383,7 @@ impl Network {
             let (room, has_plat, cover) = if push_free { room_of(e) } else { ([len, len], false, [0.0; 2]) };
             let pos = [cover[0], len - cover[1]];
             let mut jump = [0.0_f64; 2];
+            let mut owes_a = false;
             for (key, d) in &mut keys {
                 let key = *key;
                 let owes = [0, 1].map(|w| d[w].abs() > 1e-4 || (cover[w] > 0.0
@@ -376,6 +391,7 @@ impl Network {
                 if !owes[0] && !owes[1] {
                     continue;
                 }
+                owes_a |= owes[0];
                 // A single needs both offsets in one blend even when the ends were laid separately.
                 if n == 1 && cover == [0.0; 2] {
                     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(0.0) && r.holds(len)) {
@@ -437,8 +453,8 @@ impl Network {
                 }
             }
             recs.retain(|r| r.d != [0, 0]);
-            if recs != self.edge_recs[e as usize].eases() && fits(&recs) {
-                out.push((e, recs));
+            if recs != self.edge_recs[e as usize].eases() {
+                out.push((e, self.end_node(e, !owes_a as u32), recs));
             }
         }
         out

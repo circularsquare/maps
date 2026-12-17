@@ -281,8 +281,14 @@ impl TrackWorld {
                 covered.moves.extend(net.covered_shift_ends(m).moves);
             }
         }
-        let ends = self.end_ops(&covered);
-        let moved = (!ends.is_empty()).then(|| self.apply_and_derive_with(Op::Batch(ends), true, note).ok()).flatten();
+        let moved = match self.end_ops(&covered) {
+            Ok(ends) if ends.is_empty() => None,
+            Ok(ends) => match self.apply_and_derive_with(Op::Batch(ends), true, note) {
+                Ok(batch) => Some(batch),
+                Err(err) => { spread_issues.extend(err); None }
+            },
+            Err(issue) => { spread_issues.push(issue); None }
+        };
         let net = &self.net;
         for sn in laid.iter().copied().chain(followed.iter().copied()).chain(surviving) {
             if done.contains(&sn) || !net.node_ok(sn) {
@@ -394,12 +400,8 @@ impl TrackWorld {
             }
         }
         let laid = self.net.stale_ends(meetings);
-        let ends = self.end_ops(&laid);
-        if !ends.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ends), true, note) {
-                merge_derived(t, der, t2, der2);
-                *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
-            }
+        if let Err(err) = self.lay_joins(&[], &laid, true, note, inv, t, der) {
+            spread_issues.extend(err);
         }
         // Held platform-side changes on constructed stations (`face_plan` / `FACE_BLUEPRINT`): validate both edited
         // stations' planned spreads (including laid-edited stations that still have held sides) and nearby neighbors'
