@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807b)
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent d6807)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -818,7 +818,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6821 [P2] {L:track-rework} {after:T-6820} {goal:T5} Narrower runs carrying on a wider one join all tracks
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
-- T-6822 [P1] {L:track-rework} {goal:T3} A manual crossover counts for a line's turnback
+- T-6822 [P1] {L:track-rework} {goal:T3} A manual crossover counts for a line's turnback (taking, 2026-12-17, agent t6822)
   - Context: Her 12-17 playtest (Berlin, Friesenstrasse; artifacts/trainworld/review/xover-berlin-2026-12-17.png and -3): she placed a crossover between the two singles a double splits into, and the line still says 'No room for a turnback crossover at Friesenstrasse' though a path exists. Grep notes/repeats.md first.
   - Goal: A line's turnback uses a crossover the player placed when it gives the path, and the refusal goes
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
@@ -828,16 +828,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her Berlin playtest 12-17: the A showed at Urbanstrasse, where trains carry on, not at Paul-Lincke-Ufer, where they turn. The stored runs end at run 0's last stop, not the routed turn. Fix: runs re-split at the routed turn in one place, with an invariant. Not a rule change. Diagnosis section 2. Needs an Opus plan.
   - Goal: On an open line the A and the end stop sit where trains turn back.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6826 [P1] {L:track-rework} {waits:Anita} {after:T-6825} Exact stops in both directions at a line's end station
-  - Need from Anita: R67 wording change
-  - Context: Her Berlin playtest 12-17: clicking the westbound platform at end station Urbanstrasse moved the eastbound end stop instead of adding one. Fix: a stop is one arrival (station, direction, platform), so the end-side move special case goes; about 30 lines net removed. Changes R67's wording. Diagnosis section 1. Plan after T-6825 (shared cause).
+- T-6826 [P1] {L:track-rework} {after:T-6825} Exact stops in both directions at a line's end station
+  - Context: Her Berlin playtest 12-17: clicking the westbound platform at end station Urbanstrasse moved the eastbound end stop instead of adding one. Fix: a stop is one arrival (station, direction, platform), so the end-side move special case goes; about 30 lines net removed. R67 change approved in concept (her 12-17, "might be too long"): plan proposes shorter wording. Diagnosis section 1.
   - Goal: Clicking the other direction's platform at an end station adds that stop and keeps the existing one.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
-- T-6827 [P2] {L:track-rework} {waits:Anita} Exact stop clicks open a one-way track's other direction unannounced
-  - Need from Anita: keep or drop D5
-  - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way. Rule D5: an exact stop click against a track's direction opens it along the stretch, unmarked. Her call: keep D5 and say so in the hover, or drop D5 so directions belong to the track (deletes the opening layer; one extra click for left-hand running). Diagnosis section 3.
-  - Goal: A player knows before clicking whether a stop pick changes a track's direction, or it never does.
+- T-6827 [P2] {L:track-rework} Drop D5: stop clicks never change a track's direction
+  - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way from exact stop clicks (rule D5). Her 12-17: "lets drop this i think its confusing ing ameplay too". Stop buttons show only in the direction a track runs; the player flips a track to run the other way. Deletes the opening layer (TrackRec::opened, used_openings, flex_way_ops_for). Diagnosis section 3.
+  - Goal: Picking a stop never changes a track's direction.
   - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
+- T-6830 [P3] {L:code-health} Smoke check picks a free port for its Vite
+  - Context: 12-17: smoke.mjs starts Vite on fixed port 6190 with strictPort; a leftover Vite there made the whole browser half of the smoke skip, and the error tail cut off the strictPort message. Fix: pickFreePort() as other checks do, and keep the message. About 15 min.
+  - Goal: A smoke run never fails or skips its browser checks because another Vite holds its port.
+  - Other: artifacts/trainworld/review/smoke-2026-12-17.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1065,8 +1067,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814b)
-  - Context: Plan written (notes/T-6814-plan.md). Left: Neon plan check; step A, California's reach sweep in scratch; step B prep landing; then the ten-pack build and the US solve on the queue, and the after-checks.
+- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first
+  - Context: Prep landed: reach US 26 from California's sweep (notes/T-6293-us.md Stage 2), water and curve clean-up. Left: her word on 26 km, then the ten-pack build and the US solve on the queue, and the after-checks.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
@@ -1162,7 +1164,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
+- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures (taking, 2026-12-17, agent t6730v)
   - Context: Plan written (notes/T-6730-plan.md): one fitted factor per directed country pair after the normalisers, airport catchments for air, tourist pull as added visitors in place of the resort factor. Left: her four answers, the plan check, then the build and its market pass.
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach

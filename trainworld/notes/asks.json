@@ -48,17 +48,33 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-24",
-    "title": "T-6826: R67 wording, a click on the other direction's platform adds a stop",
-    "text": "At a line's end station, clicking the other direction's platform today moves the end stop there (your Urbanstrasse case). Old R67: 'Clicking another platform of the station or its R44 partner moves that run's stop there; it adds a stop on another unstopped pass, or another node on an exact line.' New R67: 'Clicking another platform of the same direction at the station or its R44 partner moves that run's stop there; a platform of the other direction adds a stop, as does another unstopped pass, or another node on an exact line.' Code: a stop becomes one arrival (station, direction, platform); about 30 lines net removed.",
+    "id": "a-2026-12-17-27",
+    "title": "26 km is more than twice any other",
+    "text": "Ask Anita: 26 km is more than twice any other country's reach (10 default, 16 FR/NL, 5 KR/ID/PH/MX); the census fit demands it. (from r-8ce80bb8 T-6814, report)",
+    "since": "2026-12-17",
+    "by": "t6814b",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-17-28",
+    "title": "T-6827 idea: a dim stop circle on a track running the other way",
+    "text": "Once D5 is gone, an exact line shows a platform circle only on tracks running the way the train would arrive. Idea (not asked for, not built unless you say yes): also show a dim circle on a track running the other way, with the hover 'Reverse this track to stop here', so the option isn't invisible. Without it, you flip the track first and the circle appears.",
     "since": "2026-12-17",
     "by": "trainworld orchestrator 11",
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-25",
-    "title": "T-6827: keep or drop D5 (exact stop clicks opening a track's other direction)",
-    "text": "D5 today: 'An exact stop click against a 2+ track's direction opens that direction without setting it until unused, only if the track is automatic all along its stretch.' In Berlin this made both outer quad tracks two-way from Golssener to Paul-Lincke-Ufer, with nothing marking which button does it. Keep: D5 stays, and the stop button's hover says it opens the track both ways (UI only). Drop: directions belong to the track; a stop button shows only in the direction the track already runs, and to run the other way you flip the track first (one extra click for left-hand running). Dropping deletes the opening layer, a whole piece of derived state.",
+    "id": "a-2026-12-17-30",
+    "title": "T-6825: new end station past which the track runs on to a dead end",
+    "text": "You extend a line to a new end station by clicking its other-direction platform, on the track trains arrive on, and the track carries on a little past it to a dead end. Take it: trains run past the platform to the track end, turn there and come back in to stop (as your line 11 did at Paul-Lincke-Ufer). Or keep today's answer: offer a crossover or refuse. I'd take it: it's what your Berlin click meant, and it lets one check own 'where does a line end'. It changes one existing test's expected result (t5199), which is why it's yours.",
+    "since": "2026-12-17",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-31",
+    "title": "T-6825 ideas: fix old lines on load; '+ after' past the end",
+    "text": "Not asked for, not built unless you say yes. (1) A saved line that already ends at the wrong station (your Berlin line 11) fixes itself when the save loads, instead of waiting for you to click that end again. (2) '+ after' on the first stop of the way back, for a station beyond the end, extends the line (today and under the plan it is refused; rare).",
     "since": "2026-12-17",
     "by": "trainworld orchestrator 11",
     "role": "main"
