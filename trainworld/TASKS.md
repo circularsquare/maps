@@ -1179,7 +1179,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6753 [P3] {L:world-rebuild} Fit long trips by purpose, read-only, three curve shapes (taking, 2026-12-16, agent t6753)
   - Context: Stage 1a of T-6742's design: the purposes rule in Python on the market Field, fitted to stage 0's purpose rows with power, exponential and power-with-cutoff curves side by side, both stay-home forms. Its own module: T-6732 holds longtrip_fit.py. Nothing in the game changes. About 120 minutes, one Opus agent.
   - Goal: Each purpose's rate and curve fitted, the three shapes and the slope order reported with how sure
-  - Other: notes/T-6742.md; Plan: notes/T-6742-design.md
+  - Other: notes/T-6742.md and the design notes/T-6742-design.md; plan check notes/T-6754-check.md
 - T-6754 [P3] {L:world-rebuild} {after:T-6753} Report whether purposes fit without per-country multipliers
   - Context: Stage 1b of T-6742's design: the design's six tests on T-6753's fit, three against four purposes, plus Carbon's adds (trips abroad, Hakone and Atami, Brazil's pairs, floors at 1.0x). Her call: a report, not a gate. About 120 minutes.
   - Goal: She sees how far one world set of purpose numbers gets without per-country multipliers
