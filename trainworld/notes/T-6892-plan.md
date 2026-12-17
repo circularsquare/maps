@@ -1,5 +1,7 @@
 # T-6892 plan: a camera move that leaves the pointer's map spot alone redoes no tool hover
 
+**Call made mid-build, 12-17 17:22 (orchestrator, to t6892):** Neon code review PASS (artifacts/trainworld/gemini/t6892-review.md). The US packs (NYC included) are offline until world data's US rebuild finishes, so do your one game run on a fresh Berlin game (?new=1 over Berlin) instead: arm the station tool, then the track tool with a click placed, drag-pan and wheel-zoom, and show the hover-call counts before and after (skipped on drag, redone on wheel). One screenshot of the ghost after a drag, copied to artifacts/trainworld/review/t6892-drag.png. Then report with Fate.
+
 ## Calls from the plan check (orchestrator 15, 12-17, notes/T-6892-check.md)
 - The recorded hover input keys the world by `clickWorld()` (what `Tools.move` and its helpers read, including pending edit patches), not `world.peek()`.
 - fps_bench `--tool`: jump the map to `center` first, then project the nearest station to the screen for the pointer move or click; clear `window.tw.overlay.drawMs` at the start of each phase.
