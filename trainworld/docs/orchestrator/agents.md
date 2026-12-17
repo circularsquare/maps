@@ -11,7 +11,8 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
   have been brought up to me at planning stage"): a plan or a task filing that would make a GOALS.md goal less true (a new
   refusal a player could meet counts for Track 4 and 9, however rare) goes to her as a plain question quoting the goal before
   it is planned further or launched. An ack is never the route for it, and her reply to a review is not approval of it.
-  It can still land (trainworld/CLAUDE.md "Goals"): the gap is not written as a rule, and a task to close it is filed.
+  Landing it needs her yes, with the narrow exception in trainworld/CLAUDE.md "Goals"; the gap is never written as a rule,
+  and a task to close it is filed.
 - **Track rules are approved at planning** (her 12-15): a plan lists every track rule it adds, changes or removes, with the row's
   new wording. A plan that adds or changes a rule goes to Anita before the task starts, and the task starts only once she approves
   those rules. The close check never refuses a landing over track rules: it prints the row and word counts, and names any rule row

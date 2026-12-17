@@ -103,10 +103,11 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   - **Goals** are hers, in `GOALS.md` (id: section initial and number, as T5). A task that serves one carries its tag
     (`tasks.py add --serves T5`). Tasks close freely; a goal is marked achieved only by her answered ask
     (`asks.py answer <id> --yes T5`), and `tasks.py check` lists open goals no open task serves. A plan that would make a goal less
-    true goes to her at planning, quoting the goal (her 12-17: she has to be made aware). It may still land if the gap is
-    never written into the rules or docs as a rule (they keep the goal's rule and name the gap) and a task to close it is
-    filed (her 12-17: "we can probably land tasks that break rules. we just shouldn't add them as rules ... and we should
-    file tasks to fix them"); the close check refuses it until her answered ask is passed (her 12-16: "my manual approval
+    true goes to her at planning, quoting the goal (her 12-17: she has to be made aware). Landing it needs her yes as a rule (her 12-17: "in general u
+    should ask me"); without asking only when it clearly helps other goals a lot, its fix task is filed and planned soon, and
+    that fix looks doable. Either way the gap is never written into the rules or docs as a rule (they keep the goal's rule
+    and name the gap), and a task to close it is filed (her 12-17: "we shouldn't add them as rules ... and we should file
+    tasks to fix them"); the close check refuses it until an answered ask is passed (her 12-16: "my manual approval
     can allow landing a task even if it makes one goal worse"). For a Performance goal only a measured, step-sized
     slowdown (about 2x) in something at least about 10% of players hit counts; benchmarks and the perf ledger track the
     rest, since measurements are noisy (her 12-14).
