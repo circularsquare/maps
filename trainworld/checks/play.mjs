@@ -1,5 +1,5 @@
 // T-3666: a game kept open for probes. `start` opens it once in a headless Chrome of its own (a background
-// process, one per Vite port, claiming its core from the ledger only while it works, T-5048); each later command runs in that open game and
+// process, one per Vite port, claiming its cores from the ledger only while it works, T-5048); each later command runs in that open game and
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run]
@@ -201,7 +201,8 @@ async function start({ pos, opt }) {
     if (!alive(child.pid)) { console.log(`failed: the game process ended\n${tail(logPath(port))}`); process.exit(1); }
     if (Date.now() - t0 > limit) {
       const last = tail(logPath(port), 3).replace(/\s+/g, ' ').trim();
-      console.log(`still loading after ${Math.round((Date.now() - t0) / 1000)} s (pid ${child.pid}, phase ${s?.phase ?? 'starting'}${last ? `; log: ${last.slice(-180)}` : ''}); the next play command waits for it`);
+      const count = s?.cores ? `, ${s.cores} cores` : '';
+      console.log(`still loading after ${Math.round((Date.now() - t0) / 1000)} s (pid ${child.pid}, phase ${s?.phase ?? 'starting'}${count}${last ? `; log: ${last.slice(-180)}` : ''}); the next play command waits for it`);
       return;
     }
     await new Promise((r) => setTimeout(r, 250));
@@ -265,14 +266,14 @@ async function serve(conf) {
   const { launchGames } = await import('./lib/play.mjs');
   const { STATE } = await import('./lib/reads.mjs');
   const { corePlan } = await import('./cores.mjs');
-  const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: null, profile: null };
+  // Chrome stays pinned between commands, even when the lease is dropped after 8 quiet seconds.
+  const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
+  const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: plan?.n ?? null, profile: null };
   const save = (patch) => { Object.assign(state, patch); writeState(state); };
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   save({});
 
-  // T-5048: the core is claimed while a command runs, the clock runs or the demand is being calculated, and given back
-  // after 8 quiet seconds. Chrome stays pinned to its core either way; idle, it uses none.
-  const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
+  const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
   let inFlight = 0, quietSince = 0, ticking = false;
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded, editedAfter = null;
   const ready = new Promise((r) => { loaded = r; });
@@ -315,7 +316,11 @@ async function serve(conf) {
       try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'bad request' }); }
       if (what === 'stop') { reply({ ok: true }); setTimeout(() => shutdown(0), 50); return; }
       const t0 = Date.now(), deadline = t0 + (body.timeout ?? 60) * 1000;
-      try { await Promise.race([ready, timeoutAt(deadline, 'the game to load')]); } catch (e) { return reply({ ok: false, ms: Date.now() - t0, error: e.message }); }
+      try {
+        await Promise.race([ready, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait : 'the game to load')]);
+      } catch (e) {
+        return reply({ ok: false, ms: Date.now() - t0, error: e.message });
+      }
       if (state.phase === 'failed') return reply({ ok: false, ms: Date.now() - t0, error: state.error });
       // one call at a time: a later one waits for the earlier to end
       while (busy) {
@@ -330,14 +335,14 @@ async function serve(conf) {
         const run = (async () => {
           inFlight++;
           try {
-            if (lease) await Promise.race([lease.take(), timeoutAt(deadline, 'a free core from the ledger')]);
+            if (lease) await Promise.race([lease.take(), timeoutAt(deadline, () => coreWait)]);
             return await handle(what, body, deadline);
           } finally { inFlight--; }
         })();
         // a body still running at its timeout keeps the game for 10 s more at most
         run.finally(() => { if (busy === mine) { busy = null; done(); } }).catch(() => {});
         setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
-        out = { ok: true, ms: 0, result: await Promise.race([run, timeoutAt(deadline, `the ${what} call (its --timeout)`)]) };
+        out = { ok: true, ms: 0, result: await Promise.race([run, timeoutAt(deadline, () => `the ${what} call (its --timeout)`)]) };
       } catch (e) {
         out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
         try {
@@ -367,7 +372,7 @@ async function serve(conf) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   save({ ctl: server.address().port });
 
-  const timeoutAt = (deadline, what) => new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out waiting for ${what}`)), Math.max(0, deadline - Date.now())));
+  const timeoutAt = (deadline, what) => new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out waiting for ${what()}`)), Math.max(0, deadline - Date.now())));
 
   async function handle(what, body, deadline) {
     if (what === 'do') return runDo(body.code, deadline);
@@ -452,7 +457,7 @@ async function serve(conf) {
     await lease?.take();
     save({ phase: 'launching' });
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
-    save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null, phase: 'loading' });
+    save({ profile: gamesOf.chrome.profile, phase: 'loading' });
     await open(conf.what, conf.save);
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
     loaded();

@@ -8,6 +8,7 @@
 // A process that holds its own claim and starts checks (perf_bench) sets TW_CORES for them, or they would wait for it.
 //   corePlan({ lazy: true }) (a long-lived process, play.mjs): pins at once but claims none; plan.lease takes the claim
 //                       (async, waits at the cap) when the process starts working and gives it back when it is idle.
+//                       It waits for the full count because it pins before claiming.
 //   TW_NOPIN=1          no pinning, no claim and no ?demandWorkers (the page's natural worker pool; a timing run uses bench_hold.ps1)
 // Life of a browser (T-4154): launchChrome claims first, pins right after the launch, and watchChrome re-pins every 2 s
 // until the browser closes; if the checking process dies before that, the watcher stops the browser (its claim died too).
@@ -134,13 +135,11 @@ export function corePlan({ lazy = false } = {}) {
   if (process.env.TW_NOPIN) { PLAN = { off: true }; return null; }
   const total = cpus().length;
   const name = `check-${basename(process.argv[1] ?? 'node').replace(/\.mjs$/, '')}-${process.pid}`;
-  let n, claimed = null, lazyLease = null;
-  if (process.env.TW_CORES) n = Math.max(1, Math.min(total, Math.floor(Number(process.env.TW_CORES))));
-  else if (lazy) {
-    n = Math.max(1, Math.min(total, Math.floor(Number(process.env.TW_CORES_WANT ?? 3))));
-    lazyLease = lease(name, n);
-  } else {
-    const want = Number(process.env.TW_CORES_WANT ?? 3);
+  const owned = process.env.TW_CORES;
+  const want = Math.max(1, Math.min(total, Math.floor(Number(owned || (process.env.TW_CORES_WANT ?? 3)))));
+  const lazyLease = lazy && !owned ? lease(name, want) : null;
+  let n = want, claimed = null;
+  if (!owned && !lazy) {
     const min = Math.min(want, Number(process.env.TW_CORES_MIN ?? 2));
     const r = spawnSync('python', [TREE + 'cores.py', 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
     n = Number(r.stdout?.trim().split('\n').at(-1));

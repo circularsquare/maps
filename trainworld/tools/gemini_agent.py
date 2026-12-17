@@ -29,7 +29,7 @@ start returns at once and the run goes on detached (agy, up to --timeout minutes
 then stopped; worker_clock.py). Its tree is
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
 the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
-for what they run, and the --game test game claims 1 core only while it works (play.mjs, checks/cores.mjs).
+for what they run, and the --game test game claims the checks' core count only while it works (checks/cores.mjs).
 A refusal (a command rule, agent_cargo.py's gates) is the refused call's answer and the session goes on (T-5754); a
 report that arrives while sim/ changed since its last passing compile check (agent_cargo.py checked) goes back to the same
 session as a message (T-5755). Only the time limit or `stop` ends a session: warned first, then at the limit the same
@@ -44,7 +44,7 @@ it lacked or didn't need, and the answer goes in the report under "Permissions";
 
 A game (T-4261, --game): agy and everything a tool call starts sit in a job object that is killed when the call ends, so an
 agent can't keep a Vite or a play.mjs game alive between calls. With --game the runner (outside that job) starts the tree's
-Vite (checks/dev-nowatch.mjs, a free port in 6100-6199) and `play.mjs start <game> --port P --cores 1 --idle <timeout>` before
+Vite (checks/dev-nowatch.mjs, a free port in 6100-6199) and `play.mjs start <game> --port P --idle <timeout>` before
 the session, tells the agent in its prompt (port; use play.mjs do|sim|edits|reload only), and in its finally (a failure or
 timeout too; `stop` does it after killing the runner) runs `play.mjs stop --port P` and ends the Vite's process tree, the
 pids and port recorded in state.json, nothing broader. If the game can't be opened the agent is told and works without.
@@ -357,7 +357,7 @@ def open_game(tree, what, timeout_min, run_dir, say):
                 if time.time() - t0 > 120:
                     raise RuntimeError("Vite not answering after 120 s")
                 time.sleep(1)
-        code, out = sh(["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port), "--cores", "1",
+        code, out = sh(["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port),
                         "--idle", str(timeout_min), "--timeout", "150"], cwd=tree, timeout=240)
         summary_out = out.partition("\n")[0].strip()[:240] or "(no output)"
         say("play.mjs start: exit %d %s" % (code, summary_out))

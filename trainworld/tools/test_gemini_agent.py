@@ -248,6 +248,7 @@ class HostedGameTests(unittest.TestCase):
                 return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None)
 
             game, prompt = launch(0, slow)
+            self.assertNotIn("--cores", start.call_args.args[0])
             self.assertEqual(game["port"], 6150)
             self.assertIn("still loading", prompt)
             self.assertIn("first play.mjs do or reload call waits", prompt)
