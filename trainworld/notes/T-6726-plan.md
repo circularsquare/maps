@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-16 23:50 (orchestrator, to t6726):** The review file is in the main tree, not yours: C:/Users/anita/projects/maps/trainworld/notes/T-6726-review.md
 
+**Call made mid-build, 12-17 00:06 (orchestrator, answering t6726's question 1):** Continue with the full and held-saves checks and leave that test's expectation unchanged. I'm running t6518_held_saves_keep_station_pushes on master now and will tell you whether it already fails there. Report the failure with the rest if I haven't answered by then. Question: "T-6726 named test t6518_held_saves_keep_station_pushes fails Helsinki day 50 level 68 repaired piece 425 key 0 moved 1.819 mm vs under 1 mm after split 64-303 to 64-524, eases empty. Original brief says stop on named failure, resume says fix and carry on. Can you compare this test on master while I continue full and held-saves checks, or should I stop here? I recommend compare and continue with unchanged expectations since the split projection may already fail on master."
+
 Read-only plan, 12-16, on master e58cf8b3c (T-6718, T-6625 and T-6762 landed). **Replaces the older T-6726 plan** (a
 check after every edit plus a mend on every load); notes/T-6726-check.md checked that older plan and no longer applies.
 Written after her "ok cool!" to the track review's reshape (notes/track-review-2026-12-16.md) and her same-evening
