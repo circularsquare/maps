@@ -35,10 +35,9 @@ fn t6668_old_ring_on_one_way_track_loads_broken() {
     // A stale return against one-way track would already have failed under the saved rules.
     a.w.net.line_back[l as usize] = None;
     let bytes = a.save();
-    let load = |level, older| {
+    let load = |level| {
         let mut b = api();
         b.set_load_level(level);
-        b.set_load_older_update(older);
         assert!(b.load(&bytes));
         assert!(!b.line_one_way(l) && b.line_broken(l));
         assert_eq!(b.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
@@ -46,17 +45,14 @@ fn t6668_old_ring_on_one_way_track_loads_broken() {
         assert!(b.load_mended().is_empty());
         b
     };
-    let current = load(LEVEL, false);
+    let current = load(LEVEL);
     assert!(current.load_changes().is_empty());
-    let retry = load(LEVEL, true);
-    assert!(retry.load_changes().is_empty());
-    assert!(retry.load_stopped().is_empty());
 
-    let overlap = load(crate::track::save::LOOPS_LEVEL - 1, true);
+    let overlap = load(crate::track::save::LOOPS_LEVEL - 1);
     assert!(overlap.load_changes().is_empty());
     assert!(overlap.load_stopped().is_empty());
 
-    let old = load(OLD_CYCLES, true);
+    let old = load(OLD_CYCLES);
     assert_eq!(old.load_stopped(), vec![l]);
     assert_eq!(old.load_changes(), [0, l, 0]);
 }

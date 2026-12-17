@@ -26,7 +26,7 @@ fn load_timed(path: &str) -> Loaded {
     let platforms = |net: &Network, n: u32| net.station_data(n).map_or(0, |d| d.at.all().count());
     let old: Vec<(u32, usize)> = (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.station_upgrades(n) & PASSING != 0).map(|n| (n, platforms(&saved, n))).collect();
     let t = Instant::now();
-    let mut a = super::mend::mend_tests::load_real(path).expect("loads");
+    let a = super::mend::mend_tests::load_real(path).expect("loads");
     let (secs, end) = (t.elapsed().as_secs_f64(), crate::clock::now_ms());
     let log = crate::progress::take_log();
     let steps = log.iter().enumerate().map(|(i, (s, at))| (s.clone(), (log.get(i + 1).map_or(end, |x| x.1) - at) / 1000.0)).collect();
@@ -45,11 +45,6 @@ fn load_timed(path: &str) -> Loaded {
     eprintln!("  rail lines with a legacy turnback: {legacy:?}");
     let slow = a.rail_lines().filter(|&l| !a.line_broken(l) && a.slow_end(l).is_some()).count();
     eprintln!("  rail lines turning slowly on the wrong track at an end: {slow}");
-    for l in a.load_retries() {
-        let start = Instant::now();
-        let result = a.retry_legacy(l);
-        eprintln!("  retry_legacy {l}: {result}, {:.3} s", start.elapsed().as_secs_f64());
-    }
     Loaded { secs, old_passing: old.len(), took, broken, breaks, steps }
 }
 

@@ -1,4 +1,4 @@
-//! Saves do not record which lines ran. On an old save or an update retry, every strict failure gets one free
+//! Saves do not record which lines ran. On an old save, every strict failure gets one free
 //! mend off the undo history. After repairs, the edit's writer
 //! retries running lines whose returns failed the fill or whose routes changed, except those already mended.
 
@@ -16,7 +16,6 @@ pub(crate) struct MendOut {
     pub stopped: Vec<(u32, Option<Issue>)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
     pub stopped_links: Vec<u32>,
-    pub retries: std::collections::BTreeSet<u32>,
 }
 
 /// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved
@@ -115,7 +114,7 @@ impl TrackApi {
     }
 
     /// Close the lenient window first so a missing cycle counts as a failure too.
-    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32], retry: &[u32]) {
+    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32]) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
@@ -124,7 +123,7 @@ impl TrackApi {
         let mut m = Vec::new();
         let mut partway = Vec::new();
         for l in self.rail_lines() {
-            let fails = (lenient || retry.binary_search(&l).is_ok()) && net.check_line(l).is_err();
+            let fails = lenient && net.check_line(l).is_err();
             let dropped = link_broken.binary_search(&l).is_ok();
             if fails || open_lap(l) || dropped {
                 m.push(l);
@@ -333,30 +332,6 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     }
     *w = api.into_world();
     if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }
-}
-
-#[wasm_bindgen]
-impl TrackApi {
-    pub fn retry_legacy(&mut self, l: u32) -> u32 {
-        if !self.mend.retries.remove(&l) || self.w.net.line_legacy_ends(l).is_empty() {
-            return 1;
-        }
-        // A sketch already updates line_broken, including neighbours it would stop.
-        let ok: Vec<_> = self.w.net.line_broken.iter().map(|&broken| !broken).collect();
-        let mut laid = Laid::default();
-        // One commit reports all changed track even when both ends now fit.
-        for s in self.line_legacy_ends(l) {
-            let mut remaining = self.line_legacy_ends(l);
-            remaining.retain(|&x| x != s);
-            self.try_turns(l, &[remaining], Some((true, MidRun::Never)), &mut laid, |api, plan| api.keeps_mend(l, plan, &ok));
-        }
-        self.unsketch_laid(&mut laid);
-        let result = if laid.ops.is_empty() { 1 } else { self.run_free_off_history(Op::Batch(laid.ops)) };
-        if result != 0 {
-            self.release(&laid.nodes, &laid.edges);
-        }
-        result
-    }
 }
 
 #[cfg(test)]

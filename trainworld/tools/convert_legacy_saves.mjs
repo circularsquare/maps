@@ -128,7 +128,6 @@ export async function convertSaveFile(inPath, outDir, { dryRun = false } = {}) {
 
     api = new TrackApi(-73.985, 40.758, true);
     api.set_load_level(header.level ?? 0);
-    api.set_load_older_update(true);
     if (!api.load(net)) {
       throw new Error('TrackApi.load returned false on input save');
     }

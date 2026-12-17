@@ -6,7 +6,6 @@
 import { t, tDate, type MessageKey } from "../i18n";
 import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
 import { clearClockTroubles, clockTroubles, noteClockTrouble } from "../game/diagnosticsExport";
-import { legacyRetryGame } from "../game/legacyRetry";
 import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { backPathOf } from "../map/runRows";
@@ -1209,7 +1208,6 @@ export class ClockClient {
         // T-715: the clock the hold above sent is the old game's, which the worker ignores; T-5494: the figures sent again
         // after it carry the new game's stamp
         gameStamp.value = msg.game;
-        legacyRetryGame.value = msg.retryLegacy?.length ? { game: msg.game, lines: msg.retryLegacy } : null;
         if (msg.reason === "rebuilt") this.resendFigures(); // T-2848: only here; a real load would send the last game's
         pendingClear();
         clock.set(msg.clock);

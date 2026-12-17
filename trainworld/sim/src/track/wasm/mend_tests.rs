@@ -164,21 +164,18 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     assert!(matches!(current.w.net.check_line(0), Err(Issue::LinePath { .. })));
     assert!(current.load_mended().is_empty());
 
-    for (level, older) in [(OLD_CYCLES, false), (LEVEL, true)] {
-        let mut b = api();
-        b.set_load_level(level);
-        b.set_load_older_update(older);
-        assert!(b.load(&bytes));
-        assert_eq!(b.load_mended(), [0]);
-        assert!(b.load_stopped().is_empty());
-        assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
-        assert_eq!(b.w.net.line_stops(0), a.w.net.line_stops(0));
-        assert_mended_trains(&b);
-        assert_eq!(b.w.net.line_path(1), a.w.net.line_path(1));
-        assert_eq!(b.w.net.line_back[1], a.w.net.line_back[1]);
-        assert_eq!(b.w.net.line_runs(1), a.w.net.line_runs(1));
-        assert!(!b.line_broken(1));
-    }
+    let mut b = api();
+    b.set_load_level(OLD_CYCLES);
+    assert!(b.load(&bytes));
+    assert_eq!(b.load_mended(), [0]);
+    assert!(b.load_stopped().is_empty());
+    assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok());
+    assert_eq!(b.w.net.line_stops(0), a.w.net.line_stops(0));
+    assert_mended_trains(&b);
+    assert_eq!(b.w.net.line_path(1), a.w.net.line_path(1));
+    assert_eq!(b.w.net.line_back[1], a.w.net.line_back[1]);
+    assert_eq!(b.w.net.line_runs(1), a.w.net.line_runs(1));
+    assert!(!b.line_broken(1));
 
     // A crossover cannot reach a stop on the disconnected line.
     let mut d = a.w.net.line_data(0).unwrap();
@@ -191,9 +188,6 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     assert!(b.mend.stopped.is_empty());
     assert!(b.load_stopped().is_empty());
     assert!(b.load_changes().is_empty(), "the disconnected line was already broken");
-    b.set_load_older_update(true);
-    assert!(b.load(&a.save()));
-    assert!(b.line_broken(0) && b.load_changes().is_empty(), "a failed update retry is silent");
 }
 
 // Inspect the fill before TrackApi takes its list for the relay.
@@ -308,33 +302,10 @@ fn t6299_mend_rollback_keeps_the_turnback() {
     assert_mended_trains(&a);
     let mut b = api();
     assert!(b.load(&a.save()));
-    assert!(b.load_retries().is_empty());
     assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
     assert_eq!(b.w.net.line_path(0), a.w.net.line_path(0));
     assert!(!b.line_broken(0) && !b.line_broken(1));
     assert!(b.load_mended().is_empty());
-    assert_ne!(b.retry_legacy(0), 0);
-    assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
-}
-
-#[test]
-fn t6353_stopped_line_retried_once_per_update() {
-    let (bytes, _) = old_save();
-    let mut a = api();
-    assert!(a.load(&bytes));
-    assert!(a.line_broken(0));
-    assert!(a.load_mended().is_empty());
-
-    a.set_load_older_update(true);
-    assert!(a.load(&bytes));
-    assert!(a.load_stopped().is_empty());
-    assert_eq!(a.load_mended(), [0]);
-    assert!(!a.line_broken(0));
-    assert_mended_trains(&a);
-    let mut b = api();
-    assert!(b.load(&a.save()));
-    assert!(b.load_mended().is_empty());
-    assert!(!b.line_broken(0));
 }
 
 fn open_balloon() -> TrackApi {
@@ -655,7 +626,6 @@ pub(crate) fn load_real_at(path: &str, override_level: Option<u32>) -> Option<Tr
 fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_load_level(level);
-    a.set_load_older_update(true);
     assert!(a.load(bytes), "{path} loads");
     a
 }

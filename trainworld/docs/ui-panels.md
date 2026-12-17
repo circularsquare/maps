@@ -397,8 +397,7 @@ the button is gone.
 - A loaded line that turns back without a crossover stays out of this list for that reason.
   Unless the line is broken, its panel shows a small red alert beside the length for each
   such end, in the same row. Hover names the station and explains that the old turn adds
-  no wait and a newer version may try again. The alert follows the saved end and disappears
-  when an edit or a successful retry removes it [T-6300].
+  no wait. The alert follows the saved end and disappears when an edit removes it [T-6300].
 - **A click** on a broken line with a gap selects it and restores and frames its mark. The hover
   names both stations as in the line alert (T-6515). Other clicks move the camera as search does:
   a line to its stops, a place to zoom 14 or closer.
@@ -416,7 +415,7 @@ one way and lines given free crossovers, in that order. Each group lists every a
 its chip and name. A line can appear in more than one group. Only the line lists scroll. The redraw
 question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
-when an update retries broken lines or the game lays crossovers while restoring routes.
+when the game lays crossovers while restoring routes.
 
 ## Tutorial card
 

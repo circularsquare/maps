@@ -139,16 +139,11 @@ impl TrackApi {
         self.load_level = level;
     }
 
-    pub fn set_load_older_update(&mut self, older: bool) {
-        self.load_older = older;
-    }
-
     /// Replace the network with a saved one. False if the bytes are not a save.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
         let _posting = crate::progress::during_load();
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
-        let older = std::mem::take(&mut self.load_older);
         let (bytes, eras) = split_eras(bytes);
         match save::decode_at(bytes, level) {
             Ok(mut net) => {
@@ -187,9 +182,6 @@ impl TrackApi {
                 } else {
                     Vec::new()
                 };
-                if older {
-                    self.mend.retries = self.rail_lines().filter(|&l| !self.w.net.line_legacy_ends(l).is_empty()).collect();
-                }
                 self.impact.clear();
                 self.touched.everything();
                 self.kept.everything();
@@ -218,12 +210,8 @@ impl TrackApi {
                     link_broken.dedup();
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
-                let mut retry = vec![];
-                if level > save::OLD_CYCLES && older {
-                    retry.extend(self.rail_lines().filter(|&l| self.w.net.line_broken[l as usize]));
-                }
-                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() || !retry.is_empty() {
-                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken, &retry);
+                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() {
+                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken);
                 }
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
@@ -252,7 +240,7 @@ impl TrackApi {
                 }
                 let mut routed = std::mem::take(&mut self.w.load_routed);
                 routed.extend(changed);
-                if older && self.turnbacks_enabled() {
+                if level <= save::OLD_CYCLES && self.turnbacks_enabled() {
                     routed.extend(self.far_end_lines());
                 }
                 self.relay_load_lines(routed);
@@ -260,7 +248,7 @@ impl TrackApi {
                 if self.w.net.conns_old {
                     let broken = self.broken_by_joins(Network::settle_old_joins);
                     if !broken.is_empty() {
-                        self.mend_old_cycles(false, &broken, &[]);
+                        self.mend_old_cycles(false, &broken);
                         link_broken.extend(broken);
                         link_broken.sort_unstable();
                         link_broken.dedup();

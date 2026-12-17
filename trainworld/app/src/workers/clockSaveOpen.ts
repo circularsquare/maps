@@ -25,7 +25,7 @@ import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, regions, rou
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { city, copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
-import { isOlderRelease, runningRelease } from "../game/release";
+import { runningRelease } from "../game/release";
 import { LEGACY_04_LEVEL } from "./cloud";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
@@ -338,7 +338,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   }
   if (import.meta.env.DEV && panicState.panicOnLoad) { panicState.panicOnLoad = false; panicNow(); }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
-  await openNetwork(net, decoded.header.level ?? 0, isOlderRelease(decoded.header.release));
+  await openNetwork(net, decoded.header.level ?? 0);
   // T-3297: a real network started on the other side than its save keeps to
   const a = cs.api!;
   if (fresh?.rightHand !== undefined && fresh.rightHand !== a.right_hand()) a.flip_right_hand();

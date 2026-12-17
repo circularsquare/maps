@@ -282,7 +282,6 @@ pub struct TrackApi {
     run_factor: Vec<f64>,
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
     load_level: u32,
-    load_older: bool,
     /// What the last `load`'s one-time cycle mend did (`mend.rs`).
     pub(super) mend: mend::MendOut,
     /// T-3759: new stations start bound to their complex's name (the game's setting, sent by the app).
@@ -487,7 +486,6 @@ impl TrackApi {
             last_keep: u32::MAX,
             run_factor: vec![],
             load_level: save::LEVEL,
-            load_older: false,
             mend: Default::default(),
             bind_new: true,
             level_reach: BASE_REACH,

@@ -455,9 +455,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   then both. A cycle using a legacy turn must have no slow wrong-way turn at either end (R73).
   Trains can leave on another track of the same piece after the usual turnaround. This applies only
   between the two runs at the saved end. Moving the end removes the permission. Stop edits cannot add one.
-  The save records these stations in `LLT1`. On the first load in a newer update, or when the save has no release
-  in its header, every broken rail line gets one more free repair attempt off the undo history, even if the player deleted track.
-  The same update rule allows another crossover attempt at a legacy turnback.
+  The save records these stations in `LLT1`. Lines from a save before full cycles that turn back more than 450 m past
+  their last stop get the crossover an edit would lay (R80).
   The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one

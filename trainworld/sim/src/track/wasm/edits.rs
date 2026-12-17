@@ -24,7 +24,6 @@ pub(crate) enum EditPrice {
     Paid,
     Fixed(f64),
     Replacement(f64),
-    FreeAll,
 }
 
 /// Mode for `TrackApi::commit`: history, pricing, and whether a pending crossover offer is cleared.
@@ -54,9 +53,6 @@ impl EditMode {
     }
     pub(crate) fn off_history(with_edit: bool) -> Self {
         Self { history: EditHistory::Off { with_edit }, price: EditPrice::Paid, clear_offer: false }
-    }
-    pub(crate) fn free_off_history() -> Self {
-        Self { history: EditHistory::Off { with_edit: false }, price: EditPrice::FreeAll, clear_offer: false }
     }
 }
 
@@ -118,7 +114,6 @@ impl TrackApi {
             EditPrice::Paid => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), None),
             EditPrice::Fixed(charge) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, _| charge)),
             EditPrice::Replacement(moved) => self.w.commit_edit(op, history, cash, &|w| trains_to_buy(w, fleet), Some(&|_, r| r.replacement_charge(moved))),
-            EditPrice::FreeAll => self.w.commit_edit(op, history, cash, &|_| 0.0, Some(&|_, _| 0.0)),
         };
         // Off-history edits buying nothing must not fill a pre-existing fleet shortfall for free (f1fc40b25).
         let restore_fleet = matches!(mode.history, EditHistory::Off { .. }) && matches!(r, Ok((_, t)) if t <= 0.0);
@@ -323,10 +318,6 @@ impl TrackApi {
         self.kept.note(d);
         let s = &d.service;
         self.service_moved |= !(d.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
-    }
-
-    pub(super) fn run_free_off_history(&mut self, op: Op) -> u32 {
-        self.commit(op, EditMode::free_off_history())
     }
 
     /// The game time now, from the clock worker (T-206): an edit that changes a line's departures

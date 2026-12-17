@@ -814,13 +814,12 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "diagramCities", cities: cs.diagramCities });
   send({ kind: "newHeadway", seconds: cs.newLineHeadway });
-  // Community views load into no slot. Update retries can run on current saves without a conversion card.
+  // Community views load into no slot.
   const load = reason !== "rebuilt" && saves.loadingInto !== "" ? cs.api : null;
   const conversion = source === "v0.4" ? load : null;
   const skipLegacy = cs.legacyAsked || !conversion;
   const changes = conversion ? [...conversion.load_changes()] : [];
-  const retryLegacy = load ? [...load.load_retries()] : [];
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes, retryLegacy });
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), changes });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   mainState.convertedOnLoad = false;

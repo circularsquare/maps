@@ -15,7 +15,7 @@ import { maps } from './twpaths.mjs';
 
 const script = fileURLToPath(import.meta.url);
 const loadPath = /^trainworld\/sim\/src\/track\/(?:save\/|(?:save|legacy|wasm\/(?:saves|mend)|world\/load)\.rs$)/;
-const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_older|load_level)\b/;
+const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level)\b/;
 
 export function saveLoadReason(dir, base, head) {
   const scope = ['--', 'trainworld/sim/', ':!*tests.rs', ':!**/tests/**'];
@@ -150,7 +150,6 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
       if (net.length) track = net;
     }
     api.set_load_level(level);
-    api.set_load_older_update(true);
     const start = performance.now();
     if (!api.load(track)) throw new Error('load returned false');
     const seconds = (performance.now() - start) / 1000;
