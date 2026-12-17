@@ -32,8 +32,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   launch refused while t6732 holds longtrip_fit.py, so launch when T-6732 lands. At its landing: copy serve.py by
   hand, `serve.py add twdemand`, restart 8800, screenshot.
 - **Also open:** T-6730 (trips abroad per border; research/trips-abroad-by-border.md); T-6716 (rerun `longtrip_fit.py
-  --check` once China's market files are back; pair_counts.py into PIPELINE_READS after a review of the rule); T-6740
-  (her "leave as is for now").
+  --check` now China is back; pair_counts.py into PIPELINE_READS after a rule review); T-6740 on hold (hers).
 - **Commute reach (T-6293):** no-cut solve done for the 31 European countries in borders.json `commute_reach_km`,
   Japan, Indonesia 5 km, Bolivia 10, Mexico 5 (12-16). After China: Brazil 5 (settled slowly), Korea 5
   (notes/T-6293-asia.md), the US (California's 17 packs at 7 km first, notes/T-6293-us.md), the Philippines 5; then
