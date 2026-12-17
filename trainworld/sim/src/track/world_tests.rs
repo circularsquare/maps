@@ -1,6 +1,44 @@
 use super::*;
 
 #[test]
+fn restoring_a_stop_edit_skips_construction_pricing() {
+    use crate::track::{overtake::tests::shinkansen, scans};
+    let (mut w, _, id, _) = shinkansen();
+    let state = |w: &TrackWorld| {
+        let mut rates = w.line_rates_all();
+        // T-6816 tracks departure phases that can move independently of pricing on undo.
+        for line in rates.iter_mut().flatten() {
+            line.phases = Default::default();
+        }
+        (w.net.line_data(id).unwrap(), rates, w.undo.len())
+    };
+    let before = state(&w);
+    let mut line = before.0.clone();
+    line.stops.remove(2);
+    let op = Op::Line { id, data: Some(line) };
+    let tallies = || scans::take()[scans::Scan::TotalCost as usize];
+    tallies();
+    let (quote, stops) = w.trial_with(op.clone(), |w| w.net.line_data(id).unwrap().stops).unwrap();
+    assert_eq!(tallies(), 2, "only the forward quote");
+    assert!(quote.cost_before > 0.0);
+    assert_eq!(state(&w), before);
+    assert!(!w.can_redo());
+
+    w.apply(op).unwrap();
+    let after = state(&w);
+    assert_eq!(after.0.stops, stops);
+    assert_ne!(stops, before.0.stops);
+    tallies();
+    w.undo().unwrap().unwrap();
+    assert_eq!(tallies(), 0);
+    assert_eq!(state(&w), before);
+    w.redo().unwrap().unwrap();
+    assert_eq!(tallies(), 0);
+    assert_eq!(state(&w), after);
+    assert!(!w.can_redo());
+}
+
+#[test]
 fn t6723_nearly_full_trunk_settles_in_few_rounds() {
     use crate::track::wasm::test_util::scenes;
     let mut y = scenes::y_junction();

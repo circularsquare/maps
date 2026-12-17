@@ -16,6 +16,10 @@ fn construction_charge(rise: f64) -> f64 {
 }
 
 impl EditResult {
+    fn unpriced(dirty: Dirty) -> Self {
+        Self { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }
+    }
+
     // Re-summing the same shapes can differ by a thousandth of a dollar.
     pub(crate) const CHARGE_EPSILON: f64 = 1e-9;
 
@@ -380,7 +384,7 @@ impl TrackWorld {
         // T-4149: the rollback leaves every line where it ran, so the lines the trial moved are not the next edit's
         let (moved, spans) = (self.svc.moved.clone(), self.svc.spans.clone());
         self.svc.timing_held = Some(vec![]);
-        let out = self.commit_recorded(op, true, None, bill).map(|(r, inv)| {
+        let out = self.commit_recorded(op, None, bill).map(|(r, inv)| {
             let value = inspect(self);
             if self.restore(inv).is_ok() {
                 self.svc.moved = moved;
@@ -564,7 +568,7 @@ impl TrackWorld {
     }
 
     fn commit(&mut self, op: Op) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
-        self.commit_recorded(op, true, None, None)
+        self.commit_recorded(op, None, None)
     }
 
     /// `commit` for an edit the game makes off the history (T-3655: no re-share, `off_history`).
@@ -582,17 +586,17 @@ impl TrackWorld {
     /// them as the edit left them.
     fn restore(&mut self, step: (Op, Rates)) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         let (op, rates) = step;
-        self.commit_recorded(op, false, Some(&rates), None)
+        self.commit_recorded(op, Some(&rates), None)
     }
 
     /// `commit_with` with services, and what it moved (`Rates`) for its inverse to put back;
     /// `back`: what this commit itself puts back (an undo, redo or rollback).
-    fn commit_recorded(&mut self, op: Op, checked: bool, back: Option<&Rates>, bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+    fn commit_recorded(&mut self, op: Op, back: Option<&Rates>, bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         self.settle_owed_here();
         let before = self.line_rates_all();
         let solved = self.net.rest_solved;
         self.restore_to = back.and_then(|b| self.found(b, &before));
-        let r = self.commit_with(op, checked, bill);
+        let r = self.commit_with(op, back.is_none(), bill);
         self.restore_to = None;
         let (r, inv) = r?;
         let lines = rates_moved(&before, &self.line_rates_all());
@@ -639,7 +643,7 @@ impl TrackWorld {
         }
         self.owed.as_mut().unwrap().reset_stops();
         // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
-        Ok(Local::Answered(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }))
+        Ok(Local::Answered(EditResult::unpriced(dirty)))
     }
 
     /// T-4272: whether edits answered from what they touch still owe their services.
@@ -686,7 +690,7 @@ impl TrackWorld {
             }
         }
         let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
-        Some(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 })
+        Some(EditResult::unpriced(dirty))
     }
 
     /// T-4442: the run owed (`Owed::run`), 0 when nothing is.
@@ -1152,28 +1156,36 @@ impl TrackWorld {
         add
     }
 
-    fn commit_with(&mut self, op: Op, checked: bool, mut bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, Op), Vec<Issue>> {
+    fn commit_with(&mut self, op: Op, forward: bool, mut bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, Op), Vec<Issue>> {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let (cost_before, built_before) = match bill.as_deref_mut() {
-            Some(items) => items.tally(&self.net, false),
-            None => self.net.total_and_built_cost(),
-        };
-        let held = self.held_spreads(&op);
-        let mp_before = self.move_plan_before(&op);
+        // Restoring an edit buys no construction, even when its saved rates no longer match.
+        let pricing = forward.then(|| {
+            let costs = match bill.as_deref_mut() {
+                Some(items) => items.tally(&self.net, false),
+                None => self.net.total_and_built_cost(),
+            };
+            (costs, self.held_spreads(&op), self.move_plan_before(&op))
+        });
         let ahead = self.ahead(Some(&op));
-        let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.reads");
-        let (inv, t, der, rows) = self.apply_checked(op, checked)?;
-        let crossings = flat_crossings_of(&self.net, pairs.as_deref());
-        self.impact = if checked { rows } else { vec![] };
+        let (inv, t, der, rows) = self.apply_checked(op, forward)?;
+        let crossings = pricing.as_ref().and_then(|(_, _, plan)| plan.as_ref())
+            .map_or_else(Vec::new, |plan| {
+                let pairs = plan.old_crossings_built.keys().copied().collect::<Vec<_>>();
+                flat_crossings_of(&self.net, Some(&pairs))
+            });
+        self.impact = if forward { rows } else { vec![] };
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.apply_check");
         let refresh_delta = der.refresh_delta;
         let dirty = self.services_after(&t, der, &ahead);
         #[cfg(test)]
         self.test_lines_clean(&dirty);
+        let Some(((cost_before, built_before), held, mp_before)) = pricing else {
+            return Ok((EditResult::unpriced(dirty), inv));
+        };
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
         let (cost_after, built_after) = match bill.as_deref_mut() {
