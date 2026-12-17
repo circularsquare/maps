@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session f756d906-2e70-49a3-812c-c7626f214d98, name world data orch 23, account 1, since 2026-12-16 23:19
-Updated: 2026-12-17 11:55
+Orchestrator: session f5ffcd7b-743c-4b71-a045-4c228548ea6f, name world data orch 11, account 1, since 2026-12-17 11:52
+Updated: 2026-12-17 11:52
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -35,7 +35,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Disk:** 55 GB (floor 40). The t6360/root_de12 and t6329 scratch copies are deleted (her yes 00:50); they were
   hard links to data/packs, so they freed nothing.
 - **Ask the main orchestrator** how T-6700 closes (`tasks.py done` refuses it, r-4730fe43).
-- **Standbys** (this app's list_sessions): A local_604b38ef (12-11), B local_3a502f25 (started 23:24). The 12-16 ones
+- **Standbys** (this app's list_sessions): A local_604b38ef (12-11); B was used at the 11:52 takeover, its replacement
+  starts on her next turn (`next_orchestrator.py trainworld --role world --standby`). The 12-16 ones
   (local_4749b0b7, local_0f8fc555) are on the other account's app, not listed here.
 - **Trees not mine, no agent:** t5900, t6366, t6305, t6431, t6438 are track work (trainworld orchestrator's).
 
