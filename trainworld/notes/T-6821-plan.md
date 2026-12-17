@@ -1,5 +1,7 @@
 # T-6821 plan: fewer tracks off a wider loose end are laid at the wider count and narrow at their far end
 
+**Call made mid-build, 12-17 15:36 (orchestrator, to t6821):** FYI from the orchestrator: t6318 (T-6318) also changes one line of sim/src/track/wasm/route.rs. Whichever of you lands second rebases over the other; no action needed now, just keep your route.rs edits where your plan puts them.
+
 **Settled by her 12-17 (a-2026-12-17-63, -59), overriding the plan's rule wording:** two rows, each under the 45-word limit. R66: "New tracks join old ones one to one, from the track you clicked or else the middle. Extra new tracks join the outermost one." R105 stays as its own row, reworded: "Carrying on from a wider end without clicking a track, the new stretch keeps that many tracks and narrows at its far end." So rows +0, -0. 8-to-7 shape: today's (two outer tracks on one side meet).
 
 History: T-6820 (56a647301) landed a single-only Y (`carry_on`, `lay_y`, `y_length`, `lay_runs`' wider mode, R105).
