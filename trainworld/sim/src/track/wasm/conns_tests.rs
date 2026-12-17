@@ -199,6 +199,43 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
     }
 }
 
+#[test]
+fn t6817_a_double_onto_a_single_where_a_branch_meets() {
+    #[derive(Debug, Copy, Clone)]
+    enum Stroke { ToJoint, FromJoint, PickSingle, PickBranch }
+    use Stroke::*;
+
+    for stroke in [ToJoint, FromJoint, PickSingle, PickBranch] {
+        let mut a = api_rich_side(true);
+        let west = free(0.0, 0.0);
+        assert_eq!(a.add_route(&ends(west, free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let original = a.route_pieces[0];
+        let split = [2.0, original as f64, 2000.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&ends(free(0.0, -500.0), split), &[], 1, false), 0, "{}", a.issues());
+        let j = node_near(&a, 2000.0, 0.0);
+        let west_half = piece(&a, node_near(&a, 0.0, 0.0), j);
+        assert_eq!(a.delete_edge(west_half), 0, "{}", a.issues());
+        let single = piece_to(&a, j, 4000.0, 0.0);
+        let branch = piece(&a, node_near(&a, 0.0, -500.0), j);
+        let joint = at_node(&a, j);
+        match stroke {
+            PickSingle => a.set_route_pick(&[-1.0, -1.0, -1.0, single as f64, 0.0, 0.0]),
+            PickBranch => a.set_route_pick(&[-1.0, -1.0, -1.0, branch as f64, 0.0, a.w.net.edge_len[branch as usize]]),
+            _ => {}
+        }
+        let route = if matches!(stroke, FromJoint) { ends(joint, west) } else { ends(west, joint) };
+        assert_eq!(a.add_route(&route, &[], 2, false), 0, "{stroke:?} {:?}", a.issues());
+        let double = a.route_pieces[0];
+        for slot in 0..2 {
+            assert!(mates(&a, double, slot, j).contains(&id_of(&a, single, 0, j)), "{stroke:?} slot {slot}");
+        }
+        let at = moves(&a, j);
+        assert!((0..2).any(|i| at.contains(&((single, 0), (double, i))) && at.contains(&((double, 1 - i), (single, 0)))),
+            "{stroke:?} moves {at:?}");
+        assert_eq!(a.edge_way(single), 0, "{stroke:?}");
+    }
+}
+
 /// T-6150 (R13): pieces of different track counts (3x2, 4x2, 4x3) meet in a fan; a full mesh (as her node 504) flags
 /// every pair off Auto's fan in `off_track_pairs`, and pasting it as an old clip keeps Auto's fan with I6 clean and no
 /// crossover-like lead.
