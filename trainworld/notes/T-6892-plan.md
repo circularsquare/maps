@@ -1,5 +1,10 @@
 # T-6892 plan: a camera move that leaves the pointer's map spot alone redoes no tool hover
 
+## Calls from the plan check (orchestrator 15, 12-17, notes/T-6892-check.md)
+- The recorded hover input keys the world by `clickWorld()` (what `Tools.move` and its helpers read, including pending edit patches), not `world.peek()`.
+- fps_bench `--tool`: jump the map to `center` first, then project the nearest station to the screen for the pointer move or click; clear `window.tw.overlay.drawMs` at the start of each phase.
+- Builder is Astra (its rules allow `node --check trainworld/tools/fps_bench.mjs`). Measuring is not part of this landing: a bench builder runs fps_bench after landing once builders may (T-6895).
+
 Written 12-17 against master 35138f939, read only (nothing run). Starting point: notes/T-6891-survey.md, section 2 and
 fix A. Paths are under `trainworld/app/src/map/` unless they start with `trainworld/`.
 
