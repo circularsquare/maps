@@ -335,6 +335,46 @@ fn wants_loop_laid(a: &TrackApi, n: u32) -> bool {
     crate::track::loops::on_loop(&a.w.net, n, false) && a.w.net.node_tracks(n) == 2
 }
 
+#[test]
+fn t6788_construct_all_after_one_piece() {
+    // The double only becomes a passing loop once it meets a built single.
+    for first in [4000.0, 2500.0] {
+        let (mut a, [_, mid, _]) = single_run(false, false);
+        let piece = piece_at(&a, first);
+        assert_eq!(a.construct(&[piece], &[mid]), 0, "{}", a.issues());
+        let station = |a: &TrackApi| a.w.net.node_cost_parts(mid as usize).1[0];
+        let before = station(&a);
+        let rows = a.blueprint_cost_items();
+        let quote: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
+        let cash = a.cash();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let paid = cash - a.cash();
+        assert!((quote - paid).abs() < 1e-8, "first at {first}: quoted {quote}, paid {paid}, rows {rows:?}");
+        if first == 4000.0 {
+            assert!(rows.chunks_exact(7).any(|r| r[0] == 8.0 && r[6] < 0.0), "{rows:?}");
+        }
+        let change = rows.chunks_exact(7).filter(|r| r[0] == 8.0).map(|r| r[6]).sum::<f64>();
+        assert!((change - (station(&a) - before)).abs() < 1e-8, "{rows:?}");
+        assert!(!rows.chunks_exact(7).any(|r| r[0] == 18.0), "{rows:?}");
+    }
+}
+
+#[test]
+fn t6788_construct_all_never_refunds_the_excess_station_credit() {
+    let (mut a, [west, mid, east]) = single_run(false, false);
+    let double = piece_at(&a, 1000.0);
+    let single = piece_at(&a, 500.0);
+    assert_eq!(a.construct(&[double], &[west]), 0, "{}", a.issues());
+    let off: Vec<_> = a.w.net.blueprint_edges().into_iter().filter(|&e| e != single).collect();
+    assert_eq!(a.set_blueprint_off(&off, &[mid, east], true), 0, "{}", a.issues());
+    let rows = a.blueprint_cost_items();
+    assert!(rows.chunks_exact(7).any(|r| r[0] == 0.0 && r[6] > 0.0), "{rows:?}");
+    assert!(rows.chunks_exact(7).map(|r| r[6]).sum::<f64>().abs() < 1e-8, "{rows:?}");
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.cash(), cash);
+}
+
 /// The Build tab's breakdown (by kind and by stretch) quotes what Construct charges: a loop station as one track.
 #[test]
 fn the_breakdowns_price_a_loop_station_as_charged() {

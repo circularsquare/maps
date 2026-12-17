@@ -1690,6 +1690,7 @@ mod derive;
 pub(crate) use derive::{end_side, RANK_D};
 mod validate;
 mod costs;
+pub(crate) use costs::ConstructionBill;
 mod paths;
 pub mod conns;
 mod corridor;

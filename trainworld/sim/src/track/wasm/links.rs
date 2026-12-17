@@ -382,13 +382,16 @@ impl TrackApi {
             }
         }
         for &l in buses {
+            if !net.line_ok(l) || (net.route_built(l) && !net.brt_bp(l)) {
+                continue;
+            }
             if let Some(mut d) = net.line_data(l) {
                 // T-3944: a constructed route's BRT lanes in the blueprint are built here too
-                if let Some(r) = d.bus.as_mut().filter(|r| !r.built || r.brt_bp) {
+                if let Some(r) = d.bus.as_mut() {
                     r.built = true;
                     (r.brt, r.brt_bp) = (r.brt_any(), false);
                     ops.push(Op::Line { id: l, data: Some(d) });
-                } else if let Some(r) = d.ferry.as_mut().filter(|r| !r.built) {
+                } else if let Some(r) = d.ferry.as_mut() {
                     r.built = true;
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }

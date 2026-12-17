@@ -2,90 +2,201 @@
 
 use super::*;
 
-impl Network {
-    /// Unbuilt costs grouped by kind, charged level, track count (`HSR_ROW` for high-speed track, `TRAM_ROW` for tram, `STREET_TRAM_ROW` for street tram),
-    /// water and ramp. Seven numbers per row: those five keys, metres/count, US$M. Kind 6 is what
-    /// the terrain adds to track (T-1270), its level field holding the terrain class; kind 7 the
-    /// roads crossed at ground level, weighted (T-1929).
-    pub fn blueprint_cost_items(&self) -> Vec<f64> {
-        // the fifth key field is a track row's terrain class (T-1839; a ramp is no price factor, it is
-        // charged at its dearer end, so ramps are not told apart), 0 for every other kind
-        let mut rows = std::collections::BTreeMap::<(u8, i8, u8, bool, u8), (f64, f64)>::new();
-        // T-4754: a row's level is the whole level, its price that of the height
-        let mut add = |kind, level: Lv, tracks, wet, class: u8, qty, cost| {
-            let r = rows.entry((kind, level.whole(), tracks, wet, class)).or_default();
-            r.0 += qty;
-            r.1 += cost;
-        };
-        for e in 0..self.edge_count() {
-            if self.edge_alive[e] && !self.edge_built[e] && !self.edge_off[e] {
-                // T-4024: three or more rail tracks go in double track's row (their price is their share of it)
-                let (tracks, kind) = (self.edge_tracks[e].min(2), self.edge_kind[e]);
-                cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
-                    // T-1839: the whole price, keyed by terrain class (0 where it does not count)
-                    let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
-                    let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };
-                    add(0, level, if tracks == 1 && row > 2 && row != BUSWAY_ROW { row + SINGLE_ROW_OFFSET } else { row }, wet, class, m, c);
-                });
-                // kind 7: roads crossed at ground level (T-1929), a count
-                let (n, c) = roads::charge(self.edge_vert(e as u32), self.edge_roads(e as u32));
-                if n > 0.0 {
-                    add(7, Lv::GROUND, 0, false, 0, n, c);
-                }
-            } else if self.edge_planned(e as u32) {
-                // T-4085: tracks still in the blueprint on constructed track, their share of its track only
-                let kind = self.edge_kind[e];
-                let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else { 2 };
-                cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32) - self.built_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
-                    let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
-                    add(0, level, row, wet, class, m, c);
-                });
+const QUANTITY_EPSILON: f64 = 1e-6;
+
+enum Built {
+    Edge(usize, f64),
+    Station(usize, f64, f64),
+    Junction(usize, f64),
+    Crossing(Lv, bool, f64),
+    Passage(f64),
+    Buses(f64, f64),
+}
+
+/// Only the Construct all trial keeps line items from the two built-value passes.
+#[derive(Default)]
+pub(crate) struct ConstructionBill {
+    rows: Rows,
+    edges: Vec<f64>,
+    stations: Vec<Option<(f64, bool)>>,
+    replaced: Vec<u32>,
+    ferries: Vec<u32>,
+    moves: usize,
+}
+
+impl ConstructionBill {
+    pub(crate) fn new(moves: usize, ferries: Vec<u32>) -> Self {
+        Self { moves, ferries, ..Self::default() }
+    }
+
+    pub(crate) fn tally(&mut self, net: &Network, after: bool) -> (f64, f64) {
+        if !after {
+            self.edges.resize(net.edge_count(), 0.0);
+            self.stations.resize(net.node_count(), None);
+        } else {
+            for &l in &self.ferries {
+                self.rows.plain(14, net.ferry_m(l), 0.0);
             }
+        }
+        let sign = if after { 1.0 } else { -1.0 };
+        let rows = &mut self.rows;
+        net.tally(|item| match item {
+            Built::Edge(i, price) if !after => self.edges[i] = price,
+            Built::Edge(i, price) => {
+                let old = self.edges.get(i).copied().unwrap_or_default();
+                if price != old {
+                    let e = i as u32;
+                    rows.track(net, e, net.built_share(e), false, 1.0);
+                    if old != 0.0 { self.replaced.push(e); }
+                }
+            }
+            Built::Station(n, price, upgrades) if !after => self.stations[n] = Some((price + upgrades, net.plan_row(n))),
+            Built::Station(n, price, upgrades) => {
+                if let Some((old, held)) = self.stations.get(n).copied().flatten() {
+                    let change = price + upgrades - old;
+                    if change != 0.0 || held {
+                        rows.add(8, net.node_level[n], 0, net.node_is_wet(n), 0, 1.0, change);
+                    }
+                } else {
+                    rows.station(net, n, price, upgrades, true);
+                }
+            }
+            Built::Junction(n, price) => rows.junction(net, n, price, sign),
+            Built::Crossing(level, wet, price) => rows.add(4, level, 0, wet, 0, sign, sign * price),
+            Built::Passage(price) => rows.plain(9, sign, sign * price),
+            Built::Buses(routes, lanes) => {
+                rows.plain(10, sign * routes * 1000.0 / BUS_ROUTE_COST_PER_KM, sign * routes);
+                rows.plain(16, sign * lanes * 1000.0 / BRT_COST_PER_KM, sign * lanes);
+            }
+        })
+    }
+
+    pub(crate) fn move_charge(&mut self, mp_add: f64) {
+        if self.moves > 0 { self.rows.plain(18, self.moves as f64, mp_add); }
+    }
+
+    pub(crate) fn held(&mut self, net: &Network, n: usize, amount: f64) {
+        self.rows.add(8, net.node_level[n], 0, net.node_is_wet(n), 0, 0.0, amount);
+    }
+
+    pub(crate) fn finish(mut self, before: &Network, trial: &crate::track::world::EditResult) -> Vec<f64> {
+        // The restored geometry lets us subtract only pieces the trial repriced.
+        for e in self.replaced {
+            self.rows.track(before, e, before.built_share(e), false, -1.0);
+        }
+        self.rows.0.retain(|_, (qty, cost)| qty.abs() > QUANTITY_EPSILON || cost.abs() > crate::track::world::EditResult::CHARGE_EPSILON);
+        let total = self.rows.0.values().map(|r| r.1).sum::<f64>();
+        // Check the itemization independently, before applying the batch floor or accounting for summation order.
+        debug_assert!((trial.rise - total).abs() < 1e-8 + 1e-12 * trial.built_after, "trial {} vs rows {total}", trial.rise);
+        // The batch never pays cash back. Only credits can be limited by that floor.
+        let mut excess = trial.charge - total;
+        if trial.charge == 0.0 && excess > 0.0 {
+            for (_, price) in self.rows.0.values_mut().filter(|r| r.1 < 0.0) {
+                let limited = excess.min(-*price);
+                *price += limited;
+                excess -= limited;
+            }
+        }
+        // The same prices were summed in network order for the debit.
+        if let Some((_, price)) = self.rows.0.values_mut().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())) {
+            *price += excess;
+        }
+        self.rows.packed()
+    }
+}
+
+#[derive(Default)]
+struct Rows(std::collections::BTreeMap<(u8, i8, u8, bool, u8), (f64, f64)>);
+
+impl Rows {
+    fn add(&mut self, kind: u8, level: Lv, tracks: u8, wet: bool, class: u8, qty: f64, cost: f64) {
+        let r = self.0.entry((kind, level.whole(), tracks, wet, class)).or_default();
+        r.0 += qty;
+        r.1 += cost;
+    }
+
+    fn plain(&mut self, kind: u8, qty: f64, cost: f64) {
+        self.add(kind, Lv::GROUND, 0, false, 0, qty, cost);
+    }
+
+    // Extra tracks share the original road crossings.
+    fn track(&mut self, net: &Network, e: u32, share: f64, extra: bool, sign: f64) {
+        let i = e as usize;
+        let kind = net.edge_kind[i];
+        let tracks = net.edge_tracks[i].min(2);
+        let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };
+        let row = if tracks == 1 && row > 2 && row != BUSWAY_ROW { row + SINGLE_ROW_OFFSET } else { row };
+        cost::track_cost_parts_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, kind, |level, wet, _, class, m, c| {
+            let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
+            // Adding tracks buys a share along the full length of the existing piece.
+            let qty = if sign < 0.0 && net.edge_planned(e) { 0.0 } else { sign * m };
+            self.add(0, level, row, wet, class, qty, sign * c);
+        });
+        if !extra {
+            let (n, c) = roads::charge(net.edge_vert(e), net.edge_roads(e));
+            if n > 0.0 { self.plain(7, sign * n, sign * c); }
+        }
+    }
+
+    fn station(&mut self, net: &Network, n: usize, price: f64, upgrades: f64, built: bool) {
+        let id = n as u32;
+        let level = net.node_level[n];
+        let port = net.station_berth(id).is_some();
+        let wet = !net.trackless(id) && net.node_is_wet(n);
+        if port {
+            self.plain(12, 1.0, price);
+        } else if net.station_road(id).is_some() {
+            self.plain(17, 1.0, price);
+        } else {
+            let tracks = net.priced_tracks(n, net.station_tracks(id), built);
+            self.add(1, level, tracks, wet, 0, 1.0, price);
+        }
+        let ups = net.station_upgrades(id);
+        if ups != 0 {
+            self.add(8, level, 0, wet, 0, if port { 1.0 } else { ups.count_ones() as f64 }, upgrades);
+        }
+    }
+
+    fn junction(&mut self, net: &Network, n: usize, price: f64, sign: f64) {
+        let (level, wet) = (net.node_level[n], net.node_is_wet(n));
+        let base = cost::junction_cost(level, false, wet);
+        self.add(2, level, 0, wet, 0, sign, sign * base);
+        if net.node_flying[n] {
+            self.add(3, level, 0, wet, 0, sign, sign * (price - base));
+        }
+    }
+
+    fn packed(self) -> Vec<f64> {
+        self.0.into_iter().flat_map(|((kind, level, tracks, wet, class), (qty, cost))|
+            [kind as f64, level as f64, tracks as f64, wet as u8 as f64, class as f64, qty, cost]).collect()
+    }
+}
+
+impl Network {
+    /// Standalone prices for a refused batch. A successful Construct uses its trial's built values.
+    pub fn blueprint_cost_items(&self) -> Vec<f64> {
+        let mut rows = Rows::default();
+        for e in self.blueprint_edges() {
+            let extra = self.edge_built[e as usize];
+            let share = self.edge_share(e) - if extra { self.built_share(e) } else { 0.0 };
+            rows.track(self, e, share, extra, 1.0);
         }
         for n in 0..self.node_count() {
             if !self.node_alive[n] { continue; }
-            // asked only where a price needs it: most nodes need none
-            let is_wet = || self.node_is_wet(n);
-            let level = self.node_level[n];
-            // kind 12: ports (T-2193), a flat price
-            if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_berth(n as u32).is_some() {
-                add(12, Lv::GROUND, 0, false, 0, 1.0, PORT_COST);
-                if self.station_upgrades(n as u32) != 0 {
-                    add(8, level, 0, false, 0, 1.0, self.station_upgrades_price(n as u32, self.station_upgrades(n as u32), false));
-                }
-            } else if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_road(n as u32).is_some() {
-                // kind 17: BRT stations (T-3378), a flat price
-                add(17, Lv::GROUND, 0, false, 0, 1.0, BRT_STATION_COST);
-                let ups = self.station_upgrades(n as u32);
-                if ups != 0 {
-                    add(8, level, 0, false, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, false));
-                }
-            } else if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) {
-                let (tracks, wet) = (self.priced_tracks(n, self.station_tracks(n as u32), false), is_wet());
-                add(1, level, tracks, wet, 0, 1.0, cost::station_cost_k(self.node_kind(n as u32), level, self.platform_len(n as u32), tracks, wet) + self.spread_price(n as u32));
-                let ups = self.station_upgrades(n as u32);
-                if ups != 0 {
-                    add(8, level, 0, wet, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, wet));
-                }
-            } else if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
-                // T-4668: a constructed station beside a track still in the blueprint is paid for the tracks it gains on Construct
-                // (T-4829: and one with platform sides held until Construct, at no price too, so Construct All reaches it)
-                let owed = self.station_price_owed(n, &is_wet);
-                if owed > 1e-9 || self.plan_row(n) {
-                    add(8, level, 0, is_wet(), 0, 1.0, owed);
+            let id = n as u32;
+            let wet = || self.node_is_wet(n);
+            if self.platform_len(id) > 0 {
+                if self.station_built(id) {
+                    let owed = self.station_price_owed(n, wet);
+                    if owed > 1e-9 || self.plan_row(n) {
+                        rows.add(8, self.node_level[n], 0, wet(), 0, 1.0, owed);
+                    }
+                } else if !self.station_off(id) {
+                    rows.station(self, n, self.station_price(n, wet), self.upgrades_cost(n), false);
                 }
             }
-            let nn = n as u32;
-            if self.priced_ends(nn, |_| true) >= 3
-                && self.priced_ends(nn, |e| self.edge_built[e]) < 3
-                && self.priced_ends(nn, |e| self.edge_built[e] || !self.edge_off[e]) >= 3
-            {
-                let wet = is_wet();
-                let base = cost::junction_cost(level, false, wet);
-                add(2, level, 0, wet, 0, 1.0, base);
-                if self.node_flying[n] {
-                    add(3, level, 0, wet, 0, 1.0, cost::junction_cost(level, true, wet) - base);
-                }
+            if self.built_ports(id) < 3 && self.priced_ends(id, |e| self.edge_built[e] || !self.edge_off[e]) >= 3 {
+                rows.junction(self, n, cost::junction_cost(self.node_level[n], self.node_flying[n], wet()), 1.0);
             }
         }
         for x in &self.crossings {
@@ -93,41 +204,33 @@ impl Network {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
                 if (!self.edge_built[e1] || !self.edge_built[e2]) && !self.edge_off[e1] && !self.edge_off[e2] {
                     let wet = self.water_mask.is_water(x.x, x.y);
-                    add(4, level, 0, wet, 0, 1.0, cost::crossing_cost(level, wet));
+                    rows.add(4, level, 0, wet, 0, 1.0, cost::crossing_cost(level, wet));
                 }
             }
         }
-        // passages to stations still to be constructed (T-1281), built with them
         for ([a, b], price) in self.passages() {
-            let (a, b) = (a as usize, b as usize);
-            let ready = |n: usize| self.station_built(n as u32) || !self.station_off(n as u32);
-            if !(self.station_built(a as u32) && self.station_built(b as u32)) && ready(a) && ready(b) {
-                add(9, Lv::GROUND, 0, false, 0, 1.0, price);
+            let ready = |n| self.station_built(n) || !self.station_off(n);
+            if !(self.station_built(a) && self.station_built(b)) && ready(a) && ready(b) {
+                rows.plain(9, 1.0, price);
             }
         }
-        // bus routes still to be constructed (T-1464): road metres
         for l in self.bus_lines() {
             if self.line_bus[l as usize].as_ref().is_some_and(|r| !r.built) {
                 let m = self.bus_road_m(l);
-                add(10, Lv::GROUND, 0, false, 0, m, m / 1000.0 * BUS_ROUTE_COST_PER_KM);
+                rows.plain(10, m, m / 1000.0 * BUS_ROUTE_COST_PER_KM);
             }
         }
-        // kind 16: their BRT lanes (T-3907), road metres in town not already constructed for another line (T-3378)
-        // Construct builds the blueprint's busways too, and a lane on a built busway is none: the lanes they free
-        // come off (a negative row when those outnumber the new ones)
         let all = if self.busway_planned() { self.with_busways_planned(|| self.brt_lane_m(false)) } else { self.brt_lane_m(false) };
         let town = all - self.brt_lane_m(true);
-        if town.abs() > 1e-6 {
-            add(16, Lv::GROUND, 0, false, 0, town, town / 1000.0 * BRT_COST_PER_KM);
+        if town.abs() > QUANTITY_EPSILON {
+            rows.plain(16, town, town / 1000.0 * BRT_COST_PER_KM);
         }
-        // kind 14: ferry routes still to be constructed (T-2193): ground metres, free
         for l in self.ferry_lines() {
             if self.line_ferry[l as usize].as_ref().is_some_and(|r| !r.built) {
-                add(14, Lv::GROUND, 0, false, 0, self.ferry_m(l), 0.0);
+                rows.plain(14, self.ferry_m(l), 0.0);
             }
         }
-        rows.into_iter().flat_map(|((kind, level, tracks, wet, ramp), (qty, cost))|
-            [kind as f64, level as f64, tracks as f64, wet as u8 as f64, ramp as u8 as f64, qty, cost]).collect()
+        rows.packed()
     }
 
     /// T-2269: the blueprint's track, stations, junctions, flat crossings and passages priced one by
@@ -172,7 +275,7 @@ impl Network {
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
-                if (!self.edge_built[e1] || !self.edge_built[e2]) {
+                if !self.edge_built[e1] || !self.edge_built[e2] {
                     let wet = self.water_mask.is_water(x.x, x.y);
                     row(3, e1, e2, cost::crossing_cost(level, wet), !self.edge_off[e1] && !self.edge_off[e2]);
                 }
@@ -203,7 +306,7 @@ impl Network {
         on.sort_unstable();
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if (on.binary_search(&x.e1).is_ok() || on.binary_search(&x.e2).is_ok()) {
+                if on.binary_search(&x.e1).is_ok() || on.binary_search(&x.e2).is_ok() {
                     c += cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                 }
             }
@@ -247,6 +350,10 @@ impl Network {
     /// node or the mask is new (`node_is_wet`; `total_cost` and `built_cost` ask every time, and the
     /// rows check compares them with this) (T-1540).
     pub fn total_and_built_cost(&self) -> (f64, f64) {
+        self.tally(|_| {})
+    }
+
+    fn tally(&self, mut item: impl FnMut(Built)) -> (f64, f64) {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::TotalCost);
         let (mut t, mut b) = (0.0, 0.0);
@@ -254,7 +361,9 @@ impl Network {
             if self.edge_alive[e] {
                 t += self.edge_cost[e];
                 if self.edge_built[e] {
-                    b += self.built_edge_cost(e as u32);
+                    let price = self.built_edge_cost(e as u32);
+                    b += price;
+                    item(Built::Edge(e, price));
                 }
             }
         }
@@ -269,8 +378,10 @@ impl Network {
                 t += station;
                 t += upgrades;
                 if self.station_built(n as u32) {
-                    b += self.station_price_built(n, wet);
+                    let price = self.station_price_built(n, wet);
+                    b += price;
                     b += upgrades;
+                    item(Built::Station(n, price, upgrades));
                 }
             }
             let (all, built) = (self.priced_ends(n as u32, |_| true) >= 3, self.priced_ends(n as u32, |e| self.edge_built[e]) >= 3);
@@ -281,22 +392,28 @@ impl Network {
                 }
                 if built {
                     b += junction;
+                    item(Built::Junction(n, junction));
                 }
             }
         }
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
                 {
-                    let price = cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
+                    let wet = self.water_mask.is_water(x.x, x.y);
+                    let price = cost::crossing_cost(level, wet);
                     t += price;
                     if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] {
                         b += price;
+                        item(Built::Crossing(level, wet, price));
                     }
                 }
             }
         }
         let halls = super::building::value(self);
-        (t + self.passages_cost(false) + self.bus_cost(false) + halls, b + self.passages_cost(true) + self.bus_cost(true) + halls)
+        let passages = self.passage_prices(true).inspect(|&price| item(Built::Passage(price))).sum::<f64>();
+        let (routes, lanes) = self.bus_cost_parts(true, &|l| self.bus_road_m(l));
+        item(Built::Buses(routes, lanes));
+        (t + self.passages_cost(false) + self.bus_cost(false) + halls, b + passages + (routes + lanes) + halls)
     }
 
     /// Cost contribution `(total, built)` of the sorted, deduplicated `edges` and `nodes` plus all flat crossings.
@@ -442,7 +559,11 @@ impl Network {
     }
 
     pub fn passages_cost(&self, built: bool) -> f64 {
-        self.passages().filter(|(p, _)| !built || p.iter().all(|&n| self.station_built(n))).map(|x| x.1).sum()
+        self.passage_prices(built).sum()
+    }
+
+    fn passage_prices(&self, built: bool) -> impl Iterator<Item = f64> + '_ {
+        self.passages().filter(move |(p, _)| !built || p.iter().all(|&n| self.station_built(n))).map(|x| x.1)
     }
 
     /// A station's upgrades, US$M (T-1281).

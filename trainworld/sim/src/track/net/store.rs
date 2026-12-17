@@ -829,11 +829,16 @@ impl Network {
 
     /// `bus_cost` with each bus line's road metres from `road` (T-4299: the kept money's, `bus_road_m` as last read).
     pub(super) fn bus_cost_by(&self, built: bool, road: &dyn Fn(u32) -> f64) -> f64 {
+        let (routes, lanes) = self.bus_cost_parts(built, road);
+        routes + lanes
+    }
+
+    pub(super) fn bus_cost_parts(&self, built: bool, road: &dyn Fn(u32) -> f64) -> (f64, f64) {
         let road: f64 = (0..self.line_count() as u32)
             .filter(|&l| self.line_bus.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|r| self.line_ok(l) && (!built || r.built)))
             .map(|l| road(l) / 1000.0 * BUS_ROUTE_COST_PER_KM)
             .sum();
-        road + self.brt_lane_m(built) / 1000.0 * BRT_COST_PER_KM
+        (road, self.brt_lane_m(built) / 1000.0 * BRT_COST_PER_KM)
     }
     /// T-3378: the BRT lines, those with constructed lanes first, each part by id; only those with `built`. T-3944:
     /// a constructed route with its lanes in the blueprint is among the planned ones.

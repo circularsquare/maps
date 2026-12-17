@@ -1,6 +1,7 @@
 //! Cash, the fleet, running costs, upkeep and the quotes for what an edit costs.
 
 use super::*;
+use crate::track::net::ConstructionBill;
 
 /// Pieces shorter than this (m) set no stretch's limit when longer ones are on it (`line_stretch_speeds`).
 const SHORT_PIECE_M: f64 = 10.0;
@@ -394,7 +395,7 @@ impl TrackApi {
         self.pay_owed();
         let Some((edges, stops, buses)) = self.line_parts(line) else { return 0.0 };
         let ops = self.construct_ops(&edges, &stops, &buses);
-        self.construct_quote(ops).map_or(0.0, |(_, buy)| fleet_price(buy))
+        self.construct_quote(ops, None).map_or(0.0, |(_, buy)| fleet_price(buy))
     }
     /// Whether a line runs high-speed trains (T-817).
     pub fn line_fast(&self, line: u32) -> bool {
@@ -502,30 +503,26 @@ impl TrackApi {
     pub fn blueprint_cost_items(&mut self) -> Vec<f64> {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
-        let mut rows = self.w.net.blueprint_cost_items();
+        let ops = self.construct_all_ops();
+        if ops.is_empty() { return vec![]; }
         let net = &self.w.net;
         let moves = if net.move_plan.is_empty() { 0 } else { net.move_plan.groups(net).iter().filter(|g| !g.off).count() };
-        if rows.is_empty() && moves == 0 {
-            return rows;
-        }
-        let ops = self.construct_all_ops();
-        let held = moves == 0 && ops.iter().any(|op| matches!(op, Op::Station { node, .. }
-            if net.station_built(*node) && net.station_planned(*node)));
-        let Some((r, buy)) = self.construct_quote(ops) else {
+        let ferries = ops.iter().filter_map(|op| match op {
+            Op::Line { id, data: Some(d) } if d.ferry.is_some() => Some(*id),
+            _ => None,
+        }).collect();
+        let mut bill = ConstructionBill::new(moves, ferries);
+        let Some((r, buy)) = self.construct_quote(ops, Some(&mut bill)) else {
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
+            let mut rows = self.w.net.blueprint_cost_items();
             if moves > 0 {
                 let cost = self.move_plan_cost().max(0.0);
                 rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, cost]);
             }
             return rows;
         };
-        let infra: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
-        // Moves can shorten attached track. Held platforms can change a shared neighbour's curves once per batch.
-        let moved = r.charge - infra;
-        if moves > 0 || (held && moved.abs() > EditResult::CHARGE_EPSILON) {
-            rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves.max(1) as f64, moved]);
-        }
+        let mut rows = bill.finish(&self.w.net, &r);
         let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
         if cost > 0.0 {
             rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
@@ -550,10 +547,10 @@ impl TrackApi {
 
 impl TrackApi {
     // Construction can change both the train caps and the fleet needed on lines already running.
-    fn construct_quote(&mut self, ops: Vec<Op>) -> Option<(EditResult, [u32; FLEETS])> {
+    fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
         if ops.is_empty() { return None; }
         let op = self.construct_batch(ops).ok()?;
-        let (r, need) = self.w.trial_with(op, cars_needed).ok()?;
+        let (r, need) = self.w.trial_with_bill(op, cars_needed, bill).ok()?;
         Some((r, fleet_shortfall(need, self.fleet)))
     }
 }
