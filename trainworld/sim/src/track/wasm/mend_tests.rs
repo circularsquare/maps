@@ -986,6 +986,7 @@ fn assert_pushes_kept(name: &str, saved: &Network, net: &Network, n: u32) {
 
 fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network) {
     use crate::track::ends::MEET_M;
+    use crate::track::invariants::RAIL_KEPT_M;
     use crate::track::wasm::tests::offset_tests::snapshot_rails;
     let rails: std::collections::HashMap<_, _> = snapshot_rails(after, 5.0).into_iter()
         .map(|(e, k, pts)| ((e, k), pts)).collect();
@@ -997,10 +998,13 @@ fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network)
         }
         // A crossover repair can leave the host id on just the first part of the original rail.
         let span = |net: &Network| (net.edge_a[i], net.edge_b[i], net.edge_len[i]);
+        let split = stage == "repaired" && span(before) != span(after);
         let mut parts = vec![e];
-        if stage == "repaired" && span(before) != span(after) {
+        if split {
             parts.extend(rails.keys().filter_map(|&(p, key)| (key == k && !before.edge_ok(p)).then_some(p)));
         }
+        // A split re-fits corners within FIT_TOL (10 mm = RAIL_KEPT_M), which can shift an endpoint along its tangent.
+        let limit = if split { RAIL_KEPT_M } else { MEET_M };
         // Splitting shifts the sample grid, so a chord between samples can miss the unchanged curve by over 1 mm.
         for p in pts {
             let m = parts.iter().map(|&part| {
@@ -1008,7 +1012,7 @@ fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network)
                 let (x, y, _) = after.track_pos_at(part, k, s);
                 (x - p[0]).hypot(y - p[1])
             }).fold(f64::INFINITY, f64::min) / after.k_at(p[1]);
-            assert!(m < MEET_M, "{name} {stage} piece {e} key {k} moved {m} m at {p:?}, span {:?} -> {:?}, eases {:?} -> {:?}",
+            assert!(m < limit, "{name} {stage} piece {e} key {k} moved {m} m at {p:?}, span {:?} -> {:?}, eases {:?} -> {:?}",
                 span(before), span(after), before.edge_recs[i].eases(), after.edge_recs[i].eases());
         }
     }
