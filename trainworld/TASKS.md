@@ -997,6 +997,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6755 [P3] {L:checks} Diagram hidden-lines check loads no NYC lines
   - Context: Found at T-6751's landing 12-16: node trainworld/checks/t2405-diagram-hidden.mjs nyc prints PASS on master with 0 complexes and 0 lines (NaN% covered), so it checks nothing. Its input comes through checks/diagram-saves.mjs openSave. Not looked into.
   - Goal: The check loads NYC's lines and fails when it loads none
+- T-6776 [P3] {L:checks} Hosted test games don't start on a single core
+  - Context: 12-17: t6773's and t6767's hosted North America games both started while other jobs held the cores and got 1 core, so loads timed out, reads took 165 s and t6767's timings were skewed. The game takes whatever is free at start and never grows. Have it wait for its wanted count, or grow when cores free up. About 30 min.
+  - Goal: A worker's hosted game runs on the cores its brief assumes, or says plainly it is waiting for them
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Her 12-16 yes (a-2026-12-16-51) to notes/test-review-2026-12-16.md: cut the 2,241 track tests to a rule-keyed suite of about 500, clearest cuts first; tests no rule row names are judged by agents (matters, or should be a rule). First landing: the gate (at most 5 named tests per row, new track tests name their row) plus the clearest file-level cuts.
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
