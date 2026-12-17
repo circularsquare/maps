@@ -44,9 +44,22 @@ def flights(m):
     return totals, pairs, hubs
 
 
+def verdict(bound, ratio):
+    """How far the model is from one real figure: ok, near or past its limit (None with no ratio)."""
+    if ratio is None:
+        return None
+    if bound == "floor":
+        return "past" if ratio < 1 else "near" if ratio <= 1.25 else "ok"
+    if bound == "ceiling":
+        return "past" if ratio > 1 else "near" if ratio >= 0.8 else "ok"
+    off = max(ratio, 1 / ratio) if ratio > 0 else float("inf")
+    return "ok" if off <= 1.25 else "near" if off <= 2 else "past"
+
+
 def comparison(kind, real, model, bound, **fields):
-    return dict(kind=kind, real=real, model=model, bound="estimate" if bound == "within" else bound,
-                ratio=model / real if real and model is not None else None, **fields)
+    bound = "estimate" if bound == "within" else bound
+    ratio = model / real if real and model is not None else None
+    return dict(kind=kind, real=real, model=model, bound=bound, ratio=ratio, verdict=verdict(bound, ratio), **fields)
 
 
 def survey(row, model, sources, **fields):

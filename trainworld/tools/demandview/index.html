@@ -36,8 +36,10 @@ input[type=search] {width:100%;background:#fff;border:1px solid #bacacf;border-r
 #results button:hover,#results button:focus {background:#eaf5f3}
 #legend {position:absolute;bottom:34px;left:16px;background:white;border-radius:7px;padding:10px 13px;box-shadow:0 2px 9px #142c411a;font-size:12px}
 #legend div {display:flex;gap:9px;align-items:center}
-#legend i {display:inline-block;width:20px;border-top:2px solid #287f78}
-#legend i.dashed {border-top:2px dashed #283644}
+#legend i {display:inline-block;width:20px;border-top:3px solid var(--none)}
+#legend i.ok,.ratio.ok {border-color:var(--ok)}
+#legend i.near,.ratio.near {border-color:var(--near)}
+#legend i.past,.ratio.past {border-color:var(--past)}
 #legend b {width:9px;height:9px;border-radius:50%;background:#68727a;margin:3px 6px}
 #status {background:#f0f6f6;padding:10px 20px;color:#31515e}
 #status:empty {display:none}
@@ -61,6 +63,10 @@ td small {display:block;font-size:11px}
 td button {font-weight:600}
 .tag,.ratio {display:inline-block;border-radius:4px;background:#eef1f3;padding:2px 5px;font-size:11px}
 .tag {color:#465565;margin-right:4px}
+.ratio {border:2px solid transparent}
+.ratio.ok {background:#e0f3e5}
+.ratio.near {background:#f0f7d8}
+.ratio.past {background:#fde3d8}
 #hist {width:100%;display:block}
 #hist rect {fill:#297b74}
 #hist rect:hover,#hist rect:focus {fill:#193e49}
@@ -82,8 +88,10 @@ td button {font-weight:600}
   <div id="map"></div>
   <div id="legend">
     <div><b></b>Population</div>
-    <div><i></i><span id="threshold">Trips per day</span></div>
-    <div><i class="dashed"></i>Survey or flight data</div>
+    <div><i class="none"></i><span id="threshold">Trips per day, no real data</span></div>
+    <div><i class="ok"></i>Real data, not near a limit</div>
+    <div><i class="near"></i>Real data, near a limit</div>
+    <div><i class="past"></i>Real data, past a limit</div>
   </div>
   <form id="finder" role="search">
     <input id="search" type="search" aria-label="Find a place" placeholder="Find a place" autocomplete="off">
@@ -114,6 +122,10 @@ const collection = features => ({type:'FeatureCollection',features})
 const feature = (type,coordinates,properties) => ({type:'Feature',geometry:{type,coordinates},properties})
 const normalize = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const DRAW_MIN = 100, STUB_PX = 26, FLOOR_IGNORED = 5
+// Worst last. The legend and chip CSS read these colours from the same table
+const VERDICTS = ['none','ok','near','past']
+const COLORS = {none:'#287f78',ok:'#2fa84f',near:'#9acd32',past:'#f2541b'}
+for(const v of VERDICTS) document.documentElement.style.setProperty('--'+v,COLORS[v])
 let places, totals, minimum, selected, pairs, generation = 0
 const map = new maplibregl.Map({
   // The game's basemap source: OpenFreeMap's Positron (its style carries the OpenFreeMap and OpenStreetMap credit)
@@ -131,10 +143,10 @@ const ready = new Promise(resolve => map.once('load',resolve))
 const popup = new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10})
 function initMap() {
   map.addSource('links',{type:'geojson',data:collection([])})
-  map.addLayer({id:'routes',type:'line',source:'links',filter:['==',['get','real'],false],
-    paint:{'line-color':'#287f78','line-opacity':0.54,'line-width':['interpolate',['linear'],['get','trips'],100,1.4,1000,2.6,10000,5,100000,8]}})
-  map.addLayer({id:'observed',type:'line',source:'links',filter:['==',['get','real'],true],
-    paint:{'line-color':'#283644','line-dasharray':[3,2],'line-width':1.6}})
+  map.addLayer({id:'routes',type:'line',source:'links',paint:{
+    'line-color':['match',['get','verdict'],...VERDICTS.flatMap(v=>[v,COLORS[v]]),COLORS.none],
+    'line-opacity':['case',['==',['get','verdict'],'none'],0.54,0.9],
+    'line-width':['interpolate',['linear'],['get','trips'],100,1.4,1000,2.6,10000,5,100000,8]}})
   map.addSource('dots',{type:'geojson',data:collection([...places.values()].sort((a,b)=>a.people-b.people)
     .map(p=>feature('Point',point(p),{id:p.id,people:p.people})))})
   map.addLayer({id:'places',type:'circle',source:'dots',paint:{'circle-radius':['interpolate',['linear'],['zoom'],
@@ -157,27 +169,35 @@ function initMap() {
 let linkSet = []
 function drawLinks() {
   const lines = []
-  for(const {from,dest,real,trips} of linkSet) {
+  for(const {from,dest,verdict,trips} of linkSet) {
     const a = map.project(dest), b = map.project(from)
     const d = Math.hypot(b.x-a.x,b.y-a.y)
     if(d<1) continue
     const k = Math.min(STUB_PX,d)/d
     const end = map.unproject([a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k])
-    lines.push(feature('LineString',[dest,[end.lng,end.lat]],{real,trips}))
+    lines.push(feature('LineString',[dest,[end.lng,end.lat]],{verdict,trips}))
   }
   map.getSource('links').setData(collection(lines))
 }
+// A pair with several real figures takes its worst verdict; 'none' means no real data
 function links(p, data) {
   const from = point(p)
-  const observed = new Set(data.comparisons.flatMap(r=>r.places.find(side=>!side.includes(p.id))))
+  const worst = new Map()
+  for(const r of data.comparisons) {
+    if(!r.verdict) continue
+    for(const id of r.places.find(side=>!side.includes(p.id)))
+      if(!worst.has(id) || VERDICTS.indexOf(r.verdict)>VERDICTS.indexOf(worst.get(id))) worst.set(id,r.verdict)
+  }
   linkSet = []
-  function add(id,real,trips) {
+  for(const [id,,trips] of data.pairs) {
+    const verdict = worst.get(id) ?? 'none'
+    if(trips<minimum && verdict==='none') continue
     const dest = point(places.get(id))
     dest[0] += 360*Math.round((p.lon-dest[0])/360)
-    linkSet.push({from,dest,real,trips})
+    linkSet.push({from,dest,verdict,trips})
   }
-  for(const [id,,trips] of data.pairs) if(trips>=minimum) add(id,false,trips)
-  for(const id of observed) add(id,true,0)
+  // Worse verdicts draw last, on top
+  linkSet.sort((a,b)=>VERDICTS.indexOf(a.verdict)-VERDICTS.indexOf(b.verdict))
   drawLinks()
 }
 // A real figure that is a floor and far below the model never constrains it, so it is dropped everywhere
@@ -288,7 +308,7 @@ const button = z => `<button data-id="${esc(z)}">${esc(places.get(z).name)}</but
 const head = labels => `<thead><tr>${labels.map(s=>`<th>${s}</th>`).join('')}</tr></thead>`
 const modes = r => r.modes==='all' ? 'All modes' : [].concat(r.modes).join(' + ')
 function cells(r) {
-  return `<td>${figure(r.real)}</td><td>${figure(r.model)}</td><td><span class="ratio">${r.ratio==null?'—':figure(r.ratio)+'×'}</span></td>`
+  return `<td>${figure(r.real)}</td><td>${figure(r.model)}</td><td><span class="ratio ${r.verdict||''}">${r.ratio==null?'—':figure(r.ratio)+'×'}</span></td>`
 }
 function tag(r) {
   return `<span class="tag">${esc(r.kind)}${r.bound?' · '+r.bound:''}</span>${r.hub?'Hub · connections':''}`
@@ -371,7 +391,7 @@ async function start() {
   await ready
   places=new Map(result.places.map(p=>[p.id,{...p,key:normalize(p.name)}]))
   $('count').textContent=number(places.size)+' places · average day'
-  $('threshold').textContent=minimum+'+ trips per day · width by trips'
+  $('threshold').textContent=minimum+'+ trips per day, no real data'
   $('weekday').textContent=`The default weekday is about ${number(100*(1-1/result.day))}% lower before tourism adjustments.`
   initMap()
   $('search').oninput()
