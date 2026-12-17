@@ -747,6 +747,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6723 landed 12-16 (8744572a0): World Sandbox day-73 load settle now 11 rounds, 3.34 s in its paired native run, a different measure from T-6603's 8.11 s full load before T-6551. Left: one native load of that save on master against a pre-T-6551 build, same method; close if no slower.
   - Goal: Old saves load no slower after T-6551 than before it, World Sandbox day-73 included
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
+- T-6777 [P3] {L:track-simplify} Held Helsinki save keeps its station push on reload
+  - Context: The ignored test t6518_held_saves_keep_station_pushes fails on master (12-17, found under T-6726): Helsinki day 50, level 68, repaired piece 425 key 0 moves 1.8 mm against a 1 mm limit after the split 64-303 to 64-524. Unknown since when. Needs a diagnosis: real drift or a test that pins internals.
+  - Goal: The held-saves station push test passes on master, or is rewritten to check what a player would see
+- T-6779 [P2] {L:track-simplify} {goal:T4} Joins between multi-track pieces always lay correctly
+  - Context: T-6726 lands with a refusal for a join whose rails can't meet within 0.5 m (a known gap against Track 4, not a rule). Her 12-17: 'they should just join correctly.' Make every such join lay its rails so they meet, and delete the refusal. Design round running: notes/T-6726-design-2.md.
+  - Goal: No edit is refused because a join's rails wouldn't meet; the refusal and its message are gone
+  - Other: notes/T-6726-design-2.md
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
