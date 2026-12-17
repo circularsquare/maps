@@ -154,15 +154,18 @@ type Plat = CirclePlat;
 
 /** T-4773: `place` the platform's key (255: it names no track), `across` where it lies across the station in tracks,
  * growing to the right of the way side 0 runs; a side with several platforms has a button each, one on at most */
-function platsFrom(d: Float64Array, w: WorldView, nums?: ReadonlyMap<string, string>): Map<string, Plat[]> {
+function platsFrom(rows: Float64Array, dim: Float64Array | null, w: WorldView, nums?: ReadonlyMap<string, string>): Map<string, Plat[]> {
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = new Map<string, Plat[]>();
-  for (let i = 0; i + 6 < d.length; i += 7) {
-    const id = byNum.get(d[i]);
-    if (id === undefined) continue;
-    const on = d[i + 3] === 1;
-    const num = on ? nums?.get(`${d[i]}/${d[i + 1]}/${d[i + 4]}`) : undefined;
-    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on, place: d[i + 4], across: d[i + 5], pin: d[i + 6], num });
+  for (const d of [rows, dim]) {
+    if (!d) continue;
+    for (let i = 0; i + 6 < d.length; i += 7) {
+      const id = byNum.get(d[i]);
+      if (id === undefined) continue;
+      const on = d[i + 3] === 1;
+      const num = on ? nums?.get(`${d[i]}/${d[i + 1]}/${d[i + 4]}`) : undefined;
+      (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on, place: d[i + 4], across: d[i + 5], pin: d[i + 6], num, against: d === dim });
+    }
   }
   return out;
 }
@@ -442,12 +445,13 @@ export class StopMarkers {
       queryClock({ what: "linePlatforms", line }),
       exact ? queryClock({ what: "linePlatformUsers", line }) : Promise.resolve(null),
       exact ? queryClock({ what: "linePlatformVisits", line }) : Promise.resolve(null),
-    ]).then(([d, u, pv]) => {
+      exact ? queryClock({ what: "linePlatformsAgainst", line }) : Promise.resolve(null),
+    ]).then(([d, u, pv, dim]) => {
       if (!d || asked !== this.platAsked || world.peek() !== w || this.line?.num !== line) return;
       const st = w.lineStats[lineId];
       const flip = exact && lineDrawnReversed(stops, w, !!st?.loop);
       const nums = exact && pv && st?.visits?.length ? platNumbers(exactRows(st.visits, flip), pv) : undefined;
-      this.plats = platsFrom(d, w, nums);
+      this.plats = platsFrom(d, dim, w, nums);
       this.platUsers = u ? platUsersFrom(u, w) : new Map();
       for (const [k, g] of this.platGuess) if (k.startsWith(`${line}:`) && g.n === 0 && g.asked <= asked) this.platGuess.delete(k);
       this.place();
@@ -459,11 +463,12 @@ export class StopMarkers {
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
     if ((!this.exact && !platformButtons.peek()) || NO_CLICK_TIERS.has(tier)) return null;
     const rows = this.plats.get(id);
-    if (rows && (viaTap.peek() || stopRowAdd.peek())) return rows.filter(p => p.place !== ANY_PLACE);
+    if (rows && (viaTap.peek() || stopRowAdd.peek())) return rows.filter(p => !p.against && p.place !== ANY_PLACE);
     return rows ?? null;
   }
 
   private platOn(id: string, p: Plat): boolean {
+    if (p.against) return false;
     return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
   }
 
@@ -500,7 +505,9 @@ export class StopMarkers {
     return stamp;
   }
 
-  private platReachOf(id: string, side: number, place: number): boolean | undefined {
+  private platReachOf(id: string, p: Plat): boolean | undefined {
+    if (p.against) return false;
+    const { side, place } = p;
     this.syncPlatReach();
     const r = this.platReach.get(`${id}/${side}/${place}`);
     return r && r[0] === 1;
@@ -512,7 +519,9 @@ export class StopMarkers {
   }
 
   /** T-5237: a refused platform's hover gives the same reason as the click. */
-  private platWhy(id: string, side: number, place: number): string {
+  private platWhy(id: string, p: Plat): string {
+    if (p.against) return t("stopMarkers.wrongWay");
+    const { side, place } = p;
     const r = this.platReach.get(`${id}/${side}/${place}`);
     return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
   }
@@ -522,13 +531,21 @@ export class StopMarkers {
     if (!this.line || this.hoverPlat?.id !== id) return;
     this.syncPlatReach();
     const keyOf = (p: Pick<Plat, "side" | "place">) => `${id}/${p.side}/${p.place}`;
-    const button = this.plats.get(id)?.find((p) => !this.platReachAsked.has(keyOf(p)));
-    if (!button) return;
+    const nextButton = () => {
+      const h = this.hoverPlat;
+      const rows = this.plats.get(id);
+      const hovered = rows?.find(p => p.side === h?.side && p.place === h.place);
+      if (!hovered || hovered.against) return;
+      const unasked = (p: Plat) => !p.against && !this.platReachAsked.has(keyOf(p));
+      return unasked(hovered) ? hovered : rows?.find(unasked);
+    };
+    if (!nextButton()) return;
     pointerRead.ask(() => {
       if (!this.line || this.hoverPlat?.id !== id) return;
       const stamp = this.syncPlatReach();
       // An edit can clear the answers while we wait for the pointer slot.
-      const next = this.platReachAsked.has(keyOf(this.hoverPlat)) ? button : this.hoverPlat;
+      const next = nextButton();
+      if (!next) return;
       const { side, place } = next;
       const key = keyOf(next);
       this.platReachAsked.add(key);
@@ -853,7 +870,7 @@ export class StopMarkers {
       const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
-      const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
+      const reach = isOn ? true : this.platReachOf(id, p);
       const unreachable = reach === false;
       const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
       const auto = isOn && (any || p.pin === 0);
@@ -1104,14 +1121,14 @@ export class StopMarkers {
       const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
       const isOn = this.platOn(id, p);
-      const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
+      const reach = isOn ? true : this.platReachOf(id, p);
       const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
       const pin = isOn ? (p.pin ?? -1) : -1;
       const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
       const action = isOn
         ? [...pinNote, t("stopMarkers.platformOff")]
         : reach === false
-          ? [this.platWhy(id, p.side, p.place)]
+          ? [this.platWhy(id, p)]
           : reach === true
             ? [t(this.platMoves(id, p.side, p.place) ? "stopMarkers.platformMove" : "stopMarkers.platformOn")]
             : [];
@@ -1271,8 +1288,8 @@ export class StopMarkers {
     const h = this.hit(px, py);
     if (h?.id === id && h.side !== null) {
       const p = this.plats.get(id)?.find((q) => q.side === h.side && q.place === h.place);
-      if (p && !this.platOn(id, p) && this.platReachOf(id, h.side, h.place) === false) {
-        const msg = this.platWhy(id, h.side, h.place);
+      if (p && !this.platOn(id, p) && this.platReachOf(id, p) === false) {
+        const msg = this.platWhy(id, p);
         this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, msg);
         return;
       }

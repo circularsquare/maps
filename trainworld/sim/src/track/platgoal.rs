@@ -40,11 +40,22 @@ impl Network {
     /// The keys of the platforms at station `n` that trains arriving from `side` stop at, one per track, where its
     /// platforms name their tracks; empty elsewhere.
     pub fn side_places(&self, n: u32, side: u8) -> Vec<u8> {
+        self.track_places(n, side, self.side_arriving_tracks(n, side))
+    }
+
+    pub(crate) fn against_places(&self, n: u32, side: u8) -> Vec<u8> {
+        let tracks = self.side_tracks(n, side).into_iter().filter_map(|(t, bit)| {
+            (self.track(t).way == (WAY_AB | WAY_BA) ^ bit).then_some(t)
+        });
+        self.track_places(n, side, tracks)
+    }
+
+    fn track_places(&self, n: u32, side: u8, tracks: impl IntoIterator<Item = super::compile::TrackId>) -> Vec<u8> {
         let mut out: Vec<u8> = vec![];
         if !self.node_ok(n) || !self.by_track(n) {
             return out;
         }
-        for t in self.side_arriving_tracks(n, side) {
+        for t in tracks {
             if let Some(p) = self.arrive_place(n, side, t) {
                 if !out.contains(&p) {
                     out.push(p);

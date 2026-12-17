@@ -20,6 +20,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   stopTiers: (a, q) => a.stop_tiers(q.line),
   markerTiers: (a, q) => a.marker_tiers(q.line),
   loopTiers: (a, q) => a.loop_tiers(q.line),
+  linePlatformsAgainst: (a, q) => a.line_platforms_against(q.line),
   linePlatforms: (a, q) => a.line_platforms(q.line),
   linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
   linePlatformVisits: (a, q) => new Float64Array(a.line_platform_visits(q.line)),

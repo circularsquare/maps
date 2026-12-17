@@ -683,6 +683,10 @@ impl Network {
     }
     /// Tracks arriving at station `n` from `side` (0 or 1). Shared by `side_places`, `platform_ways`, and `side_stops`.
     pub(crate) fn side_arriving_tracks(&self, n: u32, side: u8) -> Vec<TrackId> {
+        self.side_tracks(n, side).into_iter().filter_map(|(t, bit)| (self.track(t).way & bit != 0).then_some(t)).collect()
+    }
+
+    pub(crate) fn side_tracks(&self, n: u32, side: u8) -> Vec<(TrackId, u8)> {
         let mut out = vec![];
         if side >= 2 || !self.node_ok(n) {
             return out;
@@ -690,9 +694,7 @@ impl Network {
         if let Some((e, _)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
             let bit = if side == 0 { WAY_AB } else { WAY_BA };
             for t in self.piece_tracks(e) {
-                if self.track(t).way & bit != 0 {
-                    out.push(t);
-                }
+                out.push((t, bit));
             }
             return out;
         }
@@ -702,9 +704,7 @@ impl Network {
             let (e, w) = (c >> 1, c & 1);
             let inn = if w == 0 { WAY_BA } else { WAY_AB };
             for t in self.piece_tracks(e) {
-                if self.track(t).way & inn != 0 {
-                    out.push(t);
-                }
+                out.push((t, inn));
             }
         }
         out

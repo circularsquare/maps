@@ -76,8 +76,6 @@ fn exact_places_for_side(net: &Network, s: u32, side: u8, at_end: bool) -> Vec<u
     net.station_places(s).into_iter().filter(|p| reach.contains(p)).collect()
 }
 
-/// Sides checked for station `s`; in exact mode, `by_track` multi-track through stations check both sides `[0, 1]`
-/// (a side with no reachable platform shows no circle).
 fn platform_sides_for(net: &Network, s: u32, exact: bool) -> &'static [u8] {
     if !exact {
         return platform_sides(net, s);
@@ -85,17 +83,14 @@ fn platform_sides_for(net: &Network, s: u32, exact: bool) -> &'static [u8] {
     if !net.node_ok(s) || !net.is_station(s) || net.is_port(s) || net.trackless(s) {
         return &[];
     }
+    if exact_both_sides(net, s) { &[0, 1] } else { platform_sides(net, s) }
+}
+
+fn exact_both_sides(net: &Network, s: u32) -> bool {
     let through = net.anchor_of(s).is_some() || net.port_count(s) == 2;
-    if net.by_track(s) && through && !net.leg_stop(s) {
-        let multi = net
-            .anchor_of(s)
-            .map(|(e, _)| net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2)
-            .unwrap_or_else(|| net.node_ports[s as usize].ends().iter().any(|&c| net.edge_ok(c >> 1) && net.edge_recs[(c >> 1) as usize].n() >= 2));
-        if multi {
-            return &[0, 1];
-        }
-    }
-    platform_sides(net, s)
+    let multi = |e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2;
+    net.by_track(s) && through && !net.leg_stop(s)
+        && net.anchor_of(s).map(|(e, _)| multi(e)).unwrap_or_else(|| net.node_ports[s as usize].ends().iter().any(|&c| multi(c >> 1)))
 }
 
 /// The way trains run at platform `side` of station `s`: arriving by side 0 runs along the node's heading.
@@ -309,7 +304,22 @@ impl TrackApi {
         let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, runs, plats, s, Some(&mut out), None);
+            station_platforms(net, &d, runs, plats, s, Some(&mut out), None, None);
+        }
+        out
+    }
+
+    pub fn line_platforms_against(&self, line: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        let Some(d) = net.line_data(line) else { return vec![] };
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() {
+            return vec![];
+        }
+        let runs = crate::track::net::made(&d);
+        let plats = net.line_plats(line);
+        let mut out = vec![];
+        for s in 0..net.node_count() as u32 {
+            station_platforms(net, &d, runs, plats, s, None, None, Some(&mut out));
         }
         out
     }
@@ -329,7 +339,7 @@ impl TrackApi {
         let mut out = vec![];
         for s in runs[0].iter().chain(runs[1].iter()).map(|rs| rs.node) {
             if seen.insert(s) {
-                station_platforms(net, &d, runs, plats, s, None, Some(&mut out));
+                station_platforms(net, &d, runs, plats, s, None, Some(&mut out), None);
             }
         }
         out
@@ -921,7 +931,7 @@ impl TrackApi {
             return None;
         }
         let mut rows = vec![];
-        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), station, Some(&mut rows), None);
+        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), station, Some(&mut rows), None, None);
         Some((d, rows))
     }
 
@@ -1356,6 +1366,7 @@ fn station_platforms(
     s: u32,
     mut out: Option<&mut Vec<f64>>,
     mut pairs: Option<&mut Vec<f64>>,
+    mut against: Option<&mut Vec<f64>>,
 ) {
     let n = d.stops.len();
     let balloon = d.balloon();
@@ -1363,7 +1374,18 @@ fn station_platforms(
         let Some(h) = heading(net, s, side) else { continue };
         let row = |on: bool, place: f64, across: f64, pin: f64| [s as f64, side as f64, h, if on { 1.0 } else { 0.0 }, place, across, pin];
         let pair = |place: f64, r: usize, i: usize| -> [f64; PLAT_VISIT_STRIDE] { [s as f64, side as f64, place, r as f64, i as f64] };
+        if against.is_some() && !exact_both_sides(net, s) {
+            continue;
+        }
         let (places, end) = open_end(net, d, s, side);
+        if let Some(dim) = against.as_deref_mut() {
+            for p in net.against_places(s, side) {
+                if !places.contains(&p) {
+                    dim.extend(row(false, p as f64, net.place_slot(s, p) as f64, -1.0));
+                }
+            }
+            continue;
+        }
         if let Some(e) = &end {
             if let Some(out) = out.as_deref_mut() {
                 out.extend(row(e.lit, ANY_PLACE as f64, 0.0, if e.lit { 0.0 } else { -1.0 }));

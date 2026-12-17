@@ -18,6 +18,7 @@ export interface CirclePlat {
   on: boolean;
   place: number;
   across: number;
+  against?: boolean;
   pin?: number;
   /** T-6207: 1-based stop number(s) from the sim's `line_platform_visits`, e.g. "1" or "3, 9". */
   num?: string;

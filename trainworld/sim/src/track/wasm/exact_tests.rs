@@ -828,6 +828,37 @@ fn t6080_reversed_double_keeps_its_way() {
     assert!(s.a.w.net.edge_recs[s.main as usize].recs().iter().all(|r| r.set), "both tracks stay set");
 }
 
+#[test]
+fn t6834_dim_circles_mark_one_way_platforms() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert!(s.a.line_platforms_against(s.line).is_empty());
+    assert_eq!(s.a.set_line_exact(s.line, true), 0, "{}", s.a.issues());
+    let check = |a: &TrackApi| {
+        let offered = a.line_platforms(s.line);
+        let dim = a.line_platforms_against(s.line);
+        let ways = a.w.net.slot_ways(s.main);
+        for row in dim.chunks_exact(7) {
+            assert!(!offered.chunks_exact(7).any(|c| c[..2] == row[..2] && c[4] == row[4]), "also offered: {row:?}");
+        }
+        for (side, bit) in [WAY_AB, WAY_BA].into_iter().enumerate() {
+            let mid = |rows: &[f64]| -> Vec<u8> {
+                rows.chunks_exact(7).filter(|r| r[0] as u32 == s.mid && r[1] as usize == side).map(|r| r[4] as u8).collect()
+            };
+            let (normal, reverse) = (mid(&offered), mid(&dim));
+            assert_eq!(normal.len() + reverse.len(), 2);
+            for (slot, rec) in a.w.net.edge_recs[s.main as usize].recs().iter().enumerate() {
+                assert_eq!(normal.contains(&rec.key), ways[slot] & bit != 0);
+                assert_eq!(reverse.contains(&rec.key), ways[slot] & bit == 0);
+            }
+        }
+    };
+    check(&s.a);
+    assert_eq!(s.a.set_tracks_way(&[s.main], &[0], &[WAY_AB | WAY_BA]), 0, "{}", s.a.issues());
+    check(&s.a);
+}
+
 /// T-6827: clicking any offered platform circle on an exact line never changes any piece's `slot_ways`, `way`, or `set`.
 #[test]
 fn t6827_stop_clicks_never_change_ways() {

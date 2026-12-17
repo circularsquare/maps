@@ -578,6 +578,7 @@ export type ToClock =
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }
         | { what: "loopTiers"; line: number }
+        | { what: "linePlatformsAgainst"; line: number }
         | { what: "linePlatforms"; line: number }
         | { what: "linePlatformUsers"; line: number }
         | { what: "linePlatformVisits"; line: number }
