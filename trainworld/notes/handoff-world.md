@@ -21,7 +21,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (OSM recommended). Show her Serbia/Poland's targets before the pass. Next: brief the build (Opus); it touches sim/
    and app/, so trainworld orchestrator lands it. Ack filed.
 3. **Explorer (twdemand):** T-6803 and T-6810 landed (stubs, colours). T-6812 briefed, not launched
-   (scratch/orchestrator/brief-t6812.md; add: twtrips Airports tab leaves the Before and after map above it).
+   (scratch/orchestrator/brief-t6812.md). twtrips fixes for one small builder: the Airports tab leaves the Before and after map above it; her 12-17 "when hovering over a country that is selected i'd like to see what the overall today/after/real figures are for like total trips from this country to anywhere, and total trips to this country from anywhere".
    Then T-6813 (status warning), T-6741 stage 3 (dials).
 4. **Done 12-17:** China (T-6709), Korea (T-6793), the Philippines (T-6809, T-6056), T-6802 (freeze refresh step),
    T-6716 (check 1,630 pairs 1.000). Thinking stage, start nothing: T-6818 (far trips from flights), T-6778 (purposes).
