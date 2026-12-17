@@ -22,6 +22,8 @@
 
 **Call made mid-build, 12-16 19:33 (orchestrator, answering t6705c's question 1):** Use this shorter R80 sentence (29 words; same meaning, 'within 450 m of' covers before or past): 'A line's turnback crossover goes on its own tracks within 450 m of its platform where its round trip is quickest, else at the nearest place that fits one.' The gate has no override. I'm putting the shortening to Anita; if she changes it, I'll tell you or fix it at landing. Carry on. Question: "The track rules gate rejects the approved R80 wording at 35 words (limit 30). Should I leave the exact approved wording for your override, or use a shorter sentence? I recommend keeping the approved wording for override because it is settled in a-2026-12-16-46."
 
+**Call made mid-build, 12-16 19:34 (orchestrator, to t6705c):** Anita approved the 29-word R80 ('yes', ask a-2026-12-16-48). Keep it as given.
+
 ## Design round 2 (12-16)
 Read against master ba7972787, tree t6705b's diff and its notes/T-6705-diagnosis.md. **t6705b stays the base**: its
 model is the plan's. This section overrides any later line or mid-build call it contradicts.
