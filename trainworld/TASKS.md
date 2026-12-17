@@ -68,10 +68,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 12-17: always have work planned ahead. Today the cores sat idle while the Philippines plan was written. handoff.py status and the hourly watchdog say nothing when the queue holds no ready job and no checked country plan waits behind the running one.
   - Goal: The world orchestrator is told, without looking, when the next country has no checked plan.
   - Other: docs/orchestrator-world.md Plan ahead
-- T-6841 [P2] {L:world-tooling} twtrips country totals on hover, Airports tab map fix (taking, 2026-12-17, agent t6841)
-  - Context: Her 12-17: hovering a selected country shows its total today, after and real trips from it to anywhere and to it from anywhere. Also the Airports tab leaves the Before and after map above it. Page: tools/gtmdview (twtrips). About 30 min.
-  - Goal: She reads a country's whole trips abroad at a glance, and each twtrips tab shows only its own map.
-  - Other: notes/T-6730.md
 - T-6847 [P3] {L:world-tooling} Explorer shows airport catchments for flight pairs (T-6730 L4)
   - Context: T-6730's fourth landing, tools only: the demand explorer compares flight pairs with trips between the two airports' catchments. Plan: notes/T-6730-plan.md L4. About 45 min.
   - Goal: The explorer's flight rows compare like with like.
@@ -216,7 +212,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
-  - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
+  - Context: Dropping an end stop on NYC is still about 560-860 ms built against live's 177-250: the new crossover's band geometry (b.steady), the shared apply gap every stop drop has (middle drop 276 vs 172 ms); speeds are T-6837.
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -823,16 +819,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
-- T-6820 [P2] {L:track-rework} {goal:T5} A single carrying on a double's run joins both tracks (taking, 2026-12-17, agent b6820)
-  - Context: Her 12-17 (a-2026-12-17-10): draw a double, keep placing and switch to single: the single joins both tracks; new row R105. L1 of notes/T-6483-plan.md: deletes the bend-side guess in single_track_pick, one test flips; a single started at a clicked track still joins only that one. About 40 min.
-  - Goal: A single that carries on a double's run with no track clicked joins both tracks, and the double's rails don't move
-  - Other: notes/T-6483-plan.md
-- T-6821 [P2] {L:track-rework} {after:T-6820} {goal:T5} Narrower runs carrying on a wider one join all tracks
+- T-6821 [P2] {L:track-rework} {goal:T5} Narrower runs carrying on a wider one join all tracks
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
-- T-6822 [P1] {L:track-rework} {goal:T3} A manual crossover counts for a line's turnback (taking, 2026-12-17, agent t6822)
-  - Context: Her 12-17 playtest (Berlin, Friesenstrasse; artifacts/trainworld/review/xover-berlin-2026-12-17.png and -3): she placed a crossover between the two singles a double splits into, and the line still says 'No room for a turnback crossover at Friesenstrasse' though a path exists. Grep notes/repeats.md first.
-  - Goal: A line's turnback uses a crossover the player placed when it gives the path, and the refusal goes
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
   - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
   - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
@@ -945,6 +934,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
   - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
+- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
+  - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
+  - Goal: A worker always reads the current plan for its task.
 - T-6259 [P3] {L:board} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
