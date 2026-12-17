@@ -139,7 +139,7 @@ const BESIDE_STEP_M: f64 = 10.0;
 /// T-5088: how often a moved track is checked for clearance against neighbouring tracks along its spread, m.
 const CLEAR_STEP_M: f64 = 5.0;
 /// T-5088: least centre-to-centre clearance a moved track keeps from an unmoved or oppositely-moved neighbour, ground m.
-const CLEAR_OTHER_M: f64 = TRACK_PITCH_M - 0.1;
+pub(crate) const CLEAR_OTHER_M: f64 = TRACK_PITCH_M - 0.1;
 /// T-5088: least clearance between two tracks moved the same way by one station (allows small arc-length phase shift on curves), ground m.
 const CLEAR_SAME_M: f64 = TRACK_PITCH_M - 0.5;
 /// The most a track beside may differ in height from the hovered piece's, m.

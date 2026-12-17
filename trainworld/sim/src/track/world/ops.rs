@@ -272,7 +272,19 @@ impl TrackWorld {
         };
         let mut followed = roots(followed_stations);
         followed.extend(held_relays.keys().copied());
-        for sn in laid.iter().copied().chain(followed.iter().copied()).chain(roots(&plan.surviving_nodes)) {
+        let surviving = roots(&plan.surviving_nodes);
+        // Both clearance checks must see the station's push only once.
+        let mut covered = crate::track::ends::LaidEnds::default();
+        for &n in &laid {
+            let nodes = net.station_of(n).map_or(std::slice::from_ref(&n), |s| net.station_nodes(s));
+            for &m in nodes {
+                covered.moves.extend(net.covered_shift_ends(m).moves);
+            }
+        }
+        let ends = self.end_ops(&covered);
+        let moved = (!ends.is_empty()).then(|| self.apply_and_derive_with(Op::Batch(ends), true, note).ok()).flatten();
+        let net = &self.net;
+        for sn in laid.iter().copied().chain(followed.iter().copied()).chain(surviving) {
             if done.contains(&sn) || !net.node_ok(sn) {
                 continue;
             }
@@ -316,6 +328,15 @@ impl TrackWorld {
                 record_result(net, sm, &cluster, res, false, &mut done, &mut spread_ops, &mut spread_issues);
             }
         }
+        if let Some((undo, touched, derived)) = moved {
+            if spread_issues.is_empty() {
+                merge_derived(t, der, touched, derived);
+                *inv = Op::Batch(vec![undo, std::mem::replace(inv, Op::Batch(vec![]))]);
+            } else {
+                let _ = self.apply_and_derive_with(undo, true, note);
+            }
+        }
+        let net = &self.net;
         let mut meetings = plan.meetings;
         let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
             if ops.is_empty() { return; }
@@ -339,18 +360,6 @@ impl TrackWorld {
             }
         }
         apply_batch(self, spread_ops);
-        if spread_issues.is_empty() {
-            let mut covered = crate::track::ends::LaidEnds::default();
-            for &n in &laid {
-                let net = &self.net;
-                let nodes = net.station_of(n).map_or(std::slice::from_ref(&n), |s| net.station_nodes(s));
-                for &m in nodes {
-                    covered.tracks.extend(net.covered_shift_ends(m).tracks);
-                }
-            }
-            let ends = self.end_ops(&covered);
-            apply_batch(self, ends);
-        }
         // Freeze the neighbours before any refresh so a newly met seam cannot propagate the edit.
         if spread_issues.is_empty() && (!done.is_empty() || !was.is_empty()) {
             let net = &self.net;

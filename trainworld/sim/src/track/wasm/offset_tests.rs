@@ -934,13 +934,14 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         let v_after = d.w.net.track_limits(ds, k, cap_d).iter().map(|l| l.v).fold(cap_d, f64::min);
         assert!(v_after >= min_v_d[i] - 1e-6, "t5230 slot {i} speed dropped: {v_after} < {}", min_v_d[i]);
     }
-    // The longer platform reaches the connector's own shift.
     assert_eq!(d.set_station_props(st_d, 220, "S".into()), 0, "{}", d.issues());
     let ds_offs_edit = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
     let conn_start_edit = d.w.net.slot_offs_at(conn, 0.0);
     for (got, want) in ds_offs_edit.iter().zip(&conn_start_edit) {
         assert!((got - want).abs() < 1e-3, "after platform edit pieces did not meet: {ds_offs_edit:?} vs {conn_start_edit:?}");
     }
+    // 8. The connector's whole-stroke blend must stay flat beneath the longer platform.
+    lengthen_onto_connector(&mut d, st_d, ds, &[conn]);
 }
 
 fn assert_connector_meets(a: &TrackApi, e: u32, conn: u32) {
@@ -953,10 +954,28 @@ fn assert_connector_meets(a: &TrackApi, e: u32, conn: u32) {
     }
 }
 
-fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, conn: u32) {
+fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, pieces: &[u32]) {
+    let conn = pieces[0];
+    let tail = *pieces.last().unwrap();
+    let len_tail = a.w.net.edge_len[tail as usize] as usize;
+    let before: Vec<_> = (0..=len_tail).map(|s| a.w.net.slot_offs_at(tail, s as f64)).collect();
+    let reach = |net: &Network| {
+        let ramps = net.edge_recs[tail as usize].eases().iter().filter(|r| r.d[0] != 0)
+            .map(|r| (r.pos_m()[0] + r.len_m()[0]).min(r.win_m()[1]));
+        ramps.chain(net.stored_spread(st).iter().filter(|p| p.piece == tail).map(|p| p.s[1] + p.l[1])).fold(0.0, f64::max)
+    };
+    let old = reach(&a.w.net);
     assert_eq!(a.set_station_props(st, 280, "S".into()), 0, "{}", a.issues());
     assert_connector_meets(a, e, conn);
     let net = &a.w.net;
+    let past = old.max(reach(net)).ceil() as usize;
+    assert!(past <= len_tail);
+    for s in past..=len_tail {
+        let now = net.slot_offs_at(tail, s as f64);
+        for (x, y) in now.iter().zip(&before[s]) {
+            assert!((x - y).abs() < 1e-3, "past ramps at {s}: {now:?} vs {:?}", before[s]);
+        }
+    }
     let len = net.edge_len[e as usize];
     for (r, t) in net.edge_recs[e as usize].recs().iter().zip(net.edge_recs[conn as usize].recs()) {
         let x = net.track_laid_at(e, r.key, len);
@@ -964,7 +983,15 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, conn: u32) {
         assert!((x - y).abs() < 1e-3, "station-free offsets {x} vs {y}");
     }
     let mid = net.slot_offs_at(e, 290.0);
-    for (piece, start, end) in [(e, 150, 400), (conn, 0, 30)] {
+    let mut left = 30;
+    let mut spans = vec![(e, 150, 400)];
+    for &piece in pieces {
+        let end = left.min(net.edge_len[piece as usize].round() as usize);
+        spans.push((piece, 0, end));
+        left -= end;
+    }
+    assert_eq!(left, 0);
+    for (piece, start, end) in spans {
         for s in (start..=end).step_by(5) {
             let offsets = net.slot_offs_at(piece, s as f64);
             for (x, y) in offsets.iter().zip(&mid) {
@@ -985,25 +1012,48 @@ fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, conn: u32) {
 
 #[test]
 fn t6647_lengthening_onto_track_drawn_off_the_curve() {
-    for template in [super::stations::TEMPLATE_SIDE, super::stations::TEMPLATE_ISLAND] {
-        for tracks in [2, 4] {
-            let mut a = api();
-            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
-            let e = a.route_pieces[0];
-            assert_eq!(a.add_station_as(3, e, 290.0, 0.0, 200, "S".into(), template, tracks, 290.0, 0.0), 0, "{}", a.issues());
-            let st = a.last_stations()[0];
-            let n = node_near(&a, 400.0, 0.0);
-            assert_eq!(a.add_route(&ends(at_node(&a, n), free(1000.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
-            let conn = a.route_pieces[0];
-            let before = snapshot_rails(&a.w.net, 2.0);
-            lengthen_onto_connector(&mut a, st, e, conn);
-            assert_eq!(a.undo(), 0, "{}", a.issues());
-            assert_rails_kept("t6647", &a.w.net, &before, 1.0);
-            assert_eq!(a.redo(), 0, "{}", a.issues());
-            assert_eq!(a.set_station_props(st, 200, "S".into()), 0, "{}", a.issues());
-            assert_connector_meets(&a, e, conn);
-        }
+    use super::stations::{TEMPLATE_SIDE as SIDE, TEMPLATE_ISLAND as ISLAND, TEMPLATE_SINGLE as SINGLE};
+    for (template, tracks, click) in [
+        (SIDE, 2, None), (SIDE, 4, None), (ISLAND, 2, None), (ISLAND, 4, None),
+        (SINGLE, 4, None), (ISLAND, 2, Some(420.0)), (ISLAND, 2, Some(430.0)),
+    ] {
+        let (mut a, st, e, pieces) = connector_scene(template, tracks, click);
+        let before = snapshot_rails(&a.w.net, 2.0);
+        lengthen_onto_connector(&mut a, st, e, &pieces);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_rails_kept("t6647", &a.w.net, &before, 1.0);
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(a.set_station_props(st, 200, "S".into()), 0, "{}", a.issues());
+        assert_connector_meets(&a, e, pieces[0]);
     }
+}
+
+fn connector_scene(template: u8, tracks: u8, click: Option<f64>) -> (TrackApi, u32, u32, Vec<u32>) {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    assert_eq!(a.add_station_as(3, e, 290.0, 0.0, 200, "S".into(), template, tracks, 290.0, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    let mut pieces = vec![];
+    let mut from = 400.0;
+    for x in click.into_iter().chain([1000.0]) {
+        let n = node_near(&a, from, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n), free(x, 0.0)), &[], tracks, false), 0, "{}", a.issues());
+        pieces.extend_from_slice(&a.route_pieces);
+        from = x;
+    }
+    assert_eq!(pieces.len(), 1 + usize::from(click.is_some()));
+    (a, st, e, pieces)
+}
+
+#[test]
+fn t6762_a_track_beside_the_connector_is_not_refused() {
+    let (mut a, st, e, pieces) = connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
+    let net = &a.w.net;
+    let p = net.stored_spread(st).iter().find(|p| p.piece == e && p.d > 0.0).unwrap();
+    let y = net.track_off_at(e, p.key, 290.0) + crate::track::net::CLEAR_OTHER_M + p.d.abs() / 2.0;
+    assert_eq!(a.add_route(&ends(free(410.0, y), free(1000.0, y)), &[], 1, false), 0, "{}", a.issues());
+    lengthen_onto_connector(&mut a, st, e, &pieces);
 }
 
 /// T-5261: drawing a single track from an island station's left rail to merge onto a single tail track on the right
@@ -3326,7 +3376,7 @@ fn t6571_no_platform_keeps_exact_stored_eases() {
         assert_eq!(a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 500.0, jy, 0.0], &[], second, false), 0, "{label}: {}", a.issues());
         let e = a.route_pieces[0];
         let len = a.w.net.edge_len[e as usize];
-        assert_eq!(a.w.net.end_room(e), ([len, len], false), "{label}: no platform");
+        assert_eq!(a.w.net.end_room(e), ([len, len], false, [0.0; 2]), "{label}: no platform");
         let eases = a.w.net.edge_recs[e as usize].eases();
         let jump = eases.iter().fold([0.0_f64; 2], |acc, r| [acc[0].max(r.d_m()[0].abs()), acc[1].max(r.d_m()[1].abs())]);
         let want_rlen = ramp_lens(jump, len, |_| false);
@@ -3342,7 +3392,7 @@ fn t6571_no_platform_keeps_exact_stored_eases() {
         if !s.a.w.net.edge_ok(e) {
             continue;
         }
-        let (room, has_plat) = s.a.w.net.end_room(e);
+        let (room, has_plat, _) = s.a.w.net.end_room(e);
         if has_plat {
             continue;
         }
