@@ -4,6 +4,9 @@ python pipeline/fit_board.py measure JP
 python pipeline/fit_board.py measure IT --root STAGE --label "No cut"
 python pipeline/fit_board.py yes IT
 python pipeline/fit_board.py settle --before FILE
+python pipeline/fit_board.py refresh     (every country whose packs changed since its measure)
+
+trip_bands counts a country's packs on OMP_NUM_THREADS threads.
 """
 import argparse
 import csv
@@ -17,6 +20,7 @@ from pathlib import Path
 import borders
 import census_targets as census
 from shared_lock import held as lock, is_held, write_atomic
+import progress  # tools/, which shared_lock puts on the path
 import run_report
 import simbin
 import survey_targets as survey
@@ -393,7 +397,7 @@ def held_words(rows):
 def measure_stale(root=ROOT, only=None, *, sim=None, target=None):
     rows = records(root)
     folder = root / "data/packs"
-    measured, errors = [], {}
+    measured, errors, stale = [], {}, []
     options = {}
     live = {r["country"]: r for r in rows if r["state"] == "live"}
     for cc in live if only is None else sorted(only):
@@ -408,11 +412,19 @@ def measure_stale(root=ROOT, only=None, *, sim=None, target=None):
                         chosen = uses_reach(pack_headers(folder, ids), reach)
                         measured.append(dict(row, reach=reach, chosen=chosen))
                     continue
-            if sim and not options:
-                options["binary"] = build_trip_bands(root, sim, target)
-            measured.append(measure(cc, root, **options))
+            stale.append(cc)
         except (Exception, SystemExit) as exc:
             errors[cc] = f"{cc}: {exc}"
+    with progress.Progress("fit board measuring", total=len(stale)) as status:
+        for cc in stale:
+            run_report.check_stop()
+            status.step(cc)
+            try:
+                if sim and not options:
+                    options["binary"] = build_trip_bands(root, sim, target)
+                measured.append(measure(cc, root, **options))
+            except (Exception, SystemExit) as exc:
+                errors[cc] = f"{cc}: {exc}"
     run_report.check_stop()
     if measured or errors or any(row.get("ranges") != ranges(row) or
                                  row.get("default_reach") != default_reach(row["country"])
@@ -445,6 +457,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("yes").add_argument("cc", type=str.upper)
+    commands.add_parser("refresh")
     for name in ("stamps", "settle"):
         sub = commands.add_parser(name)
         sub.add_argument("--countries", type=lambda s: set(s.split(",")))
@@ -463,6 +476,9 @@ def main():
         return write_stamps(ROOT, args.path, args.countries)
     if args.command == "settle":
         print("RESULT " + json.dumps(settle(ROOT, args.before, args.countries)), flush=True)
+        return
+    if args.command == "refresh":
+        print("RESULT " + json.dumps({"fit_held": sorted(measure_stale(ROOT))}), flush=True)
         return
     if args.command == "yes":
         import freeze

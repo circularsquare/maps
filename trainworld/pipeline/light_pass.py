@@ -223,7 +223,7 @@ class Run:
     def fit(self, before):
         log = self.logs / "fit.log"
         start = log.stat().st_size if log.exists() else 0
-        self.step("fit", self.tw("fit_board", "settle", "--before", str(before)))
+        self.step("fit", self.tw("fit_board", "settle", "--before", str(before)), env=self.threads())
         with log.open("rb") as f:
             f.seek(start)
             result = run_report.step_result(f.read().decode("utf-8", errors="replace"))
@@ -232,7 +232,7 @@ class Run:
         before.unlink()
 
     def freeze(self):
-        self.step("freeze", self.tw("freeze", "--locked"))  # this run holds the packs lock
+        self.step("freeze", self.tw("freeze", "--locked"), env=self.threads())  # this run holds the packs lock
 
     def go(self, start):
         os.environ.setdefault("TW_CORE_POOL", "world")

@@ -439,6 +439,7 @@ class Run(Rebuild):
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"### {datetime.datetime.now().isoformat(timespec='seconds')} {name} {' '.join(args)}\n")
             f.flush()
+            start = log.stat().st_size  # a log is shared by steps and reruns: only this step's own lines are its result
             p = subprocess.Popen([sys.executable, "-I", "-u", str(HERE / "world_run.py"), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
             limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
@@ -469,7 +470,9 @@ class Run(Rebuild):
                           flush=True)
                     said = True
         secs = round(time.time() - t0, 1)
-        text = log.read_text(encoding="utf-8", errors="replace")
+        with open(log, "rb") as f:
+            f.seek(start)
+            text = f.read().decode("utf-8", errors="replace")
         res = run_report.step_result(text)
         if code is None:
             res = why or f"stopped after {limit / 60:.0f} minutes (STEP_LIMIT_S); last lines: " + " | ".join(text.rstrip().splitlines()[-3:])
@@ -1202,7 +1205,9 @@ class Run(Rebuild):
         try:  # any fault before verdicts unregisters the whole chunk and stops Vite
             try:
                 env.update({"BASE": self.start_vite(L), "WORKERS": "1"} if self.browser else {})
-                ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env, abort=self.vite_error if self.browser else None)
+                # the chunk holds GATE_SLOTS of the run's slots while builds may go on (its rates program counts on them)
+                ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", threads=min(GATE_SLOTS, self.jobs), env=env,
+                                        abort=self.vite_error if self.browser else None)
                 broken = self.vite_error() if self.browser else None
             finally:
                 self.stop_vite()
@@ -1454,7 +1459,7 @@ class Run(Rebuild):
             print("  not frozen for publishing: the market step failed", flush=True)
             return
         args = ["settle", "--before", str(self.logs / "fit-before.json")] + self.fit_args
-        ok, _, res = self.step("fit_board", args, self.logs / "fit.log", threads=1)
+        ok, _, res = self.step("fit_board", args, self.logs / "fit.log")
         if self.stop_asked():
             return
         if not ok or not isinstance(res, dict) or "fit_held_job" not in res:
@@ -1465,7 +1470,14 @@ class Run(Rebuild):
         if others := [b for b in freeze.live_runs(self.root) if b != f"batch-{self.batch}"]:
             print(f"  not frozen for publishing: {' '.join(others)} live", flush=True)
             return
-        ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
+        # Other countries' stale measures (a market change outside any run) are refreshed under the fit board's
+        # limit, so the freeze step's own limit holds however many there are.
+        ok, _, res = self.step("fit_board", ["refresh"], self.logs / "fit-refresh.log")
+        if self.stop_asked():
+            return
+        if not ok:
+            return self.problem(f"fit refresh failed, so not frozen: {str(res)[-300:]}")
+        ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log")
         if self.stop_asked():
             return
         if not ok:

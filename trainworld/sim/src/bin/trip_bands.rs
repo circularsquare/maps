@@ -12,11 +12,14 @@
 //! `--country-parts` (T-5998: `<DIR>/<id>.json` from pipeline/country_parts.py) they are split by
 //! destination country into the two scopes, with what doesn't fit as `short` and `unknown` in both;
 //! without it, all of them are `unknown`. Respects `TW_GAME_JSON` for
-//! registry/market-rows/attractions.
+//! registry/market-rows/attractions, and counts packs on `OMP_NUM_THREADS` threads (the pipeline's
+//! cores for a step; 1 when unset), with the same output on any number. Each thread builds its own
+//! market, so memory grows with the threads.
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use trainworld_sim::demand::{
     api::DemandApi,
     days::{day_rate, AVERAGE, SATURDAY, SUNDAY, WEEKDAY},
@@ -372,6 +375,35 @@ fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) ->
     Ok(out)
 }
 
+/// `count(market, k)` for packs `0..n` on `threads` threads taking packs as they free up. Each thread
+/// makes its own market with `market()` at its first pack (the market is not `Sync`; every thread's
+/// is built from the same files) and counts each pack whole; the results come back in pack order,
+/// so the output is the same on any number of threads.
+fn count_all<M>(n: usize, threads: usize, market: &(dyn Fn() -> M + Sync), count: &(dyn Fn(&M, usize) -> PackCounts + Sync)) -> Vec<PackCounts> {
+    let next = &AtomicUsize::new(0);
+    let work = move || {
+        let mut own: Option<M> = None;
+        let mut got = vec![];
+        loop {
+            let k = next.fetch_add(1, Ordering::Relaxed);
+            if k >= n {
+                break got;
+            }
+            got.push((k, count(own.get_or_insert_with(market), k)));
+        }
+    };
+    let mut counted = std::thread::scope(|s| {
+        let workers: Vec<_> = (1..threads.clamp(1, n.max(1))).map(|_| s.spawn(work)).collect();
+        let mut counted = work();
+        for w in workers {
+            counted.extend(w.join().expect("a counting thread panicked"));
+        }
+        counted
+    });
+    counted.sort_by_key(|&(k, _)| k);
+    counted.into_iter().map(|(_, c)| c).collect()
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut root = concat!(env!("CARGO_MANIFEST_DIR"), "/..").to_string();
@@ -436,18 +468,18 @@ fn main() {
             vec![]
         }
     };
-    let market = if no_market {
-        None
-    } else {
-        Some(build_market(&game_dir, &packs_dir, &ids, &attractions).unwrap_or_else(|e| {
-            eprintln!("error: market: {e}");
-            std::process::exit(1);
-        }))
+    let market = || {
+        (!no_market).then(|| {
+            build_market(&game_dir, &packs_dir, &ids, &attractions).unwrap_or_else(|e| {
+                eprintln!("error: market: {e}");
+                std::process::exit(1);
+            })
+        })
     };
-    let mut results: Vec<PackCounts> = Vec::with_capacity(specs.len());
-    for (id, path) in &specs {
+    let count = |market: &Option<MarketCtx>, k: usize| {
+        let (id, path) = &specs[k];
         let mut counts = count_local(id, path, day, &attractions).unwrap_or_else(|e| panic!("{path}: {e}"));
-        if let Some(mctx) = &market {
+        if let Some(mctx) = market {
             let place = *mctx.id_to_place.get(id).unwrap();
             counts.place = Some(place);
             if counts.country.is_empty() {
@@ -461,8 +493,12 @@ fn main() {
             }));
             counts.add_market(&mctx.api.place_trip_bands(place, day), split.as_ref());
         }
-        counts.print_stderr_check();
-        results.push(counts);
+        counts
+    };
+    let threads = std::env::var("OMP_NUM_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    let results = count_all(specs.len(), threads, &market, &count);
+    for r in &results {
+        r.print_stderr_check();
     }
     let combined = if results.len() > 1 {
         let mut c = PackCounts { id: "combined".to_string(), ..Default::default() };

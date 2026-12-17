@@ -535,7 +535,11 @@ A job waits in `fit held` for any of those countries still held, even if the hol
 the job. Unrelated jobs can finish. Once its countries clear, dependent jobs can start and
 the next queue sweep records completion and applies normal backup pruning.
 
-A freeze refreshes other stale measures and records every hold in `fit_held`. A forced freeze
+A freeze refreshes other stale measures and records every hold in `fit_held`. A run does that refresh
+in a fit board step of its own (`fit_board.py refresh`) just before its freeze step, so the freeze's
+30-minute limit holds however many countries a market change left stale. trip_bands counts a
+country's packs on the step's cores (`OMP_NUM_THREADS`), and the measure prints a progress line
+each minute: the country, n of m, time so far. A forced freeze
 during a live run uses the board as it stands. A held freeze allows commits and local previews
 but can never be published.
 

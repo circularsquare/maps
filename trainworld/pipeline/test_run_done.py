@@ -138,13 +138,13 @@ class RunEnd(unittest.TestCase):
     def test_light_pass_forwards_only_its_fit_step(self):
         import light_pass
         run = light_pass.Run.__new__(light_pass.Run)
-        run.logs = self.run.root
+        run.logs, run.jobs = self.run.root, 1
         before = run.logs / "fit-before.json"
         before.write_text("{}")
         log = run.logs / "fit.log"
         log.write_text(world_run.run_report.fit_line(["CH"]) + "\n", encoding="utf-8")
 
-        def step(name, cmd):
+        def step(name, cmd, env=None):
             self.assertEqual(name, "fit")
             self.assertIn("settle", cmd)
             with log.open("a", encoding="utf-8") as f:
@@ -188,12 +188,36 @@ class RunEnd(unittest.TestCase):
 
     def test_a_freeze_carrying_zones_is_a_note(self):
         mock.patch.object(self.run, "commit_outputs").start()
-        mock.patch.object(self.run, "step", side_effect=[(True, 1, {"fit_held_job": []}),
+        mock.patch.object(self.run, "step", side_effect=[(True, 1, {"fit_held_job": []}), (True, 1, {"fit_held": []}),
                                                               (True, 1, {"carried": "carried 2 (oldest 0 days)"})]).start()
         self.addCleanup(mock.patch.stopall)
         with contextlib.redirect_stdout(io.StringIO()):
             self.run.freeze()
         self.assertEqual((self.end(["tas"])[0], len(self.run.report["notes"])), (0, 1))
+
+    def test_stale_countries_are_refreshed_outside_the_freeze_step(self):
+        with mock.patch.object(self.run, "step", side_effect=[(True, 1, {"fit_held_job": []}),
+                                                              (False, 7200, "stopped after 120 minutes")]) as step:
+            self.run.freeze()
+        self.assertEqual([c.args[:2] for c in step.call_args_list], [("fit_board", step.call_args_list[0].args[1]),
+                                                                     ("fit_board", ["refresh"])])
+        self.assertIn("fit refresh failed", self.run.report["problems"][-1])
+
+    def test_a_failed_step_never_takes_an_earlier_steps_result_from_a_shared_log(self):
+        log = self.run.logs / "shared.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text('RESULT {"fit_held_job": []}\n', encoding="utf-8")
+
+        def crash(timeout=None):
+            with log.open("a", encoding="utf-8") as f:
+                f.write("Traceback (most recent call last):\nValueError: boom\n")
+            return 1
+        child = mock.Mock(wait=mock.Mock(side_effect=crash))
+        with mock.patch.object(world_run.subprocess, "Popen", return_value=child), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ok, _, res = self.run.step("fit_board", ["refresh"], log)
+        self.assertFalse(ok)
+        self.assertIn("ValueError: boom", res)
 
 
 
