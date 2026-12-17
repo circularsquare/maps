@@ -17,12 +17,13 @@ that. In a project without one, a small edit to the relevant line whenever somet
 need: an agent launched or landed, a long run started or finished, a commit, a publish, a new standing ask from
 Anita, a change of plan. One or two lines each time; rewrite a section only when it has drifted. Also run this skill when Anita asks.
 
-## Cycling at about 500k tokens
+## Cycling when the hook says 500k
 
 These steps live here; other files point to them.
 
 - Keep starting agents right up to the handover; the successor adopts them.
-- At about 500k (the stop hook says so), day or night, don't wait for her: finish anything mid-landing, bring this
+- Only when the hook's note says context passed 500k (never your own estimate: her 12-17, after a world handover at
+  396k), day or night, don't wait for her: finish anything mid-landing, bring this
   file current, and start the successor with the project's command (trainworld's is in docs/orchestrator.md, "Your
   own cycling").
 - Once the new orchestrator messages you, wind down as "After another session takes over" below says.

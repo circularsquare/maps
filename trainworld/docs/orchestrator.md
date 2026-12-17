@@ -238,7 +238,7 @@ The world-data orchestrator skips this section.
 
 ### Your own cycling
 
-At about 500k tokens (the `handoff` skill), or when she asks for a handover: read `docs/orchestrator/handover.md`, message a
+When the hook's note says context passed 500k (the `handoff` skill; never an estimate), or when she asks for a handover: read `docs/orchestrator/handover.md`, message a
 `standby: trainworld A` (else B) by its session id, pass on everything she said this session, and check on the successor an hour in.
 
 ### World data

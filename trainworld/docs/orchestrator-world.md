@@ -132,7 +132,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   holds up work in other places ("theres no reason for run results to block future work in other places").
 
 ## Cycling
-At about 500k, bring notes/handoff-world.md current and SendMessage a
+When the hook's note says context passed 500k (never an estimate: the `handoff` skill), bring notes/handoff-world.md current and SendMessage a
 `standby: world data A` or `B` session from `list_sessions`, by its session id, "Please run /takeover trainworld world now (Skill takeover, args
 trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator/handover.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
