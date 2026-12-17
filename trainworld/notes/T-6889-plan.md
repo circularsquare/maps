@@ -7,6 +7,7 @@ Goal: Where a double splits into two singles right past an end station, the game
 ## Calls from the plan check (orchestrator 15, 12-17, notes/T-6889-check.md)
 - The offer path: `crossovers.rs` `apply_offer_inner` resolves a `CrossoverSpec` across two singles through `plan_crossover_across` when `find_piece_for_spec` finds no piece, so an offered or auto-applied crossover past a split lays instead of failing with `Issue::LinePath`. Production files add `crossovers.rs#apply_offer_inner#find_piece_for_spec`; one test covers an offer accepted past a split.
 - `crossover_s` returns four points (both ends and two inside); the new piece's `EdgeData.pis` takes only the two inside points, since its ends are the split nodes.
+- From T-6823's review: `lines.rs` `line_plan_info` counts Construct's crossovers by `is_crossover_single || is_auto_turnback`, so the crossover laid past a split is registered as an automatic turnback (as `lay_turn` registers the others), and one test checks Construct counts it.
 - The crossover mark (her 12-17: "if it makes things more consistent / easy to change in the future we should do it ... whatever is neatest"): `compile.rs` `mark_laid_crossovers` recognises a crossover by the same one definition T-6823 moves the other readers to, so a crossover between two singles carries the mark like any other. This replaces the plan's "Marks stay host-only" line. Production files add `compile.rs#mark_laid_crossovers`.
 
 Written 12-17 against master b099c2e44, assuming T-6823 (`notes/T-6823-plan.md`) has landed. Paths are under
