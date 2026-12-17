@@ -42,8 +42,8 @@ About 80 changelog items wait since 0.5.0.3. What players will notice from 12-16
 | T-6318 | Tram and train track snap beside each other (her yes 12-17) | Must | 80 | Yes | Code written; shares route.rs with T-6821 |
 | T-6889 | Her Berlin turnback: crossover laid between two singles past a split | Must | 90 | Yes | Next, after T-6823 |
 | T-6855 | Train loads count riders who stay on through a carry-on end | Must | 45 | Yes (T-6632 L2) | Next |
-| T-6881 | No "Too many tracks meet here" refusal (Discord; Track 4) | Should | No estimate | No | Needs a diagnosis |
-| T-6618 | Old saves load without joins that have no track under them (Track 3) | Should | 60 | Yes | After T-6668 L3 (both change Network) |
+| T-6881 | No "Too many tracks meet here" refusal (Discord; Track 4) | Must (her 12-17: "6618 and 6881 should probably be aimed for") | No estimate | No | Needs a diagnosis |
+| T-6618 | Old saves load without joins that have no track under them (Track 3) | Must (her 12-17) | 60 | Yes | After T-6668 L3 (both change Network) |
 | T-6485, T-6488 | A station at a joint, and a waypoint, stay as picked (Track 6) | Should | No estimate | No | Need plans |
 | T-6492 | A platform follows each of its tracks on its own (Track 4) | Should | 90 | No (outline in T-6362's) | Needs its own plan |
 | T-6497 | A stop can span street tram and tram track (Track 4) | Should | No estimate | No | Needs a plan |
