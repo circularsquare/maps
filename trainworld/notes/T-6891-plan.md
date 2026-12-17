@@ -1,5 +1,9 @@
 # T-6891 plan: the stroke gather keeps what it holds while the view stays inside it
 
+## Calls from the plan check (orchestrator 15, 12-17, notes/T-6891-check.md)
+- `rendererStrokes.ts` `pickStrokes`: the padded `visibleRanges` call returns `null` when every chunk is inside the margin; treat that as the whole range `[0, vao.count]`, and fall back to the normal ranges when `vao.count > GATHER_MAX`.
+- Measuring waits for fps_bench to be allowed to builders (orchestrator's step before launch) and for T-6892's `--workers 0`.
+
 Written 12-17 against master 35138f939, read only (nothing run). Starting point: notes/T-6891-survey.md, section 1
 suspect 2 and fix C (the survey's "suspect 3" in the brief's numbering). Paths are under `trainworld/app/src/map/`.
 This is the first landing of T-6891; the task stays open for the rest of the survey's list.
