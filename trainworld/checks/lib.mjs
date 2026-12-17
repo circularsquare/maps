@@ -230,7 +230,8 @@ function portFree(port) {
     const s = createServer();
     s.once('error', () => resolve(false));
     s.once('listening', () => s.close(() => resolve(true)));
-    s.listen(port, '127.0.0.1');
+    // Match Vite's bind address even when localhost resolves to IPv6 first.
+    s.listen(port, 'localhost');
   });
 }
 
@@ -254,7 +255,7 @@ export async function startVite(port) {
   while (!/localhost:/.test(out)) {
     if (child.exitCode !== null || Date.now() > deadline) {
       child.kill();   // a hung server's pipes would keep the caller alive
-      throw new Error('Vite did not start: ' + out.slice(-500));
+      throw new Error('Vite did not start: ' + out.trim());
     }
     await new Promise((r) => setTimeout(r, 200));
   }

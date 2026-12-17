@@ -1,7 +1,7 @@
 // The standing smoke check (T-329): run on master after a batch lands and before a publish, not in agent trees. Prints one PASS or FAIL line per check
 // and exits 1 if any failed. A few minutes.
 //   node trainworld/checks/smoke.mjs [url]       (from the maps root)
-// With no url it starts its own Vite (checks/dev-nowatch.mjs, port SMOKE_PORT or 6190) and stops it
+// With no url it starts its own Vite (checks/dev-nowatch.mjs, SMOKE_PORT or a free port) and stops it
 // at the end; or pass a running one, e.g. http://localhost:8800/trainworld/ for the served build.
 // Headless Chrome with a throwaway profile (deleted afterwards; a WARN line when over 20 tw-* folders
 // older than a day sit in the temp folder); Playwright from PLAYWRIGHT_MODULE,
@@ -18,7 +18,7 @@ import { runChild } from './lib/progress.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, pickFreePort, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 
 const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
@@ -330,7 +330,7 @@ try {
     const w = spawnSync('python', [join(HERE, '..', 'tools', 'wiki_build.py'), '--check'], { cwd: MAPS, encoding: 'utf8', windowsHide: true });
     report('wiki figures', w.status === 0, w.status === 0 ? '' : (w.stderr || w.error?.message || '').slice(0, 400));
   }
-  if (!given) vite = await startVite(Number(process.env.SMOKE_PORT ?? 6190));
+  if (!given) vite = await startVite(Number(process.env.SMOKE_PORT ?? await pickFreePort()));
   const base = given ?? vite.url;
   console.log(`      browser checks on ${base}`);
   // T-2399: the world run's browser check (city-browser.mjs, through pack_gate) on one small shipped zone, so an app
@@ -343,7 +343,7 @@ try {
   }
   await browserChecks(base);
 } catch (e) {
-  report('smoke check ran', false, e.message.split('\n')[0]);
+  report('smoke check ran', false, e.message.replace(/\r?\n\s*/g, ' | '));
 } finally {
   if (vite) vite.child.kill();
 }
