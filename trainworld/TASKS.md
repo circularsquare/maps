@@ -161,9 +161,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
 - T-3215 [P3] {L:jobs-places} {after:T-1375} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
-- T-6888 [P1] {L:loading} A first visit opens over the home zone, not Manhattan (taking, 2026-12-17, agent t6888)
-  - Context: Blocks the US rebuild (T-6814). mapView.ts startView's first-visit default is hard-coded to Manhattan; the rebuild unregisters nyc, so the world gate's fresh game opens over dead space, demand never starts and every gate times out. Take the default from cityById(HOME_CITY) instead. Players see no change (nyc is first). Diagnosis: artifacts/trainworld/scratch/t6814-gate-diag/notes.md.
-  - Goal: The gate's new game reaches round 0 whatever a run unregisters.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
 - T-2093 [P3] {L:ridership-checks} Rest of the Japan ridership check
@@ -311,12 +308,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3501 [P2] {L:airports} {goal:D5} Border airports lose ground trips in the build
   - Context: Built in T-4657 (tree air4657b): people across a border weigh the border factor in the pack share; Luton's loss was London's header missing its country. Waits for the queue job t3501-air (held until the tree lands).
   - Goal: Outside people weighed by the border factor in the pack share at the next world rebuild; Hong Kong near its published ground trips.
-- T-6875 [P2] {L:small-fixes} Riders ignore a ferry once a train line is built
+- T-6875 [P2] {L:small-fixes} Riders ignore a ferry once a train line is built (taking, 2026-12-17, agent t6875)
   - Context: Discord, demi, 12-17 (via Anita): after building a train line, people stopped using the ferry; the trip explorer seems to show the train route's time with the ferry route's cost. Reach unknown: any save with a ferry and a competing rail line. Needs a diagnosis from the code first.
   - Goal: Riders weigh a ferry and a train line by each one's own time and cost, and the trip explorer shows the route they take.
-- T-6878 [P2] {L:small-fixes} Trip explorer row reads Effective time, all zones
-  - Context: Her 12-17 yes: demi read 'Effective time' 325 and 'Average effective time' 933 as one number twice. Rename the second row's label to 'Effective time, all zones' (en.json, its context entry; translations follow in the release sweep). About 10 min, Astra.
-  - Goal: The trip explorer's second time row reads 'Effective time, all zones'.
 - T-6879 [P2] {L:small-fixes} Fare income shows zero on routes with riders
   - Context: Player reports 12-17 ('express fares do not come in', ja) and Discord Mitarashi 12-15: two routes with about 100,000 riders show zero fare income (board group g319). Version and save unknown. Reach: some. Needs a diagnosis from the code first.
   - Goal: A line with riders earns and shows its fare income.
@@ -847,9 +841,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
   - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
-- T-6632 [P2] {L:track-rework} Riders stay on where a looping train carries on (taking, 2026-12-17, agent t6632)
-  - Context: Her 12-14: 'yep they should definitely be able to stay on past the station'. Split from T-6537 (60-90 min): the trip search (kernel/search.rs), boarding (boarding.rs) and demandPack.ts, which splits asymmetric runs into separate lines and clears both wrap connections, each decide it. Findings in notes/T-6537.md. Needs a plan.
-  - Goal: On a line that loops without reversing, riders ride through the end station where the train carries on, in trips and in boarding
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
@@ -859,7 +850,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6821 [P2] {L:track-rework} {goal:T5} Narrower runs carrying on a wider one join all tracks (taking, 2026-12-17, agent t6821)
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
-- T-6823 [P2] {L:track-rework} Automatic crossovers recognised by one definition
+- T-6823 [P2] {L:track-rework} Automatic crossovers recognised by one definition (taking, 2026-12-17, agent t6823)
   - Context: Landing 1 of her Berlin turnback across two singles (her 12-17 yes to option A, scoped to her case and the simple one; landing 2 is T-6889). The clean-up places (a line's crossovers, who uses each, the built check, removal) read T-6822's one crossover definition instead of looking for a host double. No player change yet. About 45 min, Neon.
   - Goal: Every place that lists, checks or removes an automatic crossover recognises one laid between two singles
   - Plan: notes/T-6823-plan.md
@@ -867,28 +858,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
   - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
-- T-6834 [P2] {L:track-rework} Dim stop circle on a track running the other way (taking, 2026-12-17, agent t6834)
-  - Context: Her 12-17 yes: on exact lines, once D5 is dropped (T-6827), show a dim platform circle on a track running against the arrival; its hover says stopping there needs the track reversed (her words: you can kinda stop here but it would mess up ur track). Hover only, no click action. Wording through Neon, then her.
-  - Goal: A player sees where a stop is possible only by reversing a track, and is told so.
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
   - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. Needs a diagnosis: real drift a player could see, or a stale check.
   - Goal: Her North America save loads with no check errors, or each remaining one is fixed or removed.
   - Other: trainworld/notes/play-check-2026-12-17.md
-- T-6830 [P3] {L:code-health} Smoke check picks a free port for its Vite
-  - Context: 12-17: smoke.mjs starts Vite on fixed port 6190 with strictPort; a leftover Vite there made the whole browser half of the smoke skip, and the error tail cut off the strictPort message. Fix: pickFreePort() as other checks do, and keep the message. About 15 min.
-  - Goal: A smoke run never fails or skips its browser checks because another Vite holds its port.
-  - Other: artifacts/trainworld/review/smoke-2026-12-17.md
-- T-3346 [P2] {L:timetables} Timetables, stage 3 onward
-  - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
-- T-6855 [P2] {L:track-rework} {after:T-6632} Riders stay on through a carry-on end in boarding
+- T-6855 [P2] {L:track-rework} Riders stay on through a carry-on end in boarding
   - Context: Landing 2 of notes/T-6632-plan.md: simulate_day feeds run p's riders still aboard into run after(p); alight_shares takes fed and rides-on in place of wrap. Until it lands, loads on the run after a carry-on end read low. About 45 min, Neon.
   - Goal: Train loads on a carry-on line count the riders who stay on past the end station.
-- T-6889 [P2] {L:track-rework} {after:T-6823} Automatic turnback crossover between two singles past a split
-  - Context: Her Berlin case (Friesenstrasse, 12-17): the double ends just past the platform and splits into two singles, so the stop is refused for lack of room. She picked option A, a second way to place the crossover used only there; about 90 min of Neon after T-6823.
-  - Goal: Where a double splits into two singles right past an end station, the game lays the turnback crossover between the singles instead of refusing the stop.
-  - Other: notes/T-6889-plan.md
-- T-3346 [P2] {L:timetables} Timetables, stage 3 onward
-  - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
+  - Plan: notes/T-6632-plan.md
 - T-6856 [P3] {L:track-rework} Return-run riders on asymmetric lines with unequal stop counts
   - Context: Found 12-17 planning T-6632: an exact line whose two directions have different stop counts (her Helsinki Line 62 since Vana-Veerenni) gets no return-run riders in the boarding account; demandSums.ts copies run 1 only when the counts match, and boarding keeps one stop count for both runs. Trips are right; train loads on the return run read empty.
   - Goal: Train loads on both runs of an asymmetric line count their riders.
@@ -901,6 +878,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-6088's cousin C: a headway line's end wait is sized in weekday headways but also drawn on weekend trips, so a line with its own weekend headway can draw more trains than its weekend fleet. Check whether any save has such a line first. 15-40 min.
   - Goal: A headway line never draws more weekend trains than its weekend fleet
   - Other: notes/T-6088-cousins.md
+- T-6889 [P2] {L:track-rework} {after:T-6823} Automatic turnback crossover between two singles past a split
+  - Context: Her Berlin case (Friesenstrasse, 12-17): the double ends just past the platform and splits into two singles, so the stop is refused for lack of room. She picked option A, a second way to place the crossover used only there; about 90 min of Neon after T-6823.
+  - Goal: Where a double splits into two singles right past an end station, the game lays the turnback crossover between the singles instead of refusing the stop.
+  - Other: notes/T-6889-plan.md
+- T-3346 [P2] {L:timetables} Timetables, stage 3 onward
+  - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -992,6 +975,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6272 [P2] {L:board} Astra workers run the Korea load test themselves
   - Context: The proof: an Astra worker runs t6179_day324_loads_in_time with --save --secs on its own tree (needs this change on master first)
   - Goal: An Astra worker runs t6179_day324_loads_in_time with --save on its own tree
+- T-6890 [P2] {L:code-health} Border test stops pinning live commute reaches (taking, 2026-12-17, agent t6890)
+  - Context: 12-17: demand::cross::tests::borders_json_national_factors_and_fi_ru_closed pins KR's commute reach at 10 km in the live pipeline/borders.json, which world data's reach fits change on purpose (KR is 5 since T-6293), so it fails on master and blocked T-6632's landing. The reach part checks only that each listed reach parses as a positive number; the border-factor pins stay. About 15 min, Neon.
+  - Goal: The border test passes on master and doesn't break when a country's commute reach is refitted.
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
