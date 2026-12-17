@@ -1,0 +1,77 @@
+# T-6770 plan: side platforms facing another track are drawn full width
+
+The platform-width part of notes/T-6769-plan.md (its "Part 2" and change 5), split off as its own landing. Written
+against master b68a94fb6; the check is notes/T-6769-check.md (VERDICT: simplest; its findings were all on the sim part,
+which stays in T-6769). Paths under `trainworld/app/src/` unless they start with `trainworld/`.
+
+## Simplest model and invariant
+**Invariant: a station box's side is open when the edge track on that side has a platform facing that way, whatever
+lies beyond it.** Bare sides keep T-5191's clamp (half the gap), which keeps a bare middle track out of a split box.
+
+Today `map/stationGeometry.ts` `spanForRun` calls a side with another track of the piece beyond it "closed": rim 4 m
+(`SPAN_RIM_M`), cut to half the gap, and the shader (`boxSidePx`, `BOX_HW_GLSL`) gives only open sides the full reach.
+A side platform facing another track counts as closed, so it draws about 4 m against about 6 m outside (her 12-16
+~22:20: "platform is allowed to overlap platform"). Nothing is stored: the side's openness is read from the faces the
+node already has, so nothing new needs keeping in sync.
+
+**Rows: 0 added, 0 removed, 0 reworded** in docs/track-rules.md (drawing only). `docs/ui-map.md`'s box paragraph: "A
+platform side with no track of the piece beyond it" adds "or whose platform faces that way".
+
+## Changes
+1. `map/stationGeometry.ts` `spanForRun`: a new `faced` mask (1: slot a's platform faces the low-slot side, 2: slot b's
+   faces the high side) opens that side. `platformSpans` works each run's mask out of the node's face pairs (bits as
+   `buildStations`' `emitRun` reads them); `anchorSpans`, `stationSpans` pass them through; callers pass the node's
+   `faces` (`buildStations` twice, `buildMovePlanDraw`, `drawnBox`, `placedBox`), and `pickSpans` its per-slot faces.
+2. **One-platform stations too** (her yes, 12-16, to T-6769-plan's "Not asked for"): `oneBox` (map/trackStrokes.ts) passes its face the same
+   way instead of 0, so a one-platform station facing another track draws full width (today 5 m of a 10 m gap).
+3. `trainworld/docs/ui-map.md`: the sentence above.
+
+## Readers, from a search (one owner each; T-6769-plan.md)
+- `spanForRun`: stationGeometry.ts:365, :370; stationTool.ts:515, :520, :528; trackStrokes.ts:707.
+- `platformSpans` / `anchorSpans` / `stationSpans`: trackStrokes.ts:530, :543; networkStations.ts:458, :727;
+  movePlan.ts:314; stationAhead.ts:65; stationTool.ts:730; stationFree.ts:116 (a new station, no faces: unchanged).
+- `PlatformSpan.open`: stationGeometry.ts:321 `mirrorSpan`, :711 `spanFlags` (read by `boxSidePx` :520-528 and
+  `BOX_HW_GLSL` :718-727), networkStations.ts:462 `sameSpans`.
+Line numbers are from b68a94fb6; re-grep before editing.
+
+## Deletes
+None.
+
+## What the player will see
+Side platforms facing another track are drawn full width, the same as the outer ones, at every station, the ghost
+included; a one-platform station facing another track too. Changelog (track, fix): "side platforms facing another
+track are no longer drawn narrower". No new in-game text.
+
+## Not asked for
+None.
+
+## Edit time and derived state
+- Edit time ok: drawing only, per run, from faces already on the node; no scan added.
+- Derived state: none.
+
+## Tests
+- app/map/stationWidth.test.ts: offsets [4, 0, -4], slots [0, 1], slot 1 facing slot 2: the span is open on that side
+  and both `boxSidePx` sides are equal; a bare side still stops at half the gap; a one-platform station facing another
+  track is open on that side.
+
+## Done command
+`npm run test:ts --prefix trainworld/app -- src/map/stationWidth.test.ts`; `npm run check --prefix trainworld/app`; one
+game run and one screenshot (a double side station with platforms facing each other, zoom 17: both platform strips the
+same width; and a one-platform station facing another track); `node trainworld/checks/gates.mjs --change fix`.
+Budget: "UI, text, CSS".
+
+## Production files
+```
+trainworld/app/src/map/stationGeometry.ts#spanForRun#platformSpans
+trainworld/app/src/map/trackStrokes.ts#anchorSpans#stationSpans#oneBox
+trainworld/app/src/map/networkStations.ts#buildStations
+trainworld/app/src/map/movePlan.ts#buildMovePlanDraw
+trainworld/app/src/map/stationAhead.ts#drawnBox
+trainworld/app/src/map/stationTool.ts#pickSpans#placedBox
+trainworld/docs/ui-map.md
+```
+
+## Estimate and builder
+Astra. About 25 min (T-6769-plan.md's split).
+
+VERDICT: simplest
