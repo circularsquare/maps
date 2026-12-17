@@ -1613,7 +1613,7 @@
   "marketTrip.andOthers": "{whole, select, true {{place} and {count, plural, one {# other place} other {# other places}}} other {{place} and {count, plural, one {# other area} other {# other areas}}}}",
   "marketTrip.atAirports": "At the airports",
   "marketTrip.atAirportsTip": "Check-in, security and boarding, then disembarking and leaving at the other end",
-  "marketTrip.averageRow": "Average effective time",
+  "marketTrip.averageRow": "Effective time, all zones",
   "marketTrip.averageTip": "Average over all trips the train can serve. Used for choosing whether to take the train.",
   "marketTrip.bothWays": "between the two ends, both ways",
   "marketTrip.byPlane": "By plane",

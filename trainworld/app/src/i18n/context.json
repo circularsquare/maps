@@ -1602,7 +1602,7 @@
   "marketTrip.andOthers": "Name of a group of far ends in the inter-city panel. place: Philadelphia. count: 2. whole: true when the ends are whole places, false when they are 6 km areas.",
   "marketTrip.atAirports": "Row label in the plane section: minutes at the airports.",
   "marketTrip.atAirportsTip": "Hover of the plane trip's time-at-airports row.",
-  "marketTrip.averageRow": "Row label in the inter-city train section, under the main route's own effective time: the model's average effective time over every trip between the two ends, beside the car's.",
+  "marketTrip.averageRow": "Second effective time row in the inter-city train section. It averages trips the train can serve across all zones at both ends. The row above shows the main route's own effective time.",
   "marketTrip.averageTip": "Hover of the average effective time row of the inter-city train section.",
   "marketTrip.bothWays": "Ends a trips phrase in the inter-city panel's hovers, for trips between two places in both directions.",
   "marketTrip.byPlane": "Heading of the plane section of the inter-city panel.",
