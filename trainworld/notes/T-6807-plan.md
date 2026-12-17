@@ -1,107 +1,85 @@
-# T-6807 plan (rewrite 3): an end drop's changed set says only what changed
+# T-6807 plan (rewrite 4): a piece's rails keep their identity when they come out the same
 
-Read-only plan against master, after Step 0 (notes/T-6807-probe.md) and Neon's check (notes/T-6807-check.md). Nothing run.
-Goals: serves Performance 2 (and 1); makes no goal less true.
+Read-only plan against master, after Step 0 (notes/T-6807-probe.md), Astra's Step 1 and the worker diagnosis (both in
+notes/T-6807.md, on the t6807 tree). Nothing run.
+Goals: serves Performance 1 ("The wait after an edit grows with what the edit touches, not with the size of the save")
+and Performance 2. Makes no goal less true.
 
-**Changed from rewrite 2 (the check's item 5):** the model stands, but its `track_changes` clause is split off. Fix C as
-written leaks on three paths and has no single owner to put it in this landing (see "Split off"). The invariant below
-covers Dirty and the noted lines; `track_changes` stays a superset, which the worker already filters (`patchTrackSets`).
+**Changed from rewrite 3:** rewrite 3 narrowed the sim's changed set. Step 1 disproved that cause: the end drop's final
+Dirty is 7 edges and 13 nodes, and zero lines. The extra time is in the worker, after the sim.
 
-## What the probe settled
+## What is settled
 
-- The sim edit is not the gap: native end drop 126 ms against the middle drop's 120; in the browser `apply` is 88 vs 94.
-- The gap is the worker's `buffers` lap (clockMain.ts `stateSteps` -> map/network.ts `networkSteps`): 530 ms on the end
-  drop, 62 on the middle drop, 33 on live. Master end drop: nEdges 129-133, nNodes 172, nLines 21; middle drop 0 / 31-33
-  / 1; live end drop 2 edges, 1 line. The track barely changes (one turnback crossover; 1647 edges before and after).
-
-## Where the changed set comes from (reading)
-
-The end drop commits one `Op::Batch` (crossovers.rs `run_line_turnbacks_core`). `world/reroute.rs#apply_rerouted_inner`
-applies it as a chain, each link with its own derive, folded by `world/reroute.rs#merge_derived`: (1) the batch;
-(2) `lay_joins`; (3) `home_ops`, `anchor_follow_ops`, spreads, `rekey_ops`; (4) `affected_lines` -> `rederive_ops`, then
-`outer_plat_ops`, `via_ops`. Each link calls `note_lines_with` (reroute.rs:24), which notes lines for the page.
-
-- **A. Dirty names the re-derived set.** `derive_with` returns `edges` (touched edges, every port end at touched nodes,
-  ways, recuts) and `nodes` (touched nodes, both ends and every anchor of each re-fitted piece). It already knows which
-  edges came out otherwise: `Derived.moved` (T-4249: touched, `refit` shape or time, ways, recuts, `changed_ends`). Yet
-  five Dirty builders copy `der.edges`/`der.nodes`, and two terminal throat junctions fan out to anchors on NYC's long
-  pieces: the likely 172 nodes and 130 edges.
-- **B. The lines noted read the wide set or no-op ops.** `lines_touched_with` already reads `der.moved` for lines on
-  track, but `back_watch(&der.edges)` / `back_over(&der.edges)` read the wide set, once per link. And `rederive_ops`
-  pushes `Op::Line` unconditionally in two arms: `Why::Kept` when `resplit_routed` finds a split (impact.rs, the
-  `path_changed` arm), and the bottom arm after `route_once`. Each such op puts the line in `t.lines`, so it is noted and
-  its service rebuilt even when its data comes out equal: the likely 21 lines.
-
-Which holds most of the counts is not pinned by reading; Step 1 pins it. The middle drop pays none of it (one `Op::Line`,
-no track op). History agrees: 155-360 ms became 705 ms between 11-30 and 12-06 (T-4798 turnbacks, T-5417 `rederive_ops`).
+- Browser split (probe, `--dist` builds, NYC, 3 runs): end drop built 865 ms on master against 186 on live 0.4.7.4;
+  the `buffers` lap (clockMain.ts `stateSteps` -> map/network.ts `networkSteps`) is 530 ms on the end drop, 62 on the
+  middle drop, 33 on live. `apply` is 88 vs 94 (end vs middle): the sim is not the gap.
+- Cause (diagnosis, read against master): `clockMain.ts#forget` puts the 7 Dirty edges in `railStale`;
+  `clockMain.ts#railLists` widens them with `railPolylines.ts#railReach` (every piece at their end nodes, then on along
+  single track) and calls `putRails` for each piece read. `putRails` always stores a new `EdgeRails` object. Every
+  reader downstream tests rails by identity, so each widened piece counts as changed: `networkEdges.ts#edgeDiff` (moved)
+  -> `#edgePieceDirty` -> `#buildEdges` (`railsGiven` identity fails, piece rebuilt) -> `networkLines.ts#buildLines`
+  (every line on a rebuilt piece) -> `lineBands.ts` `record` (`f.rails === rails`) -> `ribbonSlots.ts#ribbonSlots`
+  (T-6077's corridor search from `read.changed`). Live has no turnback crossover on this edit, so it never fills
+  `railStale`. `lineLists` beside it already keeps a line's rails when `sameBytes` says they are the same.
+- The `nEdges 130 / nNodes 172 / nLines 21` counts are `stateRows`' reads (Regions leaves, below); they are filtered by
+  `edgeSame`/`nodeSame`/`sameNumbers` and cost about 27 ms of the `state` lap, not the `buffers` lap.
 
 ## Simplest model and invariant
 
-**Invariant: an applied edit's Dirty edges and nodes, and the lines it notes as changed (Dirty.lines and
-`svc.note_changed`), hold the records its ops wrote and the records whose derived output differs from before. A record
-derive worked out again and found the same is not named. No link emits an op that writes a record as it already is.**
+**Invariant: `railMerc` holds one `EdgeRails` per piece, and a piece's object is replaced only when the rails the sim
+draws for it differ in value. A piece read again and found the same keeps its object.** So identity means "changed"
+for every reader below, as it already does for `lineRails` (sameBytes on the key) and `platformLines` (keeps `prev`).
 
-Store once, not repair: derive already compares old and new (shape, time, ends), and `rederive_ops` has the stored line
-to compare with. `Derived` keeps two sets with one meaning each: `edges`/`nodes` are the work scope (what was re-derived,
-what to validate, re-anchor, re-key, rebuild capacity on); `moved` plus a new `moved_nodes` are the changed set. Every
-reader that reports reads the changed set; every reader that works or checks keeps the work scope. Filtering in the worker
-is not simpler: it still pays the reads, the services rebuilt and the strokes for lines that did not move.
-Touched records stay named whatever they hold (the check's no-op point): derive cannot see a no-op write after
-`apply_op`, so no-op writes are stopped where they are made (fix B), not guessed at in derive.
-Track rules: 0 rows added, 0 removed.
+Store once, at the source: the compare goes where the object is made (`putRails`), not into each identity reader.
+Comparing in the readers instead would need the same value test in `edgeDiff`, `buildEdges`, `lineBands` `record` and
+`ribbonSlots`, four copies of one rule. Narrowing `railReach` is not simpler and not safe: a node's drawn ends do move
+its neighbours' rails, so the wide read is right; only reporting the unchanged ones as new is wrong. Track rules: 0 rows
+added, 0 removed (a drawing cache in the worker, no rule).
 
 ## Build
 
-**Step 1, attribution (about 15 min, scratch, removed before landing).** Native probe as in T-6807-probe.md,
-`drop_stop(1, 0)` on `T-007-real-nyc.save`. Per link of `apply_rerouted_inner` and for the final Dirty, print: edges and
-nodes named, and how many of them have unchanged edge data, shape and ends; lines from `back_watch(der.edges)` against
-`back_watch(der.moved)`; `rederive_ops` ops by `Why`, and how many equal the stored `LineData`; how many ops of any link
-write a record as it already is; and `take_track_changes`' size and how many of its ids have changed track rows (the
-`rows` read in track_changes_tests.rs). Stop rule: if A and B together explain less than half of the 130 edges or 21
-lines, stop and report.
+**Step 1, the split (orchestrator's Claude bench builder, before Astra; about 10 min).** One run on the t6807 tree at
+master, on the tree's own Vite (a DEV build, no `--dist`):
+`bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/edit_bench.mjs --save nyc --only order --steps --no-ledger"`.
+The sub-laps are already sent, but only in DEV builds: `clockMain.ts` copies `netLaps`, `netWork` and `bandLaps` into
+`cs.timing` as `n.*`, `w.*`, `b.*` before `postState`, and `clockPost.ts#postState` attaches `timing` only under
+`import.meta.env.DEV`; edit_bench's `stepDetail` puts it in `stateTiming`. The probe ran `--dist` builds, which is why
+it saw none. No code change for this step. Report for the end drop and the middle drop: `n.*` (edges loop, lines bands,
+lines slots, lines loop), `w.edges`, `w.lines`, `w.side`, and `b.*`. Stop rule: if the end drop's `w.edges` and
+`n.edges*` laps are not above the middle drop's in that same run, the rails cascade is not the cause; stop and report.
 
-**Fix (small, at the source):**
-- **A.** `net/derive.rs#derive_with` fills `Derived.moved_nodes`: touched nodes and stations, nodes where the `seen` loop
-  finds ends or built ports changed (the compare that feeds `changed_ends`), and the end nodes and anchors
-  (`piece_nodes`, `stops_cut_on`) of each refit, way or recut piece. `world.rs#Dirty` gets one constructor from a
-  `Derived` (moved, moved_nodes, crossings), and all five builders use it: `world/history.rs#trial_light`,
-  `#commit_local`, `#take_back_local`, `#services_begin` (the reslot branch) and `#services_time`.
-  `world/reroute.rs#merge_derived` carries `moved_nodes`.
-- **B.** `world/history.rs#lines_touched_with` reads `der.moved` for `back_watch`/`back_over`, as it does for
-  `lines_on_edge` (T-4249's rule). `world/impact.rs#rederive_ops` ends each line with at most one op: the last data it
-  worked out, emitted only if it differs from `net.line_data(l)`. This replaces the three push sites (the settle arm
-  already compares runs); the settle-then-route case keeps the later data, as "its ops, coming later, win" says now.
+**Fix (Astra).**
+- `workers/railPolylines.ts#sameRails` (new, beside `PlaneRails`): two rails equal by value, every field:
+  `tracks` and `leads` by `sameBytes` per array, `keys` and `order` by `sameNumbers`, `leadBuilt` element by element.
+- `workers/clockMain.ts#putRails`: converts as now, then keeps `railMerc`'s old object when `sameRails` says the new
+  one is the same.
+- `workers/clockMain.ts#railLists`, whole-read branch: replace `railMerc.clear()` with deleting the pieces the read
+  did not return, then `putRails` each (as `lineLists`' whole branch does), so a whole read keeps identity too.
+- `workers/clockMain.ts#forget` (`all`): drop `railMerc.clear()`; `railStale = null` already forces the whole read,
+  which now drops pieces gone. One way to empty it instead of two.
 
-If Step 1 shows A or B carries all of it, land that one and leave the other. Not changed, on purpose: the `lay_joins`
-seed (it writes only ends with no id, a real change), `affected_lines`' pool (it also scopes `diff_impact`'s rows; with B
-a wide pool costs native time only), capacity scope and Dirty.resources (resources are renumbered by the scoped rebuild).
+Not changed, on purpose: `railReach` (the read scope is right); `drawnLists`' `edgeMerc` and `edgeSpeedDrawn` (they
+cover only the Dirty edges, and `edgeDiff`/`buildEdges` already compare them by bytes); `clockPatch.ts`' own rails read
+for tools (it reads the sim directly, not `railMerc`).
 
 ## Readers, from a search (master)
 
 | Thing | Owner | Readers, and what this plan does |
 |---|---|---|
-| Dirty edges/nodes | world.rs `Dirty` (new constructor) | built at history.rs:326 `trial_light`, :628 `commit_local`, :688 `take_back_local`, :1335 `services_begin`, :1554 `services_time` (all switch); read by wasm/edits.rs:80 -> kept.rs:501, :515 `Kept::note` (prices), touched.rs:74-75 `Touched::note` -> stateRows.ts:334; snapshot.rs:20 `dirty_edges` -> clockMain.ts:152-153 (edge speed, mercator, platforms, `railStale`); world/ops.rs:121-122 `merge_dirty`; bench.rs:329 |
-| `Derived.edges/nodes` (work scope, kept) | net/derive.rs `derive_with` | history.rs:331, :334 `trial_cost_scope`; :538 `roll_back` (test); :1234 `EditProbe`; :1343, :1347, :1395 `services_begin` capacity; :1415 `services_weekend`; :1538-1539 `services_time` resources; reroute.rs:141-142 `lay_joins` seed; :152 `home_ops`; :162, :287 `anchor_follow_ops`; :185, :318 `rekey_ops`; :235 apart; :378-379, :410-411 `check`; impact.rs:208 `affected_lines`; history.rs:508, ops.rs:229 `anchor_follow_ops` |
-| `Derived.edges` in line notes (switch) | history.rs `lines_touched_with` | :1572 `back_watch`, :1574 `back_over`; called by :1563 `lines_touched` (`services_begin` :1337) and :1640 `note_lines_with` <- reroute.rs:24, history.rs:1255 |
-| `Derived.moved` (already narrow) | derive.rs:259, :362 | history.rs:866 `trains_read`; :1568, :1579-1585 `lines_touched_with`; reroute.rs:775 `merge_derived` |
-| `Derived.moved_nodes` (new) | derive.rs `derive_with` | the Dirty constructor; reroute.rs:775 `merge_derived` |
-| `rederive_ops` ops | impact.rs:306 (pushes :336, :353, :366, :382) | reroute.rs:198-201 (applied, noted, merged) |
-
-Kept money re-prices Dirty's edges and nodes. An unchanged re-fit gives the same price (fit, ground and road crossings
-come from the same shape); `TrackApi::kept_check` in the suite is the check. `railStale`: a piece's rails change only
-with its compile or spread, which `moved` names (`changed_ends`, `t.spread_edges`); the new test checks rails too.
+| `railMerc` | clockMain.ts:74 | :131 `forget(all)` clear (removed); :435 `putRails` set (compares); :442 whole-read clear (becomes delete-missing); :443, :460 `putRails`; :459 delete missing; :465 `edgeRails` out |
+| `ClockRender.edgeRails` (protocolState.ts:506, type :486) | clockMain.ts:465 `railLists` | network.ts:224 `edgeDiff(..., r.edgeRails)`, :289 `side.input.rails`; networkEdges.ts:426, :440 identity in `edgeDiff`; :552 `railParts`, :584 `railsGiven`, :593 identity in `buildEdges`, :606-608 tracks/order, :647 kept on the entry; :321-323 `leadStrokes` (leads); networkStations.ts:384 `leadStrokes`; trackWorld.test.ts:23 fixture. None edited: they now see a new object only for a real change |
+| `EdgeEntry.railsGiven` / `.rails` | networkEdges.ts `buildEdges` | networkLines.ts:157 `trackOf` (keys); :1011 `lineBands(..., { rails: edgesSeen })` -> lineBands.ts:868-869 `record` identity; ribbonSlots.ts reads `read.changed`. Unchanged |
+| `sameRails` (new) | railPolylines.ts | clockMain.ts `putRails` only |
 
 ## Deletes
 
-- The probe and its prints.
-- `rederive_ops`' three separate `Op::Line` pushes (one emit per line instead).
-- The five hand-built Dirty literals in history.rs (one constructor).
+- `railMerc.clear()` in `forget(all)` and in `railLists`' whole branch (replaced by delete-missing plus compare).
 
 ## What the player will see
 
-Dropping an end stop from the group panel (or clicking off a line's end stop) shows up about as fast as dropping a
-middle stop. Edits that lay or remove a turnback crossover near busy stations get the same. Nothing drawn, routed or
-charged changes.
+Removing a line's end stop (from the group panel, or clicking off an end stop) shows up faster on big saves: about
+530 ms of the 865 ms wait on NYC is the map rebuilding track and lines next to the new turnback crossover that did
+not change. Any edit that lays or removes track near busy stations gets the same. Nothing drawn changes.
 
 ## Not asked for
 
@@ -109,59 +87,54 @@ None.
 
 ## Edit time and derived state
 
-Removes work: fewer records read, services rebuilt and strokes rebuilt. No scan in a loop, no whole-save work: the
-compares are ones derive and `rederive_ops` already make. Derived state: `moved_nodes`, kept beside `moved` in
-`Derived` and merged in `merge_derived`; nothing stored on `Network`. The risk is a changed record left unnamed (a stale
-row): covered by `?patch=check`, `kept_check` and the tests below.
+Removes work. Adds a compare per piece read (`railReach`'s pieces, tens on this edit; every piece on a whole read,
+which already converts every piece). No scan in a loop over stops, pairs or lines, no cache skipped, no whole-save work
+per edit. Derived state: none new; `railMerc` stays the one copy, now with a stated rule for when its objects change.
 
-## Split off (file as a new task if Step 1 shows unchanged ids in `take_track_changes` on the end drop)
+## Left, not in this landing
 
-"A sketch or trial taken back names no track change." Gating `derive_with` on `LineChecks::Watch` misses three paths:
-`set_bundle_of` (net/store.rs:613, from net/edit.rs:282, :362, :385, outside derive), `allow_mend` trials that derive with
-Watch (reroute.rs:88), and refused edits rolled back after a Watch derive (history.rs:1251-1255). Sketches are taken back
-at 118 call sites with no shared end. Design for that task: derive is the one writer (the bundle-only `set_edge` path
-notes its edge in the touch); a TrackWorld flag set by `apply_rerouted_inner` when `trial` stops recording; and
-`apply_checked_core`'s rollback and `trial_with_bill` (beside its `svc.moved` restore) put the set back as it was. Its
-test: a sketch plus unsketch, an `allow_mend` trial and a refused edit each leave `take_track_changes` empty.
+- **stateRows' Regions widening** (`stateRows.ts#StateRows.begin`, `regions.ts` `markEdge`/`markNode`/`take`): touched
+  records mark whole quadtree leaves, so the end drop reads about 130 edges, 172 nodes and 21 lines for 7, 13 and 1.
+  The rows filter unchanged records, so it costs about 27 ms (the `state` lap, 43 vs 16 on the middle drop), about 3%
+  of the end drop's wait. Not folded in: other files, and narrowing it means deciding which neighbours a touched record
+  can move, a design call. Worth a task only if the end drop is still over after this landing.
+- **The shared gap.** Master's middle drop is 276 ms built against live's 172 (`apply` 94 vs 9). The end drop carries
+  the same gap, so the 20% goal may still be missed with the cascade gone; that part is not this cause.
 
 ## Production files
 
-- `trainworld/sim/src/track/net.rs#Derived`
-- `trainworld/sim/src/track/net/derive.rs#derive_with`
-- `trainworld/sim/src/track/world.rs#Dirty`
-- `trainworld/sim/src/track/world/history.rs#trial_light#commit_local#take_back_local#services_begin#services_time#lines_touched_with`
-- `trainworld/sim/src/track/world/reroute.rs#merge_derived`
-- `trainworld/sim/src/track/world/impact.rs#rederive_ops`
-- `trainworld/sim/src/track/wasm/touched/track_changes_tests.rs#t6807_end_drop_names_only_changes`
-- No app change, no docs change (no rule moves). Changelog: "Removing a line's end stop shows up faster", area lines.
+- `trainworld/app/src/workers/railPolylines.ts#sameRails`
+- `trainworld/app/src/workers/clockMain.ts#putRails#railLists#forget`
+- No sim change, no docs change (no rule moves). Changelog: "Removing a line's end stop shows up faster", area lines.
 
-None of t6804's (`commit_recorded`, `commit_with`, `restore`) or T-6816's (`services_settle`) functions are edited.
+Not touched: T-6806's `workers/clockFollowUpOrder.ts#goesAheadRule` and `workers/clockFollowUp.ts#goesAhead`.
 
 ## Done command, tests, stop rules
 
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then
-  `node trainworld/checks/gates.mjs --change fix`. Must keep passing: world/impact_tests.rs (with
-  `t5496_removal_report_parity`), `t6556_track_changes_match_whole_reads`, the `kept_check` tests, quad_edit_tests.rs
-  `drop_stop_end_line_and_stop_passed_keep_the_path`, and the `lines_touched` debug assert in `services_begin`.
-- New test, the invariant's own, fixture copied from crossover_tests.rs `t5348_nearby_crossover_turnback_invariant`
-  (auto crossovers on): an end drop that lays a turnback. Read edge rows, node rows and rail polylines before and after.
-  It shows every record that differs is in Dirty, every Dirty edge and node outside the ops' own records differs, and
-  every line noted has a changed path, runs or service.
-- Probe after the fix, same run: same laid ops, runs and paths as before; Dirty counts down from about 130/172/21.
-- Builder: one `edit_bench --only order --steps` NYC run, tree beside master and live 0.4.7.4 in one session. Stop rule:
-  the end drop's network within 20% of live's, and `buffers` within 20% of the middle drop's. If not, report the split.
-- `held-saves.mjs` not needed (no load path change).
+- `npm run check --prefix trainworld/app`, then `node trainworld/checks/gates.mjs --change fix`.
+- No new unit test: the compare is a few lines and a slip shows as speed, which the bench below measures.
+- One game run (App logic budget) on NYC with `?patch=check`: drop line 1's end stop from the group panel, then undo.
+  It must show no `check:` errors in the console (clockMain.ts builds the whole network beside the patched one in that
+  mode and `netForPost` compares them), and the turnback crossover drawn as before the change.
+- Bench builder, after Astra: build the tree with `perf_bench.mjs build <tree folder>`, then one
+  `edit_bench --save nyc --only order --steps --dist <tree dist>` and one on live's `v0474-bench` dist, same session,
+  both under `bench_hold.ps1 -Cores 4`. Stop rule: the end drop's built time within 20% of live's in that session, and
+  its `buffers` (stateMs[1]) within 20% of the tree's own middle drop. If `buffers` is met and the end drop is not, the
+  rest is the shared gap: the task stays open with that as its Goal. If `buffers` is not met, report the Step 1 laps
+  against a DEV re-run's; no further fix in this landing.
 
 ## Estimate and builder
 
-About 70 min: 15 for Step 1, 30 for A and B, 25 for the suite, gates and the new test. Builder: Opus. The change sits in
-the chain every track edit uses, and a missed name is a quiet stale row; it is not Neon track-rule work.
+About 35 min of agents: 10 for Step 1 (bench builder, Claude, it holds cores), 15 for Astra (two small edits,
+typecheck, gates, one `?patch=check` game run; Astra's edit-speed fixes T-6804 and T-6816 took 8 min each), 10 for the
+closing bench runs. Builder for the change: Astra (app code, no track rule).
 
 ## Shared with the sibling tasks
 
-- **T-6806 (station built, 3x): likely shared.** Placing a station runs the same chain, and derive's fan-out to anchors
-  and lines is what A and B narrow. Its planner should read nEdges, nNodes and nLines in its `--steps` split.
-- **T-6804 (undo after a stop click, buffers +62): not this cause.** That undo puts back one `Op::Line` with
-  `rerouted = false`. Undoing an end drop would share this cause; B shrinks that inverse too.
+- **T-6806 (station built, 3x): likely shared.** Placing a station on track dirties its pieces, and `railReach` widens
+  them the same way; its planner should read `w.edges` and `n.*` in a DEV `--steps` run.
+- **T-6804 (undo after a stop click, buffers +62):** undo of an end drop takes the crossover back, so it fills
+  `railStale` and shares this cause; a middle-drop undo does not.
 
-VERDICT: simplest (name only what changed, from compares the code already makes); Step 1 decides which of A and B land.
+VERDICT: simplest (compare once where the rails object is made, as `lineLists` already does; every identity reader
+downstream then means "changed").
