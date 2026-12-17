@@ -1,3 +1,5 @@
+**Call made mid-build, 12-17 17:13 (orchestrator, to t6889):** Orchestrator: you've run agent_cargo.py test t6889_ 3 times without a pass. Stop rerunning. Report now: each failing test, what it expected and got, your read of the cause (your change, the test setup, or the plan's premise, for example the router not proposing a candidate in her case), and end with Fate: left. A diagnosis on another model comes next.
+
 Title: Automatic turnback crossover between two singles past a split
 Context: Her Berlin case (Friesenstrasse, 12-17): the double ends just past the platform and splits into two singles, so the stop is refused for lack of room. She picked option A, a second way to place the crossover used only there; about 90 min of Neon after T-6823.
 Goal: Where a double splits into two singles right past an end station, the game lays the turnback crossover between the singles instead of refusing the stop.
