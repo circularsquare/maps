@@ -1,5 +1,7 @@
 # T-6764 plan: the station hover check reads each line's check once
 
+**Call made mid-build, 12-17 01:10 (orchestrator, answering t6764's question 1):** Follow the approved plan: run agent_cargo.py test --full, and the one native hover probe rerun it describes (agent_cargo.py test t6764_hover_probe --save <args> --ignored --nocapture; it is a cargo test that counts check_line calls, 3 vs master's 12, not a benchmark; take the probe files out again before you report). Do not run edit_bench in your tree: benchmarks are the orchestrator's, run by a builder after your report. Ask for the one NYC edit_bench in your report and I'll start it. Question: "Brief limits measuring to one NYC edit_bench, CLAUDE assigns bench to builder, approved plan requires native Asia timing probe and test --full. I would run full Rust and one NYC bench here and omit extra Asia timing unless explicitly authorized. Which runs should I do?"
+
 Read-only planner, 12-16, master a8f7ccc2f. Nothing built or run. Paths are under `trainworld/sim/src/track/` unless
 they say otherwise. Profile: notes/T-6764.md, table `artifacts/trainworld/scratch/t6764/steps.md` (Asia edge 1482,
 lines 33, 69, 112: `check_line` 12 times per hover, 29 of 37 ms natively).
