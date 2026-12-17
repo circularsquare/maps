@@ -1,5 +1,7 @@
 # T-6318 plan: tram and train track side by side are one bundle
 
+**Call made mid-build, 12-17 15:37 (orchestrator, answering t6318's question 1):** Orchestrator answer: (A), the setup change. Keep the symmetric whole check for all callers (plan change 1). In t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it, move the bay's end so a 200 m platform at 2000 fits on it (your 2101, adjusting the expected distance/x to match) and keep the line 107 assert: the test still checks that the end before a station beside it is chosen. Don't drop the assert. Say in your report which numbers changed and why. Question: "t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it (reach_tests.rs:107) failed on assert!(a.beside_level(bay, 2000.0, 200).is_some()). Setup: bay runs 0..2060 beside main 0..4000 with a 200m station at 2000; test calls beside_level(bay, 2000, 200). With plan change 1 (symmetric whole check on e in lanes_around_in), corridor_span(bay, 2000, 100).whole is false because bay ends 60m past 2000, so beside_level returns None. Options: (A) keep symmetric whole check in lanes_around_in and adjust t6315 setup (bay ending at 2101 so distance=101 < 103 still triggers bare_end_at whil"
+
 Landing 1 only. Refreshed 2026-12-17 against master 306864059, from the code only (first written 12-14 against 265dedc85;
 check notes/T-6318-check.md). Landings 2 and 3 are now T-6873 (notes/T-6318-plan-L2.md) and T-6874 (-L3.md).
 Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
