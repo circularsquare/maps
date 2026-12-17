@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-16 20:03 (orchestrator, to t6761):** Neon review PASS (trainworld/notes/T-6761-review.md). Finish your plan's remaining checks: Tokyo, Montana, the browser check and the remaining tests your budget row names; record the preview rule's DECISIONS line text in your report for me to add. On a failing test, fix your own code and carry on; stop and ask only before changing a test's expected result, loosening or skipping a check, or changing a rule. Then report with Fate: done.
 
+**Call made mid-build, 12-16 20:06 (orchestrator, answering t6761's question 1):** Yes: keep the approved gate (elapsed >= BUSY_MS from stateSteps start), no size cutoff. Change the Montana check to assert the gate itself: a preview posts exactly when elapsed reached BUSY_MS, and the final state hashes match either way. Note the 374/537 ms on a loaded machine in your report. Carry on. Question: "Montana expected no preview but posted at 374 ms and 537 ms isolated, with matching state hashes. The approved gate is elapsed >= BUSY_MS (150 ms) from stateSteps start, so this small save can qualify on a slow machine. May I change the Montana expectation to check the actual elapsed gate, retaining all other checks, or do you want a different runtime rule? I recommend keeping the approved gate and verifying the elapsed condition, without a second size cutoff."
+
 Written 12-16 against master 55adb14a6, read only. Paths under `trainworld/app/src/` unless they start with `trainworld/`.
 Her words (12-16, a-2026-12-16-37): "can draw track first, doesn't matter that much to me". Timings below are Node laps on the
 re-saved NYC save (notes/T-6269.md part B, L1-L6); nothing here was run.
