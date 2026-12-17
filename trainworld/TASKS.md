@@ -1139,8 +1139,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures (taking, 2026-12-17, agent t6730)
-  - Context: Her 12-16: one long-trip factor per border in place of the income rule, fitted after T-6716's levels land. Base GTMD 2.0 (licence fine, her 12-16), air pairs as a floor, Eurostat; overnight trips only where a source splits them, since same-day border counts are mostly short hops and commutes (her worry). Plan: notes/T-6730.md
+- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
+  - Context: Plan written (notes/T-6730-plan.md): one fitted factor per directed country pair after the normalisers, airport catchments for air, tourist pull as added visitors in place of the resort factor. Left: her four answers, the plan check, then the build and its market pass.
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach
   - Context: Labels landed; left: CY, MT, IS, BN, MY, SG, TL measured before packs_reach was stored show 'reach not recorded' until measured again
