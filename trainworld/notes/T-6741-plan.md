@@ -1,5 +1,7 @@
 # T-6741 plan: a demand explorer (map, dials, real data, disagreements)
 
+**Call made mid-build, 12-17 04:25 (orchestrator, answering t6741's question 1):** Put the check in your scratch folder, not trainworld/tools/ (one-off scripts never go in the tree): artifacts/trainworld/scratch/t6741/check.py, run with venv python -I by full path, importing build.py by path. Use it to verify the new ISO function only; don't write data.json from it. Leave the data.json regeneration to me: say in your report the exact command to run (tools/gtmdview/build.py ...) and I run it at landing. Piping asks into helper.py by subprocess with a hidden window is fine. Question: "GTMD build.py is under a tools subfolder outside the trusted entry points. I propose generating only the new iso2 key in data.json with a temporary trainworld/tools/t6741_check.py calling the new build.py ISO function and verifying it there, then deleting the check. Alternative leave regeneration to you. My check will also pipe asks into helper.py directly by subprocess with hidden window. OK?"
+
 Her words: notes/T-6741.md. Her 12-16 note on the dials: an approximate model is welcome if the page says plainly
 that the live figures are an approximation, of what, and shows the real run's figures beside them. Planner t6741p
 (Opus, 12-16). Probes, read-only: artifacts/trainworld/scratch/t6741p/ (probe.py to probe4.py, their .log files).
