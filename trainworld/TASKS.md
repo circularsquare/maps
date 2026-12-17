@@ -218,6 +218,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6763 [P2] {L:edit-speed} {goal:P1} Later clicks wait less behind the station preview
   - Context: Next landing of T-4442 after T-6760. Asia 12-16 with T-6760 (b6760, artifacts/trainworld/scratch/t6760/b6760.md): later clicks median 87 ms, max 112 ms; the largest wait left is previewStation, 26-59 ms, 36-53% of four of six later clicks. Needs a plan (Opus planner).
   - Goal: Every later click on running track on her Asia save confirmed within 0.1 s
+- T-6766 [P2] {L:edit-speed} {goal:P1} Blueprint track stays shown after switching tools
+  - Context: Her 12-16 ~19:55 on her North America save (8800 at 63b2ceb0a): 'while placing track it places pretty fast but then after i switch to placing stations or something, the blueprint track disappears for like 15 seconds ... and takes a whiel to come back / be real.' 19:50: 'it happens most of the time. also cant place stations on it.' Diagnostics: Downloads trainsworld-diagnostics (28).json, (29).json. Diagnosis first (read-only, from the code).
+  - Goal: Track she just placed stays drawn when she switches tools, on her North America save
+- T-6767 [P2] {L:edit-speed} {goal:P1} No 5-6 s wait for clicks after a pause
+  - Context: From T-6766's diagnosis (notes/T-6766-diagnosis.md), her North America diagnostics 12-16: after each run of edits the clock worker blocks 5-6 s on work its timing doesn't name; her station click waited 5.1 s, later segments 6.4 s. Likely the autosave 1.5 s after the last edit (slots.ts autosave), unconfirmed. Measure first.
+  - Goal: A click after a pause on her North America save waits no longer than one after no pause
 - T-6764 [P2] {L:edit-speed} {goal:P1} Station hover check is fast again on her Asia save (taking, 2026-12-16, agent p6764)
   - Context: Found planning T-6763 (notes/T-6763-plan.md): the station tool's hover check (preview_station_pick, a trial add_station rolled back) costs 40-73 ms on her Asia trunk, against 10-19 ms on 11-29; it now costs more than a click's own apply. Needs a native profile first (which step grew), then a plan.
   - Goal: The station hover check on her Asia save costs about what it did on 11-29 (10-19 ms)
@@ -758,6 +764,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: No held save loads with a join that has no visible track under it, and every line still runs
   - Other: notes/T-6604.md
 - T-6621 [P3] {L:track-simplify} Delete the old add-point functions
+- T-6762 [P3] {L:track-simplify} {goal:T9} Lengthened platforms on drawn-off track refuse nothing with room
+  - Context: Two limits Neon's T-6647 review confirmed (artifacts/trainworld/review/T-6647-code-review.md): a parallel track close beside the connector can be refused (NoRoomToSpread) by mistake; a continuation with a permanent offset (TrackRec off, e.g. t5230's single-template station on 4 tracks) gets a short ramp under the platform, against R89. Test: t5230 lengthened 280 m, 30 m onto the connector (diagnosis r-f1f735b1). Needs a design round.
+  - Goal: Lengthening a platform onto track drawn off its curve never refuses a track that has room, and lays no ramp under the platform
 - T-6762 [P3] {L:track-simplify} {goal:T4} Lengthened platforms on drawn-off track refuse nothing with room
   - Context: Two limits Neon's T-6647 review confirmed (artifacts/trainworld/review/T-6647-code-review.md): a parallel track close beside the connector can be refused (NoRoomToSpread) by mistake; a continuation with a permanent offset (TrackRec off, e.g. t5230's single-template station on 4 tracks) gets a short ramp under the platform, against R89. Test: t5230 lengthened 280 m, 30 m onto the connector (diagnosis r-f1f735b1). Needs a design round.
   - Goal: Lengthening a platform onto track drawn off its curve never refuses a track that has room, and lays no ramp under the platform
