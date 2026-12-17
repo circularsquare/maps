@@ -1,5 +1,7 @@
 # T-6766 redo plan: the page tracks edits not drawn yet by number, in one table
 
+**Call made mid-build, 12-16 21:29 (orchestrator, to t6766):** Her save is now at C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6766/fetched/trainsworld-north-america-day-792.save: read it there, no copy needed. Note: notes/T-6767.md found that 8800's dev-only I5 invariant sweep blocks the clock worker 5-6 s on this save after a pause; your dev Vite runs it too, which helps step 0 reproduce the wait. Carry on from step 0 per the plan.
+
 Calls from the plan check (orchestrator 19, 12-16, notes/T-6766-check.md item 5), all in L1: (1) in clockMain.ts
 `buildStateSteps`, capture `upTo = cs.changes` right after `stateRows.begin`, before the step's yields, and put that
 captured value on the state (outside patches sent during the yields must not be claimed); (2) clockClient.ts
