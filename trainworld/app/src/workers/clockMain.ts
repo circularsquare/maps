@@ -679,11 +679,9 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const tq3c = performance.now(); cs.timing.sSync = tq3c - tq3b;
   // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
   const tablesAt = yield* resume(ROWS_PIECES.tables, tq3c);
-  // Keyframes: phase tables, profile meta, and run 0 of every line resampled; a line whose return run
-  // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
-  // network.ts `backSlot`)
+  // Only a build in pieces can be interrupted by edits. Otherwise stateSteps can wait until after the preview.
   const meta = a.profile_meta();
-  const tables = rowsOnly ? { samples: NO_SAMPLES, lineTable: NO_PHASES } : tablesForRuns(a, lines, meta);
+  const tables = !rowsOnly && pieces ? tablesForRuns(a, lines, meta) : { samples: NO_SAMPLES, lineTable: NO_PHASES };
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
   const marksAt = yield* resume(ROWS_PIECES.marks, tq3d);
   // T-3542: per period, read once per slot serving periods
@@ -962,14 +960,22 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // The renderer's buffers are built here too, so the main thread only uploads them (T-063).
   // the complexes: a waiting room or car park is drawn once for one (T-1528), and members whose boxes
   // do not touch are drawn joined (T-1859)
-  const complexOf = timed("cxOf", complexOfNodes);
+  const complexOf = pieces ? timed("cxOf", complexOfNodes) : undefined;
   const tb0 = performance.now();
   const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : cs.frame.toLonLat(b.corners[i], b.corners[i + 1]))));
   cs.timing.bldLL = performance.now() - tb0;
-  const steps = networkSteps({ ...s, render: r, complexOf, buildingLL }, netCache, true, !posted.net && posted.read === undefined ? {
-    wants: () => performance.now() - started >= BUSY_MS,
+  const ns = { ...s, render: r, complexOf, buildingLL };
+  let tablesMs = 0;
+  const steps = networkSteps(ns, netCache, true, pieces ? undefined : {
+    wants: () => posted.read === undefined && performance.now() - started >= BUSY_MS,
     post: postTrackAhead,
-  } : undefined);
+    late() {
+      const start = performance.now();
+      Object.assign(r, tablesForRuns(cs.api!, s.lines, r.meta));
+      tablesMs = cs.timing.sSamples = performance.now() - start;
+      ns.complexOf = timed("cxOf", complexOfNodes);
+    },
+  });
   let n: NetworkBuffers<Float64Array>;
   /** the time between pieces, no part of the build's */
   let between = 0;
@@ -987,10 +993,9 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   } else for (;;) { const x = steps.next(); if (x.done) { n = x.value; break; } }
   runningLines = running;
   const t2 = performance.now();
-  const out = (s.net = netForPost(n, postCfg.patchMode === "check" ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
-  s.ms = [t1 - t0, t2 - t1 - between];
-  cs.timing.state = t1 - t0;
-  cs.timing.buffers = t2 - t1 - between;
+  const out = (s.net = netForPost(n, postCfg.patchMode === "check" ? networkFromState(ns) : undefined));
+  s.ms = [t1 - t0 + tablesMs, t2 - t1 - between - tablesMs];
+  [cs.timing.state, cs.timing.buffers] = s.ms;
   for (const k in netLaps) cs.timing["n." + k] = netLaps[k];
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];

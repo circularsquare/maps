@@ -259,6 +259,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   lap("stations.loop");
   if (ahead?.wants()) ahead.post(trackAheadOf(s, cache, eb, sb));
   yield;
+  ahead?.late();
   lapT = performance.now();
 
   const lb = buildLines(s, cache, side, prevSide, kept0, diff, edgesSame, eb, counts, lap);
@@ -396,6 +397,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
 interface TrackAhead {
   wants(): boolean;
   post(net: NetworkBuffers): void;
+  late(): void;
 }
 
 function stationBoxes(sb: StationsBuildResult) {
