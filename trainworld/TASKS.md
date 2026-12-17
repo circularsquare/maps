@@ -195,7 +195,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6772 [P2] {L:edit-speed} Placement ghost lags while snapping to a street
   - Context: Her 12-16 ~23:3x on 8800 (63b2ceb0): the placement ghost while snapping to street is very slow to follow the pointer; 'it was a little slow before too', so worse recently. Which tool and save not yet known (her Port-au-Prince map in the line panel screenshot). Measure first: a read-only diagnosis of the snap path per pointer move.
   - Goal: The ghost follows the pointer while snapping to a street as quickly as on v0.4.7.
-- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
+- T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live (taking, 2026-12-17, agent bplay)
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -268,6 +268,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6743 [P2] {L:small-fixes} Translation sweep fails on master for existing keys
   - Context: i18n.mjs --no-scan fails on master for keys that already exist: help.shiftTrack, help.autoClick, help.autoTrack, and trackPicture.makeAuto in 15 languages. Small Neon translation task, about 20 minutes. Blocks the next release's translation check.
   - Goal: The release translation sweep passes on master.
+- T-6824 [P2] {L:small-fixes} Map won't pan while page text is selected
+  - Context: Her 12-17: with text selected on the page, click-dragging the map moves it a tiny distance and stops; deselecting the text fixes it. Likely the browser starts a text drag over the map canvas. Small: clear the selection or block text drag when a map drag starts. About 30 min.
+  - Goal: Dragging the map pans it normally whatever text is selected on the page.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -815,12 +818,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6821 [P2] {L:track-rework} {after:T-6820} {goal:T5} Narrower runs carrying on a wider one join all tracks
   - Context: Her 12-17: 'in general we want same behavior in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.' and 'i think it should be symmetricc looking tho ideally'. T-6820 does single off double; the general case touches bundle_pick, store_joins and unmet_joins (Astra's stop, r-77bdc6d6). Design round first.
   - Goal: Any narrower run carrying on a wider one with no track clicked joins all its tracks, drawn symmetric, and the wider rails don't move
-- T-6822 [P1] {L:track-rework} {goal:T7} A manual crossover counts for a line's turnback
+- T-6822 [P1] {L:track-rework} {goal:T3} A manual crossover counts for a line's turnback
   - Context: Her 12-17 playtest (Berlin, Friesenstrasse; artifacts/trainworld/review/xover-berlin-2026-12-17.png and -3): she placed a crossover between the two singles a double splits into, and the line still says 'No room for a turnback crossover at Friesenstrasse' though a path exists. Grep notes/repeats.md first.
   - Goal: A line's turnback uses a crossover the player placed when it gives the path, and the refusal goes
 - T-6823 [P3] {L:track-rework} Turnback crossover between two singles right after a split
   - Context: Her 12-17: where a double splits into two singles right at the end station, there's no room for the usual turnback crossover, but 'its kinda obvious how you would put the crossover. just connect the 2 singles' (artifacts/trainworld/review/xover-berlin-2-2026-12-17.png). She asks whether it can be allowed without much complexity; size first.
   - Goal: Sized: what it would take to place the automatic turnback crossover across the two singles, and the complexity cost
+- T-6825 [P1] {L:track-rework} An open line ends where its trains turn back
+  - Context: Her Berlin playtest 12-17: the A showed at Urbanstrasse, where trains carry on, not at Paul-Lincke-Ufer, where they turn. The stored runs end at run 0's last stop, not the routed turn. Fix: runs re-split at the routed turn in one place, with an invariant. Not a rule change. Diagnosis section 2. Needs an Opus plan.
+  - Goal: On an open line the A and the end stop sit where trains turn back.
+  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
+- T-6826 [P1] {L:track-rework} {waits:Anita} {after:T-6825} Exact stops in both directions at a line's end station
+  - Need from Anita: R67 wording change
+  - Context: Her Berlin playtest 12-17: clicking the westbound platform at end station Urbanstrasse moved the eastbound end stop instead of adding one. Fix: a stop is one arrival (station, direction, platform), so the end-side move special case goes; about 30 lines net removed. Changes R67's wording. Diagnosis section 1. Plan after T-6825 (shared cause).
+  - Goal: Clicking the other direction's platform at an end station adds that stop and keeps the existing one.
+  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
+- T-6827 [P2] {L:track-rework} {waits:Anita} Exact stop clicks open a one-way track's other direction unannounced
+  - Need from Anita: keep or drop D5
+  - Context: Her Berlin playtest 12-17: both outer quad tracks became two-way. Rule D5: an exact stop click against a track's direction opens it along the stretch, unmarked. Her call: keep D5 and say so in the hover, or drop D5 so directions belong to the track (deletes the opening layer; one extra click for left-hand running). Diagnosis section 3.
+  - Goal: A player knows before clicking whether a stop pick changes a track's direction, or it never does.
+  - Other: artifacts/trainworld/review/berlin-stops-2026-12-17.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

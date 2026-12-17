@@ -8,14 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-16",
-    "title": "before 0.5 replaces 0.4.7, is the bar the",
-    "text": "Ask Anita: before 0.5 replaces 0.4.7, is the bar the 12-12 exit list alone, or every goal in GOALS.md? (from r-8075617c Where 0.5 stands for going live, report)",
-    "since": "2026-12-17",
-    "by": "Where 0.5 stands for going live",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-17-18",
     "title": "visitors signal: OSM hotel and guest-house counts, or",
     "text": "Ask Anita: visitors signal: OSM hotel and guest-house counts, or air with a hand list of the connecting share at about 15 hubs? (from r-2b67964a T-6730, report)",
@@ -40,19 +32,35 @@
     "role": "world"
   },
   {
-    "id": "a-2026-12-17-21",
-    "title": "When the entire new single slopes into a",
-    "text": "Ask Anita: When the entire new single slopes into a tunnel and there is no room for a separate Y, should it join both tracks directly at the existing end? I recommend this to avoid a new refusal. (from r-e0918627 T-6820, report)",
-    "since": "2026-12-17",
-    "by": "t6820",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-17-22",
     "title": "ack: T-6730 per-border factors and tourist pull as added visitors",
     "text": "A complicating factor added to demand (notes/T-6730-plan.md): one fitted factor per directed country pair replaces the income border rule, the open-area border and border floors; tourist pull becomes added visitors (fitted on air) in place of the resort factor. Her four questions on it are in the world orchestrator's message of 12-17.",
     "since": "2026-12-17",
     "by": "world data orch 23",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-17-23",
+    "title": "ack: trains may turn back against a one-way single at a crossover (T-6822)",
+    "text": "Today a single track you set one way is never run against, so where a double splits into two one-way singles, a crossover between them can't be used to turn back ('No room for a turnback crossover'). After T-6822, a line ending there turns back over that crossover, running the short stretch to the platform against the single's set way, the same as already happens on a double. A one-way single with no crossover onto the opposite track is still never run wrong way. No track rule's wording changes (R73 never limited this to doubles). Plan: trainworld/notes/T-6822-plan.md.",
+    "since": "2026-12-17",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-24",
+    "title": "T-6826: R67 wording, a click on the other direction's platform adds a stop",
+    "text": "At a line's end station, clicking the other direction's platform today moves the end stop there (your Urbanstrasse case). Old R67: 'Clicking another platform of the station or its R44 partner moves that run's stop there; it adds a stop on another unstopped pass, or another node on an exact line.' New R67: 'Clicking another platform of the same direction at the station or its R44 partner moves that run's stop there; a platform of the other direction adds a stop, as does another unstopped pass, or another node on an exact line.' Code: a stop becomes one arrival (station, direction, platform); about 30 lines net removed.",
+    "since": "2026-12-17",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-17-25",
+    "title": "T-6827: keep or drop D5 (exact stop clicks opening a track's other direction)",
+    "text": "D5 today: 'An exact stop click against a 2+ track's direction opens that direction without setting it until unused, only if the track is automatic all along its stretch.' In Berlin this made both outer quad tracks two-way from Golssener to Paul-Lincke-Ufer, with nothing marking which button does it. Keep: D5 stays, and the stop button's hover says it opens the track both ways (UI only). Drop: directions belong to the track; a stop button shows only in the direction the track already runs, and to run the other way you flip the track first (one extra click for left-hand running). Dropping deletes the opening layer, a whole piece of derived state.",
+    "since": "2026-12-17",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
   }
 ]
