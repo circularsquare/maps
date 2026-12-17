@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-17 11:41 (orchestrator, to t6822):** Your connection diagnostics show the plan's directions were backwards for this layout, not a fault in the rule: each single must run the same way as the double and quad track it continues. First read the singles' directions as stored in her save; if they are already one-way, keep them. Otherwise set 290/294/289 and 292/295 to the way of the track each joins at 332 and 321 (so OneWayReach can't occur). One try: if the baseline then gives NoRoomForCrossovers at Friesenstrasse, build the plan and run the full suite plus the ignored test; if it gives anything else, stop and report the error. On failing tests: fix your own code and carry on; ask before changing an expected result, loosening a check, or changing a rule.
 
+**Call made mid-build, 12-17 12:13 (orchestrator, to t6822):** Heads-up: tree t6822 and tree t6827 both change sim/src/track/wasm/rebuild_tests.rs (t5009_wider_track_to_double_and_single). Keep going; whichever lands second rebases (agent-tree.mjs rebase) and keeps both edits, with the test's expected results unchanged unless you report why.
+
 **Why this is a model change, not a patch.** Her case never runs through Berlin-only code. It removes the one place
 where stub turns ask how many tracks a piece holds, which the rest of the game stopped asking at R1.
 - **Adds:** one small test, "this single branches off a track at both ends". It is the track rules' own definition of
