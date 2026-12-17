@@ -140,8 +140,9 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const state = await page.evaluate(() => {
-      if (document.querySelector('dialog.confirmation[open]')) return 'open';
       const { startup, legacyPromptPending, loadChanges } = window.tw;
+      if (startup.value === 'failed') throw new Error('startup failed while waiting for load dialogs');
+      if (document.querySelector('dialog.confirmation[open]')) return 'open';
       if (startup.value !== 'ready' || legacyPromptPending.value || loadChanges.value.length > 0) return 'pending';
       return 'clear';
     });
@@ -150,12 +151,19 @@ export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
       const keep = keepLegacyButton(page);
       const btn = (await keep.count()) > 0 ? keep.first() : page.locator('dialog.confirmation[open] .confirmation-actions button').first();
       await btn.click();
-      await page.waitForFunction(() => !document.querySelector('dialog.confirmation[open]'), undefined, { timeout: Math.max(1000, deadline - Date.now()) });
+      try {
+        await page.waitForFunction(() => window.tw.startup.value === 'failed' || !document.querySelector('dialog.confirmation[open]'),
+          undefined, { timeout: Math.max(1000, deadline - Date.now()) });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        break;
+      }
     } else {
       await page.waitForTimeout(100);
     }
   }
-  throw new Error('load dialogs did not clear before timeout');
+  const startup = await page.evaluate(() => window.tw.startup.value);
+  throw new Error(`load dialogs did not clear before timeout (startup=${startup})`);
 }
 
 /**

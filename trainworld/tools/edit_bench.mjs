@@ -1197,11 +1197,12 @@ async function main() {
           if (!await g.page.evaluate(() => !!window.tw.slotLines)) {
             throw new Error('this build predates T-6758: build a tree that has it (perf_bench build <tree folder>)');
           }
-          await dismissLoadDialogs(g.page);
+          const finalWait = Number(opt('final-wait', 900));
+          await dismissLoadDialogs(g.page, { timeout: finalWait * 1000 });
           if (pass === 'quiet') {
             // (held: the load's card stays up while its clock is held, which can outlast the main view's final, T-4284)
-            await g.waitDemand({ timeout: Number(opt('final-wait', 900)) * 1000, held: true }).then(() => { final = true; }, () => { final = false; });
-            if (!final) log('  trips were still calculating after ' + opt('final-wait', 900) + ' s: the quiet pass ran with them calculating');
+            await g.waitDemand({ timeout: finalWait * 1000, held: true }).then(() => { final = true; }, () => { final = false; });
+            if (!final) log('  trips were still calculating after ' + finalWait + ' s: the quiet pass ran with them calculating');
           } else {
             final = !(await loading(g));
             if (final) log('  trips were already final: this pass is the quiet pass again');
