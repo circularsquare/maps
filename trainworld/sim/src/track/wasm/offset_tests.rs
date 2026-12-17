@@ -943,6 +943,69 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     }
 }
 
+fn assert_connector_meets(a: &TrackApi, e: u32, conn: u32) {
+    let net = &a.w.net;
+    let near = net.slot_offs_at(e, net.edge_len[e as usize]);
+    let far = net.slot_offs_at(conn, 0.0);
+    assert_eq!(near.len(), far.len());
+    for (x, y) in near.iter().zip(&far) {
+        assert!((x - y).abs() < 1e-3, "after platform edit pieces did not meet: {near:?} vs {far:?}");
+    }
+}
+
+fn lengthen_onto_connector(a: &mut TrackApi, st: u32, e: u32, conn: u32) {
+    assert_eq!(a.set_station_props(st, 280, "S".into()), 0, "{}", a.issues());
+    assert_connector_meets(a, e, conn);
+    let net = &a.w.net;
+    let len = net.edge_len[e as usize];
+    for (r, t) in net.edge_recs[e as usize].recs().iter().zip(net.edge_recs[conn as usize].recs()) {
+        let x = net.track_laid_at(e, r.key, len);
+        let y = net.track_laid_at(conn, t.key, 0.0);
+        assert!((x - y).abs() < 1e-3, "station-free offsets {x} vs {y}");
+    }
+    let mid = net.slot_offs_at(e, 290.0);
+    for (piece, start, end) in [(e, 150, 400), (conn, 0, 30)] {
+        for s in (start..=end).step_by(5) {
+            let offsets = net.slot_offs_at(piece, s as f64);
+            for (x, y) in offsets.iter().zip(&mid) {
+                assert!((x - y).abs() < 1e-3, "piece {piece} at {s}: {offsets:?} vs {mid:?}");
+            }
+        }
+    }
+    let fresh = net.compute_station_spread_full(st, false).1.unwrap();
+    let stored = net.stored_spread(st);
+    assert_eq!(stored.len(), fresh.len());
+    for p in stored {
+        let q = fresh.iter().find(|q| (q.piece, q.key) == (p.piece, p.key)).unwrap();
+        for (x, y) in [(p.d, q.d), (p.s[0], q.s[0]), (p.s[1], q.s[1]), (p.l[0], q.l[0]), (p.l[1], q.l[1])] {
+            assert!((x - y).abs() < 1e-3, "stored {p:?}, fresh {q:?}");
+        }
+    }
+}
+
+#[test]
+fn t6647_lengthening_onto_track_drawn_off_the_curve() {
+    for template in [super::stations::TEMPLATE_SIDE, super::stations::TEMPLATE_ISLAND] {
+        for tracks in [2, 4] {
+            let mut a = api();
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
+            let e = a.route_pieces[0];
+            assert_eq!(a.add_station_as(3, e, 290.0, 0.0, 200, "S".into(), template, tracks, 290.0, 0.0), 0, "{}", a.issues());
+            let st = a.last_stations()[0];
+            let n = node_near(&a, 400.0, 0.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, n), free(1000.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
+            let conn = a.route_pieces[0];
+            let before = snapshot_rails(&a.w.net, 2.0);
+            lengthen_onto_connector(&mut a, st, e, conn);
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_rails_kept("t6647", &a.w.net, &before, 1.0);
+            assert_eq!(a.redo(), 0, "{}", a.issues());
+            assert_eq!(a.set_station_props(st, 200, "S".into()), 0, "{}", a.issues());
+            assert_connector_meets(&a, e, conn);
+        }
+    }
+}
+
 /// T-5261: drawing a single track from an island station's left rail to merge onto a single tail track on the right
 /// merges cleanly in one segment (smooth full-length S-curve) without moving or teleporting the existing tail blueprint,
 /// in both draw directions, across save/load and undo, and also in 2-segment merges.

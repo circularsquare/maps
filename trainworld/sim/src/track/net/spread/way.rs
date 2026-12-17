@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::ends::LaidEnds;
 
 /// T-4940: one piece along a moved track's way out from its platforms, through plain joints where the track carries on
 /// (`Network::way_out`).
@@ -339,6 +340,32 @@ impl Network {
         self.shift_at(self.end_node(a.0, a.1 as u32), a, b)
     }
 
+    /// Under a platform the push owns the entire shift. Only the end entered by the walk
+    /// should lose its copy, including on tracks pushed beside the platform tracks.
+    pub(crate) fn covered_shift_ends(&self, n: u32) -> LaidEnds {
+        let mut laid = LaidEnds::default();
+        let Some((e, mid)) = self.anchor_of(n) else { return laid };
+        let keys = self.anchor_keys(n, e);
+        let half = self.platform_len(n) as f64 / 2.0;
+        let Some(sides) = self.platform_walk_from(e, mid, &keys, half) else { return laid };
+        for (side, walk) in sides.into_iter().enumerate() {
+            let (mut piece, mut end) = (e, side);
+            for hop in walk.hops {
+                for (a, b) in self.joined_at(self.end_node(piece, end as u32)) {
+                    let (near, far) = if a.0 == piece { (a, b) } else { (b, a) };
+                    if (near.0, near.1) == (piece, end) && (far.0, far.1) == (hop.piece, hop.end as usize)
+                        && self.holds_own_shift(near, far)
+                    {
+                        let key = self.edge_recs[hop.piece as usize].recs()[far.2].key;
+                        laid.tracks.push((hop.piece << 1 | hop.end, key));
+                    }
+                }
+                (piece, end) = (hop.piece, 1 - hop.end as usize);
+            }
+        }
+        laid
+    }
+
     fn shift_at(&self, n: u32, a: (u32, usize, usize), b: (u32, usize, usize)) -> bool {
         let outward = |(piece, end, slot): (u32, usize, usize)| {
             let key = self.edge_recs[piece as usize].recs()[slot].key;
@@ -369,10 +396,11 @@ impl Network {
             if at < reach {
                 let end = fwd as usize;
                 let here = (p, end, slot);
-                if let Some((o, which, s)) = self.track_step(p, end, slot, through).filter(|&x| !self.holds_own_shift(here, x) && visited.insert((x.0, x.2))) {
+                let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
+                if let Some((o, which, s)) = self.track_step(p, end, slot, through)
+                    .filter(|&x| (over > 0.0 || !self.holds_own_shift(here, x)) && visited.insert((x.0, x.2)))
+                {
                     leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
-                    // Platforms can extend across an inline joint into the next piece.
-                    let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
                     (p, slot, fwd) = (o, s, which == 0);
                     from = if fwd { over } else { self.edge_len[o as usize] - over };
                     continue;

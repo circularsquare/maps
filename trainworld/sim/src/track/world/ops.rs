@@ -339,6 +339,18 @@ impl TrackWorld {
             }
         }
         apply_batch(self, spread_ops);
+        if spread_issues.is_empty() {
+            let mut covered = crate::track::ends::LaidEnds::default();
+            for &n in &laid {
+                let net = &self.net;
+                let nodes = net.station_of(n).map_or(std::slice::from_ref(&n), |s| net.station_nodes(s));
+                for &m in nodes {
+                    covered.tracks.extend(net.covered_shift_ends(m).tracks);
+                }
+            }
+            let ends = self.end_ops(&covered);
+            apply_batch(self, ends);
+        }
         // Freeze the neighbours before any refresh so a newly met seam cannot propagate the edit.
         if spread_issues.is_empty() && (!done.is_empty() || !was.is_empty()) {
             let net = &self.net;
