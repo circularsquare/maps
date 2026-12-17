@@ -1,5 +1,7 @@
 # T-6920 plan: builds read terminals, medical places, hospital buildings, parks and places from the extract
 
+**Call made mid-build, 12-17 18:26 (orchestrator, to t6920):** Wekepeke: accepted. The relation r64647 is the park's real outline, both are valid, and assembling relations better is part of this plan. Stuck-browser runner check: find out whether it fails on master too (T-6885 landed today at e842562e3: one 600 s open deadline, no retry after an opening timeout, progress each minute), by running only that check in a clean state against master's code. If it fails on master, it is not yours: say so with its output and stop. If only your tree fails it, fix the cause. Report.
+
 Written 12-17 against master bf5d8e167. Paths are under `trainworld/pipeline/` unless they say otherwise. Read-only
 probes in `artifacts/trainworld/scratch/t6920p/` (compare_wor.py; logs wor.log, nhv.log, nhv2.log, why.log).
 
