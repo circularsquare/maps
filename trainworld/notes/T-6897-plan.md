@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 18:28 (orchestrator, to t6897):** Scope change from Anita (12-17): 'lets do groups just keeping 1 line for now. also i guess we dont even need the trash can button then. to delete a group you just drag the last line out.' So: no trash button and no Delete group string; the show-on-map (crosshair) button stays as it is today. Still do: a group keeps 1 line (no dissolve below 2, in the sim and the app's mirror), it disappears only when its last line leaves, and R renames the group (with the Help line 'Rename the open station, line or group'). Drop the context.json entry for Delete group.
 
+**Call made mid-build, 12-17 18:46 (orchestrator, to t6897):** Review findings: trainworld/notes/T-6897-review.md on master (Neon, VERDICT FAIL): LinesTab.tsx homeOf reads the stale l.group instead of groupChain, so a line dragged out of a group is hidden while the edit is pending. Fix it (and any other finding in the review that is real; say which you skip and why), rerun typecheck, gates and your one game check, and report. Ask with question.py before changing a test's expected result or loosening a check.
+
 Written 12-17 against master bf5d8e167, read only (nothing run). Paths are under `trainworld/` unless they say
 otherwise.
 
