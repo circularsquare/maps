@@ -9,6 +9,7 @@
    - it overlaps another track that is between 0 and 1 track level apart
    - it runs directly over an identical track
    - it intersects with a platform
+   - it would put more than 16 tracks side by side
    - curve too tight, slope too steep, ground track over water, not enough money
 5. Drawing or extending track starts and ends on the track you actually clicked.
 6. Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits.
