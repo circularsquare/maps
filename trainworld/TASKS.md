@@ -64,10 +64,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6700 [P1] {L:world-tooling} Queue jobs run pipeline code from the real tree
   - Context: Bolivia's airport move rerun from the queue on this code; close with T-6683 when it passes
   - Goal: Every queued job runs pipeline code from the real tree, no pipeline landing goes in while one runs, and Bolivia's airport move passes
-- T-6802 [P2] {L:world-tooling} A run's freeze stalls when many fit rows are stale (taking, 2026-12-17, agent t6802)
-  - Context: Korea's run 12-17 shipped all 24 rows, then its freeze hit the 30-minute step limit re-measuring about 40 stale fit rows one country at a time (single-threaded trip_bands, no progress line). T-6732's market pass had made them stale. By hand it took 28 min, China alone about 20.
-  - Goal: A run's freeze finishes after any market change, and says what it is measuring as it goes.
-  - Other: notes/T-6793-afterchecks.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -207,7 +203,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, production builds, two passes 12-17: station built 264 and 299 ms on master against 93 and 85 ms on live 0.4.7.4 (master's samples 124-543, noisy). Find the step master added, then fix.
   - Goal: Building a station on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
+- T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live (taking, 2026-12-17, agent b6807)
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -1149,8 +1145,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6740 [P3] {L:world-rebuild} Should long-trip counts depend on what is nearby
   - Context: Her 12-16: 'someone who has no cities in 100-300km nearby will just not travel right? like someone in yakutsk will probably just not go to other cities very often.' Today a resident's 25-300 km trip count is set by income alone; nearby places only decide where trips go. Her call: 'leave as is for now but its a real question.'
   - Goal: Isolated places make a believable number of long trips
-- T-6741 [P2] {L:world-rebuild} Demand explorer's disagreement colours and live dials
-  - Context: Stage 1 landed 12-17: the map at today's figures on 8800 as twdemand (tools/demandview, helper through serve.py), sharing longtrip_fit.py's leg and pair calculation, on OpenFreeMap's Positron basemap. Left: stage 2, disagreement colours, and stage 3, live dials (notes/T-6741-plan.md).
+- T-6741 [P2] {L:world-rebuild} Demand explorer's live dials
+  - Context: Stage 1 landed 12-17 (twdemand on 8800, tools/demandview); her fixes T-6803 landed; disagreement colours went to T-6810 in her simpler form. Left: stage 3, live dials (notes/T-6741-plan.md).
   - Goal: She can see the model and the real data side by side and spot where they disagree
   - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
 - T-6742 [P3] {L:world-rebuild} Long trips split by purpose
@@ -1161,6 +1157,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Thinking stage, no work yet (her 12-17: "its not clear that this is a good idea to me and it needs a lot more thought"). One idea on the table: fit purposes on T-6732's curves and levels. Hers: base-model changes may come with purposes, such as fewer trips from places with nowhere to go (Yakutsk, 2.3x Russia's 25-300 km rate in T-6754).
   - Goal: A purposes design she agrees with, before any fit or build
   - Other: notes/T-6754.md
+- T-6810 [P2] {L:world-rebuild} Demand explorer colours stubs against real data (taking, 2026-12-17, agent t6810)
+  - Context: Her 12-17, replacing T-6741's stage 2 ramps: stubs with no real data keep today's colour; with real data, green when not near a limit, yellowgreen when near one, orange-red when past one.
+  - Goal: She sees at a glance which pairs the model gets wrong against real data.
+  - Other: notes/T-6741-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
