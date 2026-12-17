@@ -44939,8 +44939,18 @@
     "north-america/us/virginia"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608",
+    "run_batch": "20261217-145608",
+    "steps": {
+     "build": 244.9
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+     "at": "2026-12-17T15:04:51",
+     "ran_on": "87d909166bc1d9bc"
+    }
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -44969,8 +44979,18 @@
     "north-america/us/rhode-island"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608",
+    "run_batch": "20261217-145608",
+    "steps": {
+     "build": 221.1
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+     "at": "2026-12-17T15:04:26",
+     "ran_on": "455ccdc59b3ab0c0"
+    }
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45266,8 +45286,18 @@
     "north-america/us/new-york"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608",
+    "run_batch": "20261217-145608",
+    "steps": {
+     "build": 201.0
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+     "at": "2026-12-17T15:04:04",
+     "ran_on": "bf13d46af9e05745"
+    }
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45298,8 +45328,8 @@
     "north-america/us/rhode-island"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45383,8 +45413,8 @@
     "north-america/us/pennsylvania"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45403,8 +45433,18 @@
     "north-america/us/rhode-island"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608",
+    "run_batch": "20261217-145608",
+    "steps": {
+     "build": 53.400000000000006
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+     "at": "2026-12-17T15:06:02",
+     "ran_on": "f4b1f86da5b6aab9"
+    }
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45562,8 +45602,18 @@
     "north-america/us/vermont"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608",
+    "run_batch": "20261217-145608",
+    "steps": {
+     "build": 335.8
+    },
+    "failed": {
+     "stage": "build:build",
+     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+     "at": "2026-12-17T15:11:08",
+     "ran_on": "2131416ea162ea20"
+    }
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45673,8 +45723,8 @@
     "north-america/us/west-virginia"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45703,8 +45753,8 @@
     "north-america/us/rhode-island"
    ],
    "run": {
-    "claim": "20261217-113913",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261217-145608"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -244702,7 +244752,6 @@
     "run_batch": "20261217-113913",
     "built": "2026-12-17T11:50:45",
     "shipped": "2026-10-24T01:53:10",
-    "claim": "20261217-113913",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.7,
@@ -244716,7 +244765,8 @@
      "json_sha256": "23988312f78e064a94e020f356cf233e20efe5e056974190b41536508f087eac",
      "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
     },
-    "built_on": "9d0bc28ab4e3a4a5"
+    "built_on": "9d0bc28ab4e3a4a5",
+    "claim": "20261217-145608"
    }
   },
   {
