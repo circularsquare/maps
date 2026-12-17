@@ -1,5 +1,10 @@
 # T-6807 plan (rewrite 6): a stroke's key does not change because its line is drawn faded
 
+**Mid-build call, 12-17 (orchestrator 11, from Neon's review artifacts/trainworld/gemini/t6807r6-review.md):** a
+stroke faded because its line is waiting on owed service (every row of the line faded) keeps its stretch key; a stroke
+faded while other strokes of the same line run (a detour off the spine) keeps key -1 as today, so the Traffic table never
+numbers a faded stroke's ribbon as live. One condition in planOf, decided per line.
+
 Earlier rewrites, and what disproved them:
 - Rewrite 3 assumed the sim's changed set was too wide. Step 1 measured Dirty at 7 edges, 13 nodes, 0 lines.
 - Rewrite 4 assumed new `EdgeRails` objects for unchanged pieces drove `buffers`. Built in tree t6807, it saved ~18 ms of 486.
