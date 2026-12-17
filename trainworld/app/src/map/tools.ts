@@ -213,6 +213,7 @@ export class Tools {
     effect(() => {
       buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value;
       this.hoverInput = null;
+      this.stationKept = null;
       if (tool.value === "station") this.place();
     });
     // T-3999: an open-ground station's first end goes with the tool or the kind; Auto never starts one
@@ -798,6 +799,7 @@ export class Tools {
   ghost: SVGSVGElement | null = null;
   /** the last pointer position, in screen px and degrees */
   pointer: { px: number; py: number; lng: number; lat: number } | null = null;
+  stationKept: { key: unknown[]; lx: number; ly: number; x: number; y: number } | null = null;
   // Free station clicks can replace the pointer without computing a hover.
   hoverInput: { lng: number; lat: number; tool: Tool; world: ReturnType<typeof clickWorld>;
     zoom: number; pitch: number; bearing: number } | null = null;

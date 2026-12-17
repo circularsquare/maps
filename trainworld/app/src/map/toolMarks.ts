@@ -3,7 +3,9 @@
 import { render } from "preact";
 import { t as tr } from "../i18n";
 import { Icon } from "./icons";
-import { distance } from "../game/format";
+import { distance, unitMetres } from "../game/format";
+import { heldLegs } from "./cellLegs";
+import { clickWaiting } from "./toolWait";
 import { metresBetween } from "../game/frame";
 import { buildLevel, besideOn, buswayTrack, singleTrack, stationKind, tool, tramTrack } from "../game/ui";
 import { clickWorld } from "./clickMap";
@@ -15,7 +17,7 @@ import { world } from "../game/world";
 import { type PreviewAnswer } from "../workers/clockClient";
 import { toLngLat, toLocal } from "./geo";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
-import { placeAt } from "./screenPlace";
+import { placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
@@ -101,13 +103,46 @@ export function drawBand(tk: Tools) {
   g.stroke();
 }
 
+function stationKey(tk: Tools, real: string | null) {
+  // Only a flat, pitch-free map translates every mark by the same amount.
+  if (tk.overlay.cam?.globe !== null || freeStarted()) return null;
+  const s = tk.overlay.renderer.stationStyle;
+  return [
+    tk.hover, tk.verdict(), tk.ghostSpent, real, clickWaiting(tk),
+    clickWorld(), tk.pickNet, heldLegs(), tk.lastPlaced, unitMetres(), stationKind.peek(),
+    tk.map.getZoom(), tk.map.getBearing(),
+    s.ringPx, s.linePx, s.halfPitchPx, s.trackHalfPx, s.doubleOuterPx,
+  ];
+}
+
+function shiftStationMarks(tk: Tools, real: string | null) {
+  const kept = tk.stationKept;
+  if (!kept) return false;
+  const key = stationKey(tk, real);
+  if (!key || !key.every((value, i) => value === kept.key[i])) return false;
+  const [x, y] = tk.screen(kept.lx, kept.ly);
+  const dx = x - kept.x, dy = y - kept.y;
+  if (dx || dy) {
+    for (const el of [tk.ghost, tk.rings, tk.ring, tk.tag]) {
+      if (el && el.style.display !== "none" && el.style.visibility !== "hidden") shiftPlaced(el, dx, dy);
+    }
+    kept.x = x;
+    kept.y = y;
+  }
+  return true;
+}
+
 export function placeMarks(tk: Tools) {
+  const t = tool.peek();
+  // Real station names can load while the pointer is still.
+  const real = t === "station" && tk.pointer ? realStationUnder(tk.pointer.lng, tk.pointer.lat) : null;
+  if (t === "station" && shiftStationMarks(tk, real)) return;
+  tk.stationKept = null;
   let k = 0;
   const put = (m: HTMLDivElement, lx: number, ly: number, dx = 0, dy = 0) => {
     const [x, y] = tk.screen(lx, ly);
     placeAt(m, x, y, dx, dy);
   };
-  const t = tool.peek();
   const start = t === "track" ? tk.ghostStart : null;
   const w = clickWorld(), n = tk.pickNet;
   if (t === "point" && tk.pointSpot) put(el(tk, k++, "pi-mark"), tk.pointSpot.lx, tk.pointSpot.ly);
@@ -213,8 +248,6 @@ export function placeMarks(tk: Tools) {
     if (!tk.hover) return void (hidePortGhost(), (tk.tag.style.display = "none"));
     return portMarks(tk, (c, bad, x, y) => showTag(tk, c, bad, x, y));
   }
-  // T-3802: the real station ring under the pointer, named first in the tag (it holds the hover's back)
-  const real = t === "station" && tk.pointer ? realStationUnder(tk.pointer.lng, tk.pointer.lat) : null;
   if (kind === "bus") {
     // T-3378: a BRT station's ghost along the road or bus route by the pointer; T-3999: the bus kind only
     tk.ring.style.display = "none";
@@ -313,13 +346,15 @@ export function placeMarks(tk: Tools) {
     // T-1039: still working on the newest ghost or the click
     if (tk.waiting()) rows[0].prepend(Object.assign(document.createElement("i"), { className: "spin row-dot" }));
     showTag(tk, rows, false, ...at!);
-  } else if (t === "station" && h && h.kind !== "free" && v?.ok === false) {
-    // why a click here would be refused (T-311)
-    showTag(tk, ...withName(real, v.why), ...at!);
   } else if (t === "station" && h && h.kind !== "free") {
-    const lines = helpLines(tk, h, real);
-    if (lines.length) showTag(tk, lines, false, ...at!);
-    else tk.tag.style.display = "none";
+    if (v?.ok === false) showTag(tk, ...withName(real, v.why), ...at!);
+    else {
+      const lines = helpLines(tk, h, real);
+      if (lines.length) showTag(tk, lines, false, ...at!);
+      else tk.tag.style.display = "none";
+    }
+    const key = stationKey(tk, real);
+    if (key) tk.stationKept = { key, lx: h.lx, ly: h.ly, x: at![0], y: at![1] };
   } else if (t === "track" && !tk.start && h?.kind === "node" && h.connect) {
     showTag(tk, tr("tools.connectTrack"), false, ...at!);
   } else tk.tag.style.display = "none";

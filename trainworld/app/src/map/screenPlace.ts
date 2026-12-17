@@ -11,6 +11,8 @@
 import type { Map as MlMap } from "maplibre-gl";
 
 type Placed = HTMLElement | SVGElement;
+// Repeated pans must round from the full position, never from the last CSS pixel.
+const positions = new WeakMap<Placed, { x: number; y: number; round: boolean }>();
 
 /** An empty layer over the map for a tool's marks (style.css `.tool-marks`). */
 export function marksLayer(map: MlMap): HTMLDivElement {
@@ -30,7 +32,10 @@ export function placeAt(el: Placed, x: number, y: number, dx = 0, dy = 0, round 
   const vis = ok ? "" : "hidden";
   if (el.style.visibility !== vis) el.style.visibility = vis;
   if (!ok) return false;
-  const px = round ? Math.round(x + dx) : x + dx, py = round ? Math.round(y + dy) : y + dy;
+  x += dx;
+  y += dy;
+  positions.set(el, { x, y, round });
+  const px = round ? Math.round(x) : x, py = round ? Math.round(y) : y;
   const t = `translate(${px}px, ${py}px)`;
   if (el.style.transform !== t) el.style.transform = t;
   return true;
@@ -39,4 +44,9 @@ export function placeAt(el: Placed, x: number, y: number, dx = 0, dy = 0, round 
 /** (x, y) is within `pad` px of a `w` by `h` screen; false for a point with no place on it (NaN). */
 export function onScreen(x: number, y: number, w: number, h: number, pad = 0): boolean {
   return x >= -pad && y >= -pad && x <= w + pad && y <= h + pad;
+}
+
+export function shiftPlaced(el: Placed, dx: number, dy: number) {
+  const p = positions.get(el);
+  if (p) placeAt(el, p.x, p.y, dx, dy, p.round);
 }
