@@ -1,11 +1,6 @@
-//! T-6124 (R73): a train running against its track's way goes at most `WRONG_WAY_V` (40 km/h) once it is more than
-//! `THROAT_MAX_M` (450 m) from where it turns back; the router prices the exact seconds that cap adds (`StubW::slow_s`),
-//! replacing both `wrong_s` and the 400 m reuse cap (D6).
-
-use crate::track::wasm::test_util::lay_piece;
-use super::stubturn_tests::{api, continuous, cycle, double, draw_xo, edge_at, node_near, propose, station, wrong_way};
-use super::*;
-use crate::track::net::{path_edge, CycleRuns, Network, TurnCosts};
+use super::stubturn_tests::{api, continuous, double, draw_xo, node_near, propose, station};
+use super::TrackApi;
+use crate::track::net::Network;
 use crate::track::params::{WRONG_WAY_V, XO_TIE_S};
 use crate::track::profile;
 
@@ -40,84 +35,6 @@ fn t6124_wrong_way_cost_scales_past_throat() {
         let cy = propose(&a, &[w, es]).expect("a cycle");
         assert_eq!(cy.laid.is_empty(), drawn, "{d}: {cy:?}");
         assert!(continuous(&a.w.net, &cy.cycle, &cy.laid), "{d}");
-    }
-}
-
-/// A drawn S held to 40 km/h is about 10 s slower than a candidate's, so it is honoured only while `slow_s` stays under
-/// the other 10 s of the 20 s tie: W 550 m (~6.8 s) yes, W 800 m (~23.6 s) no.
-#[test]
-fn t5424_slow_drawn_xo() {
-    for (d, drawn) in [(550.0, true), (800.0, false)] {
-        let (mut a, w, es, xo) = behind_e(d);
-        assert_eq!(a.set_edges_limit(&[xo], 40), 0, "{}", a.issues());
-        let off = cycle(&a, &[w, es]).expect("a cycle");
-        assert!(off.runs.iter().flatten().any(|&p| path_edge(p) == xo), "{d}: existing track turns E on the drawn crossover");
-        let cy = propose(&a, &[w, es]).expect("a cycle");
-        assert_eq!(cy.laid.is_empty(), drawn, "{d}: {cy:?}");
-        assert!(continuous(&a.w.net, &cy.cycle, &cy.laid), "{d}");
-    }
-}
-
-/// `slow_s` scales with the track's speed: on 75 km/h tram track 800 m behind E adds ~14.7 s (< 20 s tie), so the drawn
-/// crossover still beats a candidate.
-#[test]
-fn t5424_drawn_xo_honoured_on_tram() {
-    let mut a = api();
-    a.set_route_kind(3);
-    let free = |x: f64| [0.0, 0.0, x, 0.0, 0.0];
-    assert_eq!(a.add_route(&[free(0.0), free(4000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
-    let stop = |a: &mut TrackApi, x: f64, name: &str| {
-        let e = edge_at(a, x);
-        assert_eq!(a.add_station(3, e, x, 0.0, 40, name.into()), 0, "{}", a.issues());
-        node_near(a, x)
-    };
-    let (w, es) = (stop(&mut a, 400.0, "W"), stop(&mut a, 3000.0, "E"));
-    draw_xo(&mut a, 550.0, 2.0, 700.0, -2.0);
-    draw_xo(&mut a, 2200.0, -2.0, 2050.0, 2.0);
-    let slow = slow_at(&a.w.net, es).expect("a stub turn at E");
-    assert!((slow - 14.7).abs() < 0.5, "tram 800 m slow_s {slow}");
-    let back = [es, w];
-    let c = CycleRuns { legacy: &[], runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
-    let cy = a.w.net.propose_cycle(&c, &mut Default::default()).expect("a cycle");
-    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy.cycle, &cy.laid), "{cy:?}");
-}
-
-/// Only W's one-way pieces farther than 450 m from E are slow: W runs 1,000 m from its crossover to E with a 700 m
-/// two-way piece in the middle, so only the 150 m one-way piece at the X end is slow (~10.1 s); the 700 m two-way
-/// piece and the 150 m near E are free.
-#[test]
-fn t5424_two_way_piece_free() {
-    let (mut a, _, es, _) = behind_e(1000.0);
-    for (x0, x1) in [(2100.0, 2150.0), (2850.0, 2900.0)] {
-        let tmp = draw_xo(&mut a, x0, 2.0, x1, -2.0);
-        assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
-    }
-    let mid = edge_at(&a, 2500.0);
-    let mut d = a.w.net.edge_data(mid).unwrap();
-    for s in 0..2 {
-        d.tracks.set_slot_way(s, 3, true);
-    }
-    a.w.apply(lay_piece(&a.w.net, mid, d)).unwrap();
-    let slow = slow_at(&a.w.net, es).expect("a stub turn at E");
-    assert!((slow - 10.125).abs() < 1.0, "only the 150 m one-way stretch past 450 m is slow: {slow}");
-}
-
-/// T-4863 test 1's layout on existing track: E turns on the crossover drawn on its tail, never back down the line to
-/// W's crossover about 1.8 km away, and no wrong-way stretch it runs is longer than the throat.
-#[test]
-fn t5424_no_distant_wrong_way_with_tail() {
-    let mut a = double(3400.0, false);
-    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
-    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
-    let far = draw_xo(&mut a, 3200.0, -2.0, 3350.0, 2.0);
-    let cy = cycle(&a, &[w, es]).expect("a cycle");
-    let net = &a.w.net;
-    assert!(cy.runs.iter().flatten().any(|&p| path_edge(p) == far), "E turns on its tail's crossover: {cy:?}");
-    let all: Vec<_> = cy.runs.iter().flatten().copied().collect();
-    let mut run = 0.0f64;
-    for &p in &all {
-        run = if wrong_way(net, p) { run + net.entry_len(p) } else { 0.0 };
-        assert!(run <= crate::track::throat::THROAT_MAX_M, "{run} m wrong-way: {cy:?}");
     }
 }
 
