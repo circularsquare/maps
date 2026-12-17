@@ -1,0 +1,152 @@
+# T-6900 plan: high speed lines look the same in every view
+
+Written against master 106373aba. Read only; nothing run. Cause and pixel samples: notes/hs-drawing-2026-12-17.md (the
+survey); earlier: notes/line-width-changes-2026-12-14.md. Her pictures: artifacts/trainworld/review/hs-drawing-2026-12-17/her-2..6.png.
+**Over 150 minutes in all (about 205), so three landings, each its own task:** T-6900 is landing 1; the orchestrator
+files landings 2 and 3 (titles and goals below). Builder: Astra for all three.
+
+## Simplest model and invariant
+- **Invariant (I-HS):** a high speed line on double track looks one way whichever form the sim sends it in (one middle
+  stroke, or one stroke per track) and in Line and Traffic alike:
+  - while its two tracks touch (lane mode 0): one band, the line's own width plus the tracks' spacing, with one white
+    centre line on the middle of the two tracks, its width one share of the line's width, shown from the same zoom in
+    both views;
+  - once they part (lane modes 1-3): its two tracks, each its own stroke and casing, nothing of the line's colour
+    between them (her 12-14/12-15 yes, DECISIONS.md 2026-12-14).
+  - Only the line's own width may differ between views: riders in Traffic, by design.
+- **Why not one form from the sim** (the store-once answer): dropping the middle stroke would change every line on every
+  double (4 strokes where two lines share a double, against the widths T-6176 tuned on pair strokes; trains, picking,
+  chevrons and joins read strokes), and two per-track strokes still have no owner for a centre line between them.
+  Keeping both forms and giving the centre line one owner, the middle of the two tracks, is smaller. Landing 2 sends that
+  middle as a stripe-only row where the sim sends per-track rows; on a plain double the middle stroke already is it.
+- **Widths of the two forms already match** on a plain double while the tracks touch: both are 1.24 W x high speed
+  factor + G (survey table). Landing 1's first test proves it; if it fails, stop and report (that is T-6592's ground).
+- **Near stations** per-track strokes follow tracks the platforms push apart, so the band widens and parts there. That
+  is R38 ("drawn exactly as n single tracks at their true offsets"); with the centre line between them it reads as the
+  tracks parting. Not changed.
+- **Track rules:** 0 rows added, 0 removed. E19 is reworded in landing 2 (the middle row on a pushed double draws only
+  a high speed line's centre line), same count; R38 already states the parted look.
+
+## Landing 1, T-6900: "High speed lines: one look in Line and Traffic" (app only, about 75 min)
+Fixes her-3 (bulge), her-4 and her-6 (pale patch), and the Line/Traffic differences.
+1. **Test first** (strokeWidth.test.ts): Line and Traffic view, high speed, zoom 9 to 20 in 0.1 steps while the tracks
+   touch: the middle stroke's outer width equals the outer edge of two per-track strokes at +-G/2. Stop rule: this test
+   on master's shader slice; any miss over 0.5 px goes back as a report with the table, nothing else built.
+2. **Line view, parted: lines drawn as tracks** (12-14 plan A.2). STROKE_VS `main`: a Line-view line stroke (not
+   Traffic, not blueprint) in lane modes 1-3 takes the branch bare track uses (`bareOpen`'s parted branch: each track
+   its own width and casing; mode 1 draws only a high speed centre line, `STRIPE_ONLY`). Lane mode 0 is unchanged for
+   lines, and lines keep their own parting zoom (`t > 0`) and lane offset (`0.5 * G`); only the widths and casings
+   come from that branch. The pale mix at the end of `main` (`lm == 1 ... 0.6 * t`) then applies only to the Traffic band.
+   Any strokeWidth.test.ts check that expects a Line-view line's mode 1 band changes with it: this plan makes that call
+   (her 12-15 yes), so the builder updates it and names it in the report.
+   `rendererParts.ts#laneModes`: Line-view lines take the rails' order once parted (so casings draw first); its
+   readers `rendererDraw.ts#strokeDraws` (lines' "under" phase) follow.
+3. **One centre line rule**: at lane mode 0 a line stroke's centre line is `STRIPE_SHARE` (today's 0.18) of its drawn
+   width, at least 1 px, faded in by the zoom's Line-view line width (today's 3 -> 5 px, `HSR_STRIPE_PX`), not by the
+   stroke's own width, so a thin Traffic line gets it at the same zoom as Line view. `strokeUniforms` passes the fade
+   as one number (a fourth `u_hsr` component); tram wires keep `u_hsr.yz`. The ribbon rule stays: a band side by side
+   with another line has none (T-6176, `v_aa > 0`).
+4. **High speed factor, one rule for both views:** lines drop `u_hsr.x` (`lineK`), as Traffic already does. Bare high
+   speed track keeps it (track, not a line; `rampEndSizes` unchanged). See Questions: this undoes T-1097 for lines.
+5. Docs: docs/ui-map.md "High-speed track and lines sharing track" (first bullet) and the parted sentence near
+   "close up onto the centre line as double track grows" say what is true after. Changelog: one item, area map.
+
+## Landing 2, new task: "A high speed line's centre line on every piece" (sim and app, about 90 min) {after: T-6900}
+Fixes her-2 and her-5 (the white gap gone where a line comes as two per-track strokes).
+- Goal: where a line of high speed trains is sent as a stroke per track over both tracks of a built double, a centre
+  line is drawn on the middle of the two, as on a plain double.
+- **sim/src/track/wasm/polylines.rs `stroke_groups`, `line_polylines_in`:** where two rows of one line lie on the two
+  tracks of a built two-track piece over the same window (`SAME_S`) and are not made a pair (the piece pushed apart, or
+  `PAIR_LIMIT_M` missed), and the line's trains are high speed (`line_fast`), emit one extra stroke row on their middle
+  (`sample_mid` on `mid_chainages`, as the pair does), flag `LINE_STRIPE` (512). The two rows still draw themselves
+  (`drawn_by` stays -1); nothing names the stripe row.
+- **app/src/workers/railPolylines.ts:** `LINE_STRIPE`; `i5Breaks` skips stripe rows. **app/src/map/drawnJoins.ts**
+  `drawnJoinBreaks` skips them. **app/src/map/networkLines.ts `planOf`:** stripe rows go to the stroke builder with a
+  stripe-only stroke flag, never into the ribbon plan, picking or Traffic widths; dropped where the line's strokes on
+  that piece sit in a ribbon (`prof` set), as landing 1's ribbon rule. **STROKE_VS:** a stripe-only stroke at lane mode 0
+  is sized as a middle stroke (lfm 1) and draws only its centre line (`STRIPE_ONLY`); at modes 1-3 nothing.
+- **Tests (polylines_tests.rs):** extend `t6004_pushed_apart_double_keeps_a_stroke_per_track`: with a line of high
+  speed trains there is one stripe row on the pushed piece whose points lie midway between the two rows' points
+  (0.01 m); none for ordinary trains; `t6004_two_way_plain_double_is_one_stroke_on_the_middle` has none (the pair).
+  `check_i5` and `join_gaps` skip stripe rows. docs/track-rules.md E19 reworded, test column names the extended test.
+
+## Landing 3, new task: "Traffic view close in draws riders the same on every piece" (about 40 min) {after: her answer}
+Today, once the tracks part, Traffic draws a middle stroke's riders as one pale band under both tracks but a per-track
+pair as a pale fringe round each track. Which one look waits on Questions 2; then `STROKE_VS` parted branch for
+Traffic lines only.
+
+## What the player will see
+- Line view, close in: a high speed line is two blue tracks with their casings and nothing between them, on every
+  piece. The pale band and the blue line down its middle are gone, and so is the thicker knot where one short piece
+  differed (her-3, her-4, her-6).
+- Zoomed out, both views: the white centre line shows at the same zooms in Line and Traffic, on lines with few riders
+  too, and (after landing 2) also beside stations, where it was a faint blue seam (her-2, her-5).
+- Zoom 9-13: high speed lines are as wide as other lines in Line view, as they already are in Traffic.
+- Traffic width still follows riders, so a busy high speed line is thicker there than in Line view, a quiet one thinner.
+- Near island platforms the band still widens a little and parts where the real tracks part.
+- Two high speed lines side by side keep today's width (T-6176's 102-106% of one line).
+
+## Questions (for Anita, through the orchestrator)
+1. Zoomed out (zoom 9-13) high speed lines are drawn 1.4x-1.25x wider, in Line view only (her 10-23 ask, T-1097). Goal
+   L1 says a line's width depends only on how many lines run beside it. Landing 1 drops it for lines (my pick); the
+   other way is adding it to Traffic too. One number either way.
+2. Traffic view close in: keep the pale riders band under both tracks for every piece (riders still show close in), or
+   drop it so close in Traffic looks like Line view? I'd keep the band, since riders are the point of that view.
+
+## Not asked for
+- None of the steps adds a control. Step 2 gives ordinary lines (rail, tram) the same parted look, since it is one
+  branch for every Line-view line; her 12-14 decision already removed the light fill for every line (DECISIONS.md),
+  so this is that decision built, not an extra. It also covers T-6592's zoomed-in step at island platforms; tell her after.
+
+## Readers, from a search
+| Thing | Readers (file:line) | Owner |
+|---|---|---|
+| `u_hsr` | rendererDraw.ts:202; rendererShaders.ts:373, :423, :593, :603 (tram wires); strokeWidth.test.ts:50, :68; bandConstants.test.ts:193 | rendererDraw.ts `strokeUniforms` |
+| `HSR_WIDTH`, `HSR_STRIPE_PX` | rendererParts.ts:32-33; rendererDraw.ts:202, :353; strokeWidth.test.ts:104, :118; bandConstants.test.ts:14, :122 | rendererParts.ts |
+| `laneModes` | rendererParts.ts:110; rendererDraw.ts:266, :438; strokeWidth.test.ts:137, :139, :152 | rendererParts.ts |
+| `STRIPE_ONLY`, `v_stripe` | rendererShaders.ts:149, :309, :596-598, :630, :681-685 | STROKE_VS / STROKE_FS |
+| `LINE_PAIR` (landing 2 adds `LINE_STRIPE` beside it) | sim polylines.rs:30, :651; polylines_tests.rs:205, :332, :351; railPolylines.ts:15; drawnJoins.ts:2, :45; networkLines.ts:8, :550, :1083 | polylines.rs |
+| `stroke_groups` | polylines.rs:382 (owner), :630 | polylines.rs |
+
+## Deletes
+- Landing 1: lines' own parted branch for Line view (its mode 1 pale band and line-coloured centre line); the stroke
+  width input of the centre line's fade; `u_hsr.x` in `lineK`.
+- Landing 2: nothing.
+
+## Edit time and derived state
+- Landing 1: shader and uniforms only. Landing 2: one more row per pushed double piece per high speed line, built in
+  the same linear pass as pair rows. No whole-world scan, no per-edit work.
+- Derived state: none. Stripe rows are worked out on each read like pair rows.
+
+## Tests, done command, sheet
+- Landing 1: `npm run test:ts --prefix trainworld/app src/map/strokeWidth.test.ts` (step 1's test, plus: Line view parted,
+  no line stroke draws its colour between the tracks in either form; the centre line's width is the same in both views
+  at one zoom); `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change fix`.
+- Landing 2: the above, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, `agent_cargo.py wasm` for the shots.
+- **Sheet (budget: UI, typecheck plus screenshots):** a fresh Berlin game on the builder's own Vite, laid the player's
+  way with `checks/play.mjs`: a high speed double through three stations with island platforms, about 4 km apart, a
+  line of high speed trains on it, and a second one side by side for about 3 km; days run until Traffic has riders.
+  Save it to artifacts/trainworld/scratch/t6900/ for landings 2 and 3. Shots at zoom 13, 15 and 17, Line and Traffic,
+  on master's build and after, one place mid-way and one at a station: one sheet,
+  artifacts/trainworld/review/t6900/sheet.png.
+
+## Production files
+- Landing 1: trainworld/app/src/map/rendererShaders.ts#STROKE_VS; trainworld/app/src/map/rendererDraw.ts#strokeUniforms#strokeDraws;
+  trainworld/app/src/map/rendererParts.ts#laneModes#HSR_STRIPE_PX; trainworld/app/src/map/strokeWidth.test.ts#*;
+  trainworld/app/src/map/bandConstants.test.ts (only if its kinds list reads the line factor); trainworld/docs/ui-map.md
+- Landing 2: trainworld/sim/src/track/wasm/polylines.rs#stroke_groups#line_polylines_in#LINE_STRIPE;
+  trainworld/sim/src/track/wasm/polylines_tests.rs#t6004_pushed_apart_double_keeps_a_stroke_per_track#check_i5#join_gaps;
+  trainworld/app/src/workers/railPolylines.ts#LINE_STRIPE#i5Breaks; trainworld/app/src/map/drawnJoins.ts#drawnJoinBreaks;
+  trainworld/app/src/map/networkLines.ts#planOf; trainworld/app/src/map/rendererShaders.ts#STROKE_VS; trainworld/docs/track-rules.md
+
+## Goals
+None made less true. Lines L1 is made more true (step 4); L2 and L4 untouched (stripe rows draw nothing a join or a
+train reads); L3 unchanged.
+
+## Estimate
+- Landing 1 about 75 min: shader branch and uniform (about 60 lines), tests, the sheet's scene built once (about 20 min
+  of it). Similar: T-6176b (+72/-35, shader and ribbon widths) took 49 min (Opus).
+- Landing 2 about 90 min: about 120 lines sim and app plus the test; the scene is reused.
+- Landing 3 about 40 min once she answers.
+
+VERDICT: simplest
