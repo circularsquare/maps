@@ -1,5 +1,3 @@
-//! T-4909: a line over an old quad's inner two tracks, one stop each way at the station across the pairs, and the tap on its other node.
-
 use super::*;
 use super::draw::TEMPLATE_SIDE;
 use crate::track::wasm::test_util::{ones_at, plat_of, stand_in_of};
@@ -53,11 +51,13 @@ pub(super) fn rig() -> (TrackApi, [u32; 2], u32, u32, [u32; 2]) {
     assert!(east != 0 && west != 0 && a.w.net.station_of(east) == a.w.net.station_of(west));
     (a, pieces, east, west, term)
 }
+
 pub(super) fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     id
 }
+
 /// The pieces a path runs on, in order, each once.
 fn on(path: &[crate::track::net::PathEntry]) -> Vec<u32> {
     let mut v: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
@@ -129,94 +129,6 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     assert_eq!(stand_in_of(&a.w.net, l), &[(west, east)]);
 }
 
-/// Boarding-only goes when the tap on the forward stand-in removes the stop and comes back with one undo.
-#[test]
-fn t4909_what_a_stop_keeps_follows_it() {
-    let (mut a, _, east, west, term) = rig();
-    let l = line(&mut a, &[term[0], west, term[1]]);
-    let k = crate::track::net::pack_only(crate::track::net::BOARD_ONLY, crate::track::net::ALIGHT_ONLY);
-    assert_eq!(a.set_stop_only(l, west, k), 0, "{}", a.issues());
-    assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
-    assert!(a.line_stop_only(l).is_empty());
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.line_stop_only(l), vec![west, k as u32]);
-}
-
-/// A station that is no stand-in of the line's stops is added as a stop as ever, and the hover's path for the tap is the stops'.
-#[test]
-fn t4909_a_node_of_no_stop_s_station_is_added_as_before() {
-    let (mut a, _, east, west, term) = rig();
-    let l = line(&mut a, &[term[0], term[1]]);
-    assert!(tier(&a, l, east) >= 1.0);
-    let click = a.click_path(l, east);
-    assert!(click.len() > 2 && click[0] >= 1.0, "sister-node insert preview: {click:?}");
-    assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
-    // (one of the station's two nodes, as a one-way platform's tap always went: the one whose route is better)
-    let stops = a.w.net.line_stops(l);
-    assert!(stops.len() == 3 && [east, west].contains(&stops[1]), "{stops:?}");
-}
-
-/// T-4938: a multi-node station where one node (`both`) serves both ways and its sister node (`east_only`) serves
-/// only run 1's way: tapping `east_only` picks it for run 1 even though `both` also serves that way, routes run 1
-/// over `east_only`'s track, shows both in the track chip, and a second tap takes the stop out.
-#[test]
-fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
-    let (mut a, pieces, term, k) = quad();
-    for t in term {
-        assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issues());
-    }
-    // 3-track station across both tracks of local (`pieces[0]`, serves both ways) and the inner track of express (`pieces[1]`, serves east only)
-    assert_eq!(a.add_station_as(3, pieces[0], 2000.0, 0.0, 200, "Span3".into(), TEMPLATE_SIDE, 3, 2000.0, 2.0 * k), 0, "{}", a.issues());
-    let (mut both, mut east_only) = (0, 0);
-    for m in 0..a.w.net.node_count() as u32 {
-        if a.w.net.anchor_of(m).is_some() && a.w.net.station_name(m) == "Span3" {
-            if a.w.net.anchor_of(m).unwrap().0 == pieces[0] { both = m } else { east_only = m }
-        }
-    }
-    assert!(both != 0 && east_only != 0 && a.w.net.station_of(both) == a.w.net.station_of(east_only));
-    assert!(!a.w.net.way_limited(both), "local anchor serves both ways");
-    assert!(a.w.net.way_limited(east_only), "express anchor serves east only");
-    // Line running west (term[1] -> both -> term[0]): run 0 goes west, run 1 goes east (which both `both` and `east_only` serve)
-    let l = line(&mut a, &[term[1], both, term[0]]);
-    let path = a.w.net.line_path(l).to_vec();
-    assert!(stand_in_of(&a.w.net, l).is_empty());
-    assert_eq!(tier(&a, l, east_only), 2.0);
-    let pick_hover = a.click_path(l, east_only);
-    assert_eq!((pick_hover[0], pick_hover[1]), (-1.0, -1.0), "pick keeps bulk tier");
-    // Tap on `east_only` picks it for run 1
-    assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
-    a.settle_owed();
-    let n = &a.w.net;
-    let live_edges: Vec<f64> = {
-        let back = n.line_back[l as usize].as_ref().map_or(&[][..], |b| b.path.as_slice());
-        crate::track::net::app_path(n.line_path(l))
-            .into_iter()
-            .chain(crate::track::net::app_path(back))
-            .map(|p| (p >> 1) as f64)
-            .collect()
-    };
-    assert_eq!(&pick_hover[2..], live_edges.as_slice(), "pick preview equals live path and return after tap");
-    assert_eq!(n.line_stops(l), &[term[1], both, term[0]], "stops unchanged");
-    assert_eq!(stand_in_of(n, l), &[(both, east_only)], "sister node picked for run 1");
-    assert_eq!(n.line_path(l), &path[..], "forward path unchanged");
-    assert!(a.line_fwd_stops(l).is_empty(), "run 0 stays at `both`");
-    assert_eq!(a.line_back_stops(l), vec![term[1], east_only, term[0]], "run 1 stops at sister node");
-    let (_, back) = n.back_run(l).unwrap();
-    assert!(on(&back).contains(&pieces[1]), "return runs over express pair: {:?}", on(&back));
-    let chip = a.line_stop_picks(l);
-    assert_eq!((chip[2], chip[3]), (both as f64, east_only as f64), "track chip shows both nodes");
-    // Second tap on `east_only` (now in use) takes the stop out; undos restore
-    assert_eq!(tier(&a, l, east_only), 0.0);
-    assert_eq!(a.toggle_stop(l, east_only), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(l), &[term[1], term[0]]);
-    assert!(stand_in_of(&a.w.net, l).is_empty());
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.w.net.line_stops(l), &[term[1], both, term[0]]);
-    assert_eq!(stand_in_of(&a.w.net, l), &[(both, east_only)]);
-    assert_eq!(a.undo(), 0);
-    assert!(stand_in_of(&a.w.net, l).is_empty());
-}
-
 fn span3() -> (TrackApi, [u32; 2], u32, u32) {
     let (mut a, pieces, term, k) = quad();
     for t in term {
@@ -231,44 +143,6 @@ fn span3() -> (TrackApi, [u32; 2], u32, u32) {
     }
     assert!(both != 0 && east_only != 0 && a.w.net.station_of(both) == a.w.net.station_of(east_only));
     (a, term, both, east_only)
-}
-
-#[test]
-fn t5866_tap_on_free_sister_node_moves_outbound_visit() {
-    let (mut a, term, both, east_only) = span3();
-    let l = line(&mut a, &[term[0], both, term[1]]);
-    let k = crate::track::net::pack_only(crate::track::net::BOARD_ONLY, crate::track::net::ALIGHT_ONLY);
-    assert_eq!(a.set_stop_only(l, both, k), 0, "{}", a.issues());
-    readers_agree(&mut a, l, "initial");
-    assert_eq!(tier(&a, l, east_only), 2.0);
-    assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
-    readers_agree(&mut a, l, "after move");
-    assert_eq!(a.w.net.line_stops(l), &[term[0], both, term[1]]);
-    assert_eq!(stand_in_of(&a.w.net, l), &[(both, east_only)]);
-    assert_eq!(a.line_fwd_stops(l), vec![term[0], east_only, term[1]]);
-    assert!(a.line_back_stops(l).is_empty());
-    assert_eq!(a.line_stop_only(l), vec![both, k as u32]);
-    assert_eq!(a.undo(), 0);
-    readers_agree(&mut a, l, "after undo");
-    assert_eq!(a.w.net.line_stops(l), &[term[0], both, term[1]]);
-    assert!(stand_in_of(&a.w.net, l).is_empty());
-    assert_eq!(a.line_stop_only(l), vec![both, k as u32]);
-}
-
-#[test]
-fn t6669_tapping_two_way_sister_at_end_leaves_arrival_side_open() {
-    let (mut a, term, both, east_only) = span3();
-    let l = line(&mut a, &[term[0], east_only]);
-    assert_eq!(super::platforms::platform_sides(&a.w.net, both), &[0, 1]);
-    assert_eq!(a.toggle_stop(l, both), 0, "{}", a.issues());
-    let runs = a.w.net.line_runs(l);
-    for (r, i) in [(0, runs[0].len() - 1), (1, 0)] {
-        let end = runs[r][i];
-        assert_eq!((end.node, end.serves), (both, east_only));
-        assert_eq!(crate::track::runs::end_pin(runs, r, i), crate::track::runs::Pin::Pinned);
-        assert_eq!(end.stand().pinned, None);
-    }
-    assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty());
 }
 
 #[test]

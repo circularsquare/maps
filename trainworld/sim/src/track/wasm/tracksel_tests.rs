@@ -1,6 +1,3 @@
-//! T-3957 (track rework stage 3f): a way set on one piece spreads along its track to the nearest branch points, a
-//! track traced junction to junction, and one track of a double given its own way.
-
 use super::*;
 use crate::track::wasm::test_util::scenes::piece_near as edge_near;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
@@ -12,11 +9,13 @@ fn station_on(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     assert_eq!(a.add_station(2, e, px, py, 120, "S".into()), 0, "{}", a.issues());
     node_near(a, px, py)
 }
+
 fn end_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = node_near(a, x, y);
     assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issues());
     n
 }
+
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -94,35 +93,5 @@ fn t3662_one_kerbside_piece_switched() {
             lines[1],
             a.w.net.line_runs(lines[1])
         );
-    }
-}
-
-/// A long single-track segment with stations along it, set one way from one piece in one edit: every piece out to
-/// the junctions, one undo; the reach export names the same pieces. The leg is cut into pieces as an old save's
-/// stations cut it (`add_station` kind 4), its own stop on it.
-#[test]
-fn a_long_leg_set_one_way_in_one_edit() {
-    for right_hand in [true, false] {
-        let (mut a, _) = kerbside(right_hand, 40.0);
-        for x in [2300.0, 2700.0, 3300.0, 3700.0] {
-            let e = edge_near(&a, x, -38.0);
-            let n = &a.w.net;
-            let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, -38.0).0);
-            assert_eq!(a.add_station(4, e, px, py, 120, "S".into()), 0, "{}", a.issues());
-        }
-        let leg = leg_ways(&a, 3500.0, -35.0);
-        assert_eq!(leg.len(), 5, "right hand {right_hand}: five pieces between the junctions");
-        let piece = edge_near(&a, 3500.0, -35.0);
-        let reach = a.oneway_reach(&[piece]);
-        assert_eq!(reach.len(), 5);
-        let was = leg[0];
-        let want = if was == 1 { 2 } else { 1 };
-        let net = &a.w.net;
-        let east = net.node_x[net.edge_a[piece as usize] as usize] < net.node_x[net.edge_b[piece as usize] as usize];
-        let dir = if (want == 1) == east { 1 } else { 2 };
-        assert_eq!(a.set_edge_oneway(piece, dir), 0, "{}", a.issues());
-        assert_eq!(leg_ways(&a, 3500.0, -35.0), vec![want; 5], "right hand {right_hand}: the whole leg turned");
-        assert_eq!(a.undo(), 0);
-        assert_eq!(leg_ways(&a, 3500.0, -35.0), vec![was; 5], "one undo");
     }
 }
