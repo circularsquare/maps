@@ -8,8 +8,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 ## Next (12-17 13:55, times local)
 
 1. **US (T-6814, P2), running.** Reach 25 km. Job 1 t6814-us-build (9 NE metros + Kauai) on the queue since 11:35,
-   ~2.5 h. 13:52 look: download-bound (Virginia 431 MB took 1460 s beside the t6846 sweep's downloads), now reading
-   the 14 extracts one by one (7 of 14 read; New York 501 MB next); expect ~3.5 h+, progressing. When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
+   ~2.5 h. First try faulted 14:35 after 169 min (download 73, read 86): kuc's gate game hit city-browser.mjs's fixed
+   240 s NEW_GAME_MS on a starved machine (14/14 claimed); no data fault, extracts cached, 9 metros still planned.
+   `again` + runner restarted 14:45 (runner pid 44240); waits for cores. When it ends clean: add job 2 (`world_run.py solve T-6814 US`, notes/T-6814-plan.md section 4), run; fit vs
    the with-cut row (trips 3.152, far 0.234, between 4.212); to her only if between outside 1.99-4.64, far < 0.157 or
    trips move > 2%; after-checks per the plan; NYC real save riders check to her before any publish. Then check
    twdemand on 8800 (its map ask failed with KeyError 'wdc' while the build had wdc out of registry.json).
@@ -50,6 +51,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 6. **Plan ahead:** after Syria/Lebanon/Jordan, the rest of East and Southeast Asia (Brazil 5 also pending).
 - **Open asks of hers (world):** a-22 (ack T-6730), a-48, a-49 (T-6853). a-47 answered yes 12-17.
 - **t6846 OSM sweep** runs as a background shell in done: world data orch 11's session (kept open until it ends).
+  Trees t6845 and t6846 kept, released from the board 14:05 (their agents are finished; the trees wait to land).
 - **Commute reach (T-6293):** done for Europe's 31, Japan, Indonesia 5, Bolivia 10, Mexico 5, China 8, Korea 5, the
   Philippines 5, US 25 (solving). Left: Brazil, the rest of East and Southeast Asia, then the world.
 - **Queue:** the rest held, folding into each country's no-cut rebuild (India's scales its 2011 census to state
