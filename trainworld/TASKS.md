@@ -828,10 +828,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-16 ~22:20 (Paevalja pst screenshots): a track added beside a side platform stays 10 m off its whole length; a platform added beside a track pushes it out only alongside and curves back. She wants the first to look like the second, no refusal, and the inner side platform not narrowed. Rule wording: ask a-2026-12-16-54. Needs an Opus plan.
   - Goal: Adding a track beside a side platform looks like adding the platform beside the track: clear alongside it, normal spacing past it, platforms full width.
   - Other: notes/T-6769.md
-- T-6770 [P2] {L:track-rework} Side platforms facing another track drawn full width
-  - Context: Split from T-6769 (her 12-16 ~22:20: inner side platform drawn about 4 m of 6 m with 10 m of room; 'platform is allowed to overlap platform'). Cause: stationGeometry.ts spanForRun treats a side with a track beyond it as closed (4 m rim, halved by T-5191). Plan: notes/T-6770-plan.md (one-platform stations included, her yes). About 25 min Astra; can land before T-6769.
-  - Goal: A side platform facing another track is drawn as wide as one facing out.
-  - Other: notes/T-6770-plan.md
+- T-6775 [P3] {L:track-rework} Overlapping platforms draw as one grey shape
+  - Context: Her 12-16 ~23:55, after T-6770 let facing platforms overlap: 'when platforms overlap itd be nice if their opacities didnt add, but rather their shapes just merged and there was one color of grey'. Today each strip is drawn see-through, so where two overlap the grey is darker. Needs a short plan; about 30 min, Astra.
+  - Goal: Where platforms overlap, the overlap is the same grey as the rest of the platform
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
