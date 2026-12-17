@@ -3,6 +3,7 @@
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, anchorShift, EARTH_C, toMerc01, type Anchor } from "../map/geo";
 import { PERIODS } from "../game/periods";
+import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
 import { bandLaps, bandWork } from "../map/lineBands";
 import { runRowsOf } from "../map/runRows";
@@ -938,7 +939,20 @@ export function sendState(service = false, effectiveAt?: number, trips = true, g
 const ROWS_PIECES = { stamps: "rows: stamps", read: "rows: read", tables: "rows: tables", marks: "rows: marks and track", rest: "rows: rest" }; // i18n-ignore: diagnostics, not shown to players
 /** T-4281: what each of the drawn network's pieces works out (map/network.ts `networkSteps`, a yield after each), the last
  * with the post and the trips, as an edit's answer names what it waited behind */
-const NET_PIECES = ["network: counts and splits", "network: track", "network: lines", "network: speeds", "network: stations", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players
+const NET_PIECES = ["network: counts and splits", "network: track", "network: stations", "network: lines", "network: speeds", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players
+
+function strokeBuffers(net: NetworkBuffers) {
+  const bufs = new Set<ArrayBufferLike>();
+  for (const st of [net.track, net.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
+  return bufs;
+}
+
+function postTrackAhead(net: NetworkBuffers) {
+  const start = performance.now();
+  // Only the strokes are disposable. The station arrays still belong to the build in progress.
+  send({ kind: "trackAhead", net, anchor: anchorSpec() }, [...strokeBuffers(net)] as Transferable[]);
+  cs.timing.ahead = performance.now() - start;
+}
 /** `sendState` in pieces of about 0.1 s on the biggest saves (T-3803): the rows, then the network's pieces
  * (`networkSteps`), then its post with the trips, the last never split (T-648: a state's trips follow it before
  * anything else). It yields only where an edit may come between (a first network posted, no anchor move pending);
@@ -996,7 +1010,10 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const tb0 = performance.now();
   const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : cs.frame.toLonLat(b.corners[i], b.corners[i + 1]))));
   cs.timing.bldLL = performance.now() - tb0;
-  const steps = networkSteps({ ...s, render: r, complexOf, buildingLL }, netCache, true);
+  const steps = networkSteps({ ...s, render: r, complexOf, buildingLL }, netCache, true, !posted.net && posted.read === undefined ? {
+    wants: () => performance.now() - started >= BUSY_MS,
+    post: postTrackAhead,
+  } : undefined);
   let n: NetworkBuffers;
   /** the time between pieces, no part of the build's */
   let between = 0;
@@ -1022,8 +1039,8 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];
   for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) cs.timing["bw." + k] = v;
-  const bufs = new Set<ArrayBufferLike>([r.meta.buffer]);
-  for (const st of [out.track, out.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
+  const bufs = strokeBuffers(out);
+  bufs.add(r.meta.buffer);
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
   for (const v of out.edgePts.values()) bufs.add(v.buffer);
   if (out.edgeDraw) for (const d of out.edgeDraw.values()) {

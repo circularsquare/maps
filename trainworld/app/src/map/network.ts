@@ -25,6 +25,7 @@ import {
   pointsSetSince,
   ptsFrom,
   stationSelfTest,
+  type EdgesBuildResult,
   type EdgeEntry,
   type EdgeSide,
   type LoopKept,
@@ -34,6 +35,7 @@ import { strokeRuns } from "./networkEval";
 import {
   buildLines,
   buildSpeeds,
+  countsOf,
   drawnRailsOf,
   writesOf,
   type LineCounts,
@@ -48,6 +50,7 @@ import {
   buildStationsRest,
   nodeChanges,
   type PassageEntry,
+  type StationsBuildResult,
   type StationArrCache,
   type StationCacheEntry,
   type StationOutsideCache,
@@ -226,9 +229,9 @@ const lap = (k: string) => { const t = performance.now(); netLaps[k] = (netLaps[
 /** `networkFromState` in pieces (T-3803): the clock worker runs one a task, so an edit can come between them. The
  * cache is written only in the last piece, so one dropped at a yield leaves it as the last finished build left it
  * (the waiting rooms' placement and the passages, kept against their own last inputs, are in the last piece too). */
-export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), deferStrokes = false): Generator<void, NetworkBuffers, void> {
+export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), deferStrokes = false, ahead?: TrackAhead): Generator<void, NetworkBuffers, void> {
   try {
-    return yield* networkStepsFrom(s, cache, deferStrokes);
+    return yield* networkStepsFrom(s, cache, deferStrokes, ahead);
   } catch (e) {
     // (T-4153: a kept structure a patch left half made, as a broken invariant does, would throw again at every build)
     console.warn("network build threw; the kept state is dropped and the next build is whole", e);
@@ -237,7 +240,7 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
   }
 }
 
-function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean): Generator<void, NetworkBuffers, void> {
+function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean, ahead?: TrackAhead): Generator<void, NetworkBuffers, void> {
   for (const k in netLaps) delete netLaps[k];
   netWork.edges = netWork.lines = netWork.entries = netWork.samples = netWork.kept = netWork.stations = netWork.speeds = netWork.passMade = netWork.passKept = netWork.tables = 0;
   lapT = performance.now();
@@ -279,18 +282,20 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   yield;
   lapT = performance.now();
 
-  const lb = buildLines(s, cache, side, prevSide, kept0, diff, edgesSame, eb, lap);
+  const counts = { countsWas: cache.counts?.counts, counted: countsOf(cache.counts, s.lines) };
+  const sb = buildStations(s, cache, side, prevSide, kept0, diff, nodeDiff, nodesSame, splits, eb, counts, lap);
+  lap("stations.loop");
+  if (ahead?.wants()) ahead.post(trackAheadOf(s, cache, eb, sb));
+  yield;
+  lapT = performance.now();
+
+  const lb = buildLines(s, cache, side, prevSide, kept0, diff, edgesSame, eb, counts, lap);
   lap("lines.loop");
   yield;
   lapT = performance.now();
 
   const spb = buildSpeeds(s, cache, side, diff, eb, lb);
   lap("speeds");
-  yield;
-  lapT = performance.now();
-
-  const sb = buildStations(s, cache, side, prevSide, kept0, diff, nodeDiff, nodesSame, splits, eb, lb, lap);
-  lap("stations.loop");
   yield;
   lapT = performance.now();
 
@@ -377,13 +382,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(deferStrokes ? { strokePieces: { track: spb.trackParts, lines: lineParts } } : {}),
     lineIds: lb.lineIds,
     lineColours: lb.lineColours,
-    stations: sb.stations,
-    stationAxis: sb.stationAxis,
-    stationIds: sb.stationIds,
-    stationCount: sb.st.length,
-    ...(sb.plannedStations ? { plannedStations: sb.plannedStations } : {}),
-    ...(sb.extraBoxes ? { extraBoxes: sb.extraBoxes } : {}),
-    stationLength: new Float32Array(sb.st.map((n) => n.platform)),
+    ...stationBoxes(sb),
     stationLinkIdx: new Int32Array(srb.linkIdx),
     stationLinks: new Float32Array(srb.linkEnds),
     lots: srb.lots,
@@ -398,11 +397,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(r.sampleBend ? { sampleBend: r.sampleBend, bends: r.bends } : {}),
     lineCars: lb.lineCars,
     lineTail: lb.lineTail,
-    stationShape: sb.stationShape,
-    stationLine: sb.stationLine,
-    stationPlatforms: sb.stationPlatforms,
-    platformOffsets: sb.platformOffsets,
-    ...(sb.stationWedges.length ? { stationWedges: sb.stationWedges } : {}),
+    ...stationShapes(sb),
     sampleStroke: lb.sampleStroke.t,
     sampleStrokeBase: lb.sampleStrokeBase,
     sampleLane: lb.sampleLane.t,
@@ -416,11 +411,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     pathTrack: mb.pathTrack,
     pathFrom: mb.pathFrom,
     pathLen: mb.pathLen,
-    conflicts: s.conflicts,
-    singles: s.singles,
-    platforms: s.platforms,
-    keep: s.rightHand === false ? -1 : 1,
-    turnbacks: sb.turnbacks,
+    ...trackDetails(s, sb),
     ...(mb.oneWay.length ? { oneWay: new Float32Array(mb.oneWay) } : {}),
     ...(mb.oneWayTrack?.length ? { oneWayTrack: mb.oneWayTrack } : {}),
     edgePts: eb.edgePts,
@@ -428,5 +419,63 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     anchor: anchor(),
     serial,
     ...(patch ? { patch } : {}),
+  };
+}
+
+interface TrackAhead {
+  wants(): boolean;
+  post(net: NetworkBuffers): void;
+}
+
+function stationBoxes(sb: StationsBuildResult) {
+  return {
+    stations: sb.stations,
+    stationAxis: sb.stationAxis,
+    stationIds: sb.stationIds,
+    stationCount: sb.st.length,
+    ...(sb.plannedStations ? { plannedStations: sb.plannedStations } : {}),
+    ...(sb.extraBoxes ? { extraBoxes: sb.extraBoxes } : {}),
+    stationLength: new Float32Array(sb.st.map((n) => n.platform)),
+  };
+}
+
+function stationShapes(sb: StationsBuildResult) {
+  return {
+    stationShape: sb.stationShape,
+    stationLine: sb.stationLine,
+    stationPlatforms: sb.stationPlatforms,
+    platformOffsets: sb.platformOffsets,
+    ...(sb.stationWedges.length ? { stationWedges: sb.stationWedges } : {}),
+  };
+}
+
+function trackDetails(s: ClockState, sb: StationsBuildResult) {
+  return {
+    conflicts: s.conflicts,
+    singles: s.singles,
+    platforms: s.platforms,
+    keep: s.rightHand === false ? -1 : 1,
+    turnbacks: sb.turnbacks,
+  };
+}
+
+function trackAheadOf(s: ClockState, cache: NetCache, eb: EdgesBuildResult, sb: StationsBuildResult): NetworkBuffers {
+  return {
+    track: strokesOfPieces("track", eb.trackOrder.map(id => eb.edgesSeen.get(id)!)),
+    lines: strokesOfPieces("lines", []),
+    lineIds: [],
+    lineColours: new Uint8Array(4),
+    ...stationBoxes(sb),
+    ...stationShapes(sb),
+    ...trackDetails(s, sb),
+    junctions: new Float32Array(0),
+    junctionIds: [],
+    phases: new Float32Array(0),
+    meta: new Float32Array(0),
+    samples: new Float32Array(0),
+    lineTable: new Float32Array(0),
+    edgePts: new Map(),
+    anchor: anchor(),
+    serial: ++cache.serial,
   };
 }

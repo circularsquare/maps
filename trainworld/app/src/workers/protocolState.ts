@@ -892,6 +892,7 @@ export type FromClock =
   /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`); T-5453: `saved`,
    * the game just written's, sent when it changed */
   | { kind: "netAhead"; key: string; saved?: true }
+  | { kind: "trackAhead"; net: NetworkBuffers; anchor: NonNullable<ClockState["anchor"]> }
   /** T-2901: a terrain block in the view (a `.terrain` file), for the map's tint and hillshade */
   | { kind: "terrain"; key: number; bytes: ArrayBuffer }
   /** blocks the page need no longer hold */

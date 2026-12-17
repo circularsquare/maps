@@ -141,6 +141,8 @@ Web first, so it can be shared as a link.
   one piece per task outside the message queue when a network is posted and the anchor is steady.
   The rows take four pieces (the complete row read, run tables, marks and track, then the remaining
   state). The network follows in pieces, with its post and trips kept together (`stateSteps`, `networkSteps`).
+  On a first build that reaches `BUSY_MS` by the station step, the worker sends `trackAhead`.
+  A page with no world or no stations draws it until the first full state replaces it.
   Previews and eligible edits can go between pieces. Any other message, or a full state sent when fetched ground or streets reprice the
   blueprint, runs what is left first (for that state, begun again on the new model; a held one stays held), so nothing
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a

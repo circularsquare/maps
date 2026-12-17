@@ -290,7 +290,7 @@ export function buildStations(
   nodesSame: boolean,
   splits: ReturnType<typeof singleSplitEnds>,
   eb: EdgesBuildResult,
-  lb: LinesBuildResult,
+  lb: Pick<LinesBuildResult, "countsWas" | "counted">,
   lap: (k: string) => void,
 ): StationsBuildResult {
   const { at: nodeEnds, edgeEnds } = side;

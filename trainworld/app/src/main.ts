@@ -137,7 +137,7 @@ import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, onGraphicsGone, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText } from "./game/loadText";
@@ -146,7 +146,7 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
 import { language, t } from "./i18n";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
@@ -703,6 +703,7 @@ map.on("dblclick", (e) => {
 });
 /** The select tool's click at a map point (px): from the map, or from a capacity tag over it (T-256). */
 function selectAt(x: number, y: number, e: MouseEvent) {
+  if (!world.peek()) return;
   const add = e.shiftKey, ctrl = e.ctrlKey || e.metaKey;
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
@@ -997,6 +998,14 @@ render(h(ToolNotes, null), document.getElementById("tools-root")!);
 // ---- demand (the pool started at the top, or with the pick) ----
 onNetworkSnapshot(submitNetwork);
 onSaveRoom(saveRoom); // T-3869
+onTrackAhead((net) => {
+  renderer.netVersion = -1;
+  renderer.setNetwork(net);
+  map.triggerRepaint();
+  overlay.invalidate();
+  noteLoad("track in the page"); // i18n-ignore: diagnostics, not shown to players
+});
+
 onStationsAhead((frame, xy, fine, built, home, costs) => {
   stationsAhead(frame, xy, fine, built, costs ?? null);
   // T-1539: the camera on the loading save's network now, so its cached figures can show before it is worked out

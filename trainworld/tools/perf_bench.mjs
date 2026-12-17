@@ -422,13 +422,18 @@ async function memSnap(procs, ctx, dm) {
 /** A near-empty solve can still be final when the imported lines appear. The clock stays held until
  * the save is playable. An edit can finish calculating trips while the clock is held. */
 const PROBE = ({ t0, edit }) => {
+  const initialNet = window.tw?.renderer?.net;
   const b = (window.__b = { t0, marks: {}, wasm: window.__b?.wasm ?? [] });
   const mark = (k) => { if (!(k in b.marks)) b.marks[k] = Math.round(performance.now() - t0); };
   const id = setInterval(() => {
     const w = window.tw?.world?.value, d = window.twDemand, v = d?.view?.();
     try { for (const m of d.client.memory?.() ?? []) b.wasm[m.worker] = Math.max(b.wasm[m.worker] ?? 0, m.wasm); } catch { /* older build */ }
     if (edit != null) { if (w?.save?.stations && !w.save.stations.some((s) => s.id === edit)) mark('shown'); }
-    else if ((w?.save?.lines?.length ?? 0) > 0) mark('drawn');
+    else {
+      const net = window.tw?.renderer?.net;
+      if ((w?.save?.lines?.length ?? 0) > 0) mark('drawn');
+      if ((net && net !== initialNet) || 'drawn' in b.marks) mark('track');
+    }
     const s = d?.log?.findLast?.((x) => !d.client.fversions?.has(x.version));
     const final = (edit != null ? 'shown' : 'drawn') in b.marks && s && s.arrivedAt >= t0 && v?.version === s.version && v.final && !d.client.waiting;
     if (!final) return;
@@ -584,7 +589,7 @@ function summarise(rec) {
   const clock = named(/clock/i)[0]?.[1];
   const dw = (rec.demandWasm ?? []).filter((x) => x != null);
   return {
-    wall: { boot: s(rec.boot), firstMap: s(rec.marks?.drawn), trips: s(rec.marks?.final), playable: s(rec.marks?.playable), editShows: s(rec.editMarks?.shown), editTrips: s(rec.editMarks?.final) },
+    wall: { boot: s(rec.boot), trackShown: s(rec.marks?.track), firstMap: s(rec.marks?.drawn), trips: s(rec.marks?.final), playable: s(rec.marks?.playable), editShows: s(rec.editMarks?.shown), editTrips: s(rec.editMarks?.final) },
     cpu: { load: r1(rec.cpuLoad?.renderer), edit: r1(rec.cpuEdit), page: r1(rec.cpuLoad?.byContext?.page), threads: (rec.threadsLoad ?? []).slice(0, 6).map((x) => r1(x)), editThreads: (rec.threadsEdit ?? []).slice(0, 4).map((x) => r1(x)) },
     mem: { tabPeak: Math.round(rec.procPeak?.renderer ?? 0), chromePeak: Math.round(rec.procPeak?.total ?? 0), pageHeap: Math.round(ctx.page?.heap ?? 0), pageHeapPeak: Math.round(rec.ctxPeak?.page ?? 0),
       clockHeap: Math.round(clock?.heap ?? 0), clockWasm: Math.round(clock?.wasm ?? 0), demandWasm: dw.map((x) => Math.round(x)), demandWasmSum: Math.round(dw.reduce((a, b) => a + b, 0)),
@@ -645,7 +650,7 @@ const lastPublished = (rows, save, before) => rows.filter((r) => r.save === save
 function line(r) {
   if (r.failed) return r.save.padEnd(9) + ' FAILED ' + r.failed;
   const w = r.wall, c = r.cpu, m = r.mem, k = r.work;
-  return [r.save.padEnd(9), 'map ' + w.firstMap + 's', 'trips ' + w.trips + 's', 'edit ' + w.editShows + '/' + w.editTrips + 's', 'cpu ' + c.load + '+' + c.edit + 's',
+  return [r.save.padEnd(9), 'track ' + w.trackShown + 's', 'map ' + w.firstMap + 's', 'trips ' + w.trips + 's', 'edit ' + w.editShows + '/' + w.editTrips + 's', 'cpu ' + c.load + '+' + c.edit + 's',
     'tab ' + m.tabPeak + 'MB', 'page ' + m.pageHeap, 'clock ' + m.clockWasm, 'demand ' + m.demandWasmSum, r.bytes.allMB + 'MB down',
     ...(m.settled ? ['settled ' + m.settled.total + 'MB (gpu ' + m.settled.gpu + ', native ' + m.settled.native + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB'] : []),
     k.zones + ' zones', (k.markets ?? '?') + ' markets', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');

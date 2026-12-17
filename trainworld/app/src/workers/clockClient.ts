@@ -185,6 +185,11 @@ export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
 }
 
 type StationsAheadSink = (frame: FrameSpec, xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
+let trackAheadSink: ((net: NetworkBuffers) => void) | null = null;
+export function onTrackAhead(f: (net: NetworkBuffers) => void) {
+  trackAheadSink = f;
+}
+
 let stationsAheadSink: StationsAheadSink | null = null;
 /** T-889: call `f` with a loading save's built stations, before its first snapshot. */
 export function onStationsAhead(f: StationsAheadSink) {
@@ -991,14 +996,39 @@ export class ClockClient {
     }
   }
 
-  private takeStateNow(msg: Extract<FromClock, { kind: "state" }>) {
-    const t0 = performance.now();
-    // built at another draw anchor (T-307): switch to it first, so everything rebuilt from
-    // this state converts with the anchor its positions are relative to
-    const a = msg.state.anchor ? this.anchorOf(msg.state.anchor) : anchor();
+  private atAnchor({ anchor: spec, net }: Pick<ClockState, "anchor" | "net">, take: () => void) {
+    const a = spec ? this.anchorOf(spec) : anchor();
     const moved = a !== anchor();
     if (moved) setAnchor(a);
-    if (msg.state.net) msg.state.net.anchor = a;
+    if (net) net.anchor = a;
+    take();
+    if (moved) {
+      anchorVersion.value = a.version;
+      this.onAnchor(a);
+    }
+  }
+
+  private takeStateNow(msg: Extract<FromClock, { kind: "state" }>) {
+    const t0 = performance.now();
+    this.atAnchor(msg.state, () => this.applyState(msg));
+    this.lastStateMs = performance.now() - t0;
+    if (this.fitState) {
+      this.fitState = false;
+      fitView.value++;
+    }
+    if (!msg.state.rows && world.value) {
+      if (this.checkLegacyState) {
+        this.checkLegacyState = false;
+        legacyPromptPending.value = world.value.save.stations.some((s) => s.legacy);
+      }
+      if (this.pendingChanges.length) {
+        loadChanges.value = this.pendingChanges;
+        this.pendingChanges = [];
+      }
+    }
+  }
+
+  private applyState(msg: Extract<FromClock, { kind: "state" }>) {
     // T-4284 stage 5: the state's money, world and pending panels set together, so an effect reading more than one of them
     // runs once, on the state as a whole, never on the new money with the last world
     batch(() => {
@@ -1030,25 +1060,6 @@ export class ClockClient {
     // T-2766: rows alone leave the renderer's network as it is until the full state
     if (!msg.state.rows) this.onState(msg.state);
     if (!msg.state.rows && this.lastLoad) networkInWithoutTrips(); // T-3851: with trips off, the loaded network is the whole load
-    if (moved) {
-      anchorVersion.value = a.version; // the demand views rebuild at it (T-317)
-      this.onAnchor(a);
-    }
-    this.lastStateMs = performance.now() - t0;
-    if (this.fitState) {
-      this.fitState = false;
-      fitView.value++;
-    }
-    if (!msg.state.rows && world.value) {
-      if (this.checkLegacyState) {
-        this.checkLegacyState = false;
-        legacyPromptPending.value = world.value.save.stations.some((s) => s.legacy);
-      }
-      if (this.pendingChanges.length) {
-        loadChanges.value = this.pendingChanges;
-        this.pendingChanges = [];
-      }
-    }
   }
 
   private receive(msg: FromClock) {
@@ -1066,7 +1077,7 @@ export class ClockClient {
     // at once), and never past HOLD_MS.
     if (this.held && !(msg.kind === "trips" && msg.version < this.held.state.version) && msg.kind !== "cash" && msg.kind !== "loadStep") this.release();
     // T-950: the steps toward a loading card's game (not the money ticks, which come regardless)
-    if (msg.kind === "ready" || msg.kind === "loaded" || msg.kind === "state" || msg.kind === "snapshot" || msg.kind === "stationsAhead" || msg.kind === "loadStep") markAlive();
+    if (msg.kind === "ready" || msg.kind === "loaded" || msg.kind === "state" || msg.kind === "snapshot" || msg.kind === "stationsAhead" || msg.kind === "trackAhead" || msg.kind === "loadStep") markAlive();
     switch (msg.kind) {
       case "booted":
         this.onBooted();
@@ -1171,6 +1182,9 @@ export class ClockClient {
         break;
       case "diagramCities":
         takeDiagramCities(msg.cities);
+        break;
+      case "trackAhead":
+        if (!world.peek()?.save.stations.length) this.atAnchor(msg, () => trackAheadSink?.(msg.net));
         break;
       case "stationsAhead":
         stationsAheadSink?.(msg.frame, msg.xy, msg.fine, msg.built, msg.home, msg.costs);

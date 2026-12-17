@@ -427,6 +427,8 @@ function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slo
  * `map/trackPick.ts` `narrowsAt`), so a line on it is not picked yet. A click again on the track selected, where it
  * does not narrow, steps on to the next track under the pointer (`trackTake`). */
 export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
+  // Only the live map can show track before its state has arrived.
+  if (ov === live.overlay && ov.renderer.netVersion < 0) return null;
   const sel = pickHere(ov, px, py, trainsShown, current, chooseShared, size, narrows);
   if (chooseShared) noteTrackClick(ov, px, py, sel?.kind === "track" ? sel.edge : -1);
   return sel;

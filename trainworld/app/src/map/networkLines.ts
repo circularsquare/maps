@@ -843,7 +843,6 @@ export interface LinesCacheView {
   lineRows: Map<number, ClockState["lines"][number]>;
   bandIn: Map<number, BandLine>;
   plans: Map<number, SlotStroke[]>;
-  counts: LineCounts | null;
   tables: SampleTables | null;
   edgeLines: Map<number, Set<number>>;
   bands: BandState;
@@ -896,6 +895,7 @@ export function buildLines(
   diff: EdgeDiff | null,
   edgesSame: boolean,
   eb: EdgesBuildResult,
+  { countsWas, counted }: Pick<LinesBuildResult, "countsWas" | "counted">,
   lap: (k: string) => void,
 ): LinesBuildResult {
   const r = s.render;
@@ -932,10 +932,6 @@ export function buildLines(
   }
   /** the row each line's piece stands for now */
   const lineRows = new Map<number, ClockState["lines"][number]>();
-  // how many lines are on each edge, over their whole plans, as they are drawn (T-3474)
-  // (T-4153: patched from the lines whose rows changed, with the stops each serves; `countsWas` the last finished build's)
-  const countsWas = cache.counts?.counts;
-  const counted = countsOf(cache.counts, allLines);
   lap("lines.setup");
   const nSamples = r.samples.length / 2;
   // T-4153 stage 10: laid out as the last finished build's (each slot's first sample and count as then), the samples' tables
