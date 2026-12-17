@@ -65,6 +65,8 @@ export function createMap(container: HTMLElement): maplibregl.Map {
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   map.touchPitch.disable();
+  // A browser drag of selected page text can take over a pan after the first few pixels.
+  map.getCanvas().addEventListener("pointerdown", () => document.getSelection()?.removeAllRanges());
   followRotation(map);
   // T-3368: past zoom 20 a track is wider than a phone screen (drawn to scale), so a finger stops there
   effect(() => { map.setMaxZoom(touchInput.value ? TOUCH_MAX_ZOOM : 22); });
