@@ -199,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, two passes 12-17: undo built 300 and 278 ms on master against 195 and 188 ms on live 0.4.7.4 (+54%, +48%); undo shows is even.
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks
+- T-6805 [P3] {L:edit-speed} {goal:P2} Panel rows keep up with quick stop clicks (taking, 2026-12-17, agent b6805)
   - Context: NYC edit_bench, two passes 12-17, master against live 0.4.7.4: burst panel rows at 0.4 s +61%/+35% (long) and +109%/+57% (short), groups name and split rows +24-70%, click-run first confirm +59-164% (35 vs 22 ms). The line path itself is 2-5x faster on master.
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -211,6 +211,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: NYC edit_bench, two passes 12-17: the group panel's drop end stop network 790 and 818 ms on master against 242 and 251 ms on live 0.4.7.4 (3.3x both times; drop middle stop is even).
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
+- T-6816 [P2] {L:edit-speed} Undo puts back every line's departure timing (taking, 2026-12-17, agent t6816)
+  - Context: Found by T-6804's diagnosis (notes in report r-c3bdcf3e): on a matched restore, services_settle still re-places the direct lines (place_departures) and put_phases restores only lines in rates_moved, so on shinkansen() undoing a stop drop on one line moves line 0's phase 0 -> 575. Breaks R102 (undo puts lines back exactly). About 20 min.
+  - Goal: After an undo, every line's departure phases equal those before the edit
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -406,6 +409,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your TODO.md, 11-20, from player suggestions: "mechanics like “service suspended during random severe weather”? in outback or snowy places lol". Design for you first.
 - T-5650 [P3] {L:demand-ideas} Trip circles view around a point
   - Context: Report 1796640375 (kaz_lightnovel): show where trips go in 1-2 km and 5 km circles around a point. Info display only; fits the demand view.
+- T-6818 [P3] {L:demand-ideas} Far trips taken from real flights, spread over catchments
+  - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
+  - Goal: Far trips between real places match what actually flies between them, resorts included.
+  - Other: notes/T-6730.md (her 12-17 words)
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -804,6 +811,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are
   - Context: D6's update retries and v0.4 turning
   - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
+- T-6817 [P2] {L:track-rework} Double track drawn onto a single-track branch joins both tracks
+  - Context: Discord 12-17 (player Shubun, picture in artifacts/trainworld/review/discord-controls-2026-12-17.png): drawing double onto single track where a leftover branch meets, only one track joined, the single went one-way and the line was refused. R66 says both join and the single stays two-way. Reproduce on master first (T-6612, T-6718, T-6491, T-6726 may have changed it). About 40-60 min.
+  - Goal: A double drawn onto single track at a branch point joins both tracks and the single stays two-way
+  - Other: artifacts/trainworld/review/discord-controls-2026-12-17.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -977,9 +988,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: L4 of notes/T-6768-plan.md. Her yes 12-17 (a-2026-12-17-8) on its three proposed rows. Add them, cut save track tests (about 160, about 125 go) to named ones, and pick at most 5 of T-6799's 53 held undo and save tests per row; cut the rest. About 70 min, Astra.
   - Goal: The three rows are in docs/track-rules.md, save tests are cut to named ones, and no held undo or save test is left unnamed
   - Other: notes/T-6768-plan.md
-- T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch (taking, 2026-12-17, agent t6815)
-  - Context: 12-17: bench builder b6804's launch marked T-6804 taking, so the fix launch was refused twice, and those two refusals counted as runs, so the third launch needed a diagnosis and printed RECONSIDER WORKFLOW. About 15 min.
-  - Goal: A bench-only launch leaves the task unmarked, and a refused launch is not counted as a run
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1046,8 +1054,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Plan written (notes/T-6809-plan.md, spec notes/T-6809/PHL.json). Left: Neon plan check, the prep landing (borders.json PH 5, data-register), then the queue run (plan edit, rebuild of 12 rows and the ceb-ph solve) and its after-checks.
   - Goal: The Philippines' commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: Plan: notes/T-6809-plan.md
-- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814)
-  - Context: After the Philippines in her country order. notes/T-6293-us.md: California's 17 packs at 7 km first, then the rest of the US with its state lines. Fold in held US jobs (t1933-us and any other US row work). Plan first, as notes/T-6793-plan.md.
+- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first (taking, 2026-12-17, agent t6814b)
+  - Context: Plan written (notes/T-6814-plan.md). Left: Neon plan check; step A, California's reach sweep in scratch; step B prep landing; then the ten-pack build and the US solve on the queue, and the after-checks.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
