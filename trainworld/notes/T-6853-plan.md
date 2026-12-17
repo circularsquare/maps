@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 16:34 (orchestrator, to t6853):** Anita answered both asks: JO|PS uses the regular default 0.05 (her: 'seems like it's not a closed border'), not 0.01. Syria as planned, pre-war pattern, no bespoke rules (her: 'the best we can do without any weird bespoke complexity').
 
+**Call made mid-build, 12-17 17:32 (orchestrator, to t6853):** Dry 1 read (artifacts/trainworld/scratch/t6853-dry1-read/): Syria left 0.45M dead (Tadmor, Suluk, Markada), Jordan 0.29M (Al-Jizah with Queen Alia, Ma'an, Ar-Ruwayshid). Apply the existing desert rule as Mexico for Dry 2: in pipeline/country_rules.py ZONE_RULES after the LBN line add SYR and JOR with min_density 0.0, plan_units True, task T-6853, with a short comment giving those figures. LBN and ARCHETYPE stay. Nothing else; run no pipeline step; report.
+
 Her 12-17: "after we finish with the US build stuff could we actually try adding new regions for syria/lebanon/jordan?
 they're like the only remaining 'hole' in asia ... people want to play here to connect their networks on either side."
 Procedure: docs/adding-a-country.md. Modelled on notes/T-3764.md (Caucasus, Afghanistan, batch 3). Planner probes:
