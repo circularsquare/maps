@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rowIssues, brokenLinks, checkDoc, wordCount } from './track-rules.mjs';
+import { rowIssues, brokenLinks, checkDoc, unnamedNewTests, wordCount } from './track-rules.mjs';
 
 const row = (id, rule, kind = 'rule', code = '`a.rs`', check = 'none yet') => ({ id, rule, kind, code, check });
 const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', import.meta.url)), 'utf8');
@@ -13,6 +13,29 @@ const real = fs.readFileSync(fileURLToPath(new URL('../docs/track-rules.md', imp
 test('the real doc parses and has 0 problems', () => {
   assert.deepEqual(checkDoc(real), []);
   assert.equal(wordCount(real), real.trim().split(/\s+/).length);
+});
+
+test('the cap counts names across files but allows whole-file citations', () => {
+  const five = '`a.rs` `one`, `two`, `three`; `b.rs`; `c.rs` `four`, `five`';
+  const issues = check => rowIssues([{ ...row('R1', 'x'), check }]);
+  assert.deepEqual(issues(five), []);
+  assert.match(issues(five + ', `six`')[0], /R1: Check names 6 tests \(max 5\)/);
+});
+
+test('only newly added track tests outside exempt modules need a name', () => {
+  const pair = (file, after, before = '') => ({ file: 'trainworld/sim/src/track/' + file, before, after });
+  const moved = '#[test] fn moved() {}';
+  const added = pair('x.rs', moved + `
+    // #[test] fn commented() {}
+    /* #[test] fn blocked() {} */
+    let example = r#"#[test] fn example() {}"#;
+    #[test] fn named() {}
+    #[test] #[ignore = "later"] fn missing() {}
+  `);
+  assert.deepEqual(unnamedNewTests([
+    added, pair('old.rs', '', moved), pair('service/tests.rs', '#[test] fn service() {}'),
+    pair('capacity/tests.rs', '#[test] fn capacity() {}'), pair('gap_pass_tests.rs', '#[test] fn gap() {}'),
+  ], [{ check: '`x.rs` `named`' }]), [{ file: added.file, name: 'missing' }]);
 });
 
 test('count standalone pipes and reject duplicate ids', () => {

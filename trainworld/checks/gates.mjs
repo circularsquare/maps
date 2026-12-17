@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, isTest, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
-import { checkDoc, wordCount } from './track-rules.mjs';
+import { checkDoc, MAX_TESTS, parseDoc, RUST_QUOTED, unnamedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 import { owners, unplanned } from './overlap.mjs';
 import { maps } from './twpaths.mjs';
@@ -105,9 +105,6 @@ function swapGate(dir, files, into) {
   }
 }
 
-// A lifetime has no closing quote. Only consume a single character or escape between apostrophes.
-const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
-
 export function rawTrackWrites(text) {
   const code = text.replace(RUST_QUOTED, ' ');
   let count = code.match(/\bTrackRec\s*\{|\bTracks\s*::\s*from_recs\s*\(/g)?.length ?? 0;
@@ -155,7 +152,7 @@ function docGate(dir, files, into) {
   return true;
 }
 
-function trackRulesGate(dir, files) {
+function trackRulesGate(dir, files, into) {
   if (!files.some((f) => /^trainworld\/(sim\/src\/track\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
   const root = path.join(dir, 'trainworld');
   const docFile = path.join(root, 'docs', 'track-rules.md');
@@ -164,6 +161,13 @@ function trackRulesGate(dir, files) {
   if (bad.length) {
     throw new Error(`the track rules check failed, so nothing was landed or changed:\n${bad.map((m) => `  ${m}`).join('\n')}\n`
       + 'A row is one sentence of at most 30 words with at most one condition, and its Code and Check name files and symbols that exist.');
+  }
+  const track = f => /^trainworld\/sim\/src\/track\/.*\.rs$/.test(f);
+  if (files.some(track)) {
+    const missing = unnamedNewTests(sourcePairs(dir, files, into, track), parseDoc(text));
+    if (missing.length) throw new Error(`New track tests no rule row names: ${missing.map(t => t.file + ' ' + t.name).join(', ')}. `
+      + `Name each in the Check cell of the docs/track-rules.md row it proves (at most ${MAX_TESTS} per row), or fold its claim into a test that row already names. `
+      + 'Service, capacity, boarding and bus tests are exempt for now.');
   }
   return wordCount(text);
 }
@@ -177,7 +181,7 @@ export function sourceGates(dir, files, into, gate) {
   swapGate(dir, files, into);
   trackWriteGate(dir, files, into);
   const docs = docGate(dir, files, into);
-  const trackRules = trackRulesGate(dir, files);
+  const trackRules = trackRulesGate(dir, files, into);
   if (gate?.deletes) {
     const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
     if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);

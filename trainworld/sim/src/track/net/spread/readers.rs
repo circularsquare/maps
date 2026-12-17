@@ -3,11 +3,6 @@ use crate::track::params::PLATFORM_MAX;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-#[cfg(test)]
-thread_local! {
-    static OMIT_READERS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 fn by_owner(index: &Spreads) -> BTreeMap<u32, Vec<Push>> {
     let mut groups = BTreeMap::new();
     for &(owner, p) in &index.pushes {
@@ -17,11 +12,6 @@ fn by_owner(index: &Spreads) -> BTreeMap<u32, Vec<Push>> {
 }
 
 impl Network {
-    #[cfg(test)]
-    pub(crate) fn omit_spread_readers(omit: bool) {
-        OMIT_READERS.set(omit);
-    }
-
     /// A spread can be priced at a different station after a group splits, or after its owner disappears.
     /// Both generations of the pushes and both locations of a moved piece matter.
     pub(crate) fn spread_readers(
@@ -34,10 +24,6 @@ impl Network {
         bbox: impl Fn(u32) -> Option<[f64; 4]>,
         old_owner: impl Fn(u32) -> Option<u32>,
     ) -> BTreeSet<u32> {
-        #[cfg(test)]
-        if OMIT_READERS.get() {
-            return BTreeSet::new();
-        }
         let now = self.spread_all();
         if !Arc::ptr_eq(previous, &now) {
             let before = by_owner(previous);

@@ -1,4 +1,4 @@
-// Mechanical check of docs/track-rules.md's Part B rows; enforced by gates.mjs on landings that touch track, app or the rules page.
+// Part B caps named tests per rule and requires a row for new track tests.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DOC = path.join(TW, 'docs', 'track-rules.md');
 const MAX_WORDS = 30;
+export const MAX_TESTS = 5;
 export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
@@ -106,6 +107,8 @@ export function rowIssues(rows) {
   for (const r of rows) {
     const bad = (why) => out.push(`${r.id}: ${why}`);
     const words = wordCount(r.rule);
+    const count = checkNames(r.check).length;
+    if (count > MAX_TESTS) bad(`Check names ${count} tests (max ${MAX_TESTS}). Keep the ${MAX_TESTS} that best prove the rule and leave the rest unnamed.`);
     if (words > MAX_WORDS) bad(`rule has ${words} words (max ${MAX_WORDS})`);
     // R1 uses one ';' to join two halves of a single statement, so a second ';' is what counts as stuffing.
     if (/\.\s+[A-Z]/.test(r.rule) || (r.rule.match(/;/g) ?? []).length > 1) bad('rule is more than one sentence');
@@ -127,18 +130,44 @@ function resolveFile(root, name) {
 }
 
 // Backticked tokens: a name with a file extension starts a file; later tokens are symbols looked up in it (every `::` part).
-function* tokens(cell) {
+function tokens(cell) {
+  const groups = [];
   for (const m of cell.matchAll(/`([^`]+)`|\bwalk\.mjs\b/g)) {
     const tok = m[1] ?? m[0];
-    yield { tok, isFile: /\.(rs|mjs|ts)$/.test(tok) };
+    if (/\.(rs|mjs|ts)$/.test(tok)) groups.push({ file: tok, names: [] });
+    else groups.at(-1)?.names.push(tok);
   }
+  return groups;
+}
+
+export function checkNames(cell) {
+  return tokens(cell).flatMap(({ file, names }) => names.map(name => ({ file, name })));
+}
+
+// A lifetime has no closing quote. Only consume a single character or escape between apostrophes.
+export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
+
+// These modules await rules for service, capacity, boarding and buses.
+const UNKEYED = /(?:^|\/)(?:service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|keeps_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/fleet_tests))(?:\/|\.rs$)/;
+
+function testNames(text) {
+  const code = text.replace(RUST_QUOTED, ' ');
+  return Array.from(code.matchAll(/#\s*\[\s*test\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)/g), m => m[1]);
+}
+
+export function unnamedNewTests(pairs, rows) {
+  // Compare across files so moving a test doesn't make it new.
+  const known = new Set(pairs.flatMap(p => testNames(p.before)));
+  for (const row of rows) for (const { name } of checkNames(row.check)) known.add(name);
+  return pairs.filter(p => !UNKEYED.test(p.file)).flatMap(({ file, after }) =>
+    testNames(after).filter(name => !known.has(name)).map(name => ({ file, name })));
 }
 
 export function codeFiles(rows, root = TW) {
   const files = new Set();
   for (const { code } of rows) {
-    for (const { tok, isFile } of tokens(code)) {
-      const file = isFile && resolveFile(root, tok);
+    for (const { file: tok } of tokens(code)) {
+      const file = resolveFile(root, tok);
       if (file) files.add('trainworld/' + path.relative(root, file).split(path.sep).join('/'));
     }
   }
@@ -148,14 +177,14 @@ export function codeFiles(rows, root = TW) {
 function linksIn(root, id, cell, label) {
   if (cell.includes('(target: T-') || /^(none yet|)$/.test(cell)) return [];
   const bad = [];
-  let file = null;
-  let text = '';
-  for (const { tok, isFile } of tokens(cell)) {
-    if (isFile) {
-      file = resolveFile(root, tok);
-      text = file ? fs.readFileSync(file, 'utf8') : '';
-      if (!file) bad.push(`${id}: ${label} file ${tok} not found`);
-    } else if (file) {
+  for (const { file: ref, names } of tokens(cell)) {
+    const file = resolveFile(root, ref);
+    if (!file) {
+      bad.push(`${id}: ${label} file ${ref} not found`);
+      continue;
+    }
+    const text = fs.readFileSync(file, 'utf8');
+    for (const tok of names) {
       const missing = tok.split('::').find((p) => !new RegExp(`\\b${p.replace(/[^\w]/g, '\\$&')}\\b`).test(text));
       if (missing !== undefined) bad.push(`${id}: ${label} symbol ${tok} not in ${path.basename(file)}`);
     }
