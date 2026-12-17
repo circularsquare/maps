@@ -1,0 +1,25 @@
+VERDICT: simplest
+One source of truth ([docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) Check cells) with one shared token parser (`checkNames` from `tokens()` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L130-L135)) for the 5-test cap, `unnamedNewTests`, and `brokenLinks`; no second allowlist file. `unnamedNewTests` diffs `before` vs `after` via existing `sourcePairs` ([line-limit.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/line-limit.mjs#L51-L60)), so moved tests are not flagged and existing unnamed tests do not block unrelated landings.
+
+2. edit time ok
+Only tests, [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs), [gates.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/gates.mjs), and [docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) change; no game or sim runtime code is touched. `unnamedNewTests` reads only the landing's changed `.rs` files under `sim/src/track/`.
+
+3. derived state: none
+The Check cell is the only list; `checkNames` and `unnamedNewTests` compute on the fly and store nothing.
+
+4. visible: as asked
+No player-visible change, no game code, no player text, no changelog item.
+
+4b. limits: ok
+No fixed speed or memory number; test count is compared against master in the same run (see count fix in 5). No game penalty, rule, or test limit is removed; the plan adds the 5-per-row cap and unnamed-new-test gate.
+
+5. gaps: T-6762 landed on master since the plan was written, leaving three concrete mismatches to fix in [T-6768-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6768-plan.md) before launch:
+- **`## Deletes` vs R89:** `t5230_spread_quad_extend_and_outer_delete_preserve_positions` is in `## Deletes` ([T-6768-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6768-plan.md#L48)), but master's R89 Check cell now names it ([docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L75)). Deleting it would break `brokenLinks` and violate Anita's rule to keep every row's named tests; keeping it without editing `## Deletes` fails [deletes.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/deletes.mjs#L48-L51). Remove `t5230_spread_quad_extend_and_outer_delete_preserve_positions` from `## Deletes` and keep it in [offset_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/offset_tests.rs#L831).
+- **R89 exceeds the new 5-test cap:** T-6762 also added `t6762_a_track_beside_the_connector_is_not_refused` ([offset_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/offset_tests.rs#L1050)) to R89, so R89 now names 7 tests ([docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L75)) and is missing from the plan's 19-row trim list ([T-6768-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6768-plan.md#L22-L38)). Add R89 to the trim list (drop 2 names from R89's Check cell, leaving them in their files) so both `rowIssues` and `ruleChanges` ([track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L89-L95)) pass.
+- **Cut counts and done command:** With `t5230_...` kept and `t6762_...` present, `offset_tests.rs` has 60 tests (41 cut, 19 left) and total cuts are **130** instead of 131 ([T-6768-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6768-plan.md#L40-L41), [T-6768-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6768-plan.md#L76)).
+- **Verified clean:** All other 130 `## Deletes` symbols have zero hits in [docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) and zero hits outside `spread_tests.rs`, `offset_tests.rs`, and the 3 comments in [her_cases_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/her_cases_tests.rs#L12-L17). All other 16 over-cap rows, R18's `#` tokens ([runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L27), [runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L558), [save/tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/tests.rs#L49)), all rescued/held test names, the readers table (`rowIssues`, `checkDoc`, `trackRulesGate`, `sourceGates`, `sourcePairs`, and all `pub` helpers in [offset_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/offset_tests.rs#L28) — `stored_ends`, `snapshot_rails`, `assert_rails_unchanged`, `assert_rails_kept`, `preview_polylines`; none in `spread_tests.rs`), and the `gates.test.mjs` fixture check out.
+
+6. goals: none further away
+[TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L989) carries no `{goal:...}` tag. No rule row is added, removed, or reworded (T8 unchanged), and no Track, Lines, Performance, or Demand goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md) is made less true.
+
+CHECK: PASS WITH FIXES

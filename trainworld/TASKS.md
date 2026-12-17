@@ -222,11 +222,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-16 ~19:55 on her North America save (8800 at 63b2ceb0a): 'while placing track it places pretty fast but then after i switch to placing stations or something, the blueprint track disappears for like 15 seconds ... and takes a whiel to come back / be real.' 19:50: 'it happens most of the time. also cant place stations on it.' Diagnostics: Downloads trainsworld-diagnostics (28).json, (29).json. Reshaped 12-16 (her yes, a-2026-12-16-49): first landing of the page redo, numbered edits and stand-ins that keep their own points (notes/edit-speed-review-2026-12-16.md); plan notes/T-6766-redo-plan.md (being written); notes/T-6766-plan.md superseded.
   - Goal: Track she just placed stays drawn when she switches tools, on her North America save
 - T-6767 [P2] {L:edit-speed} {goal:P1} No 5-6 s wait for clicks after a pause
-  - Context: From T-6766's diagnosis (notes/T-6766-diagnosis.md), her North America diagnostics 12-16: after each run of edits the clock worker blocks 5-6 s on work its timing doesn't name; her station click waited 5.1 s, later segments 6.4 s. Likely the autosave 1.5 s after the last edit (slots.ts autosave), unconfirmed. Measure first.
-  - Goal: A click after a pause on her North America save waits no longer than one after no pause
-- T-6764 [P2] {L:edit-speed} {goal:P1} Station hover check is fast again on her Asia save (taking, 2026-12-16, agent p6764)
-  - Context: Found planning T-6763 (notes/T-6763-plan.md): the station tool's hover check (preview_station_pick, a trial add_station rolled back) costs 40-73 ms on her Asia trunk, against 10-19 ms on 11-29; it now costs more than a click's own apply. Needs a native profile first (which step grew), then a plan.
-  - Goal: The station hover check on her Asia save costs about what it did on 11-29 (10-19 ms)
+  - Context: Measured 12-16 (notes/T-6767.md): the 5-6 s block is the dev-only full-map I5 invariant sweep (clockInvariants.ts sweepSome -> checkDrawn), on 8800 only, 89-90% of her waits; 58-61% is railPolylines.ts distTo testing every stand point against its whole line. Fix: check only edited lines and test a stand point against its own piece. Players never run it.
+  - Goal: No I5 sweep blocks a click on 8800 on her North America save
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -773,15 +770,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
-- T-6625 [P3] {L:track-simplify} {goal:T1} Old saves keep their station-end ramps as saved
-  - Context: Plan: notes/T-6625-plan.md (T-6628 folded in; Astra, about 50 min, after T-6603 lands). Master already loads without moving rails; this deletes EndFrame, even_hold, held_push, Issue::StationCurve and its 32 strings, and makes t6518's repaired stage a 1 mm check.
-  - Goal: Old saves load with every station-end ramp exactly as saved, and the old push conversion code is gone
-  - Other: Plan: notes/T-6576-plan.md, landing 2
-- T-6647 [P2] {L:track-simplify} {goal:T4} Lengthening onto track drawn off the curve is built
-  - Context: Since T-6576, lengthening a platform onto track drawn off the station's own curve is refused (PlatformRoom meets Shift; t5230). GOALS Track 4 allows refusals only for overlap, running into a platform, or the place's own limits, so this one breaks it. Found by the T-6578 planner 12-15.
-  - Goal: Lengthening a platform onto track drawn off its station's curve is built, and t5230 expects it built
-- T-6726 [P2] {L:track-simplify} No edit or load leaves a join with rails apart
-  - Context: Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
+- T-6726 [P2] {L:track-simplify} One function makes every join and its ramp
+  - Context: Reshaped 12-16 (her 'ok cool!' to notes/track-review-2026-12-16.md): one function makes a join and lays its ramp in the same step, or refuses, so rails apart at a join can't be written and no after-check is needed; the old check plan is dropped; needs a new plan. Her 12-16 on T-6618: leave old saves' fake hops as saved only if nothing can still make them. Check (notes/fake-hops-2026-12-16.md): no shared check; ramp batches under 'if let Ok' can fail silently, end_eases drops a ramp when it doesn't fit, loop_link_ops re-pairs without easing, settle_old_joins pairs at any gap. I6 misses 1-to-1 joins.
   - Goal: Every edit refuses, and every load reports, a join between rails more than 0.5 m apart; T-6618 then closes as saved
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
@@ -996,6 +986,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6682 [P3] {L:checks} The idle nag names an owed NYC figure diff
   - Context: Landing 2 of notes/T-6679-plan.md (checked): landing rows record when a tree changed sim/, agent_cargo.py figures records each diff it runs, and the watch's idle line names track landings with no figure diff since. Today nothing records that a diff is owed, so it waits in the handoff. About 30 min, Astra.
   - Goal: Owed NYC figure diffs show up in the watch's idle line until one is run.
+- T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
+  - Context: Her 12-16 yes (a-2026-12-16-51) to notes/test-review-2026-12-16.md: cut the 2,241 track tests to a rule-keyed suite of about 500, clearest cuts first; tests no rule row names are judged by agents (matters, or should be a rule). First landing: the gate (at most 5 named tests per row, new track tests name their row) plus the clearest file-level cuts.
+  - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
 - T-6690 [P2] {L:checks} Test edits settle their services as the game does
   - Context: Landing 4 of notes/T-6685-plan.md, after T-6689. In test builds run_answered settles after each answered edit, as the clock worker does; tests about owed work opt out; the no-op settle_owed() setup lines go. The survey counted 50 failures from reads before services settled. About 60 min, Neon.
   - Goal: The next change to when services update doesn't break tests that only check something else.
