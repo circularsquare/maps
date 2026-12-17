@@ -343,9 +343,22 @@ export function rememberView(lng: number, lat: number, zoom: number) {
   try { sessionStorage.setItem(VIEW_KEY, `${zoom.toFixed(2)}/${lat.toFixed(5)}/${lng.toFixed(5)}`); } catch { /* no storage */ }
 }
 
+/** The camera and demand need the same zone before the map exists. A link or reload
+ * returns to the zone's registry view, keeping exact coordinates only over dead space. */
+export const initialView = (() => {
+  const v = hashView();
+  let zone: CityId | null = HOME_CITY;
+  if (v) {
+    zone = cityWithin(v.lng, v.lat);
+    if (!zone) return { zone, center: [v.lng, v.lat] as [number, number], zoom: v.zoom };
+  }
+  const { center, zoom } = cityById(zone);
+  return { zone, center, zoom };
+})();
+
 /** T-318: the zone the view is in or within reach of; null over dead space. It decides the top bar's
  * name and whether anything loads for the view (workers/demandClient.ts). Set by map/zoneFocus.ts
- * after each pan; from the start view until the map exists (the URL hash, else the default view). */
-export const viewedZone = signal<CityId | null>((() => { const v = hashView(); return v ? cityWithin(v.lng, v.lat) : cityWithin(-73.96, 40.75); })());
+ * after each pan. */
+export const viewedZone = signal<CityId | null>(initialView.zone);
 // T-396: the focus starts at the zone in view, so a reload at Toronto never opens New York (and the market)
 if (viewedZone.peek()) activeCity.value = viewedZone.peek()!;

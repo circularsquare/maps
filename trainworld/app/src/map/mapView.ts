@@ -8,7 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { ideographFont, loadBasemap } from "./basemap";
 import { language } from "../i18n";
 import { styleUp } from "./styleReady";
-import { cityById, cityWithin, hashView, rememberView } from "../game/cities";
+import { initialView, rememberView } from "../game/cities";
 import { display, tool } from "../game/ui";
 import { watchGraphics } from "../game/loading";
 import { effect } from "@preact/signals";
@@ -21,26 +21,15 @@ maplibregl.setWorkerUrl(workerUrl);
 
 const TOUCH_MAX_ZOOM = 20;
 
-/** T-310, T-3044: a reload does not restore the exact view. If there is a remembered view (or an old
- * link's hash), the map starts at the registry centre and zoom of the city or zone it is in; with
- * none (a first visit) it starts at the default. A view over dead space (T-318) is kept as it is.
- * An incoming hash is removed from the address bar; the view is kept in sessionStorage instead. */
-function startView(): { center: [number, number]; zoom: number } {
-  const v = hashView();
+export function createMap(container: HTMLElement): maplibregl.Map {
+  // Old links carry a hash, but the tab now remembers its view in sessionStorage.
   if (location.hash) {
     try { history.replaceState(history.state, "", location.pathname + location.search); } catch { /* the hash stays */ }
   }
-  if (!v) return { center: [-73.96, 40.75], zoom: 11.2 };
-  const id = cityWithin(v.lng, v.lat);
-  if (!id) return { center: [v.lng, v.lat], zoom: v.zoom };
-  const c = cityById(id);
-  return { center: c.center, zoom: c.zoom };
-}
-
-export function createMap(container: HTMLElement): maplibregl.Map {
   const map = new maplibregl.Map({
     container,
-    ...startView(),
+    center: initialView.center,
+    zoom: initialView.zoom,
     // T-924: GISCO's terms want the EuroGeographics notice on the map itself (European zone units)
     attributionControl: {
       compact: true,
