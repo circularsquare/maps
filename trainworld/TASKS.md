@@ -72,6 +72,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-6730's fourth landing, tools only: the demand explorer compares flight pairs with trips between the two airports' catchments. Plan: notes/T-6730-plan.md L4. About 45 min.
   - Goal: The explorer's flight rows compare like with like.
   - Other: notes/T-6730-plan.md
+- T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
+  - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md (Part A the model, Part B one row per rule with its number, source, code and check). Plan first, split by landing.
+  - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
