@@ -5,10 +5,8 @@
   inside the large si (Suwon's four, say). Matched by Korean name inside their province (admin_level
   4), so Seoul's and Incheon's Jung-gu stay apart; clipped to land by the OSM coastline polygons;
   cached as a small GeoJSON (the .pbf is deleted after routes.py).
-- **Population**: the Ministry of the Interior and Safety's resident registration count by si-gun-gu
-  (jumin.mois.go.kr, monthly CSV, open, no key) for the census month, November 2020, spread inside
-  each district by GHSL. Registered foreigners are not in it (about 4% of the area's people);
-  KOSIS's 2020 census table by si-gun-gu needs a key or the interactive site.
+- **Population**: KOSTAT's 2025 census by si, gun and gu (admin_totals config KR), the same table as every other
+  Korean row. The MOIS registration CSVs (jumin.mois.go.kr) only give each district its name and code.
 - **Jobs**: tier 0's proxy (the Census on Establishments by si-gun-gu is on KOSIS only).
 
     python pipeline/korea.py fetch seo     (the registration CSVs)
@@ -27,7 +25,6 @@ from shapely.geometry import mapping, shape
 
 from geom import overlay, unite
 import build_city as b
-import england
 
 MOIS_URL = "https://jumin.mois.go.kr/downloadCsv.do?searchYearMonth=month&xlsStats=1"
 # Province (sido) codes and names, as OSM and the registration table write them.
@@ -173,25 +170,8 @@ def boundary_file(city):
     return out
 
 
-def registered_population(city, boundary, sig):
-    """Registered residents by si-gun-gu (November 2020), spread inside each by GHSL; tier0's
-    `population` hook."""
-    ds = districts(city)
-    units_ = [(d[0], d[1]) for d in ds]
-    out = england.spread_totals(sig["lat"], sig["lon"], units_, {d[0]: d[2] for d in ds}, sig["pop_ghsl"])
-    idx, _ = england.cell_units(sig["lat"], sig["lon"], units_)
-    for i, (code, _, pop, latin) in enumerate(ds):
-        have = sig["pop_ghsl"][idx == i].sum()
-        print(f"  registered 2020-11 {latin}: GHSL {have:,.0f} -> {pop:,} ({pop / max(have, 1) - 1:+.1%})", flush=True)
-    print(f"  registered by si-gun-gu: {len(ds)} districts, {out.sum():,.0f} people", flush=True)
-    return out, ("resident registration population by si-gun-gu, November 2020 (Ministry of the Interior and Safety, "
-                 "jumin.mois.go.kr; registered foreigners not included), spread inside each by GHSL GHS-POP E2020")
-
-
 def plan_hooks(row):
-    """The 2025 census by si, gun and gu (admin_totals config KR) for a planned Korean row. The registration population
-    needs each city's provinces and its renames since November 2020 mapped by hand (REGIONS: Incheon's 2026 gu; Gunwi
-    moved from Gyeongbuk to Daegu in 2023), and the mean commute is the capital area's."""
+    """The 2025 census by si, gun and gu (admin_totals config KR) for a planned Korean row."""
     import admin_totals
     return {"admin_totals": admin_totals.hook("KR")}
 

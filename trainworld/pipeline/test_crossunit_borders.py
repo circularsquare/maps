@@ -277,7 +277,7 @@ class UnifiedBordersTests(unittest.TestCase):
     def test_commute_reach(self):
         for cc, km in (("jp", 10), ("FR", 16), ("GB", 12), ("IT", 9), ("CH", 10)):
             self.assertEqual(borders.commute_reach(cc), km)
-        self.assertEqual(borders.commute_reach("KR"), 10)
+        self.assertEqual(borders.commute_reach("TH"), 10)
 
     def test_build_uses_pack_country_before_choosing_a_local_curve(self):
         for city, km in (("lon", 12), ("par", 16), ("ber", 12), ("tyo", 10), ("aom", 10)):
@@ -287,7 +287,7 @@ class UnifiedBordersTests(unittest.TestCase):
             self.assertNotIn("decay_km", cfg)
             self.assertNotIn("decay_pow", cfg)
         self.assertEqual(build_city.listed_reach({"iso2": "BQ"}), 16)
-        cfg = {"iso2": "KR", "curve": "borrowed"}
+        cfg = {"iso2": "TH", "curve": "borrowed"}
         self.assertEqual(build_city.listed_reach(cfg), 10)
         tier0.choose_curve(cfg, None, None, None, None)
         self.assertNotIn("decay_km", cfg)

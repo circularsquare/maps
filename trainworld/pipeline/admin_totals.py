@@ -44,7 +44,7 @@ from shapely import make_valid
 from geom import overlay, unite
 import build_city as b
 import shared_lock
-from country_rules import ADMIN_TOTALS_CONFIGS as CONFIGS
+from country_rules import ADMIN_TOTALS_CONFIGS as CONFIGS, admin_totals_source
 
 RAW = os.path.join(b.RAW, "admin_totals")
 WORK = os.path.join(b.WORK, "admin_totals")
@@ -239,8 +239,7 @@ def hook(iso, epoch=2020):
         out = [(f"{names[i]} {codes[i]}", geoms[i], tot[codes[i]]) for i in sorted(hit) if np.isfinite(tot[codes[i]])]
         print(f"  {CONFIGS[iso]['source']}: {len(out)} units touch the outline, {sum(r[2] for r in out):,.0f} people", flush=True)
         return out
-    cfg = CONFIGS[iso]
-    admin_totals.source = cfg["source"] + (", as shares within each parent of GHSL's people" if cfg["mode"] == "shares" else "")
+    admin_totals.source = admin_totals_source(iso)
     return admin_totals
 
 

@@ -37,7 +37,7 @@ from geom import unite
 import airport_jobs
 import borders
 import shared_lock
-from country_rules import PACK_COUNTRY
+from country_rules import PACK_COUNTRY, admin_totals_source
 import group_quarters
 import packio
 import regions
@@ -130,6 +130,14 @@ def _japan_metro(cid, origin, prefectures, neighbours, water_extracts, extract, 
         "latin_names": True,
         "kana_romaji": True,  # places.py: romaji from the kana reading, else the kanji's dictionary reading, where OSM has no Latin name
     }
+
+def _lazy_admin_totals(iso):
+    """admin_totals.hook(iso) built at use (that module imports this one), keeping its credit text."""
+    def admin_totals(boundary):
+        return __import__("admin_totals").hook(iso)(boundary)
+    admin_totals.source = admin_totals_source(iso)
+    return admin_totals
+
 
 CITIES = {
     "bal": {
@@ -380,13 +388,10 @@ CITIES = {
         "water": {"cell_m": 25.0, "min_width_px": 2},
         "boundary_notes": "notes/T-457.md",
         "boundary_file": lambda: __import__("korea").boundary_file("seo"),
-        "population": lambda city, boundary, sig: __import__("korea").registered_population(city, boundary, sig),
+        "admin_totals": _lazy_admin_totals("KR"),
         "water_source": lambda bbox: __import__("osm_water").source(["asia/south-korea"])(bbox),
         "extract": "asia/south-korea",
         "iso2": "KR",
-        # Statistics Korea with SK Telecom (2023-12): capital-area commuters travel 20.4 km on average,
-        # taken as one-way route distance over a road factor of 1.3 (notes/T-457.md)
-        "curve": {"mean_km": 15.7},
         "od_share": {"RKSI": 0.85},  # Incheon's transfer passengers, judgement
         "region_name": "Seoul Capital Area",
         "latin_names": True,

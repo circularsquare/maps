@@ -945,8 +945,8 @@ ADMIN_TOTALS_CONFIGS = {
     },
     # T-2714: GHS-POP against the 2025 census by si, gun and gu: Sejong 0.24 (392,471), Jeju-si 0.49 (491,186), Busan's
     # Gangseo-gu 0.49. OSM's relations on land; Incheon's Jung-gu, Dong-gu and Seo-gu (redrawn in 2026) and Buan, Gimje
-    # and Gunsan share rests (tools/country/citypop_units.py KR). Seoul, Incheon and Gyeonggi are in the file but no
-    # plan row's here
+    # and Gunsan share rests (tools/country/citypop_units.py KR). Seoul, Incheon and Gyeonggi are in the file for the
+    # hand-built seo pack (build_city CITIES); no plan row holds them
     "KR": {
         "source": "KOSTAT, 2025 census (2025-11-01) by si, gun and gu, from citypopulation.de, on OpenStreetMap's relations "
                   "(ODbL)",
@@ -959,3 +959,9 @@ ADMIN_TOTALS_CONFIGS = {
         "mode": "factor",
     },
 }
+
+
+def admin_totals_source(iso):
+    """The credit text a pack built on this country's admin totals carries."""
+    cfg = ADMIN_TOTALS_CONFIGS[iso]
+    return cfg["source"] + (", as shares within each parent of GHSL's people" if cfg["mode"] == "shares" else "")
