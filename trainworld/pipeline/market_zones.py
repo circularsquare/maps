@@ -304,14 +304,27 @@ class Field:
         mid, i5 = i4[d4 > W.NEAR_KM], W._children(wf.r4, i4[d4 <= W.NEAR_KM])
         d5 = W.km(lon, lat, wf.r5.lon[i5], wf.r5.lat[i5])
         parts = [(0, i5, d5), (1, mid, d4[d4 > W.NEAR_KM]), (2, far, d3[far])]
+        return self._sum_parts(parts, country, inc_o, by_country)
+
+    def r5_terms(self, lon, lat, country, inc_o, cells):
+        """Country terms for selected fine cells when no coarse cell represents a destination in the fit."""
+        r5 = self.wf.r5
+        d = W.km(lon, lat, r5.lon[cells], r5.lat[cells])
+        return self._sum_parts([(0, cells, d)], country, inc_o, True)[2:]
+
+    def border_weights(self, country, inc_o):
+        general = self.rule["border"] * inc_o ** self.rule["border_eps"]
+        return np.maximum(self.floor[country], general)
+
+    def _sum_parts(self, parts, country, inc_o, by_country):
+        wf = self.wf
         lv = [wf.r5, wf.r4, wf.r3]
         cat = lambda arrs: np.concatenate([arrs[l][ix] for l, ix, _ in parts])
         d = np.concatenate([p[2] for p in parts])
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
         rule = self.rule
-        general = rule["border"] * inc_o ** rule["border_eps"]
-        b = np.where(c == country, 1.0, np.maximum(self.floor[country, c], general))
+        b = np.where(c == country, 1.0, self.border_weights(country, inc_o)[c])
         if not self.off[country]:
             # T-6732: the destinations' resort factor on the far part, unfaded
             home = c == country

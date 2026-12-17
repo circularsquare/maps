@@ -71,6 +71,22 @@ def ne_land_pairs(ne_path=None):
     return land_pairs_from_records(zip(df["ISO_A2_EH"], df["ADM0_A3"], df.geometry))
 
 
+# Fixed road or rail links across water count as land borders (her 12-17: "count bridges / tunnels as land borders"),
+# for pairs whose outlines do not touch.
+FIXED_LINKS = {
+    "BH|SA": "King Fahd Causeway",
+    "DK|SE": "Oresund Bridge",
+    "FR|GB": "Channel Tunnel",
+    "HK|MO": "Hong Kong-Zhuhai-Macau Bridge",
+    "MY|SG": "Johor-Singapore Causeway and the Second Link",
+}
+
+
+def land_pairs(ne_path=None):
+    """Land borders: touching outlines, plus the fixed links."""
+    return sorted(set(ne_land_pairs(ne_path)) | set(FIXED_LINKS))
+
+
 def classify_open_area(land_pairs, rule=None):
     """Split open-area country pairs into `(land, sea)` sorted canonical pair lists."""
     r = borders.load_longhaul() if rule is None else rule
@@ -87,12 +103,12 @@ def classify_open_area(land_pairs, rule=None):
 def main(argv):
     if "--touching" not in argv:
         sys.exit(__doc__)
-    land = ne_land_pairs()
+    land = land_pairs()
     rule = borders.load_longhaul()
     bdata = borders.load()
     oa_land, oa_sea = classify_open_area(land, rule)
     closed_pairs = borders.closed(bdata)
-    print(f"Natural Earth land-touching country pairs: {len(land)}")
+    print(f"Land borders (Natural Earth touching, plus {len(FIXED_LINKS)} fixed links): {len(land)}")
     print(f"Open-area ({len(rule.get('open_area', []))} countries): {len(oa_land)} land pairs, {len(oa_sea)} sea/non-touching pairs")
     print("Open-area land pairs:")
     print("  " + ", ".join(oa_land))

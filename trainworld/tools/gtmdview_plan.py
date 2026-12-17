@@ -1,9 +1,10 @@
-"""T-6730 preview: turn the design round's outputs into gtmdview/plan-countries.json and plan-places.json (the twtrips
-page's "Before and after", "Airports" and "Visitors" tabs).
+"""T-6730 preview: gtmdview/plan-countries.json and plan-places.json (the twtrips page's "Before and after",
+"Airports" and "Visitors" tabs).
 
     venv/Scripts/python.exe trainworld/tools/gtmdview_plan.py     (from the tree root; about 10 min, one core)
 
-Inputs: the round's scratch folder (ROUND: stage1.npz, fit.npz, fit4c.npz, visitors.npz, terms.npz; its stage scripts
+Inputs: "Before and after" reads pipeline/border_factors.json (border_fit.py) and border_fit's unit and today's legs.
+The other two tabs read the round's scratch folder (ROUND: fit4c.npz, visitors.npz, terms.npz; its stage scripts
 say how they were made), the market rows and rule as committed (the round read the same), and FR24
 (flights/routes_fr24.json). Place-pair trips are worked out again here as the round's stage5.py did, for every pair at
 once, so the page's flight pairs and airport catchments come from one matrix. Read-only on the pipeline.
@@ -21,6 +22,7 @@ import numpy as np  # noqa: E402
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "gtmdview"
 sys.path.insert(0, str(HERE.parent / "pipeline"))
+import border_fit  # noqa: E402
 import borders  # noqa: E402
 import longtrip_fit as fit  # noqa: E402
 import world_field as W  # noqa: E402
@@ -34,10 +36,6 @@ def found(rel):
 ROUND = found("artifacts/trainworld/scratch/t6730")
 FR24 = found("flights/routes_fr24.json")
 AIR_KM, FALL_KM, NEAREST_KM = 150.0, 50.0, 75.0  # plan part 2; the explorer's nearest-place mapping
-OVERNIGHT = {("DE", "AT"): 11.718, ("DE", "IT"): 11.633, ("DE", "NL"): 7.091, ("DE", "FR"): 6.468, ("DE", "CH"): 3.348,
-             ("DE", "PL"): 3.126, ("CA", "US"): 22.3, ("MX", "US"): 19.6}  # millions of visits a year (stage4c)
-EU_RATIO = float(np.median([11.718 / 144.53, 7.091 / 120.85, 6.468 / 26.27, 3.348 / 35.90, 3.126 / 35.82]))
-SOURCES = ["gtmd", "gtmd-crossings", "survey", "eurostat-standin", "air", "default", "land", "closed"]
 
 
 def g3(x):
@@ -49,77 +47,50 @@ def col(xs, f=g3):
     return [f(x) for x in xs]
 
 
-def countries(m, wf, R, ci, log):
-    """Origin x destination country cells: today, after (at the round's s), GTMD, fit source, factor."""
-    z1, f4 = np.load(ROUND / "stage1.npz"), np.load(ROUND / "fit4c.npz")
-    M0, vf, v, A, pp, popA = z1["M"], z1["vf"], z1["v"], z1["A"], z1["pp"], z1["popA"]
-    b, Mn, has, s0, neighbour = f4["b"], f4["Mn"], f4["has"], float(f4["s"]), f4["neighbour"]
-    tau = np.load(ROUND / "fit.npz")["tau"]
-    iso2 = [c["iso2"] for c in wf.countries]
-    of2 = {c: k for k, c in enumerate(iso2)}
-    nc = len(iso2) + 1
-    off = ~np.eye(nc, dtype=bool)
-    far = off & ~neighbour
-    game = pp > 0
-    real = vf * 2 / 365
-    # the round's targets (stage4c), to name what each pair was fitted to
-    tot = np.nan_to_num(real) + np.nan_to_num(real.T)
-    share = np.where(np.isfinite(real) & (tot > 0), np.nan_to_num(real) / np.where(tot > 0, tot, 1),
-                     popA[:, None] / (popA[:, None] + popA[None, :] + 1e-9))
-    air_dir = A * share * (1 - tau)[:, None] * (1 - tau)[None, :]
-    T = real.copy()
-    survey = np.zeros((nc, nc), bool)
-    for (a, c), x in OVERNIGHT.items():
-        T[of2[a], of2[c]] = x * 1e6 * 2 / 365
-        survey[of2[a], of2[c]] = True
-    floor = far & (air_dir > np.nan_to_num(T))
-    T = np.where(floor, air_dir, T)
-    eu = np.array([c in set(R["open_area"]) for c in iso2] + [False])
-    standin = neighbour & eu[:, None] & eu[None, :] & ~survey & np.isfinite(real)
-    T = np.where(standin, real * EU_RATIO, T)
-    closed = np.zeros((nc, nc), bool)
-    bd = borders.load()
-    for a in m.codes:
-        for k, c in enumerate(iso2):
-            if a != c and borders.national(a, c, bd) == 0.0:
-                closed[of2[a], k] = True
-    src = np.full((nc, nc), SOURCES.index("default"))
-    src[neighbour] = SOURCES.index("land")
-    src[has] = SOURCES.index("gtmd")
-    src[has & np.isnan(v)] = SOURCES.index("gtmd-crossings")
-    src[has & floor] = SOURCES.index("air")
-    src[has & standin] = SOURCES.index("eurostat-standin")
-    src[has & survey] = SOURCES.index("survey")
-    src[closed] = SOURCES.index("closed")
-    iso3 = [c.get("iso3") or c["iso2"] for c in wf.countries]
+def countries(m, log):
+    """Origin x destination country cells from border_fit's table (pipeline/border_factors.json) and its unit and
+    today's legs: today, after (the game's factors), GTMD, source, factor, real factor and, where a figure other than
+    GTMD set it, the target. The page's dial moves each pair along the line from real to after (the lift is linear in
+    lambda). Trips at home do not move (the factors apply after the normalisers)."""
+    table = json.loads(border_fit.OUT.read_text(encoding="utf8"))
+    inp = border_fit.Inputs(m)
+    n, code, iso3, pp = inp.n, inp.iso2, inp.iso3, inp.pp
+    level, f = np.zeros((n, n)), np.zeros((n, n))
+    src = np.full((n, n), border_fit.SRC["default"])
+    target = np.full((n, n), np.nan)
+    at = {c: k for k, c in enumerate(code)}
+    for key, x in table["factors"].items():
+        a, b = (at[c] for c in key.split(">"))
+        level[a, b], f[a, b], src[a, b] = x, table["fitted"][key], border_fit.SRC[table["sources"][key]]
+        target[a, b] = table["targets"].get(key, np.nan)
+    after, real1 = level * inp.U, f * inp.U
+    real = inp.gtmd_visits * 2 / 365
     per_m = lambda x, p: x / p * 1e6 if p > 0 else 0.0
-    out, totals, names = {}, {}, {}
-    for a in np.nonzero(game)[0]:
-        if a == nc - 1:
-            continue
+    shown_target = ~np.isin(src, [border_fit.SRC["gtmd"], border_fit.SRC["gtmd-crossings"]])
+    out, totals = {}, {}
+    for a in np.nonzero(pp > 0)[0]:
         cells = {}
-        for k in range(nc - 1):
+        for k in range(n):
             if k == a:
                 continue
-            today, after = per_m(M0[a, k], pp[a]), per_m(Mn[a, k], pp[a])
-            gt = per_m(real[a, k], popA[a]) if np.isfinite(real[a, k]) else None
-            if max(today, after, gt or 0) < 0.01:
+            today, aft = per_m(inp.M0[a, k], pp[a]), per_m(after[a, k], pp[a])
+            gt = per_m(real[a, k], inp.popA[a]) if np.isfinite(real[a, k]) else None
+            if max(today, aft, gt or 0) < 0.01:
                 continue
-            row = [g3(today), g3(after), None if gt is None else g3(gt), int(src[a, k]), g3(b[a, k])]
-            if has[a, k] and (survey | floor | standin)[a, k]:
-                row.append(g3(per_m(T[a, k], popA[a])))
+            row = [g3(today), g3(aft), None if gt is None else g3(gt), int(src[a, k]), g3(level[a, k]), g3(f[a, k])]
+            if shown_target[a, k] and np.isfinite(target[a, k]):
+                row.append(g3(target[a, k]))
             cells[iso3[k]] = row
         out[iso3[a]] = cells
-        # four digits, as the plan's table
+        # four digits, as the plan's table; trips at home stay as they are
         totals[iso3[a]] = [float(f"{x:.4g}") for x in (
-            per_m(M0[a].sum() - M0[a, a], pp[a]), per_m(Mn[a].sum() - Mn[a, a], pp[a]),
-            per_m(np.nansum(real[a]), popA[a]), Mn[a, a] / M0[a, a] - 1 if M0[a, a] > 0 else 0)]
-    for c, k in zip(iso3, range(nc - 1)):
-        names[c] = wf.countries[k].get("name") or c
-    for c in ("JPN", "USA", "FRA", "GBR"):
+            per_m(inp.M0[a].sum() - inp.M0[a, a], pp[a]), per_m(after[a].sum() - after[a, a], pp[a]),
+            per_m(np.nansum(real[a]), inp.popA[a]), per_m(real1[a].sum() - real1[a, a], pp[a]))]
+    names = {c: inp.wf.countries[k].get("name") or c for k, c in enumerate(iso3)}
+    for c in ("JPN", "USA", "FRA", "GBR", "SRB", "POL"):
         log(f"{c}: abroad a resident a day today {totals[c][0] / 1e6:.5f}, after {totals[c][1] / 1e6:.5f}, "
-            f"GTMD {totals[c][2] / 1e6:.5f}, domestic {totals[c][3]:+.1%}")
-    return dict(s0=s0, sources=SOURCES, cells=out, totals=totals, names=names)
+            f"GTMD {totals[c][2] / 1e6:.5f}")
+    return dict(lam=table["lambda"], sources=border_fit.SOURCES, cells=out, totals=totals, names=names)
 
 
 def place_pairs(m, R, ci, iso2, log):
@@ -284,15 +255,18 @@ def main():
     wf = W.load()
     R = m.rule
     iso2 = [c["iso2"] for c in wf.countries]
-    terms = np.load(ROUND / "terms.npz")
-    if list(terms["ids"]) != m.ids:
-        raise SystemExit("the market rows changed since the design round: its per-place outputs no longer line up")
-    ci = terms["cidx"]
-    out = {"plan-countries.json": countries(m, wf, R, ci, log), "plan-places.json": places_json(m, wf, R, ci, iso2, log)}
-    for name, data in out.items():
+
+    def write(name, data):
         path = OUT / name
         path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf8")
         log(f"{name}: {path.stat().st_size:,} bytes")
+
+    write("plan-countries.json", countries(m, log))
+    terms = np.load(ROUND / "terms.npz")
+    if list(terms["ids"]) != m.ids:
+        raise SystemExit("the market rows changed since the design round: its per-place outputs no longer line up, "
+                         "so plan-places.json is left as it was")
+    write("plan-places.json", places_json(m, wf, R, terms["cidx"], iso2, log))
 
 
 if __name__ == "__main__":

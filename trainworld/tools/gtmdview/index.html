@@ -74,7 +74,7 @@ footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
 <h1>Trips abroad</h1>
 <nav id="views"><button data-view="real">2019 figures</button><button data-view="plan">Before and after</button><button data-view="airports">Airports</button><button data-view="visitors">Visitors</button></nav>
 </header>
-<label id="level" class="controls" hidden>Level abroad <input type="range" min="1" max="2.74" step="0.001" value="2.74"><output></output><span class="hint">2.74 keeps trips abroad at today's world total</span></label>
+<label id="level" class="controls" hidden>Lift toward no border <input type="range" min="0" step="0.0005"><output></output><span class="hint"></span></label>
 
 <main id="countries">
 <section>
@@ -131,7 +131,7 @@ footer {border-top:1px solid #d9e2e0; padding-top:14px; line-height:1.65}
 <footer id="foot-real">GTMD 2.0 (EUI), CC BY 4.0, from UN Tourism arrivals. Population from Natural Earth.<br>
 Some pairs are measured, others estimated by GTMD; the data doesn't say which.</footer>
 <footer id="foot-plan" hidden>A preview of notes/T-6730-plan.md, from its design round. Nothing in the game has changed.
-Today is the game's market now; after is one factor per direction of each border, fitted to real figures and all scaled by the level abroad.
+Today is the game's market now; after is one factor per direction of each border, fitted to real figures, then lifted the same share of the way toward the trips it would have with no border.
 Real is GTMD 2.0's 2019 visitors (with day trips, so land borders look high). Flights: FR24.</footer>
 <div id="tip" hidden></div>
 <script type="module">
@@ -148,8 +148,9 @@ let plan = null, air = null
 const once = (url, f) => { let p; return () => p ??= fetch(url).then(r => r.json()).then(f) }
 const loadPlan = once('./plan-countries.json', d => {
   plan = d
-  S.s = plan.s0
-  Object.assign($('#level input'), {max:plan.s0, value:plan.s0})
+  S.s = plan.lam
+  Object.assign($('#level input'), {max:plan.lam, value:plan.lam})
+  $('#level .hint').textContent = `${plan.lam} keeps trips abroad at today's world total`
 })
 const loadAir = once('./plan-places.json', d => air = prepAir(d))
 
@@ -182,7 +183,7 @@ function times(r) {
   return 'x' + (r < 0.1 ? r.toFixed(2) : r < 10 ? +r.toPrecision(2) : Math.round(r).toLocaleString('en-US'))
 }
 const ratio = (a, b) => b == null ? null : b > 0 ? a / b : a > 0 ? Infinity : null
-const scaleAbroad = () => S.s / plan.s0
+const lifted = (real, after) => real + (after - real) * S.s / plan.lam
 const verdict = r => r < 1 ? 'past' : r <= 1.25 ? 'near' : 'ok'
 function el(tag, text, cls) {
   const e = document.createElement(tag)
@@ -211,15 +212,16 @@ function moveTip(e) {
 }
 
 // 2019 figures and before and after: the world map
-const SOURCES = {'gtmd':'GTMD', 'gtmd-crossings':'GTMD, from its crossings', 'survey':'an overnight survey',
-  'eurostat-standin':'GTMD x 0.087, standing in for Eurostat', 'air':'flights (more than GTMD)',
-  'default':"the origin's typical factor (no figure)", 'land':"the land-border tie (no figure)", 'closed':'closed border'}
+const SOURCES = {'hand':'a guess in the hand table', 'closed':'closed border', 'survey':'an overnight survey',
+  'eurostat':'Eurostat overnight trips x the home ratio', 'gtmd':'GTMD', 'gtmd-crossings':'GTMD, from its crossings',
+  'land':'GTMD less its short hops (no overnight figure)', 'air':'flights (more than GTMD)',
+  'default':"the origin's typical factor (no figure)", 'survey-pair':'a city pair count'}
 function cell(from, to) {
   const c = plan.cells[from]?.[to]
   if (!c) return null
-  const [today, after, real, src, factor, target] = c
-  const k = plan.sources[src] === 'closed' ? 0 : scaleAbroad()
-  return {today, after:after*k, real, src:plan.sources[src], factor:factor*k, target}
+  const [today, after, real, src, factor, factor1, target] = c
+  const f = lifted(factor1, factor)
+  return {today, after:factor > 0 ? after * f / factor : 0, real, src:plan.sources[src], factor:f, target}
 }
 const endpoints = (code, incoming = S.incoming) => incoming ? [code, S.active] : [S.active, code]
 function pairOf(code) { return cell(...endpoints(code)) }
@@ -268,7 +270,7 @@ function renderWorld() {
 function renderPlanAside() {
   const t = plan.totals[S.active]
   $('#summary').textContent = t
-    ? `${names[S.active]}'s trips abroad a day per million residents: ${figure(t[0])} today, ${figure(t[1]*scaleAbroad())} after, ${figure(t[2])} real. Trips at home after: ${t[3] >= 0 ? '+' : ''}${Math.round(t[3]*100)}%.`
+    ? `${names[S.active]}'s trips abroad a day per million residents: ${figure(t[0])} today, ${figure(lifted(t[3], t[1]))} after, ${figure(t[2])} real. Trips at home stay as they are.`
     : `${names[S.active]} has no places in the game.`
   $('#aside-note').textContent = S.incoming
     ? 'A day per million residents of each origin. After / today and after / real are ratios.'
@@ -387,10 +389,11 @@ const km = (lon0, lat0, lon1, lat1) => {
   return 12742 * Math.asin(Math.sqrt(a))
 }
 const placeName = i => `${air.places.name[i]} (${air.places.country[i]})`
-function pairAfter(k) { return air.pairs.after[k] * (air.cross[k] ? S.s / plan.s0 : 1) }
+// the design round's figures, at its own level abroad, until the visitors landing rebuilds this tab
+function pairAfter(k) { return air.pairs.after[k] }
 function routeModel(k) {
   const r = air.routes
-  return S.after ? r.cah[k] + r.caa[k] * S.s / plan.s0 : r.cb[k]
+  return S.after ? r.cah[k] + r.caa[k] : r.cb[k]
 }
 let map = null, mapReady = false
 function ring(lon, lat, radius) {
@@ -557,13 +560,13 @@ async function show() {
   $('#countries').hidden = !['real','plan'].includes(S.view)
   $('#airports').hidden = S.view !== 'airports'
   $('#visitors').hidden = S.view !== 'visitors'
-  $('#level').hidden = !['plan','airports'].includes(S.view)
+  $('#level').hidden = S.view !== 'plan'
   $('#foot-real').hidden = S.view !== 'real'
   $('#foot-plan').hidden = S.view === 'real'
   render()
 }
 function render() {
-  if (S.s != null) $('#level output').textContent = 'x' + S.s.toFixed(2)
+  if (S.s != null) $('#level output').textContent = S.s.toFixed(4)
   if (S.view === 'airports') renderAirports()
   else if (S.view === 'visitors') renderVisitors()
   else renderWorld()

@@ -1,0 +1,14 @@
+{
+"note": "T-6845: hand figures for border_fit.py, visits a year by residents of A to B (one visit is two legs). `overnight`: surveys of overnight trips on land borders (rule 3, before Eurostat); they count once their origin has a home ratio (its own surveyed overnight trips at home: Canada and Mexico have none yet, so GTMD x the land share stands). `guesses`: her hand table (rule 1, her 12-17), pairs with no figure or a figure plainly off, ranked by the model's trips, each with its reason.",
+"overnight": {
+  "CA>US": {"visits": 22300000, "source": "Statistics Canada table 24-10-0053-01, 2019: Canadian residents' 43.8M trips to the US less 21.5M same-day car trips (https://www150.statcan.gc.ca/n1/daily-quotidien/200221/dq200221b-eng.htm)"},
+  "MX>US": {"visits": 19600000, "source": "INEGI Encuestas de Viajeros Internacionales, 2019, p.4: Mexican residents leaving, 12.0M interior tourists + 7.6M border tourists (https://www.inegi.org.mx/contenidos/saladeprensa/notasinformativas/2020/ViajInternales/ViajInternales2020_02.pdf)"}
+},
+"guesses": {
+  "TN>LY": {"visits": 400000, "why": "No figure. Tunisian traders and workers cross at Ras Ajdir and Dehiba; most of it stays near the border, so a share of the crossings."},
+  "AL>RS": {"visits": 50000, "why": "GTMD's 9,740 a day per million looks like Kosovo counted under Serbia. Few Albanians visit Serbia proper."},
+  "ME>HU": {"visits": 30000, "why": "GTMD's 39,000 a day per million (14 visits a Montenegrin a year) is Hungary's border count by citizenship, mostly people driving through to Austria and Germany."},
+  "MK>HU": {"visits": 40000, "why": "Filled from Hungary's border crossings, which count North Macedonians driving through to Western Europe."},
+  "AL>HU": {"visits": 30000, "why": "Filled from Hungary's border crossings, which count Albanians driving through to Western Europe."}
+}
+}
