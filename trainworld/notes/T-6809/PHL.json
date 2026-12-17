@@ -1,0 +1,21 @@
+{
+ "task": "T-6809",
+ "iso": "PHL",
+ "set": {
+  "mai": {"module": "admin_totals", "archetype": "C"},
+  "ceb": {"module": "admin_totals", "archetype": "C"},
+  "ang": {"module": "admin_totals", "archetype": "C"},
+  "dav": {"module": "admin_totals", "archetype": "C"},
+  "smg": {"module": "admin_totals", "archetype": "C"},
+  "lpa": {"module": "admin_totals", "archetype": "C"},
+  "spb": {"module": "admin_totals", "archetype": "C"},
+  "nab": {"module": "admin_totals", "archetype": "C"},
+  "tna": {"module": "admin_totals", "archetype": "C"},
+  "kpa": {"module": "admin_totals", "archetype": "C",
+          "gate_relax": {"pop_vs_plan": "T-6809: the 2020 census by municipality puts Kapatagan at about 418k against the plan row's GHSL 623k (0.67); the census is the real figure, as in T-2106's and T-6793's relaxes"}},
+  "ctg": {"module": "admin_totals", "archetype": "C"},
+  "ler": {"module": "admin_totals", "archetype": "C"}
+ },
+ "moves": [],
+ "why": "the Philippines' last 12 rows still on GHSL alone (the four metros and eight hand-kept Luzon and Mindanao zones) take the 2020 census by municipality (admin_totals PH), so every Philippine pack is on one population table before the no-cut solve at 5 km"
+}
