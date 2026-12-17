@@ -6,7 +6,7 @@
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
 import { acrossDirection, axisAngle, writeAcross, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
-import { kAtY } from "./geo";
+import { kAtY, WORLD_ANCHOR, type Pts } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
 import {
@@ -397,7 +397,7 @@ export function setDrawParams(p: ArrayLike<number>) {
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
  * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
  * single-track points (T-3955). */
-export interface LanePoints { across?: Float32Array; lpts: Float32Array; lane: number | Uint8Array; src: number[] | null; more?: { pts: Float32Array; src: number[] }[] }
+export interface LanePoints<P extends Pts = Float32Array> { across?: Float32Array; lpts: P; lane: number | Uint8Array; src: number[] | null; more?: { pts: P; src: number[] }[] }
 
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
@@ -426,9 +426,9 @@ export function drawnLenM(pts: ArrayLike<number>): number {
   return at / kAtY(pts[1]);
 }
 
-const centreLens = new WeakMap<Float32Array, Float64Array>();
+const centreLens = new WeakMap<Pts, Float64Array>();
 /** cumulative local arc-length at each vertex of polyline `pts`, cached per array */
-function arcLens(pts: Float32Array): Float64Array {
+function arcLens(pts: Pts): Float64Array {
   let at = centreLens.get(pts);
   if (!at) {
     const n = pts.length / 3;
@@ -441,10 +441,10 @@ function arcLens(pts: Float32Array): Float64Array {
 
 /** Signed lateral offset (ground m, left looking a to b) of local point (x, y) from centre line `pts` at `s` m along it.
  * Stateful monotonic walker: O(1) amortized as `s` increases across calls (resets if `s` steps back). */
-export function centreOffsetWalker(pts: Float32Array): (s: number, x: number, y: number) => number {
+export function centreOffsetWalker(pts: Pts): (s: number, x: number, y: number) => number {
   const n = pts.length / 3;
   if (n < 2) return () => 0;
-  const at = arcLens(pts), k0 = kAtY(pts[1]), last = n - 2;
+  const at = arcLens(pts), k0 = kAtY(pts[1], WORLD_ANCHOR), last = n - 2;
   let segK = 0;
   return (s: number, x: number, y: number) => {
     const target = Math.max(0, s * k0);
@@ -456,23 +456,23 @@ export function centreOffsetWalker(pts: Float32Array): (s: number, x: number, y:
     const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
     const d = seg || 1;
     // (local y runs south, so left of (dx, dy) on the ground is (+dy / d, -dx / d))
-    return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y);
+    return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y, WORLD_ANCHOR);
   };
 }
 
 /** each point's share of the way along polyline `pts`, then (last) its length in m */
-export function drawnLenFrac(pts: Float32Array): Float64Array {
+export function drawnLenFrac(pts: Pts): Float64Array {
   const n = pts.length / 3, out = new Float64Array(n + 1);
   for (let k = 1; k < n; k++) out[k] = out[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const len = n > 1 ? out[n - 1] : 0;
   for (let k = 0; k < n; k++) out[k] = len > 0 ? out[k] / len : 0;
-  out[n] = len / kAtY(pts[1]);
+  out[n] = len / kAtY(pts[1], WORLD_ANCHOR);
   return out;
 }
 
 /** T-5473: per point of `rail`, one track of a piece, how far it lies off the piece's centre line `centre` (m, left
  * looking a to b), each point matched to the centre line by its share of the way along */
-export function railOffsetsM(rail: Float32Array, centre: Float32Array, rf = drawnLenFrac(rail)): Float64Array {
+export function railOffsetsM(rail: Pts, centre: Pts, rf = drawnLenFrac(rail)): Float64Array {
   const n = rail.length / 3, out = new Float64Array(n);
   if (rail === centre) return out;
   const cl = drawnLenFrac(centre), centreOff = centreOffsetWalker(centre), len = cl[cl.length - 1];

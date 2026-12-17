@@ -209,7 +209,7 @@ assert.equal(holdCapped(sampleMsg('edit')), true, 'edit is capped by HOLD_MS');
 assert.equal(holdCapped(sampleMsg('stationName')), false, 'stationName is intentionally uncapped by HOLD_MS');
 
 // 5. `goesAheadRule` across every EditOp in TRAITS, stationName, and every other ToClock kind.
-const baseEnv = { net: true, hasPostedNet: true, hasShift: false, game: 7, isService: () => false };
+const baseEnv = { net: true, hasPostedNet: true, game: 7, isService: () => false };
 
 // stationName
 assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), baseEnv), true);
@@ -217,7 +217,6 @@ assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), { ...baseEnv, 
 assert.equal(goesAheadRule(sampleMsg('stationName', { game: 8 }), baseEnv), false);
 assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), { ...baseEnv, net: false }), false);
 assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), { ...baseEnv, hasPostedNet: false }), false);
-assert.equal(goesAheadRule(sampleMsg('stationName', { game: 7 }), { ...baseEnv, hasShift: true }), false);
 
 // Every EditOp in TRAITS
 const opNames = Object.keys(TRAITS);
@@ -236,7 +235,6 @@ for (const op of opNames) {
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, isService: () => true }), false, `edit:${op} (service)`);
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, net: false }), false, `edit:${op} (!net)`);
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, hasPostedNet: false }), false, `edit:${op} (!hasPostedNet)`);
-  assert.equal(goesAheadRule(msgSame, { ...baseEnv, hasShift: true }), false, `edit:${op} (hasShift)`);
 }
 
 // Non-edit, non-stationName kinds never go ahead

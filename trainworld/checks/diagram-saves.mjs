@@ -44,7 +44,8 @@ export function openSave(name) {
   const o = api.frame_origin(), kind = api.frame_kind();
   const frameSpec = { kind: kind === 2 ? 'merc' : kind === 1 ? 'lcc' : 'equirect', lon: o[0], lat: o[1] };
   const frame = app.makeFrame(frameSpec);
-  app.setAnchor(app.makeAnchor(s.lon, s.lat, 1));
+  const at = app.makeAnchor(s.lon, s.lat, 1);
+  app.setAnchor(at);
   const local = (x, y) => { const [lng, lat] = frame.toLonLat(x, y); return app.toLocal(lng, lat); };
   const ei = api.edges_info(), edges = [], pts = new Map();
   for (let i = 0; i < ei.length; i += 10) {
@@ -75,9 +76,9 @@ export function openSave(name) {
   const on = app.placedOnPieces(complexOf, (e) => ends.get(e)?.lengthM, (n) => api.station_anchor(n));
   const graph = () => {
     const t0 = performance.now();
-    const beside = app.besideSamples(app.bandEdges(lines), pts, ends);
+    const beside = app.besideSamples(app.bandEdges(lines), pts, ends, undefined, undefined, undefined, at);
     const t1 = performance.now();
-    const g = app.diagramGraph(lines, edges, pts, complexOf, beside, undefined, on);
+    const g = app.diagramGraph(lines, edges, pts, complexOf, beside, at, on);
     const t2 = performance.now();
     return { g, ms: t2 - t1, besideMs: t1 - t0 };
   };

@@ -19,6 +19,7 @@ import {
   type EdgeSide,
   type EdgesBuildResult,
   type LoopKept,
+  type NodeEnds,
   type StrokeAdd,
 } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
@@ -233,6 +234,7 @@ export interface StationOutsideCache {
 }
 
 export interface StationArrCache {
+  xy: WeakMap<NodeEnds, readonly [number, number]>;
   st: readonly ClockState["nodes"][number][];
   index: Map<number, number>;
   rh: boolean | undefined;
@@ -380,28 +382,27 @@ export function buildStations(
   // few), keeping the last build's strokes when the calls match
   const leadLog = new StrokeLog();
   leadStrokes(leadLog as unknown as StrokeBuilder, s.edges, s.render.edgeRails);
-  side.leads = prevSide?.leads && sameCalls(prevSide.leads, leadLog.calls) ? prevSide.leads : leadLog.calls;
   let turnStrokes = cache.turnStrokes;
-  if (!turnStrokes || turnStrokes.calls !== side.leads) {
+  if (!turnStrokes || !sameCalls(turnStrokes.calls, leadLog.calls)) {
     const b = new StrokeBuilder();
-    for (const a of side.leads) b.add(...a);
-    turnStrokes = { calls: side.leads, strokes: b.build() };
+    for (const a of leadLog.calls) b.add(...a);
+    turnStrokes = { calls: leadLog.calls, strokes: b.build() };
   }
   const turnbacks = turnStrokes.strokes;
   lap("stations.turnbacks");
   // The station dot sits on the track: its node position, from the local polyline of an edge
   // that ends there (exact), else converted from lng/lat by the label code.
-  // (T-4153: the last edge in order to end at a node gives its place, as when each wrote over the one before; kept as
-  // numbers, a pair made only when asked for)
+  const xy = cache.stArr?.xy ?? new WeakMap<NodeEnds, readonly [number, number]>();
   const nodeLocal = {
     get: (id: number): readonly [number, number] | undefined => {
       const a = nodeEnds.get(id);
       if (!a) return undefined;
-      if (!a.xy) {
+      let point = xy.get(a);
+      if (!point) {
         const e = a.last, p = edgePts.get(e.id)!, k = e.b === id ? p.length - 3 : 0;
-        a.xy = [p[k], p[k + 1]];
+        xy.set(a, point = [p[k], p[k + 1]]);
       }
-      return a.xy;
+      return point;
     },
   };
   const edgesOf = (node: number) => (waysAt.get(node) ?? []).map((id) => edgeEnds.get(id)!);
@@ -566,7 +567,7 @@ export function buildStations(
     }
   }
   // (as the loop left them, before the buildings and facilities mark them; copies, as the post can hand the arrays on)
-  const stArr: StationArrCache = { st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis.slice(), shape: stationShape.slice(), line: stationLine.slice() };
+  const stArr: StationArrCache = { xy, st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis.slice(), shape: stationShape.slice(), line: stationLine.slice() };
   // T-5063: additional platform boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`)
   const extraList: { owner: number; lx: number; ly: number; flag: number; ax: number; ay: number; shape: [number, number, number, number]; line: ArrayLike<number> }[] = [];
   const extraStart = new Map<number, number>();

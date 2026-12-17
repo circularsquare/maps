@@ -133,9 +133,9 @@ export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: Read
   return out;
 }
 
-/** T-5854: one line's packed rows (`linesById`) as the map draws them, each row's points made local by `local` and laid a
+/** T-5854: one line's packed rows (`linesById`) as the map draws them, each row's points in world and draw units and laid a
  * to b (the sim sends them in travel order); T-6004: its routed rows and its stroke rows apart. */
-export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float32Array): LineRails {
+export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float64Array, local: (p: Float64Array) => Float32Array): LineRails {
   const rows: DrawnLineRow[] = [], strokes: DrawnLineRow[] = [];
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
@@ -153,8 +153,8 @@ export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
-    const points = local(ab);
-    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, pts: points });
+    const wpts = world(ab);
+    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, wpts, pts: local(wpts) });
   }
   return { key: buf, rows, strokes };
 }

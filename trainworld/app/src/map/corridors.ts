@@ -6,7 +6,7 @@
 // ribbon at each place from what it gives.
 
 import { CORRIDOR_MIN_M, HOLD_M, HOLD_RUN_M } from "./bandConstants";
-import { kAtY } from "./geo";
+import { kAtY, WORLD_ANCHOR, type PointsById, type Pts, type Anchor } from "./geo";
 import { fault } from "./selfTest";
 
 /** edges this close (m, centre line to centre line) run side by side */
@@ -53,7 +53,7 @@ export interface Beside extends RawBeside {
 
 interface Prep {
   id: number;
-  p: Float32Array;
+  p: Pts;
   /** local units per metre */
   k: number;
   /** arc length to each point, local units */
@@ -112,9 +112,9 @@ const sameRecs = (a: Recs, b: Recs) => (a.first && b.first ? sameArr(a.first, b.
 const sameRaw = (a: Raw, b: Raw) => a.prep === b.prep && sameRecs(a, b) && sameRecs(a.pre, b.pre);
 /** whether an edge's points and ends are those `prep` was made from: the same values, not only the same array, as the
  * network hands a new array for a piece remade with the same centre line (T-6261) */
-const samePoints = (prep: Prep, p: Float32Array, ed: { a: number; b: number }) => prep.a === ed.a && prep.b === ed.b && (prep.p === p || sameArr(prep.p, p));
-/** `r` taking edge points `p` of the same values (so `shiftBeside` finds it by them) */
-const withPoints = (r: Raw, p: Float32Array): Raw => (r.prep.p === p ? r : { ...r, prep: { ...r.prep, p } });
+const samePoints = (prep: Prep, p: Pts, ed: { a: number; b: number }) => prep.a === ed.a && prep.b === ed.b && (prep.p === p || sameArr(prep.p, p));
+/** `r` taking edge points `p` of the same values */
+const withPoints = (r: Raw, p: Pts): Raw => (r.prep.p === p ? r : { ...r, prep: { ...r.prep, p } });
 
 /** the last call's records by edge, kept while an edge and everything near it is as it was */
 let cache = new Map<number, Raw>();
@@ -186,9 +186,6 @@ function ixNear(ix: BoxIx, b: Prep["box"], pad: number, out: Set<number>) {
   ixCells(ix, b, pad, (k) => { for (const id of ix.cells.get(k) ?? []) out.add(id); });
 }
 
-/** T-4103: the view's anchor moved (`shiftNetCache`): each edge in `moved` is the same track in the moved frame, so its
- * records (metres along and across edges) carry over to its new points, and a next call that finds them unchanged
- * gives what it gave before. Without this a far jump of the view worked every edge out again. */
 /** T-4153: what `besideSamples` keeps between calls, one per network cache (map/network.ts), so a build from scratch
  * beside the kept one (`?patch=check`) neither reads nor moves it; the module's variables hold the one in use */
 export interface BesideState { cache: Map<number, Raw>; within: number; lastOut: RawBeside | null; made: typeof made; seenBy: Map<number, Set<number>>; boxIx: BoxIx | null; steady: Steady | null }
@@ -201,24 +198,8 @@ function useBeside(st: BesideState) {
   ({ cache, within: cacheWithin, lastOut, made, seenBy, boxIx } = st);
   inUse = st;
 }
-export function shiftBeside(moved: ReadonlyMap<Float32Array, Float32Array>, st: BesideState = sharedBeside) {
-  useBeside(st);
-  boxIx = null;
-  for (const [id, r] of cache) {
-    const p = moved.get(r.prep.p);
-    if (!p || p.length !== r.prep.p.length) continue;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < p.length; i += 3) {
-      if (p[i] < x0) x0 = p[i];
-      if (p[i] > x1) x1 = p[i];
-      if (p[i + 1] < y0) y0 = p[i + 1];
-      if (p[i + 1] > y1) y1 = p[i + 1];
-    }
-    cache.set(id, { ...r, prep: { ...r.prep, p, k: kAtY((y0 + y1) / 2), box: [x0, y0, x1, y1] } });
-  }
-}
 
-function prepOf(id: number, p: Float32Array, a: number, b: number): Prep | null {
+function prepOf(id: number, p: Pts, a: number, b: number, frame: Anchor): Prep | null {
   const m = p.length / 3;
   if (m < 2) return null;
   const cum = new Float64Array(m);
@@ -231,7 +212,7 @@ function prepOf(id: number, p: Float32Array, a: number, b: number): Prep | null 
     if (y > y1) y1 = y;
     if (i) cum[i] = cum[i - 1] + Math.hypot(x - p[i * 3 - 3], y - p[i * 3 - 2]);
   }
-  const k = kAtY((y0 + y1) / 2);
+  const k = kAtY((y0 + y1) / 2, frame);
   const len = cum[m - 1] / k;
   if (!(len > 0)) return null;
   const leave = (fromA: boolean): [number, number] => {
@@ -273,12 +254,12 @@ const overlaps = (a: Prep["box"], b: Prep["box"], pad: number) => !(a[2] + pad <
  * check asks otherwise. `changes` (T-4153): the edges whose points, ends or place in `ids` may differ from the last
  * call's, so the call looks again only at those and the edges near them, and changes the last call's maps in place.
  */
-export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unknown>, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within = CORRIDOR_M, st: BesideState = sharedBeside, changes?: { edges: Iterable<number>[]; has: (id: number) => boolean }): RawBeside {
+export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unknown>, pts: PointsById, ends: ReadonlyMap<number, { a: number; b: number }>, within = CORRIDOR_M, st: BesideState = sharedBeside, changes?: { edges: Iterable<number>[]; has: (id: number) => boolean }, frame = WORLD_ANCHOR): RawBeside {
   useBeside(st);
   if (within !== cacheWithin) (cache = new Map()), (lastOut = null), (boxIx = null);
   cacheWithin = within;
   if (changes && lastOut) {
-    const out = besideChanged(changes, pts, ends, within);
+    const out = besideChanged(changes, pts, ends, within, frame);
     if (out) return out;
   }
   const list: Prep[] = [];
@@ -303,7 +284,7 @@ export function besideSamples(ids: readonly number[] | ReadonlyMap<number, unkno
       continue;
     }
     if (old) changed.push(old.prep.box);
-    const e = prepOf(id, p, ed.a, ed.b);
+    const e = prepOf(id, p, ed.a, ed.b, frame);
     if (!e) continue;
     list.push(e);
     changed.push(e.box);
@@ -385,7 +366,7 @@ function unpair(out: Beside, f: number, g: number) {
  * whose points, ends or place among the edges with lines changed are prepared again, and the edges near them worked out
  * again as a whole call would (in id order where order counts). Null when so much changed that a whole call is quicker.
  */
-function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) => boolean }, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, within: number): RawBeside | null {
+function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) => boolean }, pts: PointsById, ends: ReadonlyMap<number, { a: number; b: number }>, within: number, frame: Anchor): RawBeside | null {
   const out = lastOut!;
   const changed: Prep["box"][] = [], fresh = new Map<number, Prep>(), gone: number[] = [];
   const looked = new Set<number>();
@@ -398,7 +379,7 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
       continue;
     }
     if (old) changed.push(old.prep.box);
-    const e = carries ? prepOf(id, p!, ed!.a, ed!.b) : null;
+    const e = carries ? prepOf(id, p!, ed!.a, ed!.b, frame) : null;
     if (e) {
       fresh.set(id, e);
       changed.push(e.box);
@@ -770,7 +751,7 @@ const TRACK_M = 2 * HOLD_RUN_M;
  * of its edges, so an edit's call looks again only where `beside.remade` names; an edge whose result is the same keeps
  * the same samples object.
  */
-export function steadyBeside(beside: RawBeside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, reach = 0): Beside {
+export function steadyBeside(beside: RawBeside, pts: PointsById, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, reach = 0): Beside {
   const raw = beside.edges, old = st.steady, whole = !old || !beside.remade || old.reach !== reach;
   const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null }, reach } : old;
   st.steady = S;
@@ -970,7 +951,7 @@ export function steadyBeside(beside: RawBeside, pts: ReadonlyMap<number, Float32
     }
     return v;
   };
-  const geoMemo = new Map<number, { p: Float32Array; cum: Float64Array; box: [number, number, number, number] }>();
+  const geoMemo = new Map<number, { p: Pts; cum: Float64Array; box: [number, number, number, number] }>();
   const geoOf = (g: number) => {
     let v = geoMemo.get(g);
     if (!v) {
@@ -1005,7 +986,7 @@ export function steadyBeside(beside: RawBeside, pts: ReadonlyMap<number, Float32
   /** the record sample i of edge g would have of the nearest of `track`'s pieces: [edge, off, at, rel], or null past
    * HOLD_M (a gap's), or for a `hold` past its reach, more than COS_MIN off the piece's way, or past the track's end */
   const nearest = (g: number, i: number, track: readonly number[], hold: boolean): [number, number, number, number] | null => {
-    const place = placeOf(g, i), { px, py, tx, ty } = place, k = kAtY(py), r = (hold ? reach : HOLD_M) * k;
+    const place = placeOf(g, i), { px, py, tx, ty } = place, k = kAtY(py, WORLD_ANCHOR), r = (hold ? reach : HOLD_M) * k;
     let best = r * r, bc = -1, bj = 0, bt = 0;
     for (const c of track) {
       const { p, box } = geoOf(c);

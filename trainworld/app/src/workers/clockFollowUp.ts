@@ -3,7 +3,7 @@
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
 import { dropSupersededKept, goesAheadRule, holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp } from "./clockFollowUpOrder";
-import { forget, game, mainState, sendRows, sendState, stateSteps } from "./clockMain";
+import { forget, game, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicLater, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
 import { cs, gameNow, lapped, send } from "./clockState";
@@ -93,7 +93,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   // (from its first edit's apply to its state begun: the queue and the held wait)
   cs.timing.fromApply = performance.now() - f.ask.at;
   const model = cs.api!;
-  const a = f.ask, light = !a.net && !(a.name && mainState.shiftFrom);
+  const a = f.ask, light = !a.net;
   const state = (trips: boolean) => stateSteps(light, a.effectiveAt, trips, a.early, true, (s, post) => {
     if (f.waiting.some((w) => w.shareRows)) {
       post();
@@ -190,9 +190,9 @@ function pump(f: FollowUp) {
 }
 /** T-3803: whether edit `m` goes ahead of follow-up `f`'s state, not after it: an edit of the main path that changes no
  * service (a train count's lead is sized to a train count's state, T-1071) when `f` builds the network and its rows can
- * go as a rows state (a network posted, no anchor move pending) */
+ * go as a rows state (a network posted at this anchor) */
 export function goesAhead(m: ToClock, f: FollowUp): boolean {
-  return goesAheadRule(m, { net: f.ask.net, hasPostedNet: !!posted.net, hasShift: !!mainState.shiftFrom, game, isService: isServiceOp });
+  return goesAheadRule(m, { net: f.ask.net, hasPostedNet: !!posted.net, game, isService: isServiceOp });
 }
 /** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead); an undo or redo
  * does when the step it takes back was one */

@@ -8,7 +8,7 @@
 
 import init, { set_heap_step, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { initWasm } from "./wasmInit";
-import { anchor, anchorShift, makeAnchor, setAnchor } from "../map/geo";
+import { anchor, makeAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
 import { dataFilesFrom } from "../game/dataFiles";
@@ -37,7 +37,7 @@ import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./cloc
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
+import { forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
@@ -1146,16 +1146,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   anchor: (msg) => {
     // the view travelled far (T-307): every drawn position again, relative to the new anchor
     if (msg.version !== anchor().version) {
-      // T-1170: the drawn pieces move over, unless the move is too far for float32 to keep them
-      // within a few centimetres there; laid exactly again every SHIFTS_EXACT moves
-      const to = makeAnchor(msg.lng, msg.lat, msg.version), [dx, dy] = anchorShift(anchor(), to);
-      // (`?patch=check` keeps every build exact, as its T-1029 check compares them with fresh ones)
-      if (postCfg.patchMode !== "check" && (++mainState.anchorMoves) % SHIFTS_EXACT && Math.max(Math.abs(dx), Math.abs(dy)) < SHIFT_REACH) mainState.shiftFrom ??= anchor();
-      else mainState.shiftFrom = null;
-      setAnchor(to);
-      // T-1170: only positions are in local units; the rows hold none, so they stay as posted and
-      // the page keeps its world's rows (labels, complexes and the rest are not rebuilt)
-      mainState.shiftWas = mainState.shiftFrom ? new Map(edgeDrawn) : new Map();
+      cs.timing = {};
+      setAnchor(makeAnchor(msg.lng, msg.lat, msg.version));
       forgetDrawn();
       posted.net = null;
       sender.forget();

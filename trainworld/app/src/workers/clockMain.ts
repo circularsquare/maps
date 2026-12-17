@@ -1,13 +1,13 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, anchorShift, EARTH_C, toMerc01, type Anchor } from "../map/geo";
+import { anchor, anchorShift, EARTH_C, WORLD_ANCHOR, toLocal, toMerc01, type Anchor } from "../map/geo";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
 import { bandLaps, bandWork } from "../map/lineBands";
 import { runRowsOf } from "../map/runRows";
-import { netLaps, netWork, networkFromState, networkSteps, newNetCache, shiftNetCache } from "../map/network";
+import { netLaps, netWork, networkFromState, networkSteps, newNetCache } from "../map/network";
 import { runsTrains, type NetworkBuffers } from "../map/networkTypes";
 import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
@@ -72,11 +72,10 @@ class NotedMap<K, V> extends Map<K, V> {
 export const edgeDrawn = new NotedMap<number, Float32Array>();
 const edgeSpeedDrawn = new Map<number, Float32Array>();
 export const lineDrawn = new Map<number, Float32Array>();
-/** T-1170: the same points in mercator 0..1 (float64; height or side after x, y), which no anchor move
- * changes, so a move re-expresses them without asking the track model */
+/** Edge positions in world units. Run samples in lineMerc still use Mercator 0..1. */
 export const edgeMerc = new Map<number, Float64Array>();
 const lineMerc = new Map<number, Float64Array>();
-/** T-5473: each piece's rails (`rail_polylines`) in mercator 0..1 (x, y, height each), kept as `edgeMerc` is, and at the
+/** T-5473: each piece's rails (`rail_polylines`) in world units (x, y, height each), kept as `edgeMerc` is, and at the
  * anchor in local units (`railDrawn`); `railStale` the pieces an edit dirtied since they were read (null: all) */
 const railMerc = new Map<number, PlaneRails>();
 const railDrawn = new Map<number, EdgeRails>();
@@ -147,6 +146,15 @@ export function localOf(m: Float64Array, stride: number, width = stride): Float3
   }
   return d;
 }
+export function worldToLocal(w: Float64Array, stride = 3, width = stride, at = anchor()): Float32Array {
+  const [dx, dy] = anchorShift(WORLD_ANCHOR, at), d = new Float32Array(w.length / stride * width);
+  for (let k = 0, i = 0; k < w.length; k += stride, i += width) {
+    d[i] = w[k] + dx;
+    d[i + 1] = w[k + 1] + dy;
+    for (let j = 2; j < width; j++) d[i + j] = w[k + j];
+  }
+  return d;
+}
 export function forget(all = false) {
   if (all) {
     railMerc.clear();
@@ -168,7 +176,6 @@ export function forget(all = false) {
     cs.api?.take_moved_lines();
     cs.api?.take_moved_spans();
     drift.clear();
-    mainState.shiftFrom = null;
     stateRows.reset();
     platformLines.clear();
     postWhole();
@@ -371,20 +378,13 @@ export const stateRows = new StateRows();
 export function drawnEdge(a: TrackApi, id: number): Float32Array {
   let d = edgeDrawn.get(id);
   if (!d) {
-    // T-1170: at a new anchor the kept mercator points move over; otherwise the track model's
+    // T-1170: at a new anchor the kept world points move over; otherwise the track model's
     let m = edgeMerc.get(id);
     if (!m) {
-      const r = a.edge_render(id);
-      m = new Float64Array(r.length);
-      for (let k = 0; k < r.length; k += 3) {
-        const [mx, my] = toMerc01(...packLngLat(r[k], r[k + 1]));
-        m[k] = mx;
-        m[k + 1] = my;
-        m[k + 2] = r[k + 2];
-      }
+      m = worldOf(a.edge_render(id));
       edgeMerc.set(id, m);
     }
-    d = localOf(m, 3);
+    d = worldToLocal(m);
     edgeDrawn.set(id, d);
     // the speeds are in no local unit: kept over an anchor move, so their pieces are too
     if (!edgeSpeedDrawn.has(id)) edgeSpeedDrawn.set(id, a.edge_render_speeds(id));
@@ -442,31 +442,38 @@ function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float32Arr
 /** T-4291: each edge's points and speeds (`drawnEdge`) beside the edges' list, as the last full state's had them: only those of
  * rows that changed, came or went since, and of edges whose points were dropped or made again since (`edgeDrawn`'s own
  * record), are looked up again */
-let listed: { read: number; edges: readonly ClockEdge[]; drawn: Float32Array[]; speeds: (Float32Array | undefined)[] } | null = null;
+type DrawnLists = { drawn: Float32Array[]; world: Float64Array[]; speeds: (Float32Array | undefined)[] };
+let listed: (DrawnLists & { read: number; edges: readonly ClockEdge[] }) | null = null;
 const listedFresh = edgeDrawn.reader();
-function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): { drawn: Float32Array[]; speeds: (Float32Array | undefined)[] } {
-  const read = stateRows.readNumber, rows = listed && !listedFresh.all ?stateRows.changedSince(listed.read, 0) : null;
-  let out: { drawn: Float32Array[]; speeds: (Float32Array | undefined)[] };
-  if (!listed || !rows) out = { drawn: edges.map((e) => drawnEdge(a, e.id)), speeds: [] };
-  else {
+function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): DrawnLists {
+  const read = stateRows.readNumber, rows = listed && !listedFresh.all ? stateRows.changedSince(listed.read, 0) : null;
+  let out: DrawnLists;
+  if (!listed || !rows) {
+    out = {
+      drawn: edges.map((e) => drawnEdge(a, e.id)),
+      world: edges.map((e) => edgeMerc.get(e.id)!),
+      speeds: edges.map((e) => edgeSpeedDrawn.get(e.id)),
+    };
+  } else {
     const ids = new Set([...rows, ...listedFresh.keys]);
-    out = ids.size || edges !== listed.edges ? { drawn: alignList(listed.drawn, listed.edges, edges, ids, (id) => drawnEdge(a, id)), speeds: [] } : listed;
-    if (out !== listed) out.speeds = alignList(listed.speeds, listed.edges, edges, ids, (id) => edgeSpeedDrawn.get(id));
+    out = ids.size || edges !== listed.edges ? {
+      drawn: alignList(listed.drawn, listed.edges, edges, ids, (id) => drawnEdge(a, id)),
+      world: alignList(listed.world, listed.edges, edges, ids, (id) => edgeMerc.get(id)!),
+      speeds: alignList(listed.speeds, listed.edges, edges, ids, (id) => edgeSpeedDrawn.get(id)),
+    } : listed;
   }
-  if (!listed || !rows) out.speeds = edges.map((e) => edgeSpeedDrawn.get(e.id));
   // (after the points made just now, which note themselves)
   listedFresh.all = false;
   listedFresh.keys.clear();
   listed = { read, edges, ...out };
-  if (postCfg.patchMode === "check" && edges.some((e, k) => out.drawn[k] !== edgeDrawn.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
+  if (postCfg.patchMode === "check" && edges.some((e, k) => out.world[k] !== edgeMerc.get(e.id) || out.drawn[k] !== edgeDrawn.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
   return out;
 }
 
-/** mercator points (x, y, height each) of the sim's plane points */
-function mercOf(p: Float64Array): Float64Array {
+function worldOf(p: Float64Array): Float64Array {
   const m = new Float64Array(p.length);
   for (let k = 0; k + 2 < p.length; k += 3) {
-    const [x, y] = toMerc01(...packLngLat(p[k], p[k + 1]));
+    const [x, y] = toLocal(...packLngLat(p[k], p[k + 1]), WORLD_ANCHOR);
     m[k] = x;
     m[k + 1] = y;
     m[k + 2] = p[k + 2];
@@ -474,16 +481,16 @@ function mercOf(p: Float64Array): Float64Array {
   return m;
 }
 /** sim plane points (x, y, height each) to local units at the current draw anchor */
-export const planeToLocal = (p: Float64Array): Float32Array => localOf(mercOf(p), 3);
+export const planeToLocal = (p: Float64Array): Float32Array => worldToLocal(worldOf(p));
 
 const putRails = (piece: number, r: PlaneRails) => {
-  railMerc.set(piece, { tracks: r.tracks.map(mercOf), keys: r.keys, order: r.order, leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
+  railMerc.set(piece, { tracks: r.tracks.map(worldOf), keys: r.keys, order: r.order, leads: r.leads.map(worldOf), leadBuilt: r.leadBuilt });
   railDrawn.delete(piece);
 };
 
 /** T-5473: each edge's rails as the sim draws them, beside the edges' list: read whole at a load, else only for the pieces an
  * edit dirtied or whose rows changed, with every piece their drawn ends or holds reach (`railReach`) */
-function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undefined)[] {
+function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   if (!railStale) {
     railMerc.clear();
     railDrawn.clear();
@@ -509,12 +516,15 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
     }
   }
   railRows = edges;
-  return edges.map((e) => {
+  const worldRails: (Float64Array[] | undefined)[] = [];
+  const edgeRails = edges.map((e) => {
     let d = railDrawn.get(e.id);
     const m = d ? undefined : railMerc.get(e.id);
-    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), keys: m.keys, order: m.order, leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
+    if (m) railDrawn.set(e.id, (d = { world: m.tracks, tracks: m.tracks.map((p) => worldToLocal(p)), keys: m.keys, order: m.order, leads: m.leads.map((p) => worldToLocal(p)), leadBuilt: m.leadBuilt }));
+    worldRails.push(d?.world);
     return d;
   });
+  return { edgeRails, worldRails };
 }
 
 /** T-5854: each line's rows read again (a line whose rows are as they were keeps its array, which the drawn lines are
@@ -551,9 +561,17 @@ function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
-  if (lineRailsAt !== anchor()) (lineRailsDrawn.clear(), (lineRailsAt = anchor()));
+  const moved = lineRailsAt !== anchor();
+  lineRailsAt = anchor();
   for (const id of lineRailsDrawn.keys()) if (!lineRails.has(id)) lineRailsDrawn.delete(id);
-  for (const [id, buf] of lineRails) if (lineRailsDrawn.get(id)?.key !== buf) lineRailsDrawn.set(id, lineRailsOf(buf, planeToLocal));
+  for (const [id, buf] of lineRails) {
+    const was = lineRailsDrawn.get(id);
+    if (was?.key !== buf) lineRailsDrawn.set(id, lineRailsOf(buf, worldOf, worldToLocal));
+    else if (moved) {
+      const project = (q: LineRails["rows"][number]) => ({ ...q, pts: worldToLocal(q.wpts) });
+      lineRailsDrawn.set(id, { key: buf, rows: was.rows.map(project), strokes: was.strokes.map(project) });
+    }
+  }
   // (a copy: a network build part way through when the next state is read keeps the rows it began with)
   return new Map(lineRailsDrawn);
 }
@@ -564,13 +582,10 @@ export function keptLineRails(a: TrackApi): ReadonlyMap<number, Float64Array> | 
   return lineRails;
 }
 
-/** owned clockMain state: view bounds (T-4113), frame-conversion flag (T-308), and draw-anchor shift state (T-1170) */
+/** owned clockMain state: view bounds (T-4113), frame-conversion flag (T-308) */
 export const mainState = {
   view: undefined as [number, number, number, number] | undefined,
   convertedOnLoad: false,
-  shiftFrom: null as Anchor | null,
-  shiftWas: new Map<number, Float32Array>(),
-  anchorMoves: 0,
 };
 function viewRect(): [number, number, number, number] | undefined {
   const v = mainState.view;
@@ -684,8 +699,8 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
   }
   const edges = stateRows.edges(a);
-  const { drawn, speeds: speedParts } = rowsOnly ? { drawn: [], speeds: [] } : drawnLists(a, edges);
-  const rails = rowsOnly ? [] : railLists(a, edges);
+  const { drawn, world, speeds: speedParts } = rowsOnly ? { drawn: [], world: [], speeds: [] } : drawnLists(a, edges);
+  const rails = rowsOnly ? {} : railLists(a, edges);
   const tq1 = performance.now(); cs.timing.sEdges = tq1 - tq0;
   platformLines.sync(edges, stateRows.changes(0), (id) => stateRows.edgeNow(id));
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} laid from changes differ from a whole sync`); }
@@ -812,8 +827,9 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     keeps: keptStops(a),
     render: {
       edgeParts: drawn,
+      worldParts: world,
       edgeSpeedParts: speedParts,
-      edgeRails: rails,
+      ...rails,
       ...(lineRailsNow ? { lineRails: lineRailsNow } : {}),
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
@@ -897,9 +913,6 @@ export function drawnLines() {
 }
 /** the lines with trains at the last full build */
 let runningLines = "";
-/** every this many anchor moves the pieces are laid exactly again, so float32 rounding never adds up */
-export const SHIFTS_EXACT = 8;
-export { SHIFT_REACH } from "../map/network";
 
 /** T-2766: a state of the rows alone (`ClockState.rows`): the world and its money, without the network or trips,
  * which a full state brings after it. False, nothing sent, before the first network or while the drawn pieces are to
@@ -925,7 +938,7 @@ function postRows(s: ClockState, t0: number) {
   cs.timing.rowsPost = performance.now() - t1;
 }
 /** T-4114: whether a rows state can go now (`sendRows`'s own test) */
-export const rowsCanGo = () => !!posted.net && !mainState.shiftFrom;
+export const rowsCanGo = () => !!posted.net;
 /** the parts of a state that can change between a follow-up's pieces without an edit: the cash and the money record
  * (the money tick, demand's money results) */
 const nowMoney = () => ({ cash: cs.api!.cash(), money: moneyState() });
@@ -957,7 +970,7 @@ function postTrackAhead(net: NetworkBuffers) {
 }
 /** `sendState` in pieces of about 0.1 s on the biggest saves (T-3803): the rows, then the network's pieces
  * (`networkSteps`), then its post with the trips, the last never split (T-648: a state's trips follow it before
- * anything else). It yields only where an edit may come between (a first network posted, no anchor move pending);
+ * anything else). It yields only where an edit may come between (a network posted at this anchor);
  * `rowsBuilt` can post the rows now or keep them in case another edit comes. `boardAt`: a service edit's follow-up, begun
  * then (`loadsLater`, T-3655). */
 export function* stateSteps(service = false, effectiveAt?: number, trips = true, ghostFirst = false, split = false, rowsBuilt?: (s: ClockState, post: () => void) => void, boardAt?: number): Generator<void, void, void> {
@@ -994,7 +1007,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
     if (trips) sendTrips(split, undefined, !later);
     return;
   }
-  const shifted = !!mainState.shiftFrom;
   if (pieces) rowsBuilt?.(s, () => {
     // The network and its trips need their own version, but the same row read and money still hold.
     postRows({ ...s, platforms: undefined }, t0);
@@ -1004,11 +1016,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // the complexes: a waiting room or car park is drawn once for one (T-1528), and members whose boxes
   // do not touch are drawn joined (T-1859)
   const complexOf = timed("cxOf", complexOfNodes);
-  if (mainState.shiftFrom) {
-    shiftNetCache(netCache, mainState.shiftWas, edgeDrawn, railDrawn, ...anchorShift(mainState.shiftFrom, anchor()));
-    mainState.shiftFrom = null;
-    mainState.shiftWas = new Map();
-  }
   const tb0 = performance.now();
   const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : cs.frame.toLonLat(b.corners[i], b.corners[i + 1]))));
   cs.timing.bldLL = performance.now() - tb0;
@@ -1033,7 +1040,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   } else for (;;) { const x = steps.next(); if (x.done) { n = x.value; break; } }
   runningLines = running;
   const t2 = performance.now();
-  const out = (s.net = netForPost(n, postCfg.patchMode === "check" && !shifted ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
+  const out = (s.net = netForPost(n, postCfg.patchMode === "check" ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
   s.ms = [t1 - t0, t2 - t1 - between];
   cs.timing.state = t1 - t0;
   cs.timing.buffers = t2 - t1 - between;

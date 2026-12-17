@@ -1,7 +1,7 @@
 // The network diagram's graph, and posting to the main thread only what changed (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
+import { anchor, anchorShift, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
 import { drawSetSince, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
@@ -18,7 +18,7 @@ import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPat
 import { diffValue } from "./valuePatch";
 import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
-import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
+import { worldToLocal, diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
 import { workedState } from "./clockWorked";
 
@@ -28,9 +28,9 @@ import { workedState } from "./clockWorked";
 export const postCfg = { diagramOn: false, diagramWhole: false, patchMode: "1" };
 export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float32Array> };
 
-/** T-2261: the graph's points are float32 local units, so they are made from the kept float64 mercator points, from an
+/** T-2261: the graph's points are float32 local units, so they are made from the kept float64 world points, from an
  * origin of the network's own (its box's middle on a 1 degree grid), never the draw anchor: the same network gives the
- * same graph whatever the camera has done. Each edge's converted points are kept while its mercator ones and the origin
+ * same graph whatever the camera has done. Each edge's converted points are kept while its world ones and the origin
  * are, so the graph's arc lengths stay cached (per origin: a network of several regions has one each, T-3448). */
 let diagramPts = new Map<number, { m: Float64Array; d: Map<string, Float32Array> }>();
 /** a region's graph also has the track (not on its lines) within this of its stations' box, m */
@@ -38,30 +38,26 @@ const REGION_TRACK_M = 50_000;
 function diagramFrame(pts: ReadonlyMap<number, Float32Array>, keep: Map<number, { m: Float64Array; d: Map<string, Float32Array> }>): { pts: Map<number, Float32Array>; at: Anchor } {
   const a = anchor();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const merc = new Map<number, Float64Array>();
+  const world = new Map<number, Float64Array>(), [dx, dy] = anchorShift(a, WORLD_ANCHOR);
   for (const [id, p] of pts) {
     let m = edgeMerc.get(id);
     if (!m || m.length !== p.length) {
       // not kept (a move or a clear since): from the local points, float32 rounded
       m = new Float64Array(p.length);
-      for (let k = 0; k < p.length; k += 3) (m[k] = a.merc[0] + p[k] / EARTH_C), (m[k + 1] = a.merc[1] + p[k + 1] / EARTH_C), (m[k + 2] = p[k + 2]);
+      for (let k = 0; k < p.length; k += 3) (m[k] = p[k] + dx), (m[k + 1] = p[k + 1] + dy), (m[k + 2] = p[k + 2]);
     }
-    merc.set(id, m);
+    world.set(id, m);
     for (let k = 0; k < m.length; k += 3) (x0 = Math.min(x0, m[k])), (x1 = Math.max(x1, m[k])), (y0 = Math.min(y0, m[k + 1])), (y1 = Math.max(y1, m[k + 1]));
   }
-  const lng = merc.size ? Math.round(((x0 + x1) / 2) * 360 - 180) : a.lng;
-  const lat = merc.size ? Math.round((Math.asin(Math.tanh(2 * Math.PI * (0.5 - (y0 + y1) / 2))) * 180) / Math.PI) : a.lat;
+  const [lng, lat] = world.size ? toLngLat((x0 + x1) / 2, (y0 + y1) / 2, WORLD_ANCHOR).map(Math.round) : [a.lng, a.lat];
   const at = makeAnchor(lng, lat, 0), from = `${lng},${lat}`;
   const out = new Map<number, Float32Array>();
-  for (const [id, m] of merc) {
+  for (const [id, m] of world) {
     const had = diagramPts.get(id);
     let c = keep.get(id);
     if (!c || c.m !== m) keep.set(id, (c = { m, d: new Map() }));
     let d = c.d.get(from) ?? (had?.m === m ? had.d.get(from) : undefined);
-    if (!d) {
-      d = new Float32Array(m.length);
-      for (let k = 0; k < m.length; k += 3) (d[k] = (m[k] - at.merc[0]) * EARTH_C), (d[k + 1] = (m[k + 1] - at.merc[1]) * EARTH_C), (d[k + 2] = m[k + 2]);
-    }
+    if (!d) d = worldToLocal(m, 3, 3, at);
     c.d.set(from, d);
     out.set(id, d);
   }
@@ -88,7 +84,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   const { lines, edges } = diagramIn;
   const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float32Array>) => {
     const { pts, at } = diagramFrame(pts0, keep);
-    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends), at, on);
+    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends, undefined, undefined, undefined, at), at, on);
   };
   const whole = build(lines, diagramIn.pts), groups = regionGroups(whole);
   let graphs = [whole];
@@ -119,7 +115,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     }
     for (const [id, q] of diagramIn.pts) {
       if (q.length < 3) continue;
-      const m = edgeMerc.get(id), x = m ? m[0] : a.merc[0] + q[0] / EARTH_C, y = m ? m[1] : a.merc[1] + q[1] / EARTH_C;
+      const m = edgeMerc.get(id), [x, y] = m ? localToMerc(m[0], m[1], WORLD_ANCHOR) : localToMerc(q[0], q[1], a);
       boxes.forEach((b, r) => { if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
     }
     graphs = groups.map((_, r) => build(ls[r], pts[r]));

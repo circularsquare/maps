@@ -3,7 +3,7 @@
 
 import type { ClockEdge, ClockState, EdgeRails } from "../workers/protocol";
 import { axisAngle } from "./bandConstants";
-import { kAtY } from "./geo";
+import { anchor, kAtY, WORLD_ANCHOR, type Anchor, type PointsById, type Pts } from "./geo";
 import { rampMarks } from "./markData";
 import {
   DrawMap,
@@ -54,6 +54,7 @@ export const netWork = { edges: 0, lines: 0, entries: 0, samples: 0, kept: 0, st
  * changes, so its identity says whether its segments are as in the build before (T-1028).
  */
 export interface EdgeEntry extends LanePoints {
+  world: { pts: Pts; rails: Pts[] };
   /** the points as given (the clock worker's own array, the same object while the edge is unchanged) */
   given: Float32Array;
   /** the points it was made from, kept while later given arrays hold the same points: T-4187: `given` as it was (the clock
@@ -118,11 +119,11 @@ export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LaneP
   return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
 }
 
-export type SlotRails = ReadonlyMap<number, Pick<EdgeEntry, "pts" | "rails">>;
-interface RailProfile { centre: Float32Array; at: Float64Array; off: Float64Array }
-const railProfiles = new WeakMap<Float32Array, RailProfile>();
+export type SlotRails = Pick<ReadonlyMap<number, EdgeEntry["world"]>, "get">;
+interface RailProfile { centre: Pts; at: Float64Array; off: Float64Array }
+const railProfiles = new WeakMap<Pts, RailProfile>();
 
-export function railProfile(centre: Float32Array, rail: Float32Array | undefined, from = 0, to = 1) {
+export function railProfile(centre: Pts, rail: Pts | undefined, from = 0, to = 1) {
   if (!rail || rail === centre || rail.length < 6) return;
   let p = railProfiles.get(rail);
   if (p?.centre !== centre || p.at[0] !== from || p.at[p.off.length - 1] !== to) {
@@ -150,7 +151,7 @@ export function railOffAt(p: RailProfile | undefined, f: number): number {
 
 /** T-5473: per segment of `pts` (a polyline along centre line `given`, a to b), the segment of `given` it lies on, found
  * walking both along together; null where `pts` is `given` */
-function segsOn(given: Float32Array, pts: Float32Array): number[] | null {
+function segsOn(given: Pts, pts: Pts): number[] | null {
   if (pts === given) return null;
   const n = given.length / 3, m = pts.length / 3, out: number[] = [];
   let k = 0;
@@ -168,7 +169,7 @@ function segsOn(given: Float32Array, pts: Float32Array): number[] | null {
 }
 
 /** Whether polylines `a` and `b` (x, y, z triples) lie within `tol` local units of each other point by point. */
-const near = (a: Float32Array, b: Float32Array, tol: number) => {
+const near = (a: Pts, b: Pts, tol: number) => {
   if (a.length !== b.length) return false;
   for (let k = 0; k < a.length; k += 3) if (Math.abs(a[k] - b[k]) > tol || Math.abs(a[k + 1] - b[k + 1]) > tol) return false;
   return true;
@@ -182,7 +183,7 @@ export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "planned
 
 /** Per-vertex or uniform lane width (0..255) for two paired rails, optionally filling their midpoint into `mid`; null
  * when the two rails cannot be paired as one double stroke (different vertex counts or gap wider than 4 m). */
-function pairLane(p: Float32Array, q: Float32Array, mid?: Float32Array, across?: Float32Array): number | Uint8Array | null {
+function pairLane(p: Pts, q: Pts, frame: Anchor, mid?: Pts, across?: Float32Array): number | Uint8Array | null {
   if (p.length !== q.length) return null;
   const n = p.length / 3, lane = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -190,7 +191,7 @@ function pairLane(p: Float32Array, q: Float32Array, mid?: Float32Array, across?:
     if (mid) for (let c = 0; c < 3; c++) mid[i * 3 + c] = (p[i * 3 + c] + q[i * 3 + c]) / 2;
     const dx = p[i * 3] - q[i * 3], dy = p[i * 3 + 1] - q[i * 3 + 1];
     if (across) across[i] = axisAngle(dx, dy);
-    const gap = Math.hypot(dx, dy) / kAtY(my);
+    const gap = Math.hypot(dx, dy) / kAtY(my, frame);
     // (vertices not across from each other are on different chainages: averaging them would cut corners)
     if (gap > 2 * HALF_GAP_M + 0.05) return null;
     lane[i] = Math.round(255 * Math.max(0, Math.min(1, gap / (2 * HALF_GAP_M))));
@@ -209,10 +210,10 @@ export function drawnEdge(
   if (!rails.length) return null;
   if (rails.length === 1) {
     if (rails[0] === given) return null;
-    const tol = 1e-3 * kAtY(given[1] ?? 0);
+    const tol = 1e-3 * kAtY(given[1] ?? 0, anchor());
     return near(rails[0], given, tol) ? null : { rails: [rails[0]], order: [0], lane: 0 };
   }
-  const lane = knownLane !== undefined ? knownLane : (rails.length === 2 && !apart ? (pairLane(rails[0], rails[1]) ?? 0) : 0);
+  const lane = knownLane !== undefined ? knownLane : (rails.length === 2 && !apart ? (pairLane(rails[0], rails[1], anchor()) ?? 0) : 0);
   return { rails: order.map((t) => rails[t]), order, lane };
 }
 
@@ -222,12 +223,14 @@ export function drawnEdge(
  * rails are not laid point for point), more each on its own (`LanePoints.more`). The points as given where the rails
  * lie on them (single on its centre line, double 2 m either side all along).
  */
-function railPoints(given: Float32Array, tracks: Float32Array[], apart: boolean): LanePoints {
-  const tol = 1e-3 * kAtY(given[1] ?? 0);
+function railPoints(given: Float32Array, tracks: Float32Array[], apart: boolean, frame: Anchor): LanePoints;
+function railPoints(given: Pts, tracks: Pts[], apart: boolean, frame: Anchor): LanePoints<Pts>;
+function railPoints(given: Pts, tracks: Pts[], apart: boolean, frame: Anchor): LanePoints<Pts> {
+  const tol = 1e-3 * kAtY(given[1] ?? 0, frame);
   if (tracks.length === 1) return near(tracks[0], given, tol) ? { lpts: given, lane: 0, src: null } : { lpts: tracks[0], lane: 0, src: segsOn(given, tracks[0]) };
   if (tracks.length === 2 && !apart && tracks[0].length === tracks[1].length) {
-    const mid = new Float32Array(tracks[0].length), across = new Float32Array(mid.length / 3);
-    const lane = pairLane(tracks[0], tracks[1], mid, across);
+    const mid = given instanceof Float64Array ? new Float64Array(tracks[0].length) : new Float32Array(tracks[0].length), across = new Float32Array(mid.length / 3);
+    const lane = pairLane(tracks[0], tracks[1], frame, mid, across);
     if (lane !== null) {
       if (near(mid, given, tol) && lane === 255) return { lpts: given, lane, across, src: null };
       return { lpts: mid, lane, across, src: segsOn(given, mid) };
@@ -252,7 +255,9 @@ function middleOf(lp: LanePoints, order: readonly number[]): Float32Array {
  * m long: a point at each split's platform end and every ~10 m along its ease, so the drawn ease
  * is smooth (the stroke shader takes lanes straight between points).
  */
-export function splitPoints(pts: Float32Array, split: readonly SplitEnd[], lenM: number): LanePoints {
+export function splitPoints(pts: Float32Array, split: readonly SplitEnd[], lenM: number): LanePoints;
+export function splitPoints(pts: Pts, split: readonly SplitEnd[], lenM: number): LanePoints<Pts>;
+export function splitPoints(pts: Pts, split: readonly SplitEnd[], lenM: number): LanePoints<Pts> {
   const n = pts.length / 3;
   if (n < 2 || !(lenM > 0)) return { lpts: pts, lane: 0, src: null };
   const at = new Float64Array(n);
@@ -286,7 +291,14 @@ export function splitPoints(pts: Float32Array, split: readonly SplitEnd[], lenM:
     src.push(k);
   }
   if (lane.every((v) => v === lane[0])) return { lpts: pts, lane: lane[0], src: null };
-  return { lpts: new Float32Array(out), lane: new Uint8Array(lane), src };
+  return { lpts: pts instanceof Float64Array ? new Float64Array(out) : new Float32Array(out), lane: new Uint8Array(lane), src };
+}
+
+/** Only lines without sim stroke rows need a layout spine from the edge itself. */
+export function worldLinePoints(e: EdgeEntry, split: readonly SplitEnd[] | undefined, lengthM: number) {
+  const { pts, rails } = e.world;
+  const { lpts } = railPoints(pts, rails, e.apart, WORLD_ANCHOR);
+  return split ? splitPoints(lpts, split, lengthM).lpts : lpts;
 }
 
 /** One `StrokeBuilder.add` call, kept to make again. */
@@ -334,8 +346,6 @@ export interface NodeEnds {
   single: number;
   double: number;
   joined: boolean;
-  /** its place (local), from the last of its edges' points (the same numbers while this is kept), once asked for */
-  xy?: readonly [number, number];
 }
 export function nodeEnds(node: number, ids: number[], rows: ReadonlyMap<number, ClockEdge>): NodeEnds {
   let single = 0, double = 0, joined = false;
@@ -357,11 +367,9 @@ export interface EdgeSide {
   edgeEnds: Map<number, ClockEdge>;
   /** each node's edges */
   at: Map<number, NodeEnds>;
-  /** `leadStrokes`' calls (T-3955, the sim's single-lead links), once a build made them */
-  leads: StrokeAdd[] | null;
   /** the last build's edges as given (rows, points, speeds), and each id's index in them; the current build's once it
    * finishes */
-  input: { rows: readonly ClockEdge[]; parts: readonly Float32Array[]; speedParts: readonly (ArrayLike<number> | undefined)[] | undefined; rails: readonly (EdgeRails | undefined)[] | undefined; idx: Int32Array };
+  input: { rows: readonly ClockEdge[]; parts: readonly Pts[]; speedParts: readonly (ArrayLike<number> | undefined)[] | undefined; rails: readonly (Float64Array[] | undefined)[] | undefined; idx: Int32Array };
   /** patched from this side, at these nodes */
   from?: EdgeSide;
   touched?: Set<number>;
@@ -379,7 +387,7 @@ export function edgeSide(edges: readonly ClockEdge[]): EdgeSide {
   }
   const at = new Map<number, NodeEnds>();
   for (const [n, v] of ids) at.set(n, nodeEnds(n, v, edgeEnds));
-  return { edgeEnds, at, leads: null, input: noInput };
+  return { edgeEnds, at, input: noInput };
 }
 /** `prev` made the side of `edges` again at the nodes of the edges `diff` names */
 export function patchSide(prev: EdgeSide, edges: readonly ClockEdge[], diff: EdgeDiff): EdgeSide {
@@ -404,7 +412,7 @@ export function patchSide(prev: EdgeSide, edges: readonly ClockEdge[], diff: Edg
     ids.sort((x, y) => diff.idx[x] - diff.idx[y]);
     at.set(n, nodeEnds(n, ids, edgeEnds));
   }
-  return { edgeEnds, at, leads: null, input: noInput, from: prev, touched };
+  return { edgeEnds, at, input: noInput, from: prev, touched };
 }
 
 /** T-4153: how the edges differ from the last build's: `rows`, ids whose row is new or whose points' numbers changed;
@@ -412,7 +420,7 @@ export function patchSide(prev: EdgeSide, edges: readonly ClockEdge[], diff: Edg
  * (perhaps of the same numbers), rows the same; `idx`, each id's index now. Null when so many changed that a whole
  * build is quicker. */
 export interface EdgeDiff { rows: number[]; removed: ClockEdge[]; moved: number[]; idx: Int32Array }
-export function edgeDiff(prev: EdgeSide, edges: readonly ClockEdge[], parts: readonly Float32Array[], speedParts: readonly (ArrayLike<number> | undefined)[] | undefined, rails?: readonly (EdgeRails | undefined)[]): EdgeDiff | null {
+export function edgeDiff(prev: EdgeSide, edges: readonly ClockEdge[], parts: readonly Pts[], speedParts: readonly (ArrayLike<number> | undefined)[] | undefined, rails?: readonly (Float64Array[] | undefined)[]): EdgeDiff | null {
   // (mostly the same rows in the same places: told apart by index)
   const was = prev.input;
   if (was.rows.length === edges.length) {
@@ -454,7 +462,7 @@ export function edgePieceDirty(diff: EdgeDiff, side: EdgeSide, wasSplits: Return
   const out = new Set<number>(diff.rows);
   for (const id of diff.moved) out.add(id);
   const atNode = (n: number) => { for (const id of side.at.get(n)?.ids ?? []) out.add(id); };
-  if (side.touched) for (const n of side.touched) atNode(n);
+  if ((diff.rows.length || diff.removed.length) && side.touched) for (const n of side.touched) atNode(n);
   if (splits !== wasSplits) {
     for (const [id, v] of splits.ends) {
       const w = wasSplits.ends.get(id);
@@ -518,14 +526,16 @@ export interface LoopKept {
   splits: ReturnType<typeof singleSplitEnds>;
   split?: SplitState;
   rightHand: boolean;
-  edgePts: Map<number, Float32Array>;
-  edgeDraw: ReadonlyMap<number, DrawnEdge>;
   splitEdge: Set<number>;
   trackOrder: number[];
-  ramps: number[];
+  worldPts: PointsById;
+  output: Pick<EdgesBuildResult, "edgePts" | "edgeDraw" | "ramps"> | null;
 }
 
 export interface EdgesBuildResult {
+  worldPts: PointsById;
+  layoutFresh: Set<number>;
+  splits: ReturnType<typeof singleSplitEnds>;
   dirty: Set<number> | null;
   loopSame: boolean;
   edgePts: Map<number, Float32Array>;
@@ -540,6 +550,9 @@ export interface EdgesBuildResult {
   keptEdge: (id: number) => boolean;
   sameEdge: (id: number) => boolean;
 }
+
+// Keep the point lookup independent of the build's closure and its previous cache.
+const pointsOf = (edges: ReadonlyMap<number, EdgeEntry>): PointsById => ({ get: id => edges.get(id)?.world.pts });
 
 /** Build or incrementally patch track edge pieces (`networkSteps` edges stage). */
 export function buildEdges(
@@ -558,7 +571,8 @@ export function buildEdges(
   const railParts = s.render.edgeRails;
   const rightHand = s.rightHand !== false;
   const dirty = diff && kept0 && kept0.rightHand === rightHand ? edgePieceDirty(diff, side, kept0.splits, splits) : null;
-  const loopSame = !!dirty && !dirty.size && !diff!.removed.length;
+  const output = kept0?.output;
+  const loopSame = !!output && !!dirty && !dirty.size && !diff!.removed.length;
   let edgePts: Map<number, Float32Array>, edgeDraw: ReadonlyMap<number, DrawnEdge>, splitEdge: Set<number>, trackOrder: number[], ramps: number[];
   /** the pieces of track made again (every one not in it is the last build's) */
   const fresh = new Set<number>();
@@ -579,7 +593,7 @@ export function buildEdges(
   /** the piece of the edge at index `i` */
   const piece = (i: number): EdgeEntry => {
     const e = s.edges[i];
-    const given = parts[i];
+    const given = parts[i], pts = s.render.worldParts?.[i] ?? given;
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
     // T-4828: tracks pushed apart at a station draw a double track by track (as do rails wider apart than one stroke, `pairLane`)
@@ -596,7 +610,7 @@ export function buildEdges(
     const baseFlags0 = baseFlags | (planned.includes(0) ? F_BLUEPRINT : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && (c.flags & ~LOOK_MASK) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && (c.flags & ~LOOK_MASK) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.world.pts, pts))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -617,7 +631,7 @@ export function buildEdges(
         rails = [ownPts];
         order = [0];
       }
-      const tp = railPoints(ownPts, rails, apart);
+      const tp = railPoints(ownPts, rails, apart, anchor());
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
@@ -650,7 +664,9 @@ export function buildEdges(
       const ramps: number[] = [];
       rampMarks(middleOf(tp, order), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      const tracks = s.render.worldRails?.[i];
+      const world = { pts, rails: e.kind !== 4 && tracks?.length === e.tracks ? tracks : [pts] };
+      c = { world, given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));
@@ -667,13 +683,15 @@ export function buildEdges(
     }
   };
   if (loopSame) {
-    ({ edgePts, edgeDraw, splitEdge, trackOrder, ramps } = kept0!);
+    ({ edgePts, edgeDraw, ramps } = output!);
+    ({ splitEdge, trackOrder } = kept0!);
     edgesSeen = cacheEdges;
-  } else if (dirty) {
+  } else if (dirty && output) {
     seenOwn = false;
     // (each of the last build's maps copied only once something in it changes)
     edgesSeen = cacheEdges;
-    ({ edgePts, edgeDraw, splitEdge } = kept0!);
+    ({ edgePts, edgeDraw } = output);
+    splitEdge = kept0!.splitEdge;
     let ptsOwn = false, splitOwn = false;
     // T-5837: O(|dirty|) overlay over the last build's `edgeDraw` (folded into its base `Map` after `netForPost` diffs)
     const drawDelta = new Map<number, DrawnEdge | undefined>();
@@ -723,9 +741,9 @@ export function buildEdges(
       for (const id of dirty) { const c = edgesSeen.get(id); if (c && c.pts !== edgePts.get(id)) ownPts().set(id, c.pts); }
     }
     // (T-4291: a map made from the last build's names the only ids whose points can differ, for the post)
-    if (edgePts !== kept0!.edgePts) ptsFrom.set(edgePts, { base: kept0!.edgePts, ids: [...dirty] });
-    if (edgeDraw !== kept0!.edgeDraw) drawFrom.set(edgeDraw, { base: kept0!.edgeDraw, ids: [...drawDelta.keys()] });
-    if (rampsSame && trackOrder === kept0!.trackOrder) ramps = kept0!.ramps;
+    if (edgePts !== output.edgePts) ptsFrom.set(edgePts, { base: output.edgePts, ids: [...dirty] });
+    if (edgeDraw !== output.edgeDraw) drawFrom.set(edgeDraw, { base: output.edgeDraw, ids: [...drawDelta.keys()] });
+    if (rampsSame && trackOrder === kept0!.trackOrder) ramps = output.ramps;
     else {
       ramps = [];
       for (let k = 0; k < trackOrder.length; k++) {
@@ -736,8 +754,9 @@ export function buildEdges(
   } else {
     const fullDraw = new Map<number, DrawnEdge>();
     edgePts = new Map();
-    splitEdge = new Set();
-    trackOrder = drawOrder(s.edges);
+    const layout = dirty && !dirty.size && !gone.size ? kept0 : null;
+    splitEdge = layout?.splitEdge ?? new Set();
+    trackOrder = layout?.trackOrder ?? drawOrder(s.edges);
     ramps = [];
     edgesSeen = new Map();
     // (built track first, so blueprint is drawn over it and picked first where they overlap, as the station tool
@@ -745,7 +764,7 @@ export function buildEdges(
     for (const built of [true, false]) s.edges.forEach((e, i) => {
       if (e.built !== built) return;
       const c = piece(i);
-      if (c.flags & F_SPLIT) splitEdge.add(e.id);
+      if (!layout && c.flags & F_SPLIT) splitEdge.add(e.id);
       edgesSeen.set(e.id, c);
       edgePts.set(e.id, c.pts);
       const d = drawnOf(c);
@@ -754,5 +773,8 @@ export function buildEdges(
     });
     edgeDraw = fullDraw;
   }
-  return { dirty, loopSame, edgePts, edgeDraw, splitEdge, trackOrder, ramps, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge };
+  // An anchor redraw lays every piece. Only changes to its inputs can move a line's layout.
+  const layoutFresh = output || !dirty ? fresh : dirty;
+  const worldPts = pointsOf(edgesSeen);
+  return { worldPts, layoutFresh, splits, dirty, loopSame, edgePts, edgeDraw, splitEdge, trackOrder, ramps, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge };
 }

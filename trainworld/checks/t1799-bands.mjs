@@ -34,8 +34,12 @@ for (const [name, file] of SAVES) {
     tw.overlay.invalidate();
     const { lineBands } = await import('/src/map/lineBands.ts');
     const { bandAt } = await import('/src/map/bandConstants.ts');
+    const { anchorShift, WORLD_ANCHOR } = await import('/src/map/geo.ts');
+    const shift = [...anchorShift(n.anchor, WORLD_ANCHOR), 0];
+    const world = new Map();
+    for (const [id, p] of n.edgePts) world.set(id, Float64Array.from(p, (v, i) => v + shift[i % 3]));
     const t0 = performance.now();
-    const b = lineBands(lines, edges, n.edgePts);
+    const b = lineBands(lines, edges, world);
     const ms = performance.now() - t0;
     const ends = new Map(edges.map((e) => [e.id, e]));
     const slot = new Map();

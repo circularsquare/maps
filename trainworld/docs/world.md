@@ -153,19 +153,13 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   100 km of ground from it at zoom 10 or deeper (shallower zooms do not need it: a metre is under
   a pixel there). Every vertex on screen is then within a few hundred km of the anchor, which is
   centimetre-exact in Float32. The anchor snaps to a coarse grid so small pans never move it.
-- **What follows the anchor.** The clock worker gets the anchor in a message and builds its draw
-  buffers relative to it (`packLocal` becomes a subtraction and one constant multiply, from 174 ns
-  of trigonometry per point today). An anchor change keeps the state's rows (they hold no local
-  units) and re-expresses the points from the float64 mercator it keeps per edge and line; the
-  stroke pieces built from them are shifted by the anchor's move in float32 (within a few cm near the
-  view; laid exactly after a move over 2^22 local units and every 8th move), and the network is posted
-  whole (T-1170). On such a shift the lines' bands and the corridors beside each edge (metres along and across
-  edges) carry over to the moved points rather than being worked out again (`shiftKept`, T-4103), so their line
-  strokes are shifted copies too, off a fresh build by the same float32 rounding. Every main-thread Float32 cache in view units (demand discs,
-  bubbles, the trip view, labels' positions, station shapes) rebuilds on the anchor's version,
-  the way they already rebuild when the frame or the focused city changes (T-125). Workers never
-  send anchored units; they send world positions or pack positions, and the main thread anchors
-  them.
+- **What follows the anchor.** The clock worker keeps line layout in float64 world units,
+  measured from the equator and prime meridian (`WORLD_ANCHOR`). A pan leaves the network rows,
+  station splits, line bands, corridors, plans and ribbon slots unchanged. At each new draw anchor
+  the worker projects the points into local float32 units, draws the strokes, station arrays, marks
+  and train samples again and posts the whole network [T-6774]. A long pan can still delay an edit
+  while this drawing and posting finishes. Main-thread caches in view units (demand discs, bubbles,
+  the trip view, label positions and station shapes) rebuild on the anchor version.
 - **`k` is per vertex.** Shaders and views that turn ground metres into view units (train and car
   lengths, disc sizes, catchments) use `k` at the vertex, from a `u_anchor_y` uniform plus the
   vertex's offset, not one constant: a constant would draw a train at London 18% short.

@@ -45,6 +45,11 @@ export function makeAnchor(lng: number, lat: number, version: number): Anchor {
   return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version };
 }
 
+/** Layout measures from the equator so its distances and cache keys survive a camera move. */
+export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
+export type Pts = Float32Array | Float64Array;
+export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
+
 /** New York's anchor, for the first view. */
 export const HOME_ANCHOR = makeAnchor(-73.98, 40.73, 0);
 

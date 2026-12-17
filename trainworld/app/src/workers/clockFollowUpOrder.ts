@@ -138,7 +138,6 @@ export function dropSupersededKept<T extends { m: ToClock }>(kept: T[], flushing
 export interface GoesAheadEnv {
   net: boolean;
   hasPostedNet: boolean;
-  hasShift: boolean;
   game: number;
   isService: (op: EditOp) => boolean;
 }
@@ -146,8 +145,8 @@ export interface GoesAheadEnv {
 /** T-3803: whether edit `m` goes ahead of a follow-up's state, not after it. */
 export function goesAheadRule(m: ToClock, env: GoesAheadEnv): boolean {
   // T-4214: a station's name after its edit joins that edit's state, as a rename's rows would
-  if (m.kind === "stationName") return env.net && env.hasPostedNet && !env.hasShift && m.game === env.game;
-  if (m.kind !== "edit" || !env.net || !env.hasPostedNet || env.hasShift) return false;
+  if (m.kind === "stationName") return env.net && env.hasPostedNet && m.game === env.game;
+  if (m.kind !== "edit" || !env.net || !env.hasPostedNet) return false;
   if (m.game !== undefined && m.game !== env.game) return false;
   const t = TRAITS[m.op.op];
   return !t.ownState && !t.tidyUp && !env.isService(m.op);

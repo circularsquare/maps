@@ -11,7 +11,7 @@ import { LINE_SCALE_MIN } from "./strokeWidth";
 import { sampleCount, type EdgeSamples } from "./corridors";
 import { railOffAt, railProfile, type SlotRails } from "./networkEdges";
 import { sameBytes, sameNumbers } from "../same";
-import { kAtY } from "./geo";
+import { kAtY, WORLD_ANCHOR, type PointsById, type Pts } from "./geo";
 
 /** stroke ends of one line this close along one piece (m) are one joint (the sim places them exactly) */
 const JOINT_M = 0.5;
@@ -29,7 +29,7 @@ const SAMPLE_KEY = 65536;
  * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
  * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Float32Array }
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -96,7 +96,7 @@ const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: b
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
  * m. With `check` (`?patch=check`) every line is also worked out from scratch and compared.
  */
-export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState, check = false): { lines: Map<number, LineSlots>; table: Float32Array } {
+export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState, check = false): { lines: Map<number, LineSlots>; table: Float32Array } {
   // (the ribbons no line uses any more pile up: past twice those in use they are numbered again from scratch)
   const bloated = st.ribs.length > 2 * st.live + 4096;
   if (bloated) (st.ribId = new Map()), (st.ribs = []);
@@ -267,7 +267,7 @@ function segmentAt(metres: ArrayLike<number>, m: number): number {
   return lo;
 }
 
-function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState) {
+function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState) {
   const places = new Map<number, Place>();
   const ribOf = (mem: number[], ss: number[][]) => {
     const key = mem.map((id, j) => `${id}:${ss[j].join(",")}`).join("|");
@@ -303,7 +303,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     let root = tr.edges[0];
     for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
     // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
-    const scale = 1 / kAtY(pts.get(root)?.[1] ?? 0);
+    const scale = 1 / kAtY(pts.get(root)?.[1] ?? 0, WORLD_ANCHOR);
     // (a line on two tracks of the ribbon, out on one and back on the other, is in its shape once per track: it takes one
     // slot, its first, with its stretches' keys on all of them, and its place is the mean of those tracks)
     for (let q = 0; q < ids.length; q++) {
@@ -408,7 +408,7 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     const p = placeAt(e, i, f, cache);
     const val = p.values[p.mem.indexOf(id)];
     if (val) return read.pack && tracks ? { ...val, m: val.m - railMean(e, tracks, f) } : val;
-    return { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0) };
+    return { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0, WORLD_ANCHOR) };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -485,7 +485,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const key = ed && w <= 1e-6 ? `n${ed.a}` : ed && w >= 1 - 1e-6 ? `n${ed.b}` : `p${s.e}:${Math.round((w * len[k]) / JOINT_M)}`;
     (candidates.get(key) ?? candidates.set(key, []).get(key)!).push(x);
     const ec = c.read.rails?.get(s.e);
-    const point = (p?: Float32Array): [number, number] => {
+    const point = (p?: Pts): [number, number] => {
       if (!p) return c.pointAt(s.e, w);
       const i = w === s.w0 ? 0 : p.length - 3;
       return [p[i], p[i + 1]];
@@ -506,7 +506,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   }
   // A pair can connect two otherwise disjoint groups at the same node.
   const joints = new Map<number, number[]>(), jointAt: number[] = [];
-  const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= JOINT_M * kAtY(a[1]);
+  const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= JOINT_M * kAtY(a[1], WORLD_ANCHOR);
   for (const group of candidates.values()) for (const x of group) {
     const joined: number[] = [];
     for (const y of group) {
@@ -545,7 +545,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const o = outOf(k, end);
     const val = o.u[0] * p.u[0] + o.u[1] * p.u[1] >= 0 ? p.val : turned(p.val);
     const [x, y] = origins[2 * k + end];
-    const shift = ((p.origin[0] - x) * o.u[1] - (p.origin[1] - y) * o.u[0]) / kAtY(y);
+    const shift = ((p.origin[0] - x) * o.u[1] - (p.origin[1] - y) * o.u[0]) / kAtY(y, WORLD_ANCHOR);
     return { ...val, m: val.m + shift };
   };
   // ---- chains: from each end and anchor through plain joints (two ends); what is left is loops
