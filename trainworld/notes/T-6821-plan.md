@@ -1,192 +1,165 @@
-# T-6821 plan: any narrower segment carrying on a wider one joins all its tracks (R105 for every count)
+# T-6821 plan: fewer tracks off a wider loose end are laid at the wider count and narrow at their far end
 
-**Call made mid-build, 12-17 13:36 (orchestrator, answering t6821's question 1):** OK: keep the existing inclusive SPLIT_ROOM rule and use a 9 m double off a quad as the no-Y fixture. The plan's 10 m was a slip, not a rule change; note it in notes/T-6821.md. Question: "T-6821 plan says 10 m double off quad has no Y. SPLIT_ROOM is 5 m inclusive and y_length allows exactly half so 10 m appears to fit. I would test 9 m for no Y and preserve the existing inclusive rule. OK or use a different fixture?"
+History: T-6820 (56a647301) landed a single-only Y (`carry_on`, `lay_y`, `y_length`, `lay_runs`' wider mode, R105).
+The first T-6821 attempt (a Y for any count) was dropped (artifacts/trainworld/scratch/orchestrator/t6821-dropped.patch).
 
-Read-only plan, 12-17, against master 3e3ec7333 (T-6820 landed as 56a647301). Paths are under `trainworld/sim/src/track/`
-unless they start with `trainworld/` or `app/`. Nothing built or run. Her words (12-17): "in general we want same behavior
-in all cases of more -> fewer tracks and fewer -> more tracks. not just double and single.", "i think it should be
-symmetricc looking tho ideally"; 3 -> 2 lopsided with "the center line before and after" aligned (a-2026-12-17-12);
-"when you start a brand new single at the end of a double it should pick the nearer track yes keep that as is"
-(a-2026-12-17-40); and on the direct join: "that doesn't make a ton of sense to me actually".
-
-**Settled by her (12-17), the build follows these:**
-- No Y fits: "yes we shouldnot becrossing gaps at all! we can just join only the nearest track sure if no Y fits." So
-  section 2; the direct join goes.
-- R105 wording approved: "Fewer tracks continuing a wider segment without a track pick join all its tracks through a
-  short Y of the wider count where one fits."
-- The Y's kind: "i dont really care, jsut do whatever is simpler". It stays the wider piece's kind, as T-6820 lays it.
-
-**Goals.** No new refusal, rollback or undone edit. Track 1 holds (the Y copies the wider tracks' places; no placed rail
-moves). Track 8: 0 rows added, 0 removed, R105 reworded. Track 3 ("Trains run only on the track you can see") gets more
-true: the single's 2 m direct-join gap goes.
-
-## Landed (T-6820, 56a647301)
-A single carrying on a double or quad's loose end with no track picked joins all its tracks through a real Y piece:
-`carry_on` decides, `lay_y` lays it through `lay_runs` (the core shared with `part_route`), `y_length` sizes it, and
-where no Y fits (too short, all slope, curve too tight for the wider kind) the single links every track directly.
+Read-only plan, 12-17, against master 77a95f789. Paths under `trainworld/sim/src/track/` unless they start with
+`trainworld/`. Nothing built or run. Her model (12-17): "it's juts straight up 2 tracks. or like it's whatever the
+bigger number is. so if we're taking 8 tracks to 7, it's just 8 plain segments, two of which happen to line up at the
+end so that if u extended again it would extend as 7 ... they each extend the whole length of the segment." Still
+standing: join all the wider tracks; same both ways and for every count; symmetric looking (3 -> 2 lopsided with the
+centre lines aligned, a-2026-12-17-12); never cross a gap; a fresh click picks the nearer track and joins it alone;
+the kind is "whatever is simpler" (here: the kind the player picked).
 
 ## 1. Model and invariant
-**Where k tracks carry on an n-track segment's loose end with no track picked (n > k), a piece of n tracks fans onto
-the k: each wider track meets the narrower track `fan_pairs` gives it, and the narrower segment's centre line is the
-wider one's.** Fewer -> more already has this shape (the drawn wider piece is that piece; `bundle_widen` pairs it,
-`end_eases` eases it, the narrower stays put); more -> fewer gets it from the Y. One pairing, one node shape, both ways.
+**A stroke is laid with the largest of: the count drawn, and the width of each loose end it starts or ends on with no
+track clicked. Where it ends narrower than it is (open ground at its drawn count, or narrower track), its own extra
+tracks ease onto their neighbours there; placed track never moves. An end's width is how many places its tracks end
+at.** The far-end merge is stored once, as the new piece's own track eases (written by `end_eases`, the writer every
+other end ease uses); width is read from stored offsets when a stroke needs it, never stored.
 
-T-6820's code is already the n-track case except for four single-only spots: `carry_on`'s `k != 1` guard; `lay_y`'s
-fan, every wider track onto narrow track 0; the Y's shift, half the wider span; and the no-Y branch of `lay_runs`,
-which gives the narrow piece one end id. Each becomes its general form. Nothing new is stored.
+Fewer -> more already is this rule: the drawn wider piece is the wider count, `bundle_widen` pairs it onto the
+narrower end and `end_eases` bends its own end in. More -> fewer becomes the mirror: the same mapping (`fan_pairs`,
+pulled out of `bundle_widen`) gives each extra track its neighbour, and the same `end_eases` path writes the bend at the
+far end. One mapping, one ease writer, both directions, every count.
 
-**Why nothing simpler.** A second path for 2+ (Astra's stop: through `bundle_pick`, `store_joins`, `unmet_joins`) is
-what this avoids: `carry_on` is reached before `end_pick`, so `bundle_pick`'s no-pick windows stay for the cases
-`carry_on` leaves out (multi-port nodes, old two-pair quads); the Y's ends all have ids, so `store_joins` skips them;
-the Y's joins meet after eases, so `unmet_joins` keeps them. A fixed "outer tracks pair outward" rule instead of
-`fan_pairs` would be a second copy of R66's fan. Fresh clicks are untouched: they name a track (her a-2026-12-17-40).
+Why nothing simpler: a stroke laid at the drawn count must either move placed rails (Fable's option a, which breaks
+goals Track 1 and 2) or add a piece the player didn't draw (the Y: length, kind, fit and two-Y questions). Laying
+the drawn stroke wider answers all of those with what the player drew. The one new idea needed is "width": without
+it, carrying on from a narrowed end would lay the wider count again (8 at 7 places, drawn as 7, would come out 8).
 
-**Rule rows (her yes, 12-17): +0, -0, one changed.** R105 now: "A single continuing a wider segment without a track
-pick joins all its tracks through a short Y of the wider count, or directly when no Y fits." New: "Fewer tracks
-continuing a wider segment without a track pick join all its tracks through a short Y of the wider count where one
-fits." (25 words; where none fits, R66 applies as written, so the "or" clause goes.) Code cell adds `net/conns.rs`
-`fan_pairs`; Check cell: `a_single_links_both_tracks_directly_when_no_y_fits` swapped for its renamed test, plus 9's.
-R66 (master's, or T-6483's fold) is unchanged: its "more fan onto the outer ones" is the Y's far node, and R105 stays
-named as its exception for "fewer leave the rest free".
+Representation of "two line up at the end": the far end's tracks keep separate ends, eased to the same place (as a
+double drawn off a single meets it today). They are not joined to each other; there is nothing across to join to.
+A later stroke from that end with no click sees width k and links each new track to every track at its place.
 
-## 2. When no Y fits (settled: one to one, her 12-17)
-Today a single with no room for a Y (too short, all slope, curve too tight for the wider kind) links both tracks at
-the node; it eases onto one, and trains reach the other across a 2 m gap drawn as a lead. For 2+ narrower tracks
-those links would not even hold: `lay_joins` drops any pair still apart after eases (world/reroute.rs:80). Her pick:
-**where no Y fits, the narrower tracks join the wider tracks nearest them one each** (`fan_pairs`' core: for a single,
-the track on the side it bends to, else the running side); the rest stay loose ends, as after a click. That is R66's
-ordinary rule, every count behaves alike, and no gap is crossed. Her answer authorises the two changed expectations in 9.
-"Tracks already together" (every wider track already at its narrower track's place, as after deleting a Y's narrower
-segment) is not this case: every fan pair meets there, so all are linked. The Y stays the wider piece's kind.
+**Rows: +0, -1.** R105 goes. R66 is reworded to cover both directions (no "except"):
+- R66 old: "New tracks join tracks one to one, side by side around the clicked track (else the middle), across
+  pieces; more fan onto the outer ones, fewer leave the rest free."
+- R66 new: "Tracks join one to one around the clicked track; more fan onto the outer ones; unclicked fewer at a loose
+  end are laid as many, narrowing at the other end." (30 words; "else the middle" and "across pieces" are R57's.)
+- R66 Code cell adds `net/conns.rs` `fan_pairs`, `Network::end_places`; `wasm/draw.rs` `carry_on`, `narrow_moves`;
+  `wasm/route.rs` `route_op_as`, `bundle_ends`; `ends.rs` `end_eases`. Check cell adds the tests in section 6.
 
-## 3. Changes
-1. **net/conns.rs, new `fan_pairs`:** `bundle_widen`'s pairing moves here as a function of the wider tracks' places,
-   the narrower tracks' places and the lean: the k wider tracks nearest the narrower centre carry on one to one (the
-   core), each other wider track joins the narrower track nearest it by place, ties to the lean, else the running side
-   (`preferred_side`). It answers, per wider track, its narrower track and whether it is in the core. `bundle_widen`
-   calls it with the drawn and across places as now (same pairs).
-2. **wasm/draw.rs `carry_on`:** the `k != 1` guard goes (n > k, a one-port loose end, no pick and not
-   `bundle_end_beside` all stay).
-3. **wasm/route.rs `bundle_ends`:** where it maps each end's `carry_on` answer to its shift, it also takes the fan:
-   narrower places centred on the wider tracks' midpoint at `route_pitch`, lean from `leaving`; the shift is the
-   largest gap between a wider track and its narrower track (for k = 1 that is today's half span). `both` and the
-   shared length read the shift as now. `lay_y` takes the fan and passes it to `lay_runs`.
-4. **wasm/draw.rs `lay_runs`:** (a) the no-Y branch gives each narrower track its own end id and links the core pairs
-   plus any fan pair that already meets; the narrower ends ease onto the core (section 2). (b) With `wider` set, the
-   narrower piece's end at the Y's far node is marked laid nowhere in `ops`: left out of `lay_runs`' own laid ends and
-   removed from every earlier `Op::Laid` in `ops`. Drawing into a wider end (w == 1) the narrower piece is the stroke's
-   own `piece`, whose end b `push_pieces` already marked laid (`LaidEnds::run`), and `marked` unions every `Op::Laid`.
-   So only the Y eases there; otherwise at 3 -> 2 and 4 -> 3 the narrower track with one Y track on it can ease onto
-   that track's place first (`end_target`'s one-candidate case) and the centre lines stop lining up. For k = 1 nothing
-   changes: a single never eases there.
-5. **Docs:** track-rules.md R105 as in 1. track-and-service.md, the paragraph "Without a pick, a single continuing a
-   wider segment ...": "a single" becomes "fewer tracks", "the single" becomes "the narrower tracks", and its last two
-   sentences become: "If the tracks already meet, they link at the node. Where no Y fits (a short segment, a slope with
-   no legal cut, a curve too tight for the wider kind), the narrower tracks join the nearest wider tracks one each, as
-   R66." ui-building.md: "A single continuing a wider segment without a pick joins all its tracks [R105]" becomes
-   "Fewer tracks continuing ...". test-scenes.md: "A single continuing a double without a pick joins both tracks
-   through a Y." becomes "Fewer tracks continuing a wider segment without a pick join all its tracks through a Y, so
-   fixtures that want a subset click a track." wiki/tracks.md "Merges" (then `tools/wiki_build.py`): "If you switch to
-   fewer tracks while continuing a wider segment without picking a track, all its tracks join yours. They come together
-   on a short piece of the wider track where there's room. You can select, construct or delete that piece separately.
-   Deleting your tracks leaves it in place. Where there's no room, yours join the tracks nearest them one each. Pick a
-   track when drawing from or into the wider segment and yours join it and its neighbours one each." Changelog
-   (track): "Switching to fewer tracks while continuing from quad or triple track now joins all its tracks through a
-   short piece of that track, as switching to single track already does. Where there's no room for that piece, single
-   track joins only the nearest track instead of both."
+## 2. What the player will see
+You have a double ending in open ground. You switch to single, start at the end without clicking either track (the
+dot sits between them), and draw 500 m on. The ghost is a double: both tracks carry straight on the whole 500 m, and
+over the last 80 m they bend in and meet at one point where you let go. You pay for 500 m of double. Draw on from
+that point with single and you get a plain single; both tracks run into it. Delete that single and the double still
+ends at a point; draw again and it carries on as a single again. Drawing the other way (open ground into the
+double's end, single chosen) gives the same picture with the meeting point at your start.
 
-## 4. Readers (grep on 3e3ec7333, tests left out)
-```
-carry_on        wasm/draw.rs:935 (owner)  wasm/route.rs:1657 end_target_offs (midpoint aim, unchanged)  :1957 bundle_ends
-lay_runs        wasm/draw.rs:573 (owner)  wasm/route.rs:2374 lay_y  :2391 part_route (fan None path, unchanged)
-lay_y           wasm/route.rs:2368 (owner)  :2071 bundle_ends
-y_length        wasm/draw.rs:949 (owner)  wasm/route.rs:2376 lay_y  (test trackedit_tests.rs:168)
-carry shifts    wasm/route.rs:1959 bundle_ends (owner, only reader; becomes the fan's largest gap)
-bundle_widen    net/conns.rs:1154 (owner)  wasm/draw.rs:1001 end_widen -> wasm/route.rs:2144 bundle_ends
-BundleWiden     net/conns.rs:84 (owner)  wasm/route.rs:2174 :2187 (pairs, unchanged shape)
-preferred_side  net/conns.rs:16 (owner; fan_pairs reuses it)
-end_target      ends.rs:274 (owner, unchanged)  ends.rs:408 end_eases
-unmet_joins     ends.rs:157 (owner, unchanged)  world/reroute.rs:67 :80 lay_joins
-laid ends       written by lay_runs; read by end_eases ends.rs:360 through world/reroute.rs:421 end_ops
-```
+8 -> 7: eight tracks carry on the whole length. Over the last 80 m the two outer tracks on one side meet, and the
+other six shift half a track width toward that side, so seven places are left; carrying on from there gives seven
+tracks. This is the same shape a 7-track segment gets today when you draw 8 off its end, mirrored. Quad -> double:
+the middle two run straight, the outer two bend onto them. Quad -> single: all four meet in the middle.
 
-## 5. Deletes
-- `bundle_widen`'s inline pairing (moved into `fan_pairs`).
-- `carry_on`'s k == 1 guard; `lay_y`'s all-onto-track-0 fan; `bundle_ends`' half-span shift.
-- The direct-join links for tracks not yet meeting (the single's second link).
+Clicking one track at the end still carries on that track alone. A short stroke bends over its whole length if it
+is under 80 m, with no gap and no refusal. A single between two double ends is just a double. A tight curve that a
+single could take but a quad can't is refused as "curve too tight" when carrying on a quad (goal Track 4 lists it).
+Compared with 8800 now: no 80 m Y piece to select separately, and the whole stroke is priced at the wider count.
 
-## 6. What the player will see
-Draw quad track, keep placing and switch to double: the ghost shows about 80 m more of quad past the quad's end, its
-four tracks coming together two by two onto the double, mirrored. Place it: one short quad piece of its own, priced as
-quad, selectable and deletable; the double runs one track each way. Triple to double and quad to triple look the same
-but lopsided (the middle track joins one side), with the narrower centre line on the wider one's. Quad or triple to
-single comes together onto the single as today. Fewer -> more works as now. A clicked track still joins just that
-track and its neighbours. Placed track never moves. Things a player may notice:
-- Zoomed out no click names a track, so this is the usual case there, too small to see except in the price: 80 m times
-  the wider count.
-- Before, a double continuing a quad took the middle two tracks for free; now it pays for a short quad piece.
-- Where no Y fits (a first stretch under about 10 m, all slope, or a curve too tight for the wider kind), the narrower
-  tracks join the nearest wider tracks one each and the rest stay loose ends; a single no longer reaches the second
-  track across a gap.
+## 3. Not asked for (out of the build until she says yes)
+- 8 -> 7 and 4 -> 3 could instead have the middle two tracks meet, which is exactly symmetric; that would change
+  today's 7 -> 8 and 3 -> 4 too, to match. Want that? (2 -> 1, 4 -> 2, 4 -> 1 are symmetric either way.)
+- Idea: the price tag could say "laid as double" when the stroke is wider than the button picked. Worth adding?
+- A loose end made of several pieces side by side (two singles ending at one node) keeps today's middle pick. Should it
+  carry on at its full width too?
 
-### Not asked for
-None (the Y's kind was put to her: it stays the wider piece's).
+## 4. Places that change
+- `net/conns.rs` `fan_pairs` (new, the dropped patch's helper minus its debug print): wide places to narrow places,
+  narrow centred on the wide midpoint, core carries on in order, extras to the nearest, ties by `preferred_side`.
+  `bundle_widen` calls it (no behaviour change). `Network::end_places(n)` (new): for a one-piece loose end, its
+  tracks' slots grouped by end place (within `MEET_M`, as `end_target` meets), left to right looking out.
+- `wasm/draw.rs` `carry_on`: drops its `k != 1` guard; returns all slots when the end has more tracks than `k` (now
+  only when tracks share places). New `end_width(net, r, pick)`: `end_places` length for a one-piece loose end with
+  no pick, no `r.ops`, no `bundle_end_beside`; else None. New `narrow_moves(net-or-ops, piece, w, k, right_hand)`:
+  `LaidEnds.moves` for each track at that end, by = its `fan_pairs` place minus its own, in the piece's offset frame
+  (as `net/spread/way.rs` writes moves). `preview_route`, `add_route`: every use of `tracks` after
+  `route_op_placed` reads `self.route_tracks` (the laid count); `slot_ways` goes back to `pieces.first()`.
+- `wasm/route.rs` `route_op_as`: right after `rb` resolves, `tracks` becomes the largest of the drawn count and
+  `end_width` at each end; `quad` is false when that differs from the drawn count. After the aim/blend block sets the
+  route pieces' offsets, for each open-ground end (`lift`) when laid > drawn, push `Op::Laid` with `narrow_moves` for
+  the route piece end there. Player-set ways (`route_laid_ways`) are not passed to `push_pieces` when laid > drawn
+  (the tracks take their ways from the end they continue, R68).
+- `wasm/route.rs` `bundle_ends`: the carrying branch pairs on the route piece itself: slots at one place share one
+  drawn track (one end id, `Join::Link`), via the existing side-by-side pairing; no split, no new piece. `carries`,
+  `shifts`, `both`, `kinds`, `shared_length` go. `end_target_offs` keeps its `carry_on` midpoint.
+- `wasm/route.rs` `part_route`: takes `lay_runs`' body back (one caller again), without `fan`/`wider`.
 
-## 7. Edit time
-No scan, cache skipped or whole-save work. Continuing with 2+ tracks now runs `lay_runs`' two sketches of the batch per
-preview, as a single already does since T-6820 (NYC hover p50 277 ms in its game run, master not compared then).
-The game run times one hover (double continuing a quad) on the real NYC save against master in the same run; a step
-slowdown (about 2x) goes to her. `fan_pairs` is at most 4 by 3.
+## Deletes
+- `wasm/draw.rs` `y_length`; `lay_runs` (folded back into `part_route`); its `fan` and `wider` parameters and the
+  zero-length direct-link branch (the 2 m gap bug).
+- `wasm/route.rs` `lay_y`; the two-Y bookkeeping in `bundle_ends`; `y_length` import.
+- `docs/track-rules.md` R105 row. Tests `a_single_links_both_tracks_directly_when_no_y_fits` and `check_y`.
+- Kept from T-6820: the dropped dead-straight exception in `single_track_pick` stays dropped; the 13 fixtures'
+  track picks stay (a pick still means only that track).
 
-## 8. Derived state
-None: the Y, its offsets and its joins are stored at laying, as in T-6820.
+## 5. Readers (grep on master; owner in bold)
+| Thing | Readers |
+|---|---|
+| **`carry_on`** draw.rs:935 | route.rs:1640 `end_target_offs`, route.rs:1935 `bundle_ends` |
+| `y_length` draw.rs:949 | route.rs:2354, trackedit_tests.rs:168 (both go) |
+| `lay_y` route.rs:2346 | route.rs:2049 (goes) |
+| `lay_runs` draw.rs:573 | route.rs:2352 (goes), route.rs:2369 `part_route` (folded) |
+| **`part_route`** route.rs:2360 | route.rs:2118, flyover.rs:368 |
+| **`bundle_widen`** conns.rs:1154 | draw.rs:1001 `end_widen`, route.rs:2122 |
+| `LaidEnds.moves` **ends.rs `end_eases`** | read ends.rs:377, :433; written net/spread/way.rs:358, new in `route_op_as` |
+| `end_eases` | world/reroute.rs:432, world/load.rs:239, offset_tests.rs:65, spread_tests.rs:905 |
+| **`route_tracks`** set route.rs:1311 | route.rs:1064, crossings.rs:430, getter draw.rs:476, quad_piece_tests.rs:51 |
+| `tracks` in route_op_as | route.rs:1159 quad, :1162 r_min, :1204 aim, :1309 kind, :1367 push_pieces, :1455 link_ends, :1461 bundle_ends, :1469 pair_route_ends |
+| `tracks` after route_op_placed | draw.rs:219, :221, :243, :280, :290, :312 (preview), :737 (add) |
+| `route_laid_ways` | draw.rs:382 set, :676-680 push_pieces, :710; crossings.rs:396; stations.rs:603, :606 |
+Docs: track-rules.md:81-82; track-and-service.md:286-292; ui-building.md:302; test-scenes.md:49; wiki/tracks.md:11, :24.
 
-## 9. Production files, tests, done command
-```
-trainworld/sim/src/track/net/conns.rs#fan_pairs#bundle_widen
-trainworld/sim/src/track/wasm/draw.rs#carry_on#lay_runs
-trainworld/sim/src/track/wasm/route.rs#bundle_ends#lay_y
-trainworld/sim/src/track/wasm/trackedit_tests.rs
-trainworld/sim/src/track/wasm/tests/scenes.rs#chain_routes
-trainworld/sim/src/track/wasm/conns_tests.rs#t6150_a_wider_end_meets_a_narrower_one_in_a_fan
-trainworld/sim/src/track/wasm/join_tests.rs#three_to_two
-trainworld/docs/track-rules.md  trainworld/docs/track-and-service.md  trainworld/docs/ui-building.md
-trainworld/docs/test-scenes.md  trainworld/wiki/tracks.md  trainworld/wiki/read/tracks.md
-```
-New tests in wasm/trackedit_tests.rs, fixture `scenes::straight_on(api, n, ...)` (docs/test-scenes.md) and `check_y`:
-- `a_double_carrying_on_a_quad_joins_all_four`: one 4-track Y at the quad's end; its tracks 0,1 linked to the double's
-  left track and 2,3 to its right at the far node, all at the double's places there (pitch/2 either side of the quad's
-  centre); the quad's rails exactly as before; the double runs one track each way; undo leaves the network as before.
-- `a_double_carrying_on_a_triple_is_centred`, drawn both from and into the triple's end (w == 0 and w == 1): the
-  double's two tracks at the far node sit pitch/2 either side of the triple's centre line, unmoved there; all three Y
-  tracks linked; the pairs are the ones `bundle_widen` gives a triple drawn off a double (conns_tests.rs, the test
-  around line 128): under right-hand running the middle track joins the left (non-running side) track.
-- `a_double_redrawn_off_a_quads_y_adds_no_piece` (tracks already together): delete the double, draw it again from the
-  Y's point: no new piece, all four Y tracks linked.
-Changed expectations, authorised by her no-Y answer: `a_single_links_both_tracks_directly_when_no_y_fits` becomes
-`a_single_joins_one_track_when_no_y_fits` (one link, the other track's end loose, rails unmoved), plus a double off a
-quad on a 10 m stroke joining the middle two; `a_short_single_between_doubles_has_equal_ys_or_direct_links` keeps
-its equal-Y case, and for the 12 m and 8 m gaps where no Y fits expects one link per end, not two.
-Setup changes, expectations unchanged (they draw fewer tracks off a wider loose end with no pick and test something
-else; the game would click a track there, a-2026-12-17-40): `chain_routes` in tests/scenes.rs (used by
-`t6491_added_tracks_join_free_tracks_they_line_up_with`, `t6491_added_tracks_join_each_other_in_any_order`,
-`t6769_added_track_closes_before_existing_rail`), `t6150_a_wider_end_meets_a_narrower_one_in_a_fan`, and
-`three_to_two` in join_tests.rs (`t6726_an_unmarked_join_gets_its_ramp`): each names a middle track as its pick. Any
-other test of that shape found by the suite: the same setup change if it tests something else, listed in the report.
-Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`; `node trainworld/checks/gates.mjs
---change feature`. One game run after `agent_cargo.py wasm`: quad, switch to double while placing, bend it; ghost and
-placed track show the Y; delete the Y piece; the hover timing in 7.
-**Stop rules:** a placed rail moving in any test; the narrower track's end at the far node eased in the triple test;
-any test outside those named here changing result in a way a pick in its setup doesn't restore: stop and report which
-rule it states. T-6820's other R105 tests keep their results.
+## 6. Tests (trackedit_tests.rs unless named; fixture `double_end` and `scenes::straight_on`)
+Changed results are her 12-17 model (the Y becomes a whole-length wider stroke); no further ask for these five.
+- `a_single_carrying_on_a_double_is_a_double_meeting_at_its_end` (replaces `..._joins_both_tracks`): both hands,
+  built and planned, three headings, both drawing directions, and one stroke with a level change: one new 2-track
+  piece continuing the old tracks one to one; old rails unchanged; the new rails meet within `MEET_M` at the open
+  end; preview cost equals the same stroke drawn as a double; preview slot ways equal the laid piece's; undo restores.
+- `a_single_carrying_on_a_quad_brings_all_four_together` (replaces the quad test).
+- `fewer_carrying_on_more_narrow_like_more_drawn_off_fewer` (new): for (2,1), (4,2), (3,2), (4,3), (8,7), both hands:
+  the carried stroke's far-end places equal, mirrored, the near-end places of an n stroke drawn off a k end.
+- `carrying_on_from_a_narrowed_end_uses_the_narrower_count` (replaces `a_short_single_keeps_the_y...`): the next
+  unclicked single is a 1-track piece linked to both tracks; delete it, the double's rails are unchanged; redraw,
+  same. Also a 12 m stroke: laid, rails meet at its end, every joined pair within `MEET_M`.
+- `a_single_between_two_double_ends_is_a_double` (replaces `..._equal_ys_or_direct_links`), gaps 120, 15, 8 m.
+- `a_single_from_a_clicked_track_joins_only_that_track` stays as is.
+- Setup only (the game's way, no expected result changes): conns_tests.rs `t6150_a_wider_end_meets_a_narrower_one_in_a_fan`,
+  join_tests.rs `three_to_two`, tests/scenes.rs `chain_routes` (the `wx > xm` leg): draw the narrower piece first
+  and the wider into it, as `chain_routes` already does for `my > ye`.
+- Stop rules: if the narrowed end's `end_places` count is not k in `carrying_on_from_a_narrowed_end...`, stop and
+  report; don't widen the tolerance. Any other test whose expected result (not setup) changes: stop and ask with
+  the test, expected, got.
 
-## 10. Order and estimate
-**One landing, after T-6483** (Neon t6483 building now: it edits `carry_pick_across`, `drawn_tail_merge`,
-`end_target_offs`, `link_pick`, comments near `nearest_pairs`, and rows R57, R66, R69; this plan edits other functions
-and only row R105, so a rebase is mechanical; re-read R66's text after it). Nothing left to ask her. **About 80 min,
-Astra** (fan move and core 15, `carry_on`/`bundle_ends`/`lay_runs` with the laid-ends strip 20, no-Y branch 5, new and
-changed tests and the setup picks 20, docs, wiki, changelog 5, suite, game run and hover timing 15), about +140/-70.
-Similar: T-6820 (+198/-117,
-Astra, about 2 h with four mid-build calls), T-6491 (Astra, 25 min, +161/-55), T-6822 (Astra, 12 min, +36/-18).
+## 7. Edit time, derived state, goals
+- No whole-world scan; `end_places` reads one node's one piece. A carried preview sketches once fewer than master
+  (no Y cut trial). No benchmark needed; the T-6820 hover figure was for the Y path, which goes.
+- Derived state: none. The merge is the new piece's stored eases; width is read from them.
+- Goals: none made less true. Track 1, 2: nothing placed moves. Track 3: the 2 m gap goes. Track 4: only listed
+  refusals (curve too tight, money). Track 8: one row fewer.
+
+## 8. Production files
+- trainworld/sim/src/track/net/conns.rs#fan_pairs#bundle_widen#end_places
+- trainworld/sim/src/track/wasm/draw.rs#carry_on#end_width#narrow_moves#y_length#lay_runs#preview_route#add_route
+- trainworld/sim/src/track/wasm/route.rs#route_op_as#bundle_ends#lay_y#part_route
+- trainworld/sim/src/track/wasm/trackedit_tests.rs#*
+- trainworld/sim/src/track/wasm/conns_tests.rs#t6150_a_wider_end_meets_a_narrower_one_in_a_fan
+- trainworld/sim/src/track/wasm/join_tests.rs#three_to_two
+- trainworld/sim/src/track/wasm/tests/scenes.rs#chain_routes
+- trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md,
+  trainworld/docs/test-scenes.md, trainworld/wiki/tracks.md (read/ rebuilt at landing)
+- Changelog: replace unreleased c747 (`tools/changelog.py`, `--note supersedes c747`): "Switching to fewer tracks
+  while drawing on from the end of double or quad track now carries on with all of its tracks, which come together
+  at the far end." No in-game strings.
+
+## 9. Done
+`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then
+`node trainworld/checks/gates.mjs --change feature`. Budget row "Trip figures, sim", plus one game run on the
+builder's Vite with a screenshot each of single off a double and double off a quad (ghost and laid), for her Test.
+
+## 10. Estimate and builder
+About 85 minutes, Gemini Neon, one landing. From T-6820 (Sonnet 32 min plus Astra 10) and the dropped attempt (Astra
+43 min, mostly fighting the Y's cut): this is mostly deletion, four small functions and five rewritten tests.
 
 VERDICT: simplest
