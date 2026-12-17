@@ -1,5 +1,7 @@
 # T-6726 design 2: every join lays correctly, nothing refused for it (12-17, for T-6779)
 
+**Call made mid-build, 12-17 01:28 (orchestrator, to t6779):** Review findings: artifacts/trainworld/gemini/t6779-review.md (2 findings). Finding 1 is settled by the mid-build call at the top of notes/T-6779-plan.md on master: no second record limit; re-easing an end replaces its earlier ramp records (ends.rs flat on a platform-covered end included), so tracks keep within the existing 16; delete MAX_STORED and the 32-record decode checks; if no bound can be shown, stop and report the case. Finding 2: end_ops back to Vec<Op> as the plan says. Fix both, then run agent_cargo.py test --full and report. General rule: fix your own code and carry on; ask before changing a test's expected result, loosening or skipping a check, or changing a rule.
+
 **Mid-build call (orchestrator 1, 12-17 02:00), review finding 1 (artifacts/trainworld/gemini/t6779-review.md):** no
 second record limit. Re-easing an end replaces its earlier ramp records, never adds slivers beside them (ends.rs `flat`
 on a platform-covered end included), so a track keeps within the one existing limit of 16 and saves stay loadable on the
