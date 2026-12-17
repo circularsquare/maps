@@ -1140,18 +1140,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
-- T-6712 [P3] {L:world-rebuild} {after:T-6716} US long trips go to the right places
+- T-6712 [P3] {L:world-rebuild} US long trips go to the right places
   - Context: The US has too many coast-to-coast long trips and too few to Florida and the air hubs (found planning the long-trip level fit). A fair count past 700 km is DB1B air plus NextGen 2022's vehicle column. T-6716 sets only how many long trips there are; this sets where they go.
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
-- T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys
-  - Context: Fit landed read-only; her calls (per-country pairs, S-curve, no pull) go to T-6732; left: rerun longtrip_fit.py --check and China's floor row once China's market files are rebuilt (T-6709 job 5)
-  - Goal: Long trips per person by distance match the surveys in each measured region, trips abroad unchanged, shown to her as one table before any value lands.
-  - Other: Plan: notes/T-5960-level-plan.md; research/long-trips-by-income.md
 - T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei
   - Context: Swap landed in plan_sources.extracts(); left: set qie's plan row to guangxi + vietnam and build it in China's rerun
   - Goal: China's rebuild finishes with Qinbei built
-- T-6730 [P3] {L:world-rebuild} {after:T-6716} One long-trip factor per border, fitted to real figures
+- T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
   - Context: Her 12-16: one long-trip factor per border in place of the income rule, fitted after T-6716's levels land. Base GTMD 2.0 (licence fine, her 12-16), air pairs as a floor, Eurostat; overnight trips only where a source splits them, since same-day border counts are mostly short hops and commutes (her worry). Plan: notes/T-6730.md
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach

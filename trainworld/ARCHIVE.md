@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6716 [P2] {L:world-rebuild} Long-trip rates and far-trip income power fitted to surveys (2026-12-17): longtrip_fit.py --check after China's rebuild: all 1,630 survey and air pairs 1.000 against the game, China's Beijing-Shanghai air floor among them; the fit itself shipped as T-6732.
 - T-6811 [P2] {L:checks} Undo, save and spread rows; save tests cut to named (2026-12-17): R102-R104 added with her yes a-2026-12-17-8; 138 of 161 save tests and 48 of 53 held undo/save tests cut; kept tests named; full Rust suite green. Close check (Neon): done.
 - T-6815 [P3] {L:checks} A bench-only launch doesn't block the task's fix launch (2026-12-17): Bench launches leave the task free for the fix launch; refused launches record nothing; 43 tests pass. Close check (Neon): done.
 - T-6808 [P2] {L:checks} New tests outside track name the rule they check (2026-12-17): Gate extended to non-track Rust and app tests; existing tests and the service, capacity, boarding and bus exemptions unchanged; 16 node tests pass. Close check (Neon): done.
