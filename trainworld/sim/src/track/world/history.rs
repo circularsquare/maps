@@ -295,6 +295,8 @@ impl TrackWorld {
     /// `trial_with` without the services (as `trial`): for a planner that tries many edits, on
     /// track that lines run on (T-3059).
     pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
+        #[cfg(test)]
+        let _trial = crate::track::scans::scope("tw.trial");
         let can_partial = !has_other_cost_op(&op) && !op_moves_linked_station(&self.net, &op);
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);

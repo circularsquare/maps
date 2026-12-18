@@ -971,6 +971,14 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
     out
 }
 
+/// `culprits` without `Beyond`; sorts `cand` itself because `culprits` checks membership by binary search.
+pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Vec<u32> {
+    let mut sorted = cand.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    culprits(net, &sorted, issues, &Beyond::default())
+}
+
 /// T-3332: a one-track station on single track made double becomes an ordinary station, its platforms on
 /// both tracks (on double track made single it stays one-track: a stop where trains cannot pass). Put into
 /// `ops`' own op for the station where it has one.
@@ -1243,7 +1251,7 @@ impl TrackApi {
             }
             let blamed = culprits(&self.w.net, &cand, &issues, &bey);
             if !bey.runs.is_empty() && !issues.is_empty() {
-                let own = culprits(&self.w.net, &cand, &issues, &Beyond::default());
+                let own = blamed_pieces(&self.w.net, &cand, &issues);
                 for r in &bey.runs {
                     if blamed.binary_search(&r.anchor).is_ok() && own.binary_search(&r.anchor).is_err() {
                         why.push((r.station, issues.clone()));

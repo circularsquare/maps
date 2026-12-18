@@ -14,6 +14,7 @@ pub(super) struct AddPlan {
     pub done: usize,
     pub total: usize,
     pub why: Option<Issue>,
+    pub trial: Result<EditResult, Vec<Issue>>,
 }
 
 #[wasm_bindgen]
@@ -48,7 +49,7 @@ impl TrackApi {
             }
         };
         let why = p.why.clone();
-        let r = self.w.trial(Op::Batch(p.ops));
+        let r = p.trial;
         let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
         let ok = r.is_ok();
         self.done(r.map(|mut r| {
@@ -84,8 +85,8 @@ impl TrackApi {
         out
     }
 
-    /// T-4024: `add_track`'s plan. Each segment is tried alone (its tracks and stations), so one that cannot take a
-    /// track is skipped with its reason; the segments that can then go in one edit.
+    /// T-4024, T-6954: `add_track`'s plan. Tries the whole pick first (first-choice side, joined), then once more
+    /// without blamed segments; only segments not placed by a batch are tried alone.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let segs = self.segments_of(edges);
         let total = segs.len();
@@ -100,50 +101,129 @@ impl TrackApi {
             0 => self.roomier_left(first),
             s => s > 0,
         };
-        let (mut ops, mut why, mut done) = (vec![], None, 0);
-        for (run, nodes) in &segs {
-            let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
-            let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
-            let mut seg_err: Option<Issue> = None;
-            let mut accepted = false;
-            'sides: for &try_left in sides {
-                // A refused join must not cost the player an otherwise valid segment.
-                for connect in [true, false] {
-                    let seg = match self.segment_ops(run, nodes, try_left, connect) {
-                        Ok(seg) => seg,
-                        Err(i) => {
-                            seg_err.get_or_insert(i);
-                            break;
+        let lfts: Vec<bool> = segs
+            .iter()
+            .map(|(run, _)| if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) })
+            .collect();
+        let mut piece_to_seg: HashMap<u32, usize> = HashMap::new();
+        for (idx, (run, _)) in segs.iter().enumerate() {
+            for &(e, _) in run {
+                piece_to_seg.insert(e, idx);
+            }
+        }
+        let mut first_choice: Vec<Option<Vec<Op>>> = segs
+            .iter()
+            .enumerate()
+            .map(|(idx, (run, nodes))| self.segment_ops(run, nodes, lfts[idx], true).ok())
+            .collect();
+        let mut chosen: Vec<Option<Vec<Op>>> = vec![None; total];
+        let mut reasons: Vec<Option<Issue>> = vec![None; total];
+        let mut batch_trial: Option<EditResult> = None;
+
+        let cands: Vec<usize> = (0..total).filter(|&idx| first_choice[idx].is_some()).collect();
+        if !cands.is_empty() {
+            let batch_ops: Vec<Op> = cands.iter().flat_map(|&idx| first_choice[idx].as_ref().unwrap().iter().cloned()).collect();
+            match self.w.trial(Op::Batch(batch_ops)) {
+                Ok(res) => {
+                    for &idx in &cands {
+                        chosen[idx] = first_choice[idx].take();
+                    }
+                    batch_trial = Some(res);
+                }
+                Err(issues) => {
+                    let cand_pieces: Vec<u32> = cands.iter().flat_map(|&idx| segs[idx].0.iter().map(|&(e, _)| e)).collect();
+                    let blamed = super::rebuild::blamed_pieces(&self.w.net, &cand_pieces, &issues);
+                    let mut is_blamed = vec![false; total];
+                    let mut any_blamed = false;
+                    for e in blamed {
+                        if let Some(&idx) = piece_to_seg.get(&e) {
+                            if !is_blamed[idx] {
+                                is_blamed[idx] = true;
+                                any_blamed = true;
+                            }
                         }
-                    };
-                    match self.w.trial(Op::Batch(seg.clone())) {
-                        Ok(_) => {
-                            done += 1;
-                            ops.extend(seg);
-                            accepted = true;
-                            break 'sides;
-                        }
-                        Err(mut v) => {
-                            let i = v.swap_remove(0);
-                            seg_err.get_or_insert(match i {
-                                Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
-                                i => i,
-                            });
-                            if nodes.first() == nodes.last() { break; }
+                    }
+                    if any_blamed {
+                        let rest: Vec<usize> = cands.into_iter().filter(|&idx| !is_blamed[idx]).collect();
+                        if !rest.is_empty() {
+                            let rest_ops: Vec<Op> = rest.iter().flat_map(|&idx| first_choice[idx].as_ref().unwrap().iter().cloned()).collect();
+                            if let Ok(res) = self.w.trial(Op::Batch(rest_ops)) {
+                                for &idx in &rest {
+                                    chosen[idx] = first_choice[idx].take();
+                                }
+                                batch_trial = Some(res);
+                            }
                         }
                     }
                 }
             }
-            if !accepted {
-                if let Some(i) = seg_err {
-                    why.get_or_insert(i);
+        }
+
+        let mut step3_placed = false;
+        for idx in 0..total {
+            if chosen[idx].is_some() {
+                continue;
+            }
+            match self.try_segment_alone(&segs[idx].0, &segs[idx].1, lfts[idx], side) {
+                Ok(seg) => {
+                    chosen[idx] = Some(seg);
+                    step3_placed = true;
                 }
+                Err(i) => {
+                    reasons[idx] = Some(i);
+                }
+            }
+        }
+
+        let (mut ops, mut why, mut done) = (vec![], None, 0);
+        for idx in 0..total {
+            if let Some(seg) = chosen[idx].take() {
+                done += 1;
+                ops.extend(seg);
+            } else if let Some(i) = reasons[idx].take() {
+                why.get_or_insert(i);
             }
         }
         if done == 0 {
             return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
         }
-        Ok(AddPlan { ops, done, total, why })
+        let trial = if step3_placed {
+            self.w.trial(Op::Batch(ops.clone()))
+        } else {
+            Ok(batch_trial.expect("accepted batch trial"))
+        };
+        Ok(AddPlan { ops, done, total, why, trial })
+    }
+
+    fn try_segment_alone(&mut self, run: &[(u32, bool)], nodes: &[u32], lft: bool, side: i32) -> Result<Vec<Op>, Issue> {
+        let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
+        let mut seg_err: Option<Issue> = None;
+        for &try_left in sides {
+            // A refused join must not cost the player an otherwise valid segment.
+            for connect in [true, false] {
+                let seg = match self.segment_ops(run, nodes, try_left, connect) {
+                    Ok(seg) => seg,
+                    Err(i) => {
+                        seg_err.get_or_insert(i);
+                        break;
+                    }
+                };
+                match self.w.trial(Op::Batch(seg.clone())) {
+                    Ok(_) => return Ok(seg),
+                    Err(mut v) => {
+                        let i = v.swap_remove(0);
+                        seg_err.get_or_insert(match i {
+                            Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
+                            i => i,
+                        });
+                        if nodes.first() == nodes.last() {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        Err(seg_err.unwrap_or(Issue::AddTrack { edge: run[0].0, why: "NoFit" }))
     }
 
     /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).
