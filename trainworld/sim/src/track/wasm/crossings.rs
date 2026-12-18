@@ -743,6 +743,8 @@ impl TrackApi {
     /// piece whose pair has a curve under the minimum radius, with that corner's index.
     pub(super) fn double_side(&mut self, run: &[(u32, bool)], nodes: &[u32], side: f64, tight: &mut Vec<(usize, usize)>) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
         let scaled = self.w.net.frame().scaled();
+        let outer_m = outer_offset_at(2, self.route_pitch);
+        let offset = beside::pair_gap(self.route_pitch, outer_m, outer_m);
         let shapes: Vec<Vec<Pi>> = run
             .iter()
             .map(|&(e, rev)| {
@@ -771,7 +773,7 @@ impl TrackApi {
                 beside.push(None);
                 continue;
             }
-            let (x, y) = if i < last { express_end(&shapes[i], 0, side, scaled) } else { express_end(&shapes[i - 1], 1, side, scaled) };
+            let (x, y) = if i < last { express_end(&shapes[i], 0, side, offset, scaled) } else { express_end(&shapes[i - 1], 1, side, offset, scaled) };
             if end {
                 if let Some(m) = loose_near(net, n, x, y) {
                     beside.push(Some((m, net.node_x[m as usize], net.node_y[m as usize])));
@@ -799,7 +801,7 @@ impl TrackApi {
         }
         for (i, verts) in shapes.iter().enumerate() {
             let (a, b) = (beside[i], beside[i + 1]);
-            let Some((ex, _, _)) = express_verts(verts, 1, verts.len() - 2, scaled, side, a.map(|o| (o.1, o.2)), b.map(|o| (o.1, o.2))) else {
+            let Some((ex, _, _)) = express_verts(verts, 1, verts.len() - 2, scaled, side, offset, MIN_RADIUS, a.map(|o| (o.1, o.2, false)), b.map(|o| (o.1, o.2, false))) else {
                 self.release(&nn, &ne);
                 return Err(Issue::Geom { edge: run[i].0, issue: GeomIssue::ZeroLeg(0) });
             };

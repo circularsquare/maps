@@ -298,12 +298,8 @@ fn cut_at(verts: &[Pi], f: &geom::Fit, cuts: &[(usize, Pi)], scaled: bool) -> Ve
     out
 }
 
-/// Centre line to centre line between the two double tracks of quad track, m (T-255): 4 m between
-/// every pair of neighbouring tracks, as on the double track itself.
-pub const QUAD_SPACING: f64 = 8.0;
-/// T-3949: a point of a bundle's track has its neighbour across (`TrackApi::pair_beside`), or a loose end the other
-/// pair's beside it (`bundle_end_beside`), only this near, ground m: 1.25 x track drawn beside track's 12 m, as the
-/// geometry rule before bundles found them.
+/// Ground metres within which a point of a bundle's track has its neighbour across (`TrackApi::pair_beside`),
+/// or a loose end has the other pair's beside it (`bundle_end_beside`), to still count as its twin.
 pub(super) const LEVEL_WITH_M: f64 = 15.0;
 /// How much nearer the drawn track an express curve may come where its concentric radius would
 /// be under `MIN_RADIUS` and it is widened to it instead, m (T-1678).
@@ -315,17 +311,18 @@ pub(super) const LONG_ROUTE_VERTS: usize = 16;
 
 /// The express pair of a quad route (T-255): from the drawn route's `verts` (end, lead-in, the
 /// `clicks` corners from index `first`, lead-in, end), a double track starting and ending at the
-/// same nodes, leaving each end along its heading, swinging out to `QUAD_SPACING` to the left of
+/// same nodes, leaving each end along its heading, swinging out to `offset` ground m to `side` of
 /// the drawn direction over `QUAD_TAPER` (less on a short leg), and running parallel between,
-/// each corner concentric with the drawn one (radius smaller by the spacing on the inside of the
+/// each corner concentric with the drawn one (radius smaller by the offset on the inside of the
 /// turn, larger outside). Returns its vertices, the index of its first corner-like vertex and how
 /// many there are (the taper ends and the corners), for `stroke_pieces`. None if degenerate.
 ///
-/// T-423: `side` is 1 for the express pair on the left, -1 on the right; another size scales the
-/// spacing (drawing beside track). An end given as
-/// `own_a` or `own_b` (the express pair's own end node there, from `quad_beside`) has no swing:
-/// the pair runs parallel right to that end, every PI of the drawn route concentric.
-pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: bool, side: f64, own_a: Option<(f64, f64)>, own_b: Option<(f64, f64)>) -> Option<(Vec<Pi>, usize, usize)> {
+/// `side` is 1 for the express pair on the left, -1 on the right. An end given as
+/// `own_a` or `own_b` (the express pair's own end node there, from `quad_beside`, with whether
+/// to swing from it to `offset`) has no swing when `false`: the pair runs parallel right to that
+/// end, every PI of the drawn route concentric. When `true` (a carried end at another gap), it
+/// leaves along the drawn heading and tapers to `offset` over `QUAD_TAPER`.
+pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: bool, side: f64, offset: f64, min_r: f64, own_a: Option<(f64, f64, bool)>, own_b: Option<(f64, f64, bool)>) -> Option<(Vec<Pi>, usize, usize)> {
     let n = verts.len();
     let f = geom::fit_in(verts, scaled);
     let leg = |i: usize| -> Option<(f64, f64, f64)> {
@@ -335,11 +332,13 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
     };
     // Ground spacing for the radii; plane spacing (times k at the stroke's start) for positions.
     let kp = kk(scaled, verts[0].y);
-    let dg = QUAD_SPACING * side.abs();
-    let d = QUAD_SPACING * kp * side;
-    // the corners offset: every PI between an own end and the next, else the clicked ones
-    let lo = if own_a.is_some() { 1 } else { first };
-    let hi = if own_b.is_some() { n - 1 } else { first + clicks };
+    let dg = offset;
+    let d = offset * kp * side;
+    let swing_a = own_a.map_or(true, |o| o.2);
+    let swing_b = own_b.map_or(true, |o| o.2);
+    // the corners offset: every PI between a non-swinging own end and the next, else the clicked ones
+    let lo = if !swing_a { 1 } else { first };
+    let hi = if !swing_b { n - 1 } else { first + clicks };
     // the legs the tapers lie on: from the vertex before the first corner, into the one after the last
     let (s, e) = (lo - 1, hi);
     let (ux, uy, la) = leg(s)?;
@@ -363,41 +362,39 @@ pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: b
         let mut r = if inside { f.radius[i] - dg } else { f.radius[i] + dg };
         // T-1678: an inside corner under the minimum widens to it where that brings the arc's
         // middle at most QUAD_EASE_TOL nearer the drawn track (its PI stays, so it moves
-        // (MIN_RADIUS - r)(sec(turn / 2) - 1) outwards)
-        if inside && r < MIN_RADIUS && f.radius[i] >= MIN_RADIUS - 1e-6 && (MIN_RADIUS - r) * ((2.0 / (1.0 + dot)).sqrt() - 1.0) <= QUAD_EASE_TOL {
-            r = MIN_RADIUS;
+        // (min_r - r)(sec(turn / 2) - 1) outwards)
+        if inside && r < min_r && f.radius[i] >= min_r - 1e-6 && (min_r - r) * ((2.0 / (1.0 + dot)).sqrt() - 1.0) <= QUAD_EASE_TOL {
+            r = min_r;
         }
         corners.push(Pi::new(quant(verts[i].x + k * (n1.0 + n2.0)), quant(verts[i].y + k * (n1.1 + n2.1)), quant(r.max(1.0)), verts[i].level));
     }
     let (a, b) = (verts[0], verts[n - 1]);
     let mut out = vec![];
-    if let Some((x, y)) = own_a {
-        out.push(Pi::new(x, y, 0.0, a.level));
-    } else {
-        out.push(Pi::new(a.x, a.y, 0.0, a.level));
+    let (ax, ay) = own_a.map_or((a.x, a.y), |o| (o.0, o.1));
+    out.push(Pi::new(ax, ay, 0.0, a.level));
+    if swing_a {
         let (hx, hy, _) = leg(0)?;
-        if let Some(p) = lead_in_along(a.x, a.y, a.level, hy.atan2(hx), (qa.x, qa.y), scaled) {
+        if let Some(p) = lead_in_along(ax, ay, a.level, hy.atan2(hx), (qa.x, qa.y), scaled) {
             out.push(p);
         }
     }
     let first_out = out.len();
-    if own_a.is_none() {
+    if swing_a {
         out.push(qa);
     }
     out.extend(corners.iter().copied());
-    if own_b.is_none() {
+    if swing_b {
         out.push(qb);
     }
     let count = out.len() - first_out;
-    if let Some((x, y)) = own_b {
-        out.push(Pi::new(x, y, 0.0, b.level));
-    } else {
+    let (bx, by) = own_b.map_or((b.x, b.y), |o| (o.0, o.1));
+    if swing_b {
         let (gx, gy, _) = leg(n - 2)?;
-        if let Some(p) = lead_in_along(b.x, b.y, b.level, (-gy).atan2(-gx), (qb.x, qb.y), scaled) {
+        if let Some(p) = lead_in_along(bx, by, b.level, (-gy).atan2(-gx), (qb.x, qb.y), scaled) {
             out.push(p);
         }
-        out.push(Pi::new(b.x, b.y, 0.0, b.level));
     }
+    out.push(Pi::new(bx, by, 0.0, b.level));
     // T-708: a corner whose curve fills its legs is ill-conditioned when the turn is slight (a
     // capped curve of a fraction of a degree has tangents of a metre or two): the millimetre grid
     // tilts its legs enough that the concentric radius overruns them. Auto fills them instead,
@@ -506,15 +503,27 @@ pub(super) fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32
 }
 
 /// Where the express pair's own end goes beside the drawn route's end `at` (0 start, 1 end) on
-/// open ground (T-423): `QUAD_SPACING` to `side` of the track's heading there.
-pub(super) fn express_end(verts: &[Pi], at: usize, side: f64, scaled: bool) -> (f64, f64) {
+/// open ground (T-423): `offset` ground m to `side` of the track's heading there.
+pub(super) fn express_end(verts: &[Pi], at: usize, side: f64, offset: f64, scaled: bool) -> (f64, f64) {
     let n = verts.len();
     let (p, q) = if at == 0 { (verts[0], verts[1]) } else { (verts[n - 2], verts[n - 1]) };
     let (dx, dy) = (q.x - p.x, q.y - p.y);
     let l = dx.hypot(dy).max(1e-9);
-    let d = QUAD_SPACING * kk(scaled, verts[0].y) * side;
+    let d = offset * kk(scaled, verts[0].y) * side;
     let o = if at == 0 { p } else { q };
     (quant(o.x - dy / l * d), quant(o.y + dx / l * d))
+}
+
+/// Whether a carried express end at `pt` lies at a different lateral gap than `offset` and must swing to it.
+pub(super) fn express_swing(verts: &[Pi], at: usize, pt: (f64, f64), side: f64, offset: f64, scaled: bool) -> bool {
+    let n = verts.len();
+    let (p, q) = if at == 0 { (verts[0], verts[1]) } else { (verts[n - 2], verts[n - 1]) };
+    let (dx, dy) = (q.x - p.x, q.y - p.y);
+    let l = dx.hypot(dy).max(1e-9);
+    let o = if at == 0 { p } else { q };
+    let lat = (-dy / l * (pt.0 - o.x) + dx / l * (pt.1 - o.y)) * side;
+    let kp = kk(scaled, verts[0].y);
+    (lat - offset * kp).abs() > 0.05 * kp
 }
 
 /// Where a point along track goes (T-338, now the route's ends): a split of an edge at a chainage, or a plain joint.

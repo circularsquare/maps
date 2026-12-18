@@ -1352,11 +1352,10 @@ impl TrackApi {
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
         self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
         // T-4776, T-4865: no curve of a piece wider than a standard double puts its inner track under the kind's least radius
-        if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 {
-            if let Some(j) = geom::fit_min(shape, scaled, R_CAP, r_min).issues.iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(*j) } else { None }) {
-                self.release(&new_nodes, &new_edges);
-                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
-            }
+        let tight_inner = |v: &[Pi]| (outer_m > TRACK_PITCH_M / 2.0 + 1e-6).then(|| geom::fit_min(v, scaled, R_CAP, r_min).issues.into_iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(j) } else { None })).flatten();
+        if let Some(j) = tight_inner(shape) {
+            self.release(&new_nodes, &new_edges);
+            return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
         }
         // T-2927: street tram track's curves that leave the street are tram track
         let pieces = if kind == TrackKind::StreetTram {
@@ -1401,40 +1400,41 @@ impl TrackApi {
         self.route_bridged = bridged.unwrap_or_default();
         let mut express = vec![];
         if quad {
+            let offset = beside::pair_gap(self.route_pitch, outer_m, outer_m);
             // T-423: the express pair's own ends, at a loose quad end or (through points) open ground
-            let mut own = |at: usize, beside: Option<(u32, f64)>, r: &Resolved, ops: &mut Vec<Op>, nodes: &mut Vec<u32>| -> Option<(u32, (f64, f64))> {
+            let mut own = |at: usize, beside: Option<(u32, f64)>, r: &Resolved, ops: &mut Vec<Op>, nodes: &mut Vec<u32>| -> Option<(u32, (f64, f64), bool)> {
                 if let Some((m, _)) = beside {
                     let net = &self.w.net;
-                    let at = was.iter().find(|w| w.0 == m).map_or_else(|| (net.node_x[m as usize], net.node_y[m as usize]), |w| (w.1, w.2));
-                    return Some((m, at));
+                    let pt = was.iter().find(|w| w.0 == m).map_or_else(|| (net.node_x[m as usize], net.node_y[m as usize]), |w| (w.1, w.2));
+                    return Some((m, pt, express_swing(&verts, at, pt, side, offset, scaled)));
                 }
                 if !(carry && r.dirs.is_empty()) {
                     return None;
                 }
-                let (x, y) = express_end(&verts, at, side, scaled);
+                let (x, y) = express_end(&verts, at, side, offset, scaled);
                 let n = self.w.net.alloc_node();
                 nodes.push(n);
                 ops.push(Op::Node { id: n, data: Some(NodeData { x, y, level: r.level, flying: false }) });
-                Some((n, (x, y)))
+                Some((n, (x, y), false))
             };
-            let own_a = own(0, beside_a, &ra, &mut ops, &mut new_nodes);
-            let own_b = own(1, beside_b, &rb, &mut ops, &mut new_nodes);
-            let (ex, first, clicks) = match express_verts(&verts, first_click, pis.len(), scaled, side, own_a.map(|o| o.1), own_b.map(|o| o.1)) {
-                Some(v) => v,
-                None => {
-                    self.release(&new_nodes, &new_edges);
-                    return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
-                }
+            let (own_a, own_b) = (own(0, beside_a, &ra, &mut ops, &mut new_nodes), own(1, beside_b, &rb, &mut ops, &mut new_nodes));
+            let Some((ex, first, clicks)) = express_verts(&verts, first_click, pis.len(), scaled, side, offset, r_min, own_a.map(|o| (o.1.0, o.1.1, o.2)), own_b.map(|o| (o.1.0, o.1.1, o.2))) else {
+                self.release(&new_nodes, &new_edges);
+                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
             };
             // the express pair crosses the water on its own bridge, in one piece; an end it shares
             // with the drawn pair stays up only where that one does
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
             let ex_bridged = self.shaped(&ex, ex_lift);
             let got = ex_bridged.as_deref().unwrap_or(&ex);
+            if let Some(j) = tight_inner(got) {
+                self.release(&new_nodes, &new_edges);
+                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
+            }
             let ex_ends = [got[0].level, got[got.len() - 1].level];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {
                 match own {
-                    Some((m, _)) if ex_lift[k] => set_node_level(&mut ops, m, ex_ends[k]),
+                    Some((m, _, _)) if ex_lift[k] => set_node_level(&mut ops, m, ex_ends[k]),
                     None if ex_ends[k] != r.level => {
                         self.release(&new_nodes, &new_edges);
                         return Err(Issue::BridgeNoRoom);
@@ -1442,11 +1442,10 @@ impl TrackApi {
                     _ => {}
                 }
             }
-            let min_r = kind.spec().min_radius;
             let pieces = match &ex_bridged {
-                Some(b) if pis.is_empty() => stroke_pieces(b, first, 0, scaled, min_r),
-                Some(b) => stroke_pieces(b, first, cut(&ex_bridged, ex.len(), clicks), scaled, min_r),
-                None => stroke_pieces(&ex, first, clicks, scaled, min_r),
+                Some(b) if pis.is_empty() => stroke_pieces(b, first, 0, scaled, r_min),
+                Some(b) => stroke_pieces(b, first, cut(&ex_bridged, ex.len(), clicks), scaled, r_min),
+                None => stroke_pieces(&ex, first, clicks, scaled, r_min),
             };
             let pair = if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind };
             let pieces: Vec<_> = pieces.into_iter().map(|p| (p, pair)).collect();

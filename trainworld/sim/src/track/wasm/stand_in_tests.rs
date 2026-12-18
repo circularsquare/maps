@@ -14,7 +14,7 @@ pub(super) fn quad() -> (TrackApi, [u32; 2], [u32; 2], f64) {
     let k = a.w.net.k_at(0.0);
     let live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
     let at = |y: f64| *live.iter().min_by(|&&p, &&q| a.w.net.project(p, 2000.0, y).1.total_cmp(&a.w.net.project(q, 2000.0, y).1)).unwrap();
-    let (local, express) = (at(0.0), at(QUAD_SPACING * k));
+    let (local, express) = (at(0.0), at(2.0 * TRACK_PITCH_M * k));
     let mut term = [0u32; 2];
     for (i, (x, far)) in [(-400.0, -1200.0), (4400.0, 5200.0)].into_iter().enumerate() {
         let (b, c) = (&a.w.net.edge_b, &a.w.net.edge_a);

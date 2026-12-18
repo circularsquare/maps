@@ -6,6 +6,12 @@ use super::*;
 /// Pieces walked from the start's piece, all told, finding the run holding both pieces.
 const BESIDE_WALK: usize = 400;
 
+/// Centre-to-centre gap between two side-by-side groups of track laid together, ground m:
+/// Track spacing between their nearest tracks plus each group's outer track offset.
+pub(super) fn pair_gap(pitch: f64, near_outer: f64, new_outer: f64) -> f64 {
+    pitch + near_outer + new_outer
+}
+
 /// Result of `beside_ends`: a line beside the run, a line that folds across the run on the inside
 /// of a curve tighter than the spacing, or no beside line.
 pub(super) enum BesideEnds {
@@ -62,8 +68,6 @@ impl TrackApi {
         let sign = |o: f64| if o >= 0.0 { 1.0 } else { -1.0 };
         // T-5437: the start's own side, so nothing the end does swings it across; only a start on the track has none
         let side = if a.2 && da <= gap / 2.0 { sign(pb.1) } else { sign(pa.1) };
-        // `express_verts` takes the spacing as a multiple of the quad's
-        let scale = side * spacing / QUAD_SPACING;
         let level = Lv::of_levels(ends[9]);
         let line_at = |s: f64| line_at(&f, side, spacing, k, s);
         let exact = (da - gap).abs() < 0.05;
@@ -80,7 +84,7 @@ impl TrackApi {
             let sub = cut(&f, from, pb.0, level, scaled);
             let oa = if start_on { (a.0, a.1) } else { line_at(from) };
             let ob = line_at(pb.0);
-            let (ex, _, _) = express_verts(&sub, 1, sub.len() - 2, scaled, scale, Some(oa), Some(ob))?;
+            let (ex, _, _) = express_verts(&sub, 1, sub.len() - 2, scaled, side, spacing, MIN_RADIUS, Some((oa.0, oa.1, false)), Some((ob.0, ob.1, false)))?;
             Some((ex, oa, ob))
         };
         // a start on the track meets it there, which is no crossing
@@ -219,7 +223,7 @@ impl TrackApi {
         let run = self.beside_pieces(ea, eb, side).or_else(|| self.beside_pieces(eb, eb, 0.0));
         let near_outer = run.map_or(0.0, |r| self.run_outer(&r.iter().map(|x| x.0).collect::<Vec<_>>()));
         let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
-        self.route_pitch + near_outer + new_outer
+        pair_gap(self.route_pitch, near_outer, new_outer)
     }
 
     /// Start's side of piece `ea` (+1 left of a->b, -1 right, 0 if undetermined), falling back to the end point when

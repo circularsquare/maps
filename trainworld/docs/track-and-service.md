@@ -435,6 +435,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   to the platforms (`platform_misses`; a track's partner need not be beside a platform where the track is).
   Legacy older saves may still hold two-pair quads as two side-by-side double-track edges in one `EdgeData::bundle`
   (`LBN1`, found on pre-bundle loads by `legacy::find_bundles`); new quad track is always one 4-track piece (`docs/track-rules.md` R1-R2).
+  Carrying on from two double tracks side by side in one bundle, the 4 button lays two pairs, the second one Track spacing from the first (twice the spacing centre to centre).
   A station's name the player typed is flagged (`StationData::named`, bit 8 of its node flags in the save,
   set by `set_station_props` when the name changes): load's tidying of capitals
   skips it [T-2683].
