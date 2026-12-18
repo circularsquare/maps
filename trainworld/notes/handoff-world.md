@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 02:35
+Updated: 2026-12-18 08:32
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -17,13 +17,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    plausible, ship). On her yes: `fit_board.py yes SY` (LB, JO), then tiers and after-checks (plan "After").
    Backups pre-T6853 kept until then. JO|PS left at the default 0.05 (plan's open call). Then tiers,
    after-checks (notes/T-6853-plan.md "After"); tell her.
-2. **Core cap 16 for the night** (her ok 00:00): SET BACK to 14 in the morning (`python cores.py cap 14`).
+2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
-   Job t6922-harvest running (resumed ~22:00; 81/391 at 00:50, ~127 s an extract, so ~11 h left; Geofabrik slow, 0.3-1.5 MB/s, scratch/geofab-speed/), then
-   t6922-fetch follows (~75 min) writing scratch/t6922/attractions.json + report.txt. Then a builder does landing 2
+   Harvest done 08:29 (391/391, rc 0). Job t6922-fetch running since 08:30 (~75 min; pop25.json already in
+   data/built/attractions) writing scratch/t6922/attractions.json + report.txt. Then a builder does landing 2
    (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
    fix in budget/osm_dedupe/osm_budget, keep the 163 counted kinds dropped for a park tag). Tell her the added count.
-   If the harvest still crawls in the morning: a planet file from a fast mirror is the option (her call).
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
