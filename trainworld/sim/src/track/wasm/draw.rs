@@ -1304,7 +1304,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             if station(m) {
                 let owner = net.spread_node(m);
                 if ok_owner(owner) {
-                    let hits = slots.as_ref().is_none_or(|sl| sl.iter().any(|&i| super::crossovers::slot_has_platform(net, m, e, i, false)));
+                    let hits = slots.as_ref().is_none_or(|sl| sl.iter().any(|&i| net.slot_has_platform(m, e, i, false)));
                     let r = net.platform_reach(m) + if hits { PLAT_TURNOUT_CLEAR } else { 1.0 };
                     let (lo, hi, dist) = if w == 0 { (-r, r, s_ref) } else { (len - r, len + r, len - s_ref) };
                     out.push((m, owner, lo, hi, dist));

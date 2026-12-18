@@ -147,7 +147,7 @@ impl TrackApi {
         for (k, end) in req.ends.iter().enumerate() {
             if let XoEnd::Split { edge, s, .. } = end {
                 let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
-                if split_blocked_by_other_platform(net, *edge, *s, Some(seg.slots)) {
+                if net.split_blocked_by_other_platform(*edge, *s, Some(seg.slots)) {
                     return Err(Issue::CrossoverOnPlatform { edge: *edge });
                 }
             }
@@ -173,7 +173,7 @@ impl TrackApi {
                 XoEnd::Split { edge, s, .. } => {
                     let (at, lv) = snap_split(*edge, *s)?;
                     let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
-                    if split_blocked_by_other_platform(net, *edge, at, Some(seg.slots)) {
+                    if net.split_blocked_by_other_platform(*edge, at, Some(seg.slots)) {
                         return Err(Issue::CrossoverOnPlatform { edge: *edge });
                     }
                     end_at[k] = at;

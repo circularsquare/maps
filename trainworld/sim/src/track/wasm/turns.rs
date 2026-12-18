@@ -51,6 +51,22 @@ impl Laid {
 /// auto-crossovers split a throat into more pieces, each a candidate the search may try and refuse, t5228 Way B).
 const LAY_ROUNDS: usize = 32;
 
+/// Why `lay_input` / `lay_line` could not close a cycle: a candidate the placer refused, or a short crossover named
+/// by `name_short` when strict `propose_cycle` found no cycle.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::track::wasm) enum LayErr {
+    Refused(u32, u32),
+    Short(u32, u32),
+}
+
+impl LayErr {
+    pub(in crate::track::wasm) fn stops(self) -> (u32, u32) {
+        match self {
+            Self::Refused(a, b) | Self::Short(a, b) => (a, b),
+        }
+    }
+}
+
 /// Which mid-run lane-change crossovers `lay_input` may lay.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::track::wasm) enum MidRun {
@@ -365,6 +381,17 @@ impl TrackApi {
         laid.then_some(()).ok_or_else(|| no_room_stops(&self.w.net, runs.runs, &all, i))
     }
 
+    /// T-6932: relax the proposer's room gate (`any_room`) over `cands` and return the station pair (`no_room_stops`)
+    /// at the first crossover that was short of room.
+    fn name_short(&self, runs: &CycleRuns, cands: &Candidates) -> Option<(u32, u32)> {
+        let mut off = Candidates { any_room: true, ..cands.clone() };
+        let prop = self.w.net.propose_cycle(runs, &mut off)?;
+        let c = prop.laid.iter().copied().find(|c| c.short)?;
+        let all: Vec<PathEntry> = prop.cycle.runs.iter().flatten().copied().collect();
+        let i = crossing_at(&self.w.net, &all, c)?;
+        Some(no_room_stops(&self.w.net, runs.runs, &all, i))
+    }
+
     /// T-6932: if `inp` closes no strict cycle but closes once the proposer's room gate is relaxed (`any_room`),
     /// return the station pair (`no_room_stops`) at the first crossover that was short of room.
     pub(in crate::track::wasm) fn short_room(&self, inp: &CycleInput) -> Option<(u32, u32)> {
@@ -372,12 +399,7 @@ impl TrackApi {
         if self.w.net.propose_cycle(&runs, &mut Candidates::default()).is_some() {
             return None;
         }
-        let mut off = Candidates { any_room: true, ..Candidates::default() };
-        let prop = self.w.net.propose_cycle(&runs, &mut off)?;
-        let c = prop.laid.iter().copied().find(|c| c.short)?;
-        let all: Vec<PathEntry> = prop.cycle.runs.iter().flatten().copied().collect();
-        let i = crossing_at(&self.w.net, &all, c)?;
-        Some(no_room_stops(&self.w.net, runs.runs, &all, i))
+        self.name_short(&runs, &Candidates::default())
     }
 
     fn lay_on_part(&mut self, p: PathEntry, q: PathEntry, slots: [usize; 2], shunt: Option<FarTurn<'_>>, built: bool, out: &mut Laid) -> bool {
@@ -391,6 +413,12 @@ impl TrackApi {
             self.spot_on_piece_ex(e, (w0, w1), slots, near_hi, None, None, shunt, agg).map(|s| (s, agg))
         });
         let Some(([lo, hi], agg)) = spot else { return false };
+        #[cfg(test)]
+        if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+            let xr = self.w.net.xo_room(e, (w0, w1), slots);
+            let xl = self.w.net.xo_least(e, slots);
+            assert!(xr >= xl, "lay_on_part laid a spot failing xo_room ({xr}) >= xo_least ({xl}) on edge {e} slots {slots:?}");
+        }
         let clicks = if path_dir(p) == 0 { [lo, hi] } else { [hi, lo] };
         let Ok(plan) = self.plan_crossover_ex(e, clicks, slots, 3, built && net.edge_built[e as usize], agg) else { return false };
         self.lay_plan(plan, [path_key(p), path_key(q)], turn, out)
@@ -516,7 +544,7 @@ impl TrackApi {
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
     /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
     /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
-    pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, out: &mut Laid, known: &mut Known) -> Result<(), (u32, u32)> {
+    pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         let mut cands = propose_cands(mid, false);
         let mut refused = None;
         let mut best_closed = f64::INFINITY;
@@ -539,7 +567,10 @@ impl TrackApi {
                 if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
-                return refused.map_or(Ok(()), Err);
+                if refused.is_none() && !best_closed.is_finite() && refuse {
+                    return self.name_short(&runs, &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
+                }
+                return refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)));
             };
             let Some(&c) = p.laid.first() else {
                 if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
@@ -589,7 +620,7 @@ impl TrackApi {
         if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
             self.unlay_to(out, mark_closed);
         }
-        refused.map_or(Ok(()), Err)
+        refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)))
     }
 
     /// Write line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
@@ -671,7 +702,7 @@ impl TrackApi {
     /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join). Err as `lay_input`, only where `refuse`.
-    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, force: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, force: bool, out: &mut Laid) -> Result<(), LayErr> {
         let mut known = None;
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
@@ -679,7 +710,7 @@ impl TrackApi {
         }
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
         let before = out.singles.len();
-        let res = self.lay_input(&inp, built, mid, out, &mut known);
+        let res = self.lay_input(&inp, built, mid, refuse && had_path, out, &mut known);
         self.write_cycle_runs(l, force || !had_path || out.singles.len() > before, Some((out, &mut known)));
         if !had_path && !self.w.net.line_path(l).is_empty() {
             let before_sc = out.singles.len();

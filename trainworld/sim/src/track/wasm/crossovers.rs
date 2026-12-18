@@ -13,7 +13,7 @@ use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{ends_line, propose_cands, Laid, MidRun};
+pub(super) use turns::{ends_line, propose_cands, Laid, LayErr, MidRun};
 
 #[path = "detour.rs"]
 mod detour;
@@ -112,31 +112,6 @@ impl TurnNeed {
     }
 }
 
-/// Whether `slot` on `edge` is served by a platform at `station` (ignoring blueprint-only faces when `built_only`).
-pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: usize, built_only: bool) -> bool {
-    if net.platform_len(station) == 0 || !net.edge_ok(edge) {
-        return false;
-    }
-    let Some(key) = net.edge_recs[edge as usize].recs().get(slot).map(|r| r.key) else {
-        return false;
-    };
-    if !built_only && net.anchor_of(station).is_some() {
-        return net.platform_cover(station).iter().any(|c| c.piece == edge && c.keys.contains(&key));
-    }
-    let Some(tid) = net.piece_tracks(edge).find(|&t| net.track(t).key == key) else {
-        return false;
-    };
-    if net.by_track(station) {
-        return net.platform_on_as(station, tid, built_only).is_some();
-    }
-    let one = if built_only { net.station_one_built(station) } else { net.station_one(station) };
-    if one != 0 {
-        let slots = net.axis_platform_slots(station);
-        return slots[(one - 1) as usize].is_some() && net.axis_slot(station, tid) == slots[(one - 1) as usize];
-    }
-    true
-}
-
 /// The other track paired with `s_in` at a Terminal end: its partner when that is another slot with a platform at
 /// `station`, else the nearest other platform slot, else its partner (if distinct).
 pub(super) fn other_platform_slot(net: &Network, station: u32, edge: u32, s_in: usize) -> Option<usize> {
@@ -148,51 +123,13 @@ pub(super) fn other_platform_slot(net: &Network, station: u32, edge: u32, s_in: 
         .and_then(|k| recs.slot_of(k))
         .map(|s| s as usize)
         .filter(|&s| s != s_in);
-    if let Some(p) = partner.filter(|&p| slot_has_platform(net, station, edge, p, false)) {
+    if let Some(p) = partner.filter(|&p| net.slot_has_platform(station, edge, p, false)) {
         return Some(p);
     }
     (0..recs.n() as usize)
-        .filter(|&s| s != s_in && slot_has_platform(net, station, edge, s, false))
+        .filter(|&s| s != s_in && net.slot_has_platform(station, edge, s, false))
         .min_by_key(|&s| s.abs_diff(s_in))
         .or(partner)
-}
-
-/// Whether a crossover between `slots` (or any track when `None`) touches a platform of `station` on `edge`
-/// (including any intermediate track crossed between `slots[0]` and `slots[1]`).
-fn slots_hit_station(net: &Network, station: u32, edge: u32, slots: Option<[usize; 2]>) -> bool {
-    match slots {
-        Some([s0, s1]) => {
-            let (lo, hi) = (s0.min(s1), s0.max(s1));
-            (lo..=hi).any(|sl| slot_has_platform(net, station, edge, sl, false))
-        }
-        None => true,
-    }
-}
-
-/// Whether splitting piece `e` at chainage `s` would cut inside the physical platform span (+ 1 m) of a station on `e`
-/// whose platforms are on other tracks (not in `slots`). `Op::Split` cuts the whole bundle piece, so `check_anchor` /
-/// `check_station` cannot allow a split inside another track's platform on the same piece, even though a crossover span
-/// may pass straight past it.
-fn split_blocked_by_other_platform(net: &Network, e: u32, s: f64, slots: Option<[usize; 2]>) -> bool {
-    let len = net.edge_len[e as usize];
-    for w in 0..2u32 {
-        let m = net.end_node(e, w);
-        if net.platform_len(m) > 0 && !slots_hit_station(net, m, e, slots) {
-            let c = net.platform_reach(m) + 1.0;
-            if (w == 0 && s < c) || (w == 1 && s > len - c) {
-                return true;
-            }
-        }
-    }
-    for p in net.platforms_on(e, 1.0) {
-        if !p.hits_slots(net, e, slots) {
-            let c = net.platform_reach(p.node) + 1.0;
-            if s > p.mid - c && s < p.mid + c {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 /// T-5173: forbidden chainage spans on piece `e` for a crossover between `slots` (or any track when `None`):
@@ -204,7 +141,7 @@ pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_a
     for w in 0..2u32 {
         let m = net.end_node(e, w);
         let clear = if net.platform_len(m) > 0 {
-            if slots_hit_station(net, m, e, slots) {
+            if net.slots_hit_station(m, e, slots) {
                 Some(net.platform_reach(m) + PLAT_TURNOUT_CLEAR)
             } else if for_auto {
                 Some(net.platform_reach(m) + 1.0)
@@ -250,63 +187,14 @@ pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_a
     busy
 }
 
-/// T-5208: tight forbidden chainage spans on piece `e` for aggressive turnback crossover fitting: only own-track
-/// platforms (+ `AGGRESSIVE_PLAT_CLEAR`), `SPLIT_ROOM` at non-station end nodes (when `with_split_ends`), and ramps.
-/// Flat crossings and other-track platform spans are allowed (split points still obey `split_blocked_by_other_platform`).
-fn busy_spans_aggressive(net: &Network, e: u32, slots: Option<[usize; 2]>, with_split_ends: bool) -> Vec<(f64, f64)> {
-    let len = net.edge_len[e as usize];
-    let mut busy = vec![];
-    for w in 0..2u32 {
-        let m = net.end_node(e, w);
-        let clear = if net.platform_len(m) > 0 {
-            slots_hit_station(net, m, e, slots).then(|| net.platform_reach(m) + AGGRESSIVE_PLAT_CLEAR)
-        } else if with_split_ends {
-            Some(SPLIT_ROOM)
-        } else {
-            None
-        };
-        if let Some(c) = clear {
-            busy.push(if w == 0 { (0.0, c) } else { (len - c, len) });
-        }
-    }
-    for p in net.platforms_on(e, AGGRESSIVE_PLAT_CLEAR) {
-        if p.hits_slots(net, e, slots) {
-            let c = net.platform_reach(p.node) + AGGRESSIVE_PLAT_CLEAR;
-            busy.push((p.mid - c, p.mid + c));
-        }
-    }
-    if with_split_ends {
-        for (a, b) in net.ramp_spans(e) {
-            busy.push((a - 2.0, b + 2.0));
-        }
-    }
-    busy
-}
-
 /// Disjoint obstacle-free chainage intervals `(a, b)` on piece `e` where an auto-placed crossover may sit.
 fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: bool) -> Vec<(f64, f64)> {
-    let len = net.edge_len[e as usize];
-    let mut busy = if aggressive {
-        busy_spans_aggressive(net, e, slots, true)
+    let busy = if aggressive {
+        net.busy_spans_aggressive(e, slots, true)
     } else {
         busy_spans(net, e, slots, true)
     };
-    busy.retain(|&(a, b)| b > 0.0 && a < len && b > a);
-    busy.sort_by(|x, y| x.0.total_cmp(&y.0));
-    let mut out = vec![];
-    let mut cur = 0.0;
-    for (a, b) in busy {
-        let a = a.max(0.0);
-        let b = b.min(len);
-        if a > cur + 1e-6 {
-            out.push((cur, a));
-        }
-        cur = cur.max(b);
-    }
-    if len > cur + 1e-6 {
-        out.push((cur, len));
-    }
-    out
+    crate::track::net::free_between(net.edge_len[e as usize], busy)
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
@@ -493,7 +381,7 @@ fn split_point_ok(net: &Network, e: u32, s: f64, slots: Option<[usize; 2]>) -> R
     if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < p_hi && p_lo < b + 2.0) {
         return Err(refuse);
     }
-    if split_blocked_by_other_platform(net, e, s, slots) || split_blocked_by_other_platform(net, e, at, slots) {
+    if net.split_blocked_by_other_platform(e, s, slots) || net.split_blocked_by_other_platform(e, at, slots) {
         return Err(Issue::NoRoomForCrossover { edge: e });
     }
     Ok(at)
@@ -640,7 +528,7 @@ impl TrackApi {
             return Err(refuse);
         }
         let busy = if aggressive {
-            busy_spans_aggressive(net, e, Some(slots), false)
+            net.busy_spans_aggressive(e, Some(slots), false)
         } else {
             busy_spans(net, e, Some(slots), false)
         };
@@ -936,7 +824,11 @@ impl TrackApi {
             let least = if aggressive { min_radius_s_len(gap, r_min) } else { geom::s_len(gap, S_LEAST_V.min(v_cap)) };
             (least, want_cap.map_or(full, |c| c.clamp(least, full)))
         };
-        let (least, want) = lengths(base_d);
+        let least = if aggressive { net.xo_least(e, slots) } else { lengths(base_d).0 };
+        let want = lengths(base_d).1;
+        if aggressive && net.xo_room(e, window, slots) < least {
+            return None;
+        }
         let want_in = |a: f64, b: f64| -> f64 {
             if r0.plain && r1.plain {
                 return want;
@@ -1060,7 +952,7 @@ impl TrackApi {
             .iter()
             .map(|seg| {
                 if aggressive {
-                    busy_spans_aggressive(net, seg.edge, Some([0, 0]), true)
+                    net.busy_spans_aggressive(seg.edge, Some([0, 0]), true)
                 } else {
                     busy_spans(net, seg.edge, Some([0, 0]), true)
                 }
@@ -1479,16 +1371,24 @@ impl TrackApi {
         let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
-        if let Some((from, to)) = no_room {
-            self.release(&laid.nodes, &laid.edges);
-            return Err(Issue::NoRoomForCrossovers { line: id, from, to });
-        }
+        let short_room = match no_room {
+            Some(LayErr::Refused(from, to)) => {
+                self.release(&laid.nodes, &laid.edges);
+                return Err(Issue::NoRoomForCrossovers { line: id, from, to });
+            }
+            Some(LayErr::Short(from, to)) => Some((from, to)),
+            None => None,
+        };
+        let finish = |res: Result<u32, Issue>| match (res, short_room) {
+            (Err(Issue::LinePath { .. }), Some((from, to))) => Err(Issue::NoRoomForCrossovers { line: id, from, to }),
+            (r, _) => r,
+        };
         if sent_unrouted && still_empty {
             self.release(&laid.nodes, &laid.edges);
-            return if removal { commit(self, base_op) } else { Err(Issue::NoWayBack { line: id }) };
+            return if removal { finish(commit(self, base_op)) } else { Err(Issue::NoWayBack { line: id }) };
         }
         if laid.ops.is_empty() {
-            return commit(self, base_op);
+            return finish(commit(self, base_op));
         }
         let mut all = base_ops;
         all.extend(laid.ops);
@@ -1499,8 +1399,8 @@ impl TrackApi {
             }
             res => {
                 self.release(&laid.nodes, &laid.edges);
-                if res.is_err() { return res; }
-                commit(self, base_op)
+                if res.is_err() { return finish(res); }
+                finish(commit(self, base_op))
             }
         }
     }
@@ -1592,7 +1492,7 @@ impl TrackApi {
             let Some(slot_used) = recs.slot_of(path_key(p_arr)).map(|s| s as usize) else { continue };
             let Some((arr_s, arr_fwd)) = arrival_side(net, station, e_stub, path_dir(p_arr)) else { continue };
             let Some(slot_alt) = other_platform_slot(net, station, e_stub, slot_used) else { continue };
-            if !slot_has_platform(net, station, e_stub, slot_alt, false) {
+            if !net.slot_has_platform(station, e_stub, slot_alt, false) {
                 continue;
             }
             let key_alt = recs.recs()[slot_alt].key;
@@ -1956,7 +1856,7 @@ impl TrackApi {
         let Some(inp) = CycleInput::of(&self.w.net, id, d, false) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid::default();
-        let res = self.lay_input(&inp, false, MidRun::Lay, &mut laid, &mut None);
+        let res = self.lay_input(&inp, false, MidRun::Lay, true, &mut laid, &mut None);
         let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
@@ -1972,7 +1872,7 @@ impl TrackApi {
                 PlacerOutcome::Offer,
                 Some(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None }),
             ),
-            (_, r) if laid.ops.is_empty() => (r.err().or_else(|| self.short_room(&inp)).map_or(PlacerOutcome::Unreachable, |(from, to)| PlacerOutcome::NoRoom { from, to }), None),
+            (_, r) if laid.ops.is_empty() => (r.err().map(LayErr::stops).map_or(PlacerOutcome::Unreachable, |(from, to)| PlacerOutcome::NoRoom { from, to }), None),
             _ => (PlacerOutcome::Unreachable, None),
         }
     }

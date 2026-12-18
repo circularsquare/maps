@@ -1570,7 +1570,7 @@ impl TrackApi {
             for (line, (built, joined)) in lines {
                 let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, false, &mut laid);
                 if joined && (relay.is_err() || !self.runs_join(line)) {
-                    let (from, to) = relay.err().unwrap_or_else(|| {
+                    let (from, to) = relay.err().map(super::crossovers::LayErr::stops).unwrap_or_else(|| {
                         let stops = self.w.net.line_data(line).map(|d| crate::track::net::run_stop_nodes(&d)).unwrap_or_default();
                         (node, if ends_line([&stops[0], &stops[1]], node) { node } else { u32::MAX })
                     });

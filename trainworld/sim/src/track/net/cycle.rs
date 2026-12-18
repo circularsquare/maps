@@ -598,6 +598,8 @@ struct Pass<'a> {
     shunt_m: f64,
     /// Each piece's corridor length, m (`corridor_run`), asked once.
     room: RefCell<HashMap<u32, f64>>,
+    /// Each `(piece, w0_bits, w1_bits, lo_slot, hi_slot)`'s aggressive crossover room, m (`xo_room`), asked once.
+    xo_room: RefCell<HashMap<(u32, u64, u64, usize, usize), f64>>,
     successors: RefCell<HashMap<PathEntry, Successors>>,
     /// Each pass gets the full budget. A capped pass marks the whole search.
     cap: usize,
@@ -679,6 +681,7 @@ impl<'a> Pass<'a> {
             v_top,
             shunt_m,
             room: RefCell::default(),
+            xo_room: RefCell::default(),
             successors: RefCell::default(),
             cap,
             settled: 0,

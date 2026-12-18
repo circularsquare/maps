@@ -136,15 +136,25 @@ impl<'a> Pass<'a> {
                 continue;
             }
             let k2 = net.track(t2).key;
-            let gap = recs.slot_of(k1).zip(recs.slot_of(k2)).map_or(TRACK_PITCH_M, |(a, b)| a.abs_diff(b) as f64 * TRACK_PITCH_M);
+            let slots = recs.slot_of(k1).zip(recs.slot_of(k2)).map(|(a, b)| [a as usize, b as usize]);
+            let gap = slots.map_or(TRACK_PITCH_M, |[a, b]| a.abs_diff(b) as f64 * TRACK_PITCH_M);
             // (the fastest S the corridor holds, down to the kind's tightest; it spans only the tightest S, all the
             // placer is sure to need, so two turns in one short part do not collide where the placer fits both)
             let r_min = net.edge_kind[e as usize].spec().min_radius;
             let v_min = geom::curve_speed(r_min);
             let tight = geom::s_len(gap, v_min);
-            if tight <= room || self.any_room {
-                let short = tight > room;
-                let time = if short {
+            let fits = if turn {
+                tight <= room
+            } else {
+                slots.is_some_and(|sl| {
+                    let key = (e, w0.to_bits(), w1.to_bits(), sl[0].min(sl[1]), sl[0].max(sl[1]));
+                    let xr = *self.xo_room.borrow_mut().entry(key).or_insert_with(|| net.xo_room(e, (w0, w1), sl));
+                    xr >= net.xo_least(e, sl)
+                })
+            };
+            if fits || self.any_room {
+                let short = !fits;
+                let time = if short || tight > room {
                     tight / v_min
                 } else {
                     let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
@@ -263,7 +273,8 @@ impl<'a> Pass<'a> {
 
     /// Resolve colliding candidates until a clash-free cycle under `ub` s is found or none beats `ub`.
     pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates, ub: f64) -> Option<Found> {
-        while let Some(f) = self.with_cands(starts, off, ub) {
+        let mut cur = self.with_cands(starts, off, ub);
+        while let Some(f) = cur {
             // Diagnosis search: clash resolution between short candidates is unnecessary and costly.
             if off.any_room {
                 return Some(f);
@@ -275,15 +286,28 @@ impl<'a> Pass<'a> {
             // (one laid already, by lap 0, stays)
             if self.fixed.contains(&b) {
                 off.disabled.push(a);
+                cur = self.with_cands(starts, off, ub);
                 continue;
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
                 let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room };
-                self.with_cands(starts, &o, ub).map_or(f64::INFINITY, |y| y.cost)
+                self.with_cands(starts, &o, ub)
             };
-            let (wa, wb) = (without(a), without(b));
-            off.disabled.push(if wa <= wb { a } else { b });
+            let (fa, fb) = (without(a), without(b));
+            let (wa, wb) = (fa.as_ref().map_or(f64::INFINITY, |y| y.cost), fb.as_ref().map_or(f64::INFINITY, |y| y.cost));
+            let (loser, next) = if wa <= wb { (a, fa) } else { (b, fb) };
+            off.disabled.push(loser);
+            #[cfg(test)]
+            if bound_mode() == Bound::Check {
+                let fresh = self.with_cands(starts, off, ub);
+                assert_eq!(
+                    next.as_ref().map(|y| (y.cost.to_bits(), &y.laid)),
+                    fresh.as_ref().map(|y| (y.cost.to_bits(), &y.laid)),
+                    "propose_on reused answer disagrees with fresh with_cands"
+                );
+            }
+            cur = next;
         }
         None
     }
