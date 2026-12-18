@@ -247,11 +247,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   (`HSR_WIDTH`) [T-1097]. Once the lanes part in Line and Traffic view, the grey centre stripe on
   built high-speed track is half as wide, so bare track looks the same in both views [T-6900,
   T-6968]. High-speed lines (built and planned) use ordinary rail widths and paint their white
-  centre inside each stroke as one unit, always a third of the stroke's drawn colour width
-  (`HSR_WHITE_SHARE` in `strokeWidth.ts`) with no fade or floor, in every view and form (Line and
-  Traffic, ribbons, station boxes, muted, selected and crowded); where another line's stroke is
-  drawn on top, it covers that line's colour and white together, and where the see-through gap
-  between a double's two tracks is wider, the gap takes over [T-6967].
+  centre inside each stroke as one unit, a third of the stroke's drawn colour width
+  (`HSR_WHITE_SHARE` in `strokeWidth.ts`) with no floor (Line and Traffic, ribbons, station boxes,
+  muted, selected and crowded); where another line's stroke is drawn on top, it covers that line's
+  colour and white together, and where the see-through gap between a double's two tracks is wider,
+  the gap takes over [T-6967]. A stroke on one track (single track, or one track of a crossover or
+  four-track piece) loses its white as a double's tracks part, from 4 m at 7 px to 10 px on screen,
+  so close in it looks like any other line [T-7003].
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,

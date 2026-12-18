@@ -159,7 +159,7 @@ for (let i = 90; i <= 200; i++) {
     const outer = mode === 0 ? pair.w : pair.w + 2 * pair.lane_off;
     assert(Math.abs(outer - one.w - G) <= 0.5, `high speed, traffic ${traffic}, zoom ${zoom}: middle ${outer} px, two tracks ${one.w + G} px`);
     assert(one.stripe === 0 && pair.stripe === 0 && one.offset === 0 && pair.offset === 0, "high speed line paints centred white only, no stripe");
-    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw), "single high speed white is a third of cw");
+    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - t)), "single high speed white is a third of cw times (1 - t)");
     assert(near(pair.wire, mode > 1 ? 0 : (HSR_WHITE_SHARE / 2) * pair.cw), "parted double rail paints no per-rail white");
   }
 }
@@ -193,9 +193,10 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
     last = { expectedWhite, expectedInk, white, ink };
   }
 }
-// T-6967 invariant: every high speed line stroke paints its white centre inside the stroke itself,
-// HSR_WHITE_SHARE of its drawn colour width (cw), centred, with no fade, floor or second marking,
-// in Line and Traffic view, built or planned, alone or in a ribbon, in boxes, muted, selected, crowded, zoom 9-20.
+// T-6967, T-7003 invariant: every high speed line stroke paints its white centre inside the stroke itself,
+// HSR_WHITE_SHARE of its drawn colour width (cw) on two tracks and times (1 - t) on one track, centred, with no
+// floor or second marking, in Line and Traffic view, built or planned, alone or in a ribbon, in boxes, muted,
+// selected, crowded, zoom 9-20.
 let hsrCases = 0;
 for (const blueprint of [false, true]) {
   const trafficCases = blueprint ? [{ traffic: 0, wmul: 1, crowd: 0 }] : [
@@ -208,6 +209,7 @@ for (const blueprint of [false, true]) {
     if (blueprint && (cap > 0 || ribbon > 0)) continue;
     for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
       const look = !blueprint && !tv.traffic ? "line" : "band";
+      let lastSingle: { white: number; expected: number } | undefined;
       for (let i = 180; i <= 400; i++) {
         const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
         const ramp = lineRampPx(zoom, 1, 1), apart = lanes.t > 0, bp = bpRailsPx(ramp, 1);
@@ -229,7 +231,13 @@ for (const blueprint of [false, true]) {
           drawnCount++;
           assert(col.stripe === 0 && col.offset === 0, `HSR stroke painted stripe or off-centre wire at z=${zoom} m=${m}`);
           const partedDoubleRail = m > 1 && lane > 0;
-          assert(near(col.wire, partedDoubleRail ? 0 : (HSR_WHITE_SHARE / 2) * col.cw), `white hw ${col.wire} != ${partedDoubleRail ? 0 : (HSR_WHITE_SHARE / 2) * col.cw} at z=${zoom} m=${m}`);
+          const expectedWire = partedDoubleRail ? 0 : (HSR_WHITE_SHARE / 2) * col.cw * (lane > 0 ? 1 : 1 - t);
+          assert(near(col.wire, expectedWire), `white hw ${col.wire} != ${expectedWire} at z=${zoom} m=${m}`);
+          if (lane === 0) {
+            const white = 2 * col.wire, expected = 2 * expectedWire;
+            if (lastSingle) assert(Math.abs(white - lastSingle.white - (expected - lastSingle.expected)) <= 0.5, `single white jump at z=${zoom} m=${m}`);
+            lastSingle = { white, expected };
+          }
         }
         assert(drawnCount > 0, `no HSR stroke drawn at z=${zoom} traffic=${tv.traffic} bp=${blueprint} lane=${lane} cap=${cap}`);
         hsrCases++;

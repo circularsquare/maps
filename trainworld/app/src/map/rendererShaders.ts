@@ -600,9 +600,10 @@ void main() {
   }
   // High-speed lines paint their white centre as part of the stroke itself (HSR_WHITE_SHARE of cw, no fade or floor).
   // Parted double-track rails (lm > 1, lfm > 0) keep their gap as the white rather than painting a stripe per rail.
+  // One track (lfm <= 0) has no white once a double's tracks part (Anita 12-18, T-7003).
   if (u_kind == 1 && hsr && !placement && u_casing <= 0.0 && !full && (lm < 2 || lfm <= 0.0)) {
     v_wire = vec4(u_wire, 0.0);
-    v_wire_hw = ${HSR_WHITE_SHARE / 2} * cw;
+    v_wire_hw = ${HSR_WHITE_SHARE / 2} * cw * (lfm > 0.0 ? 1.0 : 1.0 - t);
   } else if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
     float wireWidth = builtLine ? lineWidth : w;
     float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * wireWidth) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, wireWidth));
