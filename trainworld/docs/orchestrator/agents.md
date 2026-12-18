@@ -148,7 +148,9 @@ when you start it, `helpers.py end <name>` when it reports.
   invariant flip, land non-overlapping test-fixture and helper migrations before flipping the switch when possible.
 - **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added); look at the one going to her before
   saying it is done. A look to change with no numbers: three clearly different versions beside the current one, at map size, on one
-  sheet; land your pick, send her the sheet to swap by letter. With numbers, one version.
+  sheet; land your pick, send her the sheet to swap by letter. With numbers, one version. A change to how lines or tracks are
+  drawn shows a zoom sweep, every 0.2 zoom from 14 to 18, so a width jump can't hide between frames (her 12-17, after T-6900's
+  three-zoom sheet missed a 4x jump at 15.5).
 - **Her messenger**: a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line
   and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her
   yes in this tab.
