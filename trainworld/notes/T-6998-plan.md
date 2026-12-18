@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 (orchestrator, to p6998):** the pale riders band question is already settled (ask a-2026-12-17-72, her 12-17 "i dont know what a riders band is. ive never seen one.", settled as unchanged): keep the band, as an on-purpose `VIEW_DIFFERENCES` entry; landing 2 waits on nothing.
 
+**Call made mid-build, 12-18 14:23 (orchestrator, to t6998):** Opus visual review: artifacts/trainworld/claude-reviews/t6998-visual.md (FIX - 1). Finding 1 is a real fault this landing adds: where a double enters a station box, the line outside is now single-track wide while inside the box it is still double width, so a solid wedge flares or the line pinches at the box edge (frames named in the review). Inside and outside the box should follow the same width rule, with no step at the edge. The Traffic z16.2-16.4 jump it names is on master too and is landing 2's. Fix it, reshoot those spots master beside after, rerun tests and report.
+
 Written 12-18 against master 4e9adaa37, planning around T-6967 plan 2 (tree t6967b, lands first). Read only; nothing
 run. Paths under `trainworld/app/src/map/`. Her words 12-18: "i think it would be good to file and streamline all of
 these but im not totally sure. we should also make sure that in the future we don't re-diverge these accidentally".
