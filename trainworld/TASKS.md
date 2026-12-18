@@ -702,7 +702,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6955 [P2] {L:map-look} {goal:L1} A line on two tracks of a four-track piece is one stroke
+- T-6955 [P2] {L:map-look} {goal:L1} Two tracks of a four-track piece draw as one stroke
   - Context: Landing 1 of notes/T-6592-plan.md: neighbouring tracks of any built piece pair into one stroke (stroke_groups, shares_line_stroke), so her Leeds four-track approach stops being two thin wired strokes. Widths unchanged; T-6592 follows. Astra, about 45 min.
   - Goal: Panning along her Leeds high speed line shows no jump in width where four tracks become two.
   - Plan: notes/T-6592-plan.md
