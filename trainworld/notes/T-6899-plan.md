@@ -1,5 +1,7 @@
 # T-6899 plan: converting a 0.4 save lists the stations that lost their passing tracks
 
+**Call made mid-build, 12-17 21:30 (orchestrator, answering t6899's question 1):** That failure was your tree's copied registry.json (the main tree's uncommitted one: Toronto first, no nyc); I reset it to your tree's HEAD a few minutes ago. Stop your game and Vite, start them again (play.mjs start on Berlin), then reload the United Korea held save for the one screenshot. No probe in checks/ (one-off scripts go in artifacts/trainworld/scratch/t6899/). If it still fails after a clean restart, report with the page log's last lines. Question: "T-6899: play.mjs status reports :6150 nyc failed. Both reload of the United Korea held save (7 lost stations confirmed in WASM) and reload berlin immediately return startup load failed, its script did not arrive, started twice, 129 s. Can you restart the hosted game on Berlin or should I use a temporary checks/t6899-probe.mjs with lib/play against the hosted Vite for the one screenshot? I prefer the temporary check if Vite is still running."
+
 Written against master 106373aba. Read only; nothing run. Findings behind it: notes/discord-passing-tracks-2026-12-17.md.
 Builder: Astra (sim and app). One landing, about 45 min.
 
