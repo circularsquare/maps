@@ -2,7 +2,7 @@
 
 The world is cut into zones, and every place is in one zone or in none.
 
-**City zones** are metro areas. **Countryside zones** are the land around them that belongs to no metro: a county, a district, a prefecture, whatever unit the country counts people in. A countryside zone holds at least about half a million people, so thin country is merged into bigger units. Both kinds work the same way. Each has its own trips, its own station-walk areas, a boundary and a place in the long-trip market ([between cities](between-cities.md)). Everything a city has, a countryside zone has too.
+**City zones** are metro areas. **Countryside zones** are the land around them that belongs to no metro: a county, a district, a prefecture, whatever unit the country counts people in. A countryside zone holds a few hundred thousand people on big land and over a million on small land, so thin country is merged into bigger units. Both kinds work the same way. Each has its own trips, its own station-walk areas, a boundary and a place in the long-trip market ([between cities](between-cities.md)). Everything a city has, a countryside zone has too.
 
 **Dead space** is land in no zone: countries the game doesn't cover yet, and very empty ground inside covered ones. No trips start or end there, so a line through it carries only riders passing through.
 

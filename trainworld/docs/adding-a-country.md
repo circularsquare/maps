@@ -8,7 +8,7 @@ Reference, read only the section you need: what the runner does, its flags, lock
 the world plan's rule and what a plan row's config is, `docs/world-run.md`; the zone rules, `docs/zones.md` 2;
 a hand-made pack or a country module, the inputs table and the worked examples,
 `docs/adding-a-city-by-hand.md`; gate thresholds, notes/T-538.md. Rules that apply: CLAUDE.md "Working
-here" (general sources only, zones at least about 0.5M, no calibration beyond the gate) and "Agent working
+here" (general sources only, zones about 0.4-1.5M by land, no calibration beyond the gate) and "Agent working
 rules".
 
 Every command runs from the maps root; Python is `venv\Scripts\python.exe -I`. Logs, pictures and check
@@ -81,7 +81,7 @@ Pick the zone rule from what the dry run shows (`country_rules.ZONE_RULES`, docs
 
 | The dry run shows | Rule |
 |---|---|
-| zones of whole towns and their countryside | the default (floor 0.5M, cap 1.5M) |
+| zones of whole towns and their countryside | the default (the land curve: floor 0.4-1.5M falling with the zone's land, cap 3x; a rebuilt country keeps its built zones, only a new country or `--replan` takes it) |
 | most of the land empty, towns of 50,000+ inside dead space or zones over 100,000 km² | `reach` as Canada and Australia |
 | plan units finer than counties (zones of 100+ units, zones named after a village) | `group_level` as Korea |
 | islands | `contiguous` (10 km of water at most between units) |

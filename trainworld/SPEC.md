@@ -69,7 +69,7 @@ periods, weekends and fares run on its own `utcOffset`, a line on its first stop
 
 **Zones** [T-276, [docs/zones.md](docs/zones.md)]: the world is divided into **city zones** (the
 metro packs), **countryside zones** (the rest of a covered country in units grown to at least
-about 0.5M people, 1M in China and Taiwan, built as packs by the same pipeline, `kind: "zone"`) and **dead
+about 0.4-1.5M people by their land (less on bigger land; rows built before T-6927 keep 0.5M), 1M in China, Taiwan and India, built as packs by the same pipeline, `kind: "zone"`) and **dead
 space**, where no trip starts or ends. Only zones a
 built station reaches join the demand solves; a zone viewed or beside the view that no station
 reaches opens **bare** in one auxiliary worker, its figures, bubbles and clicks from a no-rail pass

@@ -72,7 +72,7 @@ Ogasawara village only the Bonin Islands (Chichijima, Hahajima, Mukojima; `japan
 the world plan (`world_plan.py zones --countries ES`), built by the runner like metro rows. Every
 unit of the plan's unit level (NUTS-3 in Europe) that no plan row holds and no pack holds half of is
 a candidate. A unit under **20 people a km²** stays dead space unless it holds 0.8 of the
-zone floor (0.4M at 0.5M; `DEAD_KEEP`, T-903: Bergen, Trondheim, Oulu, Inverness), or it is a **gap**
+zone floor (400,000 on the land curve; `DEAD_KEEP`, T-903: Bergen, Trondheim, Oulu, Inverness), or it is a **gap**
 (Anita, 2026-11-12, T-3287: blocs whole, so long lines through them feel good). In the countries of
 `world_plan.GAP_FILL` (Spain, Portugal, France, Romania, Bosnia, Greece, Croatia, Albania, Austria, the
 Baltics) a dead unit is a gap when the straight line between two towns of **50,000** (Natural Earth's
@@ -91,17 +91,22 @@ travel with most (the longest border breaking ties) among those it would not mak
 (T-1191; any, when all would), or for an island the most populous zone of
 the region within 150 km (so small islands join their province's largest: La Gomera, La Palma and
 El Hierro Tenerife, Fuerteventura Gran Canaria, Menorca Mallorca). A small unit with neither stays
-its own zone (Ceuta, Melilla). **Zones hold at least about 0.5M people** (Anita, 2026-10-20, T-788;
-target T-6927, her 12-17: the floor falls with the zone's own land, 1.5M at none, 0.8M at Lebanon's
-10,450 km², 0.4M at 25 times that, the cap 3x the floor, for new countries only; existing regions keep
-their zones unless she asks for a redraw),
-or 100,000 once they cover **100,000 km²** (Anita, 2026-10-24: the floor relaxed for very big
-regions; `BIG_ZONE_KM2`, T-1140): countries planned since then keep merging within the region until
-each zone gets there, within a cap of **1.5M**, by the **merge rule** (Anita, 2026-10-24, T-1140):
+its own zone (Ceuta, Melilla). **Zones hold at least a floor that falls with the zone's own land**
+(Anita, 2026-12-17, T-6927; before, a flat 0.5M, T-788): 1.5M at no land, 1M at a third of Lebanon's
+10,450 km², 0.8M at Lebanon's, 0.5M at 5 times that, 0.4M at 25 times (`zone_size`:
+324,000 + 1,176,000 / (1 + km² / 2,579)^0.601, within 4% of each), read as the zone grows. China, Taiwan and
+India keep a flat 1M with a 2.5M cap (their `ZONE_RULES`). A zone holds 100,000 once it covers **100,000 km²**
+(Anita, 2026-10-24: the floor relaxed for very big
+regions; `BIG_ZONE_KM2`, T-1140). Countries planned since then keep merging within the region until
+each zone gets there, within a cap of **3 times the floor of the joined land** (a flat rule's own cap),
+by the **merge rule** (Anita, 2026-10-24, T-1140). The curve applies to countries planned for the first time
+and to a `--replan` she asks for; a zone row built, gated or shipped keeps its units in every other run (her 12-17:
+no existing country is regrouped for this). The dead-keep stays 400,000 people on the curve. The rule:
 - A zone under the floor joins a neighbour only if that neighbour is its **biggest travel partner
-  or gets at least half** as much travel as the biggest one, counting every zone, metro and pack
-  around it, whatever its region, and dead space as one more area (T-1191: else a zone ringed by
-  dead space has its one far neighbour as its biggest partner).
+  or gets at least half** as much travel as the biggest one, counting every zone around it, whatever
+  its region, and dead space as one more area (T-1191: else a zone ringed by dead space has its one
+  far neighbour as its biggest partner). Metro rows and packs, which no zone joins, never count as the
+  biggest (her 12-17: a zone beside Beirut joins its biggest countryside partner).
 - Failing that, a neighbour where the joined zone stays **compact**: it fills at least **75%** of
   its convex hull, or is no more than 0.05 less compact than the bigger part already was (a county
   added on the edge of a coast), and **not across mountains** (Anita, 2026-11-29, T-4687): the
@@ -111,13 +116,13 @@ each zone gets there, within a cap of **1.5M**, by the **merge rule** (Anita, 20
   Yilan stays apart from Taiwan's east coast, and Canete from Huancayo across the Andes.
   **Two cities never join by shape alone** (T-1191): when both zones
   hold the centroid of a GHSL urban centre of **100,000** or more (`CITY_POP`; **200,000** in China,
-  a fifth of its floor as 100,000 is of 0.5M, T-1189), only the partner test can join them, so a
+  a fifth of its former flat floor as 100,000 is of 0.5M, T-1189), only the partner test can join them, so a
   city's zone just under the floor stays a zone (Saskatoon's, which would otherwise take Regina's
   240 km away).
 - A partner always comes before a join by shape alone; among either, the neighbour whose people
   centre is nearest its own, so zones gather round their own towns. With none within the cap, the
-  smallest that passes, unless the zone holds 80% of the floor.
-- A zone under 80% of the floor whose own region has no neighbour that passes joins another
+  smallest that passes, unless the zone holds 80% of its own floor.
+- A zone under 80% of its floor whose own region has no neighbour that passes joins another
   region's that does (Kootenai ID with Spokane), as when its region has no zone left (a small
   region, or Osttirol cut off from Tirol).
 - If nothing passes, the zone stays as it is, under the floor (planned afresh, Whatcom WA would stop
@@ -153,7 +158,7 @@ Three rules after the merge, in every country (T-1984):
   (`world_plan.census_isos`), any urban centre (or FUA in Europe / `FUA_COUNTRIES`) holding 1M+ people on
   the census-scaled grid whose peak is not already inside a kept row or pack is promoted to a planned metro
   row (with its units assigned by `UNIT_SHARE` and `bridge_metro`, and grown by `metro_fill`, `metro_belts`
-  and `metro_remnants`) so it has no 1.5M zone size cap.
+  and `metro_remnants`) so it has no zone size cap.
 - **A city is not cut**: where zones each holding a fifth of the people of a GHS-FUA's main urban
   centre split it (the FUA over **1M**, its units, half their people in it, holding 1M of the free
   people; in census countries the 2015 FUA pre-filter relaxes to 0.2x so census-over-1M cities are not
@@ -231,7 +236,7 @@ themselves, "kinda like voronoi"). Of the joins the merge rule allows, one that 
 **wrap** another zone, a metro row or a built pack is refused: A wraps B when at least **0.5** of B's
 area lies inside A's convex hull and A holds at least **0.5** of B's border with zones, metros and
 packs (coast, dead space and other countries do not count). A zone with no join within the cap, or
-whose every join would wrap, stays as it is once it holds 80% of the floor; a smaller one joins
+whose every join would wrap, stays as it is once it holds 80% of its floor; a smaller one joins
 anyway. Then each zone still wrapping something first sheds an arm: its units by direction from the
 wrapped area's people centre, the fewest people at one end of that circle, under **100,000** and **10%**
 of the zone's, whose loss leaves the rest in one piece and no longer wrapping (T-1375: Whistler and
@@ -282,8 +287,8 @@ alone (`world_plan.py metros --countries US`, `FUA_COUNTRIES`), by Europe's rule
 people, from US counties only (none lent to a Mexican or Canadian metro, none of theirs taken), with
 Riverside and Imperial counties a metro row by hand (`METRO_EDITS`) and San Diego and San Francisco
 named for their cities rather than GHSL's Tijuana and San Jose (`METRO_NAMES`); a replan of the
-other metros keeps them. Zones (`zones --countries US,PR`) follow China's rules at a **0.5M** floor
-(cap 1.5M) within their state. In Alaska only the road and rail belt is zoned (Anchorage,
+other metros keeps them. Zones (`zones --countries US,PR`) follow China's rules, at the land-curve floor
+since T-6927 (built rows keep their size), within their state. In Alaska only the road and rail belt is zoned (Anchorage,
 Matanuska-Susitna, Kenai Peninsula, Fairbanks North Star, Denali, Southeast Fairbanks, Chugach,
 Copper River; `zoned_only`), the rest dead space; Guam, the Northern Marianas and American Samoa are not
 zoned. The US Virgin Islands are zoned as a country of their own on geoBoundaries (T-3762), with no module. Every US and Puerto Rico row, zones included, takes the `usa`

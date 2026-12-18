@@ -64,9 +64,9 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       # city and their shape joins stop (140 zones under the floor against 82; T-1189)
                       "city_pop": 200_000, "task": "T-1189"},
               "TWN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, "contiguous": True},
-              "USA": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "module": "usa",
+              "USA": {"min_density": 0.0, "contiguous": True, "module": "usa",
                       "zoned_only": {"02": ALASKA_BELT}, "task": "T-1015"},
-              "PRI": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "module": "usa",
+              "PRI": {"min_density": 0.0, "contiguous": True, "module": "usa",
                       "task": "T-1015"},
               # T-1191: `group_level` groups the free units by their parent at that level (parents index:
               # Korea's eup, myeon and dong by si, gun and gu, the level players know) before zoning, each
@@ -74,18 +74,18 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # and the corridors between), and `join_km` keeps zones whose people centres lie farther
               # apart from joining (between dead space, the zones' facing edges make any two partners:
               # Regina and Saskatoon, Rimouski and Fredericton)
-              "KOR": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "group_level": 1,
+              "KOR": {"min_density": 0.0, "contiguous": True, "group_level": 1,
                       "module": "korea", "task": "T-1191"},
               # Malaysia's mukim (1,859) by their district, as Korea's (T-1738: zones of up to 288 mukim)
-              "MYS": {"floor": 500_000, "cap": 1_500_000, "contiguous": True, "group_level": 1, "task": "T-1738"},
+              "MYS": {"contiguous": True, "group_level": 1, "task": "T-1738"},
               # Indonesia's kabupaten as they are, zones held to their island; at the default 20 a km2 the river
               # and coast towns of Kalimantan and Papua were dead space (Sintang, Berau, Bulungan, Sentani; T-1738)
               # people scaled to the 2020 census by kabupaten (`admin_totals`, T-2038)
-              "IDN": {"floor": 500_000, "cap": 1_500_000, "min_density": 10.0, "contiguous": True,
+              "IDN": {"min_density": 10.0, "contiguous": True,
                       "module": "admin_totals", "task": "T-1738"},
               # the Philippines' municipalities as they are, zones held to their island; people scaled to the 2020
               # census by municipality (T-2053)
-              "PHL": {"floor": 500_000, "cap": 1_500_000, "contiguous": True, "module": "admin_totals", "task": "T-1738"},
+              "PHL": {"contiguous": True, "module": "admin_totals", "task": "T-1738"},
               # the default rule; the north-west's people scaled to the 2019 census by district (T-2000)
               "KHM": {"module": "admin_totals", "task": "T-2000"},
               # the default rule; people scaled to the LRP's 2026 district figures. No `plan_units`: the plan state's
@@ -101,26 +101,26 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # Iran's people spread by the 2016 census by county, in the plan (Pop.plan_people) and the builds: GHS-POP
               # gave counties split off a city the city's whole count (Sarvestan 1.74M against 38,114; T-3763); bakhsh by county (`group_level`); no `plan_units`: the plan state lost 199 of geoBoundaries'
               # 2,772 units (Bandar Abbas, 0.66M), and its metro rows' ids are the same file's shapeIDs
-              "IRN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "IRN": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "group_level": 1,
                       "module": "admin_totals", "task": "T-3763"},
-              "IRQ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "IRQ": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
                       "module": "admin_totals", "task": "T-3763"},  # people by the 2024 census's qadhas (T-4656)
               # Pakistan on Iran's desert rule: at the default 20 a km2 Balochistan's and Gilgit-Baltistan's towns were
               # dead space (Kharan, Pasni, Ormara, Dalbandin, Aliabad); Balochistan's people scaled to the 2023 census by
               # district (GHS-POP holds about half of each, `admin_totals` PK) (T-3764)
-              "PAK": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "PAK": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
                       "module": "admin_totals", "task": "T-3764"},
               # Bangladesh's unions (geoBoundaries ADM4) by their upazila, as Korea's: union by union the zones were named
               # "Paurashava" (a town's municipality) and after villages; no `plan_units`, as Iran: the plan state lost 213 of
               # the file's 5,160 unions (2.27M people, Noakhali's and Cox's Bazar's coasts) (T-3764)
-              "BGD": {"floor": 500_000, "cap": 1_500_000, "contiguous": True, "group_level": 2, "task": "T-3764"},
+              "BGD": {"contiguous": True, "group_level": 2, "task": "T-3764"},
               # Afghanistan on Pakistan's desert rule: at the default 20 a km2 the south's and the Wakhan's districts were
               # dead space, Zaranj's Nimruz among them; `fua_whole` 0.3M: at 0.5M Jalalabad's city district and Behsud,
               # which wraps it, were two zones (T-3764)
-              "AFG": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "AFG": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 300_000, "plan_units": True,
                       "task": "T-3764"},
               # the Caucasus's municipalities and rayons with no density floor, as Belarus: at the default 20 a km2 Georgia
@@ -144,7 +144,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # Russia's cities and the corridors between on Canada's rule (Anita 2026-11-04); the state's
               # geoBoundaries ADM2 units, which its metro rows were planned on; `beyond_europe` zones the units east of
               # EUROPE_BOX too (the Urals, Siberia, the Far East), which the box leaves out of a European country
-              "RUS": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "RUS": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "beyond_europe": True,
                       "module": "admin_totals", "task": "T-2295, T-2297"},
               # Belarus's raions are settled countryside at 10-20 a km2: at the default 20, 76 of 118 were dead space
@@ -153,17 +153,17 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # state's units, which kyi kha ode were planned on; land the government does not hold left out (LEFT_OUT);
               # a density floor of 10 a km2, as Turkey's: at the default 20, 2.05M people in settled raions of 12-20 a
               # km2 were dead space (Novoukrainka, Bashtanka, Snovsk, Olevsk)
-              "UKR": {"floor": 500_000, "cap": 1_500_000, "min_density": 10.0, "contiguous": True, "group_level": 1,
+              "UKR": {"min_density": 10.0, "contiguous": True, "group_level": 1,
                       "plan_units": True, "task": "T-2344"},
               # New Zealand's wards by territorial authority with no density floor (at 20 a km2 the wards left 1.19M
               # dead, Selwyn and Gisborne among them), zones not joining over 250 km (else Christchurch and Dunedin
               # were one zone of the whole South Island; T-1738)
-              "NZL": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "group_level": 1,
+              "NZL": {"min_density": 0.0, "contiguous": True, "group_level": 1,
                       "join_km": 250.0, "module": "admin_totals", "task": "T-1738"},  # people by 2023 SA2 (T-2077)
               # India's sub-districts by China's numbers: at the default 0.5M floor the plan had 1,318 zones (T-2111)
               "IND": {"floor": 1_000_000, "cap": 2_500_000, "contiguous": True, "module": "india", "city_pop": 200_000,
                       "task": "T-2111"},
-              "CAN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "CAN": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-1191"},
               # the default rule; people scaled to the statistics agency's 2025 estimates by district and city: GHS-POP put
               # Tashkent's people on Sergeli and Yangihayot (4.7-4.9x) and Nukus city's on Nukus district (T-4647)
@@ -176,12 +176,12 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "VNM": {"module": "admin_totals", "task": "T-4823"},
               # Kazakhstan's towns and the corridors between on Canada's rule: steppe and desert districts with next to
               # no one between the towns (country plan 2026-11-28)
-              "KAZ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "KAZ": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-3764"},
               # Mongolia's soums on the same rule with a lower bar: at 100,000 within 150 km, 185 of 339 soums were dead
               # space, Choibalsan, Sainshand, Bayankhongor and Dalanzadgad among them; 43,000 just takes Altai (43,388)
               # and Baruun-Urt (46,501), with ALONE_MIN letting their zones of 18,000 and 30,000 through (T-4703)
-              "MNG": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "MNG": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 43_000), "reach_from_people": True, "join_km": 150.0, "plan_units": True,
                       "task": "T-3764"},
               # Tajikistan's and Kyrgyzstan's districts with no density floor, as the Caucasus: at the default 20 a km2 the
@@ -192,11 +192,11 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "KGZ": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals", "task": "T-3764"},
               # Turkmenistan on Iraq's desert rule: at the default 20 a km2, 40 of 59 etraps were dead space (Bayramaly,
               # Tejen, Turkmenbasy, Kerki, Serakhs) (T-3764)
-              "TKM": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "TKM": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
                       "task": "T-3764"},
               # Canada's rule for the empty interior; the zones take the module's census people (T-1857)
-              "AUS": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "AUS": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "module": "australia", "task": "T-1857"},
               # Mexico's municipios (geoBoundaries ADM2), which its metro rows were planned on; people from the 2020
               # census by urban AGEB and rural locality, jobs from DENUE (`mexico`, T-2080, T-2081); no density floor:
@@ -204,14 +204,14 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # dead space with 6.9M people (Ciudad Acuna, Caborca, Ramos Arizpe beside Saltillo, Puerto Penasco);
               # `fua_whole` 0.3M: at 0.5M Zacatecas and Guadalupe, one town, were two zones
               "MEX": {"min_density": 0.0, "plan_units": True, "fua_whole": 300_000, "module": "mexico", "task": "T-2436"},
-              "BRA": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+              "BRA": {"min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "fua_whole": 500_000, "plan_units": True, "module": "brazil",
                       "task": "T-2437"},
               # T-2695-T-2697: Brazil's rule where towns sit in empty land (Patagonia, the Atacama, the Amazon and Llanos,
               # the Karoo, Arabia's deserts): at the default 20 a km2 Argentina left 10.5M dead (Rio Cuarto, Comodoro
               # Rivadavia), Chile 2.7M (Antofagasta, Copiapo, Calama), Peru 4.7M (Pucallpa), South Africa 4.4M, Saudi
               # Arabia 4.9M (Hail, Arar, Sakaka), Oman 0.8M (Ibri)
-              **{iso: {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              **{iso: {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                        "fua_whole": 500_000, "plan_units": True, "task": t,
                        **({"module": "admin_totals"} if iso in ("CHL", "PER", "SAU") else {})}
                  for iso, t in (("ARG", "T-2695"), ("CHL", "T-2695"), ("PER", "T-2695"), ("ECU", "T-2695"),
@@ -223,16 +223,16 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # joined Guelmim 430 km off, Sefrou Figuig, and Egypt's Kharga oasis a Sohag valley district; Egypt's people
               # scaled to CAPMAS's 2023 estimates by governorate (GHS-POP had Luxor at 4.2 times, T-2956), Casablanca's to the
               # 2024 census by arrondissement (T-4656)
-              **{iso: {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              **{iso: {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                        "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True, "task": t,
                        **({"module": "admin_totals"} if iso in ("EGY", "MAR") else {})}
                  for iso, t in (("MAR", "T-2897"), ("DZA", "T-2954"), ("TUN", "T-2955"), ("EGY", "T-2956"))},
               # the same, on DANE's municipio totals: GHS-POP put 192,229 in one pixel of Tiquisio (T-2712)
-              "COL": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "COL": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "fua_whole": 500_000, "plan_units": True, "module": "admin_totals", "task": "T-2712"},
               # Oman had no metro, so no units in the plan state: the same rule on geoBoundaries read afresh (with
               # `plan_units` its rows' builds found none of their units)
-              "OMN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "OMN": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "fua_whole": 500_000, "module": "admin_totals", "task": "T-2697"},
               # settled everywhere at 5-20 a km2 (Uruguay's interior departments, Kuwait's and Qatar's outer units): no
               # floor, as Mexico (at 20 a km2 Uruguay left 1.14M dead: Salto, Paysandu, Rivera; Kuwait and Qatar kept
@@ -252,7 +252,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                  for iso in ("ISR", "PSE")},
               # North Korea's counties (geoBoundaries ADM2, the state's) as Korea's rule: no density floor (its mountain
               # counties are 10-20 a km2), held to touching units; `fua_whole` 0.3M keeps Sariwon whole (T-3287)
-              "PRK": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "plan_units": True,
+              "PRK": {"min_density": 0.0, "contiguous": True, "plan_units": True,
                       "fua_whole": 300_000, "task": "T-3287"},
               # Central America's municipios (Panama's corregimientos) with no density floor, as Mexico: at the default
               # 20 a km2 Honduras left 0.38M dead (Catacamas), Nicaragua 0.58M (Bluefields, Waspan, El Rama), Guatemala
@@ -263,14 +263,14 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "BLZ": {"min_density": 0.0, "contiguous": True, "task": "T-3399"},
               # Venezuela on Colombia's rule: at the default 20 a km2 the Llanos and Guayana left 2.89M dead (Tucupita,
               # Calabozo, Valle de la Pascua, Machiques, Upata); the Amazon beyond reach stays dead (T-3399)
-              "VEN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "VEN": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True, "task": "T-3399"},
               # the Greater Antilles' municipios and communes as Central America's (T-3620)
               **{iso: {"min_density": 0.0, "contiguous": True, "plan_units": True, "fua_whole": 300_000, "task": "T-3620"}
                  for iso in ("CUB", "DOM", "HTI")},
               # Bolivia on Venezuela's rule: the Andes' valley towns and the lowlands' river towns round empty land; without
               # `join_km` Trinidad's zone ran from Cobija over the Yungas to Lake Titicaca (T-3620)
-              "BOL": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              "BOL": {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True, "task": "T-3620"},
               # Paraguay as Uruguay (the Chaco's Mennonite towns a zone), with `join_km` 150: without it Encarnacion's zone
               # took Pedro Juan Caballero 330 km north (T-3620)
@@ -282,7 +282,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # the Guianas on Venezuela's rule, with no metro row (no `plan_units`): coast towns round an empty
               # interior; Suriname's reach from each unit's centre (from its people, Sipaliwini district, 130,000 km2
               # of forest villages, was in Paramaribo's zone) (T-3762)
-              **{iso: {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+              **{iso: {"min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                        "reach_from_people": iso != "SUR", "join_km": 150.0, "fua_whole": 500_000, "task": "T-3762"}
                  for iso in ("GUY", "SUR", "GUF")},
               # the rest of the Caribbean's islands, as T-3620's; Montserrat with no density floor (the volcano's

@@ -18,12 +18,13 @@ from shapely import STRtree, contains_xy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from geom import overlay, polygonal, unite  # noqa: E402
+from zone_size import zone_size  # noqa: E402
+from zone_travel import GRAVITY_KM, GRAVITY_REACH_KM, both_ways, commute_flows, gravity_flows  # noqa: E402
 import ground_detour  # noqa: E402
 from country_rules import (  # noqa: E402
     ABSORB,
     ALONE_MIN,
     ARCHETYPE,
-    COMMUTE_FLOWS,
     CORRIDORS,
     COUNTRY_TZ,
     DE_FACTO_TAKE,
@@ -94,9 +95,6 @@ from plan_sources import (  # noqa: E402
 ZONE_MIN_POP = 100_000   # a zone under this joins a neighbouring zone of its region
 ZONE_MIN_DENSITY = 20.0  # people a km2: an emptier unit stays dead space
 ISLAND_KM = 150.0        # an island under ZONE_MIN_POP joins the most populous zone of its region this near
-ZONE_FLOOR = 500_000     # zones grow to this within their region (Anita, 2026-10-20, T-788)
-ZONE_CAP = 1_500_000     # a zone of ZONE_MIN_POP or more prefers neighbours keeping it within this
-DEAD_KEEP = 0.8          # a unit under the density floor holding this share of the zone floor is a zone anyway (T-903: Bergen)
 WRAP_HULL = 0.5          # zone A wraps B when this share of B's area lies in A's convex hull (T-1005)
 WRAP_BORDER = 0.5        # and A holds this share of B's border with zones, metros and packs
 RING_ROUNDS = 3          # ring cuts, each followed by a regroup of the halves (T-1087)
@@ -110,10 +108,6 @@ COMPACT_SLACK = 0.05
 # T-4687: a join by shape alone also keeps the joined zone's people detour on the ground
 # (ground_detour.py) within this of its flatter part's own, so no zone joins across a mountain range
 MOUNTAIN_RISE = 0.30
-# travel without commuting data (T-1140): GHSL people on GRAVITY_KM cells, people x people x the zone
-# curve d^-0.8 exp(-d/30 km), pairs within GRAVITY_REACH_KM
-GRAVITY_KM = 20.0
-GRAVITY_REACH_KM = 200.0
 # the floor relaxed for very big regions (Anita, 2026-10-24, T-1140): a zone covering this much holds
 # enough at ZONE_MIN_POP (splits Montana in two, Fairbanks from Anchorage; Colorado as without it)
 BIG_ZONE_KM2 = 100_000.0
@@ -186,24 +180,24 @@ def unit_borders(simple):
     return adj
 
 
-def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguous=False, fixed=(), flows=None,
+def zone_groups(units, free, region, size, contiguous=False, fixed=(), flows=None,
                 fixed_units=None, big_km2=0.0, cities=(), join_km=0.0, whole=None, core=None, fua_zones=None,
                 alone_min=ZONE_ALONE_MIN, takers=(), arms_to=None):
-    """Free units (ids) grouped into zones, smallest first, until each holds `floor` people, or
+    """Free units (ids) grouped into zones, smallest first, until each holds its floor (`size`, of its own land), or
     ZONE_MIN_POP over `big_km2` (T-1140, docs/zones.md 2). A zone under ZONE_MIN_POP joins the zone of
     its region it travels with most (`flows`; the longest border breaking ties) whose union wraps
     nothing, or the first when every one does (T-1191). A bigger one joins a
-    neighbour of its region keeping the two within `cap` that passes `accept`: a travel partner
+    neighbour of its region keeping the two within their cap (`size`) that passes `accept`: a travel partner
     first, by nearest people centre, and only when none is one, a compact join, never between two
     zones each holding a unit of `cities`, nor (with `join_km`) between people centres farther apart
     (T-1191); the first whose union
     wraps no other zone and no `fixed` area (`wraps`, T-1087). With none within the cap, the smallest
-    passing neighbour, unless it holds 80% of `floor`, when it stays as it is. Under 80% of `floor`
+    passing neighbour, unless it holds 80% of its floor, when it stays as it is. Under 80% of its floor
     with no neighbour of its region passing, another region's neighbour that passes. Nothing passing,
-    it stays as it is. When every join wraps, one holding 80% of `floor` stays; a smaller one joins
+    it stays as it is. When every join wraps, one holding 80% of its floor stays; a smaller one joins
     anyway and the ring cut takes it apart.
     With no neighbour left in its region (a small region, or Osttirol cut off from Tirol) it joins one
-    of another region, unless it already holds 80% of `floor` (by land or across water). An island
+    of another region, unless it already holds 80% of its floor (by land or across water). An island
     (no land border with any unit) joins the most populous zone of its region within ISLAND_KM, or
     within 10 km once it holds ZONE_MIN_POP (the Isle of Wight stays alone). One that can join nothing
     stays as it is (Ceuta). With `contiguous` (T-897), a zone with no land neighbour left joins the
@@ -261,9 +255,18 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
 
     km2 = {i: simple[i].area / 1e6 for i in free}
 
+    def km2_of(ids):
+        return sum(km2[i] for i in ids)
+
+    def floor(z):  # read as the zone grows: it stops once its people reach the floor of the land it has
+        return size.floor(km2_of(zones[z]))
+
+    def cap(z, o):
+        return size.cap(km2_of(zones[z] + zones[o]))
+
     def full(z):
         n = ppl(z)
-        return n >= floor or (big_km2 and n >= ZONE_MIN_POP and sum(km2[i] for i in zones[z]) >= big_km2)
+        return n >= floor(z) or (big_km2 and n >= ZONE_MIN_POP and km2_of(zones[z]) >= big_km2)
 
     farea = {k: ("f", f) for f, ks in (fixed_units or {}).items() for k in ks}
     flows = flows or {}
@@ -306,7 +309,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         if join_km and ground_km(centre(z), centre(o)) > join_km:
             return False, f"centres {ground_km(centre(z), centre(o)):.0f} km apart"
         to = travel(z)
-        top = max((v for a, v in to.items() if a[0] != "z" or a[1] not in barred), default=0.0)  # T-1994
+        # T-1994; T-6927: a metro row or pack is no partner z could join
+        top = max((v for a, v in to.items() if a[0] == "d" or (a[0] == "z" and a[1] not in barred)), default=0.0)
         r = to.get(("z", o), 0.0) / top if top else 0.0
         if r >= PARTNER_SHARE:
             return True, f"partner {r:.2f}"
@@ -394,7 +398,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
             border = {o: ln for o, ln in nb.items() if region[o] == region[z]}
             # T-788: Rijeka and Istria (0.46M) took all of Slavonia across the region line, a zone 460 km
             # long; one near the floor stays as it is rather than join another region's
-            if not border and n < 0.8 * floor:
+            if not border and n < 0.8 * floor(z):
                 border = dict(nb)
             island = all(j in zones[z] for i in zones[z] for j in adj[i])
             into, how, why = None, "", "no zone beside it"
@@ -408,19 +412,19 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 how = f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, shared border {km:.0f} km"
             elif border:
                 c = centre(z)
-                fit = sorted((o for o in border if n + ppl(o) <= cap), key=lambda o: math.dist(c, centre(o)))
+                fit = sorted((o for o in border if n + ppl(o) <= cap(z, o)), key=lambda o: math.dist(c, centre(o)))
                 how = "nearest centre"
-                if not fit and n >= 0.8 * floor:
+                if not fit and n >= 0.8 * floor(z):
                     why = "no neighbour within the cap"
                 elif not fit:  # nothing fits: the smallest, so no zone grows far past the cap
                     fit = sorted(border, key=lambda o: (ppl(o), -border[o]))
                     how = "smallest neighbour, none within the cap"
                 ok = {o: accept(z, o) for o in fit}
                 good = [o for o in fit if ok[o][0]]
-                if fit and not good and n < 0.8 * floor:
+                if fit and not good and n < 0.8 * floor(z):
                     # T-1140: as when its region has no zone left, another region's neighbour (Kootenai
                     # ID with Spokane)
-                    other = sorted((o for o in nb if o not in border and n + ppl(o) <= cap), key=lambda o: math.dist(c, centre(o)))
+                    other = sorted((o for o in nb if o not in border and n + ppl(o) <= cap(z, o)), key=lambda o: math.dist(c, centre(o)))
                     ok.update({o: accept(z, o) for o in other})
                     good = [o for o in other if ok[o][0]]
                     if good:
@@ -433,7 +437,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     into = next((o for o in fit if not wraps(z, o)), None)
                     if into is not None:
                         how += (" that wraps nothing" if into != fit[0] else "") + f", {ok[into][1]}"
-                    elif into is None and n < 0.8 * floor and only is None:
+                    elif into is None and n < 0.8 * floor(z) and only is None:
                         into, how = fit[0], "every join wraps; left to the ring cut"
                     elif into is None:  # a cut's half joining anyway would only rebuild the ring
                         why = "every join would wrap"
@@ -442,7 +446,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # strait reaches, to the nearest zone, its own region's first; another region's only under
                 # 80% of the floor, as by land (T-1015: South Jersey took Delaware's zone across the bay)
                 pools = [same] + ([[o for o in zones if o != z and region[o] != region[z] and o not in barred]]
-                                  if n < 0.8 * floor else [])
+                                  if n < 0.8 * floor(z) else [])
                 for pool in pools:
                     near = [(d, pool[k]) for k, d in ground_near(g, [geo(o) for o in pool], WATER_GAP_KM * 1000).items()]
                     if near:
@@ -634,7 +638,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     touched.add(lead if to[0] == "z" else rest[0])
                 continue
             got = cut(a, c) if len(zones[a]) > 1 else None
-            if not got and t == "z" and ppl(a) + ppl(b) <= cap:
+            if not got and t == "z" and ppl(a) + ppl(b) <= cap(a, b):
                 # one unit round a city (Wrocławski round Wrocław) takes what it wraps
                 lines.append(f"  ring cut {rnd + 1}: {by[a].name} wraps {by[b].name}, joined")
                 for i in zones[b]:
@@ -676,15 +680,16 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
             seen |= piece
             pieces.append(sorted(piece, key=lambda i: -by[i].free))
         # over the cap only by the FUA itself: its biggest outlying piece that can be a zone goes, until it fits
-        n, shed = sum(by[i].free for i in ids), []
+        n, shed, left = sum(by[i].free for i in ids), [], set(ids)
         for p in sorted(pieces, key=lambda p: -sum(by[i].free for i in p)):
             m = sum(by[i].free for i in p)
-            if n <= cap or m < ZONE_ALONE_MIN:
+            if n <= size.cap(km2_of(left)) or m < ZONE_ALONE_MIN:
                 break
             if sum(cu.get(i, 0.0) for i in p) >= FUA_CUT_SHARE * tot:  # part of the centre, which stays whole
                 continue
             shed.append(p)
             n -= m
+            left -= set(p)
         out = {i for p in shed for i in p}
         keep = sorted((i for i in ids if i not in out), key=lambda i: -(by[i].free if whole.get(i) == f else -1))
         for grp in [keep] + shed:
@@ -760,69 +765,6 @@ def carried_names(iso, old, by, groups):
             pt = shapely.Point(*FWD.transform(*r["origin"]))
             place = next((i for i in us if by[i].geom.contains(pt)), None)
         out[us[0] if place is None else place] = (name, r["id"])
-    return out
-
-
-def commute_flows(iso):
-    """{home unit: {work unit: workers}} from COMMUTE_FLOWS, or None for a country without. The ACS
-    table gives Connecticut by planning region, which matches no 2020 county."""
-    path = COMMUTE_FLOWS.get(iso)
-    if not path:
-        return None
-    import pandas as pd
-    t = pd.read_excel(path, header=None, skiprows=8, dtype=str).iloc[:, [0, 1, 4, 5, 8]]
-    t.columns = ["hs", "hc", "ws", "wc", "n"]
-    t = t.dropna(subset=["hs", "hc", "ws", "wc"])
-    out = collections.defaultdict(dict)
-    for h, w, n in zip(t.hs.str.zfill(2) + t.hc.str.zfill(3), t.ws.str[-2:] + t.wc.str.zfill(3),
-                       pd.to_numeric(t.n, errors="coerce").fillna(0)):
-        out[h][w] = out[h].get(w, 0.0) + float(n)
-    return out
-
-
-def both_ways(flows, ids):
-    """Home-to-work `flows` as travel between distinct units of `ids`, both directions summed."""
-    ids = set(ids)
-    out = collections.defaultdict(dict)
-    for h, row in flows.items():
-        if h not in ids:
-            continue
-        for w, n in row.items():
-            if w != h and w in ids and n:
-                out[h][w] = out[h].get(w, 0.0) + n
-                out[w][h] = out[w].get(h, 0.0) + n
-    return out
-
-
-def gravity_flows(points):
-    """Travel both ways between distinct keys of {key: (x, y, people)} (Mollweide m): people summed on
-    GRAVITY_KM cells, people x people x d^-0.8 exp(-d/30 km) over cell pairs within GRAVITY_REACH_KM,
-    d at least 2 km (T-1140)."""
-    from scipy.spatial import cKDTree
-    keys = [k for k, (_, _, p) in points.items() if len(p) and float(p.sum()) > 0]
-    xs, ys, ps, us = [], [], [], []
-    m = GRAVITY_KM * 1000.0
-    for n, k in enumerate(keys):
-        x, y, p = points[k]
-        _, inv = np.unique(np.floor(x / m) * 1e7 + np.floor(y / m), return_inverse=True)
-        s = np.bincount(inv, weights=p)
-        xs.append(np.bincount(inv, weights=x * p) / s)
-        ys.append(np.bincount(inv, weights=y * p) / s)
-        ps.append(s)
-        us.append(np.full(len(s), n, np.int64))
-    out = collections.defaultdict(dict)
-    if not keys:
-        return out
-    x, y, p, u = (np.concatenate(a) for a in (xs, ys, ps, us))
-    t = cKDTree(np.c_[x, y])
-    d = t.sparse_distance_matrix(t, GRAVITY_REACH_KM * 1000.0, output_type="coo_matrix")
-    a, b, dist = d.row, d.col, d.data
-    keep = u[a] != u[b]
-    a, b, dist = a[keep], b[keep], np.maximum(dist[keep] / 1000.0, 2.0)
-    w = p[a] * p[b] * dist ** -0.8 * np.exp(-dist / 30.0)
-    pair, inv = np.unique(u[a] * len(keys) + u[b], return_inverse=True)
-    for k, v in zip(pair, np.bincount(inv, weights=w)):
-        out[keys[k // len(keys)]][keys[k % len(keys)]] = float(v)
     return out
 
 
@@ -1280,10 +1222,10 @@ def metro_remnants(zby, free, members, by, grow, fixed, fixed_units, travel, lev
     return dict(out), lines + list(notes.values())
 
 
-def mend_zones(groups, zby, pk, cap):
+def mend_zones(groups, zby, pk, size):
     """T-3012: every zone one piece of land. `groups` {lead: [group ids]} in place: each zone's pieces (land_pieces over its
     groups, cut by the packs) but the one with the most people move whole to the zone they touch with the longest border
-    that stays within `cap`, else become a zone of their own. Lines for the plan's merge log."""
+    that stays within the cap of their joined land (`size`), else become a zone of their own. Lines for the plan's merge log."""
     cuts = [q["geom"] for q in pk.values()]
     ctree = STRtree(cuts) if cuts else None
     land = Land([(i, u.geom) for i, u in zby.items()] + [(("pack", k), g) for k, g in enumerate(cuts)])
@@ -1300,6 +1242,7 @@ def mend_zones(groups, zby, pk, cap):
             if len(land_pieces(parts, land)) > 1:
                 out.append(f"  {zby[i].name}: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)")
     tot = {lead: sum(zby[i].free for i in ids) for lead, ids in groups.items()}
+
     for lead in list(groups):
         ids = [i for i in groups[lead] if not geo[i].is_empty]
         pcs = land_pieces({i: geo[i] for i in ids}, land)
@@ -1313,7 +1256,7 @@ def mend_zones(groups, zby, pk, cap):
             g = unite([geo[i] for i in pc]).buffer(TOUCH_M)
             best = None
             for other, oids in groups.items():
-                if other == lead or tot[other] + n > cap:
+                if other == lead or tot[other] + n > size.cap(sum(zby[i].geom.area for i in oids + pc) / 1e6):
                     continue
                 b = overlay(g, "intersection", unite([geo[i] for i in oids if not geo[i].is_empty])).area if oids else 0.0
                 if b > 0 and (best is None or b > best[0]):
@@ -1327,7 +1270,7 @@ def mend_zones(groups, zby, pk, cap):
                 new = max(pc, key=lambda i: zby[i].free)
                 groups[new] = list(pc)
                 tot[new] = n
-                out.append(f"  {zby[lead].name}: {names} ({n:,.0f}) apart from its zone, touching no zone within {cap:,}: a zone of its own (T-3012)")
+                out.append(f"  {zby[lead].name}: {names} ({n:,.0f}) apart from its zone, touching no zone within the cap: a zone of its own (T-3012)")
     return out
 
 
@@ -1726,7 +1669,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 "people, not zoned (T-2344)")
         src = doc["unit_sources"][iso]
         rule = ZONE_RULES.get(iso, {})
-        floor, cap = rule.get("floor", ZONE_FLOOR), rule.get("cap", ZONE_CAP)
+        size = zone_size(rule)
         min_density = rule.get("min_density", MIN_DENSITY.get(iso, ZONE_MIN_DENSITY))
         # a zone row the runner has moved on (built, gated, shipped, parked) keeps its units; only
         # planned ones are regrouped (T-788: Anita's 0.5M floor came mid-wave), all with `replan`. A row
@@ -1787,9 +1730,9 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             dens = u.free / (u.geom.area / 1e6)
             if u.id in was_zoned:
                 free.append(u.id)
-            elif reach and near[u.id] < reach[1] and u.free < DEAD_KEEP * floor and u.id not in corridor:
+            elif reach and near[u.id] < reach[1] and u.free < size.keep and u.id not in corridor:
                 dead.append({"unit": u.id, "name": u.name, "people": round(u.free), "within_reach": round(near[u.id])})
-            elif dens < min_density and u.free < DEAD_KEEP * floor and level is None:  # a group's own, below
+            elif dens < min_density and u.free < size.keep and level is None:  # a group's own, below
                 dead.append({"unit": u.id, "name": u.name, "people": round(u.free), "per_km2": round(dens, 1)})
             else:
                 free.append(u.id)
@@ -1924,7 +1867,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             zfree, members = [], {}
             for g, mem in got:
                 dens = g.free / (g.geom.area / 1e6)
-                if dens < min_density and g.free < DEAD_KEEP * floor and not any(i in was_zoned for i in mem):
+                if dens < min_density and g.free < size.keep and not any(i in was_zoned for i in mem):
                     dead += [{"unit": i, "name": by[i].name, "people": round(by[i].free), "group": g.name,
                               "per_km2": round(dens, 1)} for i in mem]
                     continue
@@ -1961,7 +1904,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
         takers = {r["id"] for r in plan_rows if (r.get("units") or {}).get(iso) and not held_row(r) and r["id"] not in old}
         arms_to = {}
-        groups, lines = zone_groups(zunits, zfree, region, floor, cap, rule.get("contiguous", False), fixed, travel,
+        groups, lines = zone_groups(zunits, zfree, region, size, rule.get("contiguous", False), fixed, travel,
                                     fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones,
                                     alone_min, takers, arms_to)
         for k, add in arms_to.items():  # T-1375: an arm a ring cut shed to the row it wrapped
@@ -1991,7 +1934,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     lines.append(f"  {zby[lead].name}: corridor units split by route into {len(parts)} zones (T-3287)")
         # after the route split, which leaves a route's towns apart where the other route holds the land between
         # (T-5059: Marathon in six pieces inside Thunder Bay's)
-        lines += mend_zones(groups, zby, pk, cap)
+        lines += mend_zones(groups, zby, pk, size)
         if alone_min:  # T-897: no pack for an islet of a few hundred people that can join nothing
             for lead in [k for k, ids in groups.items() if sum(zby[i].free for i in ids) < alone_min]:
                 n = sum(zby[i].free for i in groups[lead])
@@ -2133,12 +2076,13 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             log(f"  {k} {r['name']} takes {'the gap ' if zone else ''}{', '.join(by[i].name for i in add)} "
                 f"({sum(by[i].free for i in add):,.0f} people), set planned to be rebuilt ({'T-3287' if zone else 'T-3375'})")
         rec = {"built": str(datetime.now().date()), "task": rule.get("task", "T-897" if iso in ZONE_RULES else "T-788"),
-               "rule": f"free units at or over {min_density:g} people a km2 (or holding {DEAD_KEEP * floor:,.0f})"
+               "rule": f"free units at or over {min_density:g} people a km2 (or holding {size.keep:,.0f})"
                        + (f" with {reach[1]:,} people within {reach[0]:g} km of their centre (T-1191)" if reach else "")
                        + (f", taken by their parent at level {level} (T-1191)" if level is not None else "")
-                       + f", grouped in their region until each zone holds {floor:,}"
+                       + f", grouped in their region until each zone holds the floor for its land ({size.floor(1000):,.0f} at 1,000 km2, "
+                       f"{size.floor(10450):,.0f} at 10,450, {size.floor(100000):,.0f} at 100,000)"
                        + (f" (or {ZONE_MIN_POP:,} over {big:,.0f} km2)" if big else "")
-                       + f": under {ZONE_MIN_POP:,} into the zone it travels with most, then a neighbour keeping both within {cap:,} "
+                       + f": under {ZONE_MIN_POP:,} into the zone it travels with most, then a neighbour keeping both within the cap of their joined land ({size.cap(10450):,.0f} at 10,450 km2) "
                        f"that is a travel partner ({PARTNER_SHARE:.0%} of its biggest partner's travel), else one making a compact zone "
                        f"({COMPACT_HULL:.0%} of its convex hull, or within {COMPACT_SLACK:.2f} of the bigger part's; its people's ground "
                        f"detour within {MOUNTAIN_RISE:.2f} of the flatter part's, T-4687) unless both hold "
@@ -2146,7 +2090,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                        + (f", never between people centres over {rule['join_km']:g} km apart" if rule.get("join_km") else "")
                        + ", partners first, "
                        f"each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under "
-                       f"{0.8 * floor:,.0f} another region's passing neighbour when its own region has none; nothing passing, it stays; "
+                       f"80% of its floor another region's passing neighbour when its own region has none; nothing passing, it stays; "
                        f"islands the most populous zone within {ISLAND_KM:g} km (10 km from {ZONE_MIN_POP:,}); then each zone still "
                        f"wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel "
                        + ("from the commuting table" if flows else f"by gravity on GHSL people ({GRAVITY_KM:g} km cells, within {GRAVITY_REACH_KM:g} km)")
