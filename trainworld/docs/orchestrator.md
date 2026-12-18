@@ -151,7 +151,9 @@ its slot: stop that one, and it goes back to Up next.
 - **Rule wording she approves is plain**: what the player does and what the game does, in everyday words (trip, stop, outward,
   return), no internal terms (run 0, slot, cycle); explain the rule it changes in a line first. Every message that asks about a
   rule quotes its old and new wording in that message, however often it was quoted before (her 12-16: "i don't like how you
-  omitted the rule text ... so i have to scroll back up to find it").
+  omitted the rule text ... so i have to scroll back up to find it"). Lay it out on separate lines, never one paragraph: what it
+  fixes, the old wording, the new wording, and each other point (a rule folded in, the price) on its own line; the context stays (her
+  12-18 on R33: "i do want context. it's just that you presented it as a block when it should have been on more lines").
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
   you start on a task, its model (Neon, Opus, Sonnet, Fable) and, when it isn't the default above, why.
