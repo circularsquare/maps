@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-17 16:20 (orchestrator, to t6668b):** Orchestrator: Opus review PASS (artifacts/trainworld/claude/t6668b-review.md). I deleted app/src/game/legacyRetry.ts in your tree (staged). The 5 Helsinki L10 diffs fail on master too (not yours); your 28 level 80-93 diffs are the plan's expected ones and I'll pin them at landing. Run npm run check --prefix trainworld/app and gates.mjs --change delete once more, no other test runs, then report with Fate: done.
 
+**Call made mid-build, 12-18 03:01 (orchestrator, to t6668c):** Opus review findings: artifacts/trainworld/claude-reviews/t6668c.md (FIX, 1 finding, no plan change). Fix it, then run the full Rust suite (agent_cargo.py test --full), npm run check, the gates, and the held-saves conversion check if your brief allows it (else say it is owed to landing), and report. List every in-game string removed, old text exactly as shown. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 Candidate 7 of artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md, her 12-15 "yes, this sounds
 great", which overrides her 12-12 yes on D6. Written against master fb25b7ccb. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. This is a removal: no rule is
