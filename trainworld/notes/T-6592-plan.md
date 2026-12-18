@@ -129,6 +129,8 @@ where they were 14.1 (still 120% of the narrower lone line). Trains stay on thei
 ## Not asked for (one question each)
 - Trains sticking out by up to 2 px at zoom 15.3-16.5: OK, or should trains follow the line's drawn tracks there (a
   follow-up: one more reader of the spread in the train shader)? I'd accept it; it keeps "trains on their track" literal.
+  **Her answer 12-18 ~11:25: "yes trains can stick out past theirdrawn lines."** Landing 2 waits only on the
+  Line-vs-Traffic width list (artifacts/trainworld/review/line-widths-line-vs-traffic.md) being folded into one plan.
 - Lines are still narrower through station boxes (the box cap, T-236). Keep that?
 - A planned stretch of a line keeps blueprint's narrower look. Keep that?
 - Idea: Traffic could grow each line into its tracks at its own width, as Line view will (fits T-6909).
