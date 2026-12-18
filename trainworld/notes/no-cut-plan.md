@@ -112,14 +112,14 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 
 | Country | Task | Held jobs | Reach | Fit board | Combined job |
 |---|---|---|---|---|---|
-| Ukraine | T-6988 | t3375-kyi | 5 km: census 2001 has oblast of work only, 0.41 per 100 in another oblast, mostly inside kyi; live between 1.73 (scratch/nocut-reach-a/findings.md) | no | no |
-| Cambodia | T-6989 | t2107-kh, t5571-kh-ret, t5571-kh-build | 5 km: census 2008 place of work, ~0.8 per 100 between our packs, between Brazil and Mexico (scratch/nocut-reach-b/findings.md) | no | no |
-| Thailand, Myanmar | T-6990 | t4366-mso-plan, t4366-origins (after T-6646) | 5 km each by analogy: none open (scratch/nocut-reach-b/findings.md) | no | no |
-| Turkey | T-6991 | t4562-ankara, t4876-ank-tr | 5 km by analogy with Korea and Mexico (orch 0, 12-18): the 2011 survey's province-of-work table isn't open; live between 1.89 (scratch/nocut-reach-a/findings.md) | no | no |
-| India | T-6992 | t3033-in-*, t5059-in-plan, t4876-mum-in-maharashtra, t5571-in-* | ~5 km, census 2011 B-28 (T-6293); not in borders.json | no | no |
-| Pakistan | T-6993 | t3033-pk-*, t4366-mwh-plan, t5571-pk-* | 5 km by analogy with India: none open (scratch/nocut-reach-b/findings.md) | no | no |
-| Saudi Arabia | T-6994 | t3033-sa-*, t4876-riy-sa | 10 km, written as a choice: no census figure; Riyadh's work trip ~21.6 km from phone data, high income, drives (scratch/nocut-reach-b/findings.md) | no | no |
-| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca | ~15 km proposed: census 2021 flows 1.60 per 100 between our packs (a lockdown month; 2016 about 1.95), live 1.74. Stage 2 needed: Montreal-Ottawa-Quebec set at 15 km against 1.71 (scratch/nocut-reach-a/findings.md) | no | no |
+| Ukraine | T-6988 | t3375-kyi | 5 km: census 2001 has oblast of work only, 0.41 per 100 in another oblast, mostly inside kyi; live between 1.73 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.73 | no |
+| Cambodia | T-6989 | t2107-kh, t5571-kh-ret, t5571-kh-build | 5 km: census 2008 place of work, ~0.8 per 100 between our packs, between Brazil and Mexico (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 5.92 | no |
+| Thailand, Myanmar | T-6990 | t4366-mso-plan, t4366-origins (after T-6646) | 5 km each by analogy: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between TH 4.03, MM 3.00 | no |
+| Turkey | T-6991 | t4562-ankara, t4876-ank-tr | 5 km by analogy with Korea and Mexico (orch 0, 12-18): the 2011 survey's province-of-work table isn't open; live between 1.89 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.89 | no |
+| India | T-6992 | t3033-in-*, t5059-in-plan, t4876-mum-in-maharashtra, t5571-in-* | ~5 km, census 2011 B-28 (T-6293); not in borders.json | with cut 12-18, between 5.79 | no |
+| Pakistan | T-6993 | t3033-pk-*, t4366-mwh-plan, t5571-pk-* | 5 km by analogy with India: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 4.20 | no |
+| Saudi Arabia | T-6994 | t3033-sa-*, t4876-riy-sa | 10 km, written as a choice: no census figure; Riyadh's work trip ~21.6 km from phone data, high income, drives (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 1.41 | no |
+| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca | ~15 km proposed: census 2021 flows 1.60 per 100 between our packs (a lockdown month; 2016 about 1.95), live 1.74. Stage 2 needed: Montreal-Ottawa-Quebec set at 15 km against 1.71 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.74 | no |
 | Brazil | T-6996 | t3747-br (failed 12-09) | 5 km, census 2010 centre-west (T-6293); not in borders.json | at 10 km (T-6732 rule) | no |
-| Haiti | T-6997 | t3754-relax, t3754-run | 5 km by analogy: none open (scratch/nocut-reach-b/findings.md) | no | no |
+| Haiti | T-6997 | t3754-relax, t3754-run | 5 km by analogy: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 3.84 | no |
 | (all zones) | T-4722 | t4722-spikes, t4722-outlines | outlines only, no solve: not a no-cut job | | |
