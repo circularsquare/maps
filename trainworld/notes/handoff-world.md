@@ -25,7 +25,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia solved and shipped 12-18
    (one job, t5571-kh-build; T-2107 closed): between 5.50 -> 4.94 against census about 0.8, flows mostly phn out to
    Samraong Tong, S'ang, Bati. Asked her 12-18 whether to accept or look into it; T-6989 open until she answers.
-   A rebuild's join solves its whole unit, so no extra solve job. Next in player order: TH/MM (after T-6646), TR, IN, PK, SA, BR, HT, CA.
+   A rebuild's join solves its whole unit, so no extra solve job. Thailand with Myanmar prepared (d11df17c6), held
+   on her Cambodia answer; lift t4366-mso-plan and t4366-origins to run. Next in player order: TH/MM (after T-6646), TR, IN, PK, SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
