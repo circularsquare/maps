@@ -61,6 +61,13 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   git('commit', '-qm', 'base');
   const gates = (...files) => sourceGates(dir, files.map((f) => `trainworld/${f}`), 'master', null);
   put('docs/track-rules.md', '| R1 | x | rule | | none yet |');
+  const css = 'app/src/ui/panel.css';
+  for (const selector of ['.sub:has(.alert-mark) > :first-child', '.a:has(.b)>*', '.a:not(:has(.b)) li:last-child']) {
+    put(css, selector + ' {}');
+    assert.throws(() => gates(css), /broad selector.*Put a class/);
+  }
+  put(css, '.sub:has(.alert-mark) > .summary, .other span {}');
+  assert.doesNotThrow(() => gates(css));
   const track = 'sim/src/track/x_tests.rs';
   put(track, '#[test] fn keeps_rails() {}');
   assert.throws(() => gates(track), /New track tests no rule row names: trainworld\/sim\/src\/track\/x_tests.rs keeps_rails/);

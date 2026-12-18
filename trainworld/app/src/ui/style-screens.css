@@ -259,7 +259,7 @@
   .guide { width: 184px; }
   .guide-title { cursor: pointer; }
   .guide:not(.open) .guide-steps li:not(.now) { display: none; }
-  .guide:not(.open) .guide-steps:not(:has(.now)) li:last-child { display: grid; }
+  .guide:not(.open) .guide-steps:not(:has(.now)) [data-step]:last-child { display: grid; }
 }
 /* T-1433: the trouble list in the map's lower right corner, as far in from the bottom as from the right (T-2571); quiet when shut */
 .trouble { position: absolute; right: 10px; bottom: 10px; z-index: 4; zoom: var(--ui, 1);
@@ -555,7 +555,7 @@ svg { direction: ltr; }
 :root[dir="rtl"] .find-icon { left: auto; right: 8px; }
 :root[dir="rtl"] .find-box.with-icon > input { padding-left: 24px; padding-right: 28px; }
 :root[dir="rtl"] .acct-start { right: auto; left: 10px; }
-:root[dir="rtl"] .start-box:has(.acct-start) h1 { padding-right: 0; padding-left: 32px; }
+:root[dir="rtl"] .start-box:has(.acct-start) #start-title { padding-right: 0; padding-left: 32px; }
 :root[dir="rtl"] .fb-dot { right: auto; left: 3px; }
 :root[dir="rtl"] .fb-thumb-x { right: auto; left: 2px; }
 :root[dir="rtl"] .cm-note { left: auto; right: 8px; }

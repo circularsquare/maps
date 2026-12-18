@@ -179,11 +179,31 @@ function trackRulesGate(dir, files, into) {
   return wordCount(text);
 }
 
+// Broad targets after :has() can make a tool-tag insertion restyle every station label.
+function cssGate(dir, files, into) {
+  for (const { file, after } of sourcePairs(dir, files, into, (f) => f.endsWith('.css'))) {
+    const css = after.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const match of css.matchAll(/:has\(/gi)) {
+      let end = match.index + match[0].length;
+      for (let depth = 1; depth && end < css.length; end++) {
+        if (css[end] === '(') depth++;
+        if (css[end] === ')') depth--;
+      }
+      const tail = css.slice(end).split(/[,{}]/, 1)[0];
+      if (/(?:\s|[>+~])(?:\*|:first-child|[a-z][\w-]*)(?=[:\s>+~]|$)/i.test(tail)) {
+        throw new Error(file + ': broad selector after :has() in ' + css.slice(match.index, end) + tail.trimEnd()
+          + '. Put a class on the target and select it directly to avoid page-wide restyles.');
+      }
+    }
+  }
+}
+
 // -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (no ## Deletes check).
 export function sourceGates(dir, files, into, gate) {
   const long = lineLimitIn(dir, files, into);
   if (long.length) throw new Error(lineLimitMessage(long));
   windowGate(dir, files, into);
+  cssGate(dir, files, into);
   shapeOpGate(dir, files, into);
   swapGate(dir, files, into);
   trackWriteGate(dir, files, into);
