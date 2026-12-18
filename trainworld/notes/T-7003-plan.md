@@ -1,5 +1,7 @@
 # T-7003 plan: zoomed in, single track high speed is a plain solid line
 
+**Call made mid-build, 12-18 12:42 (orchestrator, to t7003):** Opus visual review: artifacts/trainworld/claude-reviews/t7003-visual.md (FIX - 4, all evidence gaps, no code fault found). Reshoot: (1) master beside after for every frame (serve master's build on a second port, same save and camera); (2) New York Road with Line view really selected (check the view toggle took before each shot, e.g. compare with the Traffic shot); (3) Traffic from z16.2 to z16.6 every 0.05, master beside after, to show whether the white fades or drops; (4) one frame at z17+ with a regular line beside a single high speed line; (5) say whether the red/orange stripe on the yellow below z16.3 is on master too. Fix code only if the master comparison shows a real fault. Report with the sheet paths.
+
 Written 12-18 against master 449307059 (STROKE_VS last changed by d1c42354d). Read only; nothing run. Paths under
 `trainworld/app/src/` unless they say otherwise. Rewritten after her 12-18 ~12:45 change of target: keep master's high
 speed look, no return to 0.4.7.4 (she found 0.4 inconsistent: one single-track branch solid, the other striped).
