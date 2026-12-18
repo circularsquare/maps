@@ -34,6 +34,21 @@ meanwhile.
   at 83-91%; the top bar's "Loading data…" for bubbles had its own 3 s guess to 95%, never the half-bar shift, and
   never looked at the running solve. Now a guess stops at half; past half only on the workers' own-pace time left.
 
+## Panning with a build tool lags on big saves
+
+- Her words: 12-17: "panning on large saves while in station placing and track placing mode is still laggy on big saves. i
+  think this is the second time you've said it was done and i didn't notice any real change, so maybe theres a misunderstanding
+  somewhere? the lag doesn't scale with how much is on screen, just how much is in the world. i can be in a different country and
+  itll feel slow."
+- Claimed fixes: T-6891, T-6892, T-6894 (12-17), each checked only on a fresh Berlin game.
+- Why they didn't hold (notes/pan-lag-world-size-2026-12-17.md, measured on asianita-day633): a CSS `:has()` rule from 12-12
+  (style-inspector.css, the line panel's alert text) makes Chrome restyle the whole page, one label per station across the world,
+  on every tool tag change: 16-29 ms each, 0.9 ms without it. The earlier tasks cut per-frame work that was small. Open: T-6936
+  (the rule), T-6937 (Snap beside), T-6938 (marks rebuilt each frame), T-6939 (terrain tint stall).
+- 12-17 ~22:40, on 8800 a075294de (T-6936 in): "pan speed feels great btw! and yeah with snap beside it's still a bit alggy"
+  (T-6937). Tool panning closed by her word. New, with no tool: "it does feel a tad laggy to pan even when no construct tool is
+  selected ... seems to scale with size of world ... even if i'm just looking at empty space" (T-6946, being profiled).
+
 ## Edits on her Asia save take about a second
 
 - Her words: 11-24 18:50: 1 s between track clicks, stations 1 s to show. 11-25 00:51: "the game reworking the whole
