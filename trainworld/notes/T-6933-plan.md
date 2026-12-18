@@ -1,108 +1,151 @@
 # T-6933 plan: "No room for crossovers" says turnback only at a real turnback
 
-**Call made mid-build, 12-17 21:51 (orchestrator, to t6933):** Diagnosis by Opus (read trainworld/notes/T-6933-diagnosis.md in your tree first): your code is right; the test's fixture is at fault. Tightening the gaps also blocked the fixture's own move of the express onto the other track, so the test failed in its setup. Change only t6933_through_crossover_refusal_names_both_stations, in the order the diagnosis gives: add Mid at 120 m, move both stops to the express track while Mid is still 120 m, then set Mid to 280 m, then finalize and add_stop(l, mid); keep half_gap and the asserts as they are. If setting Mid to 280 m is refused because of a leftover crossover, assert line_crossovers is empty after the moves and report instead of retuning. Then run your full tests (agent_cargo.py test --full) and report. A failing test otherwise: fix your code and keep going; ask before changing any test's expected result, loosening a check or changing a rule.
+**Calls:** 12-18 design round after the Opus review FAIL (artifacts/trainworld/claude-reviews/t6933.md). What changed
+and why: `no_room_stops` becomes one rule with no run-index arithmetic (the tree had two different "is this a run end"
+tests in one function); every place that makes the issue's station pair uses it, including the failed slot lookup in
+`lay_candidate` (it called `stops_beside` directly) and the station-edit fallback in stations.rs (it still says
+"turnback at" for a through stop); the turnback test walks to the nearest **stop of the line**, not the nearest
+platform, which also closes the review's gap (a far turn running past an unserved platform beyond the end stop); the
+test asserts `no_room_stops` itself, folded into R80's t6390 fixture, and R80's cell goes back to master (t6313 back,
+nothing added). The earlier mid-build calls (12-17 21:51 and 22:08) were about a reach_tests.rs refusal fixture that
+could not be built; that test is gone and this plan replaces them.
 
-**Call made mid-build, 12-17 22:08 (orchestrator, to t6933):** Thanks, the assert did its job: the moves onto the express track leave crossovers, so the setup can't be done by moving stops. Build the line on the express track from the start instead: place the line's end stops directly on express_key's platforms when you create it (no platform_stop moves, so no lane-change crossovers), assert line_crossovers(l) is empty, then set Mid to 280 m, finalize_line_crossovers, add_stop(l, mid), existing asserts unchanged. One try: if the line can't be created on that track directly, stop and report which call refuses. Also add the test's name to the docs/track-rules.md Check cell the gate asks for (t6902 is not editing it now; docs never clash). Then agent_cargo.py test --full and report.
-
-Written 12-17 against master 6ddeb4219. Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing
-here was run. Diagnosis: notes/discord-seoul-refusals-2026-12-17.md, fault 2.
+Written 12-17 against master 6ddeb4219, rewritten 12-18 against master f2119bad0 and tree t6933 (working tree on
+ed07ba31b). Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run.
+Diagnosis: notes/discord-seoul-refusals-2026-12-17.md, fault 2.
 
 ## Simplest model and invariant
-- **Invariant:** a `NoRoomForCrossovers` refusal names the two stations either side of the spot the crossover needed,
-  read off the line's own cycle; it names one station twice (from == to) only for a turnback at the end of a run.
-- The app already reads from == to as "turnback at" and two names as "between" (`noRoomForCrossovers`, app/src/game/issues.ts).
-  So the fault is only in what `lay_candidate` (wasm/turns.rs) returns, and the fix is there. No app change, no new
-  format, no new text.
-- Today `lay_candidate` returns (station, station) in three places, two of them wrong:
-  - the slot lookup fails (`recs.slot_of`): (station, station) for any crossover;
-  - the stops-either-side walk (`near`) reads the *end* node of the crossover's entry both ways, so for a through
-    crossover whose piece ends at a station (Yongsan) both walks stop there: (Yongsan, Yongsan);
-  - the turn branch at a station with a platform: right only when that reversal is at a run end.
-- **Why nothing simpler works:** changing only the app (treat from == to as "between X and X") prints nonsense; adding a
-  turnback flag to the issue is a second piece of state that must agree with from/to, and every reader of the kind
-  string and `PlatReach::NoRoom` would carry it. The pair already encodes it; make the sim keep the encoding true.
-- **Track rules:** this is the preamble's "refused with its reason" and R80's refusal (`lay_candidate` is in R80's code
-  column). Rows added: none. Rows removed: none.
+- **Invariant:** a `NoRoomForCrossovers` refusal has from == to only when the crossover is a reversal whose nearest
+  stop of the line, walking the cycle back and walking it forward from the crossing, is the same stop, and that stop
+  is the first or last stop of one of the line's runs. Every other refusal names two different stations
+  (`stops_beside`), or one and `u32::MAX` where no second exists.
+- The app already reads from == to as "turnback at", two names as "between", and a missing name as the plain text
+  (`noRoomForCrossovers`, app/src/game/issues.ts:134-143). So the fault is only in which pair the sim builds. No app
+  change, no new format, no new text.
+- **One owner:** the pair is made in exactly two places on master (all others pass it through, grep below):
+  `lay_candidate`'s Err (wasm/turns.rs) and the station-edit fallback (wasm/stations.rs:1573). Both go through the
+  rule: `lay_candidate` calls `no_room_stops` on every failure exit; stations.rs has no crossing to walk, so it uses the
+  same end-stop test (`ends_line`) on the edited station: (node, node) if it ends the line, else (node, `u32::MAX`).
+- **Why the review's model, with one change:** its rule (same nearest platform station both ways, and an end stop)
+  is right and is one predicate. Walking to the nearest *stop of the line* instead of any platform station is the same
+  cost and answers the actual question ("whose turnback is this?"): an unserved platform between the end stop and a far
+  or lent turn point no longer hides the end stop. `stops_beside` keeps platform stations: it answers a different
+  question (which stations the spot lies between, for the player to find it), so the two walks are not copies.
+- **Why the end-stop test is needed and the index test is not:** a reversal partway along a run (the proposer running
+  in behind a through stop's platform) has the same stop both ways but is not a turnback; the end-stop test catches it.
+  A turnback past the platform reverses on bare track inside run 1, so `i + 1 == runs[0].len()` misses it; the stop
+  walk finds the end stop one entry back. Stops come from the stored stop lists already passed to `lay_candidate`
+  (`runs.runs`, the pending edit's stops), so no new state.
+- **Why not `run_turns`** (net/validate.rs:771, which owns run-end turns for timing): it needs the serve-walk visits;
+  far heavier for naming a refusal, and the stop walk now gets the far-turn case right too.
+- **Track rules:** the preamble's "refused with its reason" and R80's refusal (`lay_candidate` is in R80's code
+  column). Rows added: none. Rows removed: none. Rule text changed: none (R80 is at 27 of 30 words).
 
 ## Changes
 - **wasm/turns.rs**
-  - New free fn `crossing_at(net, all, c)`: the index where cycle entries `all` cross candidate `c` (the `at` search now
-    inline in `lay_candidate`). T-6932 reuses it.
-  - New free fn `stops_beside(net, all, i)`: the nearest station with a platform behind the start of entry `all[i]`'s
-    part (walking the cycle back from i) and the nearest at or ahead of its end (walking forward from i), so a through
-    crossover on a piece that ends at Yongsan gives (the station before, Yongsan). A station is either an entry-end node
-    with `platform_len > 0` or a station anchored on the part (`anchors_by_record`); the builder checks which form the
-    Seoul stations take (node 91 is Yongsan) and covers both. Where the forward walk would find only the backward
-    station again (a one-station loop), `to` is `u32::MAX`, which the app already shows as the plain "No room for a
-    crossover here." It replaces `near` and `stops`.
-  - `lay_candidate`:
-    - the failed slot lookup returns `stops_beside`;
-    - the turn branch returns (station, station) only when the reversal is at a run end (i + 1 is the length of
-      `cy.cycle.runs[0]`, or the last entry of the cycle) and the station has a platform; every other reversal (one
-      partway along a run, such as running in behind a through stop's platform) returns `stops_beside`;
-    - the through branch returns `stops_beside`.
-- **net.rs** `Issue::NoRoomForCrossovers`: one doc line on the variant: from == to is a turnback at that station.
+  - `crossing_at(net, all, c)` and `stops_beside(net, all, i)`: keep as in the tree, signatures unchanged.
+  - New free fn `ends_line(stops: [&[u32]; 2], st: u32) -> bool`: `st` is the first or last stop of a non-empty run.
+    (Not `runs::open_ends`: it skips loops and reads `RunStop.serves`; the cycle's stops are nodes.)
+  - `no_room_stops(net, stops: [&[u32]; 2], all, i) -> (u32, u32)`: replaces the tree's version (which takes
+    `&Cycle`). If entries `all[i]`, `all[i + 1]` (wrapping) run opposite ways: walk `net.path_nodes(..).1` back from
+    `i` and forward from `i`, both including `i`, at most one lap each, to the first node that is in either stop list;
+    if both find the same node and `ends_line(stops, it)`, return (it, it). Otherwise `stops_beside(net, all, i)`.
+    No index arithmetic on `runs[0].len()`, no `platform_len` in the turnback test.
+  - `lay_candidate`: every failure returns `Err(no_room_stops(&self.w.net, runs.runs, &all, i))`: the failed slot
+    lookup, `lay_turn` false and `lay_on_part` false. Simplest shape: one `laid: bool` from the three branches and one
+    exit at the end, so a later branch cannot skip the rule.
+- **wasm/stations.rs `lengthen_op`** (:1573, pre-existing): `relay.err().unwrap_or((node, node))` becomes
+  `unwrap_or((node, if ends_line(stops, node) { node } else { u32::MAX }))`, `stops` the line's stop nodes
+  (`run_stop_nodes`, net/cycle.rs, on its LineData). This branch runs when nothing was refused but the runs don't join
+  (the proposer's room gate dropped every candidate, T-6932's territory): an end stop keeps "turnback at", a through
+  stop gets the plain "No room for a crossover here." instead of a wrong "turnback at".
+- **net.rs** `Issue::NoRoomForCrossovers` doc line (tree has one): "`from == to` only for a turnback at one of the
+  line's end stops; `to == u32::MAX` names no second station."
 
-## Readers of what moves (lay_candidate's Err and the issue it becomes), by grep
-- turns.rs:513-535 `lay_input` (keeps the stops of the last refused candidate) -> crossovers.rs:1959/1975 placer
-  `PlacerOutcome::NoRoom` -> crossovers.rs:1993 `finish_placer`, platforms.rs:1094 `commit_order` (stop edits).
-- turns.rs:657 `lay_line` -> crossovers.rs:1478/1484 (line turnbacks), stations.rs:1571/1574 (station edits). Ignored at
-  crossovers.rs:2046, mend.rs:245, :328, turns.rs:631, detour.rs:105.
-- The issue: wasm.rs:606 kind string; copy.rs:98; platforms.rs:38, :580, :955; lines.rs:1138; app issues.ts:135-143 and
-  :185-187, stopMarkers.ts:526 (platform hover), lineTool.ts:262 and :322 (through `refusalText`). All read the pair
-  as they do now. Owner of all: track-rework (this task).
-- Tests: reach_tests.rs:259 expects `n:n` for an End station's own turnback: stays (a run-end reversal at a platform).
-  crossover_tests.rs:269 expects no refusal at all: unaffected.
+## Places that build `Issue::NoRoomForCrossovers` (grep on master f2119bad0)
+- Origins of the pair: wasm/turns.rs:305, :324-326, :329 (`lay_candidate`'s three Err exits) and wasm/stations.rs:1573.
+- Builders of the issue, all passing the pair through unchanged:
+  - wasm/crossovers.rs:1484 (`run_line_turnbacks_core`, from `lay_line` at :1478);
+  - wasm/crossovers.rs:1993 (`finish_placer`, from `PlacerOutcome::NoRoom` made at :1975 out of `lay_input` at :1959);
+  - wasm/platforms.rs:959 and wasm/lines.rs:1138 (from `PlatReach::NoRoom`, made at platforms.rs:1098 from the
+    placer and at :584 `reach_of` from the issue);
+  - wasm/stations.rs:1574 (`lengthen_op`, pair from :1573).
+- Readers: wasm.rs:606 kind string; copy.rs:98; platforms.rs:38 (hover numbers); app issues.ts:134-143, :184-187,
+  stopMarkers.ts:526, lineTool.ts via `refusalText`; clockEdits.ts:493 (presence only). Ignored `lay_line` results:
+  crossovers.rs:2046, mend.rs:245, :328, turns.rs:631, detour.rs:105. Owner of all: track-rework (this task).
+- Tests that read the pair: reach_tests.rs:259 (`t6340_short_room_squishes_then_names_the_station`) expects `n:n`
+  for an end station's turnback past its platform: stays, now via the stop walk. crossover_tests.rs:269 expects no
+  refusal: unaffected.
+
+## T-6932
+- `crossing_at` and `stops_beside` keep their signatures. `no_room_stops` changes to take the stop lists
+  (`[&[u32]; 2]`) instead of `&Cycle`. T-6932's `short_room` must return `no_room_stops(net, inp.runs().runs, &all, i)`
+  at the short candidate's crossing, not `stops_beside` (its own check, item "run-end turnbacks in short_room", asks
+  for this). When T-6932 later reaches station edits, `short_room` can replace stations.rs's `ends_line` fallback.
 
 ## Deletes
-- `near` and the `stops` closure in `lay_candidate` (replaced by `stops_beside`). Nothing else.
+- From the tree's `no_room_stops`: the index test (`i + 1 == cycle.runs[0].len() || i + 1 == n`), the second
+  `platform_len == 0` branch with its own walks and `run_end` closure, and the `&Cycle` parameter (and its import if
+  nothing else uses it).
+- The tree's test `t6933_stops_beside_names_stations_either_side` (turns_tests.rs:788-807): its claim moves into t6390.
+- The tree's edit to R80's Check cell in docs/track-rules.md: the file goes back to master's text exactly.
+- `near` and the `stops` closure (already gone in the tree).
 
 ## What the player will see
-- Daebang on line 14, before: "No room for a turnback crossover at Yongsan."
-  After: "No room for crossovers between Noryangjin and Yongsan." (the stations either side of where the crossover
-  goes; which two depends on the save, these are the likely ones).
-- Yongsan on line 14 (a through stop between Yeongdeungpo and Seoul), before: "No room for a turnback crossover at
-  Yongsan." After: "No room for crossovers between Yongsan and Seoul." (or the station before it).
-- A real turnback (a line ending at a station with no room behind its platform): unchanged, "No room for a turnback
-  crossover at {station}."
-- New player text: none. Both strings are already in the game (reused, en.json `issues.noRoomForCrossoversBetween`,
-  `issues.noRoomForTurnback`). No changelog item (only an alert's wording).
-- **Not asked for:** nothing added. The station hover for these clicks still shows the bulk tier (a dry click that
-  ends in this refusal sends tier -1); T-6932 fixes that, since it adds the same refusal on more clicks.
+- Daebang on line 14, before: "No room for a turnback crossover at Yongsan." After: "No room for crossovers between
+  Noryangjin and Yongsan." (the stations either side of the spot; which two depends on the save).
+- Yongsan on line 14 (a through stop), before: "No room for a turnback crossover at Yongsan." After: "No room for
+  crossovers between Yongsan and Seoul." (or the station before it).
+- A real turnback, at the end stop's platform or past it: unchanged, "No room for a turnback crossover at {station}."
+- Lengthening a through stop until a line breaks (automatic crossovers on), before: "No room for a turnback crossover
+  at {station}." After: "No room for a crossover here." Lengthening an end stop: unchanged.
+- New player text: none. All three strings are already in the game (reused): en.json `issues.noRoomForTurnback`,
+  `issues.noRoomForCrossoversBetween`, `issues.noRoomForCrossover`. No changelog item (only an alert's wording).
+- **Not asked for:** nothing added. The station hover for these clicks still shows the bulk tier; T-6932 fixes that.
 
 ## Edit time
-- No new work: `stops_beside` replaces `near` (the same walk, at most one lap of the cycle), and runs only when the placer
-  already failed. Hovers' dry clicks do nothing more.
+- Nothing on the success path. On a refusal, two walks of at most one lap with a stop-list lookup per step
+  (stops times entries, a few thousand comparisons on a big line), only after the placer already failed; dry-click
+  hovers that end in this refusal pay the same.
 
 ## Derived state
-- None. The stations are read from the cycle being laid.
+- None. The stops are the pending edit's stored stop lists; the stations are read from the cycle being laid.
 
 ## Production files
-- `trainworld/sim/src/track/wasm/turns.rs#lay_candidate#crossing_at#stops_beside`
+- `trainworld/sim/src/track/wasm/turns.rs#lay_candidate#crossing_at#stops_beside#no_room_stops#ends_line`
+- `trainworld/sim/src/track/wasm/stations.rs#lengthen_op`
 - `trainworld/sim/src/track/net.rs#Issue`
 
 ## Done command and tests
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
 - `node trainworld/checks/gates.mjs --change fix`
-- **Test** (in wasm/tests/reach_tests.rs, beside `t6340_short_room_squishes_then_names_the_station`), one fixture:
-  scene 9 `straight(3, ...)` from wasm/tests/scenes.rs, with the middle station's platforms on two of the three tracks
-  (`Build::station`'s count, as scene 5 `four_track` sets it) and lengthened until less than the tightest S is left at
-  its ends (the squeeze `t6340` does with `least`); an express line on the third track passing it. Adding the middle
-  station to the express refuses with `NoRoomForCrossovers:{l}:{a}:{b}`, a != b, the stations either side of the
-  crossover's spot. `t6340` keeps `n:n`.
-- If the fixture's refusal comes out as `LinePath` (the proposer finds no candidate at all), that is T-6932's case:
-  move the shape there and build the T-6933 test on a 4-track squeeze instead; stop after 2 tries and report the shape.
+- **Test:** fold into `t6390_a_line_turns_back_past_the_platform` (wasm/turns_tests.rs:150, already in R80's Check
+  cell). Its fixture is exactly the shape: line A (1500) to B (3000) passing platform station C (2860) without
+  stopping, turning back past B's platform. After its existing asserts, build `all` = `line_path(0)` then `back_path(0)`
+  and `stops` = `[&[A, B], &[B, A]]` (or the line's own stop nodes), then assert:
+  - at the reversal past B (the `i` where `all[i]`, `all[i + 1]` share a piece and run opposite ways, nearest B):
+    `no_room_stops == (B, B)`: a real turnback past the platform;
+  - at the wrap reversal at A: `(A, A)`;
+  - at the run-0 entry whose `path_nodes(..).1` is C (a through station, the Yongsan shape): `(A, C)`, and at the
+    run-1 one: `(B, C)`: never `(C, C)`;
+  - at the same reversal past B with stops `[&[A, C], &[C, A]]` (so B is not an end): a pair with from != to: a
+    reversal that is not at an end stop is never named a turnback.
+  If a value comes out different from these, stop and report the fixture's actual pair before changing an expected
+  result. `t6340` keeps `n:n`.
+- **Track rules:** no new test name, so no Check cell grows. t6313_a_line_turns_back_past_a_junction goes back under
+  R80 (it proves R80's placement past a junction, and the tree's swap left it in no row); R80's cell is master's.
 - Budget: "Trip figures, sim", no `--full` (no route or capacity moves); no figure diff.
 
 ## Goals
 - Refusal text only; no new refusal. Track 4 and 9 (refusal lists) are about drawing track and placing stations, not
-  stop clicks; Track 8 gets no new row. Performance 1 and 2: no new work. No goal gets less true.
+  stop clicks; Track 8 gets no new row. Performance 1 and 2: no new work on the success path. No goal gets less true.
 
 ## Estimate
-- About 40 changed lines plus one test. T-6340's builder runs (a similar refusal in turns.rs, Astra 6.7 min plus two
-  short Opus runs, agent-tokens.jsonl) suggest **25-35 min**, builder **Neon** (sim only).
+- On the existing tree: about 25 changed lines in turns.rs and stations.rs, minus about 20 (the tree's second branch
+  and its test), plus about 15 test lines in t6390, and one docs revert. With one `agent_cargo.py test` run and the
+  gates, **20-30 min** for a **Neon** builder (sim only).
 
 VERDICT: simplest
 edit time ok
 derived state: none
-visible: two refusals name the stations either side instead of "turnback at Yongsan"; real turnbacks unchanged
+visible: through-stop refusals name the stations either side; a through stop lengthened past room says the plain text; real turnbacks unchanged
