@@ -88,6 +88,13 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "PHL": {"floor": 500_000, "cap": 1_500_000, "contiguous": True, "module": "admin_totals", "task": "T-1738"},
               # the default rule; the north-west's people scaled to the 2019 census by district (T-2000)
               "KHM": {"module": "admin_totals", "task": "T-2000"},
+              # the default rule; people scaled to the LRP's 2026 district figures. No `plan_units`: the plan state's
+              # units predate fill_gaps' nearest split, which keeps Lebanon's coast off Tyre; beu's ids are the same file's
+              "LBN": {"module": "admin_totals", "task": "T-6853"},
+              # The default density floor left 0.45M people outside zones in Syria (including Tadmor)
+              # and 0.29M in Jordan (including Ma'an and Al-Jizah with Queen Alia airport).
+              "SYR": {"min_density": 0.0, "plan_units": True, "task": "T-6853"},
+              "JOR": {"min_density": 0.0, "plan_units": True, "task": "T-6853"},
               # the default rule; people scaled to the LSB's 2024 projections by district (GHS-POP about half of
               # Vientiane's; T-1738)
               "LAO": {"module": "admin_totals", "task": "T-1738"},
@@ -430,7 +437,7 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "MAR": ("C", "admin_totals"), "THA": ("C", "admin_totals"), "VNM": ("C", "admin_totals"),
              "KGZ": ("C", "admin_totals"), "CHL": ("C", "admin_totals"), "PER": ("C", "admin_totals"),
              "SAU": ("C", "admin_totals"), "OMN": ("C", "admin_totals"),
-             "RUS": ("C", "admin_totals")}
+             "RUS": ("C", "admin_totals"), "LBN": ("C", "admin_totals")}
 
 # ---------------------------------------------------------------- Natural Earth, geoBoundaries, NUTS overrides
 
@@ -579,6 +586,16 @@ ADMIN_TOTALS_CONFIGS = {
         "totals": {"file": "KH/kh_districts_2019.csv", "made_by": "tools/country/cambodia_census.py", "code": "code", "pop": "pop"},
         "parent": r"^(KH\d\d)\d\d$",
         "national": "KH",
+        "mode": "factor",
+    },
+    "LB": {
+        "source": "OCHA Lebanon Response Plan 2026 population estimates by district on COD-AB LBN (HDX)",
+        "polygons": {"file": "LB/lbn_admin2.geojson", "made_by": "tools/country/lebanon_lrp.py",
+                     "layer": "lbn_admin2", "code": "adm2_pcode", "name": "adm2_name"},
+        "totals": {"file": "LB/lb_districts_2026.csv", "made_by": "tools/country/lebanon_lrp.py",
+                   "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (5_373_184, 0.001),
         "mode": "factor",
     },
     # T-2077: SA2s (about 2,000 people) carry their totals in the same layer, with no parent or national row; the clipped

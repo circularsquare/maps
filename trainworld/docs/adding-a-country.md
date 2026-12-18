@@ -109,7 +109,8 @@ Rule keys a new country may need (T-2294, T-2295):
   geoBoundaries" (T-2697).
 - **`plan_units` left off** where the plan state lost many units and the metro rows' unit ids are the same geoBoundaries
   file's shapeIDs (Iran: 199 of 2,772 lost, Bandar Abbas among them, T-3763): the zones read the file afresh and the
-  metro rows keep their units.
+  metro rows keep their units. The same where the state's units predate a gap fill the zones need (Lebanon: the
+  state's units give its whole coastal sliver to Tyre, T-6853).
 - **Units the plan state lost**: the state predates T-2695, so it lacks a unit whose point lay outside the simplified
   first-level coast (Buenos Aires's comunas, Guaruja, Zhoushan's islands, Egypt's Port Suez). Its readers (`state_units`
   for builds, `plan_zones` for zones) take those units from the file again (`world_plan.state_lost`, T-3660), so a

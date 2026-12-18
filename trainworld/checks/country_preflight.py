@@ -49,6 +49,7 @@ from shapely.ops import transform  # noqa: E402
 
 import osm_units  # noqa: E402
 import world_plan as wp  # noqa: E402
+from geom import unite  # noqa: E402
 
 SCATTER_KM = wp.SCATTER_KM
 SCATTER_PEOPLE = wp.SCATTER_PEOPLE  # far parts with fewer (GHS-POP 2025) are empty islets: a NOTE
@@ -298,7 +299,7 @@ def main(argv):
 
     # cities cut between rows: a big FUA's main urban centre split
     moll = {k: wp.to_moll(g) for k, g in geom.items()}
-    every = shapely.union_all(list(moll.values())) if moll else None
+    every = unite(list(moll.values())) if moll else None  # a row's extent can be invalid (Syria's, T-6853)
     name = {r["id"]: r["name"] for r in rows}
     for _, fname, fp, cname, cg in (wp.fua_centres(iso, FUA_PEOPLE) if every is not None else []):
         if not cg.intersects(every):
@@ -328,7 +329,7 @@ def main(argv):
     others = {c["id"]: c.get("country") for c in reg if c.get("country") and c.get("country") != iso2}
     near = {}
     if geom:
-        allg = shapely.union_all(list(geom.values()))
+        allg = unite(list(geom.values()))
         m = aeqd(allg)
         allm = m(allg).buffer(BORDER_KM * 1000)
         box = allg.buffer(BORDER_KM / 50.0).bounds

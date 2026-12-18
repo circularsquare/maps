@@ -661,7 +661,9 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
     stays held (T-774).
   - **Units.** NUTS-3 2024 in Europe, ITL3 in the UK, Census 2020 counties in the US and Puerto
     Rico; elsewhere geoBoundaries gbOpen at the finest
-    of ADM2-4 where the median person's unit holds 20,000 people or more. A first-level unit that
+    of ADM2-4 where the median person's unit holds 20,000 people or more. Land of the country (Natural Earth) that no
+    unit covers, from 5 km2, is split among the units within 100 m of it, each part to its nearest (T-6853: a coastal
+    sliver past several units, Lebanon's from Tyre to Beirut). A first-level unit that
     level misses a tenth of the people of takes the finest level covering it (Moscow), decided on the units as the
     files draw them; a country with such a unit then has its land no unit covers added once, to the units taken
     together, so none of a neighbour's added land lies under it (T-5776: Uruguay's departments). A unit of the chosen level that
