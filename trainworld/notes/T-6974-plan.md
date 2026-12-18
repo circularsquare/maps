@@ -1,5 +1,7 @@
 # T-6974 plan: a stop click no longer draws its line's trains off the track
 
+**Call made mid-build, 12-18 10:38 (orchestrator, to t6974):** Review findings: artifacts/trainworld/claude-reviews/t6974.md (FIX - 4). Both PLAN CHANGEs are accepted as mid-build calls, since they make the drawn train follow its run's own rows, the plan's invariant: (1) an entry's window is always the run rows' own window, under every matching rule, never the drawn spine row's; (2) an unused turn row of the run beats a faded spine row on the same piece and way. Finding 3: the train readers read the run path the line entry was built for (the cached one), not work it out again. Finding 4: add the tests it asks for. Then rerun t4153-net.mjs on Leeds and NYC, typecheck, gates, and report. General rule: fix your own code and carry on; ask before you change a test's expected result, loosen or skip a check, or change a rule.
+
 Written 12-18 against master c8410c4d7, revised the same day against b10ad4237 after the Neon plan check
 (notes/T-6974-check.md, FAIL). Read only, nothing run. Paths are under `trainworld/app/src/` unless they start with
 `trainworld/`. Goal L4: "Trains are always drawn on the track they run on."
