@@ -637,4 +637,48 @@ export const STATE = {
       button: btn ? { disabled: btn.disabled, tip: btn.dataset.tip ?? null } : null,
     };
   },
+  /** T-6959: the Rebuild quote of a big pick, timed: the `n` built pieces whose middles are nearest (`lng`, `lat`) and the
+   * built stations on them are picked, level +1 is chosen on the selection bar as a player does, and the `rebuildQuote`
+   * question is timed from its post to its answer (`work`: the answer's `ms`, its own time in the worker; the rest is
+   * waiting behind the worker's other messages) with the answer's price, pieces changed and pieces refused. Sets the
+   * pick; the Select tool must be in hand (`act.tool('select')`). */
+  rebuildQuotePricing: async ({ n = 500, lng = 139.75, lat = 35.65, waitMs = 300000 } = {}) => {
+    const tw = window.tw, w = tw.world.value, c = tw.client;
+    const k = Math.cos((lat * Math.PI) / 180);
+    const mid = (e) => { const a = w.nodes.get(e.a), b = w.nodes.get(e.b); return a && b ? Math.hypot(((a.lng + b.lng) / 2 - lng) * k, (a.lat + b.lat) / 2 - lat) : Infinity; };
+    const pick = w.edges.filter((e) => e.built).map((e) => ({ id: e.id, a: e.a, b: e.b, d: mid(e) })).filter((e) => e.d < Infinity)
+      .sort((x, y) => x.d - y.d || x.id - y.id).slice(0, n);
+    const nodes = new Set(pick.flatMap((e) => [e.a, e.b]));
+    const stations = w.save.stations.filter((s) => s.built && nodes.has(Number(s.num))).map((s) => Number(s.num));
+    const asked = [], times = [], work = [], answers = [];
+    const post = c.post, arrive = c.arrive;
+    c.post = function (msg, tr) { if (msg.kind === 'query' && msg.q?.what === 'rebuildQuote') asked.push([msg.seq, performance.now()]); return post.call(this, msg, tr); };
+    c.arrive = function (msg) {
+      const at = msg.kind === 'answer' ? asked.find(([s]) => s === msg.seq) : null;
+      if (at) {
+        times.push(performance.now() - at[1]); work.push(msg.ms ?? NaN);
+        const d = msg.data && msg.data.length ? msg.data.subarray(1, 1 + msg.data[0]) : null;
+        answers.push(d ? { price: d[0], changed: d[1], stations: d[2], refused: d[3] } : null);
+      }
+      return arrive.call(this, msg);
+    };
+    const t0 = performance.now();
+    try {
+      tw.bpPicked.value = { edges: pick.map((e) => e.id), stations, built: true };
+      const levelBtn = '.blueprint-bar .bp-levels button[aria-label="Level +1"]';
+      while (!document.querySelector(levelBtn) && performance.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 50));
+      const btn = document.querySelector(levelBtn);
+      if (!btn) throw new Error('the selection bar has no Level +1 button');
+      const t1 = performance.now();
+      btn.click();
+      while (!answers.length && performance.now() - t1 < waitMs) await new Promise((r) => setTimeout(r, 50));
+      const wallMs = performance.now() - t1;
+      const r0 = (x) => Math.round(x * 10) / 10;
+      return {
+        stations: w.save.stations.length, edges: w.edges.length, picked: pick.length, pickedStations: stations.length,
+        asked: asked.length, answered: answers.length, answer: answers[0] ?? null,
+        questionMs: r0(times[0] ?? NaN), workMs: r0(work[0] ?? NaN), wallMs: r0(wallMs),
+      };
+    } finally { c.post = post; c.arrive = arrive; }
+  },
 };

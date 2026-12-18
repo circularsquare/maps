@@ -8,6 +8,7 @@
 //        [--baseline] [--dist <perf build folder>] [--steps] [--ready <seconds>]
 //   --ready sets the wait for a game to open, independently of the wait for final trips.
 //   --only stop,burst   single stops then running-clock bursts with a step split (also for singles with --steps)
+//   --only rebuildquote   the Rebuild quote of the 500 built pieces nearest Tokyo at level +1 (T-6959; run it on the Asia save)
 //   --dist requires a perf build with T-6758 and serves it instead of starting Vite. --build overrides its label and commit.
 //
 //   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
@@ -687,6 +688,25 @@ async function play(g, runs, only, acc, note, records, list) {
     await g.act.key('Escape');
   } catch (e) {
     note('  double up price: skipped, ' + String(e.message).split('\n')[0]);
+    await g.act.key('Escape').catch(() => {});
+  }
+
+  // T-6959: the Rebuild quote of the 500 built pieces nearest Tokyo, level +1 on the selection bar. Only on request: it is
+  // meant for the Asia save and takes minutes there.
+  if (only?.includes('rebuildquote')) try {
+    await mark('rebuild quote');
+    await g.act.key('Escape');
+    await g.act.tool('select');
+    const { STATE } = await import('../checks/lib/reads.mjs');
+    const r = await page.evaluate(STATE.rebuildQuotePricing, { n: 500 });
+    note('  rebuild quote: ' + JSON.stringify(r));
+    add('rebuild quote, 500 pieces: question', r.questionMs);
+    add('rebuild quote, 500 pieces: in the worker', r.workMs);
+    add('rebuild quote, 500 pieces: click to price', r.wallMs);
+    await page.evaluate(() => window.tw.clearBpPicked());
+    await g.act.key('Escape');
+  } catch (e) {
+    note('  rebuild quote: skipped, ' + String(e.message).split('\n')[0]);
     await g.act.key('Escape').catch(() => {});
   }
 
