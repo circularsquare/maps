@@ -1,5 +1,84 @@
 # T-6900 plan: high speed lines look the same in every view
 
+## Step 4, one band (design round 2, 12-17)
+Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
+on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
+21:05 call's "per-track rows drop their stripe", T-6908's stripe-only middle row and the old Landing 2.
+**Cause of s4b's slivers:** `compile.rs#shares_line_stroke` refuses the whole piece when platforms push a track aside
+anywhere on it, so each track is its own row with its own stripe; and `polylines.rs#stroke_groups` refuses a pair
+whose rails are over one pitch apart (`PAIR_LIMIT_M`) anywhere.
+
+**Invariant (I-B).** A Line-view line on any built double is one stroke on the middle of its two tracks, W + g wide
+(W the tree's `lineWidthPx`, g the tracks' true spacing on screen at that point). Across it: see-through for
+|x| < (g - W)/2 (when positive), the stripe colour (`u_casing_rgb`, as today) out to max(S, g - W)/2, the line colour
+beyond; its casing pass is see-through for |x| < (g - W - cas)/2. S = 2 x STRIPE_SHARE x W (36%) on high speed, faded
+by `u_hsr.w` as now, 0 on every other line. A single is the same with g = 0. Checked: the colour and see-through
+pixels are exactly those of two strokes W at +-g/2 with their casings (when they overlap, their union W + g); the
+only addition is white paint over the tracks' inner edges while g - W < S. Every edge is a max of continuous terms
+in zoom, so nothing switches: zoomed out a band with a stripe, zoomed in the white is exactly the space between.
+
+**Pushed pieces: the pair follows its spacing.** The data is already there: a pair row's points lie midway at
+every point (`sample_mid`) and carry the spacing per point (`a_lane`, per vertex, read as `lfm`), but it is clamped
+to one pitch twice (sim `.clamp(0, 1)`; app byte 255 = 4 m). Island spread is 10 m (2.5 pitches), the widest double
+26 m (`TRACK_PITCH_MAX_M` + `PLATFORM_STRIP_M`). So the sim sends the pair, the app widens the byte:
+- **sim compile.rs `shares_line_stroke`:** drop `!spread_all().pieces.contains(&e)` (planned track stays excluded).
+  **polylines.rs:** `PAIR_LIMIT_M` = `TRACK_PITCH_MAX_M + PLATFORM_STRIP_M + SAME_S`; `sample_mid` lane = gap /
+  `TRACK_PITCH_M`, clamped only at 0. `drawn_by_track` (trains per track) unchanged. Previews keep 0-255.
+- **app lane byte:** one constant `LANE_ONE = 36` (one pitch; 7.08 pitches max, 11 cm steps, a plain double exact)
+  replacing literal 255-as-one-pitch: railPolylines.ts `lineRailsOf` (encode, clamp 255), networkEdges.ts :196,
+  :233, :273, trackStrokes.ts defaults (:89, :267, :286) and preview intake (:303, sim's 0-255 x LANE_ONE / 255),
+  networkLines.ts `laneAlong`, :733-734, drawnJoins.ts `drawnEnd`, pick.ts :214; STROKE_VS `lfm`, `lv`, `lv2`
+  read `a_lane * (255 / LANE_ONE)`. Trains, picks and I5 joins then follow the true spacing.
+- **STROKE_VS (on the tree):** keep `lineWidth` (W, box `min(W, u_cap)` before g), `lineStripe` (from W), `lineK`
+  without `u_hsr.x`, `closed`, the cap rule. Built Line-view lines draw only lane mode 0; delete `parted`, the
+  `lineView && (... == parted)` discard and the `builtLine` mode 2/3 width. Pass the see-through half width (w/2
+  minus the pass's track width W + extra + cas) per vertex, packed with `v_stripe` under a new flag (T-6829's eight
+  varyings). Tram wires: offset max(WIRE_OFF x w, lfm x G/2), so they reach each track's middle before it parts.
+  **STROKE_FS:** the three zones above (see-through by alpha, as `ROAD`'s middle). Ribbons are mode 0 already.
+- **rendererDraw/Parts:** `laneModes(.., "line")` returns [0]; `linesApart` stops picking line modes (keep it for
+  T-5198's order). Keep `lineWidthPx`, `bandFold`/`bandStrength`, bandViews, `ghostPass`. Traffic, blueprint
+  lines and bare track unchanged.
+
+**Ordinary doubles: same shape, S = 0** (one rule, her Lines 1 goal). Pixels equal the tree's redo (white opens from
+0 where g = W); new is only one stroke instead of two on pushed pieces, and no seam where the pair met per-track rows.
+
+**Track rules.** E19 old: "Rows with matching ends on each track share a middle stroke on built doubles within one
+pitch without separating platforms." New: "Rows with matching ends on each track of a built double share one middle
+stroke, which follows the tracks' spacing, also where platforms push them apart." Test column: the renamed test.
+R38 adds: "; on a high speed line the white between two tracks is never narrower than its centre line." 0 added, 0 removed.
+
+**What the player will see** (Berlin; px; white = high speed centre or the gap)
+| Zoom | Single | Ordinary double | High speed double | High speed beside an island |
+|---|---|---|---|---|
+| 12 / 14 | 6.3 / 9.2 | band 6.6 / 10.6 | same band, white 2.3 / 3.3 | band 7.2 / 12.7, white 2.3 / 3.3 |
+| 15 to 16 | 10.6 | band 13.4 to 16.2 | band, white 3.8 | band 17.6 to 24.6, white 3.8 |
+| 16.05 to 16.5 | 10.6 to 8.8 | band to 17.7, then 16.8 | white 3.8 to 3.2 | two lines from 16.05, white 3.8 to 11 |
+| 16.56 to 16.75 | 8.8 to 6.6 | white opens from 0 at 16.56, 2.8 at 16.75 | white 3.2 to 2.5, two lines from 16.72 | white 11 to 17 |
+| 17 / 18 | 6.4 / 10.8 | white 4.8 / 11.7 | same as ordinary | white 21.5 / 45 |
+Along the island's approach the white widens smoothly with the real spacing; nowhere three slivers or a band with no white.
+
+**Tests.** polylines_tests.rs `t6004_pushed_apart_double_keeps_a_stroke_per_track` becomes
+`..._is_one_stroke_on_the_middle`: was no pair and a stroke per track; now one `LINE_PAIR` stroke, points midway
+(0.01 m), lane = the rails' gap in pitches (2.5 at the platform, 1 at the ends); its "pitch/2 from a rail" check
+(:358) becomes half the gap there. strokeWidth.test.ts: the tree's Line-view `laneModes` [0, 2, 3] becomes [0]; the
+tree's per-track width and parting checks are replaced by one test, spacing 1 and 2.5 pitches, zoom 9-20 in 0.05
+steps: colour and see-through spans equal two tracks at +-g/2 (0.25 px), white max(S, g - W), no step over 0.5 px
+between samples, S = 0 for ordinary. Lane tests reading 255 (railHit, crossoverPick, ghostLocal, lineAhead,
+bandConstants) read `LANE_ONE`, same meaning. `t6431_boblovespi_joins_meet` or any other changed expectation: ask.
+**Sheet:** same Berlin spot, Line view, master vs after, zooms 15.0, 15.4, 15.6, 16.0, 16.5, 16.7, 16.8, 16.9, 17.0;
+rows single, ordinary double, high speed double, high speed beside the island (the stretch that was per track), plus
+one curve at 17.0, one dark theme frame at 16.7 and a train at the island at 17.0. No I5 banner on the save.
+
+**Estimate:** about 150 min (sim 25 with tests and WASM, lane byte 35, shader 40, tests 25, sheet 25). It belongs in
+this tree's landing: it rewrites the same shader lines the tree changed, and the tree without it fails s4b (worse than
+master at 16.7). Not asked for: two lines sharing a pushed double now ribbon there as elsewhere (check one shot); tram
+wires move to each track's middle from g = 0.5 W; at a crossing, what is under shows between a high speed line's
+tracks once they part (as with two tracks today). Left: 3+ track pieces stay per track, each with its own stripe.
+Weighed: drawing the pair as two tracks (modes 2/3 at `lv` offsets) plus painted inner edges gives the same pixels
+with exact bends, but ribbons, `pairExtra` and the Direction split live only in mode 0. Watch bends: a joint's round
+cap can narrow the see-through by about a pixel on a sharp curve.
+VERDICT: simplest
+
 **Call made mid-build, 12-17 20:36 (orchestrator, to t6900):** Your build failed its Opus visual review (trainworld/notes/T-6900-visual-s4.md): the 4 px switch is a 4x width jump at about zoom 15.5, just past your sheet. A design round wrote the simpler model: read '## Step 4 redo (design round, 12-17)' at the top of trainworld/notes/T-6900-plan.md (on master; it says what to keep and what to undo in your tree), and fix every gap its Neon check lists (trainworld/notes/T-6900-s4redo-check.md, item 5). Both 'Not asked for' items there are decided: build them (station-box tracks at the one line width; the high speed white centre line at 36% of one line's width). Update the tests whose expected values the design changes and list each with old and new value. A failing test otherwise: fix your code and keep going; ask before changing any other test's expected result. New sheet: the same Berlin spot at zooms 15.0, 15.4, 15.6, 16.0, 16.5 and 17.0, before (master) and after, with a single track, an ordinary double and a high speed double; judge it yourself for any width jump between neighbouring zooms before you report.
 
 **Call made mid-build, 12-17 20:55 (orchestrator, answering t6900's question 1):** Yes: have bandViews sample each scale's real last full shift from the same fold function the drawing uses (one source for where a ribbon folds), keeping the 1 px gap limit and the parted-rails check unchanged. Say in your report which sample points moved, from what to what, and confirm the I5 banner is gone on the Berlin save without any limit loosened. Question: "Redo Berlin comparison.save produced an I5 drawn gap banner, 2.00 px banded on pieces 14 to 13. drawnJoins.bandViews samples G=4 as last full shift, but narrowest tram width at scale 0.5 is 3.22 so the ribbon is already folded then. It compares a pair centre with a single rail while the strokes actually cover both rails. I propose sampling the actual last full shift for each scale using the same fold function, keeping the 1px check and parted-rails check unchanged. OK to change these sample points per the plan reader fix?"
