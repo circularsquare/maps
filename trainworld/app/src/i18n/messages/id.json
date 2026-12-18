@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Gambar lini feri baru",
   "help.qLimitedExpress": "Cara membuat lini ekspres terbatas",
   "help.aLimitedExpress": "Gunakan {copy} di panel lini, hapus stasiun yang dilewati, tambahkan rel penyusulan atau empat rel agar bisa menyalip kereta lebih lambat, lalu naikkan {fare} di bagian bawah panelnya untuk biaya tambahan.",
-  "issues.besideNoRoom": "Tidak ada ruang untuk menggambar di samping rel di sini.",
   "issues.islandHere": "Peron pulau ditempatkan di antara dua rel.",
   "issues.noRoomForCrossover": "Tidak ada ruang untuk crossover di sini.",
   "issues.crossoverOnPlatform": "Crossover tidak bisa diletakkan di atas peron.",

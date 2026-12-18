@@ -30,7 +30,6 @@ const TEXT: Record<string, () => string> = {
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
   CrossingOverlap: () => t("issues.crossingOverlap"),
   FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
-  BesideNoRoom: () => t("issues.besideNoRoom"), // T-1916
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
   StationPorts: () => t("issues.stationHere"),

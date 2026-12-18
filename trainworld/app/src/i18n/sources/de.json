@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Draw a new ferry line",
   "help.qLimitedExpress": "How to make a limited express line",
   "help.aLimitedExpress": "Use {copy} in the line's panel, take out the stations it skips, add passing tracks or four tracks so it can pass slower trains, and raise {fare} at the bottom of its panel for the surcharge.",
-  "issues.besideNoRoom": "There is no room to draw beside the track here.",
   "issues.islandHere": "An island platform goes between two tracks.",
   "issues.noRoomForCrossover": "No room for a crossover here.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",

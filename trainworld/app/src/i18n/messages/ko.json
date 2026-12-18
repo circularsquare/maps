@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "새 페리 노선 그리기",
   "help.qLimitedExpress": "특급 노선 만드는 법",
   "help.aLimitedExpress": "노선 패널에서 {copy}를 누르고 통과할 역을 뺀 뒤, 느린 열차를 추월할 수 있게 대피선이나 4선 선로를 깔고 패널 아래쪽의 {fare}을 올려 추가 요금을 설정하세요.",
-  "issues.besideNoRoom": "여기에는 선로 옆에 나란히 그릴 공간이 없어요.",
   "issues.islandHere": "섬식 승강장은 두 선로 사이에 놓아요.",
   "issues.noRoomForCrossover": "여기에는 건넘선을 놓을 공간이 없어요.",
   "issues.crossoverOnPlatform": "건넘선은 승강장 위에 놓을 수 없어요.",

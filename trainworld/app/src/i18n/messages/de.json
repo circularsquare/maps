@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Neue Fährlinie zeichnen",
   "help.qLimitedExpress": "Wie man eine Expresslinie baut",
   "help.aLimitedExpress": "Nutze {copy} im Linienfeld, entferne die ausgelassenen Stationen, baue Überholgleise oder vier Gleise zum Überholen langsamerer Züge und erhöhe unten im Feld {fare} für den Zuschlag.",
-  "issues.besideNoRoom": "Hier ist kein Platz, um neben dem Gleis zu zeichnen.",
   "issues.islandHere": "Ein Mittelbahnsteig gehört zwischen zwei Gleise.",
   "issues.noRoomForCrossover": "Hier ist kein Platz für eine Gleisverbindung.",
   "issues.crossoverOnPlatform": "Eine Gleisverbindung kann nicht an einem Bahnsteig liegen.",

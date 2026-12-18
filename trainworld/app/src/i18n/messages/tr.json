@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Yeni vapur hattı çiz",
   "help.qLimitedExpress": "Ekspres hat nasıl yapılır",
   "help.aLimitedExpress": "Hattın panelinde {copy} düğmesini kullan, atlayacağı istasyonları çıkar, yavaş trenleri geçebilmesi için sollama rayları ya da dört ray ekle ve ek ücret için panelin altından {fare} değerini artır.",
-  "issues.besideNoRoom": "Burada rayın yanına çizmek için yer yok.",
   "issues.islandHere": "Ada peron iki rayın arasına yerleştirilir.",
   "issues.noRoomForCrossover": "Burada geçiş makası için yer yok.",
   "issues.crossoverOnPlatform": "Geçiş makası bir peronun üzerinde olamaz.",

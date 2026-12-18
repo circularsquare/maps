@@ -215,32 +215,28 @@ impl TrackApi {
                 let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
                 run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
             };
-            if let Some((b_ends, b_pis, on_line, run, along)) = self.beside_ends(ends, eb, gap) {
-                // a start on the line leaves along it; one coming in keeps its lead-in
-                self.beside_on = on_line;
-                let r = self.route_op_ramped(&b_ends, &b_pis, tracks);
-                self.beside_on = false;
-                match &r {
-                    Ok((_, verts, nn, ne)) if crossed(self, &run, verts) => {
-                        let (nn, ne) = (nn.clone(), ne.clone());
-                        self.release(&nn, &ne);
+            match self.beside_ends(ends, eb, gap) {
+                beside::BesideEnds::Line(b_ends, b_pis, on_line, run, along) => {
+                    // a start on the line leaves along it; one coming in keeps its lead-in
+                    self.beside_on = on_line;
+                    let r = self.route_op_ramped(&b_ends, &b_pis, tracks);
+                    self.beside_on = false;
+                    match &r {
+                        Ok((_, verts, nn, ne)) if crossed(self, &run, verts) => {
+                            let (nn, ne) = (nn.clone(), ne.clone());
+                            self.release(&nn, &ne);
+                        }
+                        _ if tracks > 2 && self.two_pair_quads() => return r,
+                        _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                     }
-                    _ if tracks > 2 && self.two_pair_quads() => return r,
-                    _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
+                beside::BesideEnds::Folds => {
+                    return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(0) });
+                }
+                beside::BesideEnds::None => {}
             }
-            // no clean line beside the track (the concentric line crosses it, as on the inside of
-            // a curve tighter than the spacing): the plain route, unless that crosses the track too
-            let run = self.beside_run(eb, eb, 0.0, scaled).map(|r| r.1);
-            let r = self.route_op_ramped(ends, pis, tracks);
-            return match (&r, run) {
-                (Ok((_, verts, nn, ne)), Some(run)) if crossed(self, &run, verts) => {
-                    let (nn, ne) = (nn.clone(), ne.clone());
-                    self.release(&nn, &ne);
-                    Err(Issue::BesideNoRoom)
-                }
-                _ => r,
-            };
+            // A fold is a curve too tight; anything else lays the plain route.
+            return self.route_op_ramped(ends, pis, tracks);
         }
         let r = self.route_op_ramped(ends, pis, tracks);
         if let Ok((_, ref verts, ref nn, ref ne)) = r {

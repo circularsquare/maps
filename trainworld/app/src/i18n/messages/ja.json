@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "新しいフェリー航路を引く",
   "help.qLimitedExpress": "特急路線の作り方",
   "help.aLimitedExpress": "路線パネルの{copy}を使い、通過する駅を外し、遅い列車を追い抜けるよう待避線や4線の線路を設け、パネル下部の{fare}を上げて特急料金を設定します。",
-  "issues.besideNoRoom": "ここでは線路の横に並べて敷くスペースがありません。",
   "issues.islandHere": "島式ホームは2本の線路の間に配置します。",
   "issues.noRoomForCrossover": "ここには渡り線を設けるスペースがありません。",
   "issues.crossoverOnPlatform": "ホーム上には渡り線を置けません。",

@@ -6,6 +6,14 @@ use super::*;
 /// Pieces walked from the start's piece, all told, finding the run holding both pieces.
 const BESIDE_WALK: usize = 400;
 
+/// Result of `beside_ends`: a line beside the run, a line that folds across the run on the inside
+/// of a curve tighter than the spacing, or no beside line.
+pub(super) enum BesideEnds {
+    Line(Vec<f64>, Vec<f64>, bool, Vec<u32>, Vec<u32>),
+    Folds,
+    None,
+}
+
 impl TrackApi {
     /// `route_op`'s ends and PIs for a route beside the run of track holding both the start's piece
     /// (`beside_from`) and `eb` (or through `eb` alone when they don't connect), whether its start is on that run's
@@ -16,9 +24,11 @@ impl TrackApi {
     /// (T-5437). Any other start comes in (T-1721): its route turns onto the line somewhere from where it has run along
     /// the track the start's distance from it (at most half the way to the end). The end moves onto the line.
     /// Distances and sides are taken from the track as fitted, curves and all, and the line is cut
-    /// where the start and end are, inside a curve too. None if an end is on track, or every way
-    /// onto the line would cross the track. Last, the run's pieces along the stretch the route is beside.
-    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32, spacing: f64) -> Option<(Vec<f64>, Vec<f64>, bool, Vec<u32>, Vec<u32>)> {
+    /// where the start and end are, inside a curve too. Returns `BesideEnds::Line` with the run's pieces along the
+    /// stretch the route is beside, `BesideEnds::Folds` when the offset line itself crosses the run (on the inside of
+    /// a curve tighter than the spacing), or `BesideEnds::None` when there is no beside line (e.g. an end is on track
+    /// or no turn-in place clears the run).
+    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32, spacing: f64) -> BesideEnds {
         let net = &self.w.net;
         let at = |c: &[f64]| -> Option<(f64, f64, bool)> {
             match c[0] as i32 {
@@ -27,14 +37,18 @@ impl TrackApi {
                 _ => None,
             }
         };
-        let (a, b) = (at(&ends[0..5])?, at(&ends[5..10])?);
+        let (Some(a), Some(b)) = (at(&ends[0..5]), at(&ends[5..10])) else {
+            return BesideEnds::None;
+        };
         let scaled = net.frame().scaled();
         let from = self.beside_from.unwrap_or(eb);
         let side_in = self.start_side_on(from, ends);
-        let (mut v, run) = self.beside_run(from, eb, side_in, scaled).or_else(|| self.beside_run(eb, eb, 0.0, scaled))?;
+        let Some((mut v, run)) = self.beside_run(from, eb, side_in, scaled).or_else(|| self.beside_run(eb, eb, 0.0, scaled)) else {
+            return BesideEnds::None;
+        };
         let mut f = geom::fit_in(&v, scaled);
         if f.pieces.is_empty() {
-            return None;
+            return BesideEnds::None;
         }
         let (mut pa, mut pb) = (along(&f, a.0, a.1), along(&f, b.0, b.1));
         if pb.0 < pa.0 {
@@ -72,9 +86,11 @@ impl TrackApi {
         // a start on the track meets it there, which is no crossing
         let crosses = |route: &[Pi]| route_crosses(route, &f.pieces, scaled, if da <= gap / 2.0 { gap } else { 0.0 });
         let (ex, oa, ob) = if on_line {
-            let c = line(pa.0)?;
+            let Some(c) = line(pa.0) else {
+                return BesideEnds::None;
+            };
             if crosses(&c.0) {
-                return None;
+                return BesideEnds::Folds;
             }
             c
         } else {
@@ -99,7 +115,17 @@ impl TrackApi {
                     best = Some((r, c));
                 }
             }
-            best?.1
+            match best {
+                Some((_, c)) => c,
+                None => {
+                    // Check whether the offset line itself folds across the run; skip = 0 because
+                    // `c.0` starts on the offset line at `line_at(near)`, never on the track.
+                    if line(near).is_some_and(|c| route_crosses(&c.0, &f.pieces, scaled, 0.0)) {
+                        return BesideEnds::Folds;
+                    }
+                    return BesideEnds::None;
+                }
+            }
         };
         let mut e = ends.to_vec();
         if e[0] as i32 == 0 && on_line {
@@ -119,7 +145,7 @@ impl TrackApi {
             let (sa, sb) = (at(net.edge_a[p as usize]), at(net.edge_b[p as usize]));
             sa.max(sb) > pa.0 && sa.min(sb) < pb.0
         }).collect();
-        Some((e, pis, on_line, run, along))
+        BesideEnds::Line(e, pis, on_line, run, along)
     }
 
     /// T-5437: `route_op` with a start placed beside track (`set_route_beside`'s `from_edge`) moved onto the line there

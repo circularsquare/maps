@@ -605,10 +605,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   places (T-1781): from where it has gone along the run as far as the start is from the run (at
   most half the way to the end) out to 90% of the way, the one whose fitted corner is widest (to
   the design radius, then the nearest), the line's own corners still fitting and no part of it
-  crossing the run. A route that would still cross the run (none of the places qualifies, or a
-  lead-in does; the line itself does on the inside of a curve tighter than the spacing) is the plain
-  route instead, and where that crosses the run too the route is refused, `BesideNoRoom` "There is no
-  room to draw beside the track here." (T-1916; holding Ctrl draws it free of the track). Every PI is at the end's level
+  crossing the run. A line that would fold on the inside of a curve tighter than the spacing is
+  refused as a curve too tight (`RadiusTooSmall`); when no way onto the line is clear of the run, or
+  a lead-in crosses it, the plain route is laid as any route is (holding Ctrl draws it free of the
+  track). Every PI is at the end's level
   (the run's ramps are not copied, T-1722); the route ramps over what it crosses as any route does.
   Otherwise it is an ordinary route: the same checks, its own loose ends, no crossovers. The
   drawing tool's side is [ui-building.md](ui-building.md) "Drawing track".

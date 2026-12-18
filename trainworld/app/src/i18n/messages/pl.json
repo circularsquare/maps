@@ -1299,7 +1299,6 @@
   "issues.addTrackOneWay": "Ten jednokierunkowy tor jest odnogą wiaduktu lub torem obok toru podwójnego, więc pozostaje pojedynczy.",
   "issues.addTrackPlanned": "Dodany tu tor jest wciąż w projekcie. Najpierw go zbuduj albo usuń.",
   "issues.addTrackTight": "Łuk jest tu zbyt ciasny na kolejny tor.",
-  "issues.besideNoRoom": "Nie ma tu miejsca, aby rysować obok toru.",
   "issues.branchNoRoom": "{tram, select, true {Tor nie może odgałęzić się tuż za tym przystankiem, bo za blisko jest rozjazd lub inny przystanek.} other {Tor nie może odgałęzić się tuż za tym peronem, bo za blisko jest rozjazd lub inna stacja.}}",
   "issues.bridgeNoRoom": "Za mało miejsca na najazdy mostu",
   "issues.bridgeNoRoomBuilt": "Za mało miejsca na najazd mostu między zbudowanym torem a wodą",

@@ -1297,7 +1297,6 @@
   "issues.addTrackOneWay": "Questo binario a senso unico è una rampa di un sovrappasso o un binario accanto a un doppio binario, quindi resta singolo.",
   "issues.addTrackPlanned": "Un binario aggiunto qui è ancora in progetto. Costruiscilo o rimuovilo prima.",
   "issues.addTrackTight": "La curva è troppo stretta per un altro binario qui.",
-  "issues.besideNoRoom": "Non c'è spazio per tracciare accanto al binario qui.",
   "issues.branchNoRoom": "{tram, select, true {Il binario non può diramarsi subito dopo questa fermata perché un bivio o un'altra fermata è troppo vicino.} other {Il binario non può diramarsi subito dopo questa banchina perché un bivio o un'altra stazione è troppo vicino.}}",
   "issues.bridgeNoRoom": "Spazio insufficiente per le rampe del ponte",
   "issues.bridgeNoRoomBuilt": "Spazio insufficiente per una rampa del ponte tra il binario costruito e l'acqua",

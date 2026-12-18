@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Trazar una nueva línea de ferri",
   "help.qLimitedExpress": "Cómo crear una línea exprés",
   "help.aLimitedExpress": "Usa {copy} en el panel de la línea, quita las estaciones que salta, añade apartaderos o cuatro vías para adelantar trenes más lentos y sube {fare} al final de su panel para el suplemento.",
-  "issues.besideNoRoom": "No hay espacio para trazar junto a la vía aquí.",
   "issues.islandHere": "Un andén central va entre dos vías.",
   "issues.noRoomForCrossover": "No hay espacio para un cruce de vías aquí.",
   "issues.crossoverOnPlatform": "Un cruce de vías no puede estar sobre un andén.",

@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Dibuixa una nova línia de ferri",
   "help.qLimitedExpress": "Com fer una línia exprés",
   "help.aLimitedExpress": "Fes servir {copy} al panell de la línia, treu les estacions que se salta, afegeix apartadors o quatre vies per avançar trens més lents i apuja {fare} a baix del panell pel suplement.",
-  "issues.besideNoRoom": "No hi ha espai per dibuixar al costat de la via aquí.",
   "issues.islandHere": "Una andana central va entre dues vies.",
   "issues.noRoomForCrossover": "No hi ha espai per a un escapament aquí.",
   "issues.crossoverOnPlatform": "Un escapament no pot anar sobre una andana.",

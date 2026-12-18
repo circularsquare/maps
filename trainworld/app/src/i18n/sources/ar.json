@@ -1357,7 +1357,6 @@
   "issues.addTrackOneWay": "This one-way track is a flyover's leg or a lane beside double track, so it stays single.",
   "issues.addTrackPlanned": "A track added here is still in the blueprint. Construct it or remove it first.",
   "issues.addTrackTight": "The curve is too tight for another track here.",
-  "issues.besideNoRoom": "There is no room to draw beside the track here.",
   "issues.branchNoRoom": "{tram, select, true {Track cannot branch off just past this stop, because a junction or another stop is too close.} other {Track cannot branch off just past this platform, because a junction or another station is too close.}}",
   "issues.bridgeNoRoom": "Not enough space for bridge ramps",
   "issues.bridgeNoRoomBuilt": "Not enough space for a bridge ramp between the built track and the water",

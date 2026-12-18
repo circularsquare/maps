@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Tracer une nouvelle ligne de ferry",
   "help.qLimitedExpress": "Comment créer une ligne express",
   "help.aLimitedExpress": "Utilisez {copy} dans le panneau de la ligne, retirez les stations qu’elle saute, ajoutez des voies d’évitement ou quatre voies pour dépasser les trains plus lents, et augmentez {fare} en bas de son panneau pour le supplément.",
-  "issues.besideNoRoom": "Pas assez de place pour tracer à côté de la voie ici.",
   "issues.islandHere": "Un quai central se place entre deux voies.",
   "issues.noRoomForCrossover": "Pas assez de place pour une communication ici.",
   "issues.crossoverOnPlatform": "Une communication ne peut pas se trouver sur un quai.",

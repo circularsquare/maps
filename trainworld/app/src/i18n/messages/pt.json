@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "Traçar uma nova linha de balsa",
   "help.qLimitedExpress": "Como fazer uma linha expressa",
   "help.aLimitedExpress": "Use {copy} no painel da linha, remova as estações que ela pula, adicione desvios de ultrapassagem ou quatro vias para ultrapassar trens mais lentos e aumente {fare} no fim do painel para a sobretaxa.",
-  "issues.besideNoRoom": "Não há espaço para traçar ao lado da via aqui.",
   "issues.islandHere": "Uma plataforma central fica entre duas vias.",
   "issues.noRoomForCrossover": "Não há espaço para um cruzamento de vias aqui.",
   "issues.crossoverOnPlatform": "Um cruzamento de vias não pode ficar sobre uma plataforma.",

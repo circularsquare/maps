@@ -75,6 +75,94 @@ fn beside_ends_inside_a_curve() {
         let end = pv[p0..].chunks(3).last().unwrap();
         assert!((end[0] - ptr.0).hypot(end[1] - ptr.1) < 30.0, "ends level with the pointer");
     }
+
+    // T-6970: on the inside of a hairpin tighter than the spacing, the offset line folds across
+    // the track and `beside_ends` returns `BesideEnds::Folds`, refused as `Geom:RadiusTooSmall`
+    // (both on-line and coming-in), even where the plain straight route would not cross the track.
+    let mut f = TrackApi::new(-73.985, 40.758, true);
+    f.set_route_kind(3);
+    assert_eq!(
+        f.add_route(
+            &[0.0, 0.0, -3000.0, -190.0, 0.0, 0.0, 0.0, -3000.0, 227.0, 0.0],
+            &[800.0, 0.0, 19.0, 0.0, 800.0, 37.0, 19.0, 0.0],
+            1,
+            false,
+        ),
+        0,
+        "hairpin: {}",
+        f.issues()
+    );
+    let hairpin = live(&f)[0];
+    f.set_track_spacing(20.0);
+    let hg = f.beside_gap(hairpin, hairpin, 0.0, 4);
+    assert!((hg - 50.0).abs() < 1e-9, "hairpin gap {hg}");
+    for (label, req) in [
+        ("on-line fold", [0.0, 0.0, -1000.0, -40.0, 0.0, 0.0, 0.0, -1000.0, 77.0, 0.0]),
+        ("coming-in fold", [0.0, 0.0, -2900.0, -20.0, 0.0, 0.0, 0.0, 600.0, 42.0, 0.0]),
+    ] {
+        let straight = [Pi::new(req[2], req[3], 0.0, Lv::GROUND), Pi::new(req[7], req[8], 0.0, Lv::GROUND)];
+        assert!(!beside::route_crosses(&straight, f.w.net.edge_pieces(hairpin), false, 0.0), "{label}: plain route should clear track");
+        assert!(matches!(f.beside_ends(&req, hairpin, hg), beside::BesideEnds::Folds), "{label}: expected BesideEnds::Folds");
+        f.set_route_beside(u32::MAX, hairpin);
+        let pv = f.preview_route(&req, &[], 4, false);
+        assert_eq!(pv[0], 0.0, "{label}: preview should be refused");
+        assert_eq!(f.issue_kinds(), "Geom:RadiusTooSmall", "{label}: preview kind");
+        f.set_route_beside(u32::MAX, hairpin);
+        assert_ne!(f.add_route(&req, &[], 4, false), 0, "{label}: add_route should be refused");
+        assert_eq!(f.issue_kinds(), "Geom:RadiusTooSmall", "{label}: add_route kind");
+        assert_eq!(live(&f).len(), 1, "{label}: nothing added");
+    }
+
+    // Parity: a concentric inside curve under `MIN_RADIUS` (26 - 6 = 20 m < 25 m) gives the same
+    // `Geom:RadiusTooSmall` refusal; on the outside at 20 m spacing the line is laid at the gap.
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 400.0, 400.0, 0.0], &[400.0, 0.0, 26.0, 0.0], 1, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let single = live(&b)[0];
+    b.set_track_spacing(4.0);
+    let g4 = b.beside_gap(single, single, 0.0, 2);
+    assert!((g4 - 6.0).abs() < 1e-9, "4 m spacing gap {g4}");
+    let tight_req = [0.0, 0.0, 100.0, g4, 0.0, 0.0, 0.0, 400.0 - g4, 300.0, 0.0];
+    b.set_route_beside(u32::MAX, single);
+    let pv = b.preview_route(&tight_req, &[], 2, false);
+    assert_eq!(pv[0], 0.0, "4 m spacing inside should be refused");
+    assert_eq!(b.issue_kinds(), "Geom:RadiusTooSmall", "4 m spacing preview");
+    b.set_route_beside(u32::MAX, single);
+    assert_ne!(b.add_route(&tight_req, &[], 2, false), 0, "4 m spacing add_route should be refused");
+    assert_eq!(b.issue_kinds(), "Geom:RadiusTooSmall", "4 m spacing add_route");
+    assert_eq!(live(&b).len(), 1, "4 m spacing nothing added");
+
+    b.set_track_spacing(20.0);
+    let g = b.beside_gap(single, single, 0.0, 2);
+    let out_req = [0.0, 0.0, 100.0, -g, 0.0, 0.0, 0.0, 400.0 + g, 300.0, 0.0];
+    b.set_route_beside(u32::MAX, single);
+    let pv = b.preview_route(&out_req, &[], 2, false);
+    assert_eq!(pv[0], 1.0, "outside at 20 m spacing: {}", b.issues());
+    // At custom 20 m spacing the preview emits the double's two rails at `g ± 10 m`.
+    let p0 = 5 + pv[3] as usize * 4;
+    let worst_rail = pv[p0..]
+        .chunks(3)
+        .map(|q| {
+            let d = b.w.net.project(single, q[0], q[1]).1;
+            (d - (g - 10.0)).abs().min((d - (g + 10.0)).abs())
+        })
+        .fold(0.0, f64::max);
+    assert!(worst_rail < 0.05, "outside at 20 m spacing: rail {worst_rail} m off");
+    b.set_route_beside(u32::MAX, single);
+    assert_eq!(b.add_route(&out_req, &[], 2, false), 0, "outside add_route: {}", b.issues());
+    let added = live(&b).into_iter().find(|&e| e != single).unwrap();
+    let len = b.w.net.edge_len[added as usize];
+    let worst = (0..=20)
+        .map(|i| {
+            let (x, y, _) = geom::pos_at(b.w.net.edge_pieces(added), len * i as f64 / 20.0);
+            (b.w.net.project(single, x, y).1 - g).abs()
+        })
+        .fold(0.0, f64::max);
+    assert!(worst < 0.05, "outside at 20 m spacing: centre line {worst} m off the spacing");
 }
 
 /// T-6904: drawing with Snap beside past a branch keeps the start's side and spacing all the way and crosses nothing:

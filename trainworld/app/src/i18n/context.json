@@ -1223,7 +1223,6 @@
   "issues.crossing": "Refusal of a track edit: two tracks cross where one is still partway up a ramp, so they are under a full level apart there. ramp: a length, \"120 m\" (\"80 m\" on tram track), the shortest a ramp may be per level.",
   "issues.crossingOverlap": "Refusal of a track edit.",
   "issues.flatCrossing": "Why picked track can't change its level, type or number of tracks: two tracks would then cross on the same level, where they don't now.",
-  "issues.besideNoRoom": "Refusal of a track edit while drawing beside existing track: the line beside it would have to cross it, as on the inside of a tight curve.",
   "issues.nodeHeading": "Refusal of a track edit.",
   "issues.nodeOneSided": "Refusal of a track edit.",
   "issues.stationHere": "Refusal of placing a station or platform.",

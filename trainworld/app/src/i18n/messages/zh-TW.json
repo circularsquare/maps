@@ -3751,7 +3751,6 @@
   "help.newFerryLine": "繪製新的渡輪路線",
   "help.qLimitedExpress": "如何建立特急路線",
   "help.aLimitedExpress": "在路線面板中使用{copy}，移除跳過的車站，增建待避線或四線軌道以便超越慢車，並在面板底部提高{fare}來收取加成費用。",
-  "issues.besideNoRoom": "這裡沒有空間在軌道旁繪製。",
   "issues.islandHere": "島式月台應位在兩條軌道之間。",
   "issues.noRoomForCrossover": "這裡沒有空間設置渡線。",
   "issues.crossoverOnPlatform": "渡線不能設在月台上。",
