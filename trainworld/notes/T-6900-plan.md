@@ -26,6 +26,8 @@
 
 **Call made mid-build, 12-18 00:10 (orchestrator, answering t6900's question 1):** Yes: keep '... down the middle, following the tracks.' (30 words). She approved that shortened wording 12-17 night. Gate unchanged. Question: "The original E19 quote ending down the middle that follows the tracks has 31 words and the gate refuses it. The tree on resume ended down the middle, following the tracks. I would restore that previously passing 30-word wording and leave the gate unchanged. Is that the approved wording to keep?"
 
+**Call made mid-build, 12-18 00:14 (orchestrator, to t6900):** Opus visual review of round C (notes/T-6900-visual-c.md, main tree): PASS for doubles, Leeds join, Bunsenstrasse 16.5/17, singles and Friedrichstrasse. Two checks, each needing one close shot (map size, not a thumbnail), master beside tree: (1) Bunsenstrasse terminal at zoom 16.0 around the join: thin wired strands step up to a heavier band with a round knob where master merges evenly; if real, fix the knob/step at the join (no new visible feature, keep E19). (2) Leeds platform at zoom 16.5-17: train carriages look hatched in round C; make sure the wire is drawn under trains, never over them; fix if it is over. Then rerun only those two shots plus your tests and gates, and report with the close-shot paths. Neon code review is running in parallel; I'll pass findings if any.
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
