@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-17 21:44 (orchestrator, to t6899):** Neon code and text review: VERDICT PASS, TEXT ok (trainworld/notes/T-6899-review.md; fix any real non-blocking finding after checking it against the code). The Helsinki day-75/77 held-saves failure is a fault already on master (T-6930, being fixed separately), not yours: don't chase it. Left for you: the one screenshot of the update card on the United Korea held save (day 1737), using your temporary probe at the path your run names (your tree's registry.json is reset now; restart your Vite first), then delete the probe and report Fate: done with the screenshot path in artifacts/trainworld/review/t6899/.
 
+**Call made mid-build, 12-17 22:15 (orchestrator, answering t6899's question 1):** Yes, inside your temporary probe only: treat the known opening I5 banner on that save the way play.mjs does (it is a master issue on that old save, not yours), still fail on any new banner, and log the dialog text and the conversion's station list. Don't change lib/play.mjs or any standing check. One retry; if the card still doesn't show, report with that log. Question: "United Korea day 1737 opened with I5 parted rails since opening, worst line 126 pieces 9664 to 9663. The temporary probe timed out waiting for 7 stations and lib/play failed on close because of that opening banner. May I match play.mjs handling of known opening banners while still failing on new ones, and retry the screenshot with logging of the actual dialog and conversion source? I recommend yes as the banner is unrelated to reporting."
+
 Written against master 106373aba. Read only; nothing run. Findings behind it: notes/discord-passing-tracks-2026-12-17.md.
 Builder: Astra (sim and app). One landing, about 45 min.
 
