@@ -1,5 +1,7 @@
 # T-6957 plan: the boarding account runs each run on its own stops (T-6879 split, part B)
 
+**Call made mid-build, 12-18 01:41 (orchestrator, to t6957):** Mid-build addition from the T-6960 planner (notes/T-6960-plan.md, its sim step): as your plan stands, trip_loads writes nothing where a way-back stretch skips or splits a way-out stretch, so trains there would draw empty. Please add a LineSvc::stretch_cover (the run-0 stretches a run-1 stretch lies over, between stops both runs share) and have trip_loads fill every run-0 stretch a run-1 stretch covers. For mirrored lines it must give exactly today's n - 2 - j. One test on the same shape your other new test uses. About 10-15 min more; everything else in your plan stands.
+
 Planner p6957, 12-18, read-only, against master 0ffa39ae9 with T-6879's tree (tw/t6879) on top. Paths under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run.
 
