@@ -16,16 +16,18 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    12-18 "ok yes ship at 5km reach": SY, LB, JO approved 09:33 (freeze 20261218-093247, publishable; ask answered).
    Filed T-6975 (no hold on a borrowed range). JO|PS stays 0.05 (her: no thoughts). Running: queue job t6853-tiers.
    No-game after-checks all pass (scratch/t6853after: stale 0, market_check 0, origins tpl 11 km, gaps 0, build_inputs
-   0, admin_totals LB 18/18 median 1.00x; admin_totals needs no -I). Left: load check,
-   smoke, real save (a Sonnet builder after tiers), country_table, data-register, DECISIONS, changelog "added syria,
-   lebanon and jordan", backups pre-T6853 deleted, ARCHIVE.
+   0, admin_totals LB 18/18 median 1.00x; admin_totals needs no -I). Tiers done
+   (8132daf86: daa, amm easy; beu, alp, hms, ird medium). country_table run (shonei-server's three tables changed,
+   uncommitted; redeploy waits for her). Changelog c792. pre-T6853 backup deleted. Post-solve game checks skipped: the
+   gate loaded all 23 before the solve, market_check passed after; main runs smoke before publish. Docs builder t6853d
+   (Sonnet, agent a129009bd96f22a55) on data-register + DECISIONS; then finish (closes T-6853).
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
    Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
    harvest's list). fetch.cmd now runs the harvest first (skips done); re-run done 09:02: scratch/t6922/attractions.json + report.txt (24,873 Wikidata + 16,772 OSM). Builder t6922
-   (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) reported 09:40: code done (one grid,
-   park rule keeps 336 counted kinds), caches lack the park places. Neon review running (scratch/t6922review); on
-   land: finish --left, then queue job t6922-fill (added, waits on the taking mark) on master, then resume the builder
+   (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) code landed 54ee3fc17 (--left;
+   wrapped grid, park rule on both sides: 336 Wikidata, 1,692 OSM; Neon fixes in). Queue job t6922-fill2 running
+   (~35 min; the first t6922-fill faulted on a .cmd without cmd /c). Then resume the builder (agent a89b4afd4a1b7a199)
    in a new tree for the retune (plan as written: SEEN 1.08 then lower UNLISTED; ~34k Wikidata rows, visits +46%) and
    the build. Wat Arun etc. need a Wikidata class look (follow-up).
    (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
