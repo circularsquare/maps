@@ -45298,6 +45298,10 @@
       {
         "name": "Ban Lung",
         "regionName": "Ban Lung region"
+      },
+      {
+        "name": "Mae Sot",
+        "regionName": "Mae Sot region"
       }
     ],
     "rule": {
@@ -134101,7 +134105,7 @@
       ],
       "place": 9768,
       "country": "TH",
-      "localTrips": 4543482.0,
+      "localTrips": 4534186.0,
       "realm": "thailand"
     },
     {
@@ -134127,7 +134131,7 @@
       ],
       "place": 9769,
       "country": "TH",
-      "localTrips": 4381800.0,
+      "localTrips": 4383095.0,
       "realm": "thailand"
     },
     {
@@ -134153,7 +134157,7 @@
       ],
       "place": 9770,
       "country": "TH",
-      "localTrips": 4721069.0,
+      "localTrips": 4709975.0,
       "realm": "thailand"
     },
     {
@@ -134179,7 +134183,7 @@
       ],
       "place": 9771,
       "country": "TH",
-      "localTrips": 3491629.0,
+      "localTrips": 3496177.0,
       "realm": "thailand"
     },
     {
@@ -134205,7 +134209,7 @@
       ],
       "place": 9772,
       "country": "TH",
-      "localTrips": 3593289.0,
+      "localTrips": 3585338.0,
       "realm": "thailand"
     },
     {
@@ -134231,7 +134235,7 @@
       ],
       "place": 9773,
       "country": "TH",
-      "localTrips": 3448921.0,
+      "localTrips": 3439387.0,
       "realm": "thailand"
     },
     {
@@ -134257,7 +134261,7 @@
       ],
       "place": 9774,
       "country": "TH",
-      "localTrips": 3058492.0,
+      "localTrips": 3056435.0,
       "realm": "thailand"
     },
     {
@@ -134283,7 +134287,7 @@
       ],
       "place": 9775,
       "country": "TH",
-      "localTrips": 2974686.0,
+      "localTrips": 2977544.0,
       "realm": "thailand"
     },
     {
@@ -134309,7 +134313,7 @@
       ],
       "place": 9776,
       "country": "TH",
-      "localTrips": 2641791.0,
+      "localTrips": 2657348.0,
       "realm": "thailand"
     },
     {
@@ -134335,7 +134339,7 @@
       ],
       "place": 9777,
       "country": "TH",
-      "localTrips": 2516310.0,
+      "localTrips": 2510747.0,
       "realm": "thailand"
     },
     {
@@ -134361,7 +134365,7 @@
       ],
       "place": 9778,
       "country": "TH",
-      "localTrips": 2531140.0,
+      "localTrips": 2531186.0,
       "realm": "thailand"
     },
     {
@@ -134387,7 +134391,7 @@
       ],
       "place": 9779,
       "country": "TH",
-      "localTrips": 2659294.0,
+      "localTrips": 2665260.0,
       "realm": "thailand"
     },
     {
@@ -134413,7 +134417,7 @@
       ],
       "place": 9780,
       "country": "TH",
-      "localTrips": 2382431.0,
+      "localTrips": 2384592.0,
       "realm": "thailand"
     },
     {
@@ -134439,7 +134443,7 @@
       ],
       "place": 9781,
       "country": "TH",
-      "localTrips": 2467247.0,
+      "localTrips": 2473973.0,
       "realm": "thailand"
     },
     {
@@ -134465,7 +134469,7 @@
       ],
       "place": 9782,
       "country": "TH",
-      "localTrips": 2258395.0,
+      "localTrips": 2251830.0,
       "realm": "thailand"
     },
     {
@@ -134491,7 +134495,7 @@
       ],
       "place": 9783,
       "country": "TH",
-      "localTrips": 2090137.0,
+      "localTrips": 2087932.0,
       "realm": "thailand"
     },
     {
@@ -134517,7 +134521,7 @@
       ],
       "place": 9784,
       "country": "TH",
-      "localTrips": 2323350.0,
+      "localTrips": 2305588.0,
       "realm": "thailand"
     },
     {
@@ -134543,7 +134547,7 @@
       ],
       "place": 9785,
       "country": "TH",
-      "localTrips": 2003962.0,
+      "localTrips": 2001771.0,
       "realm": "thailand"
     },
     {
@@ -134569,7 +134573,7 @@
       ],
       "place": 9786,
       "country": "TH",
-      "localTrips": 2072376.0,
+      "localTrips": 2085175.0,
       "realm": "thailand"
     },
     {
@@ -134595,7 +134599,7 @@
       ],
       "place": 9787,
       "country": "TH",
-      "localTrips": 2345634.0,
+      "localTrips": 2356716.0,
       "realm": "thailand"
     },
     {
@@ -134620,7 +134624,7 @@
       ],
       "place": 9788,
       "country": "TH",
-      "localTrips": 56663954.0,
+      "localTrips": 56593377.0,
       "realm": "thailand"
     },
     {
@@ -134646,7 +134650,7 @@
       ],
       "place": 9789,
       "country": "TH",
-      "localTrips": 2327910.0,
+      "localTrips": 2327994.0,
       "realm": "thailand"
     },
     {
@@ -134672,7 +134676,7 @@
       ],
       "place": 9790,
       "country": "TH",
-      "localTrips": 2545535.0,
+      "localTrips": 2547975.0,
       "realm": "thailand"
     },
     {
@@ -134698,7 +134702,7 @@
       ],
       "place": 9791,
       "country": "TH",
-      "localTrips": 2241260.0,
+      "localTrips": 2237886.0,
       "realm": "thailand"
     },
     {
@@ -134724,7 +134728,7 @@
       ],
       "place": 9792,
       "country": "TH",
-      "localTrips": 2115633.0,
+      "localTrips": 2109016.0,
       "realm": "thailand"
     },
     {
@@ -134750,7 +134754,7 @@
       ],
       "place": 9793,
       "country": "TH",
-      "localTrips": 2200323.0,
+      "localTrips": 2194313.0,
       "realm": "thailand"
     },
     {
@@ -134776,7 +134780,7 @@
       ],
       "place": 9794,
       "country": "TH",
-      "localTrips": 1964587.0,
+      "localTrips": 1972582.0,
       "realm": "thailand"
     },
     {
@@ -134802,7 +134806,7 @@
       ],
       "place": 9795,
       "country": "TH",
-      "localTrips": 2139776.0,
+      "localTrips": 2141855.0,
       "realm": "thailand"
     },
     {
@@ -134828,7 +134832,7 @@
       ],
       "place": 9796,
       "country": "TH",
-      "localTrips": 1791310.0,
+      "localTrips": 1821900.0,
       "realm": "thailand"
     },
     {
@@ -134854,7 +134858,7 @@
       ],
       "place": 9797,
       "country": "TH",
-      "localTrips": 2073975.0,
+      "localTrips": 2079161.0,
       "realm": "thailand"
     },
     {
@@ -134880,7 +134884,7 @@
       ],
       "place": 9798,
       "country": "TH",
-      "localTrips": 2047764.0,
+      "localTrips": 2037932.0,
       "realm": "thailand"
     },
     {
@@ -134906,7 +134910,7 @@
       ],
       "place": 9799,
       "country": "TH",
-      "localTrips": 1735590.0,
+      "localTrips": 1742795.0,
       "realm": "thailand"
     },
     {
@@ -134932,7 +134936,7 @@
       ],
       "place": 9800,
       "country": "TH",
-      "localTrips": 1733480.0,
+      "localTrips": 1736406.0,
       "realm": "thailand"
     },
     {
@@ -134958,7 +134962,7 @@
       ],
       "place": 9801,
       "country": "TH",
-      "localTrips": 1892515.0,
+      "localTrips": 1889314.0,
       "realm": "thailand"
     },
     {
@@ -134984,7 +134988,7 @@
       ],
       "place": 9802,
       "country": "TH",
-      "localTrips": 1964154.0,
+      "localTrips": 1988394.0,
       "realm": "thailand"
     },
     {
@@ -135010,7 +135014,7 @@
       ],
       "place": 9803,
       "country": "TH",
-      "localTrips": 1984534.0,
+      "localTrips": 2018087.0,
       "realm": "thailand"
     },
     {
@@ -135036,7 +135040,7 @@
       ],
       "place": 9804,
       "country": "TH",
-      "localTrips": 1713792.0,
+      "localTrips": 1718499.0,
       "realm": "thailand"
     },
     {
@@ -135062,7 +135066,7 @@
       ],
       "place": 9805,
       "country": "TH",
-      "localTrips": 1767087.0,
+      "localTrips": 1771323.0,
       "realm": "thailand"
     },
     {
@@ -135088,7 +135092,7 @@
       ],
       "place": 9806,
       "country": "TH",
-      "localTrips": 1615623.0,
+      "localTrips": 1621979.0,
       "realm": "thailand"
     },
     {
@@ -135114,7 +135118,7 @@
       ],
       "place": 9807,
       "country": "TH",
-      "localTrips": 1735041.0,
+      "localTrips": 1726669.0,
       "realm": "thailand"
     },
     {
@@ -135140,7 +135144,7 @@
       ],
       "place": 9818,
       "country": "TH",
-      "localTrips": 2042256.0,
+      "localTrips": 2054032.0,
       "realm": "thailand"
     },
     {
@@ -135166,7 +135170,7 @@
       ],
       "place": 9819,
       "country": "TH",
-      "localTrips": 1916298.0,
+      "localTrips": 1914417.0,
       "realm": "thailand"
     },
     {
@@ -135192,7 +135196,7 @@
       ],
       "place": 9820,
       "country": "TH",
-      "localTrips": 1641905.0,
+      "localTrips": 1642454.0,
       "realm": "thailand"
     },
     {
@@ -135218,7 +135222,7 @@
       ],
       "place": 9821,
       "country": "TH",
-      "localTrips": 1419978.0,
+      "localTrips": 1420525.0,
       "realm": "thailand"
     },
     {
@@ -135244,7 +135248,7 @@
       ],
       "place": 9822,
       "country": "TH",
-      "localTrips": 1416309.0,
+      "localTrips": 1408431.0,
       "realm": "thailand"
     },
     {
@@ -135270,7 +135274,7 @@
       ],
       "place": 9823,
       "country": "TH",
-      "localTrips": 1167217.0,
+      "localTrips": 1171616.0,
       "realm": "thailand"
     },
     {
@@ -135296,7 +135300,7 @@
       ],
       "place": 9824,
       "country": "TH",
-      "localTrips": 1572448.0,
+      "localTrips": 1567783.0,
       "realm": "thailand"
     },
     {
@@ -135322,7 +135326,7 @@
       ],
       "place": 9825,
       "country": "TH",
-      "localTrips": 1605443.0,
+      "localTrips": 1600540.0,
       "realm": "thailand"
     },
     {
@@ -135348,7 +135352,7 @@
       ],
       "place": 9826,
       "country": "TH",
-      "localTrips": 1328391.0,
+      "localTrips": 1346151.0,
       "realm": "thailand"
     },
     {
@@ -135374,7 +135378,7 @@
       ],
       "place": 9827,
       "country": "TH",
-      "localTrips": 1086933.0,
+      "localTrips": 1083880.0,
       "realm": "thailand"
     },
     {
@@ -135400,7 +135404,7 @@
       ],
       "place": 9828,
       "country": "TH",
-      "localTrips": 1485487.0,
+      "localTrips": 1489053.0,
       "realm": "thailand"
     },
     {
@@ -135426,7 +135430,7 @@
       ],
       "place": 9829,
       "country": "TH",
-      "localTrips": 1096108.0,
+      "localTrips": 1100461.0,
       "realm": "thailand"
     },
     {
@@ -135452,7 +135456,7 @@
       ],
       "place": 9830,
       "country": "TH",
-      "localTrips": 1075964.0,
+      "localTrips": 1078902.0,
       "realm": "thailand"
     },
     {
@@ -135478,7 +135482,7 @@
       ],
       "place": 9831,
       "country": "TH",
-      "localTrips": 1184318.0,
+      "localTrips": 1191715.0,
       "realm": "thailand"
     },
     {
@@ -135504,7 +135508,7 @@
       ],
       "place": 9832,
       "country": "TH",
-      "localTrips": 1367787.0,
+      "localTrips": 1362676.0,
       "realm": "thailand"
     },
     {
@@ -135530,7 +135534,7 @@
       ],
       "place": 9833,
       "country": "TH",
-      "localTrips": 1463215.0,
+      "localTrips": 1476498.0,
       "realm": "thailand"
     },
     {
@@ -135556,33 +135560,7 @@
       ],
       "place": 9834,
       "country": "TH",
-      "localTrips": 1199625.0,
-      "realm": "thailand"
-    },
-    {
-      "id": "mso",
-      "name": "Mae Sot",
-      "kind": "zone",
-      "origin": {
-        "lon": 98.5157,
-        "lat": 16.6906
-      },
-      "center": [
-        98.5157,
-        16.6906
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        97.657,
-        16.25,
-        99.486,
-        17.887
-      ],
-      "place": 9835,
-      "country": "TH",
-      "localTrips": 1222197.0,
+      "localTrips": 1203901.0,
       "realm": "thailand"
     },
     {
@@ -135608,7 +135586,7 @@
       ],
       "place": 9836,
       "country": "TH",
-      "localTrips": 1123168.0,
+      "localTrips": 1123695.0,
       "realm": "thailand"
     },
     {
@@ -135634,7 +135612,7 @@
       ],
       "place": 9837,
       "country": "TH",
-      "localTrips": 1091022.0,
+      "localTrips": 1087241.0,
       "realm": "thailand"
     },
     {
@@ -135660,7 +135638,7 @@
       ],
       "place": 9838,
       "country": "TH",
-      "localTrips": 344459.0,
+      "localTrips": 338186.0,
       "realm": "thailand"
     },
     {
@@ -135686,7 +135664,7 @@
       ],
       "place": 9839,
       "country": "TH",
-      "localTrips": 1159395.0,
+      "localTrips": 1158770.0,
       "realm": "thailand"
     },
     {
@@ -135712,7 +135690,7 @@
       ],
       "place": 9840,
       "country": "TH",
-      "localTrips": 996849.0,
+      "localTrips": 1000009.0,
       "realm": "thailand"
     },
     {
@@ -135738,7 +135716,7 @@
       ],
       "place": 9841,
       "country": "TH",
-      "localTrips": 932238.0,
+      "localTrips": 924900.0,
       "realm": "thailand"
     },
     {
@@ -135764,7 +135742,7 @@
       ],
       "place": 9842,
       "country": "TH",
-      "localTrips": 1124405.0,
+      "localTrips": 1125296.0,
       "realm": "thailand"
     },
     {
@@ -135790,7 +135768,7 @@
       ],
       "place": 9843,
       "country": "TH",
-      "localTrips": 840049.0,
+      "localTrips": 848764.0,
       "realm": "thailand"
     },
     {
@@ -135816,7 +135794,7 @@
       ],
       "place": 9844,
       "country": "TH",
-      "localTrips": 1225017.0,
+      "localTrips": 1216701.0,
       "realm": "thailand"
     },
     {
@@ -173273,6 +173251,32 @@
       "country": "KH",
       "localTrips": 293959.0,
       "realm": "cambodia"
+    },
+    {
+      "id": "mso",
+      "name": "Mae Sot",
+      "kind": "zone",
+      "origin": {
+        "lon": 98.5646,
+        "lat": 16.7153
+      },
+      "center": [
+        98.5646,
+        16.7153
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        97.696,
+        16.25,
+        99.486,
+        17.886
+      ],
+      "place": 11320,
+      "country": "TH",
+      "localTrips": 1219047.0,
+      "realm": "thailand"
     }
   ]
 }
