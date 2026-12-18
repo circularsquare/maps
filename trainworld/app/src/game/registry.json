@@ -57407,32 +57407,6 @@
       "realm": "cambodia"
     },
     {
-      "id": "knd",
-      "name": "Kandal Stueng",
-      "kind": "zone",
-      "origin": {
-        "lon": 104.8678,
-        "lat": 11.3635
-      },
-      "center": [
-        104.8678,
-        11.3635
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.637,
-        11.308,
-        104.979,
-        11.486
-      ],
-      "place": 4028,
-      "country": "KH",
-      "localTrips": 171257.0,
-      "realm": "cambodia"
-    },
-    {
       "id": "buk",
       "name": "Bukit Mertajam",
       "kind": "zone",
