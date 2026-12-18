@@ -2667,6 +2667,7 @@
   "toolNotes.changesStopped": "Heading above lines that stopped running when the save opened.",
   "toolNotes.changesTurning": "Heading above lines where trains still turn back without a crossover at one or both ends.",
   "toolNotes.changesCrossovers": "Heading above lines given new track for free when the save opened.",
+  "toolNotes.changesPassing": "Heading above stations whose passing tracks from v0.4 couldn't be laid as real track when the save opened.",
   "toolNotes.passage": "What the map click does now while the player links two stations by a passage. name: the first station's name, or toolNotes.aStation.",
   "toolNotes.joining": "What the map click does now after Join to station: the next station clicked takes this one. station: the station's name, or toolNotes.aStation.",
   "toolNotes.connection": "What the map click does now while the player connects a bus stop to a station or another bus stop. name: the bus stop's name.",

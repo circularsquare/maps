@@ -238,6 +238,9 @@ impl TrackApi {
                         self.w.settle_net();
                     }
                 }
+                self.mend.no_passing = std::mem::take(&mut self.w.load_no_passing);
+                self.mend.no_passing.sort_unstable();
+                self.mend.no_passing.dedup();
                 let mut routed = std::mem::take(&mut self.w.load_routed);
                 routed.extend(changed);
                 if level <= save::OLD_CYCLES && self.turnbacks_enabled() {
@@ -300,7 +303,8 @@ impl TrackApi {
         }
     }
 
-    /// [kind, line, value] triples in display order. Kind 1 is reserved for growth in per mille.
+    /// [kind, id, value] triples in display order. Kind 5 uses a station node, all others a line.
+    /// Kind 1 is reserved for growth in per mille.
     pub fn load_changes(&self) -> Vec<u32> {
         let m = &self.mend;
         let mut out = Vec::new();
@@ -310,6 +314,11 @@ impl TrackApi {
         for (kind, lines) in [(2, &m.legacy), (4, &m.laid)] {
             for &line in lines {
                 out.extend([kind, line, 0]);
+            }
+        }
+        for &n in &m.no_passing {
+            if self.w.net.node_ok(n) && self.w.net.is_station(n) {
+                out.extend([5, n, 0]);
             }
         }
         out

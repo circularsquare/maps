@@ -410,9 +410,9 @@ the button is gone.
 
 ## Save update card
 
-When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines using v0.4 turning, loops made
-one way and lines given free crossovers, in that order. Each group lists every affected line with
-its chip and name. A line can appear in more than one group. Only the line lists scroll. The redraw
+When a v0.4 save opens, one confirmation lists previously running lines that stopped, lines using v0.4 turning,
+lines given free crossovers and stations that lost their passing tracks, in that order. Lines appear with
+their chips and names and can appear in more than one group. Stations appear by name. Only the lists scroll. The redraw
 question and its Keep legacy and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Opening a v0.5 save skips the card, even
 when the game lays crossovers while restoring routes.

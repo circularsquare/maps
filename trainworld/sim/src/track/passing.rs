@@ -31,14 +31,22 @@ fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
     }
 }
 
-fn passing_allowed(net: &Network, n: u32) -> Result<(), Issue> {
+fn passing_candidate(net: &Network, n: u32) -> Result<(), Issue> {
     let here = Issue::PassingHere { node: n };
     let d = net.station_data(n).ok_or(Issue::NoSuchNode { node: n })?;
     if d.one != 0 {
         return Err(Issue::OneTrackHere { node: n });
     }
-    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || net.station_of(n).is_some_and(|s| net.station_nodes(s).len() > 1) || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
+    if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
         return Err(here);
+    }
+    Ok(())
+}
+
+fn passing_allowed(net: &Network, n: u32) -> Result<(), Issue> {
+    passing_candidate(net, n)?;
+    if net.station_of(n).is_some_and(|s| net.station_nodes(s).len() > 1) {
+        return Err(Issue::PassingHere { node: n });
     }
     Ok(())
 }
@@ -228,15 +236,21 @@ impl TrackWorld {
     /// T-3972 (07-saves 9): every station saved with passing tracks (the `PASSING` bit) gets them as real track, free,
     /// before the service is worked out, and the bit goes; where they can't be laid (single track, where the bit did
     /// nothing, a station across pieces, no room) or a line that ran would not, only the bit goes. Every line keeps the
-    /// rates it was loaded with. How many stations took them.
+    /// rates it was loaded with. Returns stations that lost working passing tracks, in node order.
     /// T-6179: the whole save's passing tracks are one edit (`passing_batch`), so its follow-ups and the check of every
     /// line that ran are paid once, not per station (687 stations took 4 minutes one by one). Where that edit breaks a
     /// line, the stations on the broken lines are left out of a second one and laid one by one after it.
-    pub fn lay_old_passing(&mut self) -> usize {
+    pub fn lay_old_passing(&mut self) -> Vec<u32> {
         let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| self.net.node_ok(n) && self.net.station_upgrades(n) & upgrades::PASSING != 0).collect();
         if stations.is_empty() {
-            return 0;
+            return stations;
         }
+        // A station across pieces could use the old bit even though it can't take the upgrade now.
+        let mut lost: Vec<_> = stations.iter().copied().filter(|&n| {
+            // node_tracks defaults to two for an isolated station, where the bit drew nothing.
+            (self.net.port_count(n) > 0 || self.net.home_of(n).is_some())
+                && self.net.node_tracks(n) > 1 && passing_candidate(&self.net, n).is_ok()
+        }).collect();
         crate::progress::step("passing tracks: clearing old bits");
         let bits_off = |w: &mut TrackWorld, ns: &[u32]| {
             let ops: Vec<Op> = ns
@@ -276,25 +290,30 @@ impl TrackWorld {
             Err((all.clone(), if on.is_empty() { all } else { on }))
         };
         let (mut laid, suspects) = match batch(self, &stations) {
-            Ok(took) => (took.len(), vec![]),
+            Ok(took) => (took, vec![]),
             Err((took, suspects)) => {
                 let rest: Vec<u32> = took.iter().copied().filter(|n| !suspects.contains(n)).collect();
                 match batch(self, &rest) {
-                    Ok(laid) => (laid.len(), suspects),
-                    Err(_) => (0, took),
+                    Ok(laid) => (laid, suspects),
+                    Err(_) => (vec![], took),
                 }
             }
         };
         for &n in &suspects {
             crate::progress::step("passing tracks one at a time");
-            laid += usize::from(self.lay_one_passing(n, &ran));
+            if self.lay_one_passing(n, &ran) {
+                laid.push(n);
+            }
         }
         for (l, r) in rates {
             if self.net.line_ok(l) {
                 self.net.line_tph[l as usize] = r;
             }
         }
-        laid
+        // Joined stop nodes share one upgrade, so keep only the first affected node per station.
+        let mut seen: std::collections::HashSet<_> = laid.into_iter().filter_map(|n| self.net.station_of(n)).collect();
+        lost.retain(|&n| self.net.station_of(n).is_some_and(|s| seen.insert(s)));
+        lost
     }
 
     /// T-6179: the ops laying passing tracks at each of `stations` in id order (`passing_ops`, free), each on the

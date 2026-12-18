@@ -1061,7 +1061,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     settled the lines' stops, and the map's `trainGuard` keys occupancy by track so trains on separate
     tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
-    (`TrackWorld::lay_old_passing`). A tram stop has the
+    (`TrackWorld::lay_old_passing`). The save update card names stations that lost their passing tracks.
+    A tram stop has the
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
     off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
     ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344).

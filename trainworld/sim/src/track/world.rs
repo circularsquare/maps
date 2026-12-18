@@ -388,6 +388,8 @@ pub struct EditResult {
 pub struct TrackWorld {
     /// Returns to retry once the load's mend has laid its crossovers.
     pub(super) load_routed: Vec<u32>,
+    /// Stations to report once the load's repairs finish.
+    pub(super) load_no_passing: Vec<u32>,
     pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
     pub(super) stop_pick: Option<((u32, u32, bool, bool), Option<super::runs::Runs>)>,
     pub net: Network,

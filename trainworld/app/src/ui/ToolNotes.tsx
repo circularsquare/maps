@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ask, type AskRow, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
-import { edit, linesByNum, notice, say, stationNames, stationsById, world } from "../game/world";
+import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
 import { savesOpen } from "./SavesPanel";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
@@ -30,11 +30,17 @@ const SIMPLE = new Set<ClickMode>(["track", "station", "delete", "blueprint", "t
 /** T-1649: a removal that breaks dozens of lines lists the first few and counts the rest. */
 const MAX_REMOVAL_LINES = 5;
 
-function ConfirmationLines({ lines, limit = lines.length }: { lines: (number | { line: number; text: string })[]; limit?: number }) {
-  const byNum = world.value && linesByNum(world.value);
+function ConfirmationLines({ lines, stations, limit = lines.length }: { lines: (number | { line: number; text: string })[]; stations?: number[]; limit?: number }) {
+  const w = world.value;
+  const byNum = w && lines.length ? linesByNum(w) : null;
+  const stops = w && stations && stationsByNum(w);
   const shown = lines.length > limit ? lines.slice(0, limit) : lines;
   return (
     <ul class="confirmation-lines">
+      {stations?.map((id) => {
+        const s = stops?.get(id);
+        return w && s && <li key={id}><span>{stopLabel(w, s.id)}</span></li>;
+      })}
       {shown.map((r) => {
         const id = typeof r === "number" ? r : r.line;
         const l = byNum?.get(id);
@@ -71,13 +77,13 @@ function Ask() {
       <p id="confirmation-text">{q.text}</p>
       {q.lines?.length ? <ConfirmationLines lines={q.lines} limit={MAX_REMOVAL_LINES} /> : null}
       {!!q.update?.rows.length && <div class="confirmation-rows" tabIndex={0}>
-        {q.update.rows.map(({ icon, text, tip, lines }) => {
+        {q.update.rows.map(({ icon, text, tip, lines, stations }, index) => {
           const Glyph = Icon[icon];
-          return <div key={icon} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
+          return <div key={index} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
             <Glyph />
             <div>
               <strong data-tip={tip}>{text}</strong>
-              <ConfirmationLines lines={lines} />
+              <ConfirmationLines lines={lines} stations={stations} />
             </div>
           </div>;
         })}
@@ -246,12 +252,13 @@ function changeRows(changes: number[]): AskRow[] {
     groups.get(kind)!.push(changes[i + 1]);
   }
   const rows: AskRow[] = [];
-  for (const [kind, lines] of groups) {
-    const count = lines.length;
+  for (const [kind, ids] of groups) {
+    const count = ids.length;
     switch (kind) {
-      case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines }); break;
-      case 2: rows.push({ icon: "uturn", text: t("toolNotes.changesTurning", { count }), tip: t("lineInspector.legacyTurnTip"), lines }); break;
-      case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines }); break;
+      case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines: ids }); break;
+      case 2: rows.push({ icon: "uturn", text: t("toolNotes.changesTurning", { count }), tip: t("lineInspector.legacyTurnTip"), lines: ids }); break;
+      case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines: ids }); break;
+      case 5: rows.push({ icon: "station", text: t("toolNotes.changesPassing", { count }), stations: ids, lines: [] }); break;
     }
   }
   return rows;

@@ -16,6 +16,7 @@ pub(crate) struct MendOut {
     pub stopped: Vec<(u32, Option<Issue>)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
     pub stopped_links: Vec<u32>,
+    pub no_passing: Vec<u32>,
 }
 
 /// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved

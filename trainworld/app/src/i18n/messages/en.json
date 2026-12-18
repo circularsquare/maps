@@ -2694,6 +2694,7 @@
   "toolNotes.changesStopped": "{count, plural, one {# line stopped running} other {# lines stopped running}}",
   "toolNotes.changesTurning": "{count, plural, one {# line uses v0.4 turning} other {# lines use v0.4 turning}}",
   "toolNotes.changesCrossovers": "{count, plural, one {# line got free crossovers} other {# lines got free crossovers}}",
+  "toolNotes.changesPassing": "{count, plural, one {# station lost its passing tracks} other {# stations lost their passing tracks}}",
   "toolNotes.passage": "New passage from {name}",
   "toolNotes.joining": "Joining {station} to a station",
   "toolNotes.connection": "New connection from {name}",

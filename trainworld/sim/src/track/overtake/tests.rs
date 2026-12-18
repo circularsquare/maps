@@ -494,10 +494,7 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     assert_eq!(place_mid, inner_place, "existing explicit platform pick at mid kept across later Construct");
 }
 
-/// T-3972 (Finding 4): a joint station between two equal-count pieces whose layouts place passing tracks differently
-/// (e.g. A A B vs A A A) is refused by `passing_quote` and `lay_old_passing`.
-#[test]
-fn joint_station_with_uneven_layouts_refused_passing_tracks() {
+fn uneven_joint_with_old_passing() -> (TrackWorld, u32) {
     use crate::track::compile::{WAY_AB, WAY_BA};
     use crate::track::net::{PlatformAt, PlatformsAt, StationData};
     use crate::track::tracks::{Join, TrackRec};
@@ -514,8 +511,54 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     let mut sd = w.net.station_data(n[1]).unwrap();
     sd.upgrades |= PASSING;
     w.apply(Op::Station { node: n[1], data: Some(sd) }).unwrap();
-    assert_eq!(w.lay_old_passing(), 0, "lay_old_passing refuses uneven joint layouts");
-    assert_eq!(w.net.station_upgrades(n[1]) & PASSING, 0, "PASSING bit cleared");
+    (w, n[1])
+}
+
+#[test]
+fn joint_station_with_uneven_layouts_refused_passing_tracks() {
+    let (mut w, joint) = uneven_joint_with_old_passing();
+    assert_eq!(w.lay_old_passing(), [joint]);
+    assert_eq!(w.net.station_upgrades(joint) & PASSING, 0, "PASSING bit cleared");
+}
+
+#[test]
+fn old_passing_counts_joined_stops_once_and_skips_isolated_stations() {
+    let mut w = world();
+    let n: Vec<_> = (0..5).map(|i| node(&mut w, i as f64 * 2000.0, 0.0, 0)).collect();
+    for pair in n[..4].windows(2) {
+        crate::track::tests::edge(&mut w, pair[0], pair[1], &[], 0).unwrap();
+    }
+    for m in [n[1], n[2], n[4]] {
+        station(&mut w, m, 200);
+        let mut data = w.net.station_data(m).unwrap();
+        data.upgrades |= PASSING;
+        if m == n[2] {
+            data.id = w.net.station_of(n[1]);
+        }
+        w.apply(Op::Station { node: m, data: Some(data) }).unwrap();
+    }
+    assert_eq!(w.net.station_of(n[1]), w.net.station_of(n[2]));
+    assert_eq!(w.lay_old_passing(), [n[1]]);
+}
+
+#[test]
+fn t6899_lost_passing_tracks_reach_the_update_card() {
+    use crate::track::wasm::TrackApi;
+    let (mut w, joint) = uneven_joint_with_old_passing();
+    let a = node(&mut w, 0.0, 2000.0, 0);
+    let b = node(&mut w, 2000.0, 2000.0, 0);
+    crate::track::tests::single(&mut w, a, b, &[], 0).unwrap();
+    station(&mut w, a, 200);
+    let mut data = w.net.station_data(a).unwrap();
+    data.upgrades |= PASSING;
+    w.apply(Op::Station { node: a, data: Some(data) }).unwrap();
+    let bytes = TrackApi::of_world(w).save();
+    let mut loaded = TrackApi::of_world(world());
+    assert!(loaded.load(&bytes));
+    assert_eq!(loaded.load_changes(), [5, joint, 0]);
+    let updated = loaded.save();
+    assert!(loaded.load(&updated));
+    assert!(loaded.load_changes().is_empty());
 }
 
 /// T-4796: a built 4-track A A B B anchor station (either way on the left) takes passing tracks, becoming 6 tracks
