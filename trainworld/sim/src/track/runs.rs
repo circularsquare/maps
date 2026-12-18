@@ -104,7 +104,7 @@ impl RunStop {
         Stand {
             node: self.node,
             serves: if self.pin == Pin::Auto { self.serves } else { self.node },
-            side: ((self.one || self.pin == Pin::Any) && self.side < 2).then_some(self.side),
+            side: (self.one && self.side < 2).then_some(self.side),
             pinned: (self.is_pinned() && self.side < 2).then_some((self.side, self.place)),
         }
     }

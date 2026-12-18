@@ -135,7 +135,11 @@ fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<O
         return (net.side_places(s, side), None);
     }
     let places = exact_places_for_side(net, s, side, at_end);
-    let end = (flexible && places.len() >= 2).then(|| {
+    let has_any = flexible && (places.len() >= 2 || {
+        let other = exact_places_for_side(net, s, 1 - side, true);
+        places.len() + other.iter().filter(|p| !places.contains(p)).count() >= 2
+    });
+    let end = has_any.then(|| {
         let twins = [0, 1].map(|r| end_twin(&d.runs, r, arrivals[r]?, d.balloon()));
         let lit = (0..2).any(|r| arrivals[r].is_some_and(|i| !d.runs[r][i].is_pinned()));
         OpenEnd { arrivals, twins, lit }

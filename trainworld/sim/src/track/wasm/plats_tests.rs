@@ -70,6 +70,48 @@ fn t6543_only_turning_ends_with_extra_room() {
     assert_eq!(any_button(&a, l, w), None);
 }
 
+#[test]
+fn t6902_any_end_turns_from_the_quicker_side() {
+    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+    let tail = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 2900.0, 0.0).1.total_cmp(&a.w.net.project(q, 2900.0, 0.0).1))
+        .unwrap();
+    let s0 = a.w.net.project(tail, 2790.0, 0.0).0;
+    let s1 = a.w.net.project(tail, 2890.0, 0.0).0;
+    let (lo, hi) = (s0.min(s1), s0.max(s1));
+    let slots = if a.w.net.right_hand { [0, 1] } else { [1, 0] };
+    let plan = a.plan_crossover(tail, [lo, hi], slots, 3, true).expect("east tail crossover");
+    assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let side1_place = a.w.net.side_places(east, 1)[0];
+    assert_eq!(a.platform_stop(l, east, 1, side1_place as u32), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().side, 1);
+    let pinned_rt = a.w.svc.lines[l as usize].round_trip[0];
+    assert_eq!(any_button(&a, l, east), Some((1, false)));
+
+    assert_eq!(a.platform_stop(l, east, 1, ANY_PLACE), 0, "{}", a.issues());
+    let check = |a: &mut TrackApi| {
+        a.w.settle_owed();
+        assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().side, 0);
+        assert_eq!(a.w.net.line_runs(l)[1][0].side, 0);
+        assert_eq!(any_button(a, l, east), Some((0, true)));
+        assert_eq!(a.line_platforms(l).chunks_exact(7).filter(|p| p[0] as u32 == east && p[4] as u32 == ANY_PLACE).count(), 1);
+        assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
+        let rt = a.w.svc.lines[l as usize].round_trip[0];
+        assert!(rt < pinned_rt, "expected quicker round trip: {rt} < {pinned_rt}");
+    };
+    check(&mut a);
+
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    check(&mut b);
+
+    assert_eq!(b.platform_stop(l, east, 0, ANY_PLACE), 0, "{}", b.issues());
+    assert!(!b.w.net.line_stops(l).contains(&east));
+}
+
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
