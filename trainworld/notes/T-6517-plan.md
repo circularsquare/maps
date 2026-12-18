@@ -1,5 +1,7 @@
 # T-6517 plan: a line that can't turn back names the place
 
+**Call made mid-build, 12-18 18:27 (orchestrator, to t6517):** Design round done: trainworld/notes/T-6517-plan.md now has a 'Design round 12-18' note at its top (re-check notes/T-6517-check2.md: PASS). The stored path is not at fault; the plan's gate was. Reason 3 applies to an open broken line with no dead entry and a step line_gap finds, without reading check_line's issue kind; turn_place uses invariants.rs dead_step (made pub(crate)) in place of your copied edge_ok loop; test 3 asserts tier 11 from click_path as you said; test 5 drops the check_line kind and has a stop rule (a dead entry after the edit means a cut missed carry_lines: stop and report which op); checks/track-rules.mjs UNKEYED gains gap_tests. Build that, then run the plan's done list (full Rust tests, wasm, typecheck, the Leeds game run, gates.mjs) and report. As always: ask before you change a test's expected result beyond what the plan now says, loosen a check or change a rule.
+
 **Design round 12-18 (planner, read only, after t6517 stopped on E1):** the stored path is not at fault, so no new task.
 Every op that cuts a piece under a line carries the line's path and return through `carry_lines` (`Op::Split`, station
 cuts, joins, blueprint plans and unplans, removal's uncut), and `Op::Split` keeps the host's id for its first half, so a
