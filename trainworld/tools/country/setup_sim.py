@@ -1,11 +1,11 @@
 r"""A sim copy for a long run: HEAD's trainworld/sim in <folder>\simroot\sim, with junctions
-<folder>\simroot\data and \app to this tree's, so a run's build and gate read a crate nobody is
+<folder>\simroot\data, \app and \pipeline to this tree's (the sim's include_str! reach them), so a run's build and gate read a crate nobody is
 editing (docs/world-run.md "Running the pipeline"; docs/adding-a-country.md 3).
 
     setup_sim.py <folder> [make|check|refresh|remove]
 
       make     (default) make the copy; refuses if <folder>\simroot\sim exists
-      check    verify the junctions point at this tree's data and app
+      check    verify the junctions point at this tree's data, app and pipeline
       refresh  replace sim/ with HEAD's again, keeping its target/ (the build cache)
       remove   take the junctions off with rmdir (never touching what they point at), then the copy
 
@@ -27,7 +27,13 @@ import tarfile
 
 TW = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MAPS = os.path.dirname(TW)
-JUNCTIONS = ("data", "app")
+# What the sim reads from outside sim/ (include_str!/include!/tests reach ../../../<name>), with a
+# file in each that proves the link lands: one list for make, check and remove.
+JUNCTIONS = {
+    "data": "packs",
+    "app": os.path.join("src", "game", "registry.json"),
+    "pipeline": "longhaul.json",
+}
 
 
 def paths(folder):
@@ -54,13 +60,12 @@ def extract(sim):
 
 def check(root, sim):
     ok = True
-    for name in JUNCTIONS:
+    for name, probe in JUNCTIONS.items():
         p = os.path.join(root, name)
         real = os.path.realpath(p)
         want = os.path.realpath(os.path.join(TW, name))
         good = os.path.isdir(p) and os.path.normcase(real) == os.path.normcase(want)
-        probe = os.path.join(p, "src", "game", "registry.json") if name == "app" else os.path.join(p, "packs")
-        good = good and os.path.exists(probe)
+        good = good and os.path.exists(os.path.join(p, probe))
         print(f"{name}: {p} -> {real} {'OK' if good else 'BAD'}")
         ok = ok and good
     has = os.path.exists(os.path.join(sim, "Cargo.toml"))

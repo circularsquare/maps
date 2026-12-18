@@ -17,7 +17,7 @@ output go in `artifacts/trainworld/`. `<kit>` is your own scratchpad folder; `<t
 
 | Script | Does |
 |---|---|
-| `setup_sim.py <kit> [make\|check\|refresh\|remove]` | HEAD's `sim/` in `<kit>\simroot\sim`, with `data` and `app` junctions to this tree's |
+| `setup_sim.py <kit> [make\|check\|refresh\|remove]` | HEAD's `sim/` in `<kit>\simroot\sim`, with `data`, `app` and `pipeline` junctions to this tree's (what the sim's `include_str!` reads outside `sim/`) |
 | `backup.py <task> <stage> <CC,CC\|all> [--dry]` | the shared files and the countries' packs, to `data/work/pre-<task>/<stage>/` |
 | `restore.py <task> <stage> [--go]` | puts a backup back (lists without `--go`) |
 | `setbuilt.py <ids> [<check> "<reason>"] [--dry]` | relaxes one gate check on plan rows, or (with no check) stamps `built_sha`/`built_on` onto legacy parked rows whose pack is on disk (parked rows keep their pack and re-gate directly on `build T-### <ids>`, T-5931); `--hold "<reason>"` / `--unhold` holds or unholds planned/parked rows |
@@ -193,8 +193,9 @@ packs in grey); exit 1 when anything is flagged. Open the picture, fix every FLA
    another agent's edit, and every browser check would park); your Vite's port free; disk
    free at least 15 GB plus twice the biggest extract; nobody else's run or solve writing
    `data/packs`; cores claimed (`cores.py claim`).
-7. **Sim copy**: `<tc>\setup_sim.py <kit>` (HEAD's sim/ in `<kit>\simroot\sim`, with `data` and `app`
-   junctions); `setup_sim.py <kit> check` OK. It prints `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR`: both go in
+7. **Sim copy**: `<tc>\setup_sim.py <kit>` (HEAD's sim/ in `<kit>\simroot\sim`, with `data`, `app` and `pipeline`
+   junctions: the list is `JUNCTIONS` in setup_sim.py, one place for make, check and remove; a new
+   outside-sim read goes there); `setup_sim.py <kit> check` OK. It prints `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR`: both go in
    every .cmd. `setup_sim.py <kit> refresh` after sim/ is committed again.
 8. **Reused ids** (NOTE reused id): the runner clears a planned row's old per-id caches itself (T-1743, T-1986);
    only a cache it does not list (`row_caches.ROW_CACHES`) needs deleting manually.
@@ -336,7 +337,7 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
 - Docs: the register row (packs, archetype, extract dates); DECISIONS.md for relaxations of a new kind and
   hand patches; demand-worldwide.md only if a rule changed; ARCHIVE line; task off TASKS.md.
 - Clean: the backups deleted, the kit's sim copy removed with `<tc>\setup_sim.py <kit> remove` (it takes
-  the `data` and `app` junctions off with rmdir before the copy), cores released.
+  the junctions off with rmdir before the copy), cores released.
 
 ## 9. When to stop and hand back
 
