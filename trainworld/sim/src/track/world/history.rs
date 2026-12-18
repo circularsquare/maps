@@ -313,15 +313,12 @@ impl TrackWorld {
         let flags = self.net.line_broken.clone();
         let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
         let crossings = flat_crossings_of(&self.net, pairs.as_deref());
-        let (edges, nodes) = if can_partial && t.spread_edges.is_empty() && t.stations.is_empty() {
-            self.trial_cost_scope(&t, &der)
+        let use_partial = can_partial && t.stations.is_empty();
+        let (edges, nodes) = if use_partial {
+            self.trial_cost_scope(&t, &der, &inv)
         } else {
             (vec![], vec![])
         };
-        let use_partial = can_partial
-            && t.spread_edges.is_empty()
-            && t.stations.is_empty()
-            && !edges.iter().any(|e| self.net.spread_all().pieces.contains(e));
         let (cost_after, built_after) = if use_partial {
             self.net.partial_cost(&edges, &nodes)
         } else {
@@ -342,8 +339,8 @@ impl TrackWorld {
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
     }
 
-    fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived) -> (Vec<u32>, Vec<u32>) {
-        let mut edges: Vec<u32> = t.edges.iter().chain(&der.edges).copied().collect();
+    fn trial_cost_scope(&self, t: &super::net::Touch, der: &super::net::Derived, inv: &Op) -> (Vec<u32>, Vec<u32>) {
+        let mut edges: Vec<u32> = t.edges.iter().chain(&der.edges).chain(&t.spread_edges).copied().collect();
         edges.sort_unstable();
         edges.dedup();
         let mut nodes: Vec<u32> = t.nodes.iter().chain(&der.nodes).copied().collect();
@@ -360,6 +357,37 @@ impl TrackWorld {
             }
         }
         nodes.extend(self.net.anchors_touching(&scope));
+        let mut spread_owners = std::collections::BTreeSet::new();
+        collect_spread_nodes(inv, &mut spread_owners);
+        if !edges.is_empty() {
+            spread_owners.extend(self.net.spread_all().owners_on(&edges));
+            for m in self.net.stations_near(&edges) {
+                if self.net.station_planned(m) {
+                    spread_owners.insert(m);
+                }
+            }
+        }
+        for &n in &nodes {
+            if self.net.node_ok(n) && self.net.station_faced(n) {
+                spread_owners.insert(self.net.spread_node(n));
+            }
+        }
+        for owner in spread_owners {
+            if !self.net.node_ok(owner) {
+                continue;
+            }
+            let sn = self.net.spread_node(owner);
+            nodes.push(owner);
+            nodes.push(sn);
+            let (_, members) = self.net.stored_spread_group(sn);
+            for m in members {
+                nodes.push(m);
+                nodes.push(self.net.spread_node(m));
+                if self.net.station_planned(m) {
+                    nodes.extend(self.net.held_members(m, None).0);
+                }
+            }
+        }
         nodes.sort_unstable();
         nodes.dedup();
         (edges, nodes)
@@ -1701,7 +1729,15 @@ impl TrackWorld {
     }
 }
 
-/// Whether `op` can change costs outside `Network::partial_cost` (passages, buses, buildings, stations, deletions, or spreads).
+fn collect_spread_nodes(op: &Op, out: &mut std::collections::BTreeSet<u32>) {
+    match op {
+        Op::Spread { node, .. } => { out.insert(*node); }
+        Op::Batch(v) => v.iter().for_each(|o| collect_spread_nodes(o, out)),
+        _ => {}
+    }
+}
+
+/// Whether `op` can change costs outside `Network::partial_cost` (passages, buses, buildings, stations, or deletions).
 fn has_other_cost_op(op: &Op) -> bool {
     match op {
         Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) | Op::Outer { .. } => false,

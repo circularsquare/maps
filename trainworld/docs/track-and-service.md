@@ -589,11 +589,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
   stations as doubling up walks, joined across branch nodes between them when they differ — fewest
   pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
-  `beside_spacing` from that run (T-1895, T-4776: 8 m between their
-  nearest tracks, never under 12 m: 12 for doubles and single track, 16 for 4 tracks beside a double, 20 for two of 4; the
-  run's widest piece decides)
+  `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus each side's
+  outermost track offset; the run's widest piece decides)
   and runs along it, sharing a bundle with the run's pieces between where it starts and ends for any track kind and any track count (T-3949, T-6318, "Quad
-  track" above): `express_verts` on the run's track as fitted, cut where the route starts and
+  track" above); stations along the run push the new track clear of their platforms through their stored spread (R16),
+  matching Add a track: `express_verts` on the run's track as fitted, cut where the route starts and
   ends (inside a curve, a corner where the tangents at the cut part's ends cross, with the curve's
   radius), every corner concentric, with T-1678's easing of inside corners. Distances and sides
   are taken from the fitted track, curves and all. The line is on the start's side, so the route
@@ -606,7 +606,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   most half the way to the end) out to 90% of the way, the one whose fitted corner is widest (to
   the design radius, then the nearest), the line's own corners still fitting and no part of it
   crossing the run. A route that would still cross the run (none of the places qualifies, or a
-  lead-in does; the line itself does on the inside of a curve tighter than the 12 m spacing) is the plain
+  lead-in does; the line itself does on the inside of a curve tighter than the spacing) is the plain
   route instead, and where that crosses the run too the route is refused, `BesideNoRoom` "There is no
   room to draw beside the track here." (T-1916; holding Ctrl draws it free of the track). Every PI is at the end's level
   (the run's ramps are not copied, T-1722); the route ramps over what it crosses as any route does.

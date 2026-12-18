@@ -285,7 +285,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - **Drawing beside track** [T-1685, T-1721]: with the beside switch on and the track tool in hand, a
   faint blue band 40 px either side of all track, blueprint or built, marks where drawing snaps beside
   it. A start clicked in the band on open ground (further than the 8 px that joins track) goes on
-  the line `beside_spacing` from that track (12 m for doubles, more beside or for 4 tracks: track-and-service.md
+  the line one Track spacing from that track (track-and-service.md
   "A route beside track"), on the click's side. From any start (that one, a
   track end, the end of the last segment), while the pointer is on open ground in the band, the
   segment ends on the line beside the pointer and runs along it, curves concentric with the

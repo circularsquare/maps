@@ -37,9 +37,20 @@ fn beside_start_stays_put() {
         let pv = a.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, 1500.0, 400.0, 0.0], &[], 2, false);
         assert_eq!(pv[0], 1.0, "pitch {pitch}: {}", a.issues());
         assert_eq!(Some(first(&pv)), at, "pitch {pitch}: the start with the end off the track");
-        // 8 m between nearest tracks, each double's outer track half a pitch from its middle
-        assert!((gap - (8.0 + pitch).max(beside::BESIDE_SPACING)).abs() < 1e-9, "pitch {pitch}: {gap} m");
+        // pitch between nearest tracks, each double's outer track half a pitch from its middle
+        assert!((gap - 2.0 * pitch).abs() < 1e-9, "pitch {pitch}: {gap} m");
     }
+    // Single beside single at 4 m spacing sits 4 m centre to centre.
+    let mut s = TrackApi::new(-73.985, 40.758, true);
+    s.set_route_tangent(true);
+    s.set_track_spacing(4.0);
+    assert_eq!(s.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 1, false), 0, "{}", s.issues());
+    let e = live(&s)[0];
+    assert!((s.beside_gap(e, e, 0.0, 1) - 4.0).abs() < 1e-9);
+    s.set_route_beside(e, e);
+    let pv = s.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, 3000.0, 10.0, 0.0], &[], 1, false);
+    assert_eq!(pv[0], 1.0, "single beside single: {}", s.issues());
+    assert!((first(&pv).1 - 4.0).abs() < 0.01, "single beside single at {:?}", first(&pv));
 }
 
 /// T-1895: the pointer level with the middle of a curve: the route ends there on the line, concentric
@@ -50,7 +61,7 @@ fn beside_ends_inside_a_curve() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 3000.0, 0.0], &[3000.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
     let local = live(&a);
-    let gap = beside::BESIDE_SPACING;
+    let gap = a.beside_gap(local[0], local[0], 0.0, 2);
     // the curve (the auto radius, capped) turns left about its centre; 30 m inside and outside its middle
     let c = (3000.0 - R_CAP, R_CAP);
     let at = |r: f64| (c.0 + r * FRAC_1_SQRT_2, c.1 - r * FRAC_1_SQRT_2);
@@ -121,22 +132,44 @@ fn t6904_beside_past_a_branch_keeps_the_start_side() {
     let f_east = geom::fit_in(&v_east, scaled);
     let nv = pv[3] as usize;
     let p0 = 5 + nv * 4;
-    let poly_pis: Vec<Pi> = pv[p0..].chunks(3).map(|q| Pi::new(q[0], q[1], 0.0, Lv::of_levels(0.0))).collect();
-    for &e in west_run.iter().chain(&east_run) {
-        assert!(!beside::route_crosses(&poly_pis, a.w.net.edge_pieces(e), scaled, 0.0), "preview crosses piece {e}");
+    let pts: Vec<Pi> = pv[p0..].chunks(3).map(|q| Pi::new(q[0], q[1], 0.0, Lv::of_levels(0.0))).collect();
+    let mut strokes: Vec<Vec<Pi>> = vec![vec![pts[0]]];
+    for (i, &p) in pts.iter().enumerate().skip(1) {
+        if a.preview_speeds.get(i - 1).is_some_and(|&v| v < 0.0) {
+            strokes.push(vec![p]);
+        } else {
+            strokes.last_mut().unwrap().push(p);
+        }
     }
-    assert!(!beside::route_crosses(&poly_pis, &f_west.pieces, scaled, 0.0), "preview crosses west run");
-    assert!(!beside::route_crosses(&poly_pis, &f_east.pieces, scaled, 0.0), "preview crosses east run");
+    assert_eq!(strokes.len(), 2, "pushed double preview emits two rail strokes");
+    for s_pis in &strokes {
+        for &e in west_run.iter().chain(&east_run) {
+            assert!(!beside::route_crosses(s_pis, a.w.net.edge_pieces(e), scaled, 0.0), "preview crosses piece {e}");
+        }
+        assert!(!beside::route_crosses(s_pis, &f_west.pieces, scaled, 0.0), "preview crosses west run");
+        assert!(!beside::route_crosses(s_pis, &f_east.pieces, scaled, 0.0), "preview crosses east run");
+    }
 
-    let gap = beside::BESIDE_SPACING;
-    for q in pv[p0..].chunks(3) {
-        let (sw, dw) = geom::project(&f_west.pieces, q[0], q[1]);
-        let (se, de) = geom::project(&f_east.pieces, q[0], q[1]);
-        let (f, s, d) = if dw <= de { (&f_west, sw, dw) } else { (&f_east, se, de) };
-        let (px, py, pth) = geom::pos_at(&f.pieces, s);
-        let signed = if pth.cos() * (q[1] - py) - pth.sin() * (q[0] - px) >= 0.0 { d } else { -d };
-        assert!(signed > 0.0, "point ({:.1},{:.1}) landed on inside ({signed:.2})", q[0], q[1]);
-        assert!((d - gap).abs() < 0.05, "point ({:.1},{:.1}) is {d:.3} m from track, expected {gap}", q[0], q[1]);
+    let gap = a.beside_gap(from, east, 1.0, 2);
+    let (arc_s, _) = geom::project(&f_west.pieces, st_x, st_y);
+    for (r, s_pis) in strokes.iter().enumerate() {
+        let last = s_pis.last().unwrap();
+        let outer = geom::project(&f_east.pieces, last.x, last.y).1 > gap;
+        let rail_off = gap + if outer { 2.0 } else { -2.0 };
+        let min_clear = 2.0 + TRACK_PITCH_M + PLATFORM_STRIP_M + if outer { TRACK_PITCH_M } else { 0.0 };
+        for q in s_pis {
+            let (sw, dw) = geom::project(&f_west.pieces, q.x, q.y);
+            let (se, de) = geom::project(&f_east.pieces, q.x, q.y);
+            let (f, s, d) = if dw <= de { (&f_west, sw, dw) } else { (&f_east, se, de) };
+            let (px, py, pth) = geom::pos_at(&f.pieces, s);
+            let signed = if pth.cos() * (q.y - py) - pth.sin() * (q.x - px) >= 0.0 { d } else { -d };
+            assert!(signed > 0.0, "rail {r} point ({:.1},{:.1}) landed on inside ({signed:.2})", q.x, q.y);
+            if dw <= de && (sw - arc_s).abs() <= 60.0 {
+                assert!(d >= min_clear - 0.05, "rail {r} beside Arc at ({:.1},{:.1}) is {d:.3} m, expected >= {min_clear}", q.x, q.y);
+            } else if de < dw {
+                assert!((d - rail_off).abs() < 0.05, "rail {r} past Arc at ({:.1},{:.1}) is {d:.3} m, expected {rail_off}", q.x, q.y);
+            }
+        }
     }
 
     // Shape 2: double splitting at J1 into two parallel doubles (south laid first) that rejoin at J2;
@@ -176,6 +209,7 @@ fn t6904_beside_past_a_branch_keeps_the_start_side() {
     }
     let mid = pv[p0..].chunks(3).min_by(|p, q| (p[0] - 1750.0).abs().total_cmp(&(q[0] - 1750.0).abs())).unwrap();
     assert!(mid[1] > 100.0, "midpoint ({:.1}, {:.1}) did not follow the north leg", mid[0], mid[1]);
+    let gap_b = b.beside_gap(west, east, 1.0, 2);
     let d_north = b.w.net.project(north, mid[0], mid[1]).1;
-    assert!((d_north - gap).abs() < 0.05, "midpoint is {d_north:.3} m from north leg, expected {gap}");
+    assert!((d_north - gap_b).abs() < 0.05, "midpoint is {d_north:.3} m from north leg, expected {gap_b}");
 }

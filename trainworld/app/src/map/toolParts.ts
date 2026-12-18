@@ -53,8 +53,6 @@ export const PICK_KEEP_PX = 64;
 const LAYOUT_ISSUES = new Set(["PlatformRoom", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction", "PlatformsThere", "NoRoomToSpread"]);
 /** a refusal kind the station tool's layout finds for itself (`layoutIssues`), by its name before any figures */
 export const layoutIssue = (kind: string) => LAYOUT_ISSUES.has(kind.split(":")[0]);
-/** track drawn beside track, centre to centre, the least (sim `BESIDE_SPACING`, T-1895) */
-export const BESIDE_SPACING_M = 12;
 export { LANE_HALF_M } from "./networkTypes";
 
 export const lengthOf = (pts: ArrayLike<number>) => {

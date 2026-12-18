@@ -1,7 +1,7 @@
 // Track snapping, join picking, beside-track snapping, and edge/node caches (T-5108, moved out of tools.ts).
 
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationOnTram, tool } from "../game/ui";
+import { besideOn, singleTrack, stationOnTram, tool, trackSpacing } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -17,7 +17,7 @@ import { type TrackEdge } from "../game/types";
 import { isFullS, nearestPoint, oneStroke, railHit, slotLines } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
-import { BESIDE_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
+import { BESIDE_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, type Snap, type Spot } from "./toolParts";
 import { layout } from "./stationTool";
 import { endNode, straightOn } from "./trackDraw";
 import type { Tools } from "./tools";
@@ -501,17 +501,21 @@ export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
 }
 
 /** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the pointer's spot
- * brought to at most `BESIDE_SPACING_M` from it (local units). T-5437: the sim alone puts a start that near onto the
- * line beside the track, level with it and on its side, so how far that line is is never worked out here */
+ * brought to at most the beside gap (`trackSpacing` plus outer track offsets, matching `beside_gap`) from it (local
+ * units). T-5437: the sim alone puts a start that near onto the line beside the track, level with it and on its side */
 export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx: number; ly: number } | null {
   const n = tk.pickNet;
   const at = pointerLocal(tk.overlay, px, py);
   if (!besideOn.peek() || !n || !at || tk.freeClick) return null;
+  const spacing = trackSpacing.peek();
+  const newOuter = (Math.max(1, buildMode(true).count) - 1) / 2 * spacing;
   let best = BESIDE_PX * BESIDE_PX, hit: { edge: number; lx: number; ly: number } | null = null;
   const w = clickWorld();
   for (const { edge, pts, ks } of edgesNear(n, at[0], at[1], BESIDE_PX * at[2]) ?? []) {
     const ed = w ? edgeOf(w, edge) : undefined;
     if (ed && edgeOff(ed)) continue;
+    const nearOuter = ed?.offsets?.length ? Math.max(...ed.offsets.map(Math.abs)) : ((ed?.tracks ?? 1) - 1) / 2 * 4;
+    const gap = spacing + nearOuter + newOuter;
     for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
       const [x0, y0] = tk.screen(pts[k], pts[k + 1]);
       const [x1, y1] = tk.screen(pts[k + 3], pts[k + 4]);
@@ -521,7 +525,7 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
       if (d >= best) continue;
       best = d;
       const fx = pts[k] + (pts[k + 3] - pts[k]) * t, fy = pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t;
-      const out = Math.min(1, BESIDE_SPACING_M / (Math.hypot(at[0] - fx, at[1] - fy) || 1));
+      const out = Math.min(1, gap / (Math.hypot(at[0] - fx, at[1] - fy) || 1));
       hit = { edge, lx: fx + (at[0] - fx) * out, ly: fy + (at[1] - fy) * out };
     }
   }

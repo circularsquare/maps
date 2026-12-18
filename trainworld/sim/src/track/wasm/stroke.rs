@@ -322,7 +322,7 @@ pub(super) const LONG_ROUTE_VERTS: usize = 16;
 /// many there are (the taper ends and the corners), for `stroke_pieces`. None if degenerate.
 ///
 /// T-423: `side` is 1 for the express pair on the left, -1 on the right; another size scales the
-/// spacing (drawing beside track, `BESIDE_SPACING`). An end given as
+/// spacing (drawing beside track). An end given as
 /// `own_a` or `own_b` (the express pair's own end node there, from `quad_beside`) has no swing:
 /// the pair runs parallel right to that end, every PI of the drawn route concentric.
 pub(super) fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: bool, side: f64, own_a: Option<(f64, f64)>, own_b: Option<(f64, f64)>) -> Option<(Vec<Pi>, usize, usize)> {

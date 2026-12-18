@@ -34,7 +34,7 @@ fn loaded(bytes: &[u8]) -> TrackApi {
     b
 }
 
-/// Track drawn beside double track 12 m off shares a bundle with the piece it runs along, in the other slot: a station
+/// Track drawn beside double track shares a bundle with the piece it runs along, in the other slot: a station
 /// on it takes the name of the one level with it on the first, and the first no longer doubles up (its pair would lie
 /// on the beside track). The save keeps it.
 #[test]
@@ -50,7 +50,7 @@ fn track_drawn_beside_shares_a_bundle() {
     assert_eq!(a.add_route(&[0.0, 0.0, 200.0, 14.0, 0.0, 0.0, 0.0, 2800.0, 14.0, 0.0], &[], 2, false), 0, "{}", a.issues());
     a.set_route_beside(u32::MAX, u32::MAX);
     let beside: Vec<u32> = live(&a).into_iter().filter(|e| !local.contains(e)).collect();
-    assert!((a.w.net.project(beside[0], 1000.0, 0.0).1 - beside::BESIDE_SPACING).abs() < 0.01);
+    assert!((a.w.net.project(beside[0], 1000.0, 0.0).1 - a.beside_gap(local[0], local[0], 1.0, 2)).abs() < 0.01);
     let g = grouping(&a);
     assert_eq!(g, vec![{ let mut s = vec![local.clone(), beside.clone()]; s.sort(); s }], "both pieces of the run and the route");
     assert_ne!(a.double_up(local[0]), 0);

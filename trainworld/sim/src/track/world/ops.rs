@@ -225,6 +225,9 @@ impl TrackWorld {
                 let nodes = net.platforms_on(e, 0.0).into_iter().map(|p| p.node).chain(ends);
                 beside.extend(nodes.filter(|&n| net.station_faced(n)).map(|n| net.spread_node(n)));
             }
+            if !plan.new_bundled.is_empty() {
+                beside.extend(net.stations_near(&plan.new_bundled));
+            }
             // Lay the blueprint rail where Construct will need it, leaving the working platforms in service.
             for op in self.anchor_follow_ops(der, true) {
                 let Op::Station { node, data: Some(d) } = op else { continue };
@@ -1077,6 +1080,7 @@ struct SpreadBefore {
 #[derive(Clone, Default)]
 pub(super) struct SpreadPlan {
     added: Vec<(u32, u8)>,
+    new_bundled: Vec<u32>,
     stations: Vec<(u32, StationEdit, Option<SpreadBefore>)>,
     join_targets: Vec<SpreadBefore>,
     splits: Vec<(u32, Vec<u32>)>,
@@ -1098,18 +1102,24 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         op: &'a Op,
         net: &Network,
         added: &mut Vec<(u32, u8)>,
+        new_bundled: &mut Vec<(u32, Vec<u8>)>,
+        split_new: &mut Vec<u32>,
         final_stations: &mut std::collections::BTreeMap<u32, Option<StationData>>,
         new_node_pos: &mut std::collections::HashMap<u32, (f64, f64)>,
         has_geom: &mut bool,
         next_mp: &mut Option<&'a MovePlan>,
     ) {
         match op {
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, net, added, final_stations, new_node_pos, has_geom, next_mp)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, net, added, new_bundled, split_new, final_stations, new_node_pos, has_geom, next_mp)),
             Op::Node { id, data } => {
                 *has_geom = true;
                 if let Some(d) = data {
                     new_node_pos.insert(*id, (d.x, d.y));
                 }
+            }
+            Op::Split { new_edge, .. } => {
+                *has_geom = true;
+                split_new.push(*new_edge);
             }
             Op::Edge { id, data: Some(d) } if net.edge_ok(*id) => {
                 *has_geom = true;
@@ -1119,6 +1129,10 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                         added.push((*id, r.key));
                     }
                 }
+            }
+            Op::Edge { id, data: Some(d) } if d.bundle.is_some() => {
+                *has_geom = true;
+                new_bundled.push((*id, d.tracks.recs().iter().map(|r| r.key).collect()));
             }
             Op::Edge { .. } | Op::DeleteEdge { .. } => *has_geom = true,
             Op::Station { node, data } => {
@@ -1130,7 +1144,17 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         }
     }
     let mut plan = SpreadPlan::default();
-    walk(op, net, &mut plan.added, &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
+    let mut new_bundled = vec![];
+    let mut split_new = vec![];
+    walk(op, net, &mut plan.added, &mut new_bundled, &mut split_new, &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
+    for (id, keys) in new_bundled {
+        if !split_new.contains(&id) {
+            plan.new_bundled.push(id);
+            for k in keys {
+                plan.added.push((id, k));
+            }
+        }
+    }
     let has_move_plan_apply = has_geom && next_mp.is_some() && !net.move_plan.is_empty();
 
     if has_move_plan_apply {

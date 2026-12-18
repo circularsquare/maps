@@ -11,7 +11,7 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::cost;
 
 /// The crossing leg's distance from the plain leg beside it, and from the main on its far side, m.
-const GAP: f64 = beside::BESIDE_SPACING;
+pub(super) const GAP: f64 = 12.0;
 /// At J3 the leg leaves along the route, curving at once toward the main, and is GAP from the
 /// route SPLIT_LEAD + SPLIT_LEN out, m.
 const SPLIT_LEAD: f64 = 20.0;

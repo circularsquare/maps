@@ -2088,13 +2088,71 @@ fn t6769_both_orders_give_the_same_gap() {
         let mut b = api();
         let f = route(&mut b, 3);
         assert_eq!(place(&mut b, f, 2000.0, TEMPLATE_SIDE, 2, -2.0 * f64::from(side)), 0, "{}", b.issues());
+
+        let mut c = api();
+        let g = route(&mut c, 2);
+        assert_eq!(place(&mut c, g, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", c.issues());
+        let rails_c = snapshot_rails(&c.w.net, 10.0);
+        let k = c.w.net.k_at(0.0);
+        let y = 10.0 * f64::from(side) * k;
+        let (tot_before, _) = c.w.net.total_and_built_cost();
+        crate::track::scans::take();
+        c.set_route_beside(g, g);
+        let pv = c.preview_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{}", c.issues());
+        assert_eq!(crate::track::scans::take()[crate::track::scans::Scan::TotalCost as usize], 0, "beside preview past station uses partial_cost");
+        c.set_route_beside(g, g);
+        assert_eq!(c.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 1, false), 0, "{}", c.issues());
+        c.set_route_beside(u32::MAX, u32::MAX);
+        let (tot_after, _) = c.w.net.total_and_built_cost();
+        assert!((pv[1] - (tot_after - tot_before)).abs() < 1e-6, "partial quote {} != total diff {}", pv[1], tot_after - tot_before);
+        assert_rails_kept("beside side platform", &c.w.net, &rails_c, 1.0);
+        let h = (0..c.w.net.edge_count() as u32).find(|&e| e != g && c.w.net.edge_ok(e)).unwrap();
+        let g_key = c.w.net.edge_recs[g as usize].recs()[if side == 1 { 0 } else { 1 }].key;
+        let h_key = c.w.net.edge_recs[h as usize].recs()[0].key;
+        let beside_gap_at = |x: f64| {
+            let (_, py, _) = c.w.net.track_pos_at(g, g_key, x);
+            let (_, hy, _) = c.w.net.track_pos_at(h, h_key, x);
+            (hy - py).abs() / k
+        };
+
         let profile: Vec<_> = (1500..=2500).step_by(10).map(|x| {
-            (x, outer_gap(&a, e, side, x as f64), outer_gap(&b, f, side, x as f64))
+            (x, outer_gap(&a, e, side, x as f64), outer_gap(&b, f, side, x as f64), beside_gap_at(x as f64))
         }).collect();
-        for &(x, gap, other) in &profile {
+        for &(x, gap, other, drawn) in &profile {
             assert!((gap - other).abs() <= 0.05, "side {side} at {x}: {profile:?}");
+            assert!((gap - drawn).abs() <= 0.05, "beside side {side} at {x}: {profile:?}");
             if (1900..=2100).contains(&x) { assert!((gap - 10.0).abs() <= 0.05, "{x}: {gap}"); }
             if x == 1500 || x == 2500 { assert!((gap - 4.0).abs() <= 0.05, "{x}: {gap}"); }
+        }
+    }
+
+    // T-6905: Track spacing 4 m, a single drawn beside a single ending 50 m into a side platform facing it
+    // clears the platform by at least TRACK_PITCH_M + PLATFORM_STRIP_M and leaves kept rails unmoved.
+    {
+        use super::draw::TEMPLATE_SINGLE;
+        use crate::track::wasm::test_util::live;
+        let mut a = api();
+        a.set_track_spacing(4.0);
+        let e = route(&mut a, 1);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SINGLE, 1, 2.0), 0, "{}", a.issues());
+        let rails = snapshot_rails(&a.w.net, 10.0);
+        let k = a.w.net.k_at(0.0);
+        let before = live(&a);
+        let (st_e, _) = a.w.net.anchor_of(station(&a)).unwrap();
+        a.set_route_beside(st_e, st_e);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 4.0 * k, 0.0, 0.0, 0.0, 1950.0, 4.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_beside(u32::MAX, u32::MAX);
+        assert_rails_kept("beside ending inside platform", &a.w.net, &rails, 1.0);
+        let h = live(&a).into_iter().find(|id| !before.contains(id)).unwrap();
+        let e_key = a.w.net.edge_recs[st_e as usize].recs()[0].key;
+        let h_key = a.w.net.edge_recs[h as usize].recs()[0].key;
+        for x in (1900..=1950).step_by(10) {
+            let (se, _) = a.w.net.project(st_e, x as f64, 0.0);
+            let (_, py, _) = a.w.net.track_pos_at(st_e, e_key, se);
+            let (_, hy, _) = a.w.net.track_pos_at(h, h_key, x as f64);
+            let gap = (hy - py).abs() / k;
+            assert!(gap >= TRACK_PITCH_M + PLATFORM_STRIP_M - 0.05, "x={x}: gap={gap:.3}");
         }
     }
 }

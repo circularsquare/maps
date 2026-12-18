@@ -15,6 +15,28 @@ impl LaneShifts {
 }
 
 impl Network {
+    pub(crate) fn stations_near(&self, pieces: &[u32]) -> std::collections::BTreeSet<u32> {
+        let mut checked = std::collections::BTreeSet::new();
+        let mut out = std::collections::BTreeSet::new();
+        for &e in pieces {
+            if !self.edge_ok(e) { continue; }
+            let Some([x0, y0, x1, y1]) = self.edge_pieces(e).iter().map(geom::Piece::bbox)
+                .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]) else { continue };
+            let pad = LANE_REACH_M * self.k_at(y0).max(self.k_at(y1));
+            let near = self.grid.in_box([x0 - pad, y0 - pad, x1 + pad, y1 + pad])
+                .unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+            for f in near {
+                if f == e || !self.edge_ok(f) || !checked.insert(f) {
+                    continue;
+                }
+                let ends = [self.edge_a[f as usize], self.edge_b[f as usize]];
+                let nodes = self.platforms_on(f, 0.0).into_iter().map(|p| p.node).chain(ends);
+                out.extend(nodes.filter(|&n| self.station_faced(n)).map(|n| self.spread_node(n)));
+            }
+        }
+        out
+    }
+
     pub(crate) fn added_track_pushes(&self, mut stations: std::collections::BTreeSet<u32>, added: &[(u32, u8)]) -> Vec<(u32, Vec<Push>)> {
         let mut tracks = added.to_vec();
         tracks.sort_unstable();
@@ -26,8 +48,8 @@ impl Network {
             let (nodes, plats, cluster) = self.expand_cluster(&nodes, plats, false, None);
             for m in &cluster { stations.remove(m); }
             let mut groups = vec![];
-            self.for_each_group(&plats, None, |e, mid, mut ls| {
-                if Self::beside_delta(&mut ls, added) {
+            self.for_each_group(&plats, None, Some(added), |e, mid, mut ls| {
+                if self.beside_delta(sn, &mut ls, added) {
                     for (piece, key, d) in ls.shifted_tracks() {
                         for &m in &cluster {
                             beside.shifts.insert((m, piece, key), d);
@@ -49,12 +71,145 @@ impl Network {
         }).collect()
     }
 
+    /// T-4827: the tracks side by side at chainage `s` of piece `e` over a span `span` m long, left to right looking a to
+    /// b: `e`'s own, and those of the live pieces beside it (parallel there and at the span's ends, level, neither a busway,
+    /// long enough for the span), chained outward according to `lane_gap_max`.
+    /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
+    pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
+        self.lanes_around_in(e, s, span, None, false, None)
+    }
+
+    /// T-5170: `lanes_around`, optionally restricted to pieces in `allowed` (so S-only refreshes and stored-subset
+    /// pricing never pull in parallel track drawn since the spread was stored). When `keep_own`, a gap between two
+    /// tracks of `e` itself never ends the group (a first-row add or middle-track delete leaves a wide gap inside `e`).
+    pub(super) fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&Covered>, keep_own: bool, partial: Option<&[(u32, u8)]>) -> (Vec<Lane>, [Option<f64>; 2]) {
+        let len = self.edge_len[e as usize];
+        let s = s.clamp(0.0, len);
+        let (x, y, th) = geom::pos_at(self.edge_pieces(e), s);
+        let k = self.k_at(y);
+        let pitch = TRACK_PITCH_M * k;
+        let half = span / 2.0;
+        let h0 = geom::height_at(self.edge_vert(e), s);
+        let left = |px: f64, py: f64, th: f64| super::super::frame::wrap_dx(px - x) * -th.sin() + (py - y) * th.cos();
+        // a track's place left of its piece's centre line, plane m: its slot's, or its own base offset (T-4727)
+        let place = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, |c| c as f64 / 100.0 * k);
+        let n = self.edge_recs[e as usize].recs().len();
+        let mut lanes: Vec<Lane> = self.edge_recs[e as usize].recs().iter().enumerate().map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: place(r, i, n), turned: false }).collect();
+        let reach = LANE_REACH_M * k;
+        // T-5418: split track is the same track, so spans and the parallel test run on across inline nodes; `e`'s own
+        // corridor is `e`, and of a piece beside split near the click only the half nearest it counts
+        let span_e = self.corridor_span(e, s, half + reach).0;
+        let mut spans: Vec<(u32, Vec<u32>)> = vec![(e, span_e.iter().map(|w| w.piece).collect())];
+        if !self.edge_busway(e) && (!keep_own || self.corridor_span(e, s, half).1) {
+            let span_plat = partial.map(|_| self.corridor_span(e, s, half).0);
+            let box_r = if partial.is_some() { reach + half * k } else { reach };
+            let b = [x - box_r, y - box_r, x + box_r, y + box_r];
+            let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+            let aside = |qx: f64, qy: f64| {
+                let (w, sp, _) = self.project_span(&span_e, qx, qy);
+                let (ex, ey, eth) = geom::pos_at(self.edge_pieces(w.piece), sp);
+                let side = super::super::frame::wrap_dx(qx - ex) * -eth.sin() + (qy - ey) * eth.cos();
+                if w.rev { -side } else { side }
+            };
+            let end_at = |w: &super::super::Win, last: bool| geom::pos_at(self.edge_pieces(w.piece), w.at(last));
+            let pos_in = |wins: &[super::super::Win], p: u32, at: f64| -> f64 {
+                let mut acc = 0.0;
+                for w in wins {
+                    if w.piece == p {
+                        return acc + if w.rev { w.to - at } else { at - w.from };
+                    }
+                    acc += w.to - w.from;
+                }
+                acc
+            };
+            for f in near {
+                if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_busway(f) {
+                    continue;
+                }
+                let is_partial = partial.is_some_and(|a| a.iter().any(|&(p, _)| p == f));
+                let (sf, dist) = self.project(f, x, y);
+                if !is_partial && dist > reach {
+                    continue;
+                }
+                let (span_f, whole) = self.corridor_span(f, sf, half);
+                let nearer = |g: u32| g != f && (self.project(g, x, y).1, g) < (dist, f);
+                if (!whole && !is_partial) || span_f.iter().any(|w| nearer(w.piece)) {
+                    continue;
+                }
+                let (px, py, thf) = geom::pos_at(self.edge_pieces(f), sf);
+                let (lat, turned, chain) = if whole && dist <= reach {
+                    if !parallel(thf, th) || (geom::height_at(self.edge_vert(f), sf) - h0).abs() > LANE_LEVEL_M {
+                        continue;
+                    }
+                    (left(px, py, th), (thf - th).cos() < 0.0, sf)
+                } else {
+                    let plat = span_plat.as_deref().unwrap();
+                    let (_, _, lat_d) = self.project_span(&span_e, px, py);
+                    let (wp, spp, lat_p) = self.project_span(plat, px, py);
+                    if lat_p > reach || (lat_p * lat_p - lat_d * lat_d).max(0.0).sqrt() > 0.1 * k {
+                        continue;
+                    }
+                    let (ex, ey, mut eth) = geom::pos_at(self.edge_pieces(wp.piece), spp);
+                    if wp.rev { eth += PI; }
+                    if !parallel(thf, eth) || (geom::height_at(self.edge_vert(f), sf) - geom::height_at(self.edge_vert(wp.piece), spp)).abs() > LANE_LEVEL_M {
+                        continue;
+                    }
+                    let lat = super::super::frame::wrap_dx(px - ex) * -eth.sin() + (py - ey) * eth.cos();
+                    let turned = (thf - eth).cos() < 0.0;
+                    let delta = pos_in(plat, wp.piece, spp) - pos_in(plat, e, s);
+                    (lat, turned, if turned { sf + delta } else { sf - delta })
+                };
+                // parallel over the span: as far to the side of `e` at its ends as at the click, each read square to `e` where it
+                // is nearest, so a piece beside a curve is beside it
+                let (qa, qb) = (end_at(&span_f[0], false), end_at(&span_f[span_f.len() - 1], true));
+                let mid_aside = aside(px, py);
+                if [qa, qb].iter().any(|q| (aside(q.0, q.1) - mid_aside).abs() > LANE_PARALLEL_M * k) {
+                    continue;
+                }
+                let nf = self.edge_recs[f as usize].recs().len();
+                for (i, r) in self.edge_recs[f as usize].recs().iter().enumerate() {
+                    let own = place(r, i, nf);
+                    lanes.push(Lane { piece: f, chain, slot: i, key: r.key, off: lat + if turned { -own } else { own }, turned });
+                }
+                spans.push((f, span_f.iter().map(|w| w.piece).collect()));
+            }
+        }
+        lanes.sort_by(|a, b| b.off.total_cmp(&a.off));
+        // the run of lanes with no gap over `lane_gap_max` that holds the hovered piece's, a lane within `LANE_SAME_M` of
+        // its neighbour dropped
+        let joined = |a: &Lane, b: &Lane| spans.iter().any(|(p, ps)| *p == a.piece && ps.contains(&b.piece));
+        let gap_max = |a: &Lane, b: &Lane| self.lane_gap_max(a, b, joined(a, b), k);
+        let e_min = lanes.iter().filter(|l| l.piece == e).map(|l| l.off).fold(f64::INFINITY, f64::min);
+        let mut run: Vec<Lane> = vec![];
+        let mut out = [None; 2];
+        for l in lanes {
+            match run.last() {
+                Some(p) if p.off - l.off < LANE_SAME_M * k => {
+                    if l.piece == e {
+                        *run.last_mut().unwrap() = l;
+                    }
+                }
+                Some(p) if p.off - l.off > gap_max(p, &l) && !(keep_own && run.iter().any(|r| r.piece == e) && l.off >= e_min) => {
+                    if run.iter().any(|r| r.piece == e) {
+                        out[1] = Some(l.off);
+                        break;
+                    }
+                    out[0] = Some(p.off);
+                    run.clear();
+                    run.push(l);
+                }
+                _ => run.push(l),
+            }
+        }
+        (run, out)
+    }
+
     /// Each lane around `(e, mid)` over `plen`, its corridor pieces, outside neighbours, faces (in `e`'s frame),
     /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
     /// platforms. None when no lane has a platform face.
-    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], allowed: Option<&Covered>) -> Option<LaneShifts> {
+    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], allowed: Option<&Covered>, partial: Option<&[(u32, u8)]>) -> Option<LaneShifts> {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
-        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed, true);
+        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed, true, partial);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
         let span = [-plen / 2.0, plen / 2.0];
         let corrs = self.lane_corridors(&lanes, plats, span);
@@ -234,7 +389,7 @@ impl Network {
         let (nodes, plats) = self.station_plats(m, planned);
         let (_, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
         let mut found = 0.0;
-        let _ = self.for_each_group(&plats, None, |_, _, mut ls| -> Result<(), ()> {
+        let _ = self.for_each_group(&plats, None, None, |_, _, mut ls| -> Result<(), ()> {
             if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
                 // A full walk here could ask the same question back across the seam.
                 if self.spreads_known {
@@ -253,12 +408,23 @@ impl Network {
         if kept(i) { Some(i) } else { (0..lanes.len()).filter(|&j| kept(j)).min_by_key(|&j| (lanes[j].piece != lanes[i].piece, i.abs_diff(j))) }
     }
 
-    pub(super) fn beside_delta(ls: &mut LaneShifts, added: &[(u32, u8)]) -> bool {
-        // The new track already has its neighbour's stored pushes.
+    pub(super) fn beside_delta(&self, sn: u32, ls: &mut LaneShifts, added: &[(u32, u8)]) -> bool {
+        let stored_pushes = self.stored_spread(self.stored_spread_group(sn).0);
         let mut extra = vec![0.0; ls.lanes.len()];
         for (i, d) in extra.iter_mut().enumerate() {
             let Some(j) = Self::nearest_kept(&ls.lanes, i, added) else { return false };
-            *d = ls.shift[i] - ls.shift[j];
+            // A same-piece added track already inherited its neighbour's stored pushes; a lane on a new piece has none.
+            let stored = if ls.lanes[i].piece != ls.lanes[j].piece {
+                let (l, corr) = (&ls.lanes[j], &ls.corrs[j]);
+                corr.iter().find_map(|&(piece, key, rev, chain)| {
+                    let turned = l.turned ^ rev;
+                    pushed_d(stored_pushes, piece, key, Self::lane_span(turned, chain, ls.rel))
+                        .map(|d| if turned { -d } else { d })
+                }).unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            *d = stored + (ls.shift[i] - ls.shift[j]);
         }
         ls.shift = extra;
         ls.shift.iter().any(|d| d.abs() >= 1e-6)

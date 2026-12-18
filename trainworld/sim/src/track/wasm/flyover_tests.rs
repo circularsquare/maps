@@ -133,11 +133,11 @@ fn t3092_flyover_lays_two_one_way_legs() {
         let mut s = 2.0;
         while s < 200.0 {
             let g = gap(s);
-            assert!(g >= was.min(beside::BESIDE_SPACING - 0.5) - 0.01, "to {to:?}: the legs close in {s} m from J3: {g} after {was}");
+            assert!(g >= was.min(flyover::GAP - 0.5) - 0.01, "to {to:?}: the legs close in {s} m from J3: {g} after {was}");
             was = was.max(g);
             s += 2.0;
         }
-        assert!(was >= beside::BESIDE_SPACING - 0.5, "to {to:?}: the legs part to {was} m");
+        assert!(was >= flyover::GAP - 0.5, "to {to:?}: the legs part to {was} m");
         assert_eq!(net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_) | CrossKind::Bad)).count(), 0, "to {to:?}: {:?}", net.crossings);
         // a line from the main's west end to the branch runs out and back on different legs, and a
         // line along the main meets it at no crossing move
