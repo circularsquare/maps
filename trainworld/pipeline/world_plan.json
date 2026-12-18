@@ -44928,7 +44928,7 @@
   {
    "id": "bal",
    "name": "Baltimore",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6592,
    "extracts": [
@@ -44940,17 +44940,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608",
-    "run_batch": "20261217-145608",
+    "run_batch": "20261217-184619",
+    "claim": "20261217-184619",
     "steps": {
-     "build": 244.9
+     "build": 199.3,
+     "stations": 16.0,
+     "places": 16.1,
+     "routes": 288.0,
+     "merge": 1.8,
+     "everyday": 1.5
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-     "at": "2026-12-17T15:04:51",
-     "ran_on": "87d909166bc1d9bc"
-    }
+    "built": "2026-12-17T18:59:42",
+    "built_sha": {
+     "json_sha256": "f0e66cccdbdc03ce0fa9e5aba385fd616c22202c02497bdec6415e5d559dd3bf",
+     "bin_sha256": "e6bf48d6b70337f91a9cba3771bbdd3ea288a89a40a61f7a293987ab21267d4b"
+    },
+    "built_on": "05f637b9b2a91382"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -44969,7 +44974,7 @@
   {
    "id": "bos",
    "name": "Boston",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6594,
    "extracts": [
@@ -44980,17 +44985,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608",
-    "run_batch": "20261217-145608",
+    "run_batch": "20261217-184619",
+    "claim": "20261217-184619",
     "steps": {
-     "build": 221.1
+     "build": 230.2,
+     "stations": 18.0,
+     "places": 10.3,
+     "routes": 301.1,
+     "merge": 2.5,
+     "everyday": 1.8
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-     "at": "2026-12-17T15:04:26",
-     "ran_on": "455ccdc59b3ab0c0"
-    }
+    "built": "2026-12-17T19:00:25",
+    "built_sha": {
+     "json_sha256": "e3a82db4732f6b2bb008a464de5154b0cd0e9fa59530bbaef1d1700188747a49",
+     "bin_sha256": "ee608c57b3f1ad3c4f442da912fd926f4e2676982cadf19266b83e1d53d73120"
+    },
+    "built_on": "bf1179c448f214ea"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45278,7 +45288,7 @@
   {
    "id": "nhv",
    "name": "New Haven",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6615,
    "extracts": [
@@ -45287,17 +45297,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608",
-    "run_batch": "20261217-145608",
+    "run_batch": "20261217-153710",
+    "claim": "20261217-184619",
     "steps": {
-     "build": 201.0
+     "build": 1333.7,
+     "stations": 4.0,
+     "places": 107.5,
+     "routes": 45.5,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-     "at": "2026-12-17T15:04:04",
-     "ran_on": "bf13d46af9e05745"
-    }
+    "built": "2026-12-17T16:03:11",
+    "built_sha": {
+     "json_sha256": "371f81200e2bc9bb18e918c93e79102b990b497f5eea8d6a9a0cd4d899cf5964",
+     "bin_sha256": "8772b7896c8cc7d2de60465636fbddc528e8d4c353bd3edb60d5567e893df642"
+    },
+    "built_on": "dadb4af4bc9549c8"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45316,7 +45331,7 @@
   {
    "id": "nyc",
    "name": "New York",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6617,
    "extracts": [
@@ -45329,7 +45344,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608"
+    "claim": "20261217-184619",
+    "run_batch": "20261217-184619",
+    "steps": {
+     "build": 572.0,
+     "stations": 14.7,
+     "places": 23.4,
+     "routes": 1496.7,
+     "merge": 5.9,
+     "everyday": 1.7
+    },
+    "built": "2026-12-17T19:34:58",
+    "built_sha": {
+     "json_sha256": "9b75e4adfeaf1592f15354ca62922168bd7b32d17259ca2aa24eb294eeeb04ad",
+     "bin_sha256": "4596c8466c6b8cc8158ba66dbf463129d3318eb03f26a72d68371cc0fbbe6f68"
+    },
+    "built_on": "2300c379263459dc"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45403,7 +45433,7 @@
   {
    "id": "phl",
    "name": "Philadelphia",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6624,
    "extracts": [
@@ -45414,7 +45444,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608"
+    "claim": "20261217-184619",
+    "run_batch": "20261217-184619",
+    "steps": {
+     "build": 245.0,
+     "stations": 48.8,
+     "places": 9.7,
+     "routes": 534.7,
+     "merge": 2.7,
+     "everyday": 1.8
+    },
+    "built": "2026-12-17T19:14:30",
+    "built_sha": {
+     "json_sha256": "6998a5a8b6c3b328dcee1ce46a7f576169950dbbbd679d0f2f6f1478ec811808",
+     "bin_sha256": "cfba26dac1cca8b44f71e905029df3cb7e2df60d133c348aa3ffd05a029adb72"
+    },
+    "built_on": "2c085de29c557f12"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45423,7 +45468,7 @@
   {
    "id": "pvd",
    "name": "Providence",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6625,
    "extracts": [
@@ -45434,17 +45479,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608",
-    "run_batch": "20261217-145608",
+    "run_batch": "20261217-184619",
+    "claim": "20261217-184619",
     "steps": {
-     "build": 53.400000000000006
+     "build": 95.3,
+     "stations": 14.3,
+     "places": 6.1,
+     "routes": 142.2,
+     "merge": 1.6,
+     "everyday": 1.5
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-     "at": "2026-12-17T15:06:02",
-     "ran_on": "f4b1f86da5b6aab9"
-    }
+    "built": "2026-12-17T19:18:53",
+    "built_sha": {
+     "json_sha256": "1a8e834ecdfa7b34ffc8715fac7075f7f141e7e41dc51009711a3cc499fe1cef",
+     "bin_sha256": "ff296e206588ebe5c5c1b3033e4a39f9b9b7faeafb5cbca7fcd8bd4aef4d3004"
+    },
+    "built_on": "0d24063101d88b0f"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45592,7 +45642,7 @@
   {
    "id": "spf",
    "name": "Springfield",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6633,
    "extracts": [
@@ -45603,17 +45653,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608",
-    "run_batch": "20261217-145608",
+    "run_batch": "20261217-184619",
+    "claim": "20261217-184619",
     "steps": {
-     "build": 335.8
+     "build": 59.8,
+     "stations": 13.5,
+     "places": 2.9,
+     "routes": 62.2,
+     "merge": 1.6,
+     "everyday": 1.7
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed:     data = query(name, q)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\overpass.py\", line 75, in query\n    data = r.json()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 980, in json\n    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)\nrequests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-     "at": "2026-12-17T15:11:08",
-     "ran_on": "2131416ea162ea20"
-    }
+    "built": "2026-12-17T19:21:17",
+    "built_sha": {
+     "json_sha256": "5620a685999853a0fbed55a3abab727fc16f3081c7a6bef2ecfc6bdc8dbcb98c",
+     "bin_sha256": "eaa8385a78758e37704cf9bcddaeaa8c78a8a06a990eeeb9c0bcef46ee5204d5"
+    },
+    "built_on": "bc05533b77deb735"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45712,7 +45767,7 @@
   {
    "id": "wdc",
    "name": "Washington, DC",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6643,
    "extracts": [
@@ -45724,7 +45779,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608"
+    "claim": "20261217-184619",
+    "run_batch": "20261217-184619",
+    "steps": {
+     "build": 318.1,
+     "stations": 53.4,
+     "places": 14.7,
+     "routes": 627.5,
+     "merge": 5.7,
+     "everyday": 1.9
+    },
+    "built": "2026-12-17T19:38:20",
+    "built_sha": {
+     "json_sha256": "249186953f3bb4ef1a3b1b8729dfa8da6e0e3d48028cda0fbb83f70cd36e28e8",
+     "bin_sha256": "73d1117d576d707ee42e62166b219ea3568a59b1cba682d494ac62aa734eadb7"
+    },
+    "built_on": "dca9b424a4d2e9de"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45743,7 +45813,7 @@
   {
    "id": "wor",
    "name": "Worcester County",
-   "status": "planned",
+   "status": "built",
    "iso2": "US",
    "order": 6645,
    "extracts": [
@@ -45754,7 +45824,22 @@
    ],
    "run": {
     "rebuilt_from": "shipped",
-    "claim": "20261217-145608"
+    "claim": "20261217-184619",
+    "run_batch": "20261217-184619",
+    "steps": {
+     "build": 62.6,
+     "stations": 6.7,
+     "places": 3.1,
+     "routes": 75.0,
+     "merge": 1.7,
+     "everyday": 1.5
+    },
+    "built": "2026-12-17T19:37:31",
+    "built_sha": {
+     "json_sha256": "b729fcfe7fb0c92bd8f2cc1acae7a9339dec6b683638bb10d25906daffcbbbfd",
+     "bin_sha256": "fa3e07a0be56272ddafd7c9ca78d76186c109e94af124d45f0f4b4f508189ad5"
+    },
+    "built_on": "dfd534553922ade9"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -244711,7 +244796,7 @@
    "id": "kuc",
    "name": "Kauai County",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "USA"
@@ -244766,7 +244851,17 @@
      "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
     },
     "built_on": "9d0bc28ab4e3a4a5",
-    "claim": "20261217-145608"
+    "claim": "20261217-184619",
+    "gated": "2026-12-17T15:39:25",
+    "gate": {
+     "warn": [
+      "top_cell_jobs_share_other 0.04242723214540127"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "23988312f78e064a94e020f356cf233e20efe5e056974190b41536508f087eac",
+     "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
+    }
    }
   },
   {
