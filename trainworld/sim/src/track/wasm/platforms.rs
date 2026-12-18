@@ -297,7 +297,8 @@ pub(super) fn move_target(net: &Network, id: u32, d: &LineData, station: u32, si
 #[wasm_bindgen]
 impl TrackApi {
     /// T-4749: the platforms of the network line `line` could stop at by their own buttons, `[node, side, heading, on,
-    /// place, across, pin]` each (`pin`: -1 off, 0 Auto, 1 Pinned). Empty for a bus or ferry line, whose stops are clicked whole.
+    /// place, across, pin]` each (`pin`: -1 off, 0 Auto, 1 Pinned, 2 used by Any but still clickable to pin).
+    /// Empty for a bus or ferry line, whose stops are clicked whole.
     pub fn line_platforms(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(d) = net.line_data(line) else { return vec![] };
@@ -307,8 +308,9 @@ impl TrackApi {
         let runs = crate::track::net::made(&d);
         let plats = net.line_plats(line);
         let mut out = vec![];
+        let alts = self.terminal_alt_ends(line);
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, runs, plats, s, Some(&mut out), None, None);
+            station_platforms(net, &d, runs, plats, &alts, s, Some(&mut out), None, None);
         }
         out
     }
@@ -323,7 +325,7 @@ impl TrackApi {
         let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, runs, plats, s, None, None, Some(&mut out));
+            station_platforms(net, &d, runs, plats, &[], s, None, None, Some(&mut out));
         }
         out
     }
@@ -343,7 +345,7 @@ impl TrackApi {
         let mut out = vec![];
         for s in runs[0].iter().chain(runs[1].iter()).map(|rs| rs.node) {
             if seen.insert(s) {
-                station_platforms(net, &d, runs, plats, s, None, Some(&mut out), None);
+                station_platforms(net, &d, runs, plats, &[], s, None, Some(&mut out), None);
             }
         }
         out
@@ -935,7 +937,7 @@ impl TrackApi {
             return None;
         }
         let mut rows = vec![];
-        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), station, Some(&mut rows), None, None);
+        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), &[], station, Some(&mut rows), None, None);
         Some((d, rows))
     }
 
@@ -1368,6 +1370,7 @@ fn station_platforms(
     d: &LineData,
     runs: [&[RunStop]; 2],
     plats: &[(u32, u8, u8)],
+    alts: &[super::crossovers::TerminalAlt],
     s: u32,
     mut out: Option<&mut Vec<f64>>,
     mut pairs: Option<&mut Vec<f64>>,
@@ -1412,7 +1415,15 @@ fn station_platforms(
                 let mut hits = pairs.as_ref().map(|_| Vec::new());
                 let pin = plat_pin(net, runs, balloon, s, side, p as u32, first, end.as_ref(), hits.as_mut());
                 if let Some(out) = out.as_deref_mut() {
-                    out.extend(row(pin >= 0.0, p as f64, net.place_slot(s, p) as f64, pin));
+                    // A mid-route visit on the same platform keeps its own button and number.
+                    let via_any = pin < 0.0 && end.as_ref().is_some_and(|e| e.lit && (
+                        e.copies().any(|(r, i)| {
+                            let stop = &d.runs[r][i];
+                            stop.side == side && stop.place == Some(p)
+                        }) || alts.iter().any(|alt| alt.station == s && e.arrivals[alt.run as usize].is_some()
+                            && net.arrive_place(s, side, alt.alt_track) == Some(p))
+                    ));
+                    out.extend(row(pin >= 0.0, p as f64, net.place_slot(s, p) as f64, if via_any { 2.0 } else { pin }));
                 }
                 if let (Some(pairs), Some(hits)) = (pairs.as_deref_mut(), hits) {
                     for (r, i) in hits {

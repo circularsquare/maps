@@ -1329,6 +1329,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   adds a stop, as does a different node with Exact stops (R67).
   At a turning end with extra room and multiple platform buttons for the arrival side, **A** lets trains use any platform.
   The same choice appears with Exact stops. A lit A has a dashed ring and the exact list shows a dashed number.
+  The platforms trains use while A is lit look selected in a faded line color and show the stop number with Exact stops.
   Clicking a platform pins the end again. Clicking the lit A removes the stop. A hides while adding a waypoint or inserting a stop.
   Buttons appear from zoom 14.5 at every station in the same two staggered columns as exact stops.
   Below that zoom, one or two buttons stay visible. Stations with more buttons show the plain marker instead.

@@ -19,6 +19,7 @@ export interface CirclePlat {
   place: number;
   across: number;
   against?: boolean;
+  /** -1 off, 0 Auto, 1 Pinned, 2 used by Any (only the A button is on). */
   pin?: number;
   /** T-6207: 1-based stop number(s) from the sim's `line_platform_visits`, e.g. "1" or "3, 9". */
   num?: string;

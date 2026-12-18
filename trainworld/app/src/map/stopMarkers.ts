@@ -165,8 +165,9 @@ function platsFrom(rows: Float64Array, dim: Float64Array | null, w: WorldView, n
       const id = byNum.get(d[i]);
       if (id === undefined) continue;
       const on = d[i + 3] === 1;
-      const num = on ? nums?.get(`${d[i]}/${d[i + 1]}/${d[i + 4]}`) : undefined;
-      (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on, place: d[i + 4], across: d[i + 5], pin: d[i + 6], num, against: d === dim });
+      const side = d[i + 1], place = d[i + 4], pin = d[i + 6];
+      const num = on || pin === 2 ? nums?.get(`${d[i]}/${side}/${pin === 2 ? ANY_PLACE : place}`) : undefined;
+      (out.get(id) ?? out.set(id, []).get(id)!).push({ side, heading: d[i + 2], on, place, across: d[i + 5], pin, num, against: d === dim });
     }
   }
   return out;
@@ -866,17 +867,18 @@ export class StopMarkers {
       }
       const isOn = this.platOn(id, p);
       const any = p.place === ANY_PLACE;
-      const label = any ? t("stopMarkers.anyLetter") : isOn && this.exact ? p.num : undefined;
+      const via = p.pin === 2 && this.plats.get(id)?.some(q => q.side === p.side && q.place === ANY_PLACE && this.platOn(id, q));
+      const picked = isOn || via;
+      const label = any ? t("stopMarkers.anyLetter") : picked && this.exact ? p.num : undefined;
       const sameUsers = this.exact ? (this.platUsers.get(item.key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
-      const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;
+      const discouraged = this.exact && !picked && oppUsers.length > 0 && sameUsers.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
-      const reach = isOn ? true : this.platReachOf(id, p);
-      const unreachable = reach === false;
-      const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
+      const unreachable = !picked && this.platReachOf(id, p) === false;
+      const tierCls = picked ? " on" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
       const auto = isOn && (any || p.pin === 0);
-      const cls = "plat-btn" + (isOn ? " on" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (any ? " any" : label ? " numbered" : "") + (isHot ? " hot" : "");
+      const cls = "plat-btn" + tierCls + (via ? " via" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + (any ? " any" : label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
@@ -888,7 +890,7 @@ export class StopMarkers {
       pm.y = item.y;
       pm.d = item.d;
       pm.z = baseZ;
-      pm.el.style.zIndex = String(isHot ? 999 : baseZ + (isOn ? 1 : 0));
+      pm.el.style.zIndex = String(isHot ? 999 : baseZ + (picked ? 1 : 0));
       pm.el.style.setProperty("--pd", item.d.toFixed(1) + "px");
       pm.el.style.setProperty("--lv", levelColour(item.level));
       pm.el.style.transform = `translate(${item.x}px, ${item.y}px)`;

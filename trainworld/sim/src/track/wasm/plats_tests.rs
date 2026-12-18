@@ -10,6 +10,48 @@ fn any_button(a: &TrackApi, l: u32, n: u32) -> Option<(u32, bool)> {
 }
 
 #[test]
+fn t6901_any_marks_the_platforms_it_uses() {
+    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+    let check = |a: &mut TrackApi| {
+        a.w.settle_owed();
+        let stop = a.w.net.line_runs(l)[0].last().unwrap();
+        let side = stop.side;
+        let place = stop.place.unwrap();
+        let alt = a.terminal_alt_ends(l).into_iter().find(|alt| alt.station == east).unwrap();
+        let other = a.w.net.arrive_place(east, side, alt.alt_track).unwrap();
+        assert_ne!(place, other);
+        let rows = a.line_platforms(l);
+        let mut marked = vec![];
+        let mut lit = vec![];
+        for row in rows.chunks_exact(7).filter(|r| r[0] as u32 == east) {
+            if row[3] == 1.0 {
+                lit.push((row[1] as u8, row[4] as u32));
+            }
+            if row[6] == 2.0 {
+                assert_eq!(row[3], 0.0);
+                assert_eq!(row[1] as u8, side);
+                marked.push(row[4] as u8);
+            }
+        }
+        assert_eq!(lit, [(side, ANY_PLACE)]);
+        marked.sort_unstable();
+        assert_eq!(marked, [place.min(other), place.max(other)]);
+        (side as u32, place as u32)
+    };
+    check(&mut a);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    let (side, _) = any_button(&a, l, east).unwrap();
+    assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
+    check(&mut a);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    let (side, place) = check(&mut b);
+    assert_eq!(b.platform_stop(l, east, side, place), 0);
+    b.w.settle_owed();
+    assert!(b.line_platforms(l).chunks_exact(7).all(|r| r[6] != 2.0));
+}
+
+#[test]
 fn t6543_exact_end_uses_all_turning_room() {
     let scenes::DoubleLine { mut a, line: l, east, mid, .. } = scenes::double_line();
     assert_eq!(a.set_line_exact(l, true), 0);
