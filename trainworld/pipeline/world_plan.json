@@ -33016,7 +33016,7 @@
    "order": 365,
    "id": "beu",
    "name": "Beirut",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "LBN"
@@ -33067,7 +33067,34 @@
     "rebuilt_for": "T-6853"
    },
    "run": {
-    "claim": "20261217-231640"
+    "claim": "20261217-235341",
+    "run_batch": "20261217-235341",
+    "steps": {
+     "build": 35.1,
+     "stations": 1.8,
+     "places": 2.2,
+     "routes": 49.9,
+     "merge": 1.3,
+     "everyday": 1.7
+    },
+    "built": "2026-12-17T23:59:52",
+    "built_sha": {
+     "json_sha256": "c84a0d4f80e918a4ea372c06168feaa18b8fcd74e2965ab2749dbc3f8968dba4",
+     "bin_sha256": "82b5be743964d7efc82206db98b96ffe0e7f3bf1e8f5ff3eef1b6e3df3dcad2c"
+    },
+    "built_on": "607ccb7ddc8223e0",
+    "gated": "2026-12-18T00:05:43",
+    "gate": {
+     "warn": [
+      "pop_vs_fua_other 0.7572466925487538",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c84a0d4f80e918a4ea372c06168feaa18b8fcd74e2965ab2749dbc3f8968dba4",
+     "bin_sha256": "82b5be743964d7efc82206db98b96ffe0e7f3bf1e8f5ff3eef1b6e3df3dcad2c"
+    }
    }
   },
   {
@@ -453493,7 +453520,7 @@
    "id": "ttu",
    "name": "Tartous",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453630,7 +453657,32 @@
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    },
    "run": {
-    "claim": "20261217-231640"
+    "claim": "20261217-235341",
+    "run_batch": "20261217-235341",
+    "steps": {
+     "build": 53.8,
+     "stations": 13.5,
+     "places": 4.9,
+     "routes": 40.1,
+     "merge": 1.4,
+     "everyday": 1.8
+    },
+    "built": "2026-12-18T00:06:22",
+    "built_sha": {
+     "json_sha256": "207f485fe0fed10d8166c40a61dfdf4cd5e21c7fba3003017652187af40fc0bf",
+     "bin_sha256": "2e00f553729c38edf1ca024145e048327f6433e0c8a7fdd1e456a440ab1a79af"
+    },
+    "built_on": "63b1046baa09bc1d",
+    "gated": "2026-12-18T00:08:19",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.22820964804470611"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "207f485fe0fed10d8166c40a61dfdf4cd5e21c7fba3003017652187af40fc0bf",
+     "bin_sha256": "2e00f553729c38edf1ca024145e048327f6433e0c8a7fdd1e456a440ab1a79af"
+    }
    }
   },
   {
