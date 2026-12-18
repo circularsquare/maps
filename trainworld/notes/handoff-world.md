@@ -12,17 +12,21 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Tripoli origin, jobs relax, beu admin_totals/C). Uncommitted on purpose: world_plan.json, zone-names.json, and
    realms.json (syria own realm; LB, JO in levant; rides the build's freeze). Test build passed. Full build job
    Build done 00:51, all 23 gated (commit 4eb8886b7). Backup pre-T6853/prejoin made (163 packs, 1.6 GB). Solve job
-   Solve done 02:24 (commit 3c800af9c), all 23 shipped, FIT HELD: trips over 10 km 12% in each against Europe's
-   default 22-28% (other two numbers in range; ID/MX/PH 14% at the same 5 km). Ask a-2026-12-18-4 (my read:
-   plausible, ship). On her yes: `fit_board.py yes SY` (LB, JO), then tiers and after-checks (plan "After").
-   Backups pre-T6853 kept until then. JO|PS stays at the default 0.05 (her 12-18: no thoughts; mine, no re-solve for it). Her 12-18 "should we do a
-   wider reach? why 5km?": answered (5 km by analogy with MX/BR/KR, fit to census between-zone commuters; notes/T-6293-asia.md). Then tiers,
-   after-checks (notes/T-6853-plan.md "After"); tell her.
+   Solve done 02:24 (commit 3c800af9c), all 23 shipped. Fit held on Europe's default far range (12% vs 22-28%); her
+   12-18 "ok yes ship at 5km reach": SY, LB, JO approved 09:33 (freeze 20261218-093247, publishable; ask answered).
+   Filed T-6975 (no hold on a borrowed range). JO|PS stays 0.05 (her: no thoughts). Running: queue job t6853-tiers;
+   no-game after-checks (scratch/orchestrator/t6853-after.ps1, logs scratch/t6853after/summary.txt). Left: load check,
+   smoke, real save (a Sonnet builder after tiers), country_table, data-register, DECISIONS, changelog "added syria,
+   lebanon and jordan", backups pre-T6853 deleted, ARCHIVE.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
    Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
    harvest's list). fetch.cmd now runs the harvest first (skips done); re-run done 09:02: scratch/t6922/attractions.json + report.txt (24,873 Wikidata + 16,772 OSM). Builder t6922
-   (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) on landing 2 since 09:05
+   (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) reported 09:40: code done (one grid,
+   park rule keeps 336 counted kinds), caches lack the park places. Neon review running (scratch/t6922review); on
+   land: finish --left, then queue job t6922-fill (added, waits on the taking mark) on master, then resume the builder
+   in a new tree for the retune (plan as written: SEEN 1.08 then lower UNLISTED; ~34k Wikidata rows, visits +46%) and
+   the build. Wat Arun etc. need a Wikidata class look (follow-up).
    (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
    fix in budget/osm_dedupe/osm_budget, keep the 163 counted kinds dropped for a park tag). Tell her the added count.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
