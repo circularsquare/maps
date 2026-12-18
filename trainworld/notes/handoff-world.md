@@ -43,7 +43,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
   a-22 (ack T-6730); retry-limit change for review-fix relaunches (asked, unanswered).
 - **Queue:** the rest held until their country's no-cut task.
-- **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
+- **Trees mine:** t6846, t6732 kept; t7041 (builder, T-7041 local-work share, launched 17:50). Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
 - **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b; A's replacement local_271292cf (started 12-18 on her yes).
 
