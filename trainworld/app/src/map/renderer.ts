@@ -211,6 +211,7 @@ export class NetworkRenderer {
   /** called when a draw drew a different selected station or complex (the demand canvas cuts the
    * selected stations out of its bubbles, T-189) */
   onSelectionDrawn: () => void = () => {};
+  onDirty?: () => void;
   /** A line's width in CSS px at the last draw, 0 when lines are not drawn (picking) */
   slotPx = 0;
   /** the last map draw drew the bus and ferry lines (picking) */

@@ -3,7 +3,7 @@
 import { type Project } from "./stationGeometry";
 import { F_HOLE, forPieces, planPatch, slotRanges, slotShare, wholeItems, wholeLayout } from "./strokeSlots";
 import { pxPerUnitAt } from "./geo";
-import { chunkBoxes, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
+import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather, bindBands } from "./strokeGather";
 import { LANE_ONE, type Strokes } from "./networkTypes";
 import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
@@ -472,6 +472,8 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   if (!s || !s.count) return null;
   let st = rnd.lodOf.get(s);
   if (!st) rnd.lodOf.set(s, (st = { boxes: null, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
+  if (rnd.strokeCull && !st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
+  if (!lines && rnd.strokeCull && rnd.strokeGather && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
   let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
   if (rnd.strokeLod && grow === 0 && bz < LOD_TOP_ZOOM && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
@@ -480,38 +482,27 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
     if (band && band.vao.count < s.count) {
       st.drawn = bz;
       st.drawnAt = rnd.strokeRedraws;
-      if (lines && band.v !== rnd.perSegV) {
-        band.v = rnd.perSegV;
-        band.wm = bandWmul(rnd, band.first);
-        band.fu = bandFull(rnd, band.strokes, band.first, 0, band.first.length, rnd.linesFull);
-        writeSegs(rnd, band.vao, band.vao.wmulBuf, band.wm ?? plainWmul(band.first.length), 3);
-        writeSegs(rnd, band.vao, band.vao.fullBuf, band.fu, 2);
-      }
+      if (lines && band.v !== rnd.perSegV && band.refreshV !== rnd.perSegV) workBandRefresh(rnd, s, st, band);
       vao = band.vao;
       boxes = band.boxes;
       used = band;
     }
   }
-  if (!rnd.strokeCull || zoom < CULL_ZOOM) return { vao, ranges: null };
-  if (vao === s && !st.boxes) {
-    st.boxes = chunkBoxes(src.seg, src.count, s.boxesFrom);
-    if (s.boxesFrom && rnd.checkPatch && !sameBoxes(st.boxes, chunkBoxes(src.seg, src.count))) console.error("T-4262 check: the culling boxes kept from the last set differ from whole ones");
-    s.boxesFrom = undefined;
-  }
-  if (vao === s) boxes = st.boxes;
-  const cull = (margin: number) => visibleRanges(boxes!, vao.count, project, w, h, margin, cullLevel(zoom));
+  if (!rnd.strokeCull || zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
+  const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
   const ranges = cull(CULL_MARGIN_PX);
   if (!ranges) return { vao, ranges: null };
   const total = rangeTotal(ranges);
   if (!total) return { vao, ranges };
+  const full = lines ? (used ? used.fu : rnd.linesFull) : (used ? used.fu : st.trackFull ?? null);
   // (the full set's segments as the slots they are in, T-4262; the gathered instances are read from the arrays)
-  if (!rnd.strokeGather || total > GATHER_MAX) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
+  if (!rnd.strokeGather || total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
   const cpu = {
     seg: b.seg, colour: b.colour, edge: b.edge, level: b.level, flags: b.flags, speed: shownOf(rnd, b), lane: b.lane, band: b.band,
-    wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full: lines ? (used ? used.fu : rnd.linesFull) : trackFull(b),
+    wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full,
   };
   const { uploads, perSegV } = rnd;
   if (!g.covers(cpu, ranges, uploads, perSegV)) {
@@ -529,12 +520,55 @@ function rangeTotal(ranges: number[]) {
   return total;
 }
 
-/** T-6169: a track set's `a_full` as its buffer holds it (its pieces' local units along, for the Profit view), kept per set */
-const trackFulls = new WeakMap<Strokes, Float32Array>();
-function trackFull(s: Strokes): Float32Array {
-  let v = trackFulls.get(s);
-  if (!v) trackFulls.set(s, (v = fullAttr(s, s.count)));
-  return v;
+const BAND_SLICE = 16384;
+
+/** where a run of `b` starts (`fullAttr`): slices of `a_full` end only there */
+function runEnd(b: Strokes, k: number): number {
+  const m = b.count;
+  while (k < m && k > 0 && b.colour[k] === b.colour[k - 1] && b.edge[k] === b.edge[k - 1] && b.seg[k * 4] === b.seg[k * 4 - 2] && b.seg[k * 4 + 1] === b.seg[k * 4 - 1]) k++;
+  return Math.min(k, m);
+}
+
+/** build the full set's culling boxes in 8 ms slices; drawn unculled meanwhile */
+function workBoxes(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, src: Strokes) {
+  if (st.boxesWorking || st.boxes) return;
+  st.boxesWorking = true;
+  const from = s.boxesFrom;
+  const job = chunkBoxesLater(src.seg, src.count, from);
+  const run = () => {
+    if (rnd.lodOf.get(s) !== st) return;
+    const t0 = performance.now();
+    const done = job.step(t0 + 8);
+    rnd.lodMs += performance.now() - t0;
+    if (!done) { setTimeout(run, 0); return; }
+    st.boxes = job.boxes;
+    st.boxesWorking = false;
+    if (from && rnd.checkPatch && !sameBoxes(st.boxes, chunkBoxes(src.seg, src.count))) console.error("T-4262 check: the culling boxes kept from the last set differ from whole ones");
+    if (s.boxesFrom === from) s.boxesFrom = undefined;
+  };
+  setTimeout(run, 0);
+}
+
+/** build a track set's `a_full` in 8 ms slices for `StrokeGather`; drawn by ranges meanwhile */
+function workTrackFull(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, src: Strokes) {
+  if (st.trackFullWorking || st.trackFull) return;
+  st.trackFullWorking = true;
+  const n = src.count, out = new Float32Array(Math.max(1, n) * 2);
+  let at = 0;
+  const run = () => {
+    if (rnd.lodOf.get(s) !== st) return;
+    const t0 = performance.now();
+    while (at < n && performance.now() - t0 < 8) {
+      const to = runEnd(src, Math.min(n, at + BAND_SLICE));
+      out.set(fullAttr(src, to - at, undefined, at).subarray(0, (to - at) * 2), at * 2);
+      at = to;
+    }
+    rnd.lodMs += performance.now() - t0;
+    if (at < n) { setTimeout(run, 0); return; }
+    st.trackFull = out;
+    st.trackFullWorking = false;
+  };
+  setTimeout(run, 0);
 }
 
 /** a stroke set's speeds as its buffer holds them, kept per set */
@@ -549,14 +583,19 @@ export function shownOf(rnd: NetworkRenderer, s: Strokes): Float32Array {
 export function bandWmul(rnd: NetworkRenderer, f: Uint32Array): Float32Array | null {
   const wm = rnd.linesWmul;
   if (!wm) return null;
-  const m = f.length, all = wm.length / 3, out = new Float32Array(m * 3);
-  for (let k = 0; k < m; k++) {
+  const out = new Float32Array(f.length * 3);
+  bandWmulRange(wm, f, 0, f.length, out);
+  return out;
+}
+
+function bandWmulRange(wm: Float32Array, f: Uint32Array, from: number, to: number, out: Float32Array) {
+  const m = f.length, all = wm.length / 3;
+  for (let k = from; k < Math.min(to, m); k++) {
     const i = f[k], last = (k + 1 < m ? f[k + 1] : all) - 1;
     out[k * 3] = wm[i * 3];
     out[k * 3 + 1] = wm[i * 3 + 1];
     out[k * 3 + 2] = wm[last * 3 + 2];
   }
-  return out;
 }
 
 /** A band's `a_full` for merged segments `from` to `to` into `out`, the traffic marks from `fu`
@@ -571,6 +610,133 @@ export function bandFull(_rnd: NetworkRenderer, b: Strokes, f: Uint32Array, from
   return out;
 }
 
+/** refresh a lines band's `a_wmul` and `a_full` in 8 ms slices when `perSegV` moves; the old arrays are drawn meanwhile */
+function workBandRefresh(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, band: StrokeBand) {
+  const targetV = rnd.perSegV, wmSrc = rnd.linesWmul, fuSrc = rnd.linesFull;
+  band.refreshV = targetV;
+  const b = band.strokes, f = band.first, m = f.length;
+  const wm = wmSrc ? new Float32Array(m * 3) : null;
+  const fu = new Float32Array(Math.max(1, m) * 2);
+  let phase = wm ? 0 : 1, at = 0;
+  const step = (): boolean => {
+    if (phase === 0) {
+      const to = Math.min(m, at + BAND_SLICE);
+      bandWmulRange(wmSrc!, f, at, to, wm!);
+      at = to;
+      if (at >= m) phase = 1, at = 0;
+    } else if (phase === 1) {
+      const to = runEnd(b, Math.min(m, at + BAND_SLICE));
+      bandFull(rnd, b, f, at, to, fuSrc, fu);
+      at = to;
+      if (at >= m) phase = 2;
+    } else if (phase === 2) {
+      writeSegs(rnd, band.vao, band.vao.wmulBuf, wm ?? plainWmul(m), 3);
+      phase = 3;
+    } else {
+      writeSegs(rnd, band.vao, band.vao.fullBuf, fu, 2);
+      band.wm = wm;
+      band.fu = fu;
+      band.v = targetV;
+      band.refreshV = undefined;
+      rnd.onDirty?.();
+      return true;
+    }
+    return false;
+  };
+  const run = () => {
+    if (rnd.lodOf.get(s) !== st || band.refreshV !== targetV) return;
+    // bail without stamping `band.v` if `perSegV` moved again while this ran
+    if (rnd.perSegV !== targetV) {
+      band.refreshV = undefined;
+      return;
+    }
+    const t0 = performance.now();
+    let done = false;
+    while (!done && performance.now() - t0 < 8) done = step();
+    rnd.lodMs += performance.now() - t0;
+    if (!done) setTimeout(run, 0);
+  };
+  setTimeout(run, 0);
+}
+
+/** upload a new band's buffers in slices until `deadline`; returns the finished VAO or null while more slices remain */
+function strokesLater(rnd: NetworkRenderer, s: Strokes, list: { del: () => void }[], more: { wmul?: Float32Array | null; full: Float32Array; room: number }): (deadline: number) => StrokeVao | null {
+  const gl = rnd.gl, n = s.count, valuesOf = valuesFor(s, more);
+  const bufs: WebGLBuffer[] = [];
+  let bufIdx = 0;
+  if (rnd.keepGl) {
+    const layout = wholeLayout(n, n + Math.max(Math.floor(n * more.room), slotShare.min));
+    const items = wholeItems(layout);
+    let g0 = 0, q0 = 0;
+    return (deadline: number) => {
+      while (bufIdx <= FULL) {
+        if (bufIdx >= bufs.length) {
+          const buf = gl.createBuffer()!;
+          list.push({ del: () => gl.deleteBuffer(buf) });
+          gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
+          gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(1, layout.cap) * BYTES[bufIdx], gl.STATIC_DRAW);
+          bufs.push(buf);
+          g0 = 0;
+          q0 = 0;
+        } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
+        const get = valuesOf[bufIdx][0];
+        while (g0 < layout.cap) {
+          let q = q0;
+          const limit = g0 + BAND_SLICE;
+          while (q < items.length && items[q] < limit) q += 3;
+          const g1 = q < items.length ? items[q] : layout.cap;
+          gl.bufferSubData(gl.COPY_WRITE_BUFFER, g0 * BYTES[bufIdx], staged(bufIdx, get, g0, g1, items, q0, q));
+          g0 = g1;
+          q0 = q;
+          if (g0 < layout.cap && performance.now() > deadline) {
+            gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+            return null;
+          }
+        }
+        bufIdx++;
+        if (bufIdx <= FULL && performance.now() > deadline) {
+          gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+          return null;
+        }
+      }
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+      rnd.slotLayouts++;
+      return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !more.wmul, wmulHeld: null };
+    };
+  }
+  let at = 0;
+  return (deadline: number) => {
+    while (bufIdx <= FULL) {
+      if (bufIdx >= bufs.length) {
+        const buf = gl.createBuffer()!;
+        list.push({ del: () => gl.deleteBuffer(buf) });
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
+        if (!n) gl.bufferData(gl.COPY_WRITE_BUFFER, EMPTY[bufIdx](), gl.STATIC_DRAW);
+        else gl.bufferData(gl.COPY_WRITE_BUFFER, n * BYTES[bufIdx], gl.STATIC_DRAW);
+        bufs.push(buf);
+        at = 0;
+      } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
+      const get = valuesOf[bufIdx][0];
+      while (at < n) {
+        const c = Math.min(BAND_SLICE, n - at);
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, at * BYTES[bufIdx], get(at, c));
+        at += c;
+        if (at < n && performance.now() > deadline) {
+          gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+          return null;
+        }
+      }
+      bufIdx++;
+      if (bufIdx <= FULL && performance.now() > deadline) {
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+        return null;
+      }
+    }
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    return { ...vaoOf(rnd, bufs, list), count: n, wmulPlain: !more.wmul, wmulHeld: null };
+  };
+}
+
 /** T-2403: a zoom band's simplified copy made in 8 ms slices between frames after the significance
  * (`workLod`), one band at a time a set; null until it is made. `fullAttr` starts a run at each
  * slice, so the slices of `a_full` end only where a run of the band starts. */
@@ -580,43 +746,52 @@ export function workBand(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState,
   const t0 = performance.now();
   const job = simplifiedLater(src, st.sig!, LOD_TOL_PX / pxPerUnitAt(bz), st.speed ?? null);
   const m = job.strokes.count, b = job.strokes, f = job.first;
-  const SLICE = 16384;
-  let phase = 0, at = 0, boxes: ChunkBoxes | null = null, v = -1, wm: Float32Array | null = null, fuSrc: Float32Array | null = null, full: Float32Array | null = null;
-  // where a run of the band's own starts (`fullAttr`): slices of `a_full` end only there
-  const runEnd = (k: number) => {
-    while (k < m && k > 0 && b.colour[k] === b.colour[k - 1] && b.edge[k] === b.edge[k - 1] && b.seg[k * 4] === b.seg[k * 4 - 2] && b.seg[k * 4 + 1] === b.seg[k * 4 - 1]) k++;
-    return Math.min(k, m);
-  };
-  const step = (): boolean => {
+  const res: { del: () => void }[] = [];
+  let phase = 0, at = 0, boxesJob: ReturnType<typeof chunkBoxesLater> | null = null, boxes: ChunkBoxes | null = null;
+  let v = -1, wmSrc: Float32Array | null = null, wm: Float32Array | null = null, fuSrc: Float32Array | null = null, full: Float32Array | null = null;
+  let upload: ((deadline: number) => StrokeVao | null) | null = null;
+  const step = (deadline: number): boolean => {
     if (phase === 0) {
-      job.fill(at, at + SLICE);
-      at += SLICE;
-      if (at >= m) phase = 1, at = 0;
+      job.fill(at, at + BAND_SLICE);
+      at += BAND_SLICE;
+      if (at >= m) { phase = 1; at = 0; boxesJob = chunkBoxesLater(b.seg, m); }
     } else if (phase === 1) {
-      boxes = chunkBoxes(b.seg, m);
-      if (lines) { v = rnd.perSegV; wm = bandWmul(rnd, f); fuSrc = rnd.linesFull; }
-      full = new Float32Array(Math.max(1, m) * 2);
-      phase = 2;
+      if (boxesJob!.step(deadline)) {
+        boxes = boxesJob!.boxes;
+        if (lines) { v = rnd.perSegV; wmSrc = rnd.linesWmul; wm = wmSrc ? new Float32Array(m * 3) : null; fuSrc = rnd.linesFull; }
+        full = new Float32Array(Math.max(1, m) * 2);
+        phase = wm ? 2 : 3;
+        at = 0;
+      }
     } else if (phase === 2) {
-      const to = runEnd(Math.min(m, at + SLICE));
+      const to = Math.min(m, at + BAND_SLICE);
+      bandWmulRange(wmSrc!, f, at, to, wm!);
+      at = to;
+      if (at >= m) phase = 3, at = 0;
+    } else if (phase === 3) {
+      const to = runEnd(b, Math.min(m, at + BAND_SLICE));
       bandFull(rnd, b, f, at, to, lines ? fuSrc : null, full!);
       at = to;
-      if (at >= m) phase = 3;
+      if (at >= m) { phase = 4; upload = strokesLater(rnd, b, res, { wmul: wm, full: full!, room: BAND_ROOM }); }
     } else {
-      const res: { del: () => void }[] = [];
-      // (in slots, T-4274: an edit writes only the merged segments it made, `carryLod`)
-      const vao = strokes(rnd, b, res, null, { wmul: wm, full: full!, room: BAND_ROOM });
-      st.bands.set(bz, { vao, strokes: b, first: f, boxes: boxes!, v, res, wm: lines ? wm : null, fu: lines ? full : null });
-      st.making = null;
-      return true;
+      const vao = upload!(deadline);
+      if (vao) {
+        st.bands.set(bz, { vao, strokes: b, first: f, boxes: boxes!, v, res, wm: lines ? wm : null, fu: full });
+        st.making = null;
+        return true;
+      }
     }
     return false;
   };
   const run = () => {
-    if (rnd.lodOf.get(s) !== st) return;
-    const t1 = performance.now();
+    if (rnd.lodOf.get(s) !== st) {
+      for (const r of res) r.del();
+      res.length = 0;
+      return;
+    }
+    const t1 = performance.now(), deadline = t1 + 8;
     let done = false;
-    while (!done && performance.now() - t1 < 8) done = step();
+    while (!done && performance.now() < deadline) done = step(deadline);
     rnd.lodMs += performance.now() - t1;
     if (!done) setTimeout(run, 0);
   };
@@ -728,7 +903,7 @@ export function carryLod(rnd: NetworkRenderer, old: StrokeVao, now: StrokeVao, s
     for (let k = 0; k < runsB.length; k += 3) if (runsB[k + 2] !== runsB[k]) { upTo = runsB[k]; break; }
     for (let k = 0; k < runsB.length; k += 3) if (runsB[k + 2] < 0) wrote += runsB[k + 1];
     // (v -2: its widths and marks were current, so this network's are once the marks are kept and the widths plain)
-    const nb: StrokeBand = { vao, strokes: b, first: f, boxes: chunkBoxes(b.seg, m, { boxes: band.boxes, upTo }), v: lines && band.v === rnd.perSegV ? -2 : -1, res, wm: lines ? wm : null, fu: lines ? fu : null };
+    const nb: StrokeBand = { vao, strokes: b, first: f, boxes: chunkBoxes(b.seg, m, { boxes: band.boxes, upTo }), v: lines && band.v === rnd.perSegV ? -2 : -1, res, wm: lines ? wm : null, fu };
     next.bands.set(bz, nb);
     carried.push(nb);
   }

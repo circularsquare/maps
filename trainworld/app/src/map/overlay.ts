@@ -125,6 +125,7 @@ export class Overlay {
     if (!gl) throw new Error("no WebGL2");
     this.gl = gl;
     renderer.init(gl);
+    renderer.onDirty = () => this.invalidate();
     // Phones drop WebGL contexts (a tab in the background, memory short, a GPU reset): taking the
     // loss lets the browser hand the canvas a new context, which the renderer rebuilds into (T-953).
     this.canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());

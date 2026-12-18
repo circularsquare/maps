@@ -265,6 +265,10 @@ export interface GameTimeLayer {
 /** a network stroke set's chunk boxes, and its simplified copies by zoom band (T-1639) */
 export interface StrokeLodState {
   boxes: ChunkBoxes | null;
+  boxesWorking?: boolean;
+  /** a track set's `a_full` built in slices for `StrokeGather` */
+  trackFull?: Float32Array | null;
+  trackFullWorking?: boolean;
   speed: Float32Array | null | undefined;
   sig: Float32Array | null;
   /** how far `sig` is worked out, and whether that work is under way */
@@ -279,7 +283,7 @@ export interface StrokeLodState {
   drawnAt?: number;
 }
 /** a simplified copy of a stroke set for one zoom band, with the arrays its buffers hold (T-1644) */
-export interface StrokeBand { vao: StrokeVao; strokes: Strokes; first: Uint32Array; boxes: ChunkBoxes; v: number; res: { del: () => void }[]; wm: Float32Array | null; fu: Float32Array | null }
+export interface StrokeBand { vao: StrokeVao; strokes: Strokes; first: Uint32Array; boxes: ChunkBoxes; v: number; refreshV?: number; res: { del: () => void }[]; wm: Float32Array | null; fu: Float32Array | null }
 
 /**
  * The demand views drawn by the network renderer (T-084, map/demandLayers.ts), one value per
