@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-18 03:27 (orchestrator, answering t6932's question 1):** Option 1: the westbound button's crossover really is a turnback at end stop C, so (C, C) is the right answer by T-6933's rule. Assert why=2 on every B button, (A, B) for eastbound and (C, C) for westbound, with a one-line comment saying why. Then finish the remaining steps and report. Question: "In t6932_short_crossover_room_refusal_names_stations (1048/1049 full Rust suite passed; only this last assert failed), add_stop refuses with NoRoomForCrossovers:l:A:B, click_path is [12, A, B], and platform_reach at B has why=2 for every button, but the westbound button at B returns pair (C, C) instead of (A, B). Why: clicking one side of B makes a one-way stop on run 1 ([A, C] / [C, B, A]), so run 0 reaches end stop C on the express track and reverses at C onto the westbound track, where T-6933 no_room_stops rightly returns turnback (C, C). Options: (1) keep the 3-station fixture and assert w"
 
+**Call made mid-build, 12-18 03:34 (orchestrator, to t6932):** The watch flags 3 full-suite runs in a row without a pass. Stop editing now and report: which tests fail and why, what you changed between the runs, and your read of whether your code or the test is wrong. Don't change an existing test's expected result.
+
 Written 12-17 against master 6ddeb4219, {after:T-6933} (uses its `crossing_at` and `stops_beside`). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run. Diagnosis:
 notes/discord-seoul-refusals-2026-12-17.md, fault 1.
