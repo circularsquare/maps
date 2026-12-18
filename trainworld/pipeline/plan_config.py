@@ -11,7 +11,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "world_plan.json")
-WB_VULN = "https://api.worldbank.org/v2/country/{iso2}/indicator/SL.EMP.VULN.ZS?format=json&date=2010:2025&per_page=100"
+WB_SHARE = "https://api.worldbank.org/v2/country/{iso2}/indicator/{indicator}?format=json&date=2010:2025&per_page=100"
 # The jobs proxy's population share follows the share of work that is informal, between tier0's
 # JOB_BLEND (pop 0.2) and the blend set by hand for Mumbai and Lagos (pop 0.5, T-292, T-459).
 INFORMAL_BLEND = {"nres": 0.2, "osm": 0.3, "pop": 0.5}
@@ -32,16 +32,26 @@ def load(path=PLAN):
     return doc["metros"], doc["unit_sources"]
 
 
-def vulnerable_share(iso2):
-    """ILO's modelled vulnerable employment (own-account and family workers) as a share of all
-    employment, World Bank SL.EMP.VULN.ZS, the latest year; cached per country."""
+def worldbank_share(indicator, iso2):
+    """A World Bank per-cent indicator as a share, the latest year from 2010; cached per country; None without one."""
     import netget
     import tier0
     iso2 = tier0.WB_STANDIN.get(iso2, iso2)
-    path = netget.cached_json(WB_VULN.format(iso2=iso2), tier0.raw(f"worldbank_{iso2}_SL.EMP.VULN.ZS.json"), timeout=60)
+    path = netget.cached_json(WB_SHARE.format(iso2=iso2, indicator=indicator),
+                              tier0.raw(f"worldbank_{iso2}_{indicator}.json"), timeout=60)
     with open(path) as f:
         rows = [x for x in (json.load(f)[1] or []) if x["value"] is not None]
     return (max(rows, key=lambda x: x["date"])["value"] / 100.0) if rows else None
+
+
+def vulnerable_share(iso2):
+    """ILO's modelled vulnerable employment (own-account and family workers) as a share of all employment."""
+    return worldbank_share("SL.EMP.VULN.ZS", iso2)
+
+
+def rural_share(iso2):
+    """The share of people living in rural areas, by each country's own definition (UN WUP via the World Bank)."""
+    return worldbank_share("SP.RUR.TOTL.ZS", iso2)
 
 
 def job_blend(iso2):

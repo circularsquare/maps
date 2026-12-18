@@ -60,6 +60,11 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
 - A country with no survey: inside the five surveyed countries' real range or within 40% of its nearer end; the range
   (pipeline/fit_ranges.json) "shouldn't move from where we have it now unless u confirm with me" (her 12-13).
 - Commute reach: a floor of about 5 km; rising with GDP per head is a pattern she expects, not a rule (her 12-15).
+- Farm and family workers (T-7041, her 12-18: "only for countries moving forward"): when preparing a country's next
+  solve, list it in borders.json `vulnerable_at_home` at 0.5, before its fit-board measure, so the reach is fitted
+  with the share in (a scratch sweep puts its linked packs at the share first, `work_from_home.scale_pack(id,
+  stem=<root>/data/packs/<id>)`, which replaces the files and so leaves the live packs alone). Shipped countries stay
+  off the list until that solve.
 - Settled no's: Wroclaw's car times are ignored; no car speed 0.75x or population 1.25x. Airports and tourist spots fold
   into T-3270.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).

@@ -39,6 +39,40 @@ class Share(unittest.TestCase):
         self.assertEqual((w.share(cfg), w.share(cfg)), (0.1, 0.1))
         self.assertEqual(len(calls), 1)
 
+    def test_a_listed_country_spreads_its_farm_and_family_share_by_rural_people(self):
+        import borders
+        import h3
+        import plan_config
+        parent = h3.latlng_to_cell(11.5, 104.9, 8)
+        kids = [h3.str_to_int(c) for c in h3.cell_to_children(parent, 9)]
+        village = lambda: (kids, [300.0] * len(kids))  # noqa: E731  about 2,800 a km2 over the parent
+        town = lambda: (kids[:1], [30000.0])  # noqa: E731
+        base = (0.6 * 11.1 + 0.2 * 24.4) / 100
+        cut = (5000.0, 1.0, 0.5)  # the village is under the country's cut, the town over it
+        with mock.patch.object(borders, "load", return_value={"vulnerable_at_home": {"FR": 0.5}}), \
+                mock.patch.object(plan_config, "vulnerable_share", return_value=0.52), \
+                mock.patch.object(w, "rural_cut", return_value=cut):
+            self.assertEqual(w.share({"iso2": "FR"}, village), round(base + 0.26 / 0.5, 3))
+            self.assertEqual(w.share({"iso2": "FR"}, town), round(base, 3))
+            self.assertEqual(w.share({"iso2": "FR", "wfh": 0.2}), 0.2)
+            self.assertEqual(w.share({"iso2": "ZZ"}), 0.0)
+            with mock.patch.object(w, "rural_cut", return_value=(5000.0, 1.0, 0.2)):
+                self.assertEqual(w.share({"iso2": "FR"}, village), w.MAX_SHARE)
+            with mock.patch.object(w, "rural_cut", return_value=None):  # no rural figure: even
+                self.assertEqual(w.share({"iso2": "FR"}, town), round(base + 0.26, 3))
+            self.assertRaises(ValueError, w.share, {"iso2": "FR"})
+        # a merge joins the res-9 cells into their res-8 parent, and the pack's cells stay the same
+        merged = w.grid([h3.str_to_int(parent)], [300.0 * 7])
+        self.assertTrue(all(np.allclose(a, b) for a, b in zip(w.grid(*village()), merged)))
+
+    def test_the_cut_holds_the_rural_share_exactly(self):
+        people = np.array([10.0, 20.0, 30.0, 40.0, 40.0])
+        density = np.array([100.0, 50.0, 300.0, 200.0, 200.0])  # two cells tie at the cut
+        for share in (0.0, 0.1, 0.25, 0.5, 0.9, 1.0):
+            d, part, _ = w.density_cut(people, density, share)
+            rural = people[density < d].sum() + part * people[density == d].sum()
+            self.assertAlmostEqual(rural, share * people.sum(), msg=share)
+
     def test_no_country_goes_over_the_cap(self):
         self.assertTrue(all(w.national(i) <= w.CAP for i in json.loads(Path(w.TABLE).read_text(encoding="utf-8"))))
 

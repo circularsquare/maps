@@ -71,9 +71,23 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   "sometimes" (judgements, T-289), for 34 European countries and Turkey (France 0.115, Germany 0.101, Italy 0.027,
   Netherlands 0.150, Finland 0.165, Turkey 0.033); Britain from ONS 2022-23 (0.27, capped to 0.20, so England's metros
   go from 0.27 to 0.20); New Zealand 0.177 (census 2023) and Brazil 0.079 (PNAD 2024). The cap holds the table only: a
-  local figure above it stays. Canada's other rows and Australia have 0 (their 2021 censuses were in lockdown). A pack
-  built before takes the share at its next re-solve (`work_from_home.py`, docs/world-run.md), which leaves its
-  distance shares as they were.
+  local figure above it stays. Canada's other rows and Australia have 0 (their 2021 censuses were in lockdown).
+  **Farm and family workers** (T-7041, her 12-18): for a country listed in `borders.json` `vulnerable_at_home`, that
+  fraction (0.5) of ILO's vulnerable employment share (own-account and family workers, World Bank SL.EMP.VULN.ZS:
+  Cambodia 0.52, Mexico 0.25, India 0.72) works where it lives and is added to the share, spread over the country's
+  packs by rural people (her 12-18: farmers live in the countryside): a pack takes the country's figure x its rural
+  share / the country's. Rural is by a density cut per country: over the res-8 cells (about 0.74 km2) of its built
+  packs that take the share, the least dense are rural until they hold its rural share (World Bank SP.RUR.TOTL.ZS,
+  each country's own definition), a cell at the cut in part (Cambodia 59% rural, cut about 1,200 a km2; Mexico 20%,
+  about 940). One fixed cut fails where villages are dense (Bangladesh, Java, Bihar). A country with no rural
+  figure takes the figure evenly, as does a country's first build. A pack's whole share is at most
+  0.9 (`MAX_SHARE`; what it cuts off is not given to other packs) and is rounded to 0.001. Per pack, not per cell:
+  a solved pack is put at its share by one factor. Their other trips stay (errand and leisure places are sized by
+  jobs, not commuters). A local figure counts every worker
+  who does not travel, so it takes none on top. Only countries solved after T-7041 are listed (a country is added
+  when its next solve is prepared); the rest keep their commutes. A pack
+  built before takes the share at its next re-solve (`work_from_home.py`, docs/world-run.md); where every pack of a
+  country has one share, that leaves its distance shares as they were.
 - **Jobs** are a proxy: population x the World Bank employment rate, spread 30% by GHSL
   non-residential volume weighted by height^2, 50% by OSM job places, 20% by population (T-360,
   the best joint fit on Toronto's census and London's BRES). The height in that weight stops at 40 m (`HEIGHT_CAP_M`,

@@ -20,9 +20,9 @@ census or registers then upgrade single inputs by replacing one function. What e
   job places (shops, amenities, offices, crafts, commercial and industrial land;
   canada.osm_places) and population. The weights are JOB_BLEND (notes/T-287.md); a city with much
   informal or home-based work should raise the population share.
-- Commuters: jobs x (1 - work from home), the country's one share (work_from_home.share: the config's local `wfh`,
-  else work_from_home.json, capped at 0.20, else 0), at both ends; the home end in proportion to population (no
-  small-area source of where workers live).
+- Commuters: jobs x (1 - work from home), the country's one share (work_from_home.share: a local `wfh`, else the
+  table's capped share plus any listed farm and family share), at both ends; the home end in proportion to population
+  (no small-area source of where workers live).
 - Everyday destinations (T-453): jobs in the customer-facing sectors where a country publishes
   them by small area (the config's `everyday` hook) and they pass sector_check; otherwise
   everyday_fallback, each 2 km zone's jobs (and, for errands, residents) blended with its OSM
@@ -1244,7 +1244,7 @@ def main(city):
     if cfg.get("population"):
         sig["pop"], pop_name = cfg["population"](city, boundary, sig)
     P = float(sig["pop"].sum())
-    wfh = 0.0 if cfg.get("at_home") else work_from_home.share(cfg)
+    wfh = 0.0 if cfg.get("at_home") else work_from_home.share(cfg, lambda: (sig["h3"], sig["pop"]))
     if callable(cfg.get("job_blend")):  # a planned city's rule (plan_config.job_blend, T-537)
         cfg["job_blend"] = cfg["job_blend"]()
     job_blend = cfg.get("job_blend", JOB_BLEND)
