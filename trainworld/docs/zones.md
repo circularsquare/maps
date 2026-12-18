@@ -91,7 +91,9 @@ travel with most (the longest border breaking ties) among those it would not mak
 (T-1191; any, when all would), or for an island the most populous zone of
 the region within 150 km (so small islands join their province's largest: La Gomera, La Palma and
 El Hierro Tenerife, Fuerteventura Gran Canaria, Menorca Mallorca). A small unit with neither stays
-its own zone (Ceuta, Melilla). **Zones hold at least about 0.5M people** (Anita, 2026-10-20, T-788),
+its own zone (Ceuta, Melilla). **Zones hold at least about 0.5M people** (Anita, 2026-10-20, T-788;
+target T-6927, her 12-17: the floor falls with the zone's own land, 1.5M at none, 0.8M at Lebanon's
+10,450 km², 0.4M at 25 times that, the cap 3x the floor, each country at its next rebuild),
 or 100,000 once they cover **100,000 km²** (Anita, 2026-10-24: the floor relaxed for very big
 regions; `BIG_ZONE_KM2`, T-1140): countries planned since then keep merging within the region until
 each zone gets there, within a cap of **1.5M**, by the **merge rule** (Anita, 2026-10-24, T-1140):
