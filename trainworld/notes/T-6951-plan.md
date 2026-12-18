@@ -1,5 +1,7 @@
 # T-6951 plan: zone arrivals tell the network's readers only when one of their answers could change
 
+**Call made mid-build, 12-18 00:50 (orchestrator, answering t6951's question 1):** Try play.mjs reload berlin once more and run your do in the same call if play.mjs allows chaining (how-to at its top). If status still says no game open, report Code written with the game check left, and paste play.mjs's exact output lines for the reload and the status: play.mjs changed an hour ago (T-6940, readiness and refused-load messages), so this may be a play.mjs bug I need to fix. Question: "play.mjs reload berlin succeeded then play.mjs do and status report no game open on 6176. Can you restore the hosted game for the Berlin check or should I report code written with the game check left? I prefer restoring it for verification."
+
 Written against master 2d59288dc by p6949 (read-only). Profile: notes/T-6946.md cause 3. Nothing here was run.
 
 ## Model and invariant
