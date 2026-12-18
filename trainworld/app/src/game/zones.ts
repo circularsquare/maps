@@ -10,7 +10,7 @@ import { perfOff } from "../perfFlags";
 import { distanceTo, footprintOf, touchesBox, type Footprint } from "../workers/cityReach";
 import { around, footprintsOf, nearestZone, onZonesIn, zonesIn } from "./zonePlace";
 
-export { placeAt } from "./zonePlace";
+export { onBoundaries, placeAt } from "./zonePlace";
 
 /** Zones beside the focused one that show their bubbles, at most this many. */
 export const NEARBY = 3;
@@ -26,7 +26,7 @@ export const ZONE_LOAD_ZOOM = perfOff("zoneZoom") ? -1 : 7.5;
 /** The view is zoomed in past `ZONE_LOAD_ZOOM` (map/zoneFocus.ts sets it after each move). */
 export const zonesLoadForView = signal((() => { const v = hashView(); return !v || v.zoom > ZONE_LOAD_ZOOM; })());
 
-/** The page's `zonesIn`: bumped when boundaries arrive, so the caller can place the view again. */
+/** The page's network readers need to re-place only when a stand-in could change. */
 export const zonesLoaded = signal(zonesIn());
 onZonesIn((n) => { zonesLoaded.value = n; });
 

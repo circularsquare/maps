@@ -10,7 +10,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityWithin, outlinesIn, viewedZone, ZONE_REACH_M, zonesTouching } from "../game/cities";
 import { display, selection } from "../game/ui";
 import { viewCentre } from "../game/listScope";
-import { nearbyZones, placeAt, ZONE_LOAD_ZOOM, zonesInBox, zonesLoaded, zonesLoadForView } from "../game/zones";
+import { nearbyZones, onBoundaries, placeAt, ZONE_LOAD_ZOOM, zonesInBox, zonesLoadForView } from "../game/zones";
 import { OVERVIEW_ZOOM } from "./intercityView";
 import { shiftAt, viewShift } from "../game/localTime";
 import { WORLD_ZOOM, worldView } from "../game/worldTotals";
@@ -34,7 +34,7 @@ export function startZoneFocus(map: MlMap) {
     // fetching exact boundary files on every pan end.
     const hidden = !pinned && shownRealms.peek() && !zonesTouching(c.lng, c.lat, c.lng, c.lat, ZONE_REACH_M).some((z) => zoneShown(z.id));
     const loadZoom = map.getZoom() > ZONE_LOAD_ZOOM;
-    const at = pinned?.id ?? (hidden ? null : loadZoom ? placeAt(c.lng, c.lat) : cityWithin(c.lng, c.lat));
+    const at = pinned?.id ?? (hidden ? null : loadZoom ? placeAt(c.lng, c.lat, true) : cityWithin(c.lng, c.lat));
     const here = at && zoneShown(at) ? at : null;
     batch(() => {
       viewCentre.value = [c.lng, c.lat]; // T-332: the Lines and Stations lists sort by it
@@ -65,11 +65,7 @@ export function startZoneFocus(map: MlMap) {
   };
   map.on("move", local);
   local();
-  // boundaries arriving place the view again; Homes or Destinations turned on or off, or a focus
-  // set elsewhere (search, a nearby bubble's click), recompute the nearby zones
-  effect(() => {
-    if (zonesLoaded.value) place(true);
-  });
+  onBoundaries(() => place(true));
   let lastOutlines = outlinesIn.peek();
   effect(() => {
     if (outlinesIn.value !== lastOutlines) { lastOutlines = outlinesIn.peek(); place(true); }

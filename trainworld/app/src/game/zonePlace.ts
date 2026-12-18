@@ -1,6 +1,5 @@
-// Which zone a place is in, with no signal (T-5494): a worker loads this as the page does, each thread its own
-// boundaries (read from one download, game/dataFiles.ts) and its own count of their arrivals (`zonesIn`). The page mirrors the count into `zonesLoaded`
-// (game/zones.ts). T-404: a zone's boundary is fetched only when a place asked about lies near its registry box;
+// Each thread invalidates stand-ins on every boundary batch, but only wakes network readers if one used a stand-in.
+// T-404: a zone's boundary is fetched only when a place asked about lies near its registry box;
 // until every zone that could hold the place is in, the answer falls back to the nearest centre, so it never flips
 // as boundaries arrive one by one.
 
@@ -9,19 +8,30 @@ import { M_PER_DEG } from "./frame";
 import type { StationInput } from "./types";
 import { atZero, distanceTo, footprintOf, loadFootprints, onFootprintForgotten, type Footprint } from "../workers/cityReach";
 
-let arrivals = 0;
+let landed = 0, arrivals = 0;
+let networkStandIn = false;
+const boundaries: (() => void)[] = [];
+export function onBoundaries(f: () => void) { boundaries.push(f); }
+
 const heard: ((n: number) => void)[] = [];
-/** How many times boundaries have arrived in this thread: a place's answer is kept while this is the same. */
+/** Network caches can keep their answers while this is the same. */
 export const zonesIn = () => arrivals;
-/** `f` hears each new `zonesIn`. */
 export function onZonesIn(f: (n: number) => void) { heard.push(f); }
 
 const asked = new Set<CityId>();
-/** T-884: boundaries arriving in many small batches (a game across Japan's prefectures) re-place
- * everything once per quarter second, not once per batch */
+/** T-884: coalesce arrivals across many small zones such as Japan's prefectures. */
 let bumpTimer: ReturnType<typeof setTimeout> | 0 = 0;
 const bumpLoaded = () => {
-  if (!bumpTimer) bumpTimer = setTimeout(() => { bumpTimer = 0; arrivals++; for (const f of heard) f(arrivals); }, 250);
+  if (bumpTimer) return;
+  bumpTimer = setTimeout(() => {
+    bumpTimer = 0;
+    landed++;
+    for (const f of boundaries) f();
+    if (!networkStandIn) return;
+    networkStandIn = false;
+    arrivals++;
+    for (const f of heard) f(arrivals);
+  }, 250);
 };
 // T-2478: a failed boundary forgotten is asked for again by the next placing, which the bump starts
 onFootprintForgotten((id) => { asked.delete(id); bumpLoaded(); });
@@ -47,6 +57,7 @@ export function around(lon: number, lat: number): CityId[] {
 
 /** T-6525: invalidate cached stand-in answers right away (after `loadFootprints` finishes) while keeping settled entries. */
 export function flushZonesIn() {
+  landed++;
   arrivals++;
 }
 
@@ -76,19 +87,27 @@ export function nearestZone(fs: Footprint[], lon: number, lat: number): { id: Ci
 /** T-318: the zone (lon, lat) is in or within `ZONE_REACH_M` of its boundary; null over dead space.
  * Until the boundaries near it are in, the nearest centre within `CENTRE_REACH_M`. The one answer
  * to "which region is the view in" (the top bar's name, what loads, T-309's local time). */
-export function placeAt(lon: number, lat: number): CityId | null {
+export function placeAt(lon: number, lat: number, view = false): CityId | null {
   const key = lon * 1e3 + lat;
-  const hit = placed.get(key);
-  if (hit !== undefined && hit.lon === lon && hit.lat === lat && (hit.at < 0 || hit.at === arrivals)) return hit.id;
+  let hit = placed.get(key);
+  if (!hit || hit.lon !== lon || hit.lat !== lat || (hit.at >= 0 && hit.at !== landed)) {
+    hit = resolvePlace(lon, lat);
+    if (placed.size >= 50_000) placed.clear();
+    placed.set(key, hit);
+  }
+  // The view may have cached this stand-in before a station asked for it.
+  if (!view && hit.at >= 0) networkStandIn = true;
+  return hit.id;
+}
+
+function resolvePlace(lon: number, lat: number) {
   const ids = around(lon, lat);
   const fs = ids.length ? footprintsOf(ids) : [];
   // T-2478: a boundary that failed may be the place's own: the centre's answer stands in until it is in
   const failed = !!fs && ids.some((id) => footprintOf(id) === null);
   const near = fs && (() => { const z = nearestZone(fs, lon, lat); return z && z.d <= ZONE_REACH_M ? z.id : null; })();
   const id = !ids.length ? null : !fs || (failed && !near) ? cityWithin(lon, lat) : near;
-  if (placed.size >= 50_000) placed.clear();
-  placed.set(key, { lon, lat, id, at: fs && !failed ? -1 : arrivals });
-  return id;
+  return { lon, lat, id, at: fs && !failed ? -1 : landed };
 }
 /** T-884: places asked before, for good once every nearby boundary was in (footprints are fetched
  * once, so no later one changes the answer), else until the next boundaries arrive (`at`). Placing
