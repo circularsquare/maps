@@ -323,6 +323,7 @@ fn spine_stretches(net: &Network, l: u32, run: u8, stops: &[u32], path: &[PathEn
 
 /// One routed row of a line (a spine, turn, terminal or alt entry), before its points are sampled: its rail, run and
 /// entry, the piece window it runs over and its way along it, flags, and the columns it is sent with.
+#[derive(Clone)]
 struct LineRow<'a> {
     rail: Rail<'a>,
     run: u32,
@@ -369,7 +370,7 @@ impl LineRow<'_> {
     }
 }
 
-const PAIR_LIMIT_M: f64 = TRACK_PITCH_MAX_M + PLATFORM_STRIP_M + SAME_S;
+pub(super) const PAIR_LIMIT_M: f64 = TRACK_PITCH_MAX_M + PLATFORM_STRIP_M + SAME_S;
 
 struct StrokeGroup {
     members: Vec<usize>,
@@ -399,8 +400,149 @@ pub(super) fn neighbouring_tracks(net: &Network, e: u32, a: u8, b: u8, s: f64) -
     })
 }
 
-/// E19: leads can move two runs on the same track to different ends. Only identical shapes share a
-/// half, and only neighbouring tracks of a piece can share the middle of a window.
+/// Split each routed row at the window ends of its line's overlapping rows on the same or a
+/// neighbouring track of the same piece (connected components of overlapping interactable rows) so
+/// rows that can pair share exact windows before `stroke_groups` while unrelated tracks stay uncut.
+/// Returns the cut rows in travel order and each cut piece's index in the input.
+fn cut_rows<'a>(net: &Network, rows: Vec<LineRow<'a>>) -> (Vec<LineRow<'a>>, Vec<usize>) {
+    let mut by_piece: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (idx, r) in rows.iter().enumerate() {
+        by_piece.entry(r.rail.e).or_default().push(idx);
+    }
+    let mut row_breaks: Vec<Vec<f64>> = vec![Vec::new(); rows.len()];
+    for (e, idxs) in by_piece {
+        let m = idxs.len();
+        if m <= 1 {
+            continue;
+        }
+        let shares = net.shares_line_stroke(e);
+        let mut parent: Vec<usize> = (0..m).collect();
+        let find = |parent: &mut [usize], mut x: usize| {
+            while parent[x] != x {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+            x
+        };
+        for i in 0..m {
+            let ri = &rows[idxs[i]];
+            for j in (i + 1)..m {
+                let rj = &rows[idxs[j]];
+                let (start, end) = (ri.window[0].max(rj.window[0]), ri.window[1].min(rj.window[1]));
+                if end - start <= SAME_S {
+                    continue;
+                }
+                if ri.rail.key == rj.rail.key || (shares && neighbouring_tracks(net, e, ri.rail.key, rj.rail.key, (start + end) * 0.5)) {
+                    let (a, b) = (find(&mut parent, i), find(&mut parent, j));
+                    if a != b {
+                        parent[b] = a;
+                    }
+                }
+            }
+        }
+        let mut comp_breaks: HashMap<usize, Vec<f64>> = HashMap::new();
+        for i in 0..m {
+            let root = find(&mut parent, i);
+            let b = comp_breaks.entry(root).or_default();
+            b.push(rows[idxs[i]].window[0]);
+            b.push(rows[idxs[i]].window[1]);
+        }
+        for b in comp_breaks.values_mut() {
+            b.sort_by(f64::total_cmp);
+            let mut w = 0;
+            for i in 0..b.len() {
+                if w == 0 || b[i] - b[w - 1] >= SAME_S {
+                    b[w] = b[i];
+                    w += 1;
+                }
+            }
+            b.truncate(w);
+        }
+        for i in 0..m {
+            let root = find(&mut parent, i);
+            row_breaks[idxs[i]] = comp_breaks[&root].clone();
+        }
+    }
+    let mut out = Vec::with_capacity(rows.len());
+    let mut src = Vec::with_capacity(rows.len());
+    for (idx, r) in rows.into_iter().enumerate() {
+        let [a, b] = r.window;
+        let bs = &row_breaks[idx];
+        let lo = bs.partition_point(|&s| s <= a + SAME_S);
+        let hi = bs.partition_point(|&s| s < b - SAME_S);
+        if lo >= hi {
+            out.push(r);
+            src.push(idx);
+            continue;
+        }
+        let n = hi - lo + 1;
+        let start = out.len();
+        for k in 0..n {
+            let w0 = if k == 0 { a } else { bs[lo + k - 1] };
+            let w1 = if k + 1 == n { b } else { bs[lo + k] };
+            let mut piece = r.clone();
+            piece.window = [w0, w1];
+            if k > 0 {
+                piece.flags &= !1;
+            }
+            if k + 1 < n {
+                piece.flags &= !2;
+            }
+            out.push(piece);
+            src.push(idx);
+        }
+        if r.dir != 0 {
+            out[start..].reverse();
+        }
+    }
+    (out, src)
+}
+
+/// Glue back neighbouring cut pieces of one source row that landed in groups of one, and remap
+/// multi-member stroke groups to the final row indices.
+fn rejoin_lone<'a>(rows: Vec<LineRow<'a>>, src: &[usize], groups: Vec<StrokeGroup>) -> (Vec<LineRow<'a>>, Vec<StrokeGroup>) {
+    let mut lone = vec![false; rows.len()];
+    for g in &groups {
+        if g.members.len() == 1 {
+            lone[g.members[0]] = true;
+        }
+    }
+    let mut out: Vec<LineRow<'a>> = Vec::with_capacity(rows.len());
+    let mut remap = vec![0usize; rows.len()];
+    let mut last_src = usize::MAX;
+    let mut last_lone = false;
+    for (i, r) in rows.into_iter().enumerate() {
+        if lone[i] && last_lone && src[i] == last_src {
+            let prev = out.last_mut().unwrap();
+            prev.window = [prev.window[0].min(r.window[0]), prev.window[1].max(r.window[1])];
+            prev.flags |= r.flags;
+            remap[i] = out.len() - 1;
+        } else {
+            remap[i] = out.len();
+            out.push(r);
+            last_src = src[i];
+            last_lone = lone[i];
+        }
+    }
+    let groups = groups
+        .into_iter()
+        .filter(|g| g.members.len() > 1)
+        .map(|mut g| {
+            for m in &mut g.members {
+                *m = remap[*m];
+            }
+            if let Some((j, _)) = &mut g.pair {
+                *j = remap[*j];
+            }
+            g
+        })
+        .collect();
+    (out, groups)
+}
+
+/// E19: rows are cut to each other's breaks first (`cut_rows`). Leads can move two runs on the same
+/// track to different ends. Only identical shapes share a half, and only neighbouring tracks of a
+/// piece can share the middle of a window.
 fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<StrokeGroup> {
     let mut shapes: HashMap<u32, Vec<(usize, usize)>> = HashMap::new();
     let mut groups: Vec<StrokeGroup> = vec![];
@@ -662,7 +804,9 @@ pub(super) fn line_polylines_by<'a>(
                 next_branch += 1;
             }
         }
-        let groups: Vec<_> = stroke_groups(net, &routed).into_iter().filter(|g| g.members.len() > 1).collect();
+        let (cut, src) = cut_rows(net, routed);
+        let groups = stroke_groups(net, &cut);
+        let (routed, groups) = rejoin_lone(cut, &src, groups);
         let mut drawn_by = vec![-1; routed.len()];
         for (s, g) in groups.iter().enumerate() {
             for &i in &g.members {
@@ -895,7 +1039,9 @@ impl TrackApi {
         rail_polylines_in(&self.w.net, pieces)
     }
     /// T-5473 / T-5833 / T-5852: every rail line's spines (forward plan and return spine) and branch rows (turn,
-    /// terminal platform, alt terminus) along their rails: `[rows, rows x LINE_STRIDE, points]`, each row `[line, run,
+    /// terminal platform, alt terminus) along their rails (each routed row is an entry, or a piece of one cut where
+    /// another row of its line ends on that piece; pieces of one entry are consecutive with the same entry): `[rows,
+    /// rows x LINE_STRIDE, points]`, each row `[line, run,
     /// entry, piece, key, dir, from, to (the piece's window, m from a), flags (1 moved a, 2 moved b, 4 faded, 8
     /// blueprint, 16 turn, 32 terminal, 64 alt, 128 midway between neighbouring rails, 256 a stroke row),
     /// app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches),

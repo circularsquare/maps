@@ -728,10 +728,21 @@ fn city_saves() -> [(&'static str, String); 2] {
 #[test]
 #[ignore]
 fn t6592_real_saves_two_track_strokes() {
-    use super::polylines::{neighbouring_tracks, same_window, LINE_PAIR, LINE_STRIDE, LINE_STROKE};
+    use super::polylines::{mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE, PAIR_LIMIT_M};
     use crate::track::drawn::SAME_S;
-    for (name, path) in city_saves() {
+    let leeds = std::env::var("T7008_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save").to_string()
+        }
+    });
+    let mut saves: Vec<(&'static str, String)> = city_saves().into_iter().collect();
+    saves.push(("Leeds", leeds));
+    for (name, path) in saves {
         let Some(a) = load_real(&path) else {
+            assert_ne!(name, "Leeds", "Leeds save missing at {path}");
             eprintln!("{name}: missing {path}");
             continue;
         };
@@ -742,7 +753,9 @@ fn t6592_real_saves_two_track_strokes() {
         }
         let net = &a.w.net;
         let lv = a.line_polylines();
-        let rows: Vec<_> = lv[1..1 + lv[0] as usize * LINE_STRIDE].chunks_exact(LINE_STRIDE).collect();
+        let n_rows = lv[0] as usize;
+        let rows: Vec<_> = lv[1..1 + n_rows * LINE_STRIDE].chunks_exact(LINE_STRIDE).collect();
+        let pts = &lv[1 + n_rows * LINE_STRIDE..];
         let mut mismatches = 0;
         for line in rows.chunk_by(|a, b| a[0] == b[0]) {
             let (routes, strokes) = line.split_at(line.partition_point(|r| r[8] as u32 & LINE_STROKE == 0));
@@ -760,13 +773,35 @@ fn t6592_real_saves_two_track_strokes() {
                 for q in prior.iter() {
                     let (start, end) = (q[6].max(r[6]), q[7].min(r[7]));
                     if end - start > SAME_S && !window(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
-                        mismatches += 1;
+                        let rail_of = |key: u8| net.piece_tracks(e).find(|&t| net.track(t).key == key).map(|t| net.track_rail(t));
+                        let fits = rail_of(r[4] as u8).zip(rail_of(q[4] as u8)).is_none_or(|(ra, rb)| {
+                            mid_chainages(&ra, &rb, start, end).iter().all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= PAIR_LIMIT_M)
+                        });
+                        if fits {
+                            mismatches += 1;
+                            let mid_pt = (r[15] as usize + r[16] as usize / 2) * LINE_PT_STRIDE;
+                            let (lon, lat) = net.frame().to_lonlat(pts[mid_pt], pts[mid_pt + 1]);
+                            eprintln!("  {name} unpaired: line={} piece={} r=[{:.1},{:.1}] k={} q=[{:.1},{:.1}] k={} lon={:.5} lat={:.5}", r[0] as u32, e, r[6], r[7], r[4] as u8, q[6], q[7], q[4] as u8, lon, lat);
+                        }
                     }
                 }
                 prior.push(r);
             }
         }
         eprintln!("{name}: {mismatches} unpaired neighbouring stretches with different windows");
+        assert_eq!(mismatches, 0, "{name}: expected 0 unpaired neighbouring stretches");
+        if name == "Leeds" {
+            for &(want_line, want_piece) in &[(2u32, 26u32), (4u32, 41u32)] {
+                let line = rows.chunk_by(|a, b| a[0] == b[0]).find(|l| l[0][0] as u32 == want_line).expect("Leeds line");
+                let (routes, strokes) = line.split_at(line.partition_point(|r| r[8] as u32 & LINE_STROKE == 0));
+                let on_e: Vec<_> = routes.iter().copied().filter(|r| r[3] as u32 == want_piece).collect();
+                assert!(!on_e.is_empty(), "Leeds line {want_line} should have rows on piece {want_piece}");
+                for r in on_e {
+                    assert!(r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0,
+                        "Leeds line {want_line} piece {want_piece} row should name LINE_PAIR: {r:?}");
+                }
+            }
+        }
     }
 }
 

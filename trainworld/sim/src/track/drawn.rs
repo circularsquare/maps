@@ -52,6 +52,7 @@ fn laid_off(net: &Network, e: u32, key: u8, own: f64, s: f64) -> f64 {
 
 /// One track's drawn lateral offset along its piece, with its station pushes looked up once.
 /// Every reader of where a rail sits (drawing, previews, simulation) sums the layers through `Rail`.
+#[derive(Clone)]
 pub struct Rail<'a> {
     pub(crate) net: &'a Network,
     pub(crate) e: u32,

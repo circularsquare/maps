@@ -213,9 +213,9 @@ function distTo(x: number, y: number, pts: Float64Array): number {
 /** One I5 break, as `TrackApi.check_invariants_*` reports them (`InvariantBreak` but for its line's name). */
 export interface I5Break extends Omit<InvariantBreak, "name"> { inv: "I5"; line: number; cause: string }
 
-type ChainRow = Pick<DrawnLineRow, "run" | "branch" | "entry">;
+type ChainRow = Pick<DrawnLineRow, "run" | "branch" | "entry" | "piece">;
 export function consecutiveRows(p: ChainRow, q: ChainRow) {
-  return p.run === q.run && p.branch === q.branch && q.entry === p.entry + 1;
+  return p.run === q.run && p.branch === q.branch && (q.entry === p.entry + 1 || (q.entry === p.entry && q.piece === p.piece));
 }
 
 /** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`), on the routed rows (T-6004: stroke rows left

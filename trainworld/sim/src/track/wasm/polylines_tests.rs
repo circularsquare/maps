@@ -113,7 +113,7 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
         if k > 0 {
             let p = rows[k - 1];
             if p[0] == q[0] && p[1] == q[1] && p[13] == q[13] {
-                assert_eq!(q[2], p[2] + 1.0, "entries in order");
+                assert!(q[2] == p[2] + 1.0 || (q[2] == p[2] && q[3] == p[3]), "entries in order");
                 let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
                 let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
                 if gap > JOIN_M {
@@ -180,6 +180,36 @@ pub(crate) fn check_drawn_joins(a: &TrackApi, joins: &[(u32, u32, u32, u32)]) {
     assert!(gaps.iter().all(|g| g.2 <= JOIN_M));
 }
 
+fn overlap_pts(net: &Network, row: &[f64], pts: &[[f64; 2]], start: f64, end: f64) -> Vec<[f64; 2]> {
+    let poly = row_pts(row, pts);
+    let rev = row[5] != 0.0;
+    let total = row[7] - row[6];
+    let mut dist = Vec::with_capacity(poly.len());
+    dist.push(0.0);
+    for w in poly.windows(2) {
+        let d = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) / net.k_at(0.5 * (w[0][1] + w[1][1]));
+        dist.push(dist.last().unwrap() + d);
+    }
+    let scale = if *dist.last().unwrap() > 0.0 { total / dist.last().unwrap() } else { 1.0 };
+    let at_s = |s: f64| {
+        let target = if rev { row[7] - s } else { s - row[6] } / scale;
+        let i = dist.partition_point(|&d| d < target).saturating_sub(1).min(poly.len() - 2);
+        let seg = dist[i + 1] - dist[i];
+        let t = if seg > 0.0 { ((target - dist[i]) / seg).clamp(0.0, 1.0) } else { 0.0 };
+        [poly[i][0] + (poly[i + 1][0] - poly[i][0]) * t, poly[i][1] + (poly[i + 1][1] - poly[i][1]) * t]
+    };
+    let (first_s, last_s) = if rev { (end, start) } else { (start, end) };
+    let mut out = vec![at_s(first_s)];
+    for (&p, &d) in poly.iter().zip(&dist) {
+        let s = if rev { row[7] - d * scale } else { row[6] + d * scale };
+        if s > start + SAME_S && s < end - SAME_S {
+            out.push(p);
+        }
+    }
+    out.push(at_s(last_s));
+    out
+}
+
 /// E19: every routed shape lies on exactly one stroke, including its moved ends.
 fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], label: &str) {
     let mut lines: Vec<f64> = all.iter().map(|r| r[0]).collect();
@@ -195,15 +225,21 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
                 let p = row_pts(q, pts);
                 [p[0], p[p.len() - 1]]
             };
-            let prior = rows[..i].iter().copied().filter(|q| q[3] == r[3] && same_window([q[6], q[7]], [r[6], r[7]]));
             let e = r[3] as u32;
             if net.shares_line_stroke(e) && !paired(r) {
-                for q in prior.clone().filter(|q| !paired(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (r[6] + r[7]) / 2.0)) {
+                for &q in rows[..i].iter().filter(|q| q[3] == r[3] && !paired(q)) {
+                    let (start, end) = (q[6].max(r[6]), q[7].min(r[7]));
+                    if end - start <= SAME_S || !neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
+                        continue;
+                    }
                     // Opposite rails may have different sample counts where just one follows a lead.
-                    let fits = |a: &[f64], b: &[f64]| row_pts(a, pts).iter().all(|&p| dist_to(p, row_pts(b, pts)) <= PAIR_LIMIT_M * net.k_at(p[1]));
-                    assert!(!(fits(r, q) && fits(q, r)), "{label}: missing pair stroke for {r:?} and {q:?}");
+                    let rp = overlap_pts(net, r, pts, start, end);
+                    let qp = overlap_pts(net, q, pts, start, end);
+                    let fits = |a: &[[f64; 2]], b: &[[f64; 2]]| a.iter().all(|&p| dist_to(p, b) <= PAIR_LIMIT_M * net.k_at(p[1]));
+                    assert!(!(fits(&rp, &qp) && fits(&qp, &rp)), "{label}: missing pair stroke for {r:?} and {q:?}");
                 }
             }
+            let prior = rows[..i].iter().copied().filter(|q| q[3] == r[3] && same_window([q[6], q[7]], [r[6], r[7]]));
             for q in prior.filter(|q| q[4] == r[4]) {
                 let mut other = ends(q);
                 if q[5] != r[5] {
@@ -285,7 +321,10 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             assert!(((s[14]).hypot(s[15]) - 1.0).abs() < 1e-6, "{label}: unit tangent");
             // the stand's entry is the spine entry `line_polylines` names (when on a spine)
             if s[9] >= 0.0 {
-                let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9] && r[13] == -1.0).expect("stand's entry");
+                let via = rows.iter()
+                    .filter(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9] && r[13] == -1.0)
+                    .min_by(|a, b| dist_to(p, row_pts(a, &pts)).total_cmp(&dist_to(p, row_pts(b, &pts))))
+                    .expect("stand's entry");
                 assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
                 assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
             }
@@ -637,4 +676,35 @@ fn t5881_ghost_is_the_rails() {
     check(&ej.a.w.net, ej.narrow_piece, "eased_joint.narrow_piece");
     let ft = four_track();
     check(&ft.a.w.net, ft.main, "four_track.main");
+}
+
+/// T-7008 (E19): a double where a one-way stop cuts only one track's entry still pairs every row on
+/// that piece into non-overlapping `LINE_PAIR` strokes covering the piece window.
+#[test]
+fn t7008_double_cut_on_one_track_is_one_pair() {
+    use crate::track::wasm::test_util::scenes::double_line;
+    let mut s = double_line();
+    assert_eq!(s.a.one_way_stop(s.line, s.mid), 0, "{}", s.a.issues());
+    let lv = s.a.line_polylines_of(&[s.line]);
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let strokes: Vec<&[f64]> = all.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
+    let on_main: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] == s.main as f64).collect();
+    assert!(on_main.len() >= 4, "cut double should have split rows on both tracks: {on_main:?}");
+    let mut pair_wins: Vec<[f64; 2]> = vec![];
+    for r in &on_main {
+        assert!(r[14] >= 0.0, "every row on main should name a stroke: {r:?}");
+        let st = strokes[r[14] as usize];
+        assert_ne!(st[8] as u32 & LINE_PAIR, 0, "every row on main should name a LINE_PAIR stroke: {r:?} -> {st:?}");
+    }
+    for st in strokes.iter().filter(|st| st[3] == s.main as f64) {
+        assert_ne!(st[8] as u32 & LINE_PAIR, 0);
+        pair_wins.push([st[6], st[7]]);
+    }
+    pair_wins.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(pair_wins.len(), 2, "two abutting pair strokes across the one-way stop: {pair_wins:?}");
+    assert!((pair_wins[0][1] - pair_wins[1][0]).abs() < SAME_S, "pair strokes should abut without overlap or gap: {pair_wins:?}");
+    let piece_lo = on_main.iter().map(|r| r[6]).fold(f64::INFINITY, f64::min);
+    let piece_hi = on_main.iter().map(|r| r[7]).fold(f64::NEG_INFINITY, f64::max);
+    assert!((pair_wins[0][0] - piece_lo).abs() < SAME_S && (pair_wins[1][1] - piece_hi).abs() < SAME_S, "pair strokes should cover the piece window: {pair_wins:?} vs [{piece_lo}, {piece_hi}]");
+    check_i5(&s.a, "t7008-one-way-stop");
 }
