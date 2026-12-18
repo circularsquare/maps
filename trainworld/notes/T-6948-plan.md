@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 23:50 (orchestrator, to t6948):** I restored the four game json files to your tree's HEAD (that reset is mine, my brief was wrong to give it to you). Carry on with the plan.
 
+**Call made mid-build, 12-18 00:01 (orchestrator, to t6948):** The t2261 timeout is not your change: t2261 imports REAL_SAVE (the NYC save), and the US packs are offline since 12-17 (world data's US rebuild), so its first diagram build can't finish. Don't change t2261's save. Record t2261 as owed until NYC packs return, then run t4170 if it doesn't need NYC (same reason otherwise), the undo check if it runs on a non-US save, and your timing probe on artifacts/trainworld/perfbench/saves/asianita-day633.save (the long z10 pan, your tree only; master's figure is in notes/T-6946.md: 4 re-anchors, 450-820 ms each). Report with the timing; Fate: done if those pass, with the owed NYC checks named.
+
 Written against master 5d2fad292 by p6948 (read-only). Profile behind it: notes/T-6946.md cause 1. Nothing here was run.
 
 ## What the anchor is for, and why a shader offset can't replace the move
