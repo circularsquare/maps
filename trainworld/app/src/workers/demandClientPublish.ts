@@ -43,6 +43,7 @@ import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
 import { EARLY_ROUND, ROUNDS } from "./demandLoadModel";
 import { everyPeriodOnce, mergeSums } from "./demandQueries";
+import { yieldNow } from "./yieldNow";
 import type { DemandClient } from "./demandClient";
 import {
   EDIT_SETTLE_MS,
@@ -196,7 +197,7 @@ export class DemandClientPublish {
     // T-2266, T-2286: the riders pay the fares this solve priced them at
     const fares = s.svc.fare.nodes ? s.svc.fare as Fares : undefined;
     const done = new Map<DayViews, DayDemand>();
-    return views.map((v, day) => {
+    const days = views.map((v) => {
       const was = done.get(v);
       if (was) return was;
       // T-1419: the stops each line's figures are for, to carry them onto an edited line; T-1492: and
@@ -207,12 +208,19 @@ export class DemandClientPublish {
         if (d) { d.stops = l.stops; if (sl) { d.tph = Array.from(sl.tph); d.cars = sl.cars; } }
       }
       if (fares) for (const d of v.view?.lines.values() ?? []) d.solvedFares = fares;
-      // T-325: and the zones open bare, from their own figures
-      for (const id of this.bareIds()) if (!v.cities.has(id)) v.cities.set(id, this.bareView(id, day as DemandDay, v.view));
       const out: DayDemand = { view: v.view, cities: v.cities, intercity: { ...v.intercity, corridors: this.corridorsOf(v.intercity.corridors) } };
       done.set(v, out);
       return out;
     });
+    // Keep signal subscribers out of the task that unpacked the views.
+    await yieldNow();
+    // A zone can open during the yield and update only the views about to be replaced.
+    const bare = this.bareIds();
+    for (const v of done.keys()) {
+      const day = views.indexOf(v) as DemandDay;
+      for (const id of bare) if (!v.cities.has(id)) v.cities.set(id, this.bareView(id, day, v.view));
+    }
+    return days;
   }
 
   /** T-1373: when a superholiday's rush days come near or go, the shown final result's views again
