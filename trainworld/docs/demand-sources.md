@@ -294,7 +294,8 @@ through QLever: those classes and their subclasses, with coordinates; squares, s
 settlements, districts, parks and nature, stadiums and arenas, stations, airports, universities,
 libraries, hospitals, hotels, shops and offices left out; a tower or skyscraper only with a visitor
 figure; a lake, hill or island that Wikidata also tags a tourist attraction, as West Lake is, counts).
-Each has its visitors a year: its latest Wikidata figure (P1174; a 2020 or 2021 figure only
+A place is a candidate with a visitor figure or 5 or more Wikipedia editions (sitelinks; T-6922: Leeds's Royal
+Armouries has 8).Each has its visitors a year: its latest Wikidata figure (P1174; a 2020 or 2021 figure only
 when there is no other, and none above 25M, which is an institution's or a slip), else its share of
 a budget by its Wikipedia page views (English plus its country's own editions, a month of the
 monthly dump times 12; notes/T-1766.md): 6 outings a year for each person within 25 km (GHSL),

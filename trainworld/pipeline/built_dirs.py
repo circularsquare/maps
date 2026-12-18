@@ -9,6 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RES9 = "data/built/res9"
 PAIRS = "data/built/pairs"
+# Attractions inputs that cost hours to fetch: views/ (Wikipedia page views, sitelinks, World Bank tables) and
+# osm/ (the places read from every Geofabrik extract).
+ATTRACTIONS = "data/built/attractions"
 # Every pair file kind stored in PAIRS (backup.py, move.py).
 PAIR_GLOBS = (
     "*.joint_commutes.json",

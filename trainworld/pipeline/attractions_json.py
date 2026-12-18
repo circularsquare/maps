@@ -4,7 +4,7 @@ Writes app/src/game/attractions.json from Wikidata through QLever (qlever.dev; q
 rate-limits and times out on queries this size). An attraction is an item that is an instance of
 one of `KINDS` (or a subclass) or of a `DIRECT` class, with coordinates, and is none of `NOT` (nor,
 for stations and airports, `NOT_WITH_SUBCLASSES`, a subclass of one, unless it is a museum).
-Its visitors a year are its latest visitor figure (P1174) where it has one, else its share of a
+It is a candidate with a visitor figure or `MIN_SITELINKS` sitelinks (Wikipedia editions; T-6922). Its visitors a year are its latest visitor figure (P1174) where it has one, else its share of a
 budget (T-1766, `budget`): the outings of the people living within `POP_KM` of it (GHSL, 1 km
 world grid) and its country's tourists, shared by Wikipedia page views, one place's share of
 the residents' outings topping out near `SHARE_HALF` (T-1905). A lake, hill, island or
@@ -13,15 +13,15 @@ spite of its nature class. Kept at
 `MIN_VISITORS` or more. Where one attraction lies inside another
 (P276 location or P361 part of: the Louvre Museum in the Louvre Palace) or two sit within `SAME_M`
 of each other, only the larger is kept: they draw the same visitors.
-
 Output: {"rows": [[qid, name, lon, lat, visitors a year, source], ...]}, source 0 a visitor
 figure, 1 the estimate; rows with a figure first, each part by visitors, largest first. Names are the English label, else the
 multilingual one, else the label most languages share.
 
 Run from the maps root (`--fetch` asks QLever again; otherwise its last answers, kept in
-artifacts/trainworld/t263/wikidata.json, are reused; page views and the World Bank's tables are
-kept in data/work/t1766/, and only what is missing there is asked for):
-    venv/Scripts/python.exe trainworld/pipeline/attractions_json.py [--fetch] [--report]
+data/built/attractions/wikidata.json, are reused unless the query changed; page views and the World Bank's
+tables are kept in data/built/attractions/views/, and only what is missing there is asked for):
+    venv/Scripts/python.exe trainworld/pipeline/attractions_json.py [--fetch] [--report] [--out <path>]
+`--out` writes the rows there instead of app/src/game/attractions.json.
 """
 
 import json
@@ -34,20 +34,22 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import checkout  # noqa: E402
+import built_dirs  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "app" / "src" / "game" / "attractions.json"
-CACHE = checkout.MAPS / "artifacts" / "trainworld" / "t263" / "wikidata.json"
+# The costly answers (Wikidata, people near each place) sit with the page views: a tree's own artifacts folder is
+# neither shared nor writable by a worker.
+CACHE = ROOT / built_dirs.ATTRACTIONS / "wikidata.json"
 EP = "https://qlever.dev/api/wikidata"
 UA = "trainworld-attractions/1.0 (game data script)"
 
-MIN_SITELINKS = 10
+MIN_SITELINKS = 5
 MIN_VISITORS = 100_000
 SAME_M = 100.0
 POP_KM = 25
 POP_TIF = ROOT / "data" / "raw" / "worldplan" / "GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif"
-POP_CACHE = checkout.MAPS / "artifacts" / "trainworld" / "t263" / "pop25.json"
+POP_CACHE = ROOT / built_dirs.ATTRACTIONS / "pop25.json"
 # Figures for 2020 and 2021 are the pandemic's: an older figure is taken over them.
 PANDEMIC = {2020, 2021}
 
@@ -173,7 +175,11 @@ PATTERN = f"""{{ VALUES ?k {{ {" ".join("wd:" + k for k in KINDS)} }} ?s wdt:P31
 
 
 def fetch(raw):
-    """Asks for each part `raw` lacks, keeping the answers after each."""
+    """Asks for each part `raw` lacks, keeping the answers after each. Answers kept for another PATTERN
+    are not reused."""
+    if raw.get("pattern") != PATTERN:
+        raw.clear()
+        raw["pattern"] = PATTERN
     for name, query in [
         ("items", f"SELECT DISTINCT ?s ?k ?g ?sl WHERE {{ {PATTERN} }}"),
         ("classes", f"SELECT DISTINCT ?s ?c WHERE {{ {PATTERN} ?s wdt:P31 ?c }}"),
@@ -247,8 +253,8 @@ def not_classes(raw):
 LABEL_BATCH = 2000
 
 # Page views (T-1766): each place's article in English and in its country's own languages, kept
-# in data/work/t1766/.
-PV_DIR = ROOT / "data" / "work" / "t1766"
+# in data/built/attractions/views/ (hours to fetch: a wipe of data/work must not lose them).
+PV_DIR = ROOT / built_dirs.ATTRACTIONS / "views"
 PV_UA = "trainworld-pipeline/1.0 (game data script)"
 PV_DUMP = "https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-09/pageviews-202609-user.bz2"
 # A country's own Wikipedia editions; English for every place besides.
@@ -422,6 +428,7 @@ def people_within(points):
                 col, row = ~ds.transform * to_grid.transform(lon, lat)
                 w = ds.read(1, window=Window(int(col) - h, int(row) - h, 2 * h + 1, 2 * h + 1), boundless=True, fill_value=0)
                 cache[k] = float(w[inside & (w > 0)].sum())
+        POP_CACHE.parent.mkdir(parents=True, exist_ok=True)
         POP_CACHE.write_text(json.dumps(cache), encoding="utf-8")
         print("done", flush=True)
     return [cache[key(p)] for p in points]
@@ -618,6 +625,8 @@ def build(raw):
     for r in raw["labels"]:
         if (s := qid(r["s"])) in by:
             by[s]["labels"].setdefault(r.get("l_lang", ""), r["l"])
+    # The candidate rule, on figure() so that a deprecated figure (the query's `wdt` skips only some) is none.
+    by = {s: it for s, it in by.items() if figure(it["figs"])[0] is not None or it["sl"] >= MIN_SITELINKS}
     kept, dropped = [], {"not": [], "figure": 0, "small": 0, "unnamed": 0}
     todo = []
     nots, museums = not_classes(raw)
@@ -697,14 +706,16 @@ def build(raw):
 
 
 def main():
+    out_path = pathlib.Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else OUT
     raw = {} if "--fetch" in sys.argv or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
     raw = fetch(raw)
     rows, dropped, merged = build(raw)
     osm, osm_dropped, osm_seen = dropped["osm"]
     out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"]] for it in rows]
            + [[-(2 * it["id"] + (it["t"] == "w")), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["est"])), 2] for it in osm]}
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(rows)} Wikidata attractions ({sum(1 for it in rows if it['src'] == 0)} by visitor figure) and {len(osm)} OSM ones, {OUT.stat().st_size / 1e6:.2f} MB")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{len(rows)} Wikidata attractions ({sum(1 for it in rows if it['src'] == 0)} by visitor figure) and {len(osm)} OSM ones, {out_path.stat().st_size / 1e6:.2f} MB")
     print(f"OSM: {osm_seen} places left after {osm_dropped}, {len(osm)} at {MIN_VISITORS:,} or more")
     print(f"dropped: {len(dropped['not'])} of a class never counted, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one")
     if "--report" in sys.argv:
@@ -772,7 +783,7 @@ def report(rows, dropped, merged):
     osm_report(rows, dropped["osm"][0])
     boxes = {"New York": (40.5, 40.95, -74.3, -73.7), "London": (51.3, 51.7, -0.5, 0.3), "Tokyo": (35.5, 35.85, 139.55, 139.95),
              "Shanghai": (30.9, 31.45, 121.2, 121.8), "Paris": (48.75, 48.95, 2.2, 2.5), "Kyoto": (34.9, 35.1, 135.65, 135.85), "Hangzhou": (30.1, 30.4, 120.0, 120.3),
-             "Nara": (34.65, 34.72, 135.78, 135.87), "Bangkok": (13.6, 13.95, 100.35, 100.75), "Pittsburgh": (40.35, 40.55, -80.1, -79.85),
+             "Nara": (34.65, 34.72, 135.78, 135.87), "Leeds": (53.70, 53.90, -1.70, -1.40), "Bangkok": (13.6, 13.95, 100.35, 100.75), "Pittsburgh": (40.35, 40.55, -80.1, -79.85),
              "Bruges": (51.17, 51.24, 3.17, 3.28), "Luoyang": (34.55, 34.75, 112.3, 112.6), "Rome": (41.8, 42.0, 12.35, 12.6)}
     print("\ncity boxes (attractions, visits a day on average, largest):")
     for city, (la0, la1, lo0, lo1) in boxes.items():

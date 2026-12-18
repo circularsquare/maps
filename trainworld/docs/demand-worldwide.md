@@ -1030,7 +1030,7 @@ notes/T-420.md has the tables.
   undercounts a city that holds its region's referral hospitals. Check: a national register of
   beds by hospital where one is open (Brazil's CNES, T-506).
 - **Attractions** (T-263, `pipeline/attractions_json.py`, docs/demand-sources.md 4.1). One Wikidata
-  list for the world: places of attraction classes with coordinates, sized by Wikidata's visitors a
+  list for the world: places of attraction classes with coordinates (5 Wikipedia editions or a figure, T-6922), sized by Wikidata's visitors a
   year (P1174) where given, else by a budget shared by Wikipedia page views (English plus the
   country's own editions, T-1766): 6 outings a year for each person within 25 km (GHSL), shared
   among the places within 25 km by views^1.3 with 0.03 views a resident for places not listed, a

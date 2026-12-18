@@ -4,7 +4,7 @@ docs/demand-sources.md 4.1). Used by attractions_json.py.
 The public Overpass servers answer a 1 degree tile in 40 s or not at all (2026-11-29), 9,500 tiles for
 the built world, so the places come from the Geofabrik extracts the packs were built from: each is
 downloaded, read once for its tourism and historic places (pyosmium: 40 MB a second with node
-locations), the places kept in data/work/t2667/places/<extract>.json.gz, and the download deleted.
+locations), the places kept in data/built/attractions/osm/<extract>.json.gz, and the download deleted.
 
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py list           extracts, done and to go
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py run [--jobs 2] [--only a,b] [--first a,b]
@@ -31,9 +31,11 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shared_lock  # noqa: E402
 
+import built_dirs  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORK = ROOT / "data" / "work" / "t2667"
-PLACES = WORK / "places"
+PLACES = ROOT / built_dirs.ATTRACTIONS / "osm"
 DL = WORK / "dl"
 CELLS = WORK / "cells.npz"
 REGISTRY = ROOT / "app" / "src" / "game" / "registry.json"
@@ -326,11 +328,13 @@ def coverage(points):
 def osm_places(wikidata_ids, wikidata_points):
     """The OSM places that count, are near a pack and are not a Wikidata one: [{key, name, lon, lat, cc, pack, kind,
     langs, wd}]. wikidata_ids are the Q-ids of every Wikidata candidate (kept or not); wikidata_points their (lon, lat)."""
+    missing = [e for e in extracts() if not places_path(e).exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} extracts have no places file (first: {missing[0]}): run "
+                         "`venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py run`; nothing was written")
     cells = pack_cells()
     seen, rows, dropped = set(), [], {"tags": 0, "wikidata": 0, "far": 0, "wd_near": 0, "twin": 0}
     for e in sorted(extracts()):
-        if not places_path(e).exists():
-            continue
         for p in read_places(e):
             k = (p["t"], p["id"])
             if k in seen:

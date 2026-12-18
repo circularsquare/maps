@@ -453,7 +453,7 @@ Western Europe (China 21, Japan 24, India 19, Nigeria none); the rest sized by a
 U Wikipedia page views (Wikimedia's monthly pageview dump, September 2026, CC0; English plus the
 country's editions; the per-article APIs allow a client naming no contact 10 requests a minute) and
 U the World Bank's international arrivals (ST.INT.ARVL) and population, 2019 (CC BY 4.0; Taiwan's
-from UNWTO and its Ministry of the Interior), T-1766, cached in `data/work/t1766/`; N national
+from UNWTO and its Ministry of the Interior), T-1766, cached in `data/built/attractions/views/`; the OSM places read from the extracts live in `data/built/attractions/osm/`; N national
 tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 18,500 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m). N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
 (Brazil, China, India, Nigeria), T-508. Tier 0 alone covers any input marked tier 0 above; its rules are in
 demand-worldwide.md "Tier 0".
