@@ -1,13 +1,19 @@
 # Plan: beta 0.5.0.4, track rework and edit speed
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-17 about 16:50.
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-18 09:55 (orchestrator 9).
 0.5.0.3 shipped to the beta 12-15 ~09:30 (notes/plan-0.5.0.3.md). The live game is still 0.4.7.4.
 
-## In short
+## Today (her 12-18 ~09:50: "i'd like to try to get a beta release at some point today")
 
-19 tasks must go in, 16 more are nice to have, the rest wait. Track is the slow part: 6 track tasks must go in (4 have their code
-written), and the last should land about 5-6 hours of work from now, with 2-3 running at once. Her playtest asks today (frame
-rate, panning while placing) and every bug players reported in the beta are in too. Then the release checks and her test on 8800.
+Every must task of 12-17 below has landed except T-6891 (survey) and T-6311 (parent; her feel test on 8800 decides).
+The cut: what is landing now, plus her two P1s from this morning's playtest.
+- Land: T-6905 (landing), T-6955 (review PASS), T-6945 (fix round), T-6934 (running).
+- P1 from her playtest: T-6967 + T-6968 (high speed white third, bare track alike), T-6973 (A at Regent St, diagnosis running).
+  T-6966 (hover ghost) and T-6974 (train off track 2 frames) go in if ready, else next beta.
+- Release prep alongside (helper rel0504prep): area review since 70fdbab1d into notes/release-findings.md, one fix round;
+  changelog passes 1-3, then her board read; T-6310 (changelog on the landing page) at publish.
+- Then: freeze (20261218-093247 is publishable now), 8800 rebuild at the cut, smoke, perf_bench on three saves, her
+  playtest list, her OK on new strings, her yes.
 
 ## The aim for 0.5.0.4
 
