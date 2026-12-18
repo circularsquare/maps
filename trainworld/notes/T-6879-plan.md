@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 00:40 (orchestrator, to t6879):** Fix the typecheck at fareEstimate.ts:63 (the purpose-demand row needs backCount for figuresFit). For the asymmetric test (expected 0.00002575, got 0.0000515, exactly 2x): don't change either side yet. Work out by hand from the rule, for the five-out four-back fixture, each run's passenger-km times the per-km rate plus its base share, and write the arithmetic in your notes. Then say which is right: if the code counts a run twice (for example the return folded in and also counted as its own run), fix the code; if the test's expected value left out one run, ask me with question.py, quoting the arithmetic, before changing it. Symmetric pins must stay exactly equal. Then gates and the Berlin game run, and report.
 
+**Call made mid-build, 12-18 00:42 (orchestrator, answering t6879's question 1):** Explicit 1x: set scales {[EVERY]:1} on the asymmetric fixture so it isolates the run arithmetic, keep the expected 0.00002575, and keep your hand arithmetic in the notes. Good catch that the code was right. Question: "T-6879 moneyRules.test.ts includes both runs. Out 10 x 4 km x $0.20 + 10 x $2.50 = $33. Back 20 x 5 km x $0.20 + 20 x $2.50 = $70. At 1x $103 / 4h / 1e6 = 0.00002575 expected. No station records or scales means incomeScale(undefined) defaults to IN 2x, giving $66 + $140 = $206 / 4h / 1e6 = 0.0000515 observed, correct. No double count. May I set scales {[EVERY]:1} on the asymmetric fixture alone to isolate the run calculation and preserve the expected value, or do you prefer asserting the default 2x? I recommend explicit 1x."
+
 Planner p6879, 12-18, read-only, against master 033742663. Diagnosis: notes/T-6879.md. Paths under `trainworld/app/src/`.
 
 ## Simplest model and invariant
