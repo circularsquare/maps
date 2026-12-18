@@ -645,7 +645,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
 
     let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
-    let found = [a.throat_crossover(&need, Some(false)), a.throat_crossover(&need, Some(true))];
+    let found = [a.w.net.throat_crossover(&need, Some(false)), a.w.net.throat_crossover(&need, Some(true))];
     assert!(found.contains(&Some(xo1)) && found.contains(&Some(xo2)), "throat_crossover must find both legs ({xo1}, {xo2}): {found:?}");
     assert_eq!(picture_line_platforms(&a, es, l), 2);
 
@@ -653,4 +653,45 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     assert_eq!(singles(&a).len(), singles_before, "toggling Terminal off and on must lay no new crossover");
+}
+
+/// T-7000 (L1): deleting one scissors leg of a Terminal leaves the turning end on one platform across map, station
+/// picture, waiting trains (`end_places`), and bays (`SPREADS_0`), and undo restores both platforms.
+#[test]
+fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
+    use crate::track::wasm::runrows::SPREADS_0;
+    let (mut a, _, es, l) = w_e_line(false);
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.w.settle_owed();
+
+    let e_xos: Vec<u32> = singles(&a)
+        .into_iter()
+        .filter(|&s| (a.w.net.node_x[ends_of(&a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0)
+        .collect();
+    assert_eq!(e_xos.len(), 2, "two scissors legs at E: {e_xos:?}");
+    let used_edges: Vec<u32> = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten())
+        .map(|&p| path_edge(p))
+        .collect();
+    let unused_leg = e_xos.into_iter().find(|e| !used_edges.contains(e)).expect("one unused scissors leg at E");
+
+    assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
+    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+
+    assert_eq!(a.delete_edge(unused_leg), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(crate::track::service::laid_afresh(&a.w.net, l, &a.w.svc.lines[l as usize]));
+    assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
+    assert_eq!(picture_line_platforms(&a, es, l), 1);
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
+    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
+    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
 }

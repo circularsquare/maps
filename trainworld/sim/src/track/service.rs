@@ -205,6 +205,8 @@ pub struct LineSvc {
     pub kind: LoopKind,
     /// Indexed by the arriving run. A reversal past the platform can still use this end's turnaround.
     pub carries_on: [bool; 2],
+    /// T-7000: which platforms each run's turning end uses, decided once when service is built (`Network::end_turn`).
+    pub ends: [super::net::EndTurn; 2],
     /// Cached at build time so packed snapshots need no scan of either run's stops.
     pub dwell_stops: usize,
     /// T-2981: a loop run one way: run 1 carries no trains (`Lattice::off` infinite).
@@ -519,14 +521,13 @@ impl LineSvc {
     pub fn is_loop(&self) -> bool {
         self.kind != LoopKind::None
     }
-    /// T-5535: the trains that can stand waiting at the end of each run (`capacity::turn_places`); 1 on a circle or
+    /// T-5535, T-7000: the trains that can stand waiting at the end of each run (`LineSvc::ends`); 1 on a circle or
     /// with no track.
-    pub(crate) fn end_places(&self, net: &Network, l: usize) -> [u8; 2] {
+    pub(crate) fn end_places(&self, _net: &Network, _l: usize) -> [u8; 2] {
         if self.is_bus() {
             return [1, 1];
         }
-        let runs = net.line_runs(l as u32);
-        std::array::from_fn(|r| self.runs[r].nodes.last().filter(|_| !self.carries_on[r]).map_or(1, |&n| super::capacity::turn_places(net, n, super::runs::end_platform_set(runs, r, n)).max(1)))
+        std::array::from_fn(|r| if self.carries_on[r] { 1 } else { self.ends[r].places() })
     }
     /// A loop run both ways: its trains are half each way, so its count is even (T-798).
     pub fn paired(&self) -> bool {

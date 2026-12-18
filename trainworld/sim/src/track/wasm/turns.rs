@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, TurnNeed};
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
@@ -361,7 +361,7 @@ impl TrackApi {
                         let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
                         let k = [path_key(p), path_key(q)];
                         let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-                        (self.arrival_start(&need), facing, half, None)
+                        (net.arrival_start(&need), facing, half, None)
                     };
                     #[cfg(test)]
                     let pre_fits = (c.far.is_none() && crate::track::net::bound_mode() == crate::track::net::Bound::Check)
@@ -652,19 +652,6 @@ impl TrackApi {
         true
     }
 
-    /// Turn need at arrival entry `a`, pairing its track with `other_platform_slot` on the station's 2+-track piece.
-    fn turn_need_at(&self, a: PathEntry) -> Option<TurnNeed> {
-        let net = &self.w.net;
-        let station = net.path_nodes(a).1;
-        let e = net.anchor_of(station).map_or(path_edge(a), |x| x.0);
-        if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || path_edge(a) != e {
-            return None;
-        }
-        let s_in = net.edge_recs[e as usize].slot_of(path_key(a))? as usize;
-        let s_out = other_platform_slot(net, station, e, s_in)?;
-        Some(TurnNeed::at(net, station, e, path_dir(a), s_in, s_out))
-    }
-
     /// Whether existing cycle `cy` already has both arrival-side scissors legs at every Terminal terminus on the
     /// arrival track and its partner (so Rule 1 needs nothing new, and a 4-track line reusing an existing pair's
     /// scissors does not lay orphan scissors on another pair first).
@@ -675,8 +662,8 @@ impl TrackApi {
             if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
                 return true;
             }
-            let Some(need) = self.turn_need_at(a) else { return true };
-            [false, true].into_iter().all(|f| self.throat_crossover(&need, Some(f)).is_some())
+            let Some(need) = net.turn_need(a) else { return true };
+            [false, true].into_iter().all(|f| net.throat_crossover(&need, Some(f)).is_some())
         })
     }
 
@@ -829,7 +816,7 @@ impl TrackApi {
         let arrivals = path.last().copied().into_iter().chain(back);
         let mut out: Vec<TurnNeed> = vec![];
         for a in arrivals {
-            if let Some(need) = self.turn_need_at(a) {
+            if let Some(need) = net.turn_need(a) {
                 if !out.iter().any(|n| n.station == need.station) {
                     out.push(need);
                 }
@@ -844,9 +831,9 @@ impl TrackApi {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
-                if self.throat_crossover(&need, Some(facing)).is_none() {
+                if self.w.net.throat_crossover(&need, Some(facing)).is_none() {
                     let mark = out.mark();
-                    let start = self.arrival_start(&need);
+                    let start = self.w.net.arrival_start(&need);
                     if self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], out)
                         && self.on_dropped(l, &out.singles[mark[5]..])
                     {
@@ -855,13 +842,6 @@ impl TrackApi {
                 }
             }
         }
-    }
-
-    /// The crossover of `need`'s two tracks nearest its platform on the arrival side, within the terminal throat
-    /// (trailing or facing as `facing` asks, either where None).
-    pub(in crate::track::wasm) fn throat_crossover(&self, need: &TurnNeed, facing: Option<bool>) -> Option<u32> {
-        let (e, s, fwd, slots) = self.arrival_start(need)?;
-        self.w.net.crossover_on_side_info(need.station, e, s, fwd, slots, facing).map(|x| x.0)
     }
 
     /// T-5415 section 4.4: the crossovers line `l` uses: those its runs cross, and both legs of each Terminal terminus's
@@ -886,7 +866,7 @@ impl TrackApi {
     pub(in crate::track::wasm) fn line_scissors(&self, l: u32, mut scissors: impl FnMut(u32)) {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
-                if let Some(x) = self.throat_crossover(&need, Some(facing)) {
+                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing)) {
                     scissors(x);
                 }
             }

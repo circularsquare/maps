@@ -92,46 +92,6 @@ pub(super) struct TurnbackSpot {
     pub aggressive: bool,
 }
 
-/// Where a line's run turns back at a stop on a piece of 2+ tracks: the track `slot_in` it arrives on and the track
-/// `slot_out` across the crossover it leaves on.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct TurnNeed {
-    pub(super) station: u32,
-    edge: u32,
-    dir_in: u32,
-    slot_in: usize,
-    slot_out: usize,
-    is_terminal: bool,
-}
-
-impl TurnNeed {
-    /// A train arriving at `station` on `edge` in direction `dir_in` on `slot_in` and leaving on `slot_out`.
-    pub(super) fn at(net: &Network, station: u32, edge: u32, dir_in: u32, slot_in: usize, slot_out: usize) -> TurnNeed {
-        let is_terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-        TurnNeed { station, edge, dir_in, slot_in, slot_out, is_terminal }
-    }
-}
-
-/// The other track paired with `s_in` at a Terminal end: its partner when that is another slot with a platform at
-/// `station`, else the nearest other platform slot, else its partner (if distinct).
-pub(super) fn other_platform_slot(net: &Network, station: u32, edge: u32, s_in: usize) -> Option<usize> {
-    let recs = net.edge_recs.get(edge as usize)?;
-    let partner = recs
-        .recs()
-        .get(s_in)
-        .and_then(|r| r.partner)
-        .and_then(|k| recs.slot_of(k))
-        .map(|s| s as usize)
-        .filter(|&s| s != s_in);
-    if let Some(p) = partner.filter(|&p| net.slot_has_platform(station, edge, p, false)) {
-        return Some(p);
-    }
-    (0..recs.n() as usize)
-        .filter(|&s| s != s_in && net.slot_has_platform(station, edge, s, false))
-        .min_by_key(|&s| s.abs_diff(s_in))
-        .or(partner)
-}
-
 /// T-5173: forbidden chainage spans on piece `e` for a crossover between `slots` (or any track when `None`):
 /// a track's own platform (+ `PLAT_TURNOUT_CLEAR` = 5 m), and (when `for_auto` is true) other-track piece-anchor spans
 /// (+ 1 m), non-station end-node clearances, ramps and flat crossings. Spread S-curves are just track (never banned).
@@ -939,12 +899,6 @@ impl TrackApi {
         found.or(parallel_cand)
     }
 
-    /// Where a turnback for `need` starts on its arrival side: `(edge, start_s, fwd, slots)`.
-    fn arrival_start(&self, need: &TurnNeed) -> Option<(u32, f64, bool, [usize; 2])> {
-        let (s, fwd) = self.w.net.arrival_side(need.station, need.edge, need.dir_in)?;
-        Some((need.edge, s, fwd, [need.slot_in, need.slot_out]))
-    }
-
     /// Whether edge `xo` is still an auto-placed blueprint crossover candidate for cleanup or finalization.
     pub(super) fn is_blueprint_turnback(&self, xo: u32) -> bool {
         self.is_auto_turnback(xo) && !self.w.net.edge_built[xo as usize]
@@ -1326,6 +1280,9 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
     if count == 0 || count > ls.runs.len() || ls.runs.iter().take(count).any(|r| r.segs.is_empty()) {
         return vec![];
     }
+    if ls.ends.iter().take(count).all(|e| e.alt.is_none()) {
+        return vec![];
+    }
     let paths: Vec<_> = ls.runs.iter().take(count).map(|r| r.piece_path(net)).collect();
     if paths.iter().any(Vec::is_empty) { return vec![]; }
     let mut used_edge_keys = Vec::new();
@@ -1341,34 +1298,16 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         }
     }
     let mut out = vec![];
-    for (r, path) in paths.iter().enumerate() {
-        let Some(&station) = ls.runs[r].nodes.last().filter(|_| !ls.runs_on(net, r)) else { continue };
+    for r in 0..count {
+        let Some(station) = ls.ends[r].station else { continue };
+        let Some(alt) = ls.ends[r].alt else { continue };
         let run = r as u8;
-        let p_arr = *path.last().unwrap();
-        let p_dep = paths[ls.after(r)][0];
         let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
-        if !crate::track::capacity::turn_spreads(net, station, crate::track::runs::end_platform_set(net.line_runs(id), run as usize, station)) {
+        let (e_stub, slot_used, slot_alt, alt_track, arr_fwd, xo_trail, xo_face) =
+            (alt.piece, alt.slot_used, alt.slot_alt, alt.alt_track, alt.arr_fwd, alt.xo_trail, alt.xo_face);
+        if !net.edge_ok(e_stub) {
             continue;
         }
-        let e_stub = path_edge(p_arr);
-        if path_edge(p_dep) != e_stub || path_key(p_dep) != path_key(p_arr) || !net.edge_ok(e_stub) || net.edge_tracks[e_stub as usize] < 2 {
-            continue;
-        }
-        let recs = &net.edge_recs[e_stub as usize];
-        let Some(slot_used) = recs.slot_of(path_key(p_arr)).map(|s| s as usize) else { continue };
-        let Some((arr_s, arr_fwd)) = net.arrival_side(station, e_stub, path_dir(p_arr)) else { continue };
-        let Some(slot_alt) = other_platform_slot(net, station, e_stub, slot_used) else { continue };
-        if !net.slot_has_platform(station, e_stub, slot_alt, false) {
-            continue;
-        }
-        let key_alt = recs.recs()[slot_alt].key;
-        let Some(alt_track) = net.piece_tracks(e_stub).find(|&t| net.track(t).key == key_alt) else { continue };
-        let Some(xo_trail) = net.crossover_on_side_info(station, e_stub, arr_s, arr_fwd, [slot_used, slot_alt], Some(false)) else {
-            continue;
-        };
-        let Some(xo_face) = net.crossover_on_side_info(station, e_stub, arr_s, arr_fwd, [slot_used, slot_alt], Some(true)) else {
-            continue;
-        };
         let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
         let push_piece_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, slot: usize, w0: f64, w1: f64, dir: u32| {
             let Some(key) = net.edge_recs.get(pe as usize).and_then(|r| r.recs().get(slot)).map(|r| r.key) else {
@@ -1445,9 +1384,8 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
 }
 
 impl TrackApi {
-    /// T-5350, T-6200: single source of truth for a live rail/tram line's alternate platform (`other_platform_slot`) &
-    /// opposing crossover leg at any terminus where `capacity::turn_spreads` holds and scissors exist on its arrival
-    /// side. Used by both `line_polylines` (map drawing) and `station_picture` (platform badges).
+    /// T-5350, T-6200, T-7000: alternate platform & opposing crossover legs from `LineSvc::ends`, for `line_polylines`
+    /// (map drawing), `station_picture` (platform badges) and Edit stops.
     pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
         self.svc_geom(id).map_or_else(Vec::new, |ls| alt_ends_in(&self.w.net, id, ls))
     }

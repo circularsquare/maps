@@ -581,6 +581,7 @@ fn t6666_dropping_the_last_way_to_turn_back_breaks_the_line() {
 /// with its partner rather than the nearest lower slot; a two-way track is its own partner and falls back to nearest.
 #[test]
 fn t6215_a_terminal_x_takes_the_partner_track() {
+    use crate::track::net::other_platform_slot;
     let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
         crate::track::wasm::test_util::scenes::straight(4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     let st_e = stations[1];

@@ -524,6 +524,22 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                 LoopKind::Balloon => [false; 2],
                 LoopKind::None => [0, 1].map(|r| !lent[r] && ![left_end, left_start][r] && ls.runs_on(net, r)),
             };
+            if detail == RailDetail::Timed {
+                let line_runs = net.line_runs(l);
+                ls.ends = std::array::from_fn(|r| {
+                    if ls.carries_on[r] {
+                        return crate::track::net::EndTurn::default();
+                    }
+                    let Some(&station) = ls.runs[r].nodes.last() else {
+                        return crate::track::net::EndTurn::default();
+                    };
+                    let (Some(&a), Some(&d)) = (ls.runs[r].segs.last(), ls.runs[ls.after(r)].segs.first()) else {
+                        return crate::track::net::EndTurn::default();
+                    };
+                    let set = crate::track::runs::end_platform_set(line_runs, r, station);
+                    net.end_turn(station, net.d_path_entry(a), net.d_path_entry(d), set)
+                });
+            }
             ls.ok = detail == RailDetail::Timed;
             ls.running = running;
             ls.shift = net.line_shift(l);
@@ -679,7 +695,7 @@ thread_local! {
 #[cfg(test)]
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
-        ok: _, running: _, stops: _, kind: _, carries_on: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
+        ok: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
         cars: _, train_len: _, round_trip: _, end_wait: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, timed: _, only: _,
     } = a;
@@ -692,7 +708,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
-    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.one_way == b.one_way
+    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way
         && a.cars == b.cars && a.train_len == b.train_len && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 

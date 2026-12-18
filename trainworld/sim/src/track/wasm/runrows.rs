@@ -10,7 +10,7 @@ use crate::track::service::Run;
 pub const ROW: usize = 7;
 /// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), trains carry on
 /// forward into the next run at the end of run 0 / run 1 (else they reverse there), and the end of run 0 / run 1
-/// spreads its turn across every platform of its Terminal (`capacity::turn_spreads`).
+/// spreads its turn across its Terminal's platforms (`LineSvc::ends`).
 pub const MIRROR: f64 = 1.0;
 pub const RUNS_ON_0: f64 = 2.0;
 pub const RUNS_ON_1: f64 = 4.0;
@@ -62,8 +62,8 @@ impl TrackApi {
     /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1]`; `ROW`
     /// numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not sent, nor are they for a line run one way
     /// round), `RUNS_ON_0` and `RUNS_ON_1` (at the end of that run, trains carry on forward into the other run; else
-    /// they reverse), and `SPREADS_0` and `SPREADS_1` (the end of that run turns on every platform of its Terminal,
-    /// `capacity::turn_spreads`). Empty for a line with no track run: a bus, a ferry, one not running.
+    /// they reverse), and `SPREADS_0` and `SPREADS_1` (the end of that run turns across its Terminal's platforms,
+    /// `LineSvc::ends`). Empty for a line with no track run: a bus, a ferry, one not running.
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
@@ -72,9 +72,7 @@ impl TrackApi {
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
         let own = rows(net, &p0, &windows(net, r0), &st0);
         let mut flags = 0.0;
-        let runs = net.line_runs(id);
-        let spreads = |run: &Run, r: usize| run.nodes.last().is_some_and(|&n| crate::track::capacity::turn_spreads(net, n, crate::track::runs::end_platform_set(runs, r, n)));
-        if spreads(r0, 0) {
+        if ls.ends[0].spreads {
             flags += SPREADS_0;
         }
         let mut back = vec![];
@@ -92,7 +90,7 @@ impl TrackApi {
             if ls.runs_on(net, 1) {
                 flags += RUNS_ON_1;
             }
-            if spreads(r1, 1) {
+            if ls.ends[1].spreads {
                 flags += SPREADS_1;
             }
         }

@@ -13,7 +13,7 @@ export interface RunRows {
   mirror: boolean;
   /** trains carry on forward into the other run at the end of run 0 / run 1, instead of reversing there */
   runsOn: [boolean, boolean];
-  /** the end of run 0 / run 1 spreads its turn across every platform of its Terminal (`capacity::turn_spreads`) */
+  /** the end of run 0 / run 1 spreads its turn across its Terminal's platforms (`LineSvc::ends`) */
   spreads: [boolean, boolean];
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];

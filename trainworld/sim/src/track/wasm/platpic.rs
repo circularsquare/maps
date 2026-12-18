@@ -533,8 +533,8 @@ impl TrackApi {
                     }
                 }
             }
-            // T-5350: a line terminating at a 2-platform Terminal with a two-way (scissors) crossover can stop on both platforms.
-            if !looped && net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0 {
+            // T-5350, T-7000: alternate platform from `LineSvc::ends` (`terminal_alt_ends`).
+            if !looped {
                 for alt in self.terminal_alt_ends(l as u32) {
                     if alt.station == n {
                         if let Some(r) = rows.iter_mut().find(|r| r.t == alt.alt_track) {

@@ -302,7 +302,7 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       // eases straight across to it)
       if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: true, single: true };
       const cross = changesTrack(l.runRows, run, loop), terminal = !!l.runRows?.spreads[run];
-      // (both platforms of a dead end only where the turn spreads, as the sim's `capacity::turn_spreads`)
+      // (both platforms of a dead end only where the turn spreads, as the sim's `LineSvc::ends`)
       if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross };
       if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, cross };
       return { group, kind: 0, p: node.platform / 2, thru: true, cross };
