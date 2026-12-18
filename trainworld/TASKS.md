@@ -259,7 +259,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
-- T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save still take 3-6 s
+- T-6934 [P2] {L:edit-speed} {goal:P1} Seoul save stop clicks still take 3-6 s
   - Context: Stop clicks on the Seoul save still take 3-6 s native: turn and into crossover candidates keep the old room guess (10-11 rounds on Yongsan), and searches that never close run to the 200,000-state cap. Through candidates done (notes/T-6934.md).
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Plan: notes/T-6934-plan3.md
