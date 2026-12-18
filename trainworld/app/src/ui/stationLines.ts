@@ -33,16 +33,7 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
     const p = tree.get(g)?.parent ?? 0;
     return tree.has(p) ? p : 0;
   };
-  const homeOf = (l: LineInput) => {
-    const c = groupChain(l);
-    const g = c[0]?.group ?? l.group ?? 0;
-    return g && tree.has(g) ? g : 0;
-  };
-  const topGroup = (l: LineInput) => {
-    let g = homeOf(l);
-    while (g && parentOf(g)) g = parentOf(g);
-    return g;
-  };
+  const topGroup = (l: LineInput) => groupChain(l).at(-1)?.group ?? 0;
 
   const rank = new Map<number, number>();
   if (tree.size > 0) {

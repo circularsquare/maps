@@ -242,8 +242,9 @@ purpose filter the purpose drawn is ringed in the bar.
   for that group's own members and outside for any other. While dragging, the row's bullet and name follow
   the pointer, the dragged row is faded, the row it would join is outlined (and the group it joins) and a gap is a 2 px
   line in the accent colour; a drop that would change nothing shows nothing; Esc cancels. A group
-  left with one member is no group: that member moves to the group around it, so a group in the
-  middle gone keeps its contents one level up. **The hand order**: a drop into a gap that moves a row puts the
+  stays listed with one line or one nested group. Drag the last member above the group's row to
+  remove the group, even if the order of the lines stays the same.
+  **The hand order**: a drop into a gap that moves a row puts the
   whole list, every line in every place, in the player's own order (the order shown, then the
   move), saved with the game; while it holds, no column header is lit and new lines go last. A
   click on a header sorts by it and drops the hand order. Inside a group, the hand order is also
@@ -673,7 +674,7 @@ check `checks/t1791-layout.mjs`; notes/T-1809.md] A line group's panel, opened f
 row and the group name in a line panel. Stops are edited in its diagram (below); the
 line panel's own remove button works as before.
 
-- **Title**: the group's bullet, large, its name and Show on the map (all its lines' stops). A
+- **Title**: the group's large bullet, its name, the rename pencil (R) and Show on the map (all its lines' stops). A
   click on the bullet (hover "Edit the name, bullet and colour (double click also opens it)") opens
   the editor as a line's badge does: the name box (the oldest line's name typed back clears it),
   a Bullet box (its placeholder the text from the name; blank gives the name's text back; Enter or

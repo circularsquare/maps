@@ -7,7 +7,6 @@ use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{RunStop, Runs};
 use crate::track::vias::Via;
 use super::*;
-use super::groups::{chain_ops, group_chains, settle_groups};
 pub(super) use super::schedule::Limits;
 use crate::track::net::{app_entry, Extra};
 
@@ -1063,15 +1062,7 @@ impl TrackApi {
     }
     /// Remove a line. A constructed bus route goes for good, like constructed track (T-1464).
     pub fn remove_line(&mut self, id: u32) -> u32 {
-        let mut op = Op::Line { id, data: None };
-        // a group it leaves with one member stops being one (T-1791, T-3423)
-        let n = &self.w.net;
-        let mut chains = group_chains(n);
-        chains.retain(|(l, _)| *l != id);
-        let rest = chain_ops(n, settle_groups(chains));
-        if !rest.is_empty() {
-            op = Op::Batch(std::iter::once(op).chain(rest).collect());
-        }
+        let op = Op::Line { id, data: None };
         // T-3378: free, though another BRT line's lanes counted again where they were shared can move the built value
         if let Some(r) = self.w.net.line_bus.get(id as usize).and_then(|b| b.as_ref()) {
             let built = r.built;

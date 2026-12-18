@@ -2,7 +2,7 @@
 // group's bullet (a click opens the group view), "group". T-3423: the group view has the same row
 // for the group around it. A line leaves a group by dragging it out in the Lines tab (T-3810).
 
-import { groupBullet, groupName, groupTree, lineGroups } from "../../game/lineGroups";
+import { directGroup, groupBullet, groupName, groupTree, lineGroups } from "../../game/lineGroups";
 import type { LineInput } from "../../game/types";
 import { world } from "../../game/world";
 import { tRich, t } from "../../i18n";
@@ -25,7 +25,8 @@ function PartOf({ g }: { g: number }) {
 }
 
 export function LineGroup({ l }: { l: LineInput }) {
-  return l.group ? <PartOf g={l.group} /> : null;
+  const g = directGroup(l);
+  return g ? <PartOf g={g} /> : null;
 }
 
 /** T-3423: the group view's row for the group around it. */

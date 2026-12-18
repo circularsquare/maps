@@ -16,7 +16,7 @@ import { boatsText, busesText, count, money } from "../game/format";
 import type { Demand, LineInput, LineStats } from "../game/types";
 import { lineSort, selection, uiScale } from "../game/ui";
 import { busStopsById, edit, renameLine, stationsById } from "../game/world";
-import { closedGroups, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
+import { closedGroups, directGroup, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
 import "../game/groupsClosed";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
 import { GroupPill } from "./GroupPill";
@@ -413,8 +413,6 @@ export function LinesTab() {
   // to any depth; `ls` is every line in it. T-3816: a group shows if any line in it passes the gear's filters, and
   // inside it only those that pass; its figures are still every line's. The name filter goes the same way.
   const parentOf = (g: number) => { const p = tree.get(g)?.parent ?? 0; return tree.has(p) ? p : 0; };
-  /** the group a line sits straight in, 0 for none */
-  const homeOf = (l: LineInput) => (l.group && tree.has(l.group) ? l.group : 0);
   /** `g` and the groups around it, nearest first */
   const upFrom = (g: number) => { const out: number[] = []; for (let c = g; c && !out.includes(c); c = parentOf(c)) out.push(c); return out; };
   type Item = { ls: LineInput[]; g: number; name: string; kids: Item[] };
@@ -425,7 +423,7 @@ export function LinesTab() {
   };
   const shownIds = new Set(sc.lines.map((l) => l.id));
   // every line's item, the viewed place's or not, so a hand order made here keeps the others' places
-  const allItems = [...listed.filter((l) => !homeOf(l)).map(lineItem), ...[...tree.keys()].filter((g) => !parentOf(g)).map(groupItem)];
+  const allItems = [...listed.filter((l) => !directGroup(l)).map(lineItem), ...[...tree.keys()].filter((g) => !parentOf(g)).map(groupItem)];
   const sum = (ls: LineInput[], f: (l: LineInput) => number) => ls.reduce((n, l) => n + f(l), 0);
   const riders = (ls: LineInput[]) => sum(ls, (l) => figure(l).d?.riders ?? 0);
   const net = (ls: LineInput[]) => sum(ls, (l) => (figure(l).net ?? 0));
@@ -503,7 +501,7 @@ export function LinesTab() {
     if (!to) return null;
     const grp = d.id.startsWith("g:") ? Number(d.id.slice(2)) : 0;
     const dragged = grp ? undefined : listed.find((l) => l.id === d.id);
-    const from = grp ? parentOf(grp) : dragged ? homeOf(dragged) : 0;
+    const from = grp ? parentOf(grp) : dragged ? directGroup(dragged) : 0;
     /** `g` is the dragged group or inside it */
     const within = (g: number) => !!grp && upFrom(g).includes(grp);
     if ("with" in to) {
@@ -517,12 +515,16 @@ export function LinesTab() {
     const gap = gapOf(to.at, from);
     if (within(gap.g)) return null;
     const moved = grp ? linesIn(findGroup(grp)!) : [d.id];
-    let order = fullOrder().filter((id) => !moved.includes(id));
+    const out: Plan = { gapG: gap.g, join: gap.g !== from ? gap.g : undefined };
     const anchor = gap.before ?? gap.after;
-    if (anchor && moved.includes(anchor)) return null; // onto its own place
-    const i = anchor ? order.indexOf(anchor) + (gap.after ? 1 : 0) : order.length;
-    order = [...order.slice(0, i), ...moved, ...order.slice(i)];
-    const out: Plan = { gapG: gap.g, ...(order.join() === fullOrder().join() ? {} : { order }), ...(gap.g !== from ? { join: gap.g } : {}) };
+    // The gap above a group can be anchored to the very line leaving it.
+    if (!anchor || !moved.includes(anchor)) {
+      const before = fullOrder();
+      const order = before.filter((id) => !moved.includes(id));
+      const i = anchor ? order.indexOf(anchor) + (gap.after ? 1 : 0) : order.length;
+      const after = [...order.slice(0, i), ...moved, ...order.slice(i)];
+      if (after.join() !== before.join()) out.order = after;
+    }
     return out.order || out.join !== undefined ? out : null;
   };
   const dropLine = (d: Drag) => {

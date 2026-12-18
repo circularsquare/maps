@@ -1,6 +1,5 @@
 // T-4147: a line group edit at its click: each line's chain of groups (game/lineGroups.ts `groupChain`) as the track
-// model will leave it, worked out as sim/src/track/wasm/lines.rs does (`set_group_members`, `edit_group`,
-// `settle_groups`). Groups are a list and panel matter only, so nothing is drawn on the map.
+// model will leave it, as in sim/src/track/wasm/groups.rs. Groups affect only lists and panels.
 
 import type { EditOp } from "../workers/protocol";
 import type { OuterGroup } from "./types";
@@ -9,21 +8,6 @@ import type { Show } from "./pending";
 import { world } from "./world";
 
 type Chains = Map<number, OuterGroup[]>;
-
-/** a group with fewer than two members (lines straight in it, groups straight under it) stops being one */
-function settle(chains: Chains) {
-  for (;;) {
-    const members = new Map<number, Set<string>>();
-    const add = (g: number, m: string) => members.set(g, (members.get(g) ?? new Set()).add(m));
-    for (const [l, c] of chains) {
-      if (c[0]) add(c[0].group, "l" + l);
-      for (let k = 0; k + 1 < c.length; k++) add(c[k + 1].group, "g" + c[k].group);
-    }
-    const lone = new Set([...members].filter(([, m]) => m.size < 2).map(([g]) => g));
-    if (!lone.size) return;
-    for (const [l, c] of chains) chains.set(l, c.filter((o) => !lone.has(o.group)));
-  }
-}
 
 /** What a group edit shows at its click: the new chain of every line it changes, or null (refused, or no change). */
 export function groupGuess(op: EditOp): Show | null {
@@ -65,7 +49,6 @@ export function groupGuess(op: EditOp): Show | null {
         if (k >= 0) chains.set(l, [...c.slice(0, k + 1), ...target.map((o) => ({ ...o }))]);
       }
     }
-    settle(chains);
   }
   const fields = new Map<string, Record<string, unknown>>();
   for (const [l, c] of chains) if (JSON.stringify(c) !== JSON.stringify(was.get(l))) fields.set("line:" + l, { chain: c });

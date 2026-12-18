@@ -1,6 +1,5 @@
 // T-1791: the player's line groups, a grouping for the Lines tab that the service never reads. A
-// group is the lines sharing a group number; one left with a single member is no group. T-3423: a
-// group can sit in another, to any depth; each line carries the groups around its own (`outer`).
+// group lasts while at least one line carries it, directly or through a nested group (outer).
 
 import { signal } from "@preact/signals";
 import type { LineInput, OuterGroup, Selection } from "./types";
@@ -11,21 +10,22 @@ export function groupChain(l: LineInput): OuterGroup[] {
   return shown<OuterGroup[]>("line:" + l.num, "chain", l.group ? [{ group: l.group, name: l.groupName ?? "", symbol: l.groupSymbol ?? "", colour: l.groupColour ?? "" }, ...(l.outer ?? [])] : []);
 }
 
-/** Each group's lines at any depth, oldest (lowest number) first; only groups of two or more. */
+export function directGroup(l: LineInput): number {
+  return groupChain(l)[0]?.group ?? 0;
+}
+
+/** Each group's lines at any depth, oldest (lowest number) first. */
 export function lineGroups(lines: readonly LineInput[]): Map<number, LineInput[]> {
   const by = new Map<number, LineInput[]>();
   for (const l of lines) for (const o of groupChain(l)) by.set(o.group, [...(by.get(o.group) ?? []), l]);
-  for (const [g, ls] of by) {
-    if (ls.length < 2) by.delete(g);
-    else ls.sort((a, b) => a.num - b.num);
-  }
+  for (const ls of by.values()) ls.sort((a, b) => a.num - b.num);
   return by;
 }
 
 /** T-3423: a group's place in the tree: the group around it (0 for none), and what sits straight in it. */
 export interface GroupNode { parent: number; lines: LineInput[]; groups: number[] }
 
-/** Every group's place in the tree; a group with fewer than two members is left out. */
+/** Every group carried by the listed lines, including their outer groups. */
 export function groupTree(lines: readonly LineInput[]): Map<number, GroupNode> {
   const by = new Map<number, GroupNode>();
   const node = (g: number) => by.get(g) ?? by.set(g, { parent: 0, lines: [], groups: [] }).get(g)!;
@@ -39,7 +39,6 @@ export function groupTree(lines: readonly LineInput[]): Map<number, GroupNode> {
       if (up && !node(up).groups.includes(c[k].group)) node(up).groups.push(c[k].group);
     }
   }
-  for (const [g, n] of by) if (n.lines.length + n.groups.length < 2) by.delete(g);
   return by;
 }
 
