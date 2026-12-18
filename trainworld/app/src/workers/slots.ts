@@ -5,8 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { HOME_CITY } from "../game/cities";
-import { listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type LoadConverted, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type LoadConverted, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -44,7 +43,6 @@ const slotSummary = () => host.slotSummary();
 const loadGame = (bytes: Uint8Array, from: "autosave" | "file" | "new") => host.loadGame(bytes, from);
 const isPanic = (err: unknown) => host.isPanic(err);
 const panicLater = (err: unknown, what: string) => host.panicLater(err, what);
-const city = HOME_CITY;
 
 /** The slot's state, which the clock worker reads and writes too (a player's change marks it `dirty`, `edited`). */
 export const saves = {

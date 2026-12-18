@@ -33,7 +33,7 @@ export const LEDGER_HOURS = 48;
 /** T-3521, T-3542: each period on each kind of day, weekdays' first, then weekends' (`TrackApi.running_cost_period`). */
 export const TEN = Array.from({ length: 2 * PERIODS.length }, (_, k) => k);
 
-/** the world's home zone, written into saves and snapshots; never the map's focused zone */
+/** Demand snapshots use the home zone regardless of the map's focus. */
 export const city = HOME_CITY;
 export function frameSpec(): FrameSpec { return { kind: cs.frame.kind, lon: cs.frame.lon, lat: cs.frame.lat }; }
 export function syncFrame() {

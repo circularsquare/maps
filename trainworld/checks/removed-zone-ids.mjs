@@ -81,6 +81,8 @@ assert.deepEqual(currentZones(plain, now), plain);
 // legacy NYC saves (no world, no cities) and this world's open; another world's do not
 const world = JSON.parse(readFileSync(REG, 'utf8')).world;
 assert.ok(isThisWorld({ ...h, region: undefined, cities: undefined }));
+assert.ok(!isThisWorld({ ...h, city: 'tor', region: undefined, cities: undefined }));
 assert.ok(isThisWorld({ ...h, region: world }));
+assert.ok(isThisWorld({ ...h, city: 'tor', region: world }));
 assert.ok(!isThisWorld({ ...h, region: world + '-other' }));
 console.log(`removed-zone-ids: PASS (${Object.keys(table).length} successors, ${shipped.shipped} zones once shipped, ${shipped.pending.length} being rebuilt)`);

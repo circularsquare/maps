@@ -42,7 +42,7 @@ const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerC
 export const CITIES: City[] = REGISTRY.cities.map((c) => ({ ...c, name: zoneName(c.id, c.name), aliases: zoneAliases(c.id, c.name, fold) }));
 /** The identity of the shared world in save headers and slot lists. */
 export const WORLD_ID = REGISTRY.world;
-/** The city a save names in its header (`city`): the first. */
+/** Default zone before a city is selected. */
 export const HOME_CITY: CityId = CITIES[0].id;
 /** The frame of new games, and of every save made before T-125. */
 export const NEW_GAME_FRAME: FrameSpec = REGISTRY.frame;

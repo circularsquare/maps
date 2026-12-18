@@ -1,13 +1,13 @@
 // The clock worker's fares: a new game's, a save's, a line's and a station's (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { cityById, cityWithin, HOME_CITY, isCity } from "../game/cities";
+import { cityById, cityWithin, isCity } from "../game/cities";
 import { baseFareIn } from "../game/fareDefault";
 import { stationFareCity } from "../game/moneyRules";
 import { areaOfCode, zonesOf } from "../game/fareZones";
 import { capTransfer, FARE_MAX, faresOf, kindFares, simpleNodes, START_FARE, START_NODES, tidyLineFare, tidyTransfer, type Fares } from "../game/fareCurve";
 import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldIncomeScale, scaleFromOld, START, startFromOld, tidyOwn } from "../game/income";
-import { type SaveHeader } from "./saveFile";
+import { LEGACY_SAVE_CITY, type SaveHeader } from "./saveFile";
 import type { EditOp } from "./protocol";
 import { cs, startFares } from "./clockState";
 import { LINE_INFO_STRIDE } from "./infoRows";
@@ -15,13 +15,13 @@ import { LINE_INFO_STRIDE } from "./infoRows";
 export { startFares };
 
 const START_FARES: Fares = { ...faresOf({ nodes: START_NODES }, START_FARE), scales: {}, baseline: FARE_BASELINE, basis: "usd" };
-/** A save's fares. One from before T-1277 kept New York's fares, so its curve is divided by the home
- * country's scale; one from before T-1521 (no `basis`) is turned to the market-rate rule with every
+/** A save's fares. One from before T-1277 kept New York's fares, so its curve is divided by the US
+ * income scale. One from before T-1521 (no `basis`) is turned to the market-rate rule with every
  * fare weighing as it did (game/income.ts). */
 export function loadFares(f: SaveHeader["fares"] | undefined): Fares {
   if (!f) return { ...START_FARES };
   const old = f.basis !== "usd";
-  const home = cityById(HOME_CITY).country;
+  const home = cityById(LEGACY_SAVE_CITY).country;
   const k = !old ? 1 : oldCurveFactor(home) / (f.baseline ? 1 : oldIncomeScale(home));
   const g = k === 1 ? f : { base: f.base * k, perKm: f.perKm * k, nodes: f.nodes?.map(([km, v]) => [km, v * k] as [number, number]) };
   const scales: Record<string, number> = {};

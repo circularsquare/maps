@@ -26,6 +26,8 @@ import { MAIN_SAVE_DB, saveDb, TRACK_BUILD } from "../game/trackBuild";
 
 export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
+/** Older builds require this city in the header even when the world is named. */
+export const LEGACY_SAVE_CITY = "nyc";
 /** T-4014: this build's save level, sim/src/track/save.rs `LEVEL`, here so both threads can refuse a newer save without the
  * track model. T-5044: counted from sim/save-levels/ by vite.config.ts (`saveLevel`), so a change that raises it edits no number
  * here; restart Vite after adding a level file. */
@@ -393,7 +395,7 @@ export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffe
  * and which frame the track is in is the network bytes' (TWT5 world frame, TWT4 legacy, T-125).
  */
 export function isThisWorld(h: SaveHeader): boolean {
-  return h.city === registry.cities[0].id && (h.region === undefined || h.region === registry.world);
+  return h.region === undefined ? h.city === LEGACY_SAVE_CITY : h.region === registry.world;
 }
 
 const REGISTERED = new Set(registry.cities.map((c) => c.id));
