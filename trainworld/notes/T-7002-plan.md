@@ -1,5 +1,7 @@
 # T-7002 plan: a stop placed between two tram stops breaks the line
 
+**Call made mid-build, 12-18 12:50 (orchestrator, to t7002):** review findings: artifacts/trainworld/claude-reviews/t7002-review.md (FIX - 1). Mid-build call on its PLAN CHANGE: take it. When the batch with the re-laid crossovers is refused, commit the station alone (the line stays broken, as today), the way adding a line does; a stop click the hover showed as ok is never refused (no new refusal, goal Track 9; R36). Add a test for it. Then run the full suite (agent_cargo.py test --full), changelog (a player would notice: adding a stop keeps a line running where a crossover fits), gates --change fix, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
+
 Design round (agent d7002, 2026-12-18), revised after the plan check (notes/T-7002-check.md). No code changed.
 
 ## Goal Track 9 and her 12-18 yes
