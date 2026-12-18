@@ -25,8 +25,8 @@ follows the view.**
    ground length**, and every metre figure (a radius, a platform, a ramp) is turned into plane units
    with `k` at that place. Nothing depends on how far a place is from an origin, so there is no
    origin and no seam.
-2. **The renderer draws relative to an anchor near the view.** Float32 offsets from the anchor stay
-   small, so precision is the same everywhere. When the view travels far, the worker posts
+2. **The renderer draws relative to an anchor.** The farther out the view, the larger a Float32
+   offset can be for the same precision on screen. When the anchor moves, the worker posts
    the same network relative to the new anchor by subtraction in Mercator.
 
 Mercator is also MapLibre's own plane, so the track's straight lines are straight on the basemap,
@@ -148,10 +148,11 @@ whenever `anchorVersion` (`map/anchorVersion.ts`, set by the clock client when t
 arrives) changes, and every answer names its anchor. Disc sizes use k at the disc.
 
 - **One draw anchor, following the view.** `geo.ts`'s `anchor()` is the current anchor, with a
-  version number (`HOME_ANCHOR`, New York, until the first move). The main thread moves it when the view centre is more than about
-  100 km of ground from it at zoom 10 or deeper (shallower zooms do not need it: a metre is under
-  a pixel there). Every vertex on screen is then within a few hundred km of the anchor, which is
-  centimetre-exact in Float32. The anchor snaps to a coarse grid so small pans never move it.
+  version number (`HOME_ANCHOR`, New York, until the first move). At the end of a pan or zoom,
+  the main thread moves it only if the view centre is more than 2^20 CSS pixels away in Mercator
+  and more than 100 km away on the ground. At the pixel limit a Float32 offset rounds by at most
+  1/16 pixel. At close zooms the ground minimum takes precedence so the anchor can snap to the
+  nearest degree without flipping back and forth on small pans across a grid boundary.
 - **What follows the anchor.** The clock worker keeps network positions in float64 world units,
   measured from the equator and prime meridian (`WORLD_ANCHOR`). Only the post subtracts the draw
   anchor and rounds positions to float32. This covers strokes, train samples, picking geometry,

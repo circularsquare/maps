@@ -39,10 +39,14 @@ try {
   await page.keyboard.press('m');
   const a = await built(1);
   await page.keyboard.press('m');
-  await page.evaluate(() => window.tw.map.jumpTo({ center: [-122.4, 37.8], zoom: 11 }));
-  await page.waitForTimeout(4000);
-  await page.evaluate(() => window.tw.map.jumpTo({ center: [-73.1, 41.1], zoom: 11 }));
-  await page.waitForTimeout(4000);
+  for (const center of [[-122.4, 37.8], [-73.1, 41.1]]) {
+    const version = await page.evaluate((center) => {
+      const v = window.tw.anchor().version;
+      window.tw.map.jumpTo({ center, zoom: 18 });
+      return v;
+    }, center);
+    await page.waitForFunction((v) => window.tw.anchor().version > v, version);
+  }
   const before = await page.evaluate(() => window.twGraphs.n);
   await page.keyboard.press('m');
   await page.waitForFunction((n) => window.twGraphs.n > n, before, { timeout: 300000, polling: 500 });

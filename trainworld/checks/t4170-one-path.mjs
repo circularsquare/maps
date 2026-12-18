@@ -246,8 +246,8 @@ try {
       const idle = async (rows) => { const t0 = performance.now(); while (!window.t4170.settled(rows) && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 1500)); };
       await idle(what === 'a train count');
       const v0 = R.net.anchor?.version;
-      map.jumpTo({ center: far, zoom: 10 });
-      c.followView(far[0], far[1], 10);
+      map.jumpTo({ center: far, zoom: 18 });
+      c.followView(far[0], far[1], map.getZoom());
       const t0 = performance.now();
       while (R.net.anchor?.version === v0 && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
       const moved = R.net.anchor?.version !== v0;

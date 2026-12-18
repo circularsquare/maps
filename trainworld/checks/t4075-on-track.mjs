@@ -13,7 +13,7 @@ export async function nearNetwork({ page, act }) {
     const stop = stations.find(s => s.name === 'Suurekivi põik') ?? stations[0];
     return [stop.lng, stop.lat];
   });
-  await act.camera(station, 15);
+  await act.camera(station, 20);
   // Float32 positions lose sub-metre precision when the draw anchor is still on another continent.
   await page.waitForFunction(([lng, lat]) => {
     const { renderer, clock, toLocal } = window.tw, a = renderer.net?.anchor;
