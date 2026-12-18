@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 02:29 (orchestrator, answering t6960's question 1):** schematic --fix, with --note 'follow-up of unreleased T-6956, T-6957' so the batch pass can fold it with c775. Question: "T-6960 plan calls for changelog area lines but changelog.py add rejected that invalid area. Available areas include schematic, demand, scheduling, track and other. I would use schematic --fix since the change shows riders on the map and train panel. Which area should I use?"
 
+**Call made mid-build, 12-18 02:35 (orchestrator, to t6960):** Neon review findings: artifacts/trainworld/gemini/t6960-review.md (FIX, 1 finding). Fix it, rerun typecheck, the lineRuns tests and the gates, and report. A failing test: fix your own code and carry on; ask before changing a test's expected result or loosening a check.
+
 Planner p6956, 12-18, read-only, against master 333297ee3 plus notes/T-6957-plan.md (T-6957 building in tree t6957).
 Paths under `trainworld/app/src/` unless they start with `sim/`. Nothing here was run.
 
