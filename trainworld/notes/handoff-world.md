@@ -16,8 +16,14 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    -> 16,788), visits 11.2B -> 16.6B a year, SEEN 1.08 (her 12-18: "attractions floor of 5: sounds fine. triple places
    seems fine"). Changelog c793. Follow-ups filed: T-6986 (closed places + check() back to master's line, carried
    done-when 3), T-6987 (Bangkok temples' classes). A queue .cmd job needs ["cmd","/c",path].
-   Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live), then Turkey no-cut
-   folding its held jobs (t4562-ankara, t4876-ank-tr).
+   Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live).
+4b. **Held fixes are work to prepare** (her 12-18: "we should have these prepared"): rule in orchestrator-world.md;
+   status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
+   TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Running 12-18 ~11:10:
+   fit-board "before" measures (scratch/orchestrator/nocut-before.ps1, log scratch/nocut-before/summary.txt);
+   reach stage 1 helpers: A (UA, TR, CA; agent a86d75fbb7319745f, scratch/nocut-reach-a) and B (KH, TH, MM, PK, SA,
+   HT; agent a08b6dad2a5520ba9, scratch/nocut-reach-b). India 5, Brazil 5 already measured (T-6293): write to
+   borders.json with their combined jobs. Update the table at each step.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.

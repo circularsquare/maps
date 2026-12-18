@@ -72,6 +72,11 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   ~22:40: "in general *all rebuilds* should be no cut"): any rebuild (an airport move, a zone's unit move, a census
   refresh, a zone fix) in a country whose no-cut rebuild at its fitted reach hasn't run is held and folded into that
   country's no-cut rebuild, never run on its own. The rebuild order follows player priority below.
+  **A held job is work to prepare, not to park** (her 12-18: "we should actually prepare the 'no cut' fit for each of
+  these so that when we do the small fixes we also do the 'no cut' conversion ... we should have these prepared"):
+  every country with a held fix has a task on the borders line for its no-cut conversion, and its status (reach
+  source, fit-board measure, combined job) in notes/no-cut-plan.md "Countries with held fixes". Keep at least the next
+  one in player order prepared; when its fit is ready, its held fixes and its no-cut solve go in as one queue job.
 - Rebuild work across several countries is one task per country (her 12-10, splitting T-3033), so each lands and
   closes on its own and the launch retry limit counts real retries.
 

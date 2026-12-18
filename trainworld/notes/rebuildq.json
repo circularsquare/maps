@@ -1,5 +1,5 @@
 {
-  "world_cores": 6,
+  "world_cores": 4,
   "jobs": [
     {
       "id": "t3033-sa-w1",
@@ -26,10 +26,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6994"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -85,10 +85,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6992"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -144,10 +144,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6993"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -479,10 +479,10 @@
       "est_min": 60,
       "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6989"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -733,7 +733,13 @@
       "est_min": 150,
       "need_gb": 1.5,
       "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
-      "folded_into": "t4562-ankara"
+      "folded_into": "t4562-ankara",
+      "hold": {
+        "until": [
+          "T-6991"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
+      }
     },
     {
       "id": "t4562-ankara",
@@ -876,32 +882,6 @@
       }
     },
     {
-      "id": "t4876-ahw-ir",
-      "task": "T-4876",
-      "what": "Isfahan County built again on today's code so IFN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "teh,mas,ahw,isf,tab,sfb,kbh,urx,qom,qav,hmd,rsx,mvn,rur,sfd,yzd,bcq,ssh,znj,ark,kdh,gal,kkl,sff,ghc,sfg,lrs,mbv,sfh,neb,bon,faj,kbj,kbk,ksx,boe,arl,zad,grm,mvs,toj,dbx,bnb,nja,rfs,cbp,aol,lhj,mbw,kbl,swh,ilx,tnb,ssu,xba,kbm,kbg,sfj,mbu,bcr,dsi,szv,jhm,isc,bjn,izh,mma,zbo,aiu,sqq,qes,jav,sdz,ghe,sej,bcs,dmv,svx,nza,ssn,tkx,kkh,kva,tbs",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 105,
-      "need_gb": 1.3,
-      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md | world data orch 14 12-12 07:40: widened --rows to every member of its solve unit lacking a res-9 copy (scratchpad widen.py, the resgap method) and lifted; her 12-12: idle cores take whatever is ready"
-    },
-    {
       "id": "t3375-kyi",
       "task": "T-3375",
       "what": "Kyiv (kyi) rebuilt with its five metro_fill Ivankiv hromadas (1,524 people), then Ukraine's solve unit join and a freeze",
@@ -928,10 +908,10 @@
       "need_gb": 2,
       "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6988"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -959,10 +939,10 @@
       "est_min": 60,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6992"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -1018,10 +998,10 @@
       "est_min": 40,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6992"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -1077,10 +1057,10 @@
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6993"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -1135,10 +1115,10 @@
       "est_min": 2,
       "note": "unregisters knd; keep adjacent to t5571-kh-build",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6989"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
     },
     {
@@ -1169,37 +1149,11 @@
       "est_min": 30,
       "note": "retired row gives nothing; exit 3 names the restore.py undo",
       "hold": {
-        "her": {
-          "on": "2026-12-15",
-          "words": "can we stop doing airport rebuilds? ... we're going to have to rebuild these areas with no cut so we should be doing them together with no cut procedure."
-        }
+        "until": [
+          "T-6989"
+        ],
+        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
       }
-    },
-    {
-      "id": "t6814-us-build",
-      "task": "T-6814",
-      "what": "the nine US metros built again at the US reach (airport jobs on terminals, OSM water with piers cut, hospitals mapped as relations) and Kauai, which no solve reaches; no solve",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "build",
-        "T-6814",
-        "bal,bos,nhv,nyc,phl,pvd,spf,wdc,wor,kuc",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "need_gb": 4,
-      "est_min": 150,
-      "note": "replaces t1933-us (T-1933, T-203, T-3568); 14 state extracts to download (about 1.8 GB); rows end gated and wait for t6814-us-solve; world_run backs up the countries the rows touch"
     }
   ]
 }

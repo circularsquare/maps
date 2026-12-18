@@ -100,3 +100,26 @@ fit-board hold are in notes/T-6263-plan.md.
    published cross-border counts (T-5549).
 4. The rest of the world, country by country as each is looked at: China next, then the US with its state lines
    (her 12-13: "lets do china before US actually").
+
+## Countries with held fixes (her 12-18: "we should have these prepared")
+
+A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one
+queue job. Prepared means: (1) a reach from its census or survey (commuters between our zones, or trip shares by
+distance, as notes/T-6293.md and T-6293-asia.md did), else by analogy with measured countries, never under her 5 km
+floor; written to borders.json `commute_reach_km`; (2) its with-cut game measured on the fit board ("before");
+(3) the combined job written and its held jobs folded into it. Update this table at every step; order by player
+priority (docs/orchestrator-world.md). Done countries leave the table.
+
+| Country | Task | Held jobs | Reach | Fit board | Combined job |
+|---|---|---|---|---|---|
+| Ukraine | T-6988 | t3375-kyi | not looked at | no | no |
+| Cambodia | T-6989 | t2107-kh, t5571-kh-ret, t5571-kh-build | not looked at | no | no |
+| Thailand, Myanmar | T-6990 | t4366-mso-plan, t4366-origins (after T-6646) | not looked at | no | no |
+| Turkey | T-6991 | t4562-ankara, t4876-ank-tr | not looked at | no | no |
+| India | T-6992 | t3033-in-*, t5059-in-plan, t4876-mum-in-maharashtra, t5571-in-* | ~5 km, census 2011 B-28 (T-6293); not in borders.json | no | no |
+| Pakistan | T-6993 | t3033-pk-*, t4366-mwh-plan, t5571-pk-* | not looked at | no | no |
+| Saudi Arabia | T-6994 | t3033-sa-*, t4876-riy-sa | not looked at | no | no |
+| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca | not looked at (census has flows) | no | no |
+| Brazil | T-6996 | t3747-br (failed 12-09) | 5 km, census 2010 centre-west (T-6293); not in borders.json | at 10 km (T-6732 rule) | no |
+| Haiti | T-6997 | t3754-relax, t3754-run | not looked at | no | no |
+| (all zones) | T-4722 | t4722-spikes, t4722-outlines | outlines only, no solve: not a no-cut job | | |
