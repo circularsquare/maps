@@ -1,9 +1,13 @@
 //! One owner for which platforms a turning run end uses (`Network::end_turn`, T-7000) and the shared arrival-side
 //! scissors lookup (`TurnNeed`, `other_platform_slot`, `Network::turn_need`, `Network::arrival_start`,
-//! `Network::throat_crossover`) used by both service building and D2 scissors placement.
+//! `Network::throat_crossover`, `Network::throat_scissors`) used by both service building and D2 scissors placement.
+//! The finder walks every pair a plain joint offers that the line runs on (`Network::throat_walk`).
 
+use super::xo_room::ThroatStep;
 use super::{path_dir, path_edge, path_key, Network, PathEntry};
 use crate::track::compile::TrackId;
+use crate::track::pair_walk::placement::pair_on;
+use crate::track::shunt::WALK_LEGS;
 
 /// Where a line's run turns back at a stop on a piece of 2+ tracks: the track `slot_in` it arrives on and the track
 /// `slot_out` across the crossover it leaves on.
@@ -25,23 +29,37 @@ impl TurnNeed {
     }
 }
 
+/// One piece along an `EndAlt`'s scissors branch, with its walk direction (`true` toward end B) and alternate slot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AltStep {
+    pub edge: u32,
+    pub fwd: bool,
+    pub alt_slot: usize,
+}
+
 /// Arrival-side scissors turning onto a partner platform track at a 2+-track Terminal end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EndAlt {
     /// Platform piece the train arrives and leaves on.
     pub piece: u32,
-    /// Arrival track slot on `piece`.
-    pub slot_used: usize,
     /// Alternate platform track slot on `piece` (`other_platform_slot`).
     pub slot_alt: usize,
     /// Alternate platform `TrackId` on `piece`.
     pub alt_track: TrackId,
-    /// Direction walking out from the platform on the arrival side (`true` toward piece end B).
-    pub arr_fwd: bool,
     /// Trailing scissors leg: `(crossover single edge, host mid piece)`.
     pub xo_trail: (u32, u32),
     /// Facing scissors leg: `(crossover single edge, host mid piece)`.
     pub xo_face: (u32, u32),
+    /// Pieces along the arrival-side branch from `piece` through the farther scissors leg's host.
+    pub branch: [AltStep; WALK_LEGS],
+    /// Number of valid entries in `branch`.
+    pub branch_len: u8,
+}
+
+impl EndAlt {
+    pub fn branch(&self) -> &[AltStep] {
+        &self.branch[..self.branch_len as usize]
+    }
 }
 
 /// Which platforms a run's turning end uses, decided once in `Network::end_turn` when service is built.
@@ -104,21 +122,91 @@ impl Network {
         Some((need.edge, s, fwd, [need.slot_in, need.slot_out]))
     }
 
-    fn throat_crossover_info(&self, need: &TurnNeed, facing: Option<bool>) -> Option<(u32, u32)> {
-        let (e, s, fwd, slots) = self.arrival_start(need)?;
-        let (single, mid_e, _, _) = self.crossover_on_side_info(need.station, e, s, fwd, slots, facing)?;
-        Some((single, mid_e))
-    }
-
     /// The crossover of `need`'s two tracks nearest its platform on the arrival side, within the terminal throat
-    /// (trailing or facing as `facing` asks, either where None).
-    pub(in crate::track) fn throat_crossover(&self, need: &TurnNeed, facing: Option<bool>) -> Option<u32> {
-        self.throat_crossover_info(need, facing).map(|x| x.0)
+    /// (trailing or facing as `facing` asks, either where None), on `line`'s tracks where given.
+    pub(in crate::track) fn throat_crossover(
+        &self,
+        need: &TurnNeed,
+        facing: Option<bool>,
+        line: Option<[&[PathEntry]; 2]>,
+    ) -> Option<u32> {
+        let (e, s, fwd, slots) = self.arrival_start(need)?;
+        self.crossover_on_side_info(need.station, e, s, fwd, slots, facing, line).map(|x| x.0)
     }
 
-    /// Decide which platforms a turning end at `station` uses, from its arriving and departing entries and whether the
-    /// player picked a platform (`set`).
-    pub(in crate::track) fn end_turn(&self, station: u32, arrive: PathEntry, depart: PathEntry, set: bool) -> EndTurn {
+    /// Nearest arrival-side branch of `need` holding both a trailing and a facing crossover leg on `line`'s tracks
+    /// (or any pair where `line` is `None`), returning `(xo_trail, xo_face, branch, branch_len)` where `branch` runs
+    /// from `need.edge` through the farther leg's host.
+    pub(in crate::track) fn throat_scissors(
+        &self,
+        need: &TurnNeed,
+        line: Option<[&[PathEntry]; 2]>,
+    ) -> Option<((u32, u32), (u32, u32), [AltStep; WALK_LEGS], u8)> {
+        let (e, s, fwd, slots) = self.arrival_start(need)?;
+        let (xo_trail, xo_face, steps, len) = self.throat_walk(need.station, e, s, fwd, slots, line, |branch| {
+            let last = branch.last()?;
+            let last_t = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(false));
+            let last_f = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(true));
+            if last_t.is_none() && last_f.is_none() {
+                return None;
+            }
+            let find = |facing: bool, at_last: Option<(u32, u32, u32, [usize; 2], bool)>| {
+                branch[..branch.len() - 1]
+                    .iter()
+                    .find_map(|st| self.crossover_at_node_info(st.edge, st.fwd as u32, st.slots, Some(facing)))
+                    .or(at_last)
+                    .map(|(xo, mid_e, _, _, _)| (xo, mid_e))
+            };
+            let trail = find(false, last_t)?;
+            let face = find(true, last_f)?;
+            let mut steps = [ThroatStep { edge: 0, fwd: false, slots: [0, 0] }; WALK_LEGS];
+            let len = branch.len().min(WALK_LEGS);
+            steps[..len].copy_from_slice(&branch[..len]);
+            Some((trail, face, steps, len))
+        })?;
+        let mut out = [AltStep::default(); WALK_LEGS];
+        let mut out_len = 0usize;
+        let (mut seen_trail, mut seen_face) = (false, false);
+        for &st in &steps[..len] {
+            out[out_len] = AltStep { edge: st.edge, fwd: st.fwd, alt_slot: st.slots[1] };
+            out_len += 1;
+            if st.edge == xo_trail.1 {
+                seen_trail = true;
+            }
+            if st.edge == xo_face.1 {
+                seen_face = true;
+            }
+        }
+        let mut cur = steps[len - 1];
+        while !(seen_trail && seen_face) && out_len < WALK_LEGS {
+            let Some((oe, ow, nslots)) = pair_on(self, cur.edge, cur.fwd as u32, cur.slots) else { break };
+            if out[..out_len].iter().any(|s| s.edge == oe) {
+                break;
+            }
+            let nfwd = ow == 0;
+            out[out_len] = AltStep { edge: oe, fwd: nfwd, alt_slot: nslots[1] };
+            out_len += 1;
+            if oe == xo_trail.1 {
+                seen_trail = true;
+            }
+            if oe == xo_face.1 {
+                seen_face = true;
+            }
+            cur = ThroatStep { edge: oe, fwd: nfwd, slots: nslots };
+        }
+        Some((xo_trail, xo_face, out, out_len as u8))
+    }
+
+    /// Decide which platforms a turning end at `station` uses, from its arriving and departing entries, whether the
+    /// player picked a platform (`set`), and the line's paths.
+    pub(in crate::track) fn end_turn(
+        &self,
+        station: u32,
+        arrive: PathEntry,
+        depart: PathEntry,
+        set: bool,
+        line: [&[PathEntry]; 2],
+    ) -> EndTurn {
         let e_stub = path_edge(arrive);
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
@@ -141,10 +229,8 @@ impl Network {
             let key_alt = recs.recs()[slot_alt].key;
             let alt_track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key_alt)?;
             let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
-            let (_, _, arr_fwd, _) = self.arrival_start(&need)?;
-            let xo_trail = self.throat_crossover_info(&need, Some(false))?;
-            let xo_face = self.throat_crossover_info(&need, Some(true))?;
-            Some(EndAlt { piece: e_stub, slot_used, slot_alt, alt_track, arr_fwd, xo_trail, xo_face })
+            let (xo_trail, xo_face, branch, branch_len) = self.throat_scissors(&need, Some(line))?;
+            Some(EndAlt { piece: e_stub, slot_alt, alt_track, xo_trail, xo_face, branch, branch_len })
         })();
         let spreads = alt.is_some();
         let places = if spreads { 2 } else { 1 };

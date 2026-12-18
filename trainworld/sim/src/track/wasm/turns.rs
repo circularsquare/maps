@@ -371,7 +371,8 @@ impl TrackApi {
                     #[cfg(test)]
                     let pre_fits = (c.far.is_none() && crate::track::net::bound_mode() == crate::track::net::Bound::Check)
                         .then(|| self.w.net.turn_room(need.station, need.edge, need.dir_in, [need.slot_in, need.slot_out]).fits(facing, need.is_terminal));
-                    let ok = self.lay_turn(&need, start, facing, built, cap, turn, &walks, out);
+                    let line = c.far.is_none().then_some([all.as_slice(), &[][..]]);
+                    let ok = self.lay_turn(&need, start, facing, built, cap, turn, &walks, line, out);
                     #[cfg(test)]
                     if ok {
                         if let Some(fits) = pre_fits {
@@ -487,13 +488,15 @@ impl TrackApi {
     /// Lay a turnback for `need` walking out from `start` (`arrival_start`, or `far_start` past the platform; the facing
     /// leg of a scissors where `facing`), nearest the platform within the terminal throat; false where none fits. T-5462:
     /// where the other leg is there already, on its two nodes as an X scissors when it takes one.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn lay_turn(
         &mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool,
-        built: bool, cap: Option<f64>, turn: Option<FarTurn<'_>>, walks: &[Walk<'_>], out: &mut Laid,
+        built: bool, cap: Option<f64>, turn: Option<FarTurn<'_>>, walks: &[Walk<'_>],
+        line: Option<[&[PathEntry]; 2]>, out: &mut Laid,
     ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
-        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing));
+        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line);
         let x_host = mate.filter(|&(x, mid_e, w, pair)| {
             net.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && net.host_room(mid_e, w, pair, turn)
         });
@@ -662,13 +665,14 @@ impl TrackApi {
     /// scissors does not lay orphan scissors on another pair first).
     fn cycle_has_terminal_scissors(&self, cy: &Cycle) -> bool {
         let net = &self.w.net;
+        let line = Some([cy.runs[0].as_slice(), cy.runs[1].as_slice()]);
         [cy.runs[0].last().copied(), cy.runs[1].last().copied()].into_iter().flatten().all(|a| {
             let station = net.path_nodes(a).1;
             if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
                 return true;
             }
             let Some(need) = net.turn_need(a) else { return true };
-            [false, true].into_iter().all(|f| net.throat_crossover(&need, Some(f)).is_some())
+            [false, true].into_iter().all(|f| net.throat_crossover(&need, Some(f), line).is_some())
         })
     }
 
@@ -836,10 +840,12 @@ impl TrackApi {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
-                if self.w.net.throat_crossover(&need, Some(facing)).is_none() {
+                if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l))).is_none() {
+                    let [p0, p1] = self.stored_paths(l);
+                    let (p0, p1) = (p0.to_vec(), p1.to_vec());
                     let mark = out.mark();
                     let start = self.w.net.arrival_start(&need);
-                    if self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], out)
+                    if self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], Some([&p0, &p1]), out)
                         && self.on_dropped(l, &out.singles[mark[5]..])
                     {
                         self.unlay_to(out, mark);
@@ -869,9 +875,10 @@ impl TrackApi {
     }
 
     pub(in crate::track::wasm) fn line_scissors(&self, l: u32, mut scissors: impl FnMut(u32)) {
+        let line = Some(self.stored_paths(l));
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
-                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing)) {
+                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing), line) {
                     scissors(x);
                 }
             }

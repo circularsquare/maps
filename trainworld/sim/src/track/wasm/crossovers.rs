@@ -8,7 +8,7 @@
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
-use crate::track::pair_walk::placement::{pair_through_joint, split_pair, Walk};
+use crate::track::pair_walk::placement::{split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
@@ -1303,8 +1303,8 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         let Some(alt) = ls.ends[r].alt else { continue };
         let run = r as u8;
         let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
-        let (e_stub, slot_used, slot_alt, alt_track, arr_fwd, xo_trail, xo_face) =
-            (alt.piece, alt.slot_used, alt.slot_alt, alt.alt_track, alt.arr_fwd, alt.xo_trail, alt.xo_face);
+        let (e_stub, slot_alt, alt_track, xo_trail, xo_face) =
+            (alt.piece, alt.slot_alt, alt.alt_track, alt.xo_trail, alt.xo_face);
         if !net.edge_ok(e_stub) {
             continue;
         }
@@ -1317,15 +1317,15 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
             let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
             rows.push([pe as f64, at as f64, w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0), dir as f64, stretch as f64, -1.0]);
         };
-        // Step A: walk from `station` along the arrival side on `slot_alt` until past both opposing crossover hosts.
-        let (mut cur_e, mut cur_fwd, mut cur_slots) = (e_stub, arr_fwd, [slot_used, slot_alt]);
-        let (mut seen_trail, mut seen_face) = (false, false);
-        let mut seen_walk = vec![e_stub];
-        for _ in 0..WALK_LEGS {
-            let (w0, w1) = if cur_e == e_stub {
+        // Step A: emit rows along `alt`'s arrival-side scissors branch on its alternate track slots.
+        for &step in alt.branch() {
+            if !net.edge_ok(step.edge) {
+                continue;
+            }
+            let (w0, w1) = if step.edge == e_stub {
                 if let Some(c) = net.platform_cover(station).into_iter().find(|c| c.piece == e_stub) {
                     let len = net.edge_len[e_stub as usize].max(1e-9);
-                    if cur_fwd {
+                    if step.fwd {
                         (c.from / len, 1.0)
                     } else {
                         (0.0, c.to / len)
@@ -1336,29 +1336,12 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
             } else {
                 (0.0, 1.0)
             };
-            if let Some(key_alt) = net.edge_recs.get(cur_e as usize).and_then(|r| r.recs().get(cur_slots[1])).map(|r| r.key) {
-                if !used_edge_keys.contains(&(cur_e, key_alt)) {
-                    let dir = if cur_fwd { 0 } else { 1 };
-                    push_piece_row(&mut rows, cur_e, cur_slots[1], w0, w1, dir);
+            if let Some(key_alt) = net.edge_recs.get(step.edge as usize).and_then(|r| r.recs().get(step.alt_slot)).map(|r| r.key) {
+                if !used_edge_keys.contains(&(step.edge, key_alt)) {
+                    let dir = if step.fwd { 0 } else { 1 };
+                    push_piece_row(&mut rows, step.edge, step.alt_slot, w0, w1, dir);
                 }
             }
-            if cur_e == xo_trail.1 {
-                seen_trail = true;
-            }
-            if cur_e == xo_face.1 {
-                seen_face = true;
-            }
-            if seen_trail && seen_face {
-                break;
-            }
-            let Some((oe, ow, nslots)) = pair_through_joint(net, cur_e, cur_fwd as u32, cur_slots) else { break };
-            if seen_walk.contains(&oe) {
-                break;
-            }
-            seen_walk.push(oe);
-            cur_e = oe;
-            cur_fwd = ow == 0;
-            cur_slots = nslots;
         }
         // Step B: continuing half-platform stub at a through node station (non-anchor).
         if net.anchor_of(station).is_none() && net.port_count(station) >= 2 {

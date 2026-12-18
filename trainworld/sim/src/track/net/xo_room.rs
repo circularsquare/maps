@@ -3,9 +3,17 @@
 //! call.
 
 use super::*;
-use crate::track::pair_walk::placement::{any_steps, pair_on, pair_through_joint, split_pair, Walk};
+use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, PLAT_TURNOUT_CLEAR, THROAT_MAX_M};
+
+/// One piece visited by `Network::throat_walk`: its id, walk direction (`true` toward end B), and tracked slot pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::track) struct ThroatStep {
+    pub edge: u32,
+    pub fwd: bool,
+    pub slots: [usize; 2],
+}
 
 /// Upper bound on whether `lay_turn` can place a non-far turnback crossover for `(station, edge, dir_in, slots)`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -330,43 +338,106 @@ impl Network {
         facing_hit
     }
 
+    /// Walk out depth-first from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`, at most
+    /// `WALK_LEGS` pieces, no piece twice, stopping at anchor obstacles, and at 3+ port junctions taking only
+    /// `pair_on`), taking every pair a plain joint offers (`any_steps`) that `line` runs at least one track of (or
+    /// every pair where `line` is `None`). Returns the nearest branch result for which `hit` returns `Some`.
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::track) fn throat_walk<T>(
+        &self,
+        station: u32,
+        edge: u32,
+        start_s: f64,
+        fwd: bool,
+        slots: [usize; 2],
+        line: Option<[&[PathEntry]; 2]>,
+        mut hit: impl FnMut(&[ThroatStep]) -> Option<T>,
+    ) -> Option<T> {
+        let mut branch = Vec::with_capacity(WALK_LEGS);
+        let mut best: Option<(f64, T)> = None;
+        self.throat_walk_dfs(station, edge, start_s, fwd, slots, 0.0, line, &mut branch, &mut hit, &mut best);
+        best.map(|(_, v)| v)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn throat_walk_dfs<T>(
+        &self,
+        station: u32,
+        edge: u32,
+        start_s: f64,
+        fwd: bool,
+        slots: [usize; 2],
+        dist: f64,
+        line: Option<[&[PathEntry]; 2]>,
+        branch: &mut Vec<ThroatStep>,
+        hit: &mut impl FnMut(&[ThroatStep]) -> Option<T>,
+        best: &mut Option<(f64, T)>,
+    ) {
+        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false).is_some() {
+            return;
+        }
+        let next_dist = dist + if fwd { self.edge_len[edge as usize] - start_s } else { start_s };
+        if next_dist > THROAT_MAX_M + 1e-6 && !self.is_crossover_host(edge) {
+            return;
+        }
+        if best.as_ref().is_some_and(|(d, _)| next_dist >= *d - 1e-6) {
+            return;
+        }
+        branch.push(ThroatStep { edge, fwd, slots });
+        if let Some(val) = hit(branch) {
+            *best = Some((next_dist, val));
+            branch.pop();
+            return;
+        }
+        if branch.len() < WALK_LEGS {
+            let w = fwd as u32;
+            let next: Vec<(u32, u32, [usize; 2])> = if let Some(pair) = pair_on(self, edge, w, slots) {
+                vec![pair]
+            } else if self.port_count(self.end_node(edge, w)) < 3 {
+                let mut steps = any_steps(self, edge, w, slots);
+                if let Some(paths) = line {
+                    steps.retain(|&(oe, _, nslots)| {
+                        let recs = self.edge_recs[oe as usize].recs();
+                        let keys = [recs[nslots[0]].key, recs[nslots[1]].key];
+                        paths.iter().any(|path| path.iter().any(|&p| path_edge(p) == oe && keys.contains(&path_key(p))))
+                    });
+                }
+                steps
+            } else {
+                vec![]
+            };
+            for (oe, ow, nslots) in next {
+                if branch.iter().any(|s| s.edge == oe) {
+                    continue;
+                }
+                let nfwd = ow == 0;
+                let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
+                self.throat_walk_dfs(station, oe, nstart_s, nfwd, nslots, next_dist, line, branch, hit, best);
+            }
+        }
+        branch.pop();
+    }
+
     /// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`) without crossing any station,
-    /// returning `(single, mid_e, mid_other_w, mid_slots)` for the first existing crossover single between `slots[0]`
-    /// and `slots[1]` matching `facing` (trailing, facing, or either).
+    /// returning `(single, mid_e, mid_other_w, mid_slots)` for the nearest existing crossover single between `slots[0]`
+    /// and `slots[1]` matching `facing` (trailing, facing, or either), on `line`'s tracks where given.
+    #[allow(clippy::too_many_arguments)]
     pub(in crate::track) fn crossover_on_side_info(
         &self,
         station: u32,
-        mut edge: u32,
-        mut start_s: f64,
-        mut fwd: bool,
-        mut slots: [usize; 2],
+        edge: u32,
+        start_s: f64,
+        fwd: bool,
+        slots: [usize; 2],
         facing: Option<bool>,
+        line: Option<[&[PathEntry]; 2]>,
     ) -> Option<(u32, u32, u32, [usize; 2])> {
-        let mut dist = 0.0;
-        let mut seen = vec![edge];
-        for _ in 0..WALK_LEGS {
-            if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false).is_some() {
-                return None;
-            }
-            dist += if fwd { self.edge_len[edge as usize] - start_s } else { start_s };
-            if dist > THROAT_MAX_M + 1e-6 && !self.is_crossover_host(edge) {
-                return None;
-            }
-            let w = fwd as u32;
-            if let Some((single, mid_e, mid_other_w, mid_slots, _)) = self.crossover_at_node_info(edge, w, slots, facing) {
-                return Some((single, mid_e, mid_other_w, mid_slots));
-            }
-            let (oe, ow, nslots) = pair_through_joint(self, edge, w, slots)?;
-            if seen.contains(&oe) {
-                return None;
-            }
-            seen.push(oe);
-            edge = oe;
-            fwd = ow == 0;
-            start_s = if fwd { 0.0 } else { self.edge_len[oe as usize] };
-            slots = nslots;
-        }
-        None
+        self.throat_walk(station, edge, start_s, fwd, slots, line, |branch| {
+            let last = branch.last()?;
+            let (single, mid_e, mid_other_w, mid_slots, _) =
+                self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, facing)?;
+            Some((single, mid_e, mid_other_w, mid_slots))
+        })
     }
 
     /// Whether existing crossover host `e` has room past its far switch `w` for `turn`'s shunt (always true for
@@ -433,9 +504,14 @@ impl Network {
             return TurnRoom::default();
         };
         let mate_for = |f: bool| {
-            self.crossover_on_side_info(station, e, start_s, fwd, slots, Some(f)).is_some_and(|(x, mid_e, w, pair)| {
-                self.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && self.host_room(mid_e, w, pair, None)
+            self.throat_walk(station, e, start_s, fwd, slots, None, |branch| {
+                let last = branch.last()?;
+                let (x, mid_e, w, pair, _) =
+                    self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(f))?;
+                (self.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && self.host_room(mid_e, w, pair, None))
+                    .then_some(())
             })
+            .is_some()
         };
         let mate = [mate_for(false), mate_for(true)];
         let mut seen = vec![e];
