@@ -33,23 +33,57 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back };
 }
 
-const NO_BACK: number[] = [];
+const NO_PATH: number[] = [];
+const ownPaths = new WeakMap<RunRows, number[]>();
 const backPaths = new WeakMap<RunRows, number[]>();
+
+function foldPath(rows: readonly number[], cache: WeakMap<RunRows, number[]>, rr: RunRows): number[] {
+  let out = cache.get(rr);
+  if (out) return out;
+  out = [];
+  for (let i = 0; i < rows.length; i += ROW) {
+    const p = (rows[i] << 1) | rows[i + 4];
+    if (!out.length || out[out.length - 1] !== p) out.push(p);
+  }
+  cache.set(rr, out);
+  return out;
+}
+
+/** Run 0's piece path (`edge << 1 | dir`, consecutive entries on one piece and way folded into one, matching `app_path`)
+ * derived from `rr.own`, empty when `rr` is absent or empty. Cached by `rr` so callers keep reference equality across builds. */
+export function ownPathOf(rr: RunRows | undefined): number[] {
+  return rr && rr.own.length ? foldPath(rr.own, ownPaths, rr) : NO_PATH;
+}
+
+/** The path a drawn train follows for run 0: `ownPathOf(l.runRows)` for a rail line with rows, else `l.path` (a bus,
+ * ferry, or a line with no running service). */
+export function runPathOf(l: { bus?: unknown; path: number[]; runRows?: RunRows }): number[] {
+  return !l.bus && l.runRows?.own.length ? ownPathOf(l.runRows) : l.path;
+}
+
+/** Per folded entry of `rows` (`rr.own` or `rr.back`, matching `ownPathOf`/`backPathOf`), its `[min(w0), max(w1)]` window. */
+export function foldedRowWindows(rows: readonly number[]): number[] {
+  const out: number[] = [];
+  let last = -1;
+  for (let i = 0; i < rows.length; i += ROW) {
+    const p = (rows[i] << 1) | rows[i + 4], w0 = rows[i + 2], w1 = rows[i + 3];
+    if (p !== last) {
+      out.push(w0, w1);
+      last = p;
+    } else {
+      const k = out.length - 2;
+      if (w0 < out[k]) out[k] = w0;
+      if (w1 > out[k + 1]) out[k + 1] = w1;
+    }
+  }
+  return out;
+}
 
 /** T-4814: the return run's piece path (`edge << 1 | dir`, consecutive entries on one piece and way folded into one,
  * matching `app_path`) derived from `rr.back`, empty when `rr` is absent or mirrored. Cached by `rr` so callers keep
  * reference equality across builds. */
 export function backPathOf(rr: RunRows | undefined): number[] {
-  if (!rr || !rr.back.length) return NO_BACK;
-  let out = backPaths.get(rr);
-  if (out) return out;
-  out = [];
-  for (let i = 0; i < rr.back.length; i += ROW) {
-    const p = (rr.back[i] << 1) | rr.back[i + 4];
-    if (!out.length || out[out.length - 1] !== p) out.push(p);
-  }
-  backPaths.set(rr, out);
-  return out;
+  return rr && rr.back.length ? foldPath(rr.back, backPaths, rr) : NO_PATH;
 }
 
 /** Whether the line's trains run on track `track` of `piece`. A mirrored run's rows back are not sent: on a pair drawn

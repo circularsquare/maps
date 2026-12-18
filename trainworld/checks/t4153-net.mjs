@@ -2,8 +2,10 @@
 // lines, the station buildings' kept layouts) against one built from scratch, after every edit of a random series on a
 // real save: the worker's own code (`stateSteps` in workers/clockMain.ts) run in Node on the track model (WASM), with
 // `?patch=check` on, which builds every network a second time from a new cache and compares the two byte for byte
-// (T-1029, `checkNet`), and works the bands out whole beside the kept ones (T-2238, `setBandCheck`). Each seed first puts
-// a station between the stops of a line on blueprint track. Between states with trips, the worker can send rows
+// (T-1029, `checkNet`), and works the bands out whole beside the kept ones (T-2238, `setBandCheck`). Each seed first removes
+// the first stop of a running line with 3+ stops while a train stands there, checking that every train end stays on its
+// line's stroke in the early owed network, then puts a station between the stops of a line on blueprint track, and checks
+// steady-state run paths after every settled build. Between states with trips, the worker can send rows
 // and a network while services are owed. Also covered are builds dropped part way, undo and redo
 // chains, and now and then a move of the draw anchor. Any check's error fails the run.
 //   node trainworld/checks/t4153-net.mjs [seeds] [steps] [asia|nyc|<file.save>]   (from the maps root; 2 seeds of 12 steps
@@ -32,15 +34,34 @@ import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 
 const TRAFFIC = process.argv.includes('--traffic');
 let lastNetMsg = null;
+let mergedNet = null, lastState = null, lastTrips = null;
+const owedNets = [];
+function mergeForCheck(net) {
+  const ok = app.mergeNet(mergedNet, net);
+  if (!ok) { mergedNet = null; return null; }
+  app.netIn(net);
+  mergedNet = net;
+  return net;
+}
 // (what a post transfers is detached, as in the worker: an array the worker keeps and posts by mistake shows up, T-4187)
 globalThis.postMessage = (m, o) => {
-  if (TRAFFIC && m?.kind === 'state' && m.state?.net) lastNetMsg = structuredClone(m.state.net);
+  if (m?.kind === 'state' && m.state?.net) {
+    if (TRAFFIC) lastNetMsg = structuredClone(m.state.net);
+    if (!SELF) {
+      const cloned = structuredClone(m.state.net);
+      const merged = mergeForCheck(cloned);
+      lastState = m.state;
+      if (merged && cur?.owes_trains()) owedNets.push({ net: structuredClone(merged), state: m.state });
+    }
+  } else if (m?.kind === 'trips' && !SELF) {
+    lastTrips = { epoch: m.epoch, trips: m.trips.slice(), ends: m.ends.slice(), bays: m.bays.slice() };
+  }
   for (const b of o?.transfer ?? []) if (b instanceof ArrayBuffer && !b.detached && b.byteLength) b.transfer();
 };
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf } from '@app/src/map/networkEval.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, bandShiftAt, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -75,6 +96,10 @@ function load() {
   app.cs.epoch = 8 * 3600;
   app.syncFrame();
   app.forget(true);
+  mergedNet = null;
+  lastState = null;
+  lastTrips = null;
+  owedNets.length = 0;
   const ni = api.nodes_info(), xs = [], ys = [];
   for (let i = 0; i < ni.length; i += 10) { xs.push(ni[i + 1]); ys.push(ni[i + 2]); }
   xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
@@ -108,6 +133,296 @@ function state(stopAt = Infinity) {
     if (g.next().done) return true;
   }
 }
+/** T-6974: steady-state check on every running rail line once nothing is owed.
+ * Asserts run paths, matched rows (`matchRunRows` === direct spine index), and run-row windows === spine windows. */
+function checkSteadyState() {
+  if (SELF || !lastState || cur?.owes_trains()) return;
+  const sameArr = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
+  const shareOf = (m, len) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
+  const spineWin = (lr, v) => {
+    const q0 = lr.rows[v[0]], len = app.posted.edges.get(q0.piece)?.lengthM ?? 0;
+    let lo = Infinity, hi = -Infinity;
+    for (const i of v) (lo = Math.min(lo, lr.rows[i].from)), (hi = Math.max(hi, lr.rows[i].to));
+    return [shareOf(lo, len), shareOf(hi, len)];
+  };
+  const edgeLen = { get: (id) => app.posted.edges.get(id)?.lengthM };
+  const lineRails = lastState.render?.lineRails;
+  for (const l of app.posted.lines.values()) {
+    if (!l.ok || l.bus || !l.running || !l.runRows?.own.length) continue;
+    const own = app.ownPathOf(l.runRows);
+    const rrWins = app.foldedRowWindows(l.runRows.own);
+    const lr = lineRails?.get(l.id);
+    const allBuilt = l.path.every((p) => app.posted.edges.get(p >> 1)?.built);
+    if (allBuilt) {
+      if (!sameArr(own, l.path)) errors.push(`T-6974 steady-state: line ${l.id} ownPathOf (${own.length}) differs from l.path (${l.path.length})`);
+      else if (lr) {
+        const fwd = [];
+        lr.rows.forEach((q, i) => { if (q.branch === -1 && q.appEntry >= 0 && q.run === 0) (fwd[q.appEntry] ??= []).push(i); });
+        const matched = app.matchRunRows(lr, 0, own, rrWins, edgeLen);
+        for (let k = 0; k < own.length; k++) {
+          if (!fwd[k]?.length) continue;
+          if (!sameArr(matched[k], fwd[k])) {
+            errors.push(`T-6974 steady-state: line ${l.id} run 0 entry ${k} matched ${matched[k]} vs sp.fwd ${fwd[k]}`);
+            break;
+          }
+          const [slo, shi] = spineWin(lr, fwd[k]);
+          if (Math.abs(slo - rrWins[k * 2]) > 1e-4 || Math.abs(shi - rrWins[k * 2 + 1]) > 1e-4) {
+            errors.push(`T-6974 steady-state: line ${l.id} run 0 entry ${k} spine win [${slo.toFixed(4)},${shi.toFixed(4)}] vs runRows [${rrWins[k * 2].toFixed(4)},${rrWins[k * 2 + 1].toFixed(4)}]`);
+            break;
+          }
+        }
+      }
+    } else if (lr) {
+      const matched = app.matchRunRows(lr, 0, own, rrWins, edgeLen);
+      for (let k = 0; k < own.length; k++) {
+        if (!matched[k]?.length || lr.rows[matched[k][0]].branch !== -1) {
+          errors.push(`T-6974 steady-state: partly-built line ${l.id} ownPathOf entry ${k} (${own[k]}) missed sp.fwd`);
+          break;
+        }
+      }
+    }
+    const back = app.backPathOf(l.runRows);
+    if (back.length && lr) {
+      const spBack = [];
+      lr.rows.forEach((q, i) => { if (q.branch === -1 && q.appEntry >= 0 && q.run === 1) (spBack[q.appEntry] ??= []).push(i); });
+      const at = (a) => { const q = lr.rows[spBack[a]?.[0] ?? -1]; return q ? (q.piece << 1) | q.dir : -1; };
+      const fits = (o) => back.every((p, j) => at(o + j) === p);
+      const first = spBack.findIndex((v) => !!v && !(lr.rows[v[0]].flags & app.LINE_FADED));
+      let o = first >= 0 && fits(first) ? first : -1;
+      for (let k = 0; o < 0 && k + back.length <= spBack.length; k++) if (fits(k)) o = k;
+      if (o < 0) errors.push(`T-6974 steady-state: line ${l.id} backPathOf (${back.length}) does not line up with sp.back`);
+      else {
+        const bw = app.foldedRowWindows(l.runRows.back);
+        const bm = app.matchRunRows(lr, 1, back, bw, edgeLen);
+        for (let j = 0; j < back.length; j++) {
+          if (!sameArr(bm[j], spBack[o + j])) {
+            errors.push(`T-6974 steady-state: line ${l.id} run 1 entry ${j} matched ${bm[j]} vs sp.back ${spBack[o + j]}`);
+            break;
+          }
+          const [slo, shi] = spineWin(lr, spBack[o + j]);
+          if (Math.abs(slo - bw[j * 2]) > 1e-4 || Math.abs(shi - bw[j * 2 + 1]) > 1e-4) {
+            errors.push(`T-6974 steady-state: line ${l.id} run 1 entry ${j} spine win [${slo.toFixed(4)},${shi.toFixed(4)}] vs runRows [${bw[j * 2].toFixed(4)},${bw[j * 2 + 1].toFixed(4)}]`);
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+/** T-6974: distance in metres from local point (px, py) to the band-shifted stroke segments `[sStart, sEnd)`. */
+function distToStrokeRangeM(net, sStart, sEnd, px, py, bandM, bandOn, pitch) {
+  const L = net.lines, anc = net.anchor ?? app.anchor(), k = app.kAtY(py, anc);
+  let best = Infinity;
+  for (let seg = sStart; seg < sEnd; seg++) {
+    const j = seg * 4;
+    let x0 = L.seg[j], y0 = L.seg[j + 1], x1 = L.seg[j + 2], y1 = L.seg[j + 3];
+    if (L.band && bandM) {
+      const a0 = app.acrossAt(L.band, seg, 0, L.seg), b0 = app.strokeBand(L.band, seg, 0, L.bends, pitch);
+      const s0 = app.bandShiftAt(b0.slot, b0.metres, bandM, bandOn) * app.kAtY(y0, anc);
+      x0 += a0.x * s0; y0 += a0.y * s0;
+      const a1 = app.acrossAt(L.band, seg, 1, L.seg), b1 = app.strokeBand(L.band, seg, 1, L.bends, pitch);
+      const s1 = app.bandShiftAt(b1.slot, b1.metres, bandM, bandOn) * app.kAtY(y1, anc);
+      x1 += a1.x * s1; y1 += a1.y * s1;
+    }
+    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
+    const d = Math.hypot(px - (x0 + u * dx), py - (y0 + u * dy)) / k;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** T-6974: the piece that `runRows` (`rr.own` or `rr.back`) puts offset `d` m along the run on. */
+function pieceAtRunOffset(rows, d) {
+  let at = 0, last = -1;
+  for (let i = 0; i < rows.length; i += app.ROW) {
+    const piece = rows[i], w0 = rows[i + 2], w1 = rows[i + 3];
+    const len = (app.posted.edges.get(piece)?.lengthM ?? 0) * (w1 - w0);
+    last = piece;
+    if (d <= at + len + 1e-3) return piece;
+    at += len;
+  }
+  return last;
+}
+
+/** T-6974: toggle `stopId` on running line `target` at `standT`, and assert every train end of `target` in the early
+ * owed network is matched to a non-faded stroke of `target` on its run-row piece and lies on that stroke. */
+function runOwedStopClick(api, target, stopId, standT, tag) {
+  const savedTrips = lastTrips;
+  const preNet = mergedNet ? structuredClone(mergedNet) : null;
+  if (api.toggle_stop(target.id, stopId) !== 0) return false;
+  applied[tag] = (applied[tag] ?? 0) + 1;
+  app.forget();
+  owedNets.length = 0;
+  state();
+  const bandM = 12, bandOn = 1, pitch = app.FIXED_PITCH;
+  if (!owedNets.length) errors.push(`T-6974 ${tag}: line ${target.id} toggle_stop produced no owed network`);
+  const sampleSegs = (net, row, d) => {
+    const first = net.lineTable[row * 4], count = net.lineTable[row * 4 + 1], len = net.lineTable[row * 4 + 2], step = net.lineTable[row * 4 + 3];
+    const dd = Math.max(0, Math.min(len, d));
+    const i0 = Math.min(Math.floor(dd / step), Math.max(0, count - 2));
+    return count >= 2 ? [first + i0, first + i0 + 1] : [first];
+  };
+  const checkNet = (net, line, label, tolM = 1e-3) => {
+    if (!line?.runRows) return 0;
+    const anc = net.anchor ?? app.anchor(), L = net.lines;
+    let maxMm = 0;
+    for (let i = 0; i < savedTrips.trips.length / 2; i++) {
+      const prof = savedTrips.trips[i * 2];
+      if (app.profileLine(prof) !== target.id) continue;
+      const dep = savedTrips.trips[i * 2 + 1] + savedTrips.epoch;
+      const end = savedTrips.ends[i] + savedTrips.epoch;
+      const at = app.tripAt(net, prof, dep, standT, end, bandM, net.sampleBand, bandOn, pitch, savedTrips.bays, i * app.BAY_STRIDE);
+      if (!at) continue;
+      const rowLen = net.lineTable[at.geo * 4 + 2];
+      const d = at.gr === 0 ? at.s : rowLen - at.s;
+      const centre = Math.max(at.lo, Math.min(Math.max(at.lo, at.hi), d));
+      const rows = at.geo === target.id ? line.runRows.own : line.runRows.back;
+      for (const de of [Math.max(0, centre - at.trainM / 2), Math.min(rowLen, centre + at.trainM / 2)]) {
+        const piece = pieceAtRunOffset(rows, de);
+        const base = net.sampleStrokeBase?.[at.geo] ?? 0;
+        const cands = sampleSegs(net, at.geo, de).map((si) => (net.sampleStroke[si] >= 0 ? base + net.sampleStroke[si] : -1));
+        const seg0 = cands.find((s) => s >= 0 && s < L.count && L.colour[s] === target.id && L.edge[s] === piece) ?? cands[0];
+        if (label && (seg0 < 0 || seg0 >= L.count || L.colour[seg0] !== target.id || L.edge[seg0] !== piece)) {
+          errors.push(`T-6974 ${label}: line ${target.id} run ${at.run} end at ${de.toFixed(1)} m on piece ${piece} matched stroke ${seg0} (line ${L.colour[seg0]}, piece ${L.edge[seg0]})`);
+          continue;
+        }
+        if (label && (L.flags[seg0] & app.F_FADED)) {
+          errors.push(`T-6974 ${label}: line ${target.id} run ${at.run} end at ${de.toFixed(1)} m on piece ${piece} matched a faded stroke ${seg0}`);
+          continue;
+        }
+        const [s0, s1] = seg0 >= 0 && seg0 < L.count ? app.strokeRange(L, seg0) : [0, 0];
+        const p = at.point(de);
+        // remove the rail half-gap (`side`) from `p` so we measure against the pair stroke's centreline
+        const side = (at.gr === 0 ? p.row[2] : -p.row[2]) * at.across(de);
+        const plen = Math.hypot(p.dx, p.dy) || 1;
+        const sk = side * app.kAtY(p.row[1], anc) / plen;
+        const cx = p.x - p.dy * sk, cy = p.y + p.dx * sk;
+        const distM = distToStrokeRangeM(net, s0, s1, cx, cy, bandM, bandOn, pitch);
+        if (distM * 1000 > maxMm) maxMm = distM * 1000;
+        if (label && distM > tolM) {
+          errors.push(`T-6974 ${label}: line ${target.id} run ${at.run} end at ${de.toFixed(1)} m on piece ${piece} is ${(distM * 1000).toFixed(1)} mm off its matched stroke ${seg0} (tol ${(tolM * 1000).toFixed(1)} mm)`);
+        }
+      }
+    }
+    return maxMm;
+  };
+  const preMax = preNet ? checkNet(preNet, target, '') : 0;
+  const tolM = Math.max(1e-3, preMax / 1000 + 1e-3);
+  for (const { net, state: owedState } of owedNets) {
+    const line = owedState.lines?.find((x) => x.id === target.id) ?? target;
+    checkNet(net, line, tag, tolM);
+  }
+  return true;
+}
+
+/** T-6974: remove the first stop of an existing running rail line with 3+ stops at a time a train stands there. */
+function stopClickCheck(api) {
+  if (!lastTrips) return;
+  const { epoch, trips } = lastTrips;
+  const lines = [...app.posted.lines.values()].filter((l) => l.ok && !l.bus && l.running && l.stops.length >= 3 && l.runRows?.own.length);
+  for (const l of lines) {
+    let t0 = NaN;
+    for (let i = 0; i < trips.length / 2; i++) {
+      const prof = trips[i * 2];
+      if (app.profileLine(prof) === l.id && app.profileRun(prof) === 0) {
+        t0 = trips[i * 2 + 1] + epoch;
+        break;
+      }
+    }
+    if (!Number.isFinite(t0)) continue;
+    if (runOwedStopClick(api, l, l.stops[0], t0, 'stopClick')) {
+      api.undo();
+      app.forget();
+      state();
+      return;
+    }
+  }
+}
+
+/** T-6974: scene checks for mid-piece stop removal (finding 1: folded spine+turn window) and passing-track stop removal
+ * (finding 2: live turn row beats faded through-track spine row). Runs on a clean load of every save. */
+function owedStopScenes() {
+  const api = load(), rnd = rng(209713), o = ops(api, rnd);
+  const hdr = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
+  app.cs.epoch = Math.max(0, Math.floor((hdr.clock ?? 0) / 86400)) * 86400 + 8 * 3600;
+  api.set_fleet(200);
+  state();
+  const findRun0Dep = (lineId) => {
+    if (!lastTrips) return NaN;
+    const { epoch, trips } = lastTrips;
+    for (let i = 0; i < trips.length / 2; i++) {
+      const prof = trips[i * 2];
+      if (app.profileLine(prof) === lineId && app.profileRun(prof) === 0) return trips[i * 2 + 1] + epoch;
+    }
+    return NaN;
+  };
+  // Scene 1 (finding 1): 4-piece single track with middle stop placed mid-piece on piece 2; remove first stop while train stands there.
+  {
+    let ran = false;
+    for (let tries = 0; tries < 8 && !ran; tries++) {
+      const c = lay(api, o, rnd, 4, 800, 1);
+      if (!c) continue;
+      const [n1, n2, n3] = [c.ids[1], c.ids[2], c.ids[3]];
+      const m = o.model();
+      const e2 = m.edges.find((e) => (e.a === n2 && e.b === n3) || (e.a === n3 && e.b === n2));
+      const [p2, p3] = [c.at(2), c.at(3)];
+      if (!e2 || api.add_station(1, n1, 0, 0, 120, 'MidA') !== 0 || api.add_station(1, n3, 0, 0, 120, 'MidC') !== 0
+        || api.add_station(2, e2.id, (p2[0] + p3[0]) / 2, (p2[1] + p3[1]) / 2, 120, 'MidB') !== 0) continue;
+      const mid = o.model().stations.find((s) => s.id !== n1 && s.id !== n3 && Math.hypot(s.x - (p2[0] + p3[0]) / 2, s.y - (p2[1] + p3[1]) / 2) < 50);
+      const id = api.new_line_id();
+      if (!mid || api.set_line_with_trains(id, Uint32Array.from([n1, mid.id, n3]), 4, 4, 4, 30, 60, 4, 0x2266cc, 'MidLine') !== 0
+        || api.construct_line(id) !== 0) continue;
+      app.forget();
+      state();
+      checkSteadyState();
+      const line = app.posted.lines.get(id), t0 = findRun0Dep(id);
+      if (!line?.running || !Number.isFinite(t0)) {
+        errors.push(`T-6974 midPieceStop: line ${id} not running or no trips (ok=${line?.ok}, running=${line?.running}, t0=${t0})`);
+        break;
+      }
+      if (!runOwedStopClick(api, line, n1, t0, 'midPieceStop')) {
+        errors.push(`T-6974 midPieceStop: toggle_stop refused on line ${id}`);
+        break;
+      }
+      ran = true;
+    }
+    if (!ran && !errors.length) errors.push('T-6974 midPieceStop: could not set up scene');
+  }
+  // Scene 2 (finding 2): 4-piece double track with passing tracks at the middle stop; remove middle stop while train is there.
+  {
+    let ran = false;
+    for (let tries = 0; tries < 8 && !ran; tries++) {
+      const c = lay(api, o, rnd, 4, 500, 2);
+      if (!c) continue;
+      const [s0, s1, s2] = [c.ids[1], c.ids[2], c.ids[3]];
+      const id = api.new_line_id();
+      if (api.add_station(1, s0, 0, 0, 120, 'PassA') !== 0 || api.add_station(1, s1, 0, 0, 120, 'PassB') !== 0
+        || api.add_station(1, s2, 0, 0, 120, 'PassC') !== 0
+        || api.set_station_upgrade(Uint32Array.from([s1]), 8, true) !== 0
+        || api.set_line_with_trains(id, Uint32Array.from([s0, s1, s2]), 4, 4, 4, 30, 60, 4, 0xcc4422, 'PassLine') !== 0
+        || api.construct_line(id) !== 0) continue;
+      app.forget();
+      state();
+      checkSteadyState();
+      const line = app.posted.lines.get(id), dep = findRun0Dep(id);
+      if (!line?.running || !Number.isFinite(dep)) {
+        errors.push(`T-6974 passingStop: line ${id} not running or no trips (ok=${line?.ok}, running=${line?.running}, dep=${dep})`);
+        break;
+      }
+      const prof = lastTrips.trips.find((v, i) => i % 2 === 0 && app.profileLine(v) === id && app.profileRun(v) === 0);
+      const tripS = mergedNet && prof !== undefined ? mergedNet.meta[prof * 4 + 2] : 60;
+      if (!runOwedStopClick(api, line, s1, dep + tripS * 0.45, 'passingStop')) {
+        errors.push(`T-6974 passingStop: toggle_stop refused on line ${id}`);
+        break;
+      }
+      ran = true;
+    }
+    if (!ran && !errors.length) errors.push('T-6974 passingStop: could not set up scene');
+  }
+}
+
 /** T-4463: check a click patch built before `state()` against the full state that followed it */
 function checkPatch(patch) {
   if (!patch) return;
@@ -520,7 +835,12 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   const POOLS = { buildings: ['byBuilding', 'byBuilding', 'building'], tables: ['trunkStation', 'stationOnLine', 'trackStation'], posted: ['trunkStation', 'stationOnLine', 'trackStation'] };
   const pool = SELF === 'fault' ? POOLS[faultArg] : Object.keys(o).filter((k) => k !== 'model' && k !== '__around' && k !== 'near' && k !== 'nodeAt').flatMap((k) => Array(weights[k] ?? 1).fill(k));
   state();
+  checkSteadyState();
   checkTraffic(false);
+  if (!SELF) {
+    stopClickCheck(api);
+    if (errors.length) { console.log(`FAIL  seed ${seed}, stop-click on running line: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; break; }
+  }
   // (two station buildings to begin with, so the patched buildings pass runs on every save)
   const made = [0, 1].map(() => o.building(o.model()));
   if (process.env.VERBOSE) console.log('seed', seed, 'buildings', made.join(), 'listed', api.buildings_info().length);
@@ -528,6 +848,7 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   if (SELF === 'fault' && SCENES[faultArg] && !plan) { console.log(`FAIL  seed ${seed}: the ${faultArg} scene could not be set up`); process.exit(2); }
   app.forget();
   state();
+  checkSteadyState();
   checkTraffic(false);
   if (!SELF) {
     // (its own numbers, so the series after it is each seed's as before)
@@ -575,6 +896,7 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     if (x > 0.93) { moveAnchor((rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4); moves++; }
     const patch = !SELF && app.posted.net ? app.mapPatch(cur, [], settle) : undefined;
     state();
+    checkSteadyState();
     checkPatch(patch);
     checkTraffic(false);
     if (!SELF) app.buildSnapshot();
@@ -582,6 +904,10 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     if (errors.length) { console.log(`${SELF ? 'detected' : 'FAIL'}  seed ${seed} step ${step} ${kind} (${r === 0 ? 'applied' : 'refused'}): ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
     else if (process.env.VERBOSE) console.log('seed', seed, 'step', step, kind, r === 0 ? 'applied' : 'refused ' + r);
   }
+}
+if (!SELF && !failures) {
+  owedStopScenes();
+  if (errors.length) { console.log(`FAIL  owed stop scenes: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
 }
 console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; pairs of lines kept on edges where their paths changed: ${app.bandWork.passedAll}; line entries' strokes copied: ${app.netWork.entriesAll}, line samples copied: ${app.netWork.keptAll}; band builds that followed the network's changed edges: ${app.bandWork.followed}; runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables written in place ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}${TRAFFIC ? `; trafficBands patched ${trafficPatched} (${trafficPatchedMs.toFixed(1)} ms vs whole ${trafficWholeMs.toFixed(1)} ms), whole ${trafficWhole}` : ''}`);
 if (SELF) {

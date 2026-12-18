@@ -1008,8 +1008,8 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   postState(s, [...bufs] as Transferable[]);
   cs.timing.post = performance.now() - t2;
   diagramIn = { lines: s.lines, edges: s.edges, pts: n.edgePts };
-  if (postCfg.diagramOn) postDiagram();
   if (trips) sendTrips(split, undefined, !later);
+  if (postCfg.diagramOn) postDiagram();
 }
 
 export let diagramIn: DiagramIn | null = null;

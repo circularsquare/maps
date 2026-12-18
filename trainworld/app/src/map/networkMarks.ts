@@ -478,8 +478,8 @@ export function buildMarks(
   for (const l of allLines) {
     if (!l.ok) continue;
     const c = linesSeen.get(l.id);
-    runPaths.push([l.id, l.path, l.id * 2, c?.windows ?? NO_WINDOWS, c?.keys ?? NO_WINDOWS]);
-    const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = backPathOf(l.runRows);
+    runPaths.push([l.id, c?.runPath ?? l.path, l.id * 2, c?.windows ?? NO_WINDOWS, c?.keys ?? NO_WINDOWS]);
+    const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = c?.backPath ?? backPathOf(l.runRows);
     if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, c?.backWins ?? NO_WINDOWS, c?.backKeys ?? NO_WINDOWS]);
   }
   const pathTable = new Int32Array(Math.max(1, maxLine + 1, r.lineTable.length / 4) * 2);
