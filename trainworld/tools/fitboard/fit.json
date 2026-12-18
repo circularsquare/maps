@@ -15821,7 +15821,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.4515665201206374,
+          "model": 2.4405220744779696,
           "kind": null,
           "cities": [],
           "source": null,
@@ -15829,22 +15829,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.1462861069814522,
+          "model": 0.11240650714906585,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 1.7306008073040207,
+          "model": 1.1937011511146798,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -15862,7 +15862,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-18T18:16:27.611214+00:00",
+        "models": {
+          "trips": 2.4405220744779696,
+          "far": 0.11240650714906585,
+          "between": 1.1937011511146798
+        }
+      }
     },
     {
       "country": "KH",
