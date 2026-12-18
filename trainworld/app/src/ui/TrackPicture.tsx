@@ -6,6 +6,7 @@
 // Alt-click makes a set or non-default track automatic again.
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
+import { useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { addTrackPicked, bpPicked, canMakeAuto, directTracks, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, selectPicked, type DirectionTarget } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
@@ -26,8 +27,9 @@ const PLUS = 10;
 export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null } {
   const w = world.value;
   const key = pieces.join(",");
-  const answer = useLatestAnswer(pieces.length ? async () => {
-    const d = await queryClock({ what: "addTrack", edges: pieces, side });
+  const asker = useRef(null);
+  const answer = useLatestAnswer(pieces.length ? async (live) => {
+    const d = await queryClock({ what: "addTrack", edges: pieces, side, asker }, false, live);
     if (!d) return null;
     const why = d.length > 3 ? describeIssues(String.fromCharCode(...d.subarray(3)).split("\n").filter(Boolean)) : "";
     return { price: d[0], done: d[1], total: d[2], why };

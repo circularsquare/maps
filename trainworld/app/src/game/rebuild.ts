@@ -66,9 +66,9 @@ const opOf = (p: RebuildTarget, c: RebuildChoice) =>
 const REFUSALS = ["NoSingle:", "AddTrack:", "BuswayTrack", "FlatCrossing"]; // i18n-ignore
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
-export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Promise<RebuildQuote | null> {
+export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
-  const answer = await queryClock({ what: "rebuildQuote", ...op });
+  const answer = await queryClock({ what: "rebuildQuote", ...op, asker: rebuildQuote }, false, live);
   if (!answer) return null;
   const d = answer.subarray(1, 1 + answer[0]);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
@@ -132,8 +132,9 @@ effect(() => {
     rebuildQuote.value = null;
     return;
   }
-  void fetchRebuildQuote(p, { level, kind, tracks }).then((q) => {
-    if (mine === seq && q) rebuildQuote.value = q;
+  const live = () => mine === seq;
+  void fetchRebuildQuote(p, { level, kind, tracks }, live).then((q) => {
+    if (live() && q) rebuildQuote.value = q;
   });
 });
 

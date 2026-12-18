@@ -16,6 +16,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
 import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import type { TrackEdge, WorldView } from "../game/types";
 import type { PickShape } from "./rendererParts";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
@@ -143,19 +144,13 @@ export class BlueprintBox {
     const nodes = w && tool.peek() === "blueprint" && this.map.getZoom() >= MARKS_ZOOM ? this.movable() : [];
     const m = this.move?.moved ? this.move : null;
     const cw = this.overlay.cssW, ch = this.overlay.cssH;
-    const pickedEdges = w ? bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e) : [];
-    const net = this.overlay.renderer.net;
     let k = 0;
     for (const id of nodes) {
-      const n = w!.nodes.get(id);
-      if (!n) continue;
-      const [bx, by] = plannedNodeLocal(w!.movePlan, id, n);
-      const [hx, hy] = nodeHandleLocal(w!, net, id, n, pickedEdges);
-      const base = m ? plannedNodePack(w!.movePlan, id, n) : null;
-      const [lx, ly] = base ? toLocal(...packToLngLat(base.x + m!.dx, base.y + m!.dy)) : [bx, by];
-      const [x, y] = this.overlay.toScreen(lx + (hx - bx), ly + (hy - by));
-      if (!onScreen(x, y, cw, ch, 8)) continue;
       if (k >= MAX_SQUARES) break;
+      const point = this.handle(w!, id, m);
+      if (!point) continue;
+      const [x, y] = point;
+      if (!onScreen(x, y, cw, ch, 8)) continue;
       const sq = this.square(k++);
       sq.classList.toggle("hot", id === this.hot && !m);
       placeAt(sq, x, y);
@@ -181,7 +176,10 @@ export class BlueprintBox {
     return e;
   }
 
-  private movableOf: { pick: BpPicked | null; version: number; visV: number; nodes: number[] } = { pick: null, version: -1, visV: -1, nodes: [] };
+  private movableOf = {
+    pick: null as BpPicked | null, version: -1, visV: -1,
+    nodes: [] as number[], byNode: new Map<number, TrackEdge[]>(),
+  };
   /** The pick's nodes that can move: blueprint or built track/stations (excluding trackless bus/port/BRT;
    * built items enter MovePlan, T-4864). */
   private movable(): number[] {
@@ -189,7 +187,7 @@ export class BlueprintBox {
     if (!w || (!p.edges.length && !p.stations.length)) return [];
     const was = this.movableOf;
     if (was.pick === p && was.version === w.version && was.visV === hidden.v) return was.nodes;
-    const ids = dragNodes(p);
+    const ids = dragNodes(p), byNode = new Map<number, TrackEdge[]>();
     const stByNum = stationsByNum(w);
     const nodes: number[] = [];
     for (const id of ids) {
@@ -198,43 +196,53 @@ export class BlueprintBox {
       const st = stByNum.get(id);
       if (st ? stationOff(st.id, st.built) : nodeOff(id, n.builtPorts)) continue;
       nodes.push(id);
+      byNode.set(id, []);
     }
-    this.movableOf = { pick: p, version: w.version, visV: hidden.v, nodes };
+    for (const id of p.edges) {
+      const e = edgeOf(w, id);
+      if (!e) continue;
+      byNode.get(e.a)?.push(e);
+      if (e.b !== e.a) byNode.get(e.b)?.push(e);
+    }
+    this.movableOf = { pick: p, version: w.version, visV: hidden.v, nodes, byNode };
     return nodes;
   }
 
   /** The pick's movable nodes, when a press at (x, y) px is on one of them or on picked track; else null. */
-  private grabAt(x: number, y: number): number[] | null {
+  private grabAt(x: number, y: number): { nodes: number[]; hit: number | null } | null {
     const w = world.peek(), nodes = this.movable();
     if (!w || !nodes.length) return null;
-    const pickedEdges = bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e);
-    const net = this.overlay.renderer.net;
-    for (const id of nodes) {
-      const n = w.nodes.get(id)!;
-      const [sx, sy] = this.overlay.toScreen(...nodeHandleLocal(w, net, id, n, pickedEdges));
-      if ((sx - x) ** 2 + (sy - y) ** 2 < NODE_HIT_PX * NODE_HIT_PX) return nodes;
-    }
+    const hit = this.nodeAt(w, nodes, x, y);
+    if (hit !== null) return { nodes, hit };
     const under = this.under(x, y).edges[0];
-    if (under !== undefined && bpPicked.peek().edges.includes(under)) return nodes;
+    if (under !== undefined && bpPicked.peek().edges.includes(under)) return { nodes, hit };
     const mp = !hidden.blueprints ? this.overlay.renderer.movePlanSrc : null;
     if (mp) {
       const [ti] = topSeg(this.overlay, mp.seg, mp.count, x, y, SLOP_PX * SLOP_PX + 1);
-      if (ti >= 0 && bpPicked.peek().edges.includes(mp.edge[ti])) return nodes;
+      if (ti >= 0 && bpPicked.peek().edges.includes(mp.edge[ti])) return { nodes, hit };
     }
     return null;
   }
 
-  /** The pick's movable node within `NODE_HIT_PX` of (x, y) px, the nearest. */
-  private nodeAt(x: number, y: number): number | null {
-    const w = world.peek();
-    if (!w || this.map.getZoom() < MARKS_ZOOM) return null;
+  private handle(w: WorldView, id: number, move?: { dx: number; dy: number } | null) {
+    const n = w.nodes.get(id);
+    if (!n) return null;
+    const [bx, by] = plannedNodeLocal(w.movePlan, id, n);
+    const base = move && plannedNodePack(w.movePlan, id, n);
+    const [lx, ly] = base && move ? toLocal(...packToLngLat(base.x + move.dx, base.y + move.dy)) : [bx, by];
+    const point = this.overlay.toScreen(lx, ly);
+    // Leave room for handles shifted from the node to the drawn track.
+    if (!onScreen(point[0], point[1], this.overlay.cssW, this.overlay.cssH, NODE_HIT_PX * 2)) return null;
+    const [hx, hy] = nodeHandleLocal(w, this.overlay.renderer.net, id, n, this.movableOf.byNode.get(id));
+    return hx === bx && hy === by ? point : this.overlay.toScreen(lx + (hx - bx), ly + (hy - by));
+  }
+
+  private nodeAt(w: WorldView, nodes: number[], x: number, y: number): number | null {
     let best = NODE_HIT_PX * NODE_HIT_PX, hit: number | null = null;
-    const pickedEdges = bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e);
-    const net = this.overlay.renderer.net;
-    for (const id of this.movable()) {
-      const n = w.nodes.get(id);
-      if (!n) continue;
-      const [sx, sy] = this.overlay.toScreen(...nodeHandleLocal(w, net, id, n, pickedEdges));
+    for (const id of nodes) {
+      const point = this.handle(w, id);
+      if (!point) continue;
+      const [sx, sy] = point;
       const d = (sx - x) ** 2 + (sy - y) ** 2;
       if (d < best) [best, hit] = [d, id];
     }
@@ -345,7 +353,7 @@ export class BlueprintBox {
     if (this.fingers.size > 1) return void this.dropHold(); // a pinch
     if (this.drag || this.move) return;
     const [x, y] = this.point(e);
-    const grab = this.grabAt(x, y);
+    const grab = this.grabAt(x, y)?.nodes;
     if (grab) {
       this.map.dragPan.disable();
       const ll = this.map.unproject([x, y]);
@@ -389,7 +397,7 @@ export class BlueprintBox {
     if (e.pointerType === "touch") return this.touchDown(e);
     if (this.drag || this.move) return;
     const [x, y] = this.point(e);
-    const grab = e.button === 0 && !e.shiftKey ? this.grabAt(x, y) : null;
+    const grab = e.button === 0 && !e.shiftKey ? this.grabAt(x, y)?.nodes : null;
     if (grab) {
       e.preventDefault();
       const ll = this.map.unproject([x, y]);
@@ -416,11 +424,12 @@ export class BlueprintBox {
     if (!d) {
       // the grab cursor over what a press would drag (T-474)
       const over = tool.peek() === "blueprint" && !pickingBubbles() && e.buttons === 0 && e.target === this.map.getCanvas();
+      const grab = over ? this.grabAt(...this.point(e)) : null;
       if (over) {
-        const c = this.grabAt(...this.point(e)) ? "grab" : "crosshair";
+        const c = grab ? "grab" : "crosshair";
         if (this.map.getCanvas().style.cursor !== c) this.map.getCanvas().style.cursor = c;
       }
-      const hot = over ? this.nodeAt(...this.point(e)) : null;
+      const hot = grab && this.map.getZoom() >= MARKS_ZOOM ? grab.hit : null;
       if (hot !== this.hot) {
         this.hot = hot;
         this.place();

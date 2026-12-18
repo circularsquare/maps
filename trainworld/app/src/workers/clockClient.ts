@@ -91,6 +91,9 @@ const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "linePl
 /** Identity distinguishes a skipped read from a computed empty answer. */
 export const SKIPPED_QUERY = new Float64Array(0);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
+type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" }>;
+type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
+type PickRequest = { q: PickQuery; asker: object; live: () => boolean };
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
  * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
  * reads never wait behind a closed one's. */
@@ -263,7 +266,7 @@ export function postAchievements(got: Record<string, Omit<import("./saveFile").A
   current?.post({ kind: "achieve", got });
 }
 /** Ask the clock worker an inspector question (T-031); null before the worker is there. `live`, `fresh`: `ClockClient.query`. */
-export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = false, live?: () => boolean, fresh = false): Promise<Float64Array | null> {
+export function queryClock(q: ClientQuery, soon = false, live?: () => boolean, fresh = false): Promise<Float64Array | null> {
   return current ? current.query(q, soon, live, fresh) : Promise.resolve(null);
 }
 
@@ -362,6 +365,7 @@ export class ClockClient {
   }
   private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }]>();
   private previews = new Newest<(seq: number) => ToClock, [a: PreviewAnswer]>();
+  private pickReads = new WeakMap<object, Newest<PickRequest, [Float64Array | null]>>();
   /** whether a preview is in flight (read by checks) */
   private epoch = NaN;
   private sawSlots = false;
@@ -1390,12 +1394,35 @@ export class ClockClient {
     }
     const held = [...this.heldReads.values()].filter(wanted);
     this.heldReads.clear();
-    for (const h of held) void this.query(h.q, wantedSoon(h), () => wanted(h), wantedFresh(h)).then((d) => answer(h, d));
+    for (const h of held) void this.read(h.q, wantedSoon(h), () => wanted(h), wantedFresh(h)).then((d) => answer(h, d));
+  }
+
+  private askPick(request: PickRequest, resolve: (d: Float64Array | null) => void) {
+    const { q, asker, live } = request;
+    if (!live()) return resolve(null);
+    // Oppositely oriented edges can give independent buttons the same side.
+    let slot = this.pickReads.get(asker);
+    if (!slot) this.pickReads.set(asker, slot = new Newest());
+    slot.waiting?.cb(null);
+    if (!slot.ask(request, resolve)) return;
+    void this.sendQuery(q, "", false).then((d) => {
+      slot.answered((cb) => cb?.(live() ? d : null), (next, cb) => this.askPick(next, cb));
+    });
   }
   /** `soon`: a poll read past its rest (still behind the queued ones), for a count the player just changed. `live`: see
    * `Asker` (a read that waits is then never answered once it turns false). `fresh`: a panel's first ask, so a poll read
    * goes at once, taking along the same question waiting (a repeat waits its turn: `pollGoes`). */
-  query(q: ClockQ, soon = false, live = always, fresh = false): Promise<Float64Array> {
+  query(q: Exclude<ClockQ, PickQuery>, soon?: boolean, live?: () => boolean, fresh?: boolean): Promise<Float64Array>;
+  query(q: ClientQuery, soon?: boolean, live?: () => boolean, fresh?: boolean): Promise<Float64Array | null>;
+  query(q: ClientQuery, soon = false, live = always, fresh = false): Promise<Float64Array | null> {
+    if ("asker" in q) {
+      const { asker, ...question } = q;
+      return new Promise((resolve) => this.askPick({ q: question, asker, live }, resolve));
+    }
+    return this.read(q, soon, live, fresh);
+  }
+
+  private read(q: ClockQ, soon: boolean, live: () => boolean, fresh: boolean): Promise<Float64Array> {
     if (this.holdsRead(q.what)) {
       return new Promise((res) => {
         addAsker(this.heldReads, JSON.stringify(q), q, { res, live, soon, fresh });
