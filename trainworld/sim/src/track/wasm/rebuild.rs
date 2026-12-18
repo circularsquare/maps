@@ -1193,22 +1193,9 @@ impl TrackApi {
             v
         };
         let before = flat(net);
-        let (mut kept, mut saved_flags): (Vec<Op>, Option<Vec<bool>>) = (vec![], None);
+        let mut kept = KeptTrial::default();
         let new_flats = |tw: &TrackWorld| -> Vec<Issue> {
             flat(&tw.net).iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing { e1: k.0, e2: k.1 }).collect()
-        };
-        // apply `ops` on top of what is kept; keep on accept, roll back that one apply on new flat crossing
-        let try_keep = |tw: &mut TrackWorld, ops: Vec<Op>, kept: &mut Vec<Op>, saved: &mut Option<Vec<bool>>| -> Result<(), Vec<Issue>> {
-            let flags = tw.net.line_broken.clone();
-            let (inv, _) = tw.dry_apply(Op::Batch(ops), false)?;
-            let new = new_flats(tw);
-            if !new.is_empty() {
-                tw.roll_back([inv], &flags);
-                return Err(new);
-            }
-            if saved.is_none() { *saved = Some(flags); }
-            kept.push(inv);
-            Ok(())
         };
         let try_check = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
             let new = tw.trial_check(Op::Batch(ops), &new_flats)?;
@@ -1251,7 +1238,7 @@ impl TrackApi {
             one_track_ops(&self.w.net, &cand, wb, &mut extra);
             all.extend(extra.iter().cloned());
             keep_rebuild_conns(&self.w.net, &mut all);
-            let issues = match try_keep(&mut self.w, all.clone(), &mut kept, &mut saved_flags) {
+            let issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone()), &new_flats) {
                 Ok(()) => { round_take = all.clone(); take = all; break; }
                 Err(x) => x,
             };
@@ -1293,7 +1280,7 @@ impl TrackApi {
             for ((edges, raw), g_solo) in gs.into_iter().zip(group_solos) {
                 let mut ops = raw.clone();
                 keep_rebuild_conns(&self.w.net, &mut ops);
-                match try_keep(&mut self.w, ops.clone(), &mut kept, &mut saved_flags) {
+                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
                     Ok(()) => { take.extend(ops); step2.push((edges, raw)); }
                     Err(issues) => {
                         if !issues.is_empty() { last_issues = issues; }
@@ -1320,7 +1307,7 @@ impl TrackApi {
                 }
                 let mut ops = op.clone();
                 keep_rebuild_conns(&self.w.net, &mut ops);
-                match try_keep(&mut self.w, ops.clone(), &mut kept, &mut saved_flags) {
+                match self.w.keep_trial(&mut kept, Op::Batch(ops.clone()), &new_flats) {
                     Ok(()) => { take.extend(ops); step2.push((vec![e], op)); acc = true; if pass == 0 { last_acc = rest.len(); } }
                     Err(issues) => {
                         if !issues.is_empty() { last_issues = issues.clone(); }
@@ -1331,7 +1318,7 @@ impl TrackApi {
             todo = rest;
         }
         for (e, _, _) in todo { refused.push(e); root.push(e); }
-        if let Some(flags) = saved_flags { self.w.roll_back(kept.into_iter().rev(), &flags); }
+        self.w.roll_back_kept(kept);
         if !step2.is_empty() && try_check(&mut self.w, take.clone()).is_err() {
             take = round_take;
             for (edges, raw) in step2 {

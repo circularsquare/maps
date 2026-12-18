@@ -40,6 +40,15 @@ pub enum HistoryMode {
     Off { with_edit: bool },
 }
 
+/// Kept-trial rollback stack for planners that apply accepted ops one after another so later
+/// tries see what will be built with them. The caller must call `TrackWorld::roll_back_kept`
+/// before reading the network or returning.
+#[derive(Default)]
+pub(crate) struct KeptTrial {
+    inverses: Vec<Op>,
+    saved_flags: Option<Vec<bool>>,
+}
+
 impl TrackWorld {
     #[cfg(test)]
     pub(crate) fn undo_depth(&self) -> usize { self.undo.len() }
@@ -362,6 +371,37 @@ impl TrackWorld {
         #[cfg(test)]
         let _dry = crate::track::scans::scope("tw.dry");
         self.apply_checked_inner(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
+    }
+
+    /// Apply `op` on top of what `stack` has kept (mend off); keep on accept, or roll back that
+    /// one apply when `check` returns issues. The caller must call `roll_back_kept` before reading
+    /// the network or returning.
+    pub(crate) fn keep_trial(
+        &mut self,
+        stack: &mut KeptTrial,
+        op: Op,
+        check: impl FnOnce(&TrackWorld) -> Vec<Issue>,
+    ) -> Result<(), Vec<Issue>> {
+        let flags = self.net.line_broken.clone();
+        let (inv, _) = self.dry_apply(op, false)?;
+        let issues = check(self);
+        if !issues.is_empty() {
+            self.roll_back([inv], &flags);
+            return Err(issues);
+        }
+        if stack.saved_flags.is_none() {
+            stack.saved_flags = Some(flags);
+        }
+        stack.inverses.push(inv);
+        Ok(())
+    }
+
+    /// Roll back everything `stack` kept, in reverse, once, restoring `line_broken`. Does nothing
+    /// when nothing was kept.
+    pub(crate) fn roll_back_kept(&mut self, stack: KeptTrial) {
+        if let Some(flags) = stack.saved_flags {
+            self.roll_back(stack.inverses.into_iter().rev(), &flags);
+        }
     }
 
     /// Validate `op` against all track rules without pricing the whole network before and after,

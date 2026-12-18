@@ -28,6 +28,7 @@ mod reroute;
 mod settle;
 
 pub use history::HistoryMode;
+pub(crate) use history::KeptTrial;
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
 pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty};
 #[cfg(test)]
