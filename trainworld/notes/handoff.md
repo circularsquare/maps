@@ -1,23 +1,23 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 362076b6-65d0-447b-814d-a53e99f248a7, name trainworld orchestrator 11, account 1, since 2026-12-18 11:36
-Updated: 2026-12-18 14:28 (handing over at 500k)
+Orchestrator: session 6abadc67-360a-4f7e-84cd-ea5bbcadf10d, name trainworld orchestrator 14, account 1, since 2026-12-18 14:29
+Updated: 2026-12-18 14:51
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live 0.4.7.4; no hotfixes unless she calls one. **Next is beta 0.5.0.4, aimed at today** (her ~09:50): notes/plan-0.5.0.4.md "Today" (needs a rewrite for this afternoon's landings). Publish waits for her playtest on 8800 and her yes. Release review done (notes/release-findings.md "0.5.0.4"); changelog passes 1-3 applied; items since (c791-c806+) need a pass at the cut. Freeze 20261218-093247 publishable (newer freezes may exist: freeze.py). Speed: she judges by feel on 8800 vs live.
-**8800:** 50f29acb6 (14:15), everything through T-7004; she was told what to try. Landed since: T-7000 L1 (55a93b94f). Rebuild after the next round.
+**8800:** 5e7592d73 (14:58): adds T-7000 L1, T-6998 L1 (double-track widths), T-6969 (red Add a track hover); she was told what to try.
 **Model split:** sim/ to Neon; Astra app/UI/tooling (Astra out of usage until 18:22, Neon takes app work till then). US packs offline: tree game checks use Berlin or her Leeds saves.
-**Running (14:28), adopt from the board:**
-- Neon t6998: T-6998 landing 1 (widths). Opus visual review FIX-1 (wedge where a double enters a station box) sent back; then land; landing 2 (Traffic close-in onto the Line stroke, check fixes) is the task's rest, and gives Traffic the pale middle.
-- Neon t6969: T-6969 (red outline of skipped segments on Add a track hover). Opus review FIX-2 sent back; then land.
-- Neon t6972: T-6972 (Seoul stop clicks; StopMemo must not store money refusals); started 14:27; Opus review at Code written.
-- Neon plan checks running: T-7008 (notes/T-7008-check.md), T-6946 plan 2 (notes/T-6946-plan2-check.md), T-7001 (notes/T-7001-check.md).
+**Running (15:30):**
+- Neon t6972: T-6972 resumed with Opus review findings (dry-run-only StopMemo store, accepted PLAN CHANGE at the top of its plan); then land.
+- Neon t7001: tram wires; Opus visual review FIX on evidence only (shots too small, no served tram, no master): re-shooting at 2x with master beside; then visual review again.
+- Neon t7006: T-7006 (turnback past a widening pairs like the finder); Opus review at Code written.
+- t7008: T-7008 done; Opus review running (artifacts/trainworld/claude-reviews/t7008-review.md). Edward St / Lady Lane not covered: filed T-7021.
+- t6946 (plan 2 L1), t7012 (L4, review fixes in), t7009 (L2): reviews passed; waiting on one bench. Dists built in artifacts/trainworld/perfbench/dist/: b-master-e27bec4 (from tree bmaster), b-t7009, b-t6946 and b-t7012 (building). Next: a Sonnet builder runs bspeed3 probe (first-zoom, zoom-in-out, pan-z10-clock; Asia, Leeds; master then each tree, 2 runs) in bench_hold -Cores 4; then land each with its verdict. Remove tree bmaster after.
 **Ready next, in order:**
-1. T-7008 (a double split by a station draws as one pair; polylines.rs; ~70 min Neon) once its check passes. Rewrites E19 to "Where a line runs on two neighbouring tracks of a built piece, that stretch is drawn as one wide stroke down their middle, following the tracks." (told her as the only sane reading; she may object).
-2. T-7001 (tram wires: two cable lines zoomed out, one per track close in, over high speed's switch zoom; ~45 min Neon) after T-6998 L1 lands (same shader).
-3. T-6946 plan 2: five landings on her Asia save's remaining long frames (drawing 1.5 s summed, sums worker, zoneProgress timer, first hover pick, conditional solver); file L2-L5 as tasks when its check passes; Astra from 18:22.
-4. T-7006 (placement past a fan, ~45-60 min) and T-7007 (single track stations, ~60-80 min); T-7005 (capacity, rewrites E30) waits on her asks a-2026-12-18-24 (E30) and -25 (partway reversal: default one platform).
-5. A timing run for T-6963 (demand publish apply) and T-7004's extra draw pass, copying artifacts/trainworld/scratch/bspeed3/ (bench before/after dists via perf_bench build).
+1. T-7011 (zone loads and outlines; plan + check committed; tree t7011 and brief artifacts/trainworld/scratch/orchestrator/brief-t7011b.md ready): launch refused at the 7-agent max; start it once a bench tree lands.
+2. T-6998 landing 2 (after t7001 lands, same shader). T-7007 plan being written (Opus). T-7019 (Lines tab on mousedown), T-7021 (crossovers by a station) need plans. Astra from 18:22.
+3. T-7005 (capacity, rewrites E30) waits on her asks a-2026-12-18-24 (E30) and -25 (partway reversal: default one platform). Timing run for T-6963 and T-7004's extra draw pass.
+**Master finding:** Vicar Lane grey wedge at z16.4 on Leeds (drawTrack over hsrFill, since T-7004): artifacts/trainworld/scratch/t6998/crop-vicar-16.4.png; not filed yet.
 **Today's bench (notes/T-6976-bench.md):** terrain stutter gone on all three saves; T-6976, T-6999 done; what's left grows with save size (T-6946 plan 2).
 Owed: NYC figure diffs (US packs offline); fps timing T-6938; T-6959 2b and its Asia bench.
 **Her open asks:** none of trainworld's.
@@ -28,7 +28,7 @@ Owed: NYC figure diffs (US packs offline); fps timing T-6938; T-6959 2b and its 
 **Unproven or owed:** gemini_agent.py resume after a stop (T-6194). Publish skill lacks the release-branch step (settings changer).
 **Trees kept, no agent:** t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t6837, d6838 parked. t6846 is world data's. t6305/t6431/t6438 and artifacts/trainworld/scratch/figdiff-t5668/A, B: data junctions inside, never delete recursively. d-seoul's scratchpad app/ copy: folder links, rmdir only.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** B = local_2e2b2a86; replacement started 11:53 (local_175d1134, took the free name). **Task ids:** next free T-7005 (world data shares the range).
+**Standbys:** A used by orchestrator 14 at 14:29; B is live; start A's replacement on her next turn. **Task ids:** next free T-7019 (given out to running briefs: T-7013 to T-7018; world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
