@@ -19,8 +19,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    after-checks (notes/T-6853-plan.md "After"); tell her.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
-   Harvest done 08:29 (391/391, rc 0). Job t6922-fetch running since 08:30 (~75 min; pop25.json already in
-   data/built/attractions) writing scratch/t6922/attractions.json + report.txt. Then a builder does landing 2
+   Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
+   harvest's list). fetch.cmd now runs the harvest first (skips done); re-run started ~08:58 (~75 min), writing scratch/t6922/attractions.json + report.txt. Then a builder does landing 2
    (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
    fix in budget/osm_dedupe/osm_budget, keep the 163 counted kinds dropped for a park tag). Tell her the added count.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
