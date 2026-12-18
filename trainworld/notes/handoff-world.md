@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 08:32
+Updated: 2026-12-18 13:30
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -21,10 +21,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
    TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Done 12-18: all
    ten measured with cut on the fit board; reaches proposed for all (table; findings in scratch/nocut-reach-a and -b;
-   Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine first: one
-   unit of 30 with kyi, so t3375-kyi's join is its no-cut conversion; UA 5 written to borders.json (uncommitted until
-   the job runs), dry preview running, then lift t3375-kyi. Then Cambodia (one unit phn-kh of 21; its held jobs touch
-   phn only, so add a KH solve after them). Update the table at each step.
+   Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine DONE 12-18
+   (between 1.73 -> 1.19, approved 796a5269b; docs task still to file). Cambodia running (runner bv0mp7inj, log
+   scratch/orchestrator/rq-run-kh.log): KH 5 committed; t2107-kh dropped, its rows in t5571-kh-build. A rebuild's
+   join solves its whole unit, so no extra solve job. When it ends: fit board KH against 5.92 (target about 0.8),
+   approve if near; close T-2107 by hand. Next in player order: TH/MM (after T-6646), TR, IN, PK, SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
@@ -44,7 +45,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Queue:** the rest held, folding into each country's no-cut rebuild; jobs under closed tasks: fold or drop.
 - **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
-- **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b. Starting A's replacement (12-18 09:15, her turn) was blocked by the auto mode check; asked her to approve.
+- **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b; A's replacement local_271292cf (started 12-18 on her yes).
 
 ## From trainworld
 

@@ -455,37 +455,6 @@
       "note": "pkl is the id the 11-30 dry replans give Parkland County's new zone; plan_edit refuses if the replan names it otherwise. Before lifting hold, dry-run plan_edit.py on the replanned pkl to check if enclaves inside Parkland County (Spring Lake, Wabamun, Wabamun 133A/133B) split pkl and must move with it, and whether pkl needs a new name (notes/T-5056.md, notes/T-5059.md)"
     },
     {
-      "id": "t2107-kh",
-      "task": "T-2107",
-      "what": "Cambodia's 5 rows moving over 10% built again on the 2019 census by district (admin_totals KH, whole country), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-2107",
-        "bnl,khs,prs,ruk,sip",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 60,
-      "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6989"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
       "id": "t3747-br",
       "task": "T-3747",
       "what": "Brazil's 177 plan rows built again on today's code (jobs from RAIS at CNEFE's addresses up to PNAD's people at work), then their join and a freeze",
@@ -882,39 +851,6 @@
       }
     },
     {
-      "id": "t3375-kyi",
-      "task": "T-3375",
-      "what": "Kyiv (kyi) rebuilt with its five metro_fill Ivankiv hromadas (1,524 people), then Ukraine's solve unit join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3375",
-        "kyi",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry",
-        "plan"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 90,
-      "need_gb": 2,
-      "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md",
-      "hold": {
-        "until": [
-          "T-6988"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
       "id": "t5571-in-w1",
       "task": "T-5571",
       "kind": "rebuild",
@@ -1113,13 +1049,7 @@
       "locks": "packs",
       "backup": true,
       "est_min": 2,
-      "note": "unregisters knd; keep adjacent to t5571-kh-build",
-      "hold": {
-        "until": [
-          "T-6989"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
+      "note": "unregisters knd; keep adjacent to t5571-kh-build"
     },
     {
       "id": "t5571-kh-build",
@@ -1132,28 +1062,22 @@
       ],
       "locks": "own",
       "backup": false,
-      "what": "phn built again with Kandal Stueng (Techo airport)'s land, then the join and a freeze",
+      "what": "phn built again with Kandal Stueng (Techo airport) land, and bnl khs prs ruk sip on the 2019 census (T-2107, carried here), then Cambodia joined with no cut at 5 km (T-6989) and a freeze",
       "cmd": [
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
         "rebuild",
         "T-5571",
-        "phn",
+        "phn,bnl,khs,prs,ruk,sip",
         "--jobs",
         "{cores}"
       ],
       "after": [
         "t5571-kh-ret"
       ],
-      "est_min": 30,
-      "note": "retired row gives nothing; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6989"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
+      "est_min": 80,
+      "note": "retired row gives nothing; exit 3 names the restore.py undo"
     }
   ]
 }
