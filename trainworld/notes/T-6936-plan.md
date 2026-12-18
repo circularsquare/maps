@@ -1,0 +1,4 @@
+# T-6936 plan
+
+**Call made mid-build, 12-17 21:28 (orchestrator, answering t6936's question 1):** No route shim needed: those game json changes were copied from the main tree and were never yours. I've reset registry.json and the other game json in your tree to its HEAD (tree is clean there now). Restart your Vite and retry the normal play.mjs load of her save once; if it still times out, report with the last lines of the page log instead of building a workaround. Question: "Both play reload attempts timed out (60 and 170s). This tree also has preexisting registry.json changes with tor before nyc. May I use a temporary headless check against :6106 serving the committed registry.json via Playwright route for this check alone, leaving those files untouched? I recommend this to get the requested before and after on her save."
+
