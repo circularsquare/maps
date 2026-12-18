@@ -11,6 +11,7 @@
 // service its own station) share one hover listing them all. Stations the player linked (T-197) are
 // the renderer's bridges; their hover gives the distance.
 
+import { figuresFit, paired } from "../../game/lineRuns";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLatestAnswer } from "../useClockQuery";
 import { complexTransfers, demandView, lineDemand, type LineDemand } from "../../game/demand";
@@ -30,12 +31,13 @@ import { STATION_BOX_ZOOM } from "../../map/stationGeometry";
  * busier of the arriving and leaving train loads, every period summed. */
 function ridersAt(dm: LineDemand, n: number, k: number): number {
   let sum = 0;
+  if (!figuresFit(dm.loads, n, dm.backCount)) return 0;
+  const both = paired(n, dm.backCount);
   for (const seg of dm.loads) {
-    if (seg.length !== 2 * (n - 1)) continue;
     // run 0 goes stop 0 to n - 1 (segment k is stop k to k + 1); run 1 comes back, its segment j
     // is stop n - 1 - j to n - 2 - j, stored after run 0's
     const in0 = k > 0 ? seg[k - 1] : 0, out0 = k < n - 1 ? seg[k] : 0;
-    const in1 = k < n - 1 ? seg[n - 1 + (n - 2 - k)] : 0, out1 = k > 0 ? seg[n - 1 + (n - 1 - k)] : 0;
+    const in1 = both && k < n - 1 ? seg[n - 1 + (n - 2 - k)] : 0, out1 = both && k > 0 ? seg[n - 1 + (n - 1 - k)] : 0;
     sum += Math.max(in0, out0) + Math.max(in1, out1);
   }
   return sum;

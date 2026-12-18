@@ -41,7 +41,7 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
   const tries = useRef(0);
   const [, again] = useState(0);
   const [read, setRead] = useState<{ id: string; trip: RiderTrip | null | undefined } | null>(null);
-  const weights = dv ? purposeWeights(dv, line.id, p, run * (n - 1) + seg) : [];
+  const weights = dv ? purposeWeights(dv, line.id, p, n, run, seg) : [];
   const { fed, ridesOn } = runCarry(st, n, run);
   const shares = alightShares(dm, n, run, fed, ridesOn)[p] ?? [];
 

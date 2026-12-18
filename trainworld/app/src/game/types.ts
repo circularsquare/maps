@@ -342,6 +342,7 @@ export interface LineStats {
   /** T-3348: the stations the return run stops at, first stop to last, where one is a platform beside
    * the listed stop (`TrackApi::line_back_stops`) */
   backStops?: string[];
+  backRun?: string[];
   /** T-3711: the stops the player made one way with a shift-click; absent for none */
   oneStops?: string[];
   /** T-4929: the waypoints a rail line passes without stopping, in running order; absent for none. `edge` the piece,

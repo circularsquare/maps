@@ -5,6 +5,7 @@
 // second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
 // once its first final result is in: everything met then is recorded and nothing is toasted.
 
+import { paired, runsOf } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
 import { CITIES, cityById, type CityId } from "./cities";
 import { complexes } from "./complexView";
@@ -356,10 +357,10 @@ export const corridorFigures = computed(() => {
 function longestRide(l: LineInput, st: LineStats, loads: Float32Array[], board: Float32Array[] | undefined): number {
   const n = l.stops.length, t0 = st.fromStartS;
   if (!board || n < 2 || t0.length !== n || t0[n - 1] < SLEEPER_S) return 0;
-  if (loads.some((p) => p.length !== 2 * (n - 1)) || board.some((p) => p.length !== 2 * n) || board.length !== loads.length) return 0;
+  if (board.some((p) => p.length !== n + (st.backRun?.length ?? n)) || board.length !== loads.length) return 0;
   const T = t0[n - 1];
   let best = 0;
-  for (let r = 0; r < 2; r++) {
+  for (let r = 0; r < (paired(n, st.backRun?.length) ? 2 : 1); r++) {
     const t = (k: number) => (r === 0 ? t0[k] : T - t0[n - 1 - k]);
     // boardings up to each stop of this run, per period
     const upTo = board.map((p) => { const s = new Float64Array(n); let a = 0; for (let k = 0; k < n; k++) s[k] = a += p[r * n + k]; return s; });
@@ -495,8 +496,9 @@ function boardingsByMode(w: AchWorld, v: DemandView): Map<CityId, Record<Mode, n
     if (!board) continue;
     if (st.bus) {
       if (board.length === st.bus.stops.length) st.bus.stops.forEach((s, k) => add(placeAt(s.lng, s.lat), m, board[k]));
-    } else if (board.length === l.stops.length) {
-      l.stops.forEach((id, k) => { const s = w.byId.get(id); if (s?.built) add(stationZone(s), m, board[k]); });
+    } else {
+      const stops = runsOf(l.stops, st);
+      if (board.length === stops.length) stops.forEach((id, k) => { const s = w.byId.get(id); if (s?.built) add(stationZone(s), m, board[k]); });
     }
   }
   return out;
@@ -539,7 +541,7 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   if (!freshNow()) sleeperView = v;
   for (const { l, st } of run) {
     const dm = v.lines.get(l.id);
-    if (!dm || !lineFiguresIn(v, l.id, l.stops.length)) { covered = false; continue; }
+    if (!dm || !lineFiguresIn(v, l.id, l.stops.length, st.backRun?.length)) { covered = false; continue; }
     // T-3335: demandSums folds quad shares into their line, so dm.ridersPerDay is already the whole line
     if (!line || dm.ridersPerDay > line.v!) line = { of: l.name, v: dm.ridersPerDay };
     const s = sleeperParts.get(l.id, () => longestRide(l, st, dm.loads, dm.board));

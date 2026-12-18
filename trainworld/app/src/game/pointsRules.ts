@@ -1,6 +1,7 @@
 // Points' rules (T-684; SPEC 6), with no signal (T-5494): the clock worker works the points out with them
 // (workers/clockWorked.ts). What they read of the zone boundaries is this thread's (`zonesIn`).
 
+import { atStop, figuresFit, runsFit } from "./lineRuns";
 import { CITIES, zoneCountry, type CityId } from "./cities";
 import { DAY_KINDS } from "./days";
 import type { DayDemand, DemandView, LineDemand } from "./demand";
@@ -106,7 +107,7 @@ function pointsLine(w: WorldView, l: LineInput, dv: DemandView): PointsLine | nu
     if (!e) board.push((e = [zone, 0]));
     e[1] += b[k];
   }
-  if (st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) return { board, local: null, pbs: [], regs: null };
+  if (!runsFit(n, st) || !figuresFit(dm.loads, n, st.backRun?.length, dm)) return { board, local: null, pbs: [], regs: null };
   const km = g.kmAbs;
   const pkm: number[] = [];
   for (const seg of dm.loads) {
@@ -120,15 +121,15 @@ function pointsLine(w: WorldView, l: LineInput, dv: DemandView): PointsLine | nu
   for (let p = 0; p < PERIODS.length; p++) {
     // boardings at each stop in the period: both runs' (stop k is node k on run 0, 2n - 1 - k on
     // run 1), or the day's spread by the period's passenger-km when the solve kept no periods
-    const bp = dm.board?.[p], both = !!bp && bp.length === 2 * n;
+    const bp = dm.board?.[p], both = !!bp && bp.length === n + st.stopS[1].length;
     let all = 0;
-    for (let k = 0; k < n; k++) {
-      here[k] = both ? bp![k] + bp![2 * n - 1 - k] : pkmAll > 0 ? dm.boardings[k] * pkm[p] / pkmAll : 0;
+    for (let k = 0; k < z.length; k++) {
+      here[k] = both ? atStop(bp!, k, !!st.backRun) : pkmAll > 0 ? dm.boardings[k] * pkm[p] / pkmAll : 0;
       all += here[k];
     }
     if (!(all > 0)) continue;
     kmEach[p] = (pkm[p] ?? 0) / all;
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < z.length; k++) {
       if (!(here[k] > 0)) continue;
       let j = zones.indexOf(z[k]);
       if (j < 0) { j = zones.push(z[k]) - 1; at.push(PERIODS.map(() => 0)); }

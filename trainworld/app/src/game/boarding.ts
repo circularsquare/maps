@@ -5,8 +5,9 @@
 // demand's riders for the worker, reads an hour's slice, and evaluates a platform's crowd at a
 // moment: the crowd left by the last train to leave it plus the riders who have arrived since.
 
+import { paired } from "./lineRuns";
 import { signal } from "@preact/signals";
-import type { DemandView } from "./demand";
+import type { DemandView, LineDemand } from "./demand";
 import { profileLine, profileRun } from "../map/profiles";
 
 /** Bumped each time an hour of the account arrives, so panels that ask the worker for a line's
@@ -16,12 +17,22 @@ export const accountVersion = signal(0);
 /** Numbers per platform in an hour's slice (`QUEUE_STRIDE` in boarding.rs). */
 export const QUEUE_STRIDE = 13;
 
+// The boarding account still expects two rows of the outbound length.
+function accountStops(l: LineDemand) {
+  const nodes = l.board![0]?.length ?? 0;
+  return nodes - (l.backCount ?? nodes / 2);
+}
+function packRow(out: Float32Array, i: number, row: Float32Array, n: number) {
+  out.set(paired(n, row.length - n) ? row : row.subarray(0, n), i);
+  return i + 2 * n;
+}
+
 /** Demand's riders as `TrackApi.set_riders` reads them: the busiest-hour factors, then per line
  * its id, stop count and, per period, boardings then alightings at each route node. Null while a
  * result has no per-node riders. */
 export function packRiders(dv: DemandView): Float32Array | null {
   let size = 5;
-  for (const [, l] of dv.lines) if (l.board && l.alight) size += 2 + l.board.reduce((a, b) => a + b.length * 2, 0);
+  for (const [, l] of dv.lines) if (l.board && l.alight) size += 2 + 4 * accountStops(l) * l.board.length;
   if (size === 5) return null;
   const out = new Float32Array(size);
   for (let p = 0; p < 5; p++) out[p] = dv.peakHourFactor[p] ?? 1;
@@ -29,12 +40,11 @@ export function packRiders(dv: DemandView): Float32Array | null {
   for (const [id, l] of dv.lines) {
     if (!l.board || !l.alight) continue;
     out[i++] = Number(id);
-    out[i++] = (l.board[0]?.length ?? 0) / 2;
+    const n = accountStops(l);
+    out[i++] = n;
     for (let p = 0; p < l.board.length; p++) {
-      out.set(l.board[p], i);
-      i += l.board[p].length;
-      out.set(l.alight[p], i);
-      i += l.alight[p].length;
+      i = packRow(out, i, l.board[p], n);
+      i = packRow(out, i, l.alight[p], n);
     }
   }
   return out;
@@ -44,17 +54,17 @@ export function packRiders(dv: DemandView): Float32Array | null {
  * id, stop count and, per period, the riders at each route node. Null while a result has none. */
 export function packArrivals(dv: DemandView): Float32Array | null {
   let size = 0;
-  for (const [, l] of dv.lines) if (l.board && l.alight && l.arrive) size += 2 + l.arrive.reduce((a, b) => a + b.length, 0);
+  for (const [, l] of dv.lines) if (l.board && l.alight && l.arrive) size += 2 + 2 * accountStops(l) * l.arrive.length;
   if (size === 0) return null;
   const out = new Float32Array(size);
   let i = 0;
   for (const [id, l] of dv.lines) {
     if (!l.board || !l.alight || !l.arrive) continue;
     out[i++] = Number(id);
-    out[i++] = (l.arrive[0]?.length ?? 0) / 2;
+    const n = accountStops(l);
+    out[i++] = n;
     for (const v of l.arrive) {
-      out.set(v, i);
-      i += v.length;
+      i = packRow(out, i, v, n);
     }
   }
   return out;

@@ -5,6 +5,7 @@
 // Ids are the UI's: a line or station id as a string (the clock worker's numeric ids go through
 // String()).
 
+import { figuresFit } from "./lineRuns";
 import { t } from "../i18n";
 import { shareOf } from "./corridorShares";
 import { computed, effect, signal, type Signal } from "@preact/signals";
@@ -24,15 +25,15 @@ export interface LineDemand {
    * period, % of the crush capacity of the trains running then. A forecast average, not shown to
    * the player since T-230: the line panel shows the boarding account's trains instead */
   fullestPct: number;
-  /** boardings a day at each stop, both directions, in the line's stop order */
+  /** Boardings by stop, combined in outbound order unless backCount is present, then in travel order per run */
   boardings: number[];
-  /** First boardings per period and stop, both directions in stop order. */
+  /** First boardings per period in boardings order. */
   tripStarts?: Float32Array[];
   /** riders per segment and period, `loads[period][segment]`: run 0's segments (stop k to
    * k + 1) and then run 1's in its own travel order; periods as game/periods.ts */
   loads: Float32Array[];
   /** boardings and alightings per period at each route node, `board[period][node]`: run 0's
-   * stops, then run 1's, each in its travel order (2 x stops); the boarding account's input (T-164) */
+   * stops, then run 1's, each in its travel order; the boarding account's input (T-164) */
   board?: Float32Array[];
   alight?: Float32Array[];
   /** T-1255: the riders coming to each platform, laid out as `board` and at least it; those beyond
@@ -51,6 +52,8 @@ export interface LineDemand {
   /** T-1419: the stops (station ids) the figures above are for, so they can be carried onto the
    * line's stops after an edit (`lineLoadsFor`); absent from a cached result */
   stops?: string[];
+  /** Separate return on an exact line, even when the counts match. */
+  backCount?: number;
   /** T-1492: the trains an hour (T-3542: in each of the five periods) and cars the figures were
    * solved with; absent from a cached result */
   tph?: number[];
@@ -100,17 +103,18 @@ export interface DemandView {
 }
 
 /** One purpose's share of `DemandView.lines` and `.stations` (T-158). */
+export type PurposeLine = Pick<LineDemand, "ridersPerDay" | "boardings" | "loads" | "backCount">;
 export interface PurposeDemand {
   /** per line id: boardings a day and riders per segment and period, as `LineDemand` */
-  lines: Map<string, { ridersPerDay: number; boardings: number[]; loads: Float32Array[] }>;
+  lines: Map<string, PurposeLine>;
   stations: Map<string, StationDemand>;
 }
 
 /** T-1279: whether `dv` has riders for the line as its stops are now; until it does, the boarding
  * account runs its trains empty, so their crowding is not known (the map draws them striped). */
-export function lineFiguresIn(dv: DemandView | null, lineId: string, stops: number): boolean {
-  const loads = dv?.lines.get(lineId)?.loads;
-  return !!loads?.length && stops >= 2 && loads.every((p) => p.length === 2 * (stops - 1));
+export function lineFiguresIn(dv: DemandView | null, lineId: string, stops: number, back?: number): boolean {
+  const d = dv?.lines.get(lineId);
+  return figuresFit(d?.loads, stops, back, d);
 }
 
 export { lineLoadsFor } from "./carryLoads";

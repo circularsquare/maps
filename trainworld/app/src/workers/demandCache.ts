@@ -15,9 +15,10 @@
 // shown as the cache is, without bubbles whose pack changed, its figures replaced by the fresh final (`noStandIn`).
 // T-5453: so does a provisional result (`standIn`), the figures on screen kept under an edited network.
 
+import { figuresFit } from "../game/lineRuns";
 import type { CityId } from "../game/cities";
 import { cityFareScales } from "../game/fareDefault";
-import type { CorridorBook, CorridorRows, DayDemand, DemandView, IntercityDemand, LineDemand, PurposeDemand, StationDemand } from "../game/demand";
+import type { CorridorBook, CorridorRows, DayDemand, DemandView, IntercityDemand, LineDemand, PurposeLine, StationDemand } from "../game/demand";
 import type { DemandDay } from "../game/days";
 import type { PurposeKey } from "../game/purposes";
 import type { ModeSplit } from "../game/types";
@@ -58,7 +59,7 @@ interface StoredView {
   railTripsPerDay: number;
   lines: [number, Omit<LineDemand, "estimate">][];
   stations: Stations;
-  purposes?: [PurposeKey, { lines: [number, PurposeDemand["lines"] extends Map<string, infer L> ? L : never][]; stations: Stations }][];
+  purposes?: [PurposeKey, { lines: [number, PurposeLine][]; stations: Stations }][];
 }
 type CityFigures = Pick<DemandView, "split" | "trainShareByPeriod" | "tripsPerDay" | "railTripsPerDay">;
 interface StoredDay { view: StoredView; cities: [CityId, CityFigures][]; intercity: Omit<IntercityDemand, "version"> | null }
@@ -119,7 +120,7 @@ interface Svc {
   frame: unknown;
   fare: unknown;
   stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: string }[];
-  lines: { id: string; stops: string[]; back?: string[]; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; runsOn?: [number, number]; onS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
+  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[] }; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; runsOn?: [number, number]; onS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
   passages?: [string, string][];
   apart?: [string, string][];
   /** T-4632: the border table, absent for none */
@@ -155,7 +156,7 @@ export function canonical(svc: Svc): Ids & { text: string } {
   // catchment alike (the solve reads them, and the key no longer carries the clock worker's code)
   const isl = new Map<number, number>();
   const normIsl = (a: number[]) => a.map((v) => (v ? (isl.has(v) ? isl.get(v)! : (isl.set(v, isl.size + 1), isl.size)) : 0));
-  const lines = svc.lines.map((l) => ({ stops: l.stops.map((s) => place.get(s) ?? -1), ...(l.back ? { back: l.back.map((s) => place.get(s) ?? -1) } : {}), tph: asRows(l.tph), hopS: runsAsRows(l.hopS), hopKm: l.hopKm ?? null, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.catches ? { catches: l.catches } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: runsAsRows(l.dwellS), ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: normIsl(l.islands) } : {}) }));
+  const lines = svc.lines.map((l) => ({ stops: l.stops.map((s) => place.get(s) ?? -1), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(s => place.get(s) ?? -1) } } : {}), ...(l.back ? { back: l.back.map((s) => place.get(s) ?? -1) } : {}), tph: asRows(l.tph), hopS: runsAsRows(l.hopS), hopKm: l.hopKm ?? null, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.catches ? { catches: l.catches } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: runsAsRows(l.dwellS), ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: normIsl(l.islands) } : {}) }));
   // passages (T-1281) only where there are any
   const passages = svc.passages?.length ? { passages: svc.passages.map(([a, b]) => [place.get(a) ?? -1, place.get(b) ?? -1]) } : {};
   // T-4048: the separated pairs alike
@@ -176,7 +177,7 @@ export function canonical(svc: Svc): Ids & { text: string } {
 
 /** The ids of each place in a network now. T-5453: `lineStops`, each line's stop count, for figures that may be of an
  * earlier network (a provisional result's): a line's whose stops differ in number are left out. */
-export interface Ids { stationIds: string[]; lineIds: string[]; lineStops?: number[] }
+export interface Ids { stationIds: string[]; lineIds: string[]; lineStops?: number[]; backCounts?: (number | undefined)[] }
 
 export async function sha256(data: BufferSource | string): Promise<string> {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -235,15 +236,18 @@ export function keptModes(a: StoredDemand, b: CacheKey): StoredDemand["modes"] {
 /** T-5453: the zones a kept key's packs were solved coarse (T-1223). */
 export const coarseOf = (packs: Record<string, string>): CityId[] => cityPart(packs).filter((id) => packs[id].endsWith(":coarse"));
 
-/** A line's figures fit its stops now: `loads` per period is one per stretch of both runs (game/demand.ts `lineFiguresIn`). */
-const fits = (loads: Float32Array[], stops: number | undefined) => stops === undefined || (loads.length > 0 && stops >= 2 && loads.every((p) => p.length === 2 * (stops - 1)));
+// Provisional figures may have the right total length but a different split between runs.
+export function withCounts(ids: Ids, svc: Svc): Ids {
+  return { ...ids, lineStops: svc.lines.map(l => l.stops.length), backCounts: svc.lines.map(l => l.backRun?.stops.length) };
+}
+const fits = (l: PurposeLine, ids: Ids, i: number) => !ids.lineStops || figuresFit(l.loads, ids.lineStops[i], ids.backCounts?.[i], l);
 
 /** A result's days as stored: `cities` the zones the solve covered (bare zones are left out; they come from the aux
  * worker again). T-5453: figures shown under an earlier network than `ids` leave out the lines and stations it no
  * longer has and the lines whose stops changed in number. */
 export function toStored(days: DayDemand[], cities: CityId[], ids: Ids): StoredDay[] {
   const st = new Map(ids.stationIds.map((id, i) => [id, i])), ln = new Map(ids.lineIds.map((id, i) => [id, i]));
-  const line = (id: string, loads: Float32Array[]) => { const i = ln.get(id); return i !== undefined && fits(loads, ids.lineStops?.[i]) ? i : undefined; };
+  const line = (id: string, l: PurposeLine) => { const i = ln.get(id); return i !== undefined && fits(l, ids, i) ? i : undefined; };
   const stations = (m: Map<string, StationDemand>): Stations => [...m].flatMap(([id, s]): Stations => {
     const i = st.get(id);
     if (i === undefined) return [];
@@ -253,9 +257,9 @@ export function toStored(days: DayDemand[], cities: CityId[], ids: Ids): StoredD
     const v = d.view!;
     const view: StoredView = {
       split: v.split, trainShareByPeriod: v.trainShareByPeriod, peakHourFactor: v.peakHourFactor, tripsPerDay: v.tripsPerDay, railTripsPerDay: v.railTripsPerDay,
-      lines: [...v.lines].flatMap(([id, l]): StoredView["lines"] => { const i = line(id, l.loads); if (i === undefined) return []; const { estimate: _e, ...rest } = l; return [[i, rest]]; }),
+      lines: [...v.lines].flatMap(([id, l]): StoredView["lines"] => { const i = line(id, l); if (i === undefined) return []; const { estimate: _e, ...rest } = l; return [[i, rest]]; }),
       stations: stations(v.stations),
-      purposes: v.purposes && [...v.purposes].map(([k, p]) => [k, { lines: [...p.lines].flatMap(([id, l]) => { const i = line(id, l.loads); return i === undefined ? [] : [[i, l] as [number, typeof l]]; }), stations: stations(p.stations) }]),
+      purposes: v.purposes && [...v.purposes].map(([k, p]) => [k, { lines: [...p.lines].flatMap(([id, l]) => { const i = line(id, l); return i === undefined ? [] : [[i, l] as [number, typeof l]]; }), stations: stations(p.stations) }]),
     };
     const own: [CityId, CityFigures][] = [...d.cities].filter(([id]) => cities.includes(id)).map(([id, c]) => [id, { split: c.split, trainShareByPeriod: c.trainShareByPeriod, tripsPerDay: c.tripsPerDay, railTripsPerDay: c.railTripsPerDay }]);
     const intercity = d.intercity && (({ version: _v, ...rest }) => rest)(d.intercity);
@@ -276,7 +280,7 @@ export function fromStored(stored: StoredDemand, ids: Ids, places: number): DayD
   };
   // T-5453: a place the network now lacks, or a line whose stops differ in number, reads nothing (no undefined id)
   const stations = (s: Stations) => new Map(s.filter(([i]) => ids.stationIds[i] !== undefined).map(([i, b, a, t]): [string, StationDemand] => [ids.stationIds[i], t === undefined ? { boardings: b, alightings: a } : { boardings: b, alightings: a, transfers: t }]));
-  const lines = <L extends { loads: Float32Array[] }>(s: [number, L][]) => new Map(s.filter(([i, l]) => ids.lineIds[i] !== undefined && fits(l.loads, ids.lineStops?.[i])).map(([i, l]) => [ids.lineIds[i], l]));
+  const lines = <L extends PurposeLine>(s: [number, L][]) => new Map(s.filter(([i, l]) => ids.lineIds[i] !== undefined && fits(l, ids, i)).map(([i, l]) => [ids.lineIds[i], l]));
   return stored.days.map((d, day) => {
     const v = d.view;
     const view: DemandView = {

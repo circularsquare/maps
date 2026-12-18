@@ -12,8 +12,9 @@ import type { Fares } from "./fareCurve";
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 
 const { meanScale } = await import("./fareDefault");
+const { EVERY } = await import("./income");
 const { fedLine } = await import("./demandFeed");
-const { baseTrips, lineBaseScale, lineGeo } = await import("./moneyRules");
+const { baseTrips, incomeFor, lineBaseScale, lineGeo } = await import("./moneyRules");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -67,6 +68,11 @@ const world = {
     status: id === "paused" ? "planned" : "running", stopS: [[0, 1000], [0, 1000]],
   }])),
 } as unknown as WorldView;
+const terms = { fares, economy: 1 } as NonNullable<Parameters<typeof incomeFor>[1]>;
+const even = [50, 50, 0.00003625, 0.00003625];
+const mixed = [83.33333333333334, 116.66666666666667, 0.00005708333333333334, 0.00007791666666666667];
+const fallback = [125, 125, 0.000083125, 0.000083125];
+const pins = [even, mixed, even, even, fallback, even, fallback, mixed];
 const first = (n: number) => [new Float32Array([n, 0])];
 function shares(windsor: number, east: number, starts?: Float32Array[], skipped = false, west = first(100)) {
   const stopScales = [[1, windsor], [windsor, east], [1, east], [1, east]];
@@ -86,6 +92,10 @@ function shares(windsor: number, east: number, starts?: Float32Array[], skipped 
   }
   const view = { lines: demand, railTripsPerDay: skipped ? 200 : 100 } as DemandView;
   const pool = baseTrips(world, view, fares, Symbol());
+  const paid = incomeFor(world, terms, view, undefined, 0);
+  const got = [pool.get("west"), pool.get("east"), paid.lines.get("west")!.perHour[0], paid.lines.get("east")!.perHour[0]];
+  const pin = pins.shift()!;
+  assert(got.every((x, i) => x === pin[i]), `symmetric base and hourly income ${got}, want ${pin}`);
   assert(pool.size === 2, "only running lines with passenger-km earn base fares");
   return [pool.get("west")!, pool.get("east")!];
 }
@@ -99,4 +109,19 @@ assert(income(shares(4, 1, first(0), true)) === 100 * fares.base, "skipped lines
 assert(income(shares(4, 1, [new Float32Array(1)])) === 250 * fares.base, "short rows fall back to boardings");
 assert(income(shares(4, 3, first(0), false, first(100.00001))) === 200 * fares.base, "rounded starts cannot imply negative transfers");
 
+const exact = { id: "express", stops: ["A", "B", "C", "D", "E"] };
+const express = {
+  save: { lines: [exact], stations: [] },
+  lineStats: { express: { status: "running", backRun: ["E", "D", "B", "A"], stopS: [[0, 1000, 2000, 3000, 4000], [0, 1000, 4000, 5000]] } },
+} as unknown as WorldView;
+const figures: LineDemand = {
+  backCount: 4, ridersPerDay: 30, fullestPct: 10, boardings: [10, 0, 0, 0, 0, 20, 0, 0, 0],
+  loads: [new Float32Array([10, 10, 10, 10, 20, 20, 20])],
+  alight: [new Float32Array([0, 0, 0, 0, 10, 0, 0, 0, 20])],
+};
+const view = { lines: new Map([[exact.id, figures]]), railTripsPerDay: 30 } as DemandView;
+const unitFares = { ...fares, scales: { [EVERY]: 1 } };
+const hourly = incomeFor(express, { ...terms, fares: unitFares }, view, undefined, 1).lines.get(exact.id)!.perHour[0];
+const expected = (30 * fares.base + (10 * 4 + 20 * 5) * fares.perKm) / 4 / 1e6;
+assert(hourly === expected, `express hourly income ${hourly}, want ${expected}`);
 console.log("moneyRules.test: ok");

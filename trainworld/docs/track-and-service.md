@@ -1776,9 +1776,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   R22, T-6030); when a stop edit extends past a shared end, the arriving copy keeps its pin and the departing copy is
   already Auto so the router settles it (and on an exact line `settle_auto` then pins it where it first runs). On an
   exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
-  refused (T-6019). Left for later (T-3981, T-4897, T-2920):
-  clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
-  stopped at twice.
+  refused (T-6019). Demand packs two runs that share no order as two one-way lines and keeps their figures per
+  run. Riders pay on their own run's stretches (T-4897, T-6879). Left for later (T-3981, T-2920):
+  clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
   bound to an exact hop index and run (`hop_idx`, `run`: `0` forward along `stops`, `1` return along `back_run`), at

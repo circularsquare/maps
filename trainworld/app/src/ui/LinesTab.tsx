@@ -645,7 +645,7 @@ export function LinesTab() {
       depth={depth} markDepth={marks.has(drop) ? markDepth : undefined} eyes={eyes} renaming={renamingLine === l.id}
       city={showCity ? cityOf.get(l.id) ?? "" : undefined} riders={col("riders")} money={col("money")} showTrains={col("trains")}
       kind={col("kind")} near={key === "near"} distance={sc.lineDist.get(l.id)} at={periodAt(sec)} lev={demandAt(sec)}
-      v={v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demand, l.id, l.stops.length) ? v : undefined}
+      v={v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demand, l.id, l.stops.length, st.backRun?.length) ? v : undefined}
       flip={lineReversed(l, w, !!st.loop)} start={ends?.[0]} end={ends?.[1]} />;
   };
   const groupRows = (it: Item, depth: number): JSX.Element => {

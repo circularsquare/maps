@@ -26,7 +26,7 @@ import {
   CACHE_VERSION,
   DEMAND_KEY,
   cacheAvailable,
-  canonical,
+  canonical, withCounts,
   coarseOf,
   fromStored,
   holdsAhead,
@@ -188,7 +188,7 @@ export class DemandClientCache {
       if (differs) log.standIn = differs;
       // (T-1533: a rough solve's estimate gives way to it)
       if (late() || this.h.failed) return void (log.miss = "late");
-      this.applyCache(svc, stored.standIn ? { ...canon, lineStops: svc.lines.map((l) => l.stops.length) } : canon, { ...stored, modes: keptModes(stored, key) }, hash, cities, !!differs);
+      this.applyCache(svc, stored.standIn ? withCounts(canon, svc) : canon, { ...stored, modes: keptModes(stored, key) }, hash, cities, !!differs);
       if (ahead && this.early) this.early.shown = true;
       log.shownAt = performance.now();
     } catch (err) {
@@ -334,7 +334,7 @@ export class DemandClientCache {
     this.standInAt = performance.now();
     const t0 = performance.now();
     const sent = s.sent ?? s;
-    const stored = toStored(days, sent.cities, { ...canon, lineStops: svc.lines.map((l) => l.stops.length) });
+    const stored = toStored(days, sent.cities, withCounts(canon, svc));
     const key = await this.keyFor(sent.cities, sent.markets, s.version === CACHE_VERSION ? this.cachedCoarse : s.coarse ?? []);
     // (a final asked meanwhile is newer)
     if (seq !== this.cacheSeq || this.finalsInFlight) return;

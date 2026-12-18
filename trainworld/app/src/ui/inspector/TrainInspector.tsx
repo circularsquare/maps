@@ -1,5 +1,6 @@
 // The train inspector (SPEC 8): where the train is and who is aboard.
 
+import { figuresFit, paired } from "../../game/lineRuns";
 import { clock } from "../../game/clock";
 import { demandView, lineDemand } from "../../game/demand";
 import { loadFailure, tripsOff } from "../../game/loading";
@@ -85,7 +86,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   const r = live.overlay?.renderer;
   const i = r?.board ? r.tripIndex(profile, dep - r.tripsEpoch) : -1;
   const own = r?.board && i >= 0 ? tripLoad(r.board, i, run === 0 ? seg : n - 2 - seg) : null;
-  if (!demandView.value || own === null || !loads || loads.length !== 2 * (n - 1) || trains <= 0)
+  if (!demandView.value || own === null || !loads || !figuresFit([loads], n, world.value?.lineStats[line.id]?.backRun?.length) || trains <= 0)
     return (
       <ul class="rows">
         <Row label={t("trainInspector.riders")}>
@@ -134,7 +135,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
         <Row label={t("trainInspector.fullAt")}>{exact(crush)}</Row>
       </ul>
       {!atEnd && dm && <TrainStops line={line} dm={dm} board={b} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
-      {!atEnd && dm && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} dm={dm} run={run} seg={seg} p={p} vehicle={what} />}
+      {!atEnd && dm && (run === 0 || paired(n, dm.backCount)) && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} dm={dm} run={run} seg={seg} p={p} vehicle={what} />}
     </>
   );
 }

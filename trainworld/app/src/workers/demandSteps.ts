@@ -1,3 +1,4 @@
+import { atStop, paired } from "../game/lineRuns";
 import type { DayDemand, LineDemand, StationDemand } from "../game/demand";
 
 /**
@@ -28,11 +29,11 @@ export function localStep(
     const n = at.stops.length;
     for (let q = 0; q < P; q++) {
       const b = l.board?.[q], a = l.alight?.[q];
-      if (!b || !a || b.length !== 2 * n) continue;
+      if (!b || !a || b.length !== n + (l.backCount ?? n)) continue;
       for (let k = 0; k < n; k++) {
         const i = k, j = 2 * n - 1 - k, sa = at.stops[k], sb = at.back?.[k] ?? sa;
         add(sa, sign * b[i], sign * a[i]);
-        add(sb, sign * b[j], sign * a[j]);
+        if (paired(n, l.backCount)) add(sb, sign * b[j], sign * a[j]);
       }
     }
   };
@@ -43,7 +44,7 @@ export function localStep(
     // (a line with no shown figures, new or from a cached result, waits for the whole local result)
     if (!was?.board || !was.alight || !was.loads || !was.stops || !now?.board || !now.alight || !now.loads || !at || !keep(id)) continue;
     if (was.board.length !== P || now.board.length !== P) continue;
-    const sameStops = was.stops.join() === at.stops.join();
+    const sameStops = was.backCount === now.backCount && was.stops.join() === at.stops.join();
     const edited = !sameStops || (!!was.tph && !!now.tph && was.tph.join() !== now.tph.join()) || (was.cars !== undefined && now.cars !== undefined && was.cars !== now.cars);
     const riders = (l: LineDemand, q: number) => sum(l.board![q]);
     const level = new Map<string, { now: number; was: number; q: number }>();
@@ -62,7 +63,7 @@ export function localStep(
       arrive.push(scaled((line.arrive ?? line.board!)[q], f));
       loads.push(scaled(line.loads[q], f));
       const starts = line.tripStarts?.[q];
-      if (starts?.length === at.stops.length) tripStarts.push(scaled(starts, f));
+      if (starts?.length === now.boardings.length) tripStarts.push(scaled(starts, f));
     };
     const fareX: number[] = [], baseX: number[] = [];
     for (let q = 0; q < P; q++) {
@@ -82,8 +83,8 @@ export function localStep(
         takePeriod(now, from, g);
       }
     }
-    const n = at.stops.length, boardings = at.stops.map(() => 0);
-    for (const b of board) for (let k = 0; k < n; k++) boardings[k] += b[k] + b[2 * n - 1 - k];
+    const boardings = now.boardings.map(() => 0);
+    for (const b of board) for (let k = 0; k < boardings.length; k++) boardings[k] += atStop(b, k, now.backCount !== undefined);
     const allHigh = levels.every((l, q) => l !== "high" || solved[q]);
     const line: LineDemand = { ...now, ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: allHigh ? now.fullestPct : was.fullestPct, boardings, tripStarts: tripStarts.length === P ? tripStarts : undefined, loads, board, alight, arrive, fareX, baseX };
     lines.set(id, line);

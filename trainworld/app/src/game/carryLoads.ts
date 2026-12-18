@@ -2,6 +2,7 @@
 // edited network, the Traffic view keeps showing the line's last figures where its stops still are.
 // Pure, no signals (checks/t1419-carry.mjs runs it in node).
 
+import { figuresFit } from "./lineRuns";
 import type { DemandView } from "./demand";
 import type { PurposeFilter } from "./purposes";
 
@@ -21,7 +22,7 @@ const KEEP_SHARE = 0.5;
  */
 export function carryLoads(loads: readonly Float32Array[], was: readonly string[], now: readonly string[], key: StopKey = (s) => s): Float32Array[] | null {
   const m = was.length, n = now.length;
-  if (m < 2 || n < 2 || !loads.length || loads.some((p) => p.length !== 2 * (m - 1))) return null;
+  if (n < 2 || !figuresFit(loads, m)) return null;
   const before = was.map(key);
   // each new stop's place on the old line, in order (a loop's first stop comes twice)
   const at = new Int32Array(n).fill(-1);
@@ -68,12 +69,14 @@ export function carryLoads(loads: readonly Float32Array[], was: readonly string[
  * `now`, the line's stops as they are, and figures for other stops than those, the figures carried
  * onto `now` (T-1419, `carryLoads`) while demand solves for the edit; `key` makes a station and its
  * complex one place. */
-export function lineLoadsFor(dv: DemandView | null, lineId: string, purpose: PurposeFilter = "all", now?: readonly string[], key?: StopKey): Float32Array[] | undefined {
+export function lineLoadsFor(dv: DemandView | null, lineId: string, purpose: PurposeFilter = "all", now?: readonly string[], key?: StopKey, back?: number): Float32Array[] | undefined {
   if (!dv) return undefined;
   const d = dv.lines.get(lineId);
   // a purpose with no riders anywhere has no entry: zeros, not "unknown"
   const loads = purpose === "all" ? d?.loads : dv.purposes?.get(purpose)?.lines.get(lineId)?.loads ?? d?.loads.map((p) => new Float32Array(p.length));
-  if (!now || !d?.stops || !loads?.length || loads.every((p) => p.length === 2 * (now.length - 1))) return loads;
+  if (!now || figuresFit(loads, now.length, back, d)) return loads;
+  if (!loads?.length) return undefined;
+  if (!d?.stops || d.backCount !== undefined || back !== undefined) return undefined;
   const id = now.join(",");
   const had = carried.get(loads);
   if (had?.now === id) return had.out ?? undefined;

@@ -55,7 +55,7 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
     if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
     if (owed && (row.bus || broken !== row.broken)) return NEED_SETTLE;
     // Only return stops need the stamped list to avoid settling for an unchanged service.
-    if (owed && row.backStops?.length) {
+    if (owed && (row.backStops?.length || row.backRun)) {
       stamped ??= new Set(api.peek_changed_lines());
       if (stamped.has(id)) return NEED_SETTLE;
       continue;
@@ -72,7 +72,8 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
     const ok = now[0] === 1, running = now[1] === 1;
     if (ok === row.ok && running === row.running && same(path, row.path) && same(back, backPathOf(row.runRows))) continue;
     if (row.bus) return `line ${id} bus`;
-    if (!same(api.line_stops(id), row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
+    if (!same(api.line_stops(id), row.stops) || !same(api.line_back_stops(id), row.backStops ?? []) ||
+        api.line_exact_asymmetric(id) !== !!row.backRun || (row.backRun && !same(api.line_back_run_stops(id), row.backRun))) return `line ${id}'s stops`;
     lines.push({
       id,
       path: [...path],

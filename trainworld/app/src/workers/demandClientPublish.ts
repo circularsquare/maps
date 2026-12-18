@@ -38,7 +38,7 @@ import { noteEditSolve } from "../game/editLeft";
 import { takesMarketless } from "../game/fareInEffect";
 import type { Fares } from "../game/fareCurve";
 import type { ToDemand } from "./demandProtocol";
-import { dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
+import { foldedLayout, dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
 import { EARLY_ROUND, ROUNDS } from "./demandLoadModel";
@@ -347,18 +347,19 @@ export class DemandClientPublish {
       const shown = this.days[0].view;
       const base = this.h.log.find((x) => x.version === shown?.version);
       if (!base || !shown) return;
-      const had = new Map(base.layout.map((l) => [l.id, l.stops.join(",")]));
+      const key = (l: ReturnType<typeof foldedLayout>[number]) => l.stops.join(",") + (l.returnRow ? "/" + l.returnRow.stops.join(",") : "");
+      const had = new Map(foldedLayout(base.layout).map(l => [l.id, key(l)]));
       // a line given early figures by an earlier solve's estimate is still "new" against the base
       // (T-2793: a rough solve's figures are one zone's riders, only for a line that has no figures yet; a cluster's round
       // has only its own lines' (T-1533), so a line outside would read none; any other line with its shown figures carried
       // onto its new stops keeps them until the final. T-4614: an estimate shown, a rough solve's above all, which an
       // intercity line reads as near none, takes a whole solve's)
       const inRes = cluster ? new Set(Array.from(cluster, (k) => s.layout[k]?.id)) : null;
-      const fresh = s.layout.filter((l) => had.get(l.id) !== l.stops.join(",") && (!inRes || inRes.has(l.id)) && (!shown.lines.has(l.id) || (!s.rough && (!!shown.lines.get(l.id)!.estimate || !lineLoadsFor(shown, l.id, "all", l.stops)))));
+      const fresh = foldedLayout(s.layout).filter((l) => had.get(l.id) !== key(l) && (!inRes || inRes.has(l.id)) && (!shown.lines.has(l.id) || (!s.rough && (!!shown.lines.get(l.id)!.estimate || !lineLoadsFor(shown, l.id, "all", l.stops, undefined, l.returnRow?.n)))));
       if (!fresh.length) return;
       s.earlyAt = performance.now();
       s.earlyLines = fresh.map((l) => l.id);
-      const ests = await this.daysOf(s, fresh, 0, false, res, true);
+      const ests = await this.daysOf(s, fresh.flatMap(l => l.returnRow ? [l, l.returnRow] : [l]), 0, false, res, true);
       this.days = this.days.map((d, k) => {
         if (!d.view) return d;
         const est = ests[k].view!;

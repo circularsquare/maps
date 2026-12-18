@@ -4,6 +4,7 @@
 // after it, by the line's alighting shares), where they get off from the shares at the stops ahead,
 // and why they ride from the stretch's riders by purpose. Stops are in the train's travel order.
 
+import { stretchIndex } from "./lineRuns";
 import type { DemandView } from "./demand";
 import type { PurposeKey } from "./purposes";
 
@@ -48,9 +49,9 @@ export function pickStops(o: { board: Float32Array; run: number; n: number; seg:
   return { from, to };
 }
 
-/** The purposes of a line's riders on a stretch in period `p`, with their riders (`idx`: the
- * stretch's place in `LineDemand.loads`, run 0's segments then run 1's). */
-export function purposeWeights(dv: DemandView, lineId: string, p: number, idx: number): { key: PurposeKey; w: number }[] {
+/** The purposes of a line's riders on a stretch in period `p`, with their riders. */
+export function purposeWeights(dv: DemandView, lineId: string, p: number, n: number, run: number, seg: number): { key: PurposeKey; w: number }[] {
+  const idx = stretchIndex(n, run, seg);
   const out: { key: PurposeKey; w: number }[] = [];
   for (const [key, d] of dv.purposes ?? []) {
     const w = d.lines.get(lineId)?.loads[p]?.[idx] ?? 0;

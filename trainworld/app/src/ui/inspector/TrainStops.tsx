@@ -4,6 +4,7 @@
 // lets them off (`alight_shares` in sim/src/track/boarding.rs), so the figures agree with the
 // train's loads: arriving less getting off plus boarding is the load leaving.
 
+import { paired } from "../../game/lineRuns";
 import type { BoardHour } from "../../game/boarding";
 import { tripLoad } from "../../game/boarding";
 import { clock } from "../../game/clock";
@@ -85,7 +86,7 @@ export function TrainStops({ line, dm, board, trip, run, seg, stopS, profile, de
 }) {
   const w = world.value;
   const n = line.stops.length;
-  if (!w || !dm.board || !dm.alight || n < 2) return null;
+  if (!w || !dm.board || !dm.alight || n < 2 || (run === 1 && !paired(n, dm.backCount))) return null;
   const st = w.lineStats[line.id];
   // a circle's trip ends at its first stop again and carries on round as the next trip
   const last = st?.loop === "circle" ? n - 2 : n - 1;

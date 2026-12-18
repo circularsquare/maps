@@ -3,6 +3,7 @@
 // board (the base fare) and ride (the per-km part, each stretch between two stops half to each stop's region); its
 // running cost by its route km the same way.
 
+import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
 import { baseTrips, busUpkeepDay, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
 import { blendLevels, TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackKinds";
@@ -94,13 +95,12 @@ function shareParts(l: LineInput, st: LineStats, g: LineGeo, dm: LineDemand | un
     add(km, z[k + 1], d / 2);
   }
   const run = norm(km);
-  // run 0's segments run stop k to k + 1, run 1's the stops in reverse (LineDemand.loads)
   let ride = run;
-  if (dm && st.stopS[1]?.length === n) {
+  if (dm && runsFit(n, st) && figuresFit(dm.loads, n, st.backRun?.length, dm)) {
     const ends: [string, string, number][] = [];
     for (let r = 0; r < 2; r++) {
-      const s = st.stopS[r], zz = r === 0 ? z : [...z].reverse();
-      for (let k = 0; k + 1 < n; k++) ends.push([zz[k], zz[k + 1], Math.abs(s[k + 1] - s[k]) / 1000]);
+      const s = st.stopS[r], zz = r === 0 ? z : st.backRun ? z.slice(n) : [...z].reverse();
+      for (let k = 0; k + 1 < s.length; k++) ends.push([zz[k], zz[k + 1], Math.abs(s[k + 1] - s[k]) / 1000]);
     }
     // T-1277: a stretch pays its starting stop's fare scale, the base its boarding stop's
     const lf = lineFares(dm, m.fares); // T-2266: its riders pay the fares they were solved with

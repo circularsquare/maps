@@ -90,7 +90,7 @@ function sameShape(a: WorldView, b: WorldView): boolean {
     const p = a.lineStats[x.id], q = b.lineStats[y.id];
     if (!p || !q) { if (p !== q) return false; continue; }
     // T-1626: high-speed trains change the line's fares
-    if (p.status !== q.status || p.fast !== q.fast || !sameList(p.stopS[0], q.stopS[0]) || !sameList(p.stopS[1], q.stopS[1])) return false;
+    if (p.status !== q.status || p.fast !== q.fast || !sameList(p.backRun, q.backRun) || !sameList(p.stopS[0], q.stopS[0]) || !sameList(p.stopS[1], q.stopS[1])) return false;
     if (p.bus !== q.bus && !sameBus(p.bus, q.bus)) return false;
   }
   return true;

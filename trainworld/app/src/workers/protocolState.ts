@@ -347,6 +347,7 @@ export interface ClockLine {
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the
    * line's own stop on the return run's track */
   backStops?: number[];
+  backRun?: number[];
   /** run 0, per demand level: arrival at each stop from the start, s */
   fromStart: number[][];
   stopS: [number[], number[]];

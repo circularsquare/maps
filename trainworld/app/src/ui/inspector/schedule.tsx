@@ -328,7 +328,7 @@ function openCrowdFromRow(lineId: string, n: number, r: number, day: DayChoice) 
 }
 
 function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, onOpen }: { v: Float64Array | null; lineId: string; runs: boolean; n: number; r: number; stops: number; flip: boolean; ends?: [string, string]; vehicle: Vehicle; hours: Cuts; onOpen?: () => void }) {
-  const d = rowDot(runs, demandComing.value, v && lineFiguresIn(demandView.value, lineId, stops) ? v : null, rowsOf(n)[r].periods, stops, flip, ends, vehicle);
+  const d = rowDot(runs, demandComing.value, v && lineFiguresIn(demandView.value, lineId, stops, world.value?.lineStats[lineId]?.backRun?.length) ? v : null, rowsOf(n)[r].periods, stops, flip, ends, vehicle);
   const waiting = d === "waiting", c = waiting ? null : d;
   const tip = c ? `${rowTimes(hours, n, r)}\n${c.tip}` : waiting ? `${rowTimes(hours, n, r)}\n${t("schedule.calculating")}` : rowTimes(hours, n, r);
   const tipMuted = c && onOpen ? t("crowdingPanel.dotHint") : undefined;

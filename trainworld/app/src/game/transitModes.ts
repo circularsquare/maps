@@ -6,6 +6,7 @@
 // DECISIONS 2026-11-20). Trips within a zone count every purpose but the longer trips between places; trips to
 // other places count those alone.
 
+import { runsOf } from "./lineRuns";
 import type { DemandView } from "./demand";
 import type { CityId } from "./cities";
 import { stationZone } from "./listScope";
@@ -72,7 +73,8 @@ function sumsOf(v: DemandView): { within: Sums; between: Sums } | null {
     const mode = lineMode(id);
     if (!mode) continue;
     const k = TRANSIT_MODES.indexOf(mode);
-    const stops = d.stops?.length === d.boardings.length ? d.stops : byLine.get(id)?.stops;
+    const line = byLine.get(id);
+    const stops = d.stops?.length === d.boardings.length ? d.stops : line && runsOf(line.stops, w.lineStats[id]);
     if (!stops || stops.length !== d.boardings.length) continue;
     const far = longer?.get(id)?.boardings;
     for (let j = 0; j < stops.length; j++) {

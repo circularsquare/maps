@@ -9,6 +9,7 @@
 // (`LineDemand.fareX`, T-1143, T-1516), so income is what demand charged and no line's is below its
 // base and rate.
 
+import { atStop, runsFit, runsOf } from "./lineRuns";
 import { cityById, cityNear, isCity, type CityId } from "./cities";
 import { faresFor, faresOf, lineFareMul, ownLineFare, type Fares } from "./fareCurve";
 import { boatOf } from "./boats";
@@ -120,10 +121,10 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   const n = l.stops.length;
   // T-2793: figures solved for other stops (a stop edit, until its riders land) are carried onto the stops as they
   // are now, so the line earns as it did; without carried figures (a cached result) it keeps its last income
-  const loads = dv ? lineLoadsFor(dv, l.id, "all", l.stops) : undefined;
-  const old = dm && !loads?.every((p) => p.length === 2 * (n - 1)) ? prev?.lines.get(l.id) : undefined;
+  const loads = dv ? lineLoadsFor(dv, l.id, "all", l.stops, undefined, st.backRun?.length) : undefined;
+  const old = dm && !loads ? prev?.lines.get(l.id) : undefined;
   if (old) return { own: null, old: true, based: 0, tpb: 0, x: 0, per: old.perHour.map((v, p) => v * PERIOD_HOURS[p] * 1e6), rode: old.rides.map((v, p) => v * PERIOD_HOURS[p]), money: old };
-  if (!(dm && st.stopS[0]?.length === n && st.stopS[1]?.length === n)) {
+  if (!dm || !loads || !runsFit(n, st)) {
     const zero = PERIODS.map(() => 0);
     return { own: null, old: false, based: 0, tpb: 0, x: 0, per: null, rode: null, money: { perHour: zero.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: zero.map((v, p) => v / PERIOD_HOURS[p]) } };
   }
@@ -135,7 +136,7 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
   if (!fares) curves.set(lf, (fares = faresOf(lf, lf)));
   const { from } = scalesOf(g, l, byId, lf);
   const pkm: number[] = [], pkmPaid: number[] = [];
-  for (const seg of loads ?? dm.loads) {
+  for (const seg of loads) {
     let a = 0, b = 0;
     if (seg.length === km.length) for (let k = 0; k < seg.length; k++) { a += seg[k] * km[k]; b += seg[k] * km[k] * from[k]; }
     pkm.push(a);
@@ -167,7 +168,7 @@ function ownMoney(own: IncomeOwn, based: number, tpb: number, x: number): Income
 /** A line's mean base fare multiplier: the mean of its boardings' stops' scales and (when known) its
  * alightings' stops' scales (`meanScale`), matching the rule that a trip's base is the mean of its
  * first and last stops' multiples (T-1277, T-6525). */
-export function lineBaseScale(boardings: readonly number[], sc: readonly number[], alight?: readonly Float32Array[]): number {
+export function lineBaseScale(boardings: readonly number[], sc: readonly number[], alight?: readonly Float32Array[], separate = false): number {
   let boarded = 0, bScaled = 0;
   for (let k = 0; k < boardings.length; k++) { boarded += boardings[k]; bScaled += boardings[k] * (sc[k] ?? 1); }
   const bMean = boarded > 0 ? bScaled / boarded : (sc[0] ?? 1);
@@ -175,9 +176,9 @@ export function lineBaseScale(boardings: readonly number[], sc: readonly number[
   const n = sc.length;
   let alighted = 0, aScaled = 0;
   for (const q of alight) {
-    if (q.length !== 2 * n) continue;
+    if (q.length !== (separate ? n : 2 * n)) continue;
     for (let k = 0; k < n; k++) {
-      const v = q[k] + q[2 * n - 1 - k];
+      const v = atStop(q, k, separate);
       alighted += v;
       aScaled += v * (sc[k] ?? 1);
     }
@@ -298,17 +299,19 @@ function tripEnds(dm?: LineDemand, endpoints = 0, scales?: number[]) {
 
 function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms["fares"]): BasePart {
   const st = w.lineStats[l.id], dm = dv.lines.get(l.id), n = l.stops.length;
-  if (!st || st.status !== "running" || !dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) return tripEnds(dm);
+  if (!st || st.status !== "running" || !dm || !runsFit(n, st)) return tripEnds(dm);
+  const loads = lineLoadsFor(dv, l.id, "all", l.stops, undefined, st.backRun?.length);
+  if (!loads) return tripEnds(dm);
   const byId = stopsById(w), g = lineGeo(w, l, byId);
   const km = g.km, lf = lineFares(dm, fares as Fares);
   const scales = scalesOf(g, l, byId, lf).sc;
-  const sc = lineBaseScale(dm.boardings, scales, dm.alight), b = dm.ridersPerDay * sc;
+  const sc = lineBaseScale(dm.boardings, scales, dm.alight, !!st.backRun), b = dm.ridersPerDay * sc;
   const uniform = scales.every((m) => m === scales[0]) ? scales[0] : NaN;
   // T-3578: what the trips riding it paid past one base, in base fares of its curve
   const ex: number[] = [];
   if (dm.baseX && lf.base > 0) for (const x of dm.baseX) ex.push(x / lf.base);
   let pk = 0;
-  for (const seg of lineLoadsFor(dv, l.id, "all", l.stops) ?? dm.loads) if (seg.length === km.length) for (let k = 0; k < seg.length; k++) pk += seg[k] * km[k];
+  for (const seg of loads) for (let k = 0; k < seg.length; k++) pk += seg[k] * km[k];
   return { ...tripEnds(dm, b, scales), extra: ex, pk, sc, b, uniform, own: ownLineFare(lf, l.id) };
 }
 
@@ -316,6 +319,7 @@ function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms[
  * 0's then run 1's in its own order (as `LineDemand.loads`), signed and not, and its stops' zones
  * ("" outside every zone); built once per network and zone boundaries (T-1209). */
 export interface LineGeo {
+  stops: string[];
   km: number[];
   kmAbs: number[];
   zones: string[];
@@ -348,12 +352,12 @@ export function lineGeo(w: WorldView, l: LineInput, byId: Map<string, StationInp
     mine.lines.set(l.id, was);
     return was;
   }
-  const stopS = w.lineStats[l.id]?.stopS;
-  g = geoKept.get(l.id, [l, stopS, zl, ...l.stops.map((id) => byId.get(id))], () => {
-    const n = l.stops.length, km: number[] = [], kmAbs: number[] = [];
-    for (const s of stopS ?? []) for (let k = 0; k + 1 < n; k++) { km.push((s[k + 1] - s[k]) / 1000); kmAbs.push(Math.abs(s[k + 1] - s[k]) / 1000); }
-    const zones = l.stops.map((id) => { const s = byId.get(id); return (s && stationZone(s)) ?? ""; });
-    return { km, kmAbs, zones };
+  const st = w.lineStats[l.id], stopS = st?.stopS, stops = st ? runsOf(l.stops, st) : l.stops;
+  g = geoKept.get(l.id, [l, stopS, st?.backRun, zl, ...stops.map((id) => byId.get(id))], () => {
+    const km: number[] = [], kmAbs: number[] = [];
+    for (const s of stopS ?? []) for (let k = 0; k + 1 < s.length; k++) { km.push((s[k + 1] - s[k]) / 1000); kmAbs.push(Math.abs(s[k + 1] - s[k]) / 1000); }
+    const zones = stops.map((id) => { const s = byId.get(id); return (s && stationZone(s)) ?? ""; });
+    return { stops, km, kmAbs, zones };
   });
   mine.lines.set(l.id, g);
   return g;
@@ -368,7 +372,7 @@ export function scalesOf(g: LineGeo, l: LineInput, byId: Map<string, StationInpu
     const n = l.stops.length, sc: number[] = [], rate: number[] = [];
     let byZone = zoneScales.get(fares);
     if (!byZone) zoneScales.set(fares, (byZone = new Map()));
-    for (const id of l.stops) {
+    for (const id of g.stops) {
       const s = byId.get(id), city = s ? stationFareCity(s) : null;
       let m = byZone.get(city);
       if (!m) byZone.set(city, (m = cityFareScales(city, fares)));
@@ -377,7 +381,9 @@ export function scalesOf(g: LineGeo, l: LineInput, byId: Map<string, StationInpu
     }
     const fwd: number[] = [];
     for (let k = 0; k + 1 < n; k++) fwd.push(meanScale(rate[k], rate[k + 1]));
-    g.scales = { of: fares, sc, from: [...fwd, ...[...fwd].reverse()] };
+    const from = rate.length === n ? [...fwd, ...[...fwd].reverse()] : fwd;
+    for (let k = n; k + 1 < rate.length; k++) from.push(meanScale(rate[k], rate[k + 1]));
+    g.scales = { of: fares, sc, from };
   }
   return g.scales;
 }

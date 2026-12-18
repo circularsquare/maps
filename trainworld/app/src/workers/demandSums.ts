@@ -10,7 +10,7 @@ import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
 import { splitOf } from "../game/types";
 import { DEMAND_DAYS, type DemandDay } from "../game/days";
-import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, StationDemand, ZoneTrips } from "../game/demand";
+import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, PurposeLine, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
 import { type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
@@ -433,14 +433,50 @@ export interface DayInput {
 }
 
 /** Asymmetric exact lines' return one-way rows are folded into their parent's line entry. */
-function foldedLayout(layout: DayInput["layout"]): DayInput["layout"] {
-  if (!layout.some((x) => x.backOf)) return layout;
-  const byId = new Map(layout.map((x) => [x.id, x]));
-  const folded = new Set<string>();
-  for (const x of layout) {
-    if (x.backOf && byId.has(x.backOf)) folded.add(x.id);
+type LayoutRow = DayInput["layout"][number];
+export function foldedLayout(layout: LayoutRow[]): (LayoutRow & { returnRow?: LayoutRow })[] {
+  if (!layout.some(x => x.backOf)) return layout;
+  const parents = new Set(layout.map(x => x.id));
+  const returns = new Map(layout.filter(x => x.backOf && parents.has(x.backOf)).map(x => [x.backOf!, x]));
+  return layout.filter(x => !x.backOf || !returns.has(x.backOf)).map(x => returns.has(x.id) ? { ...x, returnRow: returns.get(x.id) } : x);
+}
+
+function rowCounts(n: number, back?: LayoutRow) {
+  const nodes = n + (back?.n ?? n);
+  return { nodes, count: back ? nodes : n };
+}
+
+function joinRuns(a: Float32Array, b: Float32Array) {
+  const n = a.length / 2;
+  const out = new Float32Array(n + b.length / 2);
+  out.set(a.subarray(0, n));
+  out.set(b.subarray(0, b.length / 2), n);
+  return out;
+}
+
+function foldReturns(layout: LayoutRow[], lines: Map<string, LineDemand | PurposeLine>) {
+  for (const { id, backOf, n } of layout) {
+    if (!backOf) continue;
+    const p = lines.get(backOf), s = lines.get(id);
+    if (!p || !s) continue;
+    p.ridersPerDay += s.ridersPerDay;
+    p.boardings.push(...s.boardings);
+    p.loads = p.loads.map((row, q) => joinRuns(row, s.loads[q]));
+    p.backCount = n;
+    if ("fullestPct" in p && "fullestPct" in s) {
+      p.fullestPct = Math.max(p.fullestPct, s.fullestPct);
+      for (let q = 0; q < p.loads.length; q++) {
+        for (const key of ["board", "alight", "arrive"] as const) p[key]![q] = joinRuns(p[key]![q], s[key]![q]);
+        const starts = new Float32Array(p.boardings.length);
+        starts.set(p.tripStarts![q]);
+        starts.set(s.tripStarts![q], p.boardings.length - n);
+        p.tripStarts![q] = starts;
+        p.fareX![q] += s.fareX![q];
+        p.baseX![q] += s.baseX![q];
+      }
+    }
+    lines.delete(id);
   }
-  return folded.size ? layout.filter((x) => !folded.has(x.id)) : layout;
 }
 
 /** A kind of day's corridors less their book (`Corridors.book`, kept on the main thread by its key);
@@ -514,23 +550,7 @@ function purposeDemand(layout: DayInput["layout"], res: DayResult[]): Map<Purpos
       });
       lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), boardings, loads });
     }
-    // T-4897: fold each asymmetric exact line's return one-way line into its parent line
-    const byIdP = new Map(layout.map((x) => [x.id, x]));
-    for (const { id, stops, backOf } of layout) {
-      if (!backOf) continue;
-      const p = lines.get(backOf), s = lines.get(id), pl = byIdP.get(backOf);
-      if (!p || !s || !pl) continue;
-      p.ridersPerDay += s.ridersPerDay;
-      for (let j = 0; j < stops.length; j++) {
-        const k = pl.stops.indexOf(stops[j]);
-        if (k >= 0) p.boardings[k] += s.boardings[j];
-      }
-      if (pl.n === stops.length) {
-        const segN = pl.n - 1;
-        for (let q = 0; q < p.loads.length; q++) for (let j = 0; j < segN; j++) p.loads[q][segN + j] = s.loads[q][j];
-      }
-      lines.delete(id);
-    }
+    foldReturns(layout, lines);
     out.set(key, { lines, stations });
   }
   return out;
@@ -724,35 +744,7 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
     });
     lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: Math.round(100 * fullest), boardings, tripStarts, loads, board, alight, arrive, fareX, baseX });
   }
-  // T-4897: fold each asymmetric exact line's return one-way line into its parent line
-  const byIdL = new Map(input.layout.map((x) => [x.id, x]));
-  for (const { id, stops, backOf } of input.layout) {
-    if (!backOf) continue;
-    const p = lines.get(backOf), s = lines.get(id), pl = byIdL.get(backOf);
-    if (!p || !s || !pl) continue;
-    p.ridersPerDay += s.ridersPerDay;
-    p.fullestPct = Math.max(p.fullestPct, s.fullestPct);
-    for (let j = 0; j < stops.length; j++) {
-      const k = pl.stops.indexOf(stops[j]);
-      if (k < 0) continue;
-      p.boardings[k] += s.boardings[j];
-      for (let q = 0; q < res.length; q++) p.tripStarts![q][k] += s.tripStarts![q][j];
-    }
-    for (let q = 0; q < p.loads.length; q++) {
-      if (pl.n === stops.length) {
-        const n0 = pl.n, segN = n0 - 1;
-        for (let j = 0; j < segN; j++) p.loads[q][segN + j] = s.loads[q][j];
-        for (let j = 0; j < n0; j++) {
-          p.board![q][n0 + j] = s.board![q][j];
-          p.alight![q][n0 + j] = s.alight![q][j];
-          if (p.arrive && s.arrive) p.arrive[q][n0 + j] = s.arrive[q][j];
-        }
-      }
-      if (p.fareX && s.fareX) p.fareX[q] += s.fareX[q];
-      if (p.baseX && s.baseX) p.baseX[q] += s.baseX[q];
-    }
-    lines.delete(id);
-  }
+  foldReturns(input.layout, lines);
   const network: DemandView = {
     version: input.version,
     day,
@@ -912,24 +904,26 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
   };
   return p.days.map((d) => {
     const lines = new Map<string, LineDemand>();
-    for (const { id, n } of shown) {
+    for (const { id, n, returnRow } of shown) {
+      const { nodes, count } = rowCounts(n, returnRow);
       const ridersPerDay = f64[b++], fullestPct = f64[b++];
-      const boardings = take64(n), fareX = take64(periods), baseX = take64(periods);
+      const boardings = take64(count), fareX = take64(periods), baseX = take64(periods);
       const loads: Float32Array[] = [], board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [];
       const tripStarts: Float32Array[] = [];
-      for (let q = 0; q < periods; q++) { loads.push(take32(2 * (n - 1))); board.push(take32(2 * n)); alight.push(take32(2 * n)); arrive.push(take32(2 * n)); tripStarts.push(take32(n)); }
-      lines.set(id, { ridersPerDay, fullestPct, boardings, tripStarts, loads, board, alight, arrive, fareX, baseX });
+      for (let q = 0; q < periods; q++) { loads.push(take32(nodes - 2)); board.push(take32(nodes)); alight.push(take32(nodes)); arrive.push(take32(nodes)); tripStarts.push(take32(count)); }
+      lines.set(id, { ...(returnRow && { backCount: returnRow.n }), ridersPerDay, fullestPct, boardings, tripStarts, loads, board, alight, arrive, fareX, baseX });
     }
     const stations = stationsOf(d.stations);
     const purposes = new Map<PurposeKey, PurposeDemand>();
     for (const [key, nStations] of d.purposes) {
       const pl: PurposeDemand["lines"] = new Map();
-      for (const { id, n } of shown) {
+      for (const { id, n, returnRow } of shown) {
+        const { nodes, count } = rowCounts(n, returnRow);
         const ridersPerDay = f64[b++];
-        const boardings = take64(n);
+        const boardings = take64(count);
         const loads: Float32Array[] = [];
-        for (let q = 0; q < periods; q++) loads.push(take32(2 * (n - 1)));
-        pl.set(id, { ridersPerDay, boardings, loads });
+        for (let q = 0; q < periods; q++) loads.push(take32(nodes - 2));
+        pl.set(id, { ...(returnRow && { backCount: returnRow.n }), ridersPerDay, boardings, loads });
       }
       purposes.set(key, { lines: pl, stations: stationsOf(nStations) });
     }

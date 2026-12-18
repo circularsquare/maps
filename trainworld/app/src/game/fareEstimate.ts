@@ -7,9 +7,11 @@
 // and period by period (the market's on the longer trips' loads, the local layers' on the rest).
 // Fare income: today's, plus the change on today's riders, times the riders kept.
 
+import { figuresFit, runsFit } from "./lineRuns";
 import { computed, signal } from "@preact/signals";
-import { demandUpdating, demandView, type DemandView } from "./demand";
+import { demandUpdating, demandView, type DemandView, type PurposeDemand } from "./demand";
 import { fareAt, type FareNode } from "./fareCurve";
+import { lineGeo } from "./moneyRules";
 import { incomeByDay, moneyState, stopScales } from "./money";
 import { DAY_KINDS } from "./days";
 import { PERIODS } from "./periods";
@@ -48,7 +50,7 @@ const spreadAt = (nodes: FareNode[], km: number) => SPREAD.reduce((a, s) => a + 
 /** Over every running line, on `lines` (all riders or one purpose's), each period's trips times the
  * curve's change at their mean trip length: in curve dollars and as charged (times the line's fare
  * scale), and the trips. */
-function curveChange(dv: DemandView, lines: Map<string, { ridersPerDay: number; boardings: number[]; loads: Float32Array[] }> | undefined, from: FareNode[], to: FareNode[], reach = 1) {
+function curveChange(dv: DemandView, lines: PurposeDemand["lines"] | undefined, from: FareNode[], to: FareNode[], reach = 1) {
   const w = world.value, m = moneyState.value;
   let trips = 0, dCurve = 0, dCharged = 0;
   if (!w || !m || !lines) return { trips, dCurve, dCharged };
@@ -58,10 +60,9 @@ function curveChange(dv: DemandView, lines: Map<string, { ridersPerDay: number; 
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id], dm = lines.get(l.id);
     const n = l.stops.length;
-    if (!st || st.status !== "running" || !dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) continue;
-    const km: number[] = [];
-    for (const s of st.stopS) for (let k = 0; k + 1 < n; k++) km.push((s[k + 1] - s[k]) / 1000);
-    const sc = stopScales(l.stops, byId, m.fares);
+    if (!st || st.status !== "running" || !dm || !runsFit(n, st) || !figuresFit(dm.loads, n, st.backRun?.length, dm)) continue;
+    const { km, stops } = lineGeo(w, l, byId);
+    const sc = stopScales(stops, byId, m.fares);
     const boarded = dm.boardings.reduce((a, b) => a + b, 0);
     const scale = boarded > 0 ? dm.boardings.reduce((a, b, k) => a + b * (sc[k] ?? 1), 0) / boarded : (sc[0] ?? 1);
     const pkm = dm.loads.map((seg) => (seg.length === km.length ? seg.reduce((a, v, k) => a + v * km[k], 0) : 0));

@@ -124,6 +124,7 @@ export interface Heavy {
   path: number[];
   /** T-3348: the return run's stations where one differs from `stops` (`TrackApi.line_back_stops`), else empty */
   backStops: number[];
+  backRun?: number[];
   /** T-4811: `ClockLine.runRows` */
   runRows: RunRows | undefined;
   fromStart: number[][];
@@ -304,6 +305,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
     fromStart: heavy.fromStart,
     stopS: heavy.stopS,
+    ...(heavy.backRun && { backRun: heavy.backRun }),
     fast,
     tram,
     stretchSpeeds: heavy.stretchSpeeds,
@@ -667,6 +669,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     groupColour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_colour(id)),
     outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_outer_colour(id, k)) })),
     backStops: [...a.line_back_stops(id)],
+    backRun: a.line_exact_asymmetric(id) ? [...a.line_back_run_stops(id)] : undefined,
     runRows: runRowsOf(a.line_run_rows(id)),
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
     stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
