@@ -885,8 +885,8 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
   });
   return { f32, f64, idx, stationIds, days };
 }
-/** `packDays`' views as they were. */
-export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: number): DayViews[] {
+/** `packDays`' views as they were, yielded one kind of day at a time. */
+export function* unpackDays(p: PackedDays, layout: DayInput["layout"], periods: number): Generator<DayViews> {
   const shown = foldedLayout(layout);
   let a = 0, b = 0, c = 0;
   const { f32, f64, idx, stationIds } = p;
@@ -902,7 +902,7 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
     }
     return m;
   };
-  return p.days.map((d) => {
+  for (const d of p.days) {
     const lines = new Map<string, LineDemand>();
     for (const { id, n, returnRow } of shown) {
       const { nodes, count } = rowCounts(n, returnRow);
@@ -931,8 +931,8 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
     // the network's alone, as `dayViewsOf` gives it
     const { fareSense: _, ...base } = view;
     const cities = new Map<CityId, DemandView>(d.cities.map(([id, x]) => [id, { ...base, tripsPerDay: x.tripsPerDay, railTripsPerDay: x.railTripsPerDay, trainShareByPeriod: x.trainShareByPeriod, split: x.split }]));
-    return { view, cities, intercity: d.intercity };
-  });
+    yield { view, cities, intercity: d.intercity };
+  }
 }
 
 // ---------------------------------------------------------------- the sums worker's messages

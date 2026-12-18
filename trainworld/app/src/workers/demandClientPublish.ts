@@ -193,36 +193,30 @@ export class DemandClientPublish {
     };
     // packed in the worker (`packDays`), worked out whole here where it fails
     const got = (await this.h.queries.inSums<PackedDays | DayViews[]>({ kind: "days", input }, [], () => dayViews(input)))!;
-    const madeViews = Array.isArray(got) ? got : unpackDays(got, layout, res.length);
-    const views = DEMAND_DAYS.map((k) => madeViews[made.indexOf(made.includes(k) ? k : PLAIN_KIND[k as DayKind])]);
     const service = new Map(s.svc.lines.map((l) => [l.id, l]));
     // T-2266, T-2286: the riders pay the fares this solve priced them at
     const fares = s.svc.fare.nodes ? s.svc.fare as Fares : undefined;
-    const done = new Map<DayViews, DayDemand>();
-    const days = views.map((v) => {
-      const was = done.get(v);
-      if (was) return was;
+    const madeOut: DayDemand[] = [];
+    for (const v of Array.isArray(got) ? got : unpackDays(got, layout, res.length)) {
       // T-1419: the stops each line's figures are for, to carry them onto an edited line; T-1492: and
       // its service, so a panel's running cost moves with the fares these figures give
       for (const l of layout) {
-        const d = v.view?.lines.get(l.id), sl = service.get(l.id);
+        const d = v.view.lines.get(l.id), sl = service.get(l.id);
         // (T-3542: per period, as the service's)
         if (d) { d.stops = l.stops; if (sl) { d.tph = Array.from(sl.tph); d.cars = sl.cars; } }
       }
-      if (fares) for (const d of v.view?.lines.values() ?? []) d.solvedFares = fares;
-      const out: DayDemand = { view: v.view, cities: v.cities, intercity: { ...v.intercity, corridors: this.corridorsOf(v.intercity.corridors) } };
-      done.set(v, out);
-      return out;
-    });
-    // Keep signal subscribers out of the task that unpacked the views.
-    await yieldNow();
-    // A zone can open during the yield and update only the views about to be replaced.
-    const bare = this.bareIds();
-    for (const v of done.keys()) {
-      const day = views.indexOf(v) as DemandDay;
-      for (const id of bare) if (!v.cities.has(id)) v.cities.set(id, this.bareView(id, day, v.view));
+      if (fares) for (const d of v.view.lines.values()) d.solvedFares = fares;
+      madeOut.push({ view: v.view, cities: v.cities, intercity: { ...v.intercity, corridors: this.corridorsOf(v.intercity.corridors) } });
+      // Unpack one kind of day per task, and keep signal subscribers out of the last day's task.
+      await yieldNow();
     }
-    return days;
+    // A zone can open during the yields and update only the views about to be replaced.
+    const bare = this.bareIds();
+    for (let i = 0; i < madeOut.length; i++) {
+      const d = madeOut[i];
+      for (const id of bare) if (!d.cities.has(id)) d.cities.set(id, this.bareView(id, made[i], d.view!));
+    }
+    return DEMAND_DAYS.map((k) => madeOut[made.indexOf(made.includes(k) ? k : PLAIN_KIND[k as DayKind])]);
   }
 
   /** T-1373: when a superholiday's rush days come near or go, the shown final result's views again
