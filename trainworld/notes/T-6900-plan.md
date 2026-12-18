@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-17 19:16 (orchestrator, to t6900):** Change to my last answer, from Anita (12-17): 'lets also remove the grey stripe. i think its confusing cuz it looks like a track.' So do your proposal: omit the grey stripe (mode 1) on all built high speed track in parted Line view, unused track included; Traffic, overlays, blueprint and ghost stay as they are. No coverage data needed.
 
+**Call made mid-build, 12-17 19:22 (orchestrator, to t6900):** Anita changed her mind (12-17): 'lets not have the grey stripe come off. rather lets make it half width.' So keep the grey stripe (mode 1) on built high speed track in parted Line view, unused track included, at half its current width. Traffic, overlays, blueprint and ghost unchanged. Refresh the sheet and report.
+
 Written against master 106373aba. Read only; nothing run. Cause and pixel samples: notes/hs-drawing-2026-12-17.md (the
 survey); earlier: notes/line-width-changes-2026-12-14.md. Her pictures: artifacts/trainworld/review/hs-drawing-2026-12-17/her-2..6.png.
 **Over 150 minutes in all (about 205), so three landings, each its own task:** T-6900 is landing 1; the orchestrator
