@@ -50,6 +50,15 @@ export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
 export type Pts = Float32Array | Float64Array;
 export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
 
+export function edgeBox(p: Pts): Float64Array {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let j = 0; j + 2 < p.length; j += 3) {
+    a = Math.min(a, p[j]); c = Math.max(c, p[j]);
+    b = Math.min(b, p[j + 1]); d = Math.max(d, p[j + 1]);
+  }
+  return Float64Array.of(a, b, c, d);
+}
+
 export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor(), width = stride) {
   const [dx, dy] = anchorShift(WORLD_ANCHOR, at);
   for (let k = 0; k < w.length; k += stride, offset += width) {

@@ -68,6 +68,21 @@ export function mergeRanges(r: number[], gap: number): number[] {
   return out;
 }
 
+export function boxVisibility(b: ArrayLike<number>, k: number, project: (x: number, y: number) => [number, number], w: number, h: number, margin: number) {
+  let l = 0, r = 0, t = 0, d = 0, inside = 0;
+  for (let j = 0; j < 4; j++) {
+    const [px, py] = project(b[k * 4 + (j & 1 ? 2 : 0)], b[k * 4 + (j & 2 ? 3 : 1)]);
+    if (!(px === px && py === py)) return "partial";
+    if (px < -margin) l++;
+    if (px > w + margin) r++;
+    if (py < -margin) t++;
+    if (py > h + margin) d++;
+    if (px >= -margin && px <= w + margin && py >= -margin && py <= h + margin) inside++;
+  }
+  if (l === 4 || r === 4 || t === 4 || d === 4) return "outside";
+  return inside === 4 ? "inside" : "partial";
+}
+
 /** The instance ranges (start, count, ...) whose chunks may show on a `w` x `h` CSS px view, a box
  * counted off only when all its corners project to one side of it, `margin` px out; null: all. A box
  * wholly inside the view, or on `minLevel` or below, is drawn without testing the boxes in it. */
@@ -82,18 +97,9 @@ export function visibleRanges(levels: ChunkBoxes, count: number, project: (x: nu
   const visit = (level: number, k: number) => {
     const b = levels[level], span = CHUNK * FAN ** level, start = k * span, end = Math.min(count, start + span);
     if (start >= end) return;
-    let l = 0, r = 0, t = 0, d = 0, inside = 0;
-    for (let j = 0; j < 4; j++) {
-      const [px, py] = project(b[k * 4 + (j & 1 ? 2 : 0)], b[k * 4 + (j & 2 ? 3 : 1)]);
-      if (!(px === px && py === py)) { l = r = t = d = 0; inside = -1; break; }
-      if (px < -margin) l++;
-      if (px > w + margin) r++;
-      if (py < -margin) t++;
-      if (py > h + margin) d++;
-      if (px >= -margin && px <= w + margin && py >= -margin && py <= h + margin) inside++;
-    }
-    if (l === 4 || r === 4 || t === 4 || d === 4) { all = false; return; }
-    if (level <= minLevel || inside === 4) emit(start, end);
+    const visibility = boxVisibility(b, k, project, w, h, margin);
+    if (visibility === "outside") { all = false; return; }
+    if (level <= minLevel || visibility === "inside") emit(start, end);
     else for (let c = k * FAN; c < Math.min(levels[level - 1].length / 4, (k + 1) * FAN); c++) visit(level - 1, c);
   };
   const top = levels.length - 1;

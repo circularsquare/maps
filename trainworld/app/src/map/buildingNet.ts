@@ -9,7 +9,7 @@ import { BUILDING_TOUCH_M, platformTouches } from "../game/buildings";
 import { layoutBuilding, type Rect } from "../game/buildingLayout";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";
 import { roomRect } from "./facilityPlace";
-import { type Pts, worldSegments, toLocal, WORLD_ANCHOR } from "./geo";
+import { type Pts, edgeBox, worldSegments, toLocal, WORLD_ANCHOR } from "./geo";
 import { fault } from "./selfTest";
 import type { BuildingInput } from "../game/types";
 
@@ -46,14 +46,6 @@ const kept = new Map<number, Kept>();
  * from the edges it says changed */
 export interface EdgeBoxes { map: ReadonlyMap<number, Float64Array> | null; size: number; boxes: Map<number, Float64Array>; cells: Map<number, number[]>; wide: Set<number> }
 export const newEdgeBoxes = (): EdgeBoxes => ({ map: null, size: 0, boxes: new Map(), cells: new Map(), wide: new Set() });
-function boxOf(p: Float64Array): Float64Array {
-  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-  for (let j = 0; j + 2 < p.length; j += 3) {
-    a = Math.min(a, p[j]); c = Math.max(c, p[j]);
-    b = Math.min(b, p[j + 1]); d = Math.max(d, p[j + 1]);
-  }
-  return Float64Array.of(a, b, c, d);
-}
 /** `ix` made for `edgePts`: patched from the edges `changed` names when it was made for the map those are relative to */
 function edgeBoxesFor(ix: EdgeBoxes, edgePts: ReadonlyMap<number, Float64Array>, size: number, changed?: { pts: ReadonlyMap<number, Float64Array>; edges: ReadonlySet<number> }) {
   if (ix.map === edgePts) return;
@@ -63,7 +55,7 @@ function edgeBoxesFor(ix: EdgeBoxes, edgePts: ReadonlyMap<number, Float64Array>,
   };
   const wide = (b: Float64Array) => (Math.floor(b[2] / ix.size) - Math.floor(b[0] / ix.size) + 1) * (Math.floor(b[3] / ix.size) - Math.floor(b[1] / ix.size) + 1) > WIDE;
   const add = (id: number, p: Float64Array) => {
-    const b = boxOf(p);
+    const b = edgeBox(p);
     ix.boxes.set(id, b);
     if (!(b[0] <= b[2])) return;
     if (wide(b)) { ix.wide.add(id); return; }

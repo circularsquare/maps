@@ -15,7 +15,10 @@ import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
 import { world } from "../game/world";
 import { type PreviewAnswer } from "../workers/clockClient";
-import { toLngLat, toLocal } from "./geo";
+import { edgeBox, toLngLat, toLocal } from "./geo";
+import { pointerLocal } from "./pick";
+import { edgesNear } from "./snapIndex";
+import { boxVisibility } from "./strokeLod";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
@@ -52,6 +55,8 @@ export function curveTangent(tk: Tools, pv: PreviewAnswer | null) {
   drawTangent(tk.tangent, h, pv!.ok, (x, y) => tk.screen(x, y));
 }
 
+const bandBoxes = new WeakMap<Float32Array, Float64Array>();
+
 export function drawBand(tk: Tools) {
   const n = tk.overlay.renderer.net;
   const on = tool.peek() === "track" && besideOn.peek() && !!n;
@@ -84,17 +89,21 @@ export function drawBand(tk: Tools) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   g.beginPath();
-  for (const pts of n!.edgePts.values()) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const xy: number[] = [];
+  // Only the flat camera has one scale across the whole padded view, even when rotated.
+  const at = tk.overlay.globe ? null : pointerLocal(tk.overlay, W / 2, H / 2);
+  const reach = Math.hypot(W / 2 + BESIDE_PX, H / 2 + BESIDE_PX);
+  const near = at && edgesNear(n, at[0], at[1], reach * at[2]);
+  const project = (x: number, y: number) => tk.screen(x, y);
+  const xy = [0, 0];
+  for (const pts of near ? near.map(e => e.pts) : n.edgePts.values()) {
+    let box = bandBoxes.get(pts);
+    if (!box) bandBoxes.set(pts, box = edgeBox(pts));
+    if (boxVisibility(box, 0, project, W, H, BESIDE_PX) === "outside") continue;
     for (let k = 0; k + 2 < pts.length; k += 3) {
-      const [x, y] = tk.screen(pts[k], pts[k + 1]);
-      xy.push(x, y);
-      x0 = Math.min(x0, x), y0 = Math.min(y0, y), x1 = Math.max(x1, x), y1 = Math.max(y1, y);
+      tk.overlay.toScreenInto(pts[k], pts[k + 1], xy);
+      if (k === 0) g.moveTo(xy[0], xy[1]);
+      else g.lineTo(xy[0], xy[1]);
     }
-    if (x1 < -BESIDE_PX || y1 < -BESIDE_PX || x0 > W + BESIDE_PX || y0 > H + BESIDE_PX) continue;
-    g.moveTo(xy[0], xy[1]);
-    for (let k = 2; k < xy.length; k += 2) g.lineTo(xy[k], xy[k + 1]);
   }
   g.lineWidth = BESIDE_PX * 2;
   g.lineCap = g.lineJoin = "round";
