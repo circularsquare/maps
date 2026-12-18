@@ -8,6 +8,7 @@ import { anchor, kAtY, WORLD_ANCHOR, type Anchor, type Pts } from "./geo";
 import { rampMarks } from "./markData";
 import {
   DrawMap,
+  patchEdgeMap,
   F_BLUEPRINT,
   F_BUSWAY,
   F_FADED,
@@ -473,7 +474,7 @@ export function edgeIndex(edges: readonly ClockEdge[]): Int32Array {
   return idx;
 }
 
-/** The edges' ids in drawing order: built track first, then blueprint, each in edge order (T-695). */
+/** The edges' ids in drawing order: built track first so blueprints draw over it (T-695). */
 export function drawOrder(edges: readonly ClockEdge[]): number[] {
   const out: number[] = [];
   for (const e of edges) if (e.built) out.push(e.id);
@@ -661,6 +662,13 @@ export function buildEdges(
       return into;
     }
   };
+  const rampsInOrder = () => {
+    const out: number[] = [];
+    for (const id of trackOrder) {
+      for (const v of edgesSeen.get(id)!.ramps) out.push(v);
+    }
+    return out;
+  };
   if (loopSame) {
     ({ edgePts, edgeDraw, ramps, splitEdge, trackOrder } = kept0!);
     edgesSeen = cacheEdges;
@@ -670,12 +678,10 @@ export function buildEdges(
     edgesSeen = cacheEdges;
     ({ edgePts, edgeDraw } = kept0);
     splitEdge = kept0!.splitEdge;
-    let ptsOwn = false, splitOwn = false;
+    let splitOwn = false;
+    const ptsDelta = new Map<number, Float64Array>();
     // T-5837: O(|dirty|) overlay over the last build's `edgeDraw` (folded into its base `Map` after `netForPost` diffs)
     const drawDelta = new Map<number, DrawnEdge<Float64Array> | undefined>();
-    // (T-4153: with rows changed the points map is laid out again in drawing order below, so it is not copied first)
-    const reorder = diff!.rows.length > 0 || diff!.removed.length > 0;
-    const ownPts = () => { if (!ptsOwn) { edgePts = new Map(edgePts); ptsOwn = true; } return edgePts; };
     const ownSplit = () => { if (!splitOwn) { splitEdge = new Set(splitEdge); splitOwn = true; } return splitEdge; };
     for (const e of diff!.removed) {
       if (!seenOwn) { edgesSeen = new Map(edgesSeen); seenOwn = true; }
@@ -695,7 +701,7 @@ export function buildEdges(
         if (d) drawDelta.set(id, d);
         else if (edgeDraw.has(id)) drawDelta.set(id, undefined);
       }
-      if (!reorder && c.pts !== edgePts.get(id)) ownPts().set(id, c.pts);
+      if (c.pts !== edgePts.get(id)) ptsDelta.set(id, c.pts);
       if (splitEdge.has(id) !== ((c.flags & F_SPLIT) !== 0)) {
         if (c.flags & F_SPLIT) ownSplit().add(id);
         else ownSplit().delete(id);
@@ -706,48 +712,30 @@ export function buildEdges(
       edgeDraw = new DrawMap(baseDraw, drawDelta);
     }
     // (the drawing order is the edges' own, built first, so it holds while no row did)
+    const reorder = diff!.rows.length > 0 || diff!.removed.length > 0;
     trackOrder = reorder ? drawOrder(s.edges) : kept0!.trackOrder;
     // (T-4153: rows changed in place, none came, went or was built: the same order)
     if (trackOrder !== kept0!.trackOrder && sameNumbers(trackOrder, kept0!.trackOrder)) trackOrder = kept0!.trackOrder;
-    // (in drawing order, as a whole build makes it)
-    if (trackOrder !== kept0!.trackOrder) {
-      const m = new Map<number, Float64Array>();
-      for (let k = 0; k < trackOrder.length; k++) { const id = trackOrder[k]; m.set(id, edgesSeen.get(id)!.pts); }
-      edgePts = m;
-    } else if (reorder) {
-      // (the same order: the kept map with the pieces made again)
-      for (const id of dirty) { const c = edgesSeen.get(id); if (c && c.pts !== edgePts.get(id)) ownPts().set(id, c.pts); }
-    }
+    edgePts = patchEdgeMap(edgePts, ptsDelta, gone);
     // (T-4291: a map made from the last build's names the only ids whose points can differ, for the post)
     if (edgePts !== kept0.edgePts) ptsFrom.set(edgePts, { base: kept0.edgePts, ids: [...dirty] });
     if (edgeDraw !== kept0.edgeDraw) drawFrom.set(edgeDraw, { base: kept0.edgeDraw, ids: [...drawDelta.keys()] });
-    if (rampsSame && trackOrder === kept0!.trackOrder) ramps = kept0.ramps;
-    else {
-      ramps = [];
-      for (let k = 0; k < trackOrder.length; k++) {
-        const r = edgesSeen.get(trackOrder[k])!.ramps;
-        for (let q = 0; q < r.length; q++) ramps.push(r[q]);
-      }
-    }
+    ramps = rampsSame && trackOrder === kept0.trackOrder ? kept0.ramps : rampsInOrder();
   } else {
     const fullDraw = new Map<number, DrawnEdge<Float64Array>>();
     edgePts = new Map();
     splitEdge = new Set();
     trackOrder = drawOrder(s.edges);
-    ramps = [];
     edgesSeen = new Map();
-    // (built track first, so blueprint is drawn over it and picked first where they overlap, as the station tool
-    // prefers it, T-695)
-    for (const built of [true, false]) s.edges.forEach((e, i) => {
-      if (e.built !== built) return;
+    s.edges.forEach((e, i) => {
       const c = piece(i);
       if (c.flags & F_SPLIT) splitEdge.add(e.id);
       edgesSeen.set(e.id, c);
       edgePts.set(e.id, c.pts);
       const d = drawnOf(c);
       if (d) fullDraw.set(e.id, d);
-      for (const v of c.ramps) ramps.push(v);
     });
+    ramps = rampsInOrder();
     edgeDraw = fullDraw;
   }
   return { dirty, loopSame, edgePts, edgeDraw, splitEdge, trackOrder, ramps, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge };

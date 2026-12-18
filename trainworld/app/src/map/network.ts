@@ -343,7 +343,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     base: last.serial,
     track: strokeRuns(spb.trackParts, (p) => p.strokes.count, last.track),
     lines: strokeRuns(lineParts, (p) => p.strokes.count, last.lines),
-    oldTrack: last.trackCount, oldLines: last.lineCount, same: [], edgeIds: Uint32Array.from(eb.trackOrder), modes: { track: "whole", lines: "whole" }, ranges: { track: new Int32Array(0), lines: new Int32Array(0) },
+    oldTrack: last.trackCount, oldLines: last.lineCount, same: [], edgeIds: Uint32Array.from(eb.edgePts.keys()), modes: { track: "whole", lines: "whole" }, ranges: { track: new Int32Array(0), lines: new Int32Array(0) },
     stretches: [...lb.stretchesNew],
     lanes: [...lb.lanesNew],
     ...(sb.stPatch ? { stations: sb.stPatch } : {}),

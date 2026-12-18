@@ -92,7 +92,7 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
   } else {
     n.edgeDraw = prev.edgeDraw;
   }
-  // (the last build's ids out of order: not known, and `gone` cannot be trusted)
+  // (The walk finding removed edges requires both id sequences to ascend.)
   if (ordered && prev.serial !== undefined && gone.length + pts.size === prev.edgePts.size + set.filter((id) => !prev.edgePts.has(id)).length) n.edgeStep = { base: prev.serial, set, gone };
   n.track = track.strokes;
   n.lines = lines.strokes;

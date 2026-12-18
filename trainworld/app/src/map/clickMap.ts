@@ -6,7 +6,7 @@
 // The world is the last state's with the patched rows (`clickWorld`). `world` itself waits for the state: the panels,
 // layers and memos on it would otherwise all run twice per edit (79 ms for a station on New York's save).
 
-import { DrawMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
+import { DrawMap, patchEdgeMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
 import { setPatchedNetReader } from "./trackStrokes";
 import type { WorldView } from "../game/types";
 import { world } from "../game/world";
@@ -103,19 +103,6 @@ export function clickNetClear() {
   drawOverlay = new Map();
 }
 
-/** each edge map's highest id, once found */
-const lastIds = new WeakMap<Map<number, Float32Array>, number>();
-function lastId(m: Map<number, Float32Array>): number {
-  let id = lastIds.get(m);
-  if (id === undefined) {
-    id = -Infinity;
-    for (const k of m.keys()) if (k > id) id = k;
-    lastIds.set(m, id);
-  }
-  return id;
-}
-
-/** Edge maps iterate in id order, including when an undo brings back an old id. */
 function rebuild(drawn: NetworkBuffers, patches: readonly MapPatch[], start: number) {
   const from = view ?? drawn;
   const set = new Map<number, Float32Array>(), gone = new Set<number>();
@@ -124,27 +111,7 @@ function rebuild(drawn: NetworkBuffers, patches: readonly MapPatch[], start: num
     else gone.add(id);
     drawOverlay.set(id, piece?.drawn ?? undefined);
   }
-  const fresh = [...set.keys()].filter((id) => !from.edgePts.has(id)).sort((a, b) => a - b);
-  // T-4284: a copy with the patch's edges set and taken out, when its new edges come after the rest in id order (the
-  // model gives an edge a new id above every other), else made in id order
-  let pts: Map<number, Float32Array>;
-  if (!fresh.length || fresh[0] > lastId(from.edgePts)) {
-    pts = new Map(from.edgePts);
-    for (const id of gone) pts.delete(id);
-    for (const [id, p] of set) if (from.edgePts.has(id)) pts.set(id, p);
-    for (const id of fresh) pts.set(id, set.get(id)!);
-  } else {
-    pts = new Map<number, Float32Array>();
-    let f = 0;
-    for (const [id, p] of from.edgePts) {
-      while (f < fresh.length && fresh[f] < id) { pts.set(fresh[f], set.get(fresh[f])!); f++; }
-      if (gone.has(id)) continue;
-      pts.set(id, set.get(id) ?? p);
-    }
-    for (; f < fresh.length; f++) pts.set(fresh[f], set.get(fresh[f])!);
-  }
-  if (fresh.length) lastIds.set(pts, Math.max(lastId(from.edgePts), fresh[fresh.length - 1]));
-  else if (lastIds.has(from.edgePts)) lastIds.set(pts, lastIds.get(from.edgePts)!);
+  const pts = patchEdgeMap(from.edgePts, set, gone);
   const edgeDraw = drawOverlay.size ? new DrawMap(drawn.edgeDraw, drawOverlay) : drawn.edgeDraw;
   const v: NetworkBuffers = { ...from, edgePts: pts, edgeDraw };
   // (the snap grid laid over by the edges the patches set or took out: worked out on first use)

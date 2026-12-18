@@ -142,6 +142,43 @@ export interface DrawnEdge<P extends Pts = Float32Array> {
   lane: number | Uint8Array;
 }
 
+/** An upper bound stays valid across deletions because published point maps are immutable. */
+const lastIds = new WeakMap<Map<number, Pts>, number>();
+function lastId(m: Map<number, Pts>): number {
+  let id = lastIds.get(m);
+  if (id === undefined) {
+    id = -Infinity;
+    for (const k of m.keys()) if (k > id) id = k;
+    lastIds.set(m, id);
+  }
+  return id;
+}
+
+/** New edges normally append in id order, but undo can restore an earlier id. */
+export function patchEdgeMap<P extends Pts>(base: Map<number, P>, set: ReadonlyMap<number, P>, gone: ReadonlySet<number>): Map<number, P> {
+  if (!set.size && !gone.size) return base;
+  const fresh = [...set.keys()].filter((id) => !base.has(id)).sort((a, b) => a - b);
+  let pts: Map<number, P>;
+  if (!fresh.length || fresh[0] > lastId(base)) {
+    pts = new Map(base);
+    for (const id of gone) pts.delete(id);
+    for (const [id, p] of set) if (base.has(id)) pts.set(id, p);
+    for (const id of fresh) pts.set(id, set.get(id)!);
+  } else {
+    pts = new Map<number, P>();
+    let f = 0;
+    for (const [id, p] of base) {
+      while (f < fresh.length && fresh[f] < id) { pts.set(fresh[f], set.get(fresh[f])!); f++; }
+      if (gone.has(id)) continue;
+      pts.set(id, set.get(id) ?? p);
+    }
+    for (; f < fresh.length; f++) pts.set(fresh[f], set.get(fresh[f])!);
+  }
+  if (fresh.length) lastIds.set(pts, Math.max(lastId(base), fresh[fresh.length - 1]));
+  else if (lastIds.has(base)) lastIds.set(pts, lastIds.get(base)!);
+  return pts;
+}
+
 /** T-5837: O(|delta|) read-only overlay over a base `edgeDraw` map, avoiding whole-map copies on every edit.
  * `delta` maps changed edge ids to their new `DrawnEdge` and removed/plain ids to `undefined`. */
 export class DrawMap<P extends Pts = Float32Array> implements ReadonlyMap<number, DrawnEdge<P>> {
@@ -294,7 +331,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   oneWay?: P;
   /** T-3094: chevrons along one-way single track, the same layout */
   oneWayTrack?: P;
-  /** per edge id: polyline (x, y, z triples), world until posted for snapping and picking */
+  /** ascending by edge id: polyline (x, y, z triples), world until posted for snapping and picking */
   edgePts: Map<number, P>;
   /** T-5146, T-5837: per edge id with >1 track or a rail off its centre line: its `DrawnEdge` (sim rails in slot
    * order). Absent for plain singles and busways. */
@@ -340,7 +377,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
  * How a build differs from the one before it (T-1029, T-1028). `track` and `lines`: runs of
  * (start, count, start in the old strokes or -1 where the segments are new), covering the new
  * strokes in order. `same`: the fields left out of the message as identical to the old build's
- * (the client puts them back, `mergeNet`). `edgeIds`: the edges in `edgePts` order, with `edgePts`
+ * (the client puts them back, `mergeNet`). `edgeIds`: all edge ids in ascending order, with `edgePts`
  * then holding only the edges whose points changed.
  */
 export interface NetPatch {
