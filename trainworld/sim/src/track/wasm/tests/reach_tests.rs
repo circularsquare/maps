@@ -513,8 +513,8 @@ fn t6932_short_crossover_room_refusal_names_stations() {
 }
 
 /// T-6934: a 3-track piece with a mid-piece station whose platform leaves `room >= tight` (passing the old gate)
-/// but `xo_room < xo_least` at each end must not be offered as a through crossover by strict `propose_cycle`, and
-/// adding the stop is refused `NoRoomForCrossovers` naming the adjacent stations either side.
+/// but `xo_room < xo_least` at each end must yield no strict `propose_cycle` proposal, and adding the stop is refused
+/// `NoRoomForCrossovers`.
 #[test]
 fn t6934_platform_filled_part_offers_no_through_crossover() {
     use crate::track::net::{Candidates, CycleInput};
@@ -562,36 +562,36 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
         }
     }
 
-    // Strict `propose_cycle` offers no through crossover on `e_mid`.
+    // Strict `propose_cycle` offers no proposal (neither through nor reversing crossovers fit).
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
     assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
     let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
-    if let Some(prop) = a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()) {
-        let all: Vec<_> = prop.cycle.runs.iter().flatten().copied().collect();
-        for c in &prop.laid {
-            if c.piece != e_mid {
-                continue;
-            }
-            for i in 0..all.len() {
-                let (p, q) = (all[i], all[(i + 1) % all.len()]);
-                if crate::track::net::path_edge(p) == c.piece
-                    && crate::track::net::path_edge(q) == c.piece
-                    && crate::track::net::path_part(p) == c.part
-                    && crate::track::net::path_part(q) == c.part
-                    && crate::track::net::path_key(p) != crate::track::net::path_key(q)
-                {
-                    assert_ne!(
-                        crate::track::net::path_dir(p),
-                        crate::track::net::path_dir(q),
-                        "strict propose_cycle offered a through crossover {c:?} on platform-filled piece {e_mid}"
-                    );
-                }
-            }
-        }
-    }
+    assert!(
+        a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(),
+        "strict propose_cycle must return no proposal on platform-filled piece {e_mid}"
+    );
 
     // Adding stop B is refused with `NoRoomForCrossovers`.
+    assert_ne!(a.add_stop(l, st_b), 0);
+    let kinds = a.issue_kinds();
+    let parts: Vec<&str> = kinds.split(':').collect();
+    assert_eq!(parts.len(), 4, "expected NoRoomForCrossovers:l:a:b, got {kinds}");
+    assert_eq!(parts[0], "NoRoomForCrossovers", "got {kinds}");
+    assert_eq!(parts[1].parse::<u32>().unwrap(), l);
+}
+
+/// T-6934: a new two-stop line on 2 one-way tracks whose end turnback has no room past the platform (sent unrouted)
+/// must be refused `NoRoomForCrossovers`, not `NoWayBack`.
+#[test]
+fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
+    // 260 m piece with two 120 m end stations leaves only 20 m clear between platforms (14 m after reaches < xo_least).
+    let s = scenes::straight(2, 260.0, &[(10.0, "A"), (250.0, "B")]);
+    let mut a = s.a;
+    let [st_a, st_b] = [s.stations[0], s.stations[1]];
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Short".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(l, st_a), 0, "{}", a.issues());
     assert_ne!(a.add_stop(l, st_b), 0);
     let kinds = a.issue_kinds();
     let parts: Vec<&str> = kinds.split(':').collect();

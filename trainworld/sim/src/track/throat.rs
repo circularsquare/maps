@@ -11,6 +11,9 @@ pub(crate) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
     if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
 }
 
+/// Standard platform clearance for turnouts and crossovers (m).
+pub(crate) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
+
 /// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
 pub(crate) const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
 

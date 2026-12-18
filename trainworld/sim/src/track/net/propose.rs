@@ -176,6 +176,23 @@ impl<'a> Pass<'a> {
         out
     }
 
+    /// Whether a non-far reversing candidate `cand` arriving on `p` passes `Network::turn_room` (memoised per pass).
+    pub(super) fn turn_fits(&self, p: PathEntry, cand: Candidate, facing: bool) -> bool {
+        let net = self.net;
+        let (e, dir) = (path_edge(p), path_dir(p));
+        let k_in = path_key(p);
+        let k_out = if cand.a_key == k_in { cand.b_key } else { cand.a_key };
+        let recs = &net.edge_recs[e as usize];
+        let (Some(s_in), Some(s_out)) = (recs.slot_of(k_in), recs.slot_of(k_out)) else { return false };
+        let station = net.path_nodes(p).1;
+        let key = (station, e, dir, s_in as usize, s_out as usize);
+        let tr = *self.turn_room.borrow_mut().entry(key).or_insert_with(|| {
+            net.turn_room(station, e, dir, [s_in as usize, s_out as usize])
+        });
+        let terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
+        tr.fits(facing, terminal)
+    }
+
     /// The outward diagonal puts the train on the leaving track before it reverses.
     /// The caller prices the reversal. Only the run beyond the S can be wrong-way.
     fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
@@ -195,10 +212,11 @@ impl<'a> Pass<'a> {
             let r = &net.edge_recs[st.edge as usize].recs();
             let (k1, k2) = (r[st.slots[0]].key, r[st.slots[1]].key);
             let (a_key, b_key) = if st.fwd { (k1, k2) } else { (k2, k1) };
+            let (window, obs) = net.turn_step_window(&st, n, true);
             if !st.host {
                 let gap = st.slots[0].abs_diff(st.slots[1]) as f64 * TRACK_PITCH_M;
                 let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[st.edge as usize].spec().min_radius));
-                if room >= tight {
+                if room >= tight && net.xo_fits(st.edge, window, st.slots) {
                     let (s0, s1) = if st.fwd { (st.start_s, st.start_s + tight) } else { (st.start_s - tight, st.start_s) };
                     let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0.min(s1) + 1e-6).count() as u32;
                     let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n), short: false };
@@ -231,7 +249,7 @@ impl<'a> Pass<'a> {
                 }
             }
             let node = net.end_node(st.edge, toward as u32);
-            if net.platform_len(node) > 0 || net.turn_end(node) { WalkAction::Stop } else { WalkAction::Continue }
+            if obs.is_some() || net.platform_len(node) > 0 || net.turn_end(node) { WalkAction::Stop } else { WalkAction::Continue }
         });
         found.or(host_cand)
     }
@@ -249,8 +267,16 @@ impl<'a> Pass<'a> {
         self.cands(parts, st, true, &Candidates::default())
             .filter(|(q, _, c, _)| c.far.is_none() && net.track_of(*q)
                 .and_then(|t| crate::track::runs::stand_on(net, &stand, node, side, t)).is_some())
-            .map(|(q, s, c, _)| (q, stop_s + s, Candidate { a_key: c.b_key, b_key: c.a_key, ..c }))
-            .filter(|(_, _, c)| !off.disabled.contains(c))
+            .filter_map(|(q, s, c, _)| {
+                let mut cand = Candidate { a_key: c.b_key, b_key: c.a_key, ..c };
+                if !self.turn_fits(st, cand, true) {
+                    if !self.any_room {
+                        return None;
+                    }
+                    cand.short = true;
+                }
+                (!off.disabled.contains(&cand)).then_some((q, stop_s + s, cand))
+            })
             .collect()
     }
 

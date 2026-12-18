@@ -1,8 +1,26 @@
-//! Placer-shared crossover room check (`Network::xo_room`, `Network::xo_least`) and the platform/span queries both
-//! the proposer (`net/propose.rs`) and placer (`wasm/crossovers.rs`) call.
+//! Placer-shared crossover room checks (`Network::xo_room`, `Network::xo_least`, `Network::turn_room`) and the
+//! platform/span/throat queries both the proposer (`net/propose.rs`) and placer (`wasm/crossovers.rs`, `wasm/turns.rs`)
+//! call.
 
 use super::*;
-use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR};
+use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
+use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
+use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, PLAT_TURNOUT_CLEAR, THROAT_MAX_M};
+
+/// Upper bound on whether `lay_turn` can place a non-far turnback crossover for `(station, edge, dir_in, slots)`.
+#[derive(Clone, Copy, Debug, Default)]
+pub(in crate::track) struct TurnRoom {
+    pub walk: bool,
+    pub mate: [bool; 2],
+    pub split: bool,
+}
+
+impl TurnRoom {
+    /// Whether `lay_turn` can fit a non-far turnback with `facing` at a station whose Terminal upgrade is `terminal`.
+    pub(in crate::track) fn fits(self, facing: bool, terminal: bool) -> bool {
+        self.walk || self.mate[!facing as usize] || (!facing && !terminal && self.split)
+    }
+}
 
 /// Disjoint obstacle-free chainage intervals `(a, b)` in `[0, len]` outside `busy`.
 pub(crate) fn free_between(len: f64, mut busy: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
@@ -177,5 +195,265 @@ impl Network {
             }
         }
         best
+    }
+
+    /// Whether `window` of piece `e` has aggressive crossover room (`xo_room >= xo_least`, non-empty) for `slots`.
+    /// Checks the window length before `xo_room` so short windows skip `platforms_on` and `ramp_spans`.
+    pub(in crate::track) fn xo_fits(&self, e: u32, window: (f64, f64), slots: [usize; 2]) -> bool {
+        if !self.edge_ok(e) || self.is_crossover_host(e) {
+            return false;
+        }
+        let n = self.edge_recs[e as usize].n() as usize;
+        if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
+            return false;
+        }
+        let len = self.edge_len[e as usize];
+        let (w0, w1) = (window.0.max(0.0), window.1.min(len));
+        if w1 <= w0 {
+            return false;
+        }
+        let least = self.xo_least(e, slots);
+        if w1 - w0 < least {
+            return false;
+        }
+        let room = self.xo_room(e, (w0, w1), slots);
+        room > 0.0 && room >= least
+    }
+
+    /// Arrival-side `(start_s, fwd)` on `edge` for a train arriving at `station` in direction `dir_in`.
+    pub(in crate::track) fn arrival_side(&self, station: u32, edge: u32, dir_in: u32) -> Option<(f64, bool)> {
+        let len = self.edge_len[edge as usize];
+        let reach = self.platform_reach(station);
+        if self.anchor_of(station).is_some() {
+            let c = self.platform_cover(station).into_iter().find(|c| c.piece == edge)?;
+            let arr_fwd = dir_in == 1;
+            let arr_s = if arr_fwd { c.to } else { c.from };
+            return Some((arr_s, arr_fwd));
+        }
+        let w = if self.edge_a[edge as usize] == station {
+            0u32
+        } else if self.edge_b[edge as usize] == station {
+            1u32
+        } else {
+            return None;
+        };
+        let arr_fwd = w == 0;
+        let arr_s = if arr_fwd { reach.min(len) } else { (len - reach).max(0.0) };
+        Some((arr_s, arr_fwd))
+    }
+
+    /// Nearest anchor station (other than `skip`) on piece `e` ahead of `start_s` in direction `fwd`, returning the
+    /// chainage bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins
+    /// (`AGGRESSIVE_PLAT_CLEAR` on own-track platforms only when `aggressive`; else `PLAT_TURNOUT_CLEAR` on own tracks
+    /// and `1.0` m on other tracks of the same piece).
+    pub(in crate::track) fn anchor_obstacle(
+        &self,
+        e: u32,
+        start_s: f64,
+        fwd: bool,
+        skip: u32,
+        slots: Option<[usize; 2]>,
+        aggressive: bool,
+    ) -> Option<f64> {
+        let mut best: Option<f64> = None;
+        let max_margin = if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR };
+        for p in self.platforms_on(e, max_margin) {
+            if p.node == skip {
+                continue;
+            }
+            let hits = p.hits_slots(self, e, slots);
+            if aggressive && !hits {
+                continue;
+            }
+            let margin = if hits { max_margin } else { 1.0 };
+            let clear = self.platform_reach(p.node) + margin;
+            if fwd && p.mid + clear > start_s {
+                let b = (p.mid - clear).max(start_s);
+                best = Some(best.map_or(b, |x| x.min(b)));
+            } else if !fwd && p.mid - clear < start_s {
+                let b = (p.mid + clear).min(start_s);
+                best = Some(best.map_or(b, |x| x.max(b)));
+            }
+        }
+        best
+    }
+
+    /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and
+    /// `slots[1]` of `e` across its host, however many pieces inline nodes split that into (`crossover`), returning
+    /// `(single, host piece at its far node, that piece's far end, its slots there, is_facing)`.
+    /// When `facing` is `None`, prefers trailing (`is_facing = false`) over facing at the same node.
+    pub(in crate::track) fn crossover_at_node_info(
+        &self,
+        e: u32,
+        w: u32,
+        slots: [usize; 2],
+        facing: Option<bool>,
+    ) -> Option<(u32, u32, u32, [usize; 2], bool)> {
+        let m = self.end_node(e, w);
+        if !self.node_ok(m) || self.port_count(m) < 3 {
+            return None;
+        }
+        let first = pair_on(self, e, w, slots)?;
+        let ce = e << 1 | w;
+        let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
+        for &c in self.node_ports[m as usize].ends() {
+            let (s, sw) = (c >> 1, c & 1);
+            let Some(run) = self.crossover(s) else { continue };
+            let m2 = self.end_node(s, 1 - sw);
+            let (mut mid_e, mut mid_w, mut mid_slots) = first;
+            for _ in 1..run.chain.len() {
+                match pair_on(self, mid_e, 1 - mid_w, mid_slots) {
+                    Some(next) if self.end_node(mid_e, 1 - mid_w) != m2 => (mid_e, mid_w, mid_slots) = next,
+                    _ => break,
+                }
+            }
+            let mid_other_w = 1 - mid_w;
+            if self.end_node(mid_e, mid_other_w) != m2 {
+                continue;
+            }
+            let (far_0, far_1) = (
+                self.linked_ends(mid_e << 1 | mid_other_w, mid_slots[0]),
+                self.linked_ends(mid_e << 1 | mid_other_w, mid_slots[1]),
+            );
+            let at_m = self.linked_ends(s << 1 | sw, 0);
+            let at_m2 = self.linked_ends(s << 1 | (1 - sw), 0);
+            let has_01 = at_m.contains(&(ce, slots[0])) && at_m2.iter().any(|x| far_1.contains(x));
+            let has_10 = at_m.contains(&(ce, slots[1])) && at_m2.iter().any(|x| far_0.contains(x));
+            match facing {
+                Some(false) if has_01 => return Some((s, mid_e, mid_other_w, mid_slots, false)),
+                Some(true) if has_10 => return Some((s, mid_e, mid_other_w, mid_slots, true)),
+                None if has_01 => return Some((s, mid_e, mid_other_w, mid_slots, false)),
+                None if has_10 && facing_hit.is_none() => facing_hit = Some((s, mid_e, mid_other_w, mid_slots, true)),
+                _ => {}
+            }
+        }
+        facing_hit
+    }
+
+    /// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`) without crossing any station,
+    /// returning `(single, mid_e, mid_other_w, mid_slots)` for the first existing crossover single between `slots[0]`
+    /// and `slots[1]` matching `facing` (trailing, facing, or either).
+    pub(in crate::track) fn crossover_on_side_info(
+        &self,
+        station: u32,
+        mut edge: u32,
+        mut start_s: f64,
+        mut fwd: bool,
+        mut slots: [usize; 2],
+        facing: Option<bool>,
+    ) -> Option<(u32, u32, u32, [usize; 2])> {
+        let mut dist = 0.0;
+        let mut seen = vec![edge];
+        for _ in 0..WALK_LEGS {
+            if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false).is_some() {
+                return None;
+            }
+            dist += if fwd { self.edge_len[edge as usize] - start_s } else { start_s };
+            if dist > THROAT_MAX_M + 1e-6 && !self.is_crossover_host(edge) {
+                return None;
+            }
+            let w = fwd as u32;
+            if let Some((single, mid_e, mid_other_w, mid_slots, _)) = self.crossover_at_node_info(edge, w, slots, facing) {
+                return Some((single, mid_e, mid_other_w, mid_slots));
+            }
+            let (oe, ow, nslots) = pair_on(self, edge, w, slots)?;
+            if seen.contains(&oe) {
+                return None;
+            }
+            seen.push(oe);
+            edge = oe;
+            fwd = ow == 0;
+            start_s = if fwd { 0.0 } else { self.edge_len[oe as usize] };
+            slots = nslots;
+        }
+        None
+    }
+
+    /// Whether existing crossover host `e` has room past its far switch `w` for `turn`'s shunt (always true for
+    /// non-far turns).
+    pub(in crate::track) fn host_room(&self, e: u32, w: u32, slots: [usize; 2], turn: Option<FarTurn<'_>>) -> bool {
+        turn.is_none_or(|t| pair_on(self, e, w, slots).is_some_and(|(o, which, pair)| {
+            let start = if which == 0 { 0.0 } else { self.edge_len[o as usize] };
+            self.far_turn_run(o, start, 1 - which as usize, pair, t).is_some()
+        }))
+    }
+
+    /// Chainage window and nearest anchor-station obstacle on `step.edge` ahead of `step.start_s` in `step.fwd`.
+    pub(in crate::track) fn turn_step_window(&self, step: &WalkStep, station: u32, aggressive: bool) -> ((f64, f64), Option<f64>) {
+        let len = self.edge_len[step.edge as usize];
+        let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), aggressive);
+        let window = if step.fwd { (step.start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), step.start_s) };
+        (window, obs)
+    }
+
+    fn turn_walk_fits(&self, station: u32, edge: u32, start_s: f64, fwd: bool, slots: [usize; 2], dist: f64, leg: usize, seen: &mut Vec<u32>) -> bool {
+        let len = self.edge_len[edge as usize];
+        if self.edge_tracks[edge as usize] < 2 || !(0.0..=len).contains(&start_s) {
+            return false;
+        }
+        let host = self.is_crossover_host(edge);
+        let step = WalkStep { edge, start_s, fwd, slots, dist, host };
+        let (window, obs) = self.turn_step_window(&step, station, true);
+        if !host {
+            if self.xo_fits(edge, window, slots) {
+                return true;
+            }
+        } else if self.parallel_host_slot_free(edge, slots, true, None).is_some()
+            && self.host_room(edge, fwd as u32, slots, None)
+        {
+            return true;
+        }
+        if obs.is_some() {
+            return false;
+        }
+        let next_dist = dist + if fwd { len - start_s } else { start_s };
+        if next_dist > THROAT_MAX_M + 1e-6 || leg + 1 >= WALK_LEGS {
+            return false;
+        }
+        for (oe, ow, nslots) in any_steps(self, edge, fwd as u32, slots) {
+            if seen.contains(&oe) {
+                continue;
+            }
+            seen.push(oe);
+            let nfwd = ow == 0;
+            let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
+            let ok = self.turn_walk_fits(station, oe, nstart_s, nfwd, nslots, next_dist, leg + 1, seen);
+            seen.pop();
+            if ok {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Placer-shared upper bound on whether `lay_turn` can place a non-far turnback crossover for a train arriving at
+    /// `station` on piece `e` in `dir_in`, switching between `slots[0]` and `slots[1]`.
+    pub(in crate::track) fn turn_room(&self, station: u32, e: u32, dir_in: u32, slots: [usize; 2]) -> TurnRoom {
+        let Some((start_s, fwd)) = self.arrival_side(station, e, dir_in) else {
+            return TurnRoom::default();
+        };
+        let mate_for = |f: bool| {
+            self.crossover_on_side_info(station, e, start_s, fwd, slots, Some(f)).is_some_and(|(x, mid_e, w, pair)| {
+                self.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && self.host_room(mid_e, w, pair, None)
+            })
+        };
+        let mate = [mate_for(false), mate_for(true)];
+        let mut seen = vec![e];
+        let walk = self.turn_walk_fits(station, e, start_s, fwd, slots, 0.0, 0, &mut seen);
+        let mut last: Option<WalkStep> = None;
+        self.walk_turnback_side::<()>(e, start_s, fwd, slots, Walk::Throat, |st| {
+            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), true).is_some() {
+                last = None;
+                WalkAction::Stop
+            } else {
+                last = Some(st);
+                WalkAction::Continue
+            }
+        });
+        let split = last.is_some_and(|st| {
+            let walked = st.dist + if st.fwd { self.edge_len[st.edge as usize] - st.start_s } else { st.start_s };
+            THROAT_MAX_M - walked > 0.0 && split_pair(self, st.edge, st.fwd as u32, st.slots).is_some()
+        });
+        TurnRoom { walk, mate, split }
     }
 }

@@ -85,13 +85,50 @@ pub(super) mod placement {
         })
     }
 
+    /// Every `(edge, end, slots)` step any `Walk` variant (`Throat`, `PastMerge`, `PastJunction`) could take from
+    /// `(e, w, slots)`: `pair_on` when it exists, else every same-piece, same-end, different-slot `turn_step_clear`
+    /// pair of `tracks_into` targets at a merge, fan, or junction.
+    pub(in crate::track) fn any_steps(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Vec<(u32, u32, [usize; 2])> {
+        if let Some(pair) = pair_on(net, e, w, slots) {
+            return vec![pair];
+        }
+        let n = net.end_node(e, w);
+        let merge_or_fan = net.plain_joint_other(n, e).is_some_and(|(o, _)| net.edge_tracks[o as usize] != net.edge_tracks[e as usize]);
+        if net.port_count(n) < 3 && !merge_or_fan {
+            return vec![];
+        }
+        let [a, b] = slots.map(|s| {
+            let mut targets = net.tracks_into(e, w as usize, s);
+            targets.retain(|&target| turn_step_clear(net, e, w, s, target));
+            targets
+        });
+        let mut out = vec![];
+        for &(ea, wa, sa) in &a {
+            for &(eb, wb, sb) in &b {
+                if ea == eb && wa == wb && sa != sb {
+                    let step = (ea, wa as u32, [sa, sb]);
+                    if !out.contains(&step) {
+                        out.push(step);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     impl Walk<'_> {
         pub(in crate::track) fn step(self, net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
-            match self {
+            let out = match self {
                 Walk::Throat => pair_on(net, e, w, slots),
                 Walk::PastMerge => pair_past_merge(net, e, w, slots),
                 Walk::PastJunction(line) => pair_past_junction(net, e, w, slots, line),
+            };
+            #[cfg(test)]
+            if let Some(step) = out {
+                let all = any_steps(net, e, w, slots);
+                assert!(all.contains(&step), "Walk::step returned {step:?} not in any_steps {all:?}");
             }
+            out
         }
     }
 }

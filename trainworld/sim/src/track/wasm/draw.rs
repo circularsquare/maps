@@ -777,7 +777,7 @@ pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
 /// Non-station node/flat-crossing clearance for auto crossovers and `part_route` stub clearance, m.
 pub(super) const BRANCH_CLEAR: f64 = 20.0;
 /// T-5173: turnout clearance past a track's own platform end (branches and crossovers), m.
-pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
+pub(super) use crate::track::throat::PLAT_TURNOUT_CLEAR;
 
 fn drawn_off_line(net: &Network, pieces: &[u32]) -> bool {
     use crate::track::ends::MEET_M;

@@ -14,14 +14,6 @@ use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal};
 
-// The host ends at the existing switch. The shunt starts on its outgoing pair.
-pub(super) fn host_room(net: &Network, e: u32, w: u32, slots: [usize; 2], turn: Option<FarTurn<'_>>) -> bool {
-    turn.is_none_or(|t| pair_on(net, e, w, slots).is_some_and(|(o, which, pair)| {
-        let start = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
-        net.far_turn_run(o, start, 1 - which as usize, pair, t).is_some()
-    }))
-}
-
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
     net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.stub_crossover(e, 0)
@@ -371,7 +363,21 @@ impl TrackApi {
                         let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
                         (self.arrival_start(&need), facing, half, None)
                     };
-                    self.lay_turn(&need, start, facing, built, cap, turn, &walks, out)
+                    #[cfg(test)]
+                    let pre_fits = (c.far.is_none() && crate::track::net::bound_mode() == crate::track::net::Bound::Check)
+                        .then(|| self.w.net.turn_room(need.station, need.edge, need.dir_in, [need.slot_in, need.slot_out]).fits(facing, need.is_terminal));
+                    let ok = self.lay_turn(&need, start, facing, built, cap, turn, &walks, out);
+                    #[cfg(test)]
+                    if ok {
+                        if let Some(fits) = pre_fits {
+                            assert!(
+                                fits,
+                                "lay_turn laid a crossover failing turn_room.fits(facing={facing}, terminal={}) at station {} edge {} dir {} slots [{}, {}]",
+                                need.is_terminal, need.station, need.edge, need.dir_in, need.slot_in, need.slot_out
+                            );
+                        }
+                    }
+                    ok
                 } else {
                     self.lay_on_part(p, q, [sp, sq], None, built, out)
                 }
@@ -482,9 +488,9 @@ impl TrackApi {
     ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
-        let mate = crossover_on_side_info_net(net, need.station, e, s, fwd, slots, Some(!facing));
+        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing));
         let x_host = mate.filter(|&(x, mid_e, w, pair)| {
-            net.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && host_room(net, mid_e, w, pair, turn)
+            net.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && net.host_room(mid_e, w, pair, turn)
         });
         if let Some((_, mid_e, mid_far_w, mid_slots)) = x_host {
             // (as tight as its mate, which may have been fitted down to `min_radius`)
@@ -710,7 +716,7 @@ impl TrackApi {
         }
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
         let before = out.singles.len();
-        let res = self.lay_input(&inp, built, mid, refuse && had_path, out, &mut known);
+        let res = self.lay_input(&inp, built, mid, refuse, out, &mut known);
         self.write_cycle_runs(l, force || !had_path || out.singles.len() > before, Some((out, &mut known)));
         if !had_path && !self.w.net.line_path(l).is_empty() {
             let before_sc = out.singles.len();
@@ -793,7 +799,7 @@ impl TrackApi {
     /// (trailing or facing as `facing` asks, either where None).
     pub(in crate::track::wasm) fn throat_crossover(&self, need: &TurnNeed, facing: Option<bool>) -> Option<u32> {
         let (e, s, fwd, slots) = self.arrival_start(need)?;
-        crossover_on_side_info_net(&self.w.net, need.station, e, s, fwd, slots, facing).map(|x| x.0)
+        self.w.net.crossover_on_side_info(need.station, e, s, fwd, slots, facing).map(|x| x.0)
     }
 
     /// T-5415 section 4.4: the crossovers line `l` uses: those its runs cross, and both legs of each Terminal terminus's
