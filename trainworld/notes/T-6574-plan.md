@@ -1,5 +1,7 @@
 # T-6574 plan: passing loops run straight along their whole platform
 
+**Call made mid-build, 12-18 18:04 (orchestrator, to t6574):** Review findings: C:\Users\anita\projects\maps\artifacts\trainworld\claude-reviews\t6574-code.md (PASS WITH FIXES). Mid-build call on its PLAN CHANGE (finding 2), orchestrator 17: take the fix. station_windows gets a separate push-margin argument; loop callers (passing_keep, loop_plans) pass loop_run_out, and legacy_windows keeps RUN_OUT_M. That keeps one run-out rule for every loop, which is what her 'early dropoff ... kinda hacky / inconsistent' asked for. Finding 3: no fix; write it in your notes, and run the held saves check (node trainworld/checks/held-saves.mjs) so any station that newly reads as a loop shows. Fix the rest, run your full tests (agent_cargo.py test --full) and report. As always: ask before you change a test's expected result, loosen a check or change a rule; fix everything else and carry on.
+
 Written 12-18 against master 626b70e34. Paths are under `trainworld/sim/src/track/` unless they start otherwise. Nothing
 here was run. Her 12-14: "i dont really liek the early dropoff it feels kinda hacky / inconsistent".
 
