@@ -127787,7 +127787,7 @@
    "id": "mso",
    "name": "Mae Sot",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "THA"
@@ -127795,8 +127795,8 @@
    "iso2": "TH",
    "people": 501479,
    "origin": [
-    98.5157,
-    16.6906
+    98.5646,
+    16.7153
    ],
    "tz": "Asia/Yangon",
    "utc_offset": 6,
