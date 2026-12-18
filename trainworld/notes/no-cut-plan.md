@@ -112,7 +112,7 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 
 | Country | Task | Held jobs | Reach | Fit board | Combined job |
 |---|---|---|---|---|---|
-| Ukraine | T-6988 | t3375-kyi | 5 km: census 2001 has oblast of work only, 0.41 per 100 in another oblast, mostly inside kyi; live between 1.73 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.73 | no |
+| Ukraine | T-6988 | t3375-kyi | 5 km: census 2001 has oblast of work only, 0.41 per 100 in another oblast, mostly inside kyi; live between 1.73 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.73 | t3375-kyi is it (one unit kyi-ua of 30); UA 5 in borders.json 932762fd9; running from 12-18 |
 | Cambodia | T-6989 | t2107-kh, t5571-kh-ret, t5571-kh-build | 5 km: census 2008 place of work, ~0.8 per 100 between our packs, between Brazil and Mexico (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 5.92 | no |
 | Thailand, Myanmar | T-6990 | t4366-mso-plan, t4366-origins (after T-6646) | 5 km each by analogy: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between TH 4.03, MM 3.00 | no |
 | Turkey | T-6991 | t4562-ankara, t4876-ank-tr | 5 km by analogy with Korea and Mexico (orch 0, 12-18): the 2011 survey's province-of-work table isn't open; live between 1.89 (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.89 | no |
