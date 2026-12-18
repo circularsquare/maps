@@ -19,6 +19,9 @@ artifacts/trainworld/scratch/t6922-diag/report.md (cause: the Wikidata query's 1
   (twpaths.writable, T-5727). So this task lands in two: landing 1 is the code (gate, cap, cache paths, the hard
   stop), with --left; then the orchestrator queues the harvest and the fetch as rebuild-queue jobs on master's code;
   landing 2 is the build from those caches, the report, the same-run master comparison and attractions.json.
+- **12-17 ~21:10, her call: no cap.** Her words: "actually lets just drop the cap and see how it goes." (The cap as
+  built would have cut existing places too: Prague 52 to about 20.) cap_by_people goes; the floor of 5 for every kind
+  stays. Done when item 5 becomes: the Leeds, London and Kyoto boxes list every added place by name and class in notes.
 
 ## Simplest model and invariant
 - **Invariant: a Wikidata place is a candidate when it has a visitor figure, or 10 or more sitelinks, or 5 or more
