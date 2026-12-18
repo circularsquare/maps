@@ -6,6 +6,17 @@ import { M_PER_DEG } from "./frame";
 /** a block's lattice cells a side (`.terrain` files are 960 x 960) */
 export const BLOCK_CELLS = 960;
 
+/** A block's terrain grid as the track model holds it (sim `cost::ClassGrid`): classes on the world
+ * lattice of `perDeg` cells a degree, row-major from the south-west cell at `col0`, `row0`, two bits a
+ * cell, the first in the low bits (`classAt`). */
+export interface ClassGrid { perDeg: number; col0: number; row0: number; w: number; h: number; cls: Uint8Array }
+
+/** The class of cell `i` (row-major) of a grid. */
+export const classAt = (g: ClassGrid, i: number) => (g.cls[i >> 2] >> ((i & 3) << 1)) & 3;
+
+/** The latitude of a mercator y, degrees. */
+export const mercLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
 /** A degree block as one number: `(la + 90) * 360 + (lo + 180)`, `la` and `lo` the block's south-west
  * corner in whole degrees. Must match sim `cost::block_key`. */
 export function blockKey(lon: number, lat: number): number {

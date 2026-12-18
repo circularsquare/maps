@@ -7,7 +7,7 @@
 
 import type { DemFlatIn, DemFlatOut } from "../workers/demFlat.worker";
 import { tileCacheSize } from "./tileCache";
-import { terrainGrids, terrainVersion, classAt, shadeDownloads, blockListed, blocksTouching, BLOCK_CELLS, type ClassGrid } from "../game/terrain";
+import { terrainGrids, terrainVersion, mercLat, shadeDownloads, blockListed, blocksTouching, type ClassGrid } from "../game/terrain";
 
 /** below this tile zoom (pixels 150 m and more) a tower block is a pixel or two and the classes are not
  * loaded for the whole view */
@@ -15,7 +15,7 @@ export const FLAT_MIN_Z = 10;
 /** how long a tile waits for the terrain blocks under it (ms); one that comes later has the tile drawn
  * again (`onRedraw`) */
 const GRID_WAIT_MS = 1500;
-/** a tile reads its blocks this far beyond its edge: the cells round a pixel at MASK_REACH */
+/** a tile reads its blocks this far beyond its edge: the cells round a pixel (the worker's MASK_REACH) */
 const BLOCK_MARGIN_M = 500;
 /** terrain PNGs kept per tile the map keeps (Settings' Map tile cache; each is wanted by its 8 neighbours) */
 const BYTES_PER_TILE = 5;
@@ -51,8 +51,6 @@ export function demBytes(url: (z: number, x: number, y: number) => string, z: nu
   return p;
 }
 
-const mercLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
-
 function tileBox(z: number, x: number, y: number): [number, number, number, number] {
   const n = 2 ** z;
   return [x / n * 360 - 180, mercLat((y + 1) / n), (x + 1) / n * 360 - 180, mercLat(y / n)];
@@ -69,61 +67,6 @@ function gridsFor(keys: number[], signal: AbortSignal): Promise<void> {
     signal.addEventListener("abort", done);
     stop = terrainVersion.subscribe(() => { if (ready()) done(); });
   });
-}
-
-/** cells either side whose flatness a cell's is the mean of: a lone hilly cell in flat ground is mostly
- * drawn flat, and the edge of flat ground fades over about half a kilometre */
-const MASK_REACH = 2;
-
-/** How flat each pixel of the tile is (0-255): bilinear between the class cells' centres, each cell the
- * share of flat cells round it (MASK_REACH; cells of a block not loaded count as not flat); null when none of
- * the tile is flat. A function of the cells alone, so tiles agree at their edges. */
-function flatMask(z: number, x: number, y: number): Uint8Array | null {
-  const N = 256, n = 2 ** z;
-  const out = new Uint8Array(N * N);
-  let any = false;
-  const worldCols = 360 * BLOCK_CELLS, worldRows = 180 * BLOCK_CELLS;
-  let lastKey = -1, lastGrid: ClassGrid | undefined;
-  const isFlat = (c: number, r: number) => {
-    if (r < 0 || r >= worldRows) return 0;
-    const col = ((c % worldCols) + worldCols) % worldCols;
-    const lo = Math.floor(col / BLOCK_CELLS), la = Math.floor(r / BLOCK_CELLS), key = la * 360 + lo;
-    if (key !== lastKey) lastKey = key, lastGrid = terrainGrids.get(key);
-    if (!lastGrid) return 0;
-    return classAt(lastGrid, (r - la * BLOCK_CELLS) * BLOCK_CELLS + col - lo * BLOCK_CELLS) === 0 ? 1 : 0;
-  };
-  const seen = new Map<number, number>();
-  const side = 2 * MASK_REACH + 1;
-  const flatAt = (c: number, r: number) => {
-    const key = r * 1e7 + c;
-    let v = seen.get(key);
-    if (v === undefined) {
-      v = 0;
-      for (let dr = -MASK_REACH; dr <= MASK_REACH; dr++) for (let dc = -MASK_REACH; dc <= MASK_REACH; dc++) v += isFlat(c + dc, r + dr);
-      v /= side * side;
-      seen.set(key, v);
-    }
-    return v;
-  };
-  const per = BLOCK_CELLS;
-  const cols = new Float64Array(N);
-  for (let i = 0; i < N; i++) cols[i] = ((x + (i + 0.5) / N) / n * 360) * per - 0.5; // from 180 W, cell centres at .5
-  for (let j = 0; j < N; j++) {
-    const fr = (mercLat((y + (j + 0.5) / N) / n) + 90) * per - 0.5;
-    const r0 = Math.floor(fr), tr = fr - r0;
-    let c0 = -1, a = 0, b = 0, c = 0, d = 0;
-    for (let i = 0; i < N; i++) {
-      const fc = cols[i], cc = Math.floor(fc), tc = fc - cc;
-      if (cc !== c0) {
-        c0 = cc;
-        a = flatAt(cc, r0), b = flatAt(cc + 1, r0), c = flatAt(cc, r0 + 1), d = flatAt(cc + 1, r0 + 1);
-      }
-      const v = (a * (1 - tc) + b * tc) * (1 - tr) + (c * (1 - tc) + d * tc) * tr;
-      if (v > 0) any = true;
-      out[j * N + i] = Math.round(v * 255);
-    }
-  }
-  return any ? out : null;
 }
 
 /** tiles drawn before every block under them had come: "z/x/y" to the blocks missing */
@@ -186,7 +129,12 @@ export async function flattenDem(url: (z: number, x: number, y: number) => strin
     if (provisional.size > 2000) provisional.delete(provisional.keys().next().value!);
   } else provisional.delete(`${z}/${x}/${y}`);
   if (missing.length === keys.length || signal.aborted) return demFlatStats.noGrid++, own;
-  const mask = flatMask(z, x, y);
+  const grids = new Map<number, ClassGrid>();
+  for (const k of keys) { const g = terrainGrids.get(k); if (g) grids.set(k, g); }
+  const m = await post({ kind: "mask", id: nextId++, z, x, y, grids });
+  if (signal.aborted) return own;
+  if (m.error) return demFlatStats.failed++, console.warn(`terrain tile ${z}/${x}/${y} mask failed: ${m.error}`), own;
+  const mask = m.mask;
   if (!mask) return demFlatStats.noFlat++, own;
   const tileKeys: string[] = [], bytes: (ArrayBuffer | null)[] = [];
   const n = 2 ** z;
@@ -199,7 +147,7 @@ export async function flattenDem(url: (z: number, x: number, y: number) => strin
   if (signal.aborted) return own;
   const lat = (s + nn) / 2;
   const pxM = 40075016.686 / n / 256 * Math.cos((lat * Math.PI) / 180);
-  const r = await post({ id: nextId++, keys: tileKeys, bytes, mask, pxM });
+  const r = await post({ kind: "flatten", id: nextId++, keys: tileKeys, bytes, mask, pxM });
   if (signal.aborted) return r.bitmap?.close(), own; // nobody takes the bitmap of a cancelled tile
   if (r.bitmap) demFlatStats.flattened++;
   else demFlatStats.failed++, console.warn(`terrain tile ${z}/${x}/${y} not flattened: ${r.error}`);

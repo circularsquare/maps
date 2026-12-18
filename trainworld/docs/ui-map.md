@@ -78,7 +78,7 @@ much of the world (SRTM in Asia: towers, raised roads and radar speckle read as 
 centres), so from tile zoom 10 (`FLAT_MIN_Z`) a tile that meets loaded terrain blocks goes to a worker
 (`map/demFlat.ts`, `workers/demFlat.worker.ts`) and comes back with its heights over flat-class ground
 blurred (sigma 400 m, the 3 x 3 tiles around it giving the blur its reach), blended by how flat the
-ground is: each class cell the share of flat cells within two cells of it, bilinear between cell
+ground is, which the worker also works out from the tile's blocks (the page does no per-cell work): each class cell the share of flat cells within two cells of it, bilinear between cell
 centres, so a lone hilly cell in flat ground is mostly drawn flat. What the shade shows as relief is
 then what the track pays for. A tile waits up to 1.5 s for the terrain blocks under it (only blocks with a
 file, so open sea does not wait) and is drawn again when a late block comes; a tile where no block is loaded is

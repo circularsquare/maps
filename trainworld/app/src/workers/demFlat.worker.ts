@@ -5,11 +5,16 @@
 // by `mask`. The 3 x 3 tiles round it give the blur its reach, so neighbouring tiles agree at their edge.
 
 import { canvasReadsTrue, decodePng } from "../map/canvasRead";
+import { BLOCK_CELLS, classAt, mercLat, type ClassGrid } from "../game/terrainBlocks";
 
-/** `bytes`: the PNGs of the tile and its 8 neighbours, row by row from the north-west (null: none,
- * the tile's own edge stands in); `mask`: 0-255 a pixel, how flat (255 all). */
-export type DemFlatIn = { id: number; keys: string[]; bytes: (ArrayBuffer | null)[]; mask: Uint8Array; pxM: number };
-export type DemFlatOut = { id: number; bitmap?: ImageBitmap; error?: string };
+/** `mask`: the class grids (by block key) under tile z/x/y, answered with how flat each pixel is.
+ * `flatten`: `bytes` are the PNGs of the tile and its 8 neighbours, row by row from the north-west (null:
+ * none, the tile's own edge stands in); `mask`: 0-255 a pixel, how flat (255 all). */
+export type DemFlatIn =
+  | { kind: "mask"; id: number; z: number; x: number; y: number; grids: Map<number, ClassGrid> }
+  | { kind: "flatten"; id: number; keys: string[]; bytes: (ArrayBuffer | null)[]; mask: Uint8Array; pxM: number };
+/** `mask`: null when none of the tile is flat */
+export type DemFlatOut = { id: number; bitmap?: ImageBitmap; mask?: Uint8Array | null; error?: string };
 
 const N = 256;
 /** the blur's sigma, m: a tower block or a raised road, a few hundred metres across, is spread to
@@ -76,7 +81,7 @@ function blur(a: Float32Array, width: number, height: number, sigma: number) {
   }
 }
 
-async function flatten(m: DemFlatIn): Promise<ImageBitmap> {
+async function flatten(m: Extract<DemFlatIn, { kind: "flatten" }>): Promise<ImageBitmap> {
   const tiles = await Promise.all(m.bytes.map((b, i) => (b ? heights(m.keys[i], b) : null)));
   const own = tiles[4]!;
   const sigma = BLUR_M / m.pxM;
@@ -108,12 +113,90 @@ async function flatten(m: DemFlatIn): Promise<ImageBitmap> {
   return createImageBitmap(new ImageData(px, N, N), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
 }
 
+/** cells either side whose flatness a cell's is the mean of: a lone hilly cell in flat ground is mostly
+ * drawn flat, and the edge of flat ground fades over about half a kilometre */
+const MASK_REACH = 2;
+
+/** How flat each pixel of the tile is (0-255): bilinear between the class cells' centres, each cell the
+ * share of flat cells round it (MASK_REACH; cells of a block not in `grids` count as not flat); null when
+ * none of the tile is flat. A function of the cells alone, so tiles agree at their edges. */
+export function flatMask(z: number, x: number, y: number, grids: Map<number, ClassGrid>): Uint8Array | null {
+  const n = 2 ** z, per = BLOCK_CELLS;
+  const cols = new Float64Array(N), frs = new Float64Array(N);
+  // from 180 W and from 90 S, cell centres at .5
+  for (let i = 0; i < N; i++) cols[i] = ((x + (i + 0.5) / N) / n * 360) * per - 0.5;
+  for (let j = 0; j < N; j++) frs[j] = (mercLat((y + (j + 0.5) / N) / n) + 90) * per - 0.5;
+  // the cells the bilinear reads, and MASK_REACH round them: rows rLo..rHi, columns cLo..cHi (columns not
+  // wrapped here; a row's mask never needs more than a tile's width)
+  const rLo = Math.floor(frs[N - 1]) - MASK_REACH, rHi = Math.floor(frs[0]) + 1 + MASK_REACH;
+  const cLo = Math.floor(cols[0]) - MASK_REACH, cHi = Math.floor(cols[N - 1]) + 1 + MASK_REACH;
+  const W = cHi - cLo + 1, H = rHi - rLo + 1;
+  const worldCols = 360 * per, worldRows = 180 * per;
+  const flat = new Uint8Array(W * H);
+  let lastKey = -1, lastGrid: ClassGrid | undefined;
+  for (let r = rLo; r <= rHi; r++) {
+    if (r < 0 || r >= worldRows) continue; // off the world: not flat
+    const la = Math.floor(r / per);
+    for (let c = cLo; c <= cHi; c++) {
+      const col = ((c % worldCols) + worldCols) % worldCols; // wraps at 180 degrees
+      const lo = Math.floor(col / per), key = la * 360 + lo;
+      if (key !== lastKey) lastKey = key, lastGrid = grids.get(key);
+      if (lastGrid && classAt(lastGrid, (r - la * per) * per + col - lo * per) === 0) flat[(r - rLo) * W + c - cLo] = 1;
+    }
+  }
+  // the count of flat cells in each (2 * MASK_REACH + 1) square, by two running sums
+  const side = 2 * MASK_REACH + 1, iw = W - 2 * MASK_REACH, ih = H - 2 * MASK_REACH;
+  const rowSum = new Uint8Array(iw * H);
+  for (let r = 0; r < H; r++) {
+    let s = 0;
+    for (let c = 0; c < side - 1; c++) s += flat[r * W + c];
+    for (let c = 0; c < iw; c++) {
+      s += flat[r * W + c + side - 1];
+      rowSum[r * iw + c] = s;
+      s -= flat[r * W + c];
+    }
+  }
+  const share = new Float64Array(iw * ih); // indexed from (rLo + MASK_REACH, cLo + MASK_REACH)
+  for (let c = 0; c < iw; c++) {
+    let s = 0;
+    for (let r = 0; r < side - 1; r++) s += rowSum[r * iw + c];
+    for (let r = 0; r < ih; r++) {
+      s += rowSum[(r + side - 1) * iw + c];
+      share[r * iw + c] = s / (side * side);
+      s -= rowSum[r * iw + c];
+    }
+  }
+  const at = (c: number, r: number) => share[(r - rLo - MASK_REACH) * iw + c - cLo - MASK_REACH];
+  const out = new Uint8Array(N * N);
+  let any = false;
+  for (let j = 0; j < N; j++) {
+    const fr = frs[j], r0 = Math.floor(fr), tr = fr - r0;
+    let c0 = -1, a = 0, b = 0, c = 0, d = 0;
+    for (let i = 0; i < N; i++) {
+      const fc = cols[i], cc = Math.floor(fc), tc = fc - cc;
+      if (cc !== c0) {
+        c0 = cc;
+        a = at(cc, r0), b = at(cc + 1, r0), c = at(cc, r0 + 1), d = at(cc + 1, r0 + 1);
+      }
+      const v = (a * (1 - tc) + b * tc) * (1 - tr) + (c * (1 - tc) + d * tc) * tr;
+      if (v > 0) any = true;
+      out[j * N + i] = Math.round(v * 255);
+    }
+  }
+  return any ? out : null;
+}
+
 self.onmessage = async (e: MessageEvent<DemFlatIn>) => {
-  const w = self as unknown as Worker;
+  const w = self as unknown as Worker, m = e.data;
   try {
-    const bitmap = await flatten(e.data);
-    w.postMessage({ id: e.data.id, bitmap } satisfies DemFlatOut, [bitmap]);
+    if (m.kind === "mask") {
+      const mask = flatMask(m.z, m.x, m.y, m.grids);
+      w.postMessage({ id: m.id, mask } satisfies DemFlatOut, mask ? [mask.buffer] : []);
+      return;
+    }
+    const bitmap = await flatten(m);
+    w.postMessage({ id: m.id, bitmap } satisfies DemFlatOut, [bitmap]);
   } catch (err) {
-    w.postMessage({ id: e.data.id, error: String(err) } satisfies DemFlatOut);
+    w.postMessage({ id: m.id, error: String(err) } satisfies DemFlatOut);
   }
 };

@@ -3,9 +3,9 @@
 
 import { lazyTexts } from "./lazyText";
 import { signal } from "@preact/signals";
-import { BLOCK_CELLS, blockKey, indexHas, parseBlockIndex, type BlockIndex } from "./terrainBlocks";
+import { BLOCK_CELLS, blockKey, classAt, indexHas, mercLat, parseBlockIndex, type BlockIndex, type ClassGrid } from "./terrainBlocks";
 
-export { BLOCK_CELLS, blockKey, blocksTouching } from "./terrainBlocks";
+export { BLOCK_CELLS, blockKey, blocksTouching, classAt, mercLat, type ClassGrid } from "./terrainBlocks";
 
 // T-1547: classes 1 and 2 are both "Hills"; the surcharge shown beside the name tells them apart
 export const TERRAIN_NAMES = lazyTexts(["terrain.flat", "terrain.hills", "terrain.hills", "terrain.mountains"]);
@@ -14,14 +14,6 @@ export const TERRAIN_SURCHARGES = [0, 0.5, 1.2, 3] as const;
 /** what water adds to track's multiplier at any level (sim `WATER_SURCHARGE`) */
 export const WATER_SURCHARGE = 2.5;
 export const TERRAIN_COLOURS = ["#d8d4c8", "#d9c08a", "#c99a5b", "#a8703e"] as const;
-
-/** A block's terrain grid as the track model holds it (sim `cost::ClassGrid`): classes on the world
- * lattice of `perDeg` cells a degree, row-major from the south-west cell at `col0`, `row0`, two bits a
- * cell, the first in the low bits (`classAt`). */
-export interface ClassGrid { perDeg: number; col0: number; row0: number; w: number; h: number; cls: Uint8Array }
-
-/** The class of cell `i` (row-major) of a grid. */
-export const classAt = (g: ClassGrid, i: number) => (g.cls[i >> 2] >> ((i & 3) << 1)) & 3;
 
 /** T-2890: a terrain hex's width across its flats, in world widths on the mercator plane (sim
  * `TERRAIN_HEX`), and the spacing of its rows. Track is charged the class of its hex's centre, so the
@@ -42,9 +34,6 @@ export function hexOfMercator(x: number, y: number): [number, number] {
 }
 
 const mercY = (lat: number) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
-/** The latitude of a mercator y, degrees. */
-export const mercLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
-
 /** Longitude and latitude of the centre of the hex a point is in. */
 export function hexCentre(lon: number, lat: number): [number, number] {
   const [q, r] = hexOfMercator((lon + 180) / 360, mercY(lat));

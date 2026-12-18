@@ -481,7 +481,7 @@ Network diagram (docs/ui-diagram.md).
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
 - `outlineTopo.worker.ts`, `shade.worker.ts`, `focusShade.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
-- `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade blur and freeze trace
+- `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`: gzip inflate, multi-member Range fetches, retries
 - `wasmInit.ts`, `workerWarm.ts`: shared WASM loader and worker warm-up
 
