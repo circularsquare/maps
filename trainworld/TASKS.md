@@ -264,11 +264,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
 - T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s
-  - Context: Same Seoul save (artifacts/trainworld/scratch/discord-seoul/fetched/): clicks on line 14 at Yongsan and Daebang took 45-123 s each on 1 core of a loaded machine, and every hover there runs a dry click. Not a benchmark: time once on a quiet core hold, then find what the click does that grows with the save.
+  - Context: 12-18 plan (notes/T-6934-plan.md) stopped at its stop rule: on her Asia save the platform-aim and repeated route work is 3.2% of the slowest click (notes/T-6934.md); the 45-123 s clicks happen only on the player's Seoul save (scratch/discord-seoul/fetched/trainsworld-seoul-day-113.save, home city nyc: load it as the Discord note says), in searches that never close. Breakdown there, then a new plan.
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-6938 [P2] {L:edit-speed} {goal:P1} Build tool marks rebuilt on every camera frame
-  - Context: From the pan-lag profile: the station tool rebuilds its tag rows and ghost SVG every camera frame (toolMarks.ts helpLines, showTag), and the track tool's placeMarks does once a segment starts. T-6894 kept them only for a plain drag on track; open ground, arrow keys, the glide and wheel zoom still rebuild. Reuse rows and paths instead.
+  - Context: the fps_bench timing on her Asia save, station and track tools, master vs tree in one hold
   - Goal: Moving the camera with a build tool rebuilds no tag rows or ghost paths unless they change.
   - Other: notes/pan-lag-world-size-2026-12-17.md
 - T-6939 [P3] {L:edit-speed} Terrain tint redraw stalls when the camera stops
@@ -292,7 +292,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Other: notes/T-6954-plan.md
 - T-6963 [P2] {L:edit-speed} {goal:P1} Far panning hitches in demandQueries
-  - Context: After tonight's pan work, a 770 km z9 pan on her Asia save still has one 177 ms frame, now in demandQueries rather than zone code (notes/pan-timings-2026-12-18.md). Needs a read-only diagnosis of what demandQueries does per frame while panning. Astra, about 45 min after that.
+  - Context: the far-z9 timing on her Asia save against master, naming which half is heavy; the camera wait waits for her (a-2026-12-18-6)
   - Goal: Panning far at region zoom has no frame over about 50 ms.
   - Other: notes/pan-timings-2026-12-18.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -847,10 +847,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-6618 [P2] {L:track-simplify} {goal:T3} Old saves load without fake diagonal joins
-  - Context: T-6604 close check: 16 fake diagonal links remain across the 41 held saves (down from 261), joins with no visible track a train can run over. No open task covers them. Their saves and nodes are in notes/T-6604.md.
-  - Goal: No held save loads with a join that has no visible track under it, and every line still runs
-  - Other: notes/T-6604.md
 - T-6621 [P3] {L:track-simplify} Delete the old add-point functions
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
@@ -944,10 +940,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-17: 'you can only snap next to centerlines, it seems. i'd like to be able to snap next to any single track. really. including like passing tracks.'
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6932 [P2] {L:track-rework} A stop click that needs crossovers says so (taking, 2026-12-18, agent t6932)
-  - Context: A player's Seoul save (Discord, 12-17): express lines pass stations on a track with no platform; stopping needs a crossover with no room, yet the refusal says 'No track joins it to this line' or 'No route to this platform'. price_slots drops slots with no crossover; refuse_no_insert and no_route recheck without crossovers. Sonnet with a plan, about 45 min.
-  - Goal: The refusal names the missing crossover or the lack of room for it, between the stops either side.
-  - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

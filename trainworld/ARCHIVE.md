@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6618 [P2] {L:track-simplify} {goal:T3} Old saves load without fake diagonal joins (2026-12-18): meet_old_joins below MEETING_JOINS_LEVEL; held saves 20 diagonal links on 6 saves to 0, no route or stop change, no pins; full suite 1,048 passed; Opus review fixes in. Close check (Claude Opus): goal trade approved: a-2026-12-16-14.
+- T-6932 [P2] {L:track-rework} A stop click that needs crossovers says so (2026-12-18): short candidates kept for naming only, any_room on the pass, short_room via T-6933's no_room_stops, click tier 12; Berlin hover 'No room for crossovers between Station A and Station B.'; full suite 1,049 passed; Opus review findings fixed. Close check (Claude Opus): done.
 - T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (2026-12-18): v0.4 turning removed across sim, saves (LLT1 read and dropped), app and text; 4 old lines stop on the held saves; full suite 1,047 passed; Opus review finding fixed. Close check (Claude Opus): done.
 - T-6962 [P3] {L:track-rework} Add a track keeps the part that fit (2026-12-18): KeptTrial helper shared by add_track_plan and plan_edges; fallback to the accepted set; full suite 1,048 passed; Opus review PASS; no test shape reproduced the rare fault on master. Close check (Claude Opus): done.
 - T-6961 [P3] {L:small-fixes} Timetables show an exact line's way back on its stops (2026-12-18): per-run timetable rows via lineRuns.ts; Berlin 6-5-3-2 and 6-5-4-3-2 shapes right, way-back-only stop labelled with its grid line; Neon review and Opus visual review PASS. Close check (Neon): done.
