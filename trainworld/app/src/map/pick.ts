@@ -16,6 +16,7 @@ import { LANE_ONE, carsOf, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from 
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
+import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
 import { acrossAt, bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
@@ -83,13 +84,15 @@ const widest = new WeakMap<Float32Array, number>();
  * (posted as changes to it, `NetPatch`) instead of built again. */
 export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check = false) {
   const patch = was && was.serial === n.patch?.base ? n.patch : null;
+  const zoom = live.map?.getZoom();
+  const reach = zoom !== undefined ? (SLOP_PX + 1) * 1.25 * unitPerPxAt(zoom) : undefined;
   for (const name of ["track", "lines"] as const) timed("net.grids." + name, () => {
     const a = was?.[name], { seg, count } = n[name];
     if (grids.has(seg)) return;
     const old = a && grids.get(a.seg);
     const levels = patch && old && old.count === a?.count
       ? CellLevels.carried(old, patch[name], () => seg, count)
-      : CellLevels.after(old, () => seg, count);
+      : CellLevels.after(old, () => seg, count, reach);
     grids.set(seg, levels);
     const bad = check && patch ? levels.verify() : [];
     if (bad.length) console.error(`T-1030 check: the ${name} pick grid carried over differs from one built anew at ${bad.join(", ")}`);

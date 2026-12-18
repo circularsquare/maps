@@ -1,7 +1,7 @@
 // A grid over boxes for pointer queries (T-724): picking and the build tools' snap.
 
 /** cell sides, local units: a query uses the smallest whose side covers its width */
-const CELL_SIDES = [256, 2048, 16384, 131072];
+export const CELL_SIDES = [256, 2048, 16384, 131072];
 /** an item covering more cells than this is kept apart and handed to every query */
 const BIG_CELLS = 16;
 const SLICE_MS = 4;
@@ -10,23 +10,19 @@ const BATCH = 1024;
 const hash = (cx: number, cy: number) => Math.imul(cx, 0x9e3779b1) ^ Math.imul(cy, 0x85ebca77);
 
 /** The items, by cell, of `box`: four numbers an item, two corners in any order. */
-class CellIndex {
-  private cx: Int32Array;
-  private cy: Int32Array;
-  private used: Uint8Array;
-  private start: Int32Array;
-  private items: Int32Array;
-  private big: Int32Array;
+export class CellIndex {
   private mask: number;
 
-  private constructor(readonly side: number, size: number, entries: number, bigs: number) {
-    this.mask = size - 1;
-    this.cx = new Int32Array(size);
-    this.cy = new Int32Array(size);
-    this.used = new Uint8Array(size);
-    this.start = new Int32Array(size + 1);
-    this.items = new Int32Array(entries);
-    this.big = new Int32Array(bigs);
+  private constructor(
+    readonly side: number,
+    private cx: Int32Array,
+    private cy: Int32Array,
+    private used: Uint8Array,
+    private start: Int32Array,
+    private items: Int32Array,
+    private big: Int32Array,
+  ) {
+    this.mask = cx.length - 1;
   }
 
   static whole(box: ArrayLike<number>, count: number, side: number): CellIndex {
@@ -54,48 +50,70 @@ class CellIndex {
       range[i * 4] = x0, range[i * 4 + 1] = y0, range[i * 4 + 2] = x1, range[i * 4 + 3] = y1;
       entries += cells;
     }
-    let size = 16;
-    while (size < entries * 1.5) size *= 2;
-    const grid = new CellIndex(side, size, entries, bigs);
-    const counts = grid.start;
+    // Size the hash table to distinct cells (not entries), growing on demand so coarse levels stay small.
+    let hSize = 16, hMask = hSize - 1, distinct = 0;
+    let hCx = new Int32Array(hSize), hCy = new Int32Array(hSize), hUsed = new Uint8Array(hSize), hId = new Int32Array(hSize);
+    let cellCount = new Int32Array(16);
+    const big = new Int32Array(bigs);
     const slotOf = new Int32Array(entries);
     let e = 0;
     for (let i = 0, k = 0; i < count; i++) {
       if (i % BATCH === 0) yield;
-      if (isBig[i]) { grid.big[k++] = i; continue; }
+      if (isBig[i]) { big[k++] = i; continue; }
       for (let x = range[i * 4]; x <= range[i * 4 + 2]; x++)
         for (let y = range[i * 4 + 1]; y <= range[i * 4 + 3]; y++) {
-          const s = grid.insert(x, y);
-          counts[s + 1]++;
-          slotOf[e++] = s;
+          let id = -1;
+          for (let s = hash(x, y) & hMask; ; s = (s + 1) & hMask) {
+            if (!hUsed[s]) {
+              if ((distinct + 1) * 1.5 > hSize) {
+                const nextSize = hSize * 2, nextMask = nextSize - 1;
+                const nCx = new Int32Array(nextSize), nCy = new Int32Array(nextSize), nUsed = new Uint8Array(nextSize), nId = new Int32Array(nextSize);
+                for (let j = 0; j < hSize; j++) {
+                  if (!hUsed[j]) continue;
+                  for (let ns = hash(hCx[j], hCy[j]) & nextMask; ; ns = (ns + 1) & nextMask) {
+                    if (!nUsed[ns]) { nUsed[ns] = 1; nCx[ns] = hCx[j]; nCy[ns] = hCy[j]; nId[ns] = hId[j]; break; }
+                  }
+                }
+                hSize = nextSize; hMask = nextMask; hCx = nCx; hCy = nCy; hUsed = nUsed; hId = nId;
+                for (s = hash(x, y) & hMask; hUsed[s]; s = (s + 1) & hMask) {}
+              }
+              id = distinct++;
+              hUsed[s] = 1; hCx[s] = x; hCy[s] = y; hId[s] = id;
+              if (id === cellCount.length) {
+                const next = new Int32Array(cellCount.length * 2);
+                next.set(cellCount);
+                cellCount = next;
+              }
+              break;
+            }
+            if (hCx[s] === x && hCy[s] === y) { id = hId[s]; break; }
+          }
+          cellCount[id]++;
+          slotOf[e++] = id;
         }
     }
-    const fill = new Int32Array(size);
-    for (let s = 0; s < size; s++) {
+    const start = new Int32Array(hSize + 1);
+    const fill = new Int32Array(distinct);
+    let off = 0;
+    for (let s = 0; s < hSize; s++) {
       if (s % BATCH === 0) yield;
-      fill[s] = counts[s];
-      counts[s + 1] += counts[s];
+      start[s] = off;
+      if (hUsed[s]) {
+        const id = hId[s];
+        fill[id] = off;
+        off += cellCount[id];
+      }
     }
+    start[hSize] = off;
+    const items = new Int32Array(entries);
     e = 0;
     for (let i = 0; i < count; i++) {
       if (i % BATCH === 0) yield;
       if (isBig[i]) continue;
       const cells = (range[i * 4 + 2] - range[i * 4] + 1) * (range[i * 4 + 3] - range[i * 4 + 1] + 1);
-      for (let c = 0; c < cells; c++) grid.items[fill[slotOf[e++]]++] = i;
+      for (let c = 0; c < cells; c++) items[fill[slotOf[e++]]++] = i;
     }
-    return grid;
-  }
-
-  private insert(x: number, y: number): number {
-    for (let s = hash(x, y) & this.mask; ; s = (s + 1) & this.mask) {
-      if (!this.used[s]) {
-        this.used[s] = 1;
-        this.cx[s] = x;
-        this.cy[s] = y;
-        return s;
-      }
-      if (this.cx[s] === x && this.cy[s] === y) return s;
-    }
+    return new CellIndex(side, hCx, hCy, hUsed, start, items, big);
   }
 
   private find(x: number, y: number): number {
@@ -251,7 +269,7 @@ interface CarriedFrom {
 
 /** Only complete levels can answer a query or be carried over an edit. */
 export class CellLevels {
-  private static jobs: { owner: CellLevels; level: number; build: Generator<void, CellIndex> }[] = [];
+  private static jobs: { owner: CellLevels; level: number; rank: number; build: Generator<void, CellIndex>; started?: boolean }[] = [];
   private static timer: ReturnType<typeof setTimeout> | undefined;
   private levels: (Grid | "asked" | undefined)[] = [];
   private boxes: ArrayLike<number> | null = null;
@@ -264,7 +282,9 @@ export class CellLevels {
     const end = performance.now() + SLICE_MS;
     const jobs = CellLevels.jobs;
     while (jobs.length && performance.now() < end) {
-      const job = jobs[0], step = job.build.next();
+      const job = jobs[0];
+      job.started = true;
+      const step = job.build.next();
       if (step.done) {
         job.owner.levels[job.level] = step.value;
         jobs.shift();
@@ -273,32 +293,55 @@ export class CellLevels {
     CellLevels.timer = jobs.length ? setTimeout(CellLevels.slice, 0) : undefined;
   }
 
-  private queue(L: number) {
+  private queue(L: number, rank = 0) {
+    const jobs = CellLevels.jobs;
+    const min = jobs[0]?.started ? 1 : 0;
+    if (this.levels[L] === "asked") {
+      const idx = jobs.findIndex((j) => j.owner === this && j.level === L);
+      if (idx < min || jobs[idx].rank <= rank) return;
+      const [job] = jobs.splice(idx, 1);
+      job.rank = rank;
+      let at = idx;
+      while (at > min && jobs[at - 1].rank > rank) at--;
+      jobs.splice(at, 0, job);
+      return;
+    }
     if (this.levels[L]) return;
     this.levels[L] = "asked";
     const build = CellIndex.build(this.boxes ??= this.box(), this.count, CELL_SIDES[L]);
     CellLevels.timer ??= setTimeout(CellLevels.slice, 0);
-    CellLevels.jobs.push({ owner: this, level: L, build });
+    let at = jobs.length;
+    while (at > min && jobs[at - 1].rank > rank) at--;
+    jobs.splice(at, 0, { owner: this, level: L, rank, build });
   }
 
   /** A patch can reuse the buffers behind an old view. No suspended build may read them again. */
-  private retire() {
-    CellLevels.jobs = CellLevels.jobs.filter(job => job.owner !== this);
+  private retire(): { level: number; rank: number }[] {
+    const dropped: { level: number; rank: number }[] = [];
+    CellLevels.jobs = CellLevels.jobs.filter((job) => {
+      if (job.owner !== this) return true;
+      dropped.push({ level: job.level, rank: job.rank });
+      return false;
+    });
+    return dropped;
   }
 
-  static after(old: CellLevels | undefined, box: () => ArrayLike<number>, count: number): CellLevels {
+  static after(old: CellLevels | undefined, box: () => ArrayLike<number>, count: number, reach?: number): CellLevels {
     const out = new CellLevels(box, count);
     old?.retire();
     if (!count) return out;
-    for (let L = CELL_SIDES.length - 1; L >= 0; L--) {
-      const g = old?.levels[L] ?? old?.from?.old.levels[L];
-      if (g && g !== "asked") out.queue(L);
+    const found = reach !== undefined && reach >= 0 ? CELL_SIDES.findIndex((side) => 2 * reach <= side) : -1;
+    const start = found >= 0 ? found : CELL_SIDES.length - 1;
+    let rank = 0;
+    out.queue(start, rank++);
+    for (let d = 1; start + d < CELL_SIDES.length || start - d >= 0; d++) {
+      if (start + d < CELL_SIDES.length) out.queue(start + d, rank++);
+      if (start - d >= 0) out.queue(start - d, rank++);
     }
-    if (!out.levels.length) out.queue(CELL_SIDES.length - 1);
     return out;
   }
 
-  /** A finer level could probe quadratically many cells on zoom-out. Without a coarser one, scan. */
+  /** Nearest built level: exact, one step coarser or finer (8x sides -> at most 9x9 cells), else any coarser. */
   for(reach: number): Grid | null {
     const L = CELL_SIDES.findIndex((side) => 2 * reach <= side);
     if (L < 0 || !(reach >= 0)) return null;
@@ -306,7 +349,15 @@ export class CellLevels {
     if (had) return had;
     if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes ??= this.box(), this.count, CELL_SIDES[L]));
     this.queue(L);
-    for (let k = L + 1; k < CELL_SIDES.length; k++) {
+    if (L + 1 < CELL_SIDES.length) {
+      const coarser = this.level(L + 1);
+      if (coarser) return coarser;
+    }
+    if (L > 0) {
+      const finer = this.level(L - 1);
+      if (finer) return finer;
+    }
+    for (let k = L + 2; k < CELL_SIDES.length; k++) {
       const coarser = this.level(k);
       if (coarser) return coarser;
     }
@@ -339,7 +390,7 @@ export class CellLevels {
    * when a query first asks for it; one whose added items pass a share of the whole is built anew.
    */
   static carried(old: CellLevels, runs: Int32Array, box: () => ArrayLike<number>, count: number, itemBox?: (i: number, out: Float64Array, at: number) => void): CellLevels {
-    old.retire();
+    const pending = old.retire();
     const out = new CellLevels(box, count);
     // edits with no query between: the older set's levels are carried now, so only one older set
     // (and its boxes) is ever held
@@ -348,6 +399,9 @@ export class CellLevels {
       old.from = null;
     }
     if (old.levels.some((g) => g && g !== "asked")) out.from = { old, runs, itemBox };
+    if (count) {
+      for (const { level, rank } of pending) if (old.levels[level] === "asked") out.queue(level, rank);
+    }
     return out;
   }
 
