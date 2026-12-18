@@ -1,5 +1,7 @@
 # T-6933 plan: "No room for crossovers" says turnback only at a real turnback
 
+**Call made mid-build, 12-18 02:08 (orchestrator, to t6933):** Opus review of this build: PASS (artifacts/trainworld/claude-reviews/t6933b.md). Run the full Rust suite (agent_cargo.py test --full) and the gates, and report. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 **Calls:** 12-18 design round after the Opus review FAIL (artifacts/trainworld/claude-reviews/t6933.md). What changed
 and why: `no_room_stops` becomes one rule with no run-index arithmetic (the tree had two different "is this a run end"
 tests in one function); every place that makes the issue's station pair uses it, including the failed slot lookup in
