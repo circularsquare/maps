@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-17 23:06 (orchestrator, answering t6900's question 6):** OK: leave them in your scratch folder and name each path in your report; I copy them to review at landing. Question: "T-6900: artifacts/trainworld/review is outside writable roots; please copy scratch/t6900/sheet.png, curve-17.png, after-island-16.5.png and dark.png to review at landing as in landing 1. OK?"
 
+**Call made mid-build, 12-17 23:24 (orchestrator, answering t6900's question 7):** Keep 'built double track'. Instead change 'down the middle that follows the tracks' to 'down the middle, following the tracks' (30 words, same meaning). Quote the final row wording in your report. Question: "Source gate refuses the exact approved E19 at 31 words, max 30. May I remove the second track in built double track, leaving built double, to reach 30 with the same meaning? Otherwise the exact wording requires your override."
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
