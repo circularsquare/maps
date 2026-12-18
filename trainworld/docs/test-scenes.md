@@ -57,7 +57,7 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 ## Her saves
 
 - `C:\Users\anita\Downloads\trainsworld-new-york-boblovespi-day-511.save` (her 12-11 21:38, re-downloaded; copy in artifacts/trainworld/scratch/t6238/fetched/): bundled lines narrow at mid zoom where their tracks part past a gap, e.g. near Secaucus (T-6238). Line 4 and Newark Heights test five drawn joins at nodes 4914, 4924 and 4925 (T-6431, `t6431_boblovespi_joins_meet`, override the path with `T6431_SAVE`).
-- `C:\Users\anita\Downloads\trainsworld-leeds-day-2.save` (her 12-17 evening playtest): Line 3 at Regent St, an 'A' end whose Terminal second track nothing marks as used (T-6901).
+- `C:\Users\anita\Downloads\trainsworld-leeds-day-2.save` (her 12-17 evening playtest; copy in artifacts/trainworld/scratch/t6904/): Line 3 at Regent St, an 'A' end whose Terminal second track nothing marks as used (T-6901); snap beside past Regent St's east end lands on the wrong side (T-6904).
 - `C:\Users\anita\Downloads\trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save` (community save, 12-11): a big 0.4 Korea network; on master sat at "Loading 0%" 20+ min in lay_old_passing's one-station fallback (559 stations; T-6243). ITX Maeum-Pyeongtaek from Hongseong is a two-way end loop with 11 stops (T-6544).
 
 Saves Anita sent for a bug, newest first: start a reproduction here, and copy a fixture's shape from them (her 12-10:
