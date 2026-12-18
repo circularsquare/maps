@@ -1,5 +1,7 @@
 # T-6960 plan: trains on an exact line's way back draw with riders (gap left by T-6957)
 
+**Call made mid-build, 12-18 02:29 (orchestrator, answering t6960's question 1):** schematic --fix, with --note 'follow-up of unreleased T-6956, T-6957' so the batch pass can fold it with c775. Question: "T-6960 plan calls for changelog area lines but changelog.py add rejected that invalid area. Available areas include schematic, demand, scheduling, track and other. I would use schematic --fix since the change shows riders on the map and train panel. Which area should I use?"
+
 Planner p6956, 12-18, read-only, against master 333297ee3 plus notes/T-6957-plan.md (T-6957 building in tree t6957).
 Paths under `trainworld/app/src/` unless they start with `sim/`. Nothing here was run.
 
