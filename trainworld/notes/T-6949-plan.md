@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 01:12 (orchestrator, to t6949):** The T-4284 'edges not in ascending ids' error is on master too, not from your tree (notes/T-6949-diagnosis.md on master: clickMap.ts carries the edge grid in drawn order, built edges before blueprint; filed as T-6958, not yours). Ignore that one message and finish your remaining checks: hover tags at z11 and z15, two edits with no other T-1030 or grid-diff errors, the gates, and the probe2.mjs timing against master. Any other failing check: fix your own code and carry on; ask before changing a test's expected result, loosening a check, or changing a rule.
 
+**Call made mid-build, 12-18 01:13 (orchestrator, answering t6949's question 1):** Neither: skip the probe2 timing. Don't copy master files into your tree and don't add a probe under checks/. The before and after timing runs later in one Claude builder on two clean trees together with T-6948, T-6951 and T-6952. Finish the hover tags at z11 and z15, the two edits with no other errors, and the gates, then report, with the timing named as owed to that builder. Question: "For the required probe2 timing the worker rules forbid another Vite or 8800. I propose adapting probe2 in checks/t6949-probe.mjs against :6152 with the three app files temporarily copied from master into my tree for before and restored for after, backing up my edits first. The checks runner may start its own headless Chrome against hosted Vite per worker rules. Is that the intended approach or is there another master URL and invocation to use?"
+
 Written against master 2d59288dc by p6949 (read-only). Profile: notes/T-6946.md cause 2. Nothing here was run.
 
 ## Model and invariant
