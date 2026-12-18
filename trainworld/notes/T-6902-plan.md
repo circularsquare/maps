@@ -1,5 +1,7 @@
 # T-6902 plan: "A" turns trains on both tracks at a terminal
 
+**Call made mid-build, 12-17 19:25 (orchestrator, to t6902):** Opus review PASS (trainworld/notes/T-6902-review.md on master; read it for any minor notes). Now finish: the full suite (agent_cargo.py test --full), agent_cargo.py wasm, node trainworld/checks/held-saves.mjs, the changelog item, docs/track-rules.md R93's Code and Check columns only, gates.mjs --change fix, and report Fate: done. Ask with question.py before changing a test's expected result, loosening a check, or changing a rule.
+
 Written against master f9da20e16. Paths are under `trainworld/sim/src/track/` unless they start with `docs/` or `app/`.
 Diagnosis and the probes on her save: notes/anyplat-leeds-2026-12-17.md. One landing, builder Gemini Neon, budget row
 "Trip figures, sim". Revised after Neon's check (notes/T-6902-check.md, PASS WITH FIXES); all its fixes are taken
