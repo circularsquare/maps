@@ -9,7 +9,7 @@ import { perfOff } from "../perfFlags";
 import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
-import { LANE_SHARE, SEL_SET_MAX, TRAM_WIDTH } from "./rendererShaders";
+import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
 
 /** The render epoch moves to the start of each game hour. */
 export const EPOCH_S = 3600;
@@ -83,8 +83,8 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Slot offsets must be gone by the first possible split, including a muted tram.
-export function bandFold(linePx: number, narrowest = TRAM_WIDTH * linePx) {
+// Slot offsets must be gone by the first possible split, including a muted line.
+export function bandFold(linePx: number, narrowest = linePx) {
   const end = Math.min(LANE_PART_PX, narrowest);
   return { start: end * LANE_GROW_PX / LANE_PART_PX, end };
 }

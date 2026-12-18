@@ -8,8 +8,8 @@
 import { LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep } from "./rendererParts";
-import { STROKE_FS, STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
-import { HSR_WHITE_SHARE, LINE_K, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { STROKE_FS, STROKE_VS, WIRE_MIN_PX } from "./rendererShaders";
+import { HSR_WHITE_SHARE, LINE_K, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
@@ -38,12 +38,12 @@ const marks = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe = vec4\([^,]+,\s*hs\);/g, "v_stripe_hs = hs;")
   .replace(/v_stripe\.xy = [^;]+;/g, "")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; w: number; cw: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number } | null;
+type Drawn = { core: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number } | null;
 const drawnOf = new Function("env", `with (env) {
 let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_w = 0;
 ${body}
 ${marks}
-return { core, w, cw, lane_off, pairW, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w };
+return { core, w, cw, lineWidth, lane_off, pairW, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -139,11 +139,10 @@ for (let i = 100; i <= 150; i++) for (const k of kinds) {
   }
 }
 const viewsAt = (zoom: number, k: Kind): [string, Look][] => {
-  const wl = lineRampPx(zoom, 1, 1), bp = bpRailsPx(wl, 1), tw = k.tram ? TRAM_WIDTH : 1, h = k.hsr ? interp(zoom, HSR_WIDTH) : undefined;
+  const wl = lineRampPx(zoom, 1, 1), bp = bpRailsPx(wl, 1), h = k.hsr ? interp(zoom, HSR_WIDTH) : undefined;
   const floor = (w: number) => Math.max(w, 1), common = { bp, tram: k.tram, hsr: h };
-  // (a tram's scale is its own, never TRACK_K: built tram track is TRAM_WIDTH of its ramp, blueprint's middle as much)
-  const built = (overlay: boolean) => () => (k.tram ? trackRampPx(zoom, 1, 1, overlay) * tw : trackPx(zoom, 1, 1, overlay));
-  const bpRail = (z: number) => (k.tram ? bp.mid * tw + 2 * bp.rail : bpTrackPx(wl, 1, z));
+  const built = (overlay: boolean) => () => trackPx(zoom, 1, 1, overlay);
+  const bpRail = (z: number) => bpTrackPx(wl, 1, z);
   return [
     ["Line view track", { ...common, kind: 0, width: trackRampPx(zoom, 1, 1, false), rail: built(false), oneHsr: h, layer: floor }],
     ["Level/Speed/Profit track", { ...common, kind: 0, width: trackRampPx(zoom, 1, 1, true), overlay: true, rail: built(true), oneHsr: h, layer: floor }],
@@ -181,7 +180,7 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
     const ramp = lineRampPx(zoom, 1, 1), gap = G * lane;
-    const width = Math.min(cap || Infinity, lineWidthPx(zoom, 1, 1, lanes, kind.tram ? TRAM_WIDTH : undefined) * mute);
+    const width = Math.min(cap || Infinity, lineWidthPx(zoom, 1, 1, lanes) * mute);
     const stroke = (lane: number, casing = 0) => drawnOf({
       ...env({ kind: 1, traffic: 0, z, flags: 0, lane, mode: 0, t, lt: share * G, G, width: ramp, tram: kind.tram, hsr: kind.hsr ? 1 : undefined, casing }),
       u_mute: { x: mute }, u_cap: cap,
@@ -356,6 +355,100 @@ for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon
   }
 }
 console.log(`strokeWidth: ${midCases} high-speed double MIDDLE invariant cases; ok`);
+// T-7001 invariant: tram lines move their two thin wires onto their tracks over t (one centred wire on single track,
+// one per track on doubles/splits), floored at innerGap + hw on built lines so wires stay inside their track's colour,
+// sized from cw (lineWidth on builtLine), including crowded Traffic ribbons. Planned tram lines stay unchanged.
+let tramCases = 0, tramCrowdedCases = 0;
+const tramTrafficCases = [
+  { traffic: 0, wmul: 1, crowd: 0 },
+  { traffic: 1, wmul: TRAFFIC_WIDTH * W_MIN, crowd: 0 },
+  { traffic: 1, wmul: 1, crowd: 0 },
+  { traffic: 1, wmul: 2.5, crowd: 1.5 },
+];
+for (const tv of tramTrafficCases) for (const lane of [0, 1, 2.5]) for (const ribbon of [0, 2, 3]) for (const cap of [0, 4]) {
+  for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+    const look = tv.traffic ? "band" : "line";
+    let last: { off: number; expected: number } | undefined;
+    for (let i = 180; i <= 400; i++) {
+      const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
+      const ramp = lineRampPx(zoom, 1, 1), apart = lanes.t > 0;
+      const pitch = bandPitch(ramp), gap = bandGapPx(pitch);
+      const shared = ribbon > 0 && !apart;
+      const x = shared ? (ribbon - 1) * BAND_SHARE / 2 : 0, az = shared ? ribbon / COUNT_RANGE : 0;
+      const base = {
+        ...env({ kind: 1, traffic: tv.traffic, z, flags: 0, lane, t, lt: share * G, G, width: ramp, tram: true }),
+        a_wmul: { x: tv.wmul, y: 0, z: 0 }, u_cap: cap, u_mute: { x: mute }, sel, u_width: { x: ramp, y: sel ? 2 : 0, z: share * G },
+        u_band: shared ? 1 : 0, u_band_gap: shared ? gap : 0, a_across: { x: 0, y: 0, z: az, w: az },
+        bandEnd: () => (shared ? { x, z: 1 - BAND_SHARE, w: 0 } : { x: 0, z: 0, w: 0 }),
+        a_full: { x: tv.crowd, y: 0 }, u_full_dash: 16,
+      };
+      let drawnCount = 0;
+      for (const m of laneModes(apart, look)) {
+        if (cap > 0 && m === 1) continue;
+        const col = drawnOf({ ...base, u_lane_mode: m });
+        if (!col) continue;
+        drawnCount++;
+        const what = `tram t=${tv.traffic} crowd=${tv.crowd} lane=${lane} rib=${ribbon} cap=${cap} mute=${mute} sel=${sel} z=${zoom} m=${m}`;
+        if (m === 1) {
+          assert(col.wire === 0 && col.offset === 0, `${what}: mode 1 band must not draw wires`);
+          continue;
+        }
+        const wireWidth = col.builtLine ? col.lineWidth : col.cw;
+        const expectedHw = Math.max(WIRE_MIN_PX / 2, (WIRE_SHARE / 2) * wireWidth) * (m > 1 ? 1 : smoothstep(HSR_STRIPE_PX[0], HSR_STRIPE_PX[1], wireWidth));
+        if (expectedHw < 0.1) {
+          assert(col.wire === 0 && col.offset === 0, `${what}: faded wire must be 0`);
+          last = undefined;
+          continue;
+        }
+        assert(near(col.wire, expectedHw), `${what}: wire hw ${col.wire} != ${expectedHw}`);
+        const expectedOff = (m === 0 || (m === 2 && lane <= 0))
+          ? Math.max(mix(WIRE_OFF * col.cw, 0.5 * col.pairW, t), col.builtLine ? col.innerGap + expectedHw : 0)
+          : 0;
+        assert(near(col.offset, expectedOff), `${what}: wire offset ${col.offset} != ${expectedOff}`);
+        if (col.innerGap > 0) {
+          assert(col.offset - col.wire >= col.innerGap - 1e-6 && col.offset + col.wire <= 0.5 * col.cw + 1e-6,
+            `${what}: wire [${col.offset - col.wire}, ${col.offset + col.wire}] outside track colour [${col.innerGap}, ${0.5 * col.cw}]`);
+        }
+        if (tv.crowd > 0 && shared) {
+          assert(col.wire > 0, `${what}: crowded Traffic ribbon must draw wires`);
+          tramCrowdedCases++;
+        }
+        if (m === 0 || (m === 2 && lane <= 0)) {
+          if (last) assert(Math.abs(col.offset - last.off - (expectedOff - last.expected)) <= 0.5, `${what}: wire offset jump`);
+          last = { off: col.offset, expected: expectedOff };
+        }
+      }
+      assert(drawnCount > 0, `no tram stroke drawn at z=${zoom} traffic=${tv.traffic} lane=${lane} cap=${cap}`);
+      tramCases++;
+    }
+  }
+}
+assert(tramCrowdedCases > 0, "crowded Traffic tram ribbon must be exercised");
+// Planned tram lines stay unchanged: no wires while t == 0, centred wire on each parted track once t > 0.
+let tramBpCases = 0;
+for (const lane of [0, 1, 2.5]) for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+  for (let i = 180; i <= 400; i++) {
+    const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
+    const ramp = lineRampPx(zoom, 1, 1), apart = lanes.t > 0, bp = bpRailsPx(ramp, 1);
+    const base = {
+      ...env({ kind: 1, traffic: 0, z, flags: 0, lane, t, lt: share * G, G, width: ramp, bp, blueprint: true, tram: true }),
+      u_mute: { x: mute }, sel, u_width: { x: ramp, y: sel ? 2 : 0, z: share * G },
+    };
+    for (const m of laneModes(apart, "band")) {
+      const col = drawnOf({ ...base, u_lane_mode: m });
+      if (!col) continue;
+      const what = `planned tram lane=${lane} mute=${mute} sel=${sel} z=${zoom} m=${m}`;
+      if (t <= 0 || m === 1) {
+        assert(col.wire === 0 && col.offset === 0, `${what}: planned tram must not draw wire when t<=0 or m==1`);
+      } else {
+        const expectedHw = Math.max(WIRE_MIN_PX / 2, (WIRE_SHARE / 2) * col.cw);
+        assert(near(col.wire, expectedHw >= 0.1 ? expectedHw : 0) && col.offset === 0, `${what}: planned tram wire differs from master`);
+      }
+      tramBpCases++;
+    }
+  }
+}
+console.log(`strokeWidth: ${tramCases} tram wire (${tramCrowdedCases} crowded ribbon) + ${tramBpCases} planned tram invariant cases; ok`);
 assert(laneModes(true, "rails").join() === "2,3,1" && laneModes(true, "band").join() === "1,2,3", "laneModes' order");
 assert(laneModes(true, "line").join() === "0", "one Line stroke at every zoom");
 const partedStripe = (opts: { traffic?: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; kind?: number }, t = 1) => {
@@ -380,8 +473,14 @@ for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {
     const b = drawnOf(env({ kind: 0, traffic: 1, z, flags: 0, lane, mode, t, G, lt, width: wTrack, tram: k.tram, hsr: k.hsr ? interp(zoom, HSR_WIDTH) : undefined }));
     assert((a === null) === (b === null), `bare track ${k.name} z=${zoom} m=${mode} differs in Line vs Traffic`);
     if (a && b) {
-      assert(near(a.w, b.w) && near(a.lane_off, b.lane_off) && near(a.stripe, b.stripe) && near(a.wire, b.wire),
+      assert(near(a.w, b.w) && near(a.lane_off, b.lane_off) && near(a.stripe, b.stripe) && near(a.wire, b.wire) && near(a.offset, b.offset),
         `bare track ${k.name} z=${zoom} m=${mode} differs in Line vs Traffic`);
+      if (k.tram) {
+        const expectedHw = mode === 1 ? 0 : Math.max(WIRE_MIN_PX / 2, (WIRE_SHARE / 2) * a.cw) * (mode > 1 ? 1 : smoothstep(HSR_STRIPE_PX[0], HSR_STRIPE_PX[1], a.cw));
+        const wantHw = expectedHw >= 0.1 ? expectedHw : 0;
+        const wantOff = wantHw > 0 && mode === 0 ? WIRE_OFF * a.cw : 0;
+        assert(near(a.wire, wantHw) && near(a.offset, wantOff), `bare tram z=${zoom} m=${mode} wire differs from master`);
+      }
     }
   }
 }
@@ -391,10 +490,10 @@ let n = 0;
 // far out (zoom 10: the 1 px floor and the ghost's least) and close in (zoom 16)
 for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of viewsAt(zoom, k)) {
   const { kind, width, rail, layer } = look, line = kind === 1, view = `zoom ${zoom}, ${k.name}: ${view0}`;
-  // each track's width once apart: a line's share of the gap, built track as much thinner (rendererDraw `stroke`; the
-  // shader scales built tram's), blueprint and the ghost the share itself (`u_lanes.w`)
+  // each track's width once apart: a line's share of the gap, built track as much thinner (rendererDraw `stroke`),
+  // blueprint and the ghost the share itself (`u_lanes.w`)
   const uz = (G: number) => 0.6 * G * width / lineRampPx(zoom, 1, 1);
-  const ltOf = (G: number) => (look.blueprint || look.ghost ? 0.6 * G : uz(G) * (k.tram ? TRAM_WIDTH : 1));
+  const ltOf = (G: number) => (look.blueprint || look.ghost ? 0.6 * G : uz(G));
   const core0 = coreOf(env({ ...look, traffic: 0, z: 0, flags: 0, lane: 0, G: 0, lt: uz(4) }));
   for (const z of [0, 0.25, 0.5, 1]) for (const t of [0, 0.5, 1]) {
     const G = gapAt(z, t), lt = ltOf(G);
@@ -463,7 +562,7 @@ for (const zoom of [10, 15, 17]) for (const k of kinds) for (const [view0, look]
   if (!rail || !layer) continue;
   const lanes = laneState(zoom), G = lanes.gap, lt = 0.6 * G * look.width / lineRampPx(zoom, 1, 1), z = lanes.grow, t = lanes.t;
   const base = { ...look, traffic: 0, z, t, G, lt }, view = `zoom ${zoom}, ${k.name}: ${view0}`;
-  const one = rail(z) * (look.oneHsr ?? 1), lane = look.blueprint || look.ghost ? 0.6 * G : lt * (k.tram ? TRAM_WIDTH : 1);
+  const one = rail(z) * (look.oneHsr ?? 1), lane = look.blueprint || look.ghost ? 0.6 * G : lt;
   const pair = drawnOf(env({ ...base, flags: 0, lane: 1, mode: 0 }));
   assert(pair && near(pair.w, layer(pieceOuterPx(one, G, 2))), `${view}: a double as one stroke ${pair?.w} px, not its two tracks 4 m apart ${layer(pieceOuterPx(one, G, 2))}`);
   for (const mode of [0, 2]) {
@@ -487,13 +586,13 @@ for (const z of [0, 0.25, 0.5, 1]) {
   n++;
 }
 // each kind's one width, as the CPU readers take it from strokeWidth.ts: built track trackPx and a Line view line
-// linePx in every view; a tram's TRAM_WIDTH of its ramp, a turn-back crossover its ramp, a preview a line's scale
+// linePx in every view (tram matches rail); a turn-back crossover its ramp, a preview a line's scale
 for (const [view, kind, width, overlay] of views.filter(([, l]) => !l.blueprint && !l.ghost).map(([v, l]) => [v, l.kind, l.width, !!l.overlay] as const)) {
   const c = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, overlay }));
   const want = kind === 0 ? trackPx(Z, 1, 1, overlay) : linePx(Z, 1, 1);
   assert(near(c, want), `${view}: the shader's width ${c} px != strokeWidth.ts's ${want}`);
   const tram = coreOf({ ...env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, overlay }), tram: true });
-  assert(near(tram, width * TRAM_WIDTH), `${view}, tram: ${tram} px != its ramp ${width} x ${TRAM_WIDTH}`);
+  assert(near(tram, want), `${view}, tram: ${tram} px != rail's ${want}`);
 }
 const ramp = trackRampPx(Z, 1, 1, false), turnback = coreOf(env({ kind: 0, traffic: 0, z: 0, flags: 128, lane: 1, width: ramp }));
 assert(near(turnback, ramp), `a turn-back crossover ${turnback} px != its ramp ${ramp}`);
@@ -585,8 +684,8 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
     assert(Math.abs(lineGrowth(G, LANE_PART_PX) - z) < 1e-9, `lineGrowth(G, LANE_PART_PX) != laneState.grow at z=${zoom}`);
-    const ramp = lineRampPx(zoom, 1, 1), lt = share * G * (kind.tram ? TRAM_WIDTH : 1);
-    const lineK = sv.traffic ? 1 : (kind.tram ? TRAM_WIDTH : LINE_K);
+    const ramp = lineRampPx(zoom, 1, 1), lt = share * G;
+    const lineK = sv.traffic ? 1 : LINE_K;
     const baseW = ramp * sv.wmul * lineK * mute;
     const loneW = Math.min(cap || Infinity, mix(baseW, lt * mute, t));
     const oneW = Math.min(cap || Infinity, sv.traffic ? baseW : mix(baseW, lt * mute, t));
