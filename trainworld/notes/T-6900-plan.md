@@ -1,5 +1,7 @@
 # T-6900 plan: high speed lines look the same in every view
 
+**Call made mid-build, 12-17 20:36 (orchestrator, to t6900):** Your build failed its Opus visual review (trainworld/notes/T-6900-visual-s4.md): the 4 px switch is a 4x width jump at about zoom 15.5, just past your sheet. A design round wrote the simpler model: read '## Step 4 redo (design round, 12-17)' at the top of trainworld/notes/T-6900-plan.md (on master; it says what to keep and what to undo in your tree), and fix every gap its Neon check lists (trainworld/notes/T-6900-s4redo-check.md, item 5). Both 'Not asked for' items there are decided: build them (station-box tracks at the one line width; the high speed white centre line at 36% of one line's width). Update the tests whose expected values the design changes and list each with old and new value. A failing test otherwise: fix your code and keep going; ask before changing any other test's expected result. New sheet: the same Berlin spot at zooms 15.0, 15.4, 15.6, 16.0, 16.5 and 17.0, before (master) and after, with a single track, an ordinary double and a high speed double; judge it yourself for any width jump between neighbouring zooms before you report.
+
 ## Step 4 redo (design round, 12-17)
 Read only, master 88047da42 plus the tree's diff. Replaces step 4's "fully parted lane width once 4 m is 4 CSS px"
 (notes/T-6900-visual-s4.md: a 4x jump at zoom 15.5). Cause: master parts lines at `t > 0` (4 m = 7 px) while a line is
