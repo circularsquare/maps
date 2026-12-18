@@ -37,7 +37,7 @@ impl LineData {
             name: _, symbol: _, colour: _, stops: _, path: _, tph: _, trains: _, auto: _, dwell_s: _, turnaround_s: _,
             cars: _, fast: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
             one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, runs: _, vias: _,
-            xo_drops: _, legacy_ends: _, back: _,
+            xo_drops: _, back: _,
         } = self;
         self.day = 0;
         (running || net.line_constructed(id)).then_some(self)
@@ -519,7 +519,6 @@ impl Network {
                 self.line_fast[i] = d.fast;
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
-                self.line_legacy_ends[i] = crate::track::runs::legacy_kept(&self.line_runs[i], d.legacy_ends);
                 self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
@@ -570,7 +569,6 @@ impl Network {
                 self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
                 self.line_xo_drops[i].clear();
-                self.line_legacy_ends[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();
                 self.line_beside[i] = false;

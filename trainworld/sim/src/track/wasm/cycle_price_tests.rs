@@ -58,7 +58,7 @@ fn t6348_reversal_at_own_stop_out_of_order() {
     let forward = [south.as_slice(), &north, &south, &back[..split]].concat();
     let paths = [forward, back[split..].to_vec()];
     let cr = CycleRuns {
-        runs: [&[p, n, q, s], &[s, p]], exact: [&[], &[]], vias: [&[], &[]], legacy: &[],
+        runs: [&[p, n, q, s], &[s, p]], exact: [&[], &[]], vias: [&[], &[]],
         line: Some(0), one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
     };

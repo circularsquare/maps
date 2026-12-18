@@ -76,7 +76,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
     for (i, &x) in stops.iter().enumerate() {
         for &y in &stops[i + 1..] {
             let runs = CycleRuns {
-                runs: [&[x, y], &[y, x]], legacy: &[], line: Some(id), tram: net.stops_tram(&[x, y]),
+                runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
                 vias: [&[], &[]], lap: LapMode::Either, no_partway: false,
             };

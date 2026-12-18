@@ -404,7 +404,7 @@ pub const BLOCKS: [Block; 72] = [
     rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1),
     rw(b"LKU1", blocks::late::write_lku1, blocks::late::read_lku1),
     rw(b"LXD1", blocks::late::write_lxd1, blocks::late::read_lxd1),
-    rw(b"LLT1", blocks::late::write_llt1, blocks::late::read_llt1),
+    ro(b"LLT1", blocks::late::read_llt1),
     rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
 ];
@@ -492,8 +492,6 @@ pub const OLD_STATION_WAYS: u32 = 18;
 /// fixed literal (not `LEVEL - 1`), so later save-level bumps never run the mend again.
 pub const OLD_CYCLES: u32 = 73;
 
-/// Retired placer revision kept for LLT1 byte compatibility. The header now determines retries.
-const LLT1_REVISION: u64 = 1;
 /// T-5668: first save level where a loop's laps must close (I1) and runs-once is read from the stored return;
 /// saves below this level have any loop whose lap does not close mended once, free, on load (`wasm/mend.rs`).
 pub const LOOPS_LEVEL: u32 = 80;

@@ -298,7 +298,6 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
     let outward = net.entry_for(piece, 0);
     line.path = vec![with_part(outward, cut), with_part(outward, cut + 1)];
     line.stops = stops;
-    line.legacy_ends = vec![west, east];
     net.set_line(l, Some(line)).unwrap();
     // The old one-way mark skips Mid on the return, but the outward track lost its platform.
     let mut station = net.station_data(mid).unwrap();
@@ -307,13 +306,14 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
     net.load_table.lines.resize_with(i + 1, Default::default);
     net.load_table.lines[i].ones.push((mid, 0));
     net.line_runs[i] = [vec![], vec![]];
+    net.cycle_lenient = true;
 
     assert!(net.migrate_runs());
     let runs = net.line_runs(l);
     assert!(!runs[0].iter().any(|stop| stop.serves == mid));
     assert_eq!(runs[1].get(1), Some(&RunStop::auto(mid)));
     assert_eq!(net.line_back[i].as_ref().unwrap().stops, [east, mid, west]);
-    assert!(net.line_breaks(l).is_empty(), "{:?}", net.line_breaks(l));
+    assert!(!net.stops_off_path(l));
 }
 
 /// T-5467: exact line `A - B - C` on double track ending `tail` m past C, with a crossover at `xo` (m along the

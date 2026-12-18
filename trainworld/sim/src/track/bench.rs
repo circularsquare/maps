@@ -215,7 +215,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         }
         let id = w.net.alloc_line();
         let tph = if express { [6.0, 3.0, 0.0] } else { [12.0, 6.0, 3.0] };
-        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{id}"), colour: 0, stops, path, tph, dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: super::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None };
+        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{id}"), colour: 0, stops, path, tph, dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: super::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None };
         // (each line a full cycle, its turnbacks laid with it)
         let ok = { let op = super::wasm::mend::cycle_line(&mut w, id, d); w.apply(op).is_ok() };
         made += ok as usize;

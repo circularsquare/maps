@@ -77,7 +77,7 @@ impl TrackWorld {
             // Old saves skip the gap check until the mend, which already needs both runs' stops.
             let kept = self.net.line_back[l as usize].as_ref().is_some_and(|back| {
                 self.net.check_route_with(l, stops, path, false, Some(back), rules, runs).is_ok()
-                    && self.net.line_gap(runs, path, &back.path, self.net.line_legacy_ends(l)).is_none()
+                    && self.net.line_gap(runs, path, &back.path).is_none()
             });
             if kept { continue; }
             if load {

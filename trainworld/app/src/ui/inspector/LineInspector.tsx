@@ -883,9 +883,6 @@ function RailLineInspector({ id }: { id: string }) {
       <LineTitle l={l} t={title} />
       <LineSub flush construct={st.status === "planned" && nStops >= 2 ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
-        {st.status !== "broken" && st.legacyEnds.map((s) => (
-          <Alert key={s} inline tip={tr("lineInspector.legacyTurnTip")}>{tr("lineInspector.legacyTurn", { station: name.get(String(s)) ?? "" })}</Alert>
-        ))}
       </LineSub>
       {(fault || broken) && (
         <>

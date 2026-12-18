@@ -370,7 +370,6 @@ export interface ClockLine {
   reversals: number[];
   /** the bare track ends (nodes) where its trains reverse between stops (`TrackApi::line_end_turns`, T-797 B3) */
   endTurns: number[];
-  legacyEnds: number[];
   /** T-3122: `[node, heading]` per station it serves one way only, the heading in radians, world frame (`TrackApi::line_stop_ways`) */
   ways: number[];
   /** T-3711: the stops the player made one way with a shift-click (`TrackApi::line_one_stops`) */

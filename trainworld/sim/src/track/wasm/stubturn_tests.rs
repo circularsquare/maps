@@ -39,7 +39,7 @@ pub(crate) fn cycle(a: &TrackApi, stops: &[u32]) -> Option<Cycle> {
 
 /// `cycle` with run 1 over `back` (its travel order), as a line serving a one-way stop on one run only has it.
 pub(crate) fn cycle_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Cycle> {
-    let c = CycleRuns { legacy: &[], runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     a.w.net.route_cycle(&c)
 }
 
@@ -51,7 +51,7 @@ pub(crate) fn propose(a: &TrackApi, stops: &[u32]) -> Option<Proposal> {
 
 /// `propose` with run 1 over `back` (its travel order).
 pub(crate) fn propose_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Proposal> {
-    let c = CycleRuns { legacy: &[], runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false };
     a.w.net.propose_cycle(&c, &mut Candidates::default())
 }
 

@@ -167,7 +167,6 @@ fn t6390_a_line_turns_back_past_the_platform() {
     let back = net.back_path(0).unwrap();
     let reversals = net.shunts(run, &[stations[2], stations[0]], &back);
     assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])), "{back:?}");
-    assert!(net.line_legacy_ends(0).is_empty());
 
     // T-6933: no_room_stops names (st, st) only for a reversal at an end stop, never for a through station or
     // non-end reversal.
@@ -226,7 +225,6 @@ fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
     let back = net.back_path(0).unwrap();
     let reversals = net.shunts(run, &[stations[2], stations[0]], &back);
     assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == x)), "{back:?}");
-    assert!(net.line_legacy_ends(0).is_empty());
 }
 
 #[test]
@@ -260,7 +258,6 @@ fn t6671_node_station_turns_back_past_the_platform() {
     let back = net.back_path(0).unwrap();
     let reversals = net.shunts(run, &[b_node, start], &back);
     assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])), "{back:?}");
-    assert!(net.line_legacy_ends(0).is_empty());
 }
 
 #[test]

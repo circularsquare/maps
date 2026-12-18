@@ -12,7 +12,6 @@ pub(crate) struct MendOut {
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
     pub laid: Vec<u32>,
-    pub legacy: Vec<u32>,
     pub stopped: Vec<(u32, Option<Issue>)>,
     /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
     pub stopped_links: Vec<u32>,
@@ -146,8 +145,6 @@ impl TrackApi {
         self.mend.laid.dedup();
         fleet.restore(&mut self.w.net);
         self.settle_mended(&m);
-        let net = &self.w.net;
-        self.mend.legacy = self.mend.mended.iter().copied().filter(|&l| !net.line_legacy_ends(l).is_empty()).collect();
     }
 
     fn settle_mended(&mut self, lines: &[u32]) {
@@ -170,7 +167,7 @@ impl TrackApi {
             .filter(|&(k, l)| {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
                 let mid = if partway.binary_search(&l).is_ok() { MidRun::OwnTrack } else { MidRun::Never };
-                let added = self.mend_one(l, &ok, mid, self.legacy_trials(l));
+                let added = self.mend_one(l, &ok, mid);
                 if added.is_some_and(|n| n > 0) {
                     self.mend.laid.push(l);
                 }
@@ -204,11 +201,10 @@ impl TrackApi {
             // Even a rejected relay leaves a running line to protect from later splits.
             let kept: Vec<_> = lines.iter().enumerate().filter_map(|(k, &l)| {
                 crate::progress::step_of("line repairs", crate::progress::Unit::Lines, k, lines.len());
-                let sets = vec![self.line_legacy_ends(l)];
                 let keep = if enabled {
-                    self.mend_one(l, &ok, MidRun::UntilClosed, Some(sets)).is_some()
+                    self.mend_one(l, &ok, MidRun::UntilClosed).is_some()
                 } else {
-                    self.mend_on_track(l, &sets, &ok)
+                    self.mend_on_track(l, &ok)
                 };
                 keep.then_some(l)
             }).collect();
@@ -219,8 +215,8 @@ impl TrackApi {
         }
     }
 
-    fn mend_on_track(&mut self, l: u32, sets: &[Vec<u32>], ok: &[bool]) -> bool {
-        self.try_turns(l, sets, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok))
+    fn mend_on_track(&mut self, l: u32, ok: &[bool]) -> bool {
+        self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok))
     }
 
     fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool]) -> bool {
@@ -232,20 +228,14 @@ impl TrackApi {
     }
 
     /// A kept mend can add zero pieces when a new route works on existing track.
-    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun, trials: Option<Vec<Vec<u32>>>) -> Option<usize> {
+    fn mend_one(&mut self, l: u32, ok: &[bool], mid: MidRun) -> Option<usize> {
         let mut laid = Laid::default();
         let mark = laid.mark();
         let mut sketched = false;
-        let mut accept = |api: &Self, plan: &Laid| {
+        let mut keep = self.try_turns(l, Some((true, mid)), &mut laid, |api, plan| {
             sketched |= !plan.sketched.is_empty();
             api.keeps_mend(l, plan, ok)
-        };
-        let mut keep = if let Some(sets) = &trials {
-            self.try_turns(l, sets, Some((true, mid)), &mut laid, accept)
-        } else {
-            let _ = self.lay_line(l, true, mid, false, None, &mut laid);
-            accept(self, &laid)
-        };
+        });
         if keep {
             let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
             // The first mend must leave Auto ends alone until all lines have placed their turns.
@@ -270,17 +260,7 @@ impl TrackApi {
             self.unlay_to(&mut laid, mark);
             // A crossover can break a neighbour even when this cycle needs no new track.
             if sketched {
-                if let Some(sets) = trials {
-                    keep = self.mend_on_track(l, &sets, ok);
-                } else {
-                    let data = self.w.net.line_data(l);
-                    if self.write_cycle_runs(l, false, None, None) {
-                        keep = self.w.net.check_line(l).is_ok();
-                        if !keep {
-                            self.w.unsketch(Op::RestoreLine { id: l, data });
-                        }
-                    }
-                }
+                keep = self.mend_on_track(l, ok);
             }
         }
         keep.then_some(laid.edges.len())
@@ -326,7 +306,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     let mut ops = vec![line.clone()];
     if let Ok(inv) = api.w.sketch(line, false) {
         let mut laid = Laid::default();
-        let _ = api.lay_line(id, true, MidRun::Never, false, None, &mut laid);
+        let _ = api.lay_line(id, true, MidRun::Never, false, false, &mut laid);
         api.unsketch_laid(&mut laid);
         api.w.unsketch(inv);
         ops.extend(laid.ops);

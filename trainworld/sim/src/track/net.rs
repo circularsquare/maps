@@ -620,7 +620,6 @@ pub struct LineData {
     /// T-5834: a point on each auto-laid crossover the player removed from this line; the placer never lays a
     /// crossover for this line through one of these spots again. A rail line's alone; saved in `LXD1`.
     pub xo_drops: Vec<[f64; 2]>,
-    pub legacy_ends: Vec<u32>,
     /// Kept return run (`Network::line_back`), stored once in the line record so every change and undo goes through `Op::Line`.
     pub back: Option<RoutedBack>,
 }
@@ -643,7 +642,7 @@ impl LineData {
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None, ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
             }
@@ -1215,7 +1214,6 @@ pub struct Network {
     pub line_vias: Vec<Vec<super::vias::Via>>,
     /// T-5834: per line, a point on each removed auto-laid crossover (`LineData::xo_drops`).
     pub line_xo_drops: Vec<Vec<[f64; 2]>>,
-    pub line_legacy_ends: Vec<Vec<u32>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     pub(super) line_beside: Vec<bool>,

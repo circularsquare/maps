@@ -323,9 +323,6 @@ impl TrackApi {
     pub fn line_symbol(&self, id: u32) -> String {
         self.w.net.line_symbol.get(id as usize).cloned().unwrap_or_default()
     }
-    pub fn line_legacy_ends(&self, id: u32) -> Vec<u32> {
-        self.w.net.line_legacy_ends(id).to_vec()
-    }
 
     /// A line's stops; a bus line's as its service places them (T-1464, `bus::plan`), empty while
     /// it has none.

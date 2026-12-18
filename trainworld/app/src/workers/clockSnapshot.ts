@@ -557,7 +557,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       passed: Array.from({ length: l.passed.length >> 1 }, (_, k) => ({ gap: l.passed[k * 2], node: l.passed[k * 2 + 1] })),
       reversals: l.reversals,
       endTurns: l.endTurns,
-      legacyEnds: l.legacyEnds,
       oneWayAt: byStation(l.ways),
       ...(l.stopRuns?.length ? { stopRuns: byStation(l.stopRuns) } : {}),
       ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),

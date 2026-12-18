@@ -113,7 +113,6 @@ impl Network {
             line_runs: vec![],
             line_vias: vec![],
             line_xo_drops: vec![],
-            line_legacy_ends: vec![],
             line_ones: vec![],
             line_beside: vec![],
             line_plats: vec![],
@@ -520,7 +519,6 @@ impl Network {
         self.line_runs.push([vec![], vec![]]);
         self.line_vias.push(vec![]);
         self.line_xo_drops.push(vec![]);
-        self.line_legacy_ends.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_beside.push(false);
         self.line_plats.push(vec![]);
@@ -652,7 +650,6 @@ impl Network {
                 runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),
                 xo_drops: self.line_xo_drops[i].clone(),
-                legacy_ends: self.line_legacy_ends[i].clone(),
                 back: self.line_back[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
@@ -664,9 +661,6 @@ impl Network {
                 fare_dist: self.line_fare_dist[i],
             }
         })
-    }
-    pub fn line_legacy_ends(&self, l: u32) -> &[u32] {
-        self.line_legacy_ends.get(l as usize).map_or(&[], Vec::as_slice)
     }
     /// T-5834: a point on each auto-laid crossover the player removed from line `l`.
     pub fn line_xo_drops(&self, l: u32) -> &[[f64; 2]] {

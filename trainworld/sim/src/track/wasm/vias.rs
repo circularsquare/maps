@@ -111,7 +111,7 @@ impl TrackApi {
         }
         d.vias.remove(k as usize);
         if let Some((_, cy)) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY)
-            .filter(|(_, cy)| !cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]], &d.legacy_ends).is_none())))
+            .filter(|(_, cy)| !cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
         }
@@ -274,7 +274,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     let Some((inp, cy)) = route_via_cand(net, id, &cand, false, ub) else { continue };
                     capped |= cy.capped;
                     if cy.runs[0].is_empty()
-                        || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]], &d.legacy_ends).is_some()))
+                        || (!is_loop && (cy.runs[1].is_empty() || net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_some()))
                         || ((run == 1 || (is_loop && had_back)) && cy.runs[1].is_empty())
                     {
                         continue;

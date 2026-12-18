@@ -1,7 +1,7 @@
 //! Trailing blocks `LTW2` through `LLG1`, each writer paired with its reader, plus `fold_ltw`.
 
 use super::super::super::params::*;
-use super::super::{ease_valid, plat_place, plat_slot, push_valid, saved_stops, LLT1_REVISION, ONES_LEVEL, R, W};
+use super::super::{ease_valid, plat_place, plat_slot, push_valid, saved_stops, ONES_LEVEL, R, W};
 use super::{DecodeCtx, EncodeCtx};
 
 // --- LTW2 (read-only) ---
@@ -626,24 +626,7 @@ pub(crate) fn read_lxd1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     Ok(())
 }
 
-// --- LLT1 ---
-
-pub(crate) fn write_llt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    w.tag(tag);
-    w.u(LLT1_REVISION);
-    let legacy = c.lines.iter().enumerate().filter_map(|(i, &l)| {
-        let ends = c.net.line_legacy_ends(l);
-        (!ends.is_empty()).then_some((i, ends))
-    });
-    w.u(legacy.clone().count() as u64);
-    for (i, ends) in legacy {
-        w.u(i as u64);
-        w.u(ends.len() as u64);
-        for &s in ends {
-            w.u(c.node_id.get(s as usize).copied().unwrap_or(u32::MAX) as u64);
-        }
-    }
-}
+// --- LLT1 (read-only) ---
 
 pub(crate) fn read_llt1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
     for i in 0..c.n_lines {
@@ -658,20 +641,9 @@ pub(crate) fn read_llt1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
     }
     r.u()?;
     for _ in 0..r.u()? {
-        let i = r.ux()?;
-        let mut ends = Vec::new();
+        r.u()?;
         for _ in 0..r.u()? {
-            let s = r.u()?;
-            if s < c.net.node_count() as u64 && c.net.node_ok(s as u32) {
-                ends.push(s as u32);
-            } else {
-                c.unknown += 1;
-            }
-        }
-        if c.whole_rail(i) {
-            c.net.line_legacy_ends[i] = crate::track::runs::legacy_kept(&c.net.line_runs[i], ends);
-        } else {
-            c.unknown += 1;
+            r.u()?;
         }
     }
     Ok(())

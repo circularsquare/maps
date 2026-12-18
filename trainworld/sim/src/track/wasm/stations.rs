@@ -1568,7 +1568,7 @@ impl TrackApi {
             laid.ops.push(op);
             let old_xos: Vec<_> = lines.keys().flat_map(|&l| self.line_crossovers(l)).collect();
             for (line, (built, joined)) in lines {
-                let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, None, &mut laid);
+                let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, false, &mut laid);
                 if joined && (relay.is_err() || !self.runs_join(line)) {
                     let (from, to) = relay.err().unwrap_or_else(|| {
                         let stops = self.w.net.line_data(line).map(|d| crate::track::net::run_stop_nodes(&d)).unwrap_or_default();

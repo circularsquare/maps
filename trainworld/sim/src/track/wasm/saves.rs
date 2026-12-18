@@ -227,7 +227,7 @@ impl TrackApi {
                     // saved (rule 2; a two-way line saved without a return gets the load fill).
                     let mut joined = false;
                     for &l in &changed {
-                        joined |= self.write_cycle_runs(l, false, None, None);
+                        joined |= self.write_cycle_runs(l, false, None);
                     }
                     if joined {
                         self.w.settle_net();
@@ -311,10 +311,8 @@ impl TrackApi {
         for &(line, _) in &m.stopped {
             out.extend([0, line, 0]);
         }
-        for (kind, lines) in [(2, &m.legacy), (4, &m.laid)] {
-            for &line in lines {
-                out.extend([kind, line, 0]);
-            }
+        for &line in &m.laid {
+            out.extend([4, line, 0]);
         }
         for &n in &m.no_passing {
             if self.w.net.node_ok(n) && self.w.net.is_station(n) {

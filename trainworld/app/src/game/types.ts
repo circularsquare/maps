@@ -334,8 +334,6 @@ export interface LineStats {
   reversals: number[];
   /** the bare track ends (node ids) where its trains reverse between stops, standing the turnaround (T-797 B3) */
   endTurns: number[];
-  /** Station ids, separate from endTurns because a legacy turn adds no wait. */
-  legacyEnds: number[];
   /** T-3122: the stations it serves one way only (station id to the heading of its trains there, radians, world
    * frame, `TrackApi::line_stop_ways`): the half dots, the stop list and the hover chevrons all read this */
   oneWayAt: Record<string, number>;

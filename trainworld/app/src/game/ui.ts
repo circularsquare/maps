@@ -380,7 +380,7 @@ const NETWORK_VIEWS = new Set(["line", "group", "busStop", "station", "track", "
 export function closeNetworkView() {
   if (NETWORK_VIEWS.has(selection.peek()?.kind ?? "")) selection.value = null;
 }
-export type AskRow = { icon: keyof typeof Icon; text: string; tip?: string; lines: number[]; stations?: number[] };
+export type AskRow = { icon: keyof typeof Icon; text: string; lines: number[]; stations?: number[] };
 /** A question waiting in a centered modal (T-096/T-113: removing something
  * constructed): `run` on the yes button, `stay` (if any) on the no button or Esc. `lines`: a row each
  * under the text, after the line's bullet (T-859: what a removal does to lines). */

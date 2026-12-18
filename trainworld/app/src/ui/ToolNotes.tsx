@@ -77,12 +77,12 @@ function Ask() {
       <p id="confirmation-text">{q.text}</p>
       {q.lines?.length ? <ConfirmationLines lines={q.lines} limit={MAX_REMOVAL_LINES} /> : null}
       {!!q.update?.rows.length && <div class="confirmation-rows" tabIndex={0}>
-        {q.update.rows.map(({ icon, text, tip, lines, stations }, index) => {
+        {q.update.rows.map(({ icon, text, lines, stations }, index) => {
           const Glyph = Icon[icon];
           return <div key={index} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
             <Glyph />
             <div>
-              <strong data-tip={tip}>{text}</strong>
+              <strong>{text}</strong>
               <ConfirmationLines lines={lines} stations={stations} />
             </div>
           </div>;
@@ -256,7 +256,6 @@ function changeRows(changes: number[]): AskRow[] {
     const count = ids.length;
     switch (kind) {
       case 0: rows.push({ icon: "alert", text: t("toolNotes.changesStopped", { count }), lines: ids }); break;
-      case 2: rows.push({ icon: "uturn", text: t("toolNotes.changesTurning", { count }), tip: t("lineInspector.legacyTurnTip"), lines: ids }); break;
       case 4: rows.push({ icon: "crossover", text: t("toolNotes.changesCrossovers", { count }), lines: ids }); break;
       case 5: rows.push({ icon: "station", text: t("toolNotes.changesPassing", { count }), stations: ids, lines: [] }); break;
     }

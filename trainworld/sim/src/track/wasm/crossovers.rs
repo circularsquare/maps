@@ -1475,7 +1475,7 @@ impl TrackApi {
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
-        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, None, &mut laid).err();
+        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, &mut laid).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
@@ -1694,7 +1694,7 @@ impl TrackApi {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
                 self.ensure_terminal_scissors(l, built, &mut laid);
-                self.write_cycle_runs(l, false, None, Some((&mut laid, &mut None)));
+                self.write_cycle_runs(l, false, Some((&mut laid, &mut None)));
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -2043,7 +2043,7 @@ impl TrackApi {
             let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
             laid.sketched.push(inv);
             laid.ops.push(line_op);
-            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, None, &mut laid);
+            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, false, &mut laid);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
             laid.ops.push(line_op);

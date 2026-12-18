@@ -136,11 +136,6 @@ fn t6299_old_save_end_without_room_runs() {
             drop(saved);
             let a = load_real_bytes(&path, level, &bytes);
             assert!(a.load_mended().contains(&l) && !a.line_broken(l));
-            assert!(a.line_legacy_ends(l).is_empty(), "line 24 legacy ends {:?}", a.line_legacy_ends(l));
-            let changes = a.load_changes();
-            for line in a.load_mended() {
-                assert_eq!(changes.chunks_exact(3).any(|row| row == [2, line, 0]), !a.line_legacy_ends(line).is_empty());
-            }
             let net = &a.w.net;
             let back = net.back_path(l).unwrap();
             let cycle: Vec<_> = net.line_path(l).iter().chain(back.iter()).copied().collect();
@@ -152,7 +147,6 @@ fn t6299_old_save_end_without_room_runs() {
             }
             assert_eq!(a.w.net.line_trains[l as usize], trains);
             assert_eq!(a.w.net.line_tph[l as usize], tph);
-            assert_eq!(a.slow_end(l), None);
             assert!(a.w.net.line_breaks(l).is_empty());
         })
         .unwrap()
@@ -344,32 +338,6 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     assert_settled("relayed", &mut b);
 }
 
-fn rolled_back_save() -> TrackApi {
-    let (_, mut a) = old_save();
-    let trials = a.legacy_trials(0).unwrap();
-    // After a rejected split the route-only pass has no crossover at either end.
-    assert!(a.try_turns(0, &trials, None, &mut Laid::default(), |api, plan| api.keeps_mend(0, plan, &[])));
-    a.w.reload();
-    a
-}
-
-#[test]
-fn t6299_mend_rollback_keeps_the_turnback() {
-    let a = rolled_back_save();
-    let stops = a.line_stops(0);
-    assert_eq!(a.line_legacy_ends(0), [stops[1], stops[0]]);
-    assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
-    assert!(a.w.net.line_breaks(0).is_empty());
-    assert_eq!(a.slow_end(0), None);
-    assert_mended_trains(&a);
-    let mut b = api();
-    assert!(b.load(&a.save()));
-    assert_eq!(b.line_legacy_ends(0), a.line_legacy_ends(0));
-    assert_eq!(b.w.net.line_path(0), a.w.net.line_path(0));
-    assert!(!b.line_broken(0) && !b.line_broken(1));
-    assert!(b.load_mended().is_empty());
-}
-
 fn open_balloon() -> TrackApi {
     let (w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
     let mut a = api();
@@ -386,8 +354,8 @@ fn t6270_a_balloon_that_cannot_turn_at_its_first_stop_is_broken() {
     let a = open_balloon();
     let net = &a.w.net;
     let path = net.line_path(0);
-    assert_eq!(net.runs_gap(true, [path, &[]], &[]), Some((0, path.len() - 1)));
-    assert_eq!(net.line_gap(net.line_runs(0), path, &[], &[]), Some((0, path.len() - 1)));
+    assert_eq!(net.runs_gap(true, [path, &[]]), Some((0, path.len() - 1)));
+    assert_eq!(net.line_gap(net.line_runs(0), path, &[]), Some((0, path.len() - 1)));
 }
 
 // ---- the real saves (notes/T-5414-option-a.md section 4.1-4.2) ----

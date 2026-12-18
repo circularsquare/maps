@@ -41,10 +41,6 @@ fn load_timed(path: &str) -> Loaded {
         format!("{:?}", (d.path, d.back, d.runs)).hash(&mut h);
         eprintln!("digest {l} {:016x}", h.finish());
     }
-    let legacy: Vec<_> = a.rail_lines().filter(|&l| !a.w.net.line_legacy_ends(l).is_empty()).map(|l| (l, a.line_legacy_ends(l))).collect();
-    eprintln!("  rail lines with a legacy turnback: {legacy:?}");
-    let slow = a.rail_lines().filter(|&l| !a.line_broken(l) && a.slow_end(l).is_some()).count();
-    eprintln!("  rail lines turning slowly on the wrong track at an end: {slow}");
     Loaded { secs, old_passing: old.len(), took, broken, breaks, steps }
 }
 

@@ -143,7 +143,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { legacy: &[], runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -165,7 +165,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let net = &s.a.w.net;
     let stops = vec![s.first, s.mid, s.first];
     let around = net
-        .route_cycle(&CycleRuns { legacy: &[],
+        .route_cycle(&CycleRuns {
             runs: [&stops, &[]],
             vias: [&[], &[]],
             one_way: true,
@@ -190,7 +190,7 @@ fn t6021_exact_loops_keep_no_partway() {
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
     };
     let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
     assert_eq!(
@@ -218,7 +218,7 @@ fn t6021_exact_loops_keep_no_partway() {
     let net = &w.net;
     let cstops = vec![na, nb, nc, na];
     let ring = net
-        .route_cycle(&CycleRuns { legacy: &[],
+        .route_cycle(&CycleRuns {
             runs: [&cstops, &[]],
             vias: [&[], &[]],
             one_way: true,
@@ -243,7 +243,7 @@ fn t6021_exact_loops_keep_no_partway() {
         stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], legacy_ends: vec![], xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], xo_drops: vec![], back: None,
     };
     let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
     assert_eq!(

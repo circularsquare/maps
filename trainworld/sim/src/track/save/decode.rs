@@ -153,7 +153,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 exact: false,
                 runs: [vec![], vec![]],
                 vias: vec![],
-                legacy_ends: vec![],
                 xo_drops: vec![],
                 back,
             }),
