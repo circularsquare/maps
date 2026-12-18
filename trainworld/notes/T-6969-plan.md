@@ -1,5 +1,7 @@
 # T-6969 plan: Add a track's preview marks skipped segments
 
+**Call made mid-build, 12-18 14:23 (orchestrator, to t6969):** review findings: artifacts/trainworld/claude-reviews/t6969-review.md (FIX - 2, no plan change). Fix them, then run agent_cargo.py test, wasm, typecheck, one screenshot of the red on hover and one after the pointer leaves, gates --change feature, and report.
+
 Her yes 12-18 (a-2026-12-18-5): when Add a track on a big selection skips some segments, the preview counts them but
 doesn't show which; mark the skipped ones on the map, in red. Written against master 491d6a11e. Paths are under
 `trainworld/` unless they start with `sim/` or `app/` (both under `trainworld/`). Nothing here was run.
