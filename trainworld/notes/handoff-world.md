@@ -12,16 +12,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    shonei-server (Go test ok), orch 9 deploys and pushes (her yes 12-18). Country docs are now their own task
    (orchestrator-world.md, her 12-18). TR, IQ, IL, PS, SA re-measure on their new market files (fit board) when next measured.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
-3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
-   Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
-   harvest's list). fetch.cmd now runs the harvest first (skips done); re-run done 09:02: scratch/t6922/attractions.json + report.txt (24,873 Wikidata + 16,772 OSM). Builder t6922
-   (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) code landed 54ee3fc17 (--left;
-   wrapped grid, park rule on both sides: 336 Wikidata, 1,692 OSM; Neon fixes in). Fill t6922-fill2 done 10:19
-   (a queue .cmd needs ["cmd","/c",path]). Builder t6922b (Opus, agent a4d17aabe5cab3852, brief
-   scratch/orchestrator/t6922-brief3.md) since 10:21 on the retune (plan as written: SEEN 1.08 then lower UNLISTED; ~34k Wikidata rows, visits +46%) and
-   the build. Wat Arun etc. need a Wikidata class look (follow-up).
-   (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
-   fix in budget/osm_dedupe/osm_budget, keep the 163 counted kinds dropped for a park tag). Tell her the added count.
+3. **Attractions (T-6922) DONE, archived 678123288**: 31,799 -> 50,805 rows (Wikidata 13,302 -> 34,017, OSM 18,497
+   -> 16,788), visits 11.2B -> 16.6B a year, SEEN 1.08 (her 12-18: "attractions floor of 5: sounds fine. triple places
+   seems fine"). Changelog c793. Follow-ups filed: T-6986 (closed places + check() back to master's line, carried
+   done-when 3), T-6987 (Bangkok temples' classes). A queue .cmd job needs ["cmd","/c",path].
+   Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live), then Turkey no-cut
+   folding its held jobs (t4562-ankara, t4876-ank-tr).
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
@@ -39,7 +35,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
   a-22 (ack T-6730); retry-limit change for review-fix relaunches (asked, unanswered).
 - **Queue:** the rest held, folding into each country's no-cut rebuild; jobs under closed tasks: fold or drop.
-- **Trees mine:** t6922 (builder running), t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
+- **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
 - **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b. Starting A's replacement (12-18 09:15, her turn) was blocked by the auto mode check; asked her to approve.
 
