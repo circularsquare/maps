@@ -1,5 +1,7 @@
 # T-6971 plan: Express pair follows the Track spacing setting
 
+**Call made mid-build, 12-18 12:38 (orchestrator, to t6971):** review findings: artifacts/trainworld/claude-reviews/t6971-review.md (FIX - 2). Mid-build call on finding 2 (PLAN CHANGE): take the review's simplest fix. When a carried end's gap differs from pair_gap, keep the existing swing from that end (the leg along the old pair's heading, then the QUAD_TAPER taper to the new gap), as open-ground ends already do; no kinked diagonal. Add a test for it (an old 8 m pair carried straight at 6 m spacing: gap 8 m at the joint with no kink, reaching the new gap after the taper). Fix finding 1 too, then run the full suite (agent_cargo.py test --full), changelog, gates --change fix, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-18 by a read-only planner (p6970) against master 47844fd47, after T-6905 landed. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run. Her words (a-2026-12-18-10,
 on "Express pair always lays its second pair 8 m away"): "it should follow the setting!"
