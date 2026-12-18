@@ -14643,7 +14643,7 @@
     "JOR"
    ],
    "iso2": "JO",
-   "people": 6869403,
+   "people": 7104790,
    "origin": [
     35.9638,
     31.9522
@@ -14651,7 +14651,8 @@
    "tz": "Asia/Amman",
    "utc_offset": 3,
    "extracts": [
-    "asia/jordan"
+    "asia/jordan",
+    "asia/syria"
    ],
    "archetype": "D",
    "module": null,
@@ -14665,14 +14666,19 @@
      "86222999B80282499365551",
      "86222999B50921182597038",
      "86222999B39522483181416",
-     "86222999B11966316103194"
+     "86222999B11966316103194",
+     "86222999B51380816957748",
+     "86222999B33973362353345",
+     "86222999B57727576293089",
+     "86222999B75802458029993",
+     "86222999B81424774794690"
     ]
    },
    "bbox": [
-    35.69,
-    31.721,
-    36.553,
-    32.203
+    35.651,
+    31.256,
+    39.301,
+    33.375
    ],
    "source": {
     "ucdb": [
@@ -14680,7 +14686,20 @@
     ],
     "fua": [
      567
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "86222999B51380816957748",
+      "86222999B33973362353345",
+      "86222999B57727576293089",
+      "86222999B75802458029993",
+      "86222999B81424774794690"
+     ]
+    }
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    }
   },
   {
@@ -17388,7 +17407,7 @@
     "SYR"
    ],
    "iso2": "SY",
-   "people": 5012793,
+   "people": 5268339,
    "origin": [
     36.2761,
     33.4982
@@ -17419,14 +17438,22 @@
      "7960031B95979742726587",
      "7960031B39554518327547",
      "7960031B59185960387945",
-     "7960031B35983458329895"
+     "7960031B35983458329895",
+     "7960031B33739568250125",
+     "7960031B8471187345970",
+     "7960031B64455409333673",
+     "7960031B36923583907564",
+     "7960031B31719064911601",
+     "7960031B50651186718051",
+     "7960031B44318198331688",
+     "7960031B79445034646547"
     ]
    },
    "bbox": [
-    35.821,
-    33.183,
-    36.742,
-    33.784
+    35.764,
+    32.956,
+    36.879,
+    33.854
    ],
    "source": {
     "ucdb": [
@@ -17434,7 +17461,23 @@
     ],
     "fua": [
      1018
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "7960031B33739568250125",
+      "7960031B8471187345970",
+      "7960031B64455409333673",
+      "7960031B36923583907564",
+      "7960031B31719064911601",
+      "7960031B50651186718051",
+      "7960031B44318198331688",
+      "7960031B79445034646547"
+     ]
+    }
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    }
   },
   {
@@ -23369,7 +23412,7 @@
     "SYR"
    ],
    "iso2": "SY",
-   "people": 3412814,
+   "people": 3668831,
    "origin": [
     37.0926,
     36.1922
@@ -23384,14 +23427,19 @@
    "units": {
     "SYR": [
      "7960031B86039684492810",
-     "7960031B32829102219772"
+     "7960031B32829102219772",
+     "7960031B73784477186367",
+     "7960031B50209877262465",
+     "7960031B42677679527026",
+     "7960031B12353284369973",
+     "7960031B5289602215073"
     ]
    },
    "bbox": [
-    36.987,
-    36.003,
-    37.423,
-    36.377
+    36.981,
+    35.507,
+    37.606,
+    36.665
    ],
    "source": {
     "ucdb": [
@@ -23399,7 +23447,20 @@
     ],
     "fua": [
      1133
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "7960031B73784477186367",
+      "7960031B50209877262465",
+      "7960031B42677679527026",
+      "7960031B12353284369973",
+      "7960031B5289602215073"
+     ]
+    }
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    }
   },
   {
@@ -32961,7 +33022,7 @@
     "LBN"
    ],
    "iso2": "LB",
-   "people": 1955925,
+   "people": 2024972,
    "origin": [
     35.5076,
     33.8538
@@ -32971,8 +33032,8 @@
    "extracts": [
     "asia/lebanon"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "LBN": [
      "6925839B60872420025543",
@@ -32980,14 +33041,15 @@
      "6925839B63468798885318",
      "6925839B978992545808",
      "6925839B71215768953802",
-     "6925839B71735997192739"
+     "6925839B71735997192739",
+     "6925839B96562179351486"
     ]
    },
    "bbox": [
-    35.464,
+    35.46,
     33.704,
-    36.017,
-    34.212
+    36.034,
+    34.34
    ],
    "source": {
     "ucdb": [
@@ -32995,7 +33057,17 @@
     ],
     "fua": [
      431
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "6925839B96562179351486"
+     ]
+    },
+    "rebuilt_for": "T-6853"
+   },
+   "run": {
+    "claim": "20261217-231640"
    }
   },
   {
@@ -453187,6 +453259,1395 @@
    "gate_relax": {
     "top_zone_jobs_share": "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs"
    }
+  },
+  {
+   "order": 6649,
+   "id": "idl",
+   "name": "Idlib",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 2571661,
+   "origin": [
+    36.673,
+    35.649
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B99637387537991",
+     "7960031B29061766580321",
+     "7960031B51488627298763",
+     "7960031B89349446341173",
+     "7960031B14911209969515",
+     "7960031B92381356267839",
+     "7960031B55459428900372",
+     "7960031B19807187402191",
+     "7960031B48608075592718",
+     "7960031B34192385409283",
+     "7960031B69889134592906",
+     "7960031B64910543499905",
+     "7960031B27212212235676",
+     "7960031B23566781269039",
+     "7960031B24296375359979",
+     "7960031B93307247756477",
+     "7960031B66233784598480",
+     "7960031B73938486436124",
+     "7960031B92265729249995",
+     "7960031B24358397021541",
+     "7960031B7935970111208",
+     "7960031B37934009834629",
+     "7960031B27315275988815",
+     "7960031B16454079237958",
+     "7960031B33813816132502",
+     "7960031B84572491916064",
+     "7960031B31622343383858",
+     "7960031B23430079284993",
+     "7960031B15545462126327",
+     "7960031B38567570157085",
+     "7960031B38222112827460",
+     "7960031B78599609206928",
+     "7960031B67105865098826",
+     "7960031B29134133487153",
+     "7960031B71668984422336",
+     "7960031B14086925592431",
+     "7960031B77962010993665",
+     "7960031B9645811512357",
+     "7960031B65503401857734",
+     "7960031B98390233977037"
+    ]
+   },
+   "bbox": [
+    36.148,
+    35.377,
+    37.305,
+    36.828
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Ma'arrat An Nu'man",
+     "Idleb",
+     "Saraqab",
+     "Jisr-Ash-Shugur",
+     "Ariha",
+     "Atareb",
+     "Kafr Nobol",
+     "Afrin",
+     "Ehsem",
+     "Zarbah",
+     "Dana",
+     "Maaret Tamsrin",
+     "Nabul",
+     "Khan Shaykun",
+     "Salqin",
+     "A'zaz",
+     "Tall Refaat",
+     "Daret Azza",
+     "Heish",
+     "Abul Thohur",
+     "Bennsh",
+     "Sanjar",
+     "Jandairis",
+     "Suran",
+     "Tamanaah",
+     "Armanaz",
+     "Mhambal",
+     "Raju",
+     "Teftnaz",
+     "Darkosh",
+     "Badama",
+     "Janudiyeh",
+     "Kafr Takharim",
+     "Sarmin",
+     "Sheikh El-Hadid",
+     "Sharan",
+     "Harim",
+     "Bulbul",
+     "Ma'btali",
+     "Qourqeena"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6650,
+   "id": "auw",
+   "name": "As Suwayda",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1928083,
+   "origin": [
+    36.108,
+    32.6246
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B76798795375636",
+     "7960031B15312516830481",
+     "7960031B73502738631404",
+     "7960031B97342582586796",
+     "7960031B66149289851681",
+     "7960031B74978132324412",
+     "7960031B47832730060263",
+     "7960031B85599001443757",
+     "7960031B38552136044832",
+     "7960031B44401890451343",
+     "7960031B58006426736670",
+     "7960031B77521502723444",
+     "7960031B24226752594095",
+     "7960031B25053406974941",
+     "7960031B89372272622090",
+     "7960031B42088897961819",
+     "7960031B75403535536069",
+     "7960031B30665768877015",
+     "7960031B31446847075504",
+     "7960031B99019713308321",
+     "7960031B83667139832475",
+     "7960031B64121730712431",
+     "7960031B56278114515688",
+     "7960031B35739522550727",
+     "7960031B21605627382823",
+     "7960031B99411025396441",
+     "7960031B27611134832888",
+     "7960031B62764171929709",
+     "7960031B47837825921589",
+     "7960031B74112879040874",
+     "7960031B35692494488458",
+     "7960031B86924644433771"
+    ]
+   },
+   "bbox": [
+    35.72,
+    32.313,
+    37.464,
+    33.404
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Dar'a",
+     "As-Sweida",
+     "As-Sanamayn",
+     "Mzeireb",
+     "Khan Arnaba",
+     "Nawa",
+     "Izra'",
+     "Sa'sa'",
+     "Ghabagheb",
+     "Kherbet Ghazala",
+     "Da'el",
+     "Hrak",
+     "Busra Esh-Sham",
+     "Jasim",
+     "Ash-Shajara",
+     "Sheikh Miskine",
+     "Mseifra",
+     "Shahba",
+     "Al-Khashniyyeh",
+     "Salkhad",
+     "Jizeh",
+     "Tassil",
+     "Bait Jan",
+     "Mashnaf",
+     "Mazra'a",
+     "Shaqa",
+     "Milh",
+     "Ariqa",
+     "Qarayya",
+     "Thibeen",
+     "Gharyeh",
+     "Quneitra"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6651,
+   "id": "ttu",
+   "name": "Tartous",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1851356,
+   "origin": [
+    35.8837,
+    34.889
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B13386552002932",
+     "7960031B40831520211761",
+     "7960031B90006135840708",
+     "7960031B53666787430029",
+     "7960031B71655359036801",
+     "7960031B64577132825941",
+     "7960031B56710281160721",
+     "7960031B15879491170307",
+     "7960031B90189246866027",
+     "7960031B66664935199298",
+     "7960031B20181471099244",
+     "7960031B67982653954993",
+     "7960031B39881494388083",
+     "7960031B26856983308337",
+     "7960031B70187277388109",
+     "7960031B3091003545507",
+     "7960031B38642982611764",
+     "7960031B83962772704253",
+     "7960031B86533312042112",
+     "7960031B59447509356945",
+     "7960031B37200125931392",
+     "7960031B93253141265934",
+     "7960031B811081456347",
+     "7960031B60952111489537",
+     "7960031B93367372023198",
+     "7960031B30061786734640",
+     "7960031B11434918083667",
+     "7960031B23362837685859",
+     "7960031B11226154383335",
+     "7960031B48492208153601",
+     "7960031B124549879073",
+     "7960031B272749331946",
+     "7960031B9018549751973",
+     "7960031B70053545096954",
+     "7960031B14620728547536",
+     "7960031B20167384506151",
+     "7960031B51422210959330",
+     "7960031B53794519758495",
+     "7960031B91611327165301",
+     "7960031B20858375110612",
+     "7960031B70121253521137",
+     "7960031B58023420689959",
+     "7960031B19784483305264",
+     "7960031B37957762942470",
+     "7960031B32529470591180",
+     "7960031B47826893530682",
+     "7960031B22438692972343",
+     "7960031B84078679815757"
+    ]
+   },
+   "bbox": [
+    35.856,
+    34.615,
+    36.679,
+    35.762
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Tartous",
+     "Madiq Castle",
+     "Muhradah",
+     "Taldu",
+     "Masyaf",
+     "Banyas",
+     "Tall Kalakh",
+     "Kherbet Tin Noor",
+     "Safita",
+     "As-Suqaylabiyah",
+     "Jeb Ramleh",
+     "Ziyara",
+     "Tell Salhib",
+     "Oj",
+     "Hadideh",
+     "Kafr Zeita",
+     "Shin",
+     "Dreikish",
+     "Shat-ha",
+     "Karnaz",
+     "Hawash",
+     "Sheikh Badr",
+     "Sisniyyeh",
+     "Qadmous",
+     "Ras El-Khashufeh",
+     "Qabu",
+     "Nasra",
+     "Anaza",
+     "Ein Halaqim",
+     "Soda Khawabi",
+     "Safsafa",
+     "Kherbet Elma'aza",
+     "Qumseyyeh",
+     "Wadi El-oyoun",
+     "Dweir Raslan",
+     "Baramanet Elmashayekh",
+     "Mashta Elhiu",
+     "Kareemeh",
+     "Jneinet Raslan",
+     "Tawahin",
+     "Hamam Wasil",
+     "Taleen",
+     "Hamin",
+     "Rawda",
+     "Sibbeh",
+     "Bariqiyeh",
+     "Hameidiyyeh"
+    ],
+    "hand_edit": {
+     "task": "T-6853",
+     "why": "Arwad, the islet off Tartus, in no row"
+    },
+    "rebuilt_for": "T-6853"
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261217-231640"
+   }
+  },
+  {
+   "order": 6652,
+   "id": "qam",
+   "name": "Qamishli",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1657053,
+   "origin": [
+    41.2286,
+    37.045
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B84199847191016",
+     "7960031B23364861274114",
+     "7960031B42616322115711",
+     "7960031B11142472005087",
+     "7960031B48055859180806",
+     "7960031B2197978981829",
+     "7960031B57318589040742",
+     "7960031B20122207008764",
+     "7960031B48956267307288",
+     "7960031B46061858776468",
+     "7960031B11638738894694",
+     "7960031B63963879208157",
+     "7960031B53514601725023",
+     "7960031B68791198157964",
+     "7960031B82059705485907",
+     "7960031B41458569249937"
+    ]
+   },
+   "bbox": [
+    39.504,
+    35.505,
+    42.374,
+    37.319
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Quamishli",
+     "Al-Hasakeh",
+     "Ras Al Ain",
+     "Al-Malikeyyeh",
+     "Tal Hmis",
+     "Qahtaniyyeh",
+     "Darbasiyah",
+     "Shadadah",
+     "Amuda",
+     "Tal Tamer",
+     "Jawadiyah",
+     "Be'r Al-Hulo Al-Wardeyyeh",
+     "Markada",
+     "Ya'robiyah",
+     "Areesheh",
+     "Hole"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6653,
+   "id": "mjx",
+   "name": "Manbij",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1607911,
+   "origin": [
+    37.9462,
+    36.5259
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B15479900168901",
+     "7960031B34103328783377",
+     "7960031B25809769853220",
+     "7960031B50820196285992",
+     "7960031B23883737114815",
+     "7960031B89506390310879",
+     "7960031B4855689967715",
+     "7960031B60801331626930",
+     "7960031B5581777318728",
+     "7960031B49677623720340",
+     "7960031B91157726931447",
+     "7960031B82738054677980",
+     "7960031B98497974928848",
+     "7960031B16970857705758",
+     "7960031B44494679540428",
+     "7960031B38497453655949",
+     "7960031B64011962078366",
+     "7960031B55923423828762",
+     "7960031B30163647477097"
+    ]
+   },
+   "bbox": [
+    37.204,
+    35.381,
+    38.72,
+    36.913
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Menbij",
+     "As-Safira",
+     "Al Bab",
+     "Al-Khafsa",
+     "Ain al Arab",
+     "Sarin",
+     "Maskana",
+     "Abu Qalqal",
+     "Tadaf",
+     "Lower Shyookh",
+     "Jarablus",
+     "Dayr Hafir",
+     "A'rima",
+     "Rasm Haram El-Imam",
+     "Khanaser",
+     "Ghandorah",
+     "Banan",
+     "Ar-Ra'ee",
+     "Hajeb"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6654,
+   "id": "hms",
+   "name": "Homs",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1500240,
+   "origin": [
+    36.7088,
+    34.7321
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B20780419270140",
+     "7960031B51656539269606",
+     "7960031B58246159830045",
+     "7960031B29484968094996",
+     "7960031B78509960198467",
+     "7960031B37519300383074",
+     "7960031B29874951023328",
+     "7960031B8678561734339",
+     "7960031B68650267477199",
+     "7960031B75122084208146",
+     "7960031B81524396021497",
+     "7960031B15126905324353"
+    ]
+   },
+   "bbox": [
+    36.32,
+    33.532,
+    40.233,
+    35.399
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Homs",
+     "Al-Qusayr",
+     "Tadmor",
+     "Al Makhrim",
+     "Sokhneh",
+     "Raqama",
+     "Jeb Ej-Jarrah",
+     "Qaryatein",
+     "Hasyaa",
+     "Mahin",
+     "Farqalas",
+     "Sadad"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6655,
+   "id": "ltk",
+   "name": "Latakia",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 1016552,
+   "origin": [
+    35.799,
+    35.5265
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B67433157911231",
+     "7960031B59301431797510",
+     "7960031B32240623921869",
+     "7960031B752589257801",
+     "7960031B15944648421367",
+     "7960031B12259078200995",
+     "7960031B68722362398287",
+     "7960031B28798076408385",
+     "7960031B43779342772273",
+     "7960031B79979005483183",
+     "7960031B93114144469437",
+     "7960031B39745184823556",
+     "7960031B33427547934013",
+     "7960031B37749931845157",
+     "7960031B36649409438195",
+     "7960031B83919585801753",
+     "7960031B46253822395163",
+     "7960031B79383088072835",
+     "7960031B70405505535836",
+     "7960031B62414628359342",
+     "7960031B60955111615399",
+     "7960031B26427192746931"
+    ]
+   },
+   "bbox": [
+    35.727,
+    35.198,
+    36.259,
+    35.94
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Lattakia",
+     "Jablah",
+     "Al-Qardaha",
+     "Hanadi",
+     "Qteilbiyyeh",
+     "Ein El-Bayda",
+     "Al-Haffa",
+     "Bahlolieh",
+     "Salanfa",
+     "Ein Elsharqiyeh",
+     "Fakhura",
+     "Kansaba",
+     "Ein Shaqaq",
+     "Qastal Maaf",
+     "Dalyeh",
+     "Mzair'a",
+     "Beit Yashout",
+     "Rabee'a",
+     "Ein Et-teeneh",
+     "Harf Elmseitra",
+     "Jobet Berghal",
+     "Kasab"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6656,
+   "id": "aaq",
+   "name": "Ar-Raqqa",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 954468,
+   "origin": [
+    39.0111,
+    35.9467
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B42119693798958",
+     "7960031B66563959963199",
+     "7960031B70844976163338",
+     "7960031B96229113230384",
+     "7960031B70482984736300",
+     "7960031B96695614047953",
+     "7960031B89853533267200",
+     "7960031B8332769080312",
+     "7960031B91741111326386",
+     "7960031B57068781857457"
+    ]
+   },
+   "bbox": [
+    38.059,
+    35.278,
+    39.899,
+    36.77
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Ar-Raqqa",
+     "Karama",
+     "Al-Thawrah",
+     "Mansura",
+     "Sabka",
+     "Suluk",
+     "Tell Abiad",
+     "Ein Issa",
+     "Maadan",
+     "Jurneyyeh"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6657,
+   "id": "hmx",
+   "name": "Hama",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 948982,
+   "origin": [
+    36.7556,
+    35.1421
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B63804780173557",
+     "7960031B83305661923302",
+     "7960031B93378243930409",
+     "7960031B30391316396161",
+     "7960031B18458123859453",
+     "7960031B8974528014134",
+     "7960031B84553913661939",
+     "7960031B45887040874708",
+     "7960031B12549868543537"
+    ]
+   },
+   "bbox": [
+    36.414,
+    34.863,
+    38.45,
+    35.561
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Hama",
+     "As-Salamiyeh",
+     "Suran",
+     "Harbanifse",
+     "Hamra",
+     "Saboura",
+     "Oqeirbat",
+     "As-Saan",
+     "Eastern Bari"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6658,
+   "id": "hjn",
+   "name": "Hajin",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 799506,
+   "origin": [
+    40.8311,
+    34.6886
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B7221611331023",
+     "7960031B47209853116546",
+     "7960031B45888197860837",
+     "7960031B3384828894772",
+     "7960031B17018519208488",
+     "7960031B95372179423730",
+     "7960031B19993711557128"
+    ]
+   },
+   "bbox": [
+    39.7,
+    34.112,
+    41.206,
+    35.272
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Hajin",
+     "Ashara",
+     "Abu Kamal",
+     "Al Mayadin",
+     "Thiban",
+     "Susat",
+     "Jalaa"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6659,
+   "id": "drz",
+   "name": "Deir-ez-Zor",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 743652,
+   "origin": [
+    40.1382,
+    35.3342
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B39231814641256",
+     "7960031B38817556309829",
+     "7960031B68105519449013",
+     "7960031B37250847654318",
+     "7960031B6923318078432",
+     "7960031B96799672343105",
+     "7960031B59066337139834"
+    ]
+   },
+   "bbox": [
+    39.245,
+    34.79,
+    41.27,
+    36.338
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Deir-ez-Zor",
+     "Kisreh",
+     "Tabni",
+     "Basira",
+     "Sur",
+     "Muhasan",
+     "Khasham"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6660,
+   "id": "nsa",
+   "name": "Nashabiyeh",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 530644,
+   "origin": [
+    36.6065,
+    33.4809
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B91581818147611",
+     "7960031B63869556012106",
+     "7960031B31457193776707",
+     "7960031B79459700540852",
+     "7960031B83875216552704",
+     "7960031B79891987393204",
+     "7960031B97756807760010",
+     "7960031B49423925471237",
+     "7960031B12936815842545",
+     "7960031B28796127299711",
+     "7960031B76622743509288"
+    ]
+   },
+   "bbox": [
+    36.267,
+    32.664,
+    39.125,
+    34.242
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Nashabiyeh",
+     "An Nabk",
+     "Yabroud",
+     "Jirud",
+     "Raheiba",
+     "Deir Attiyeh",
+     "Dhameer",
+     "Haran Al'awameed",
+     "Ma'loula",
+     "Esal El-Ward",
+     "Sabe Byar"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6661,
+   "id": "aae",
+   "name": "Ar-Rastan",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "SYR"
+   ],
+   "iso2": "SY",
+   "people": 216426,
+   "origin": [
+    36.7283,
+    34.9239
+   ],
+   "tz": "Asia/Damascus",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/syria"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "SYR": [
+     "7960031B59085812789903",
+     "7960031B59441108372823",
+     "7960031B10142735489578"
+    ]
+   },
+   "bbox": [
+    36.59,
+    34.698,
+    37.01,
+    34.978
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Ar-Rastan",
+     "Talbiseh",
+     "Ein Elniser"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6662,
+   "id": "skb",
+   "name": "Saida",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "LBN"
+   ],
+   "iso2": "LB",
+   "people": 1315416,
+   "origin": [
+    35.3758,
+    33.5589
+   ],
+   "tz": "Asia/Beirut",
+   "utc_offset": 2,
+   "extracts": [
+    "asia/lebanon"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "LBN": [
+     "6925839B37776772134920",
+     "6925839B77249045158285",
+     "6925839B22224450252528",
+     "6925839B53479738564512",
+     "6925839B74640193916916",
+     "6925839B57733890920365",
+     "6925839B23310202718855",
+     "6925839B87816606095601"
+    ]
+   },
+   "bbox": [
+    35.1,
+    33.056,
+    35.798,
+    33.768
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Saida",
+     "Sour",
+     "Chouf",
+     "Nabatiye",
+     "Bent Jbail",
+     "Marjaayoun",
+     "Jezzine",
+     "Hasbaya"
+    ]
+   }
+  },
+  {
+   "order": 6663,
+   "id": "tpl",
+   "name": "Tripoli",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "LBN"
+   ],
+   "iso2": "LB",
+   "people": 1111067,
+   "origin": [
+    35.8481,
+    34.4367
+   ],
+   "tz": "Asia/Beirut",
+   "utc_offset": 2,
+   "extracts": [
+    "asia/lebanon"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "LBN": [
+     "6925839B28822850251568",
+     "6925839B99718329093557",
+     "6925839B71643877987616",
+     "6925839B38007173727278",
+     "6925839B15174750350375",
+     "6925839B40760308631941"
+    ]
+   },
+   "bbox": [
+    35.709,
+    34.182,
+    36.465,
+    34.693
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Akkar",
+     "Tripoli",
+     "Minieh-Dinnieh",
+     "Koura",
+     "Zgharta",
+     "Bcharre"
+    ],
+    "origin_was": [
+     35.9625,
+     34.5144
+    ]
+   }
+  },
+  {
+   "order": 6664,
+   "id": "beq",
+   "name": "Baalbek",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "LBN"
+   ],
+   "iso2": "LB",
+   "people": 860087,
+   "origin": [
+    36.2095,
+    34.0101
+   ],
+   "tz": "Asia/Beirut",
+   "utc_offset": 2,
+   "extracts": [
+    "asia/lebanon"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "LBN": [
+     "6925839B96972958912663",
+     "6925839B31149323573129",
+     "6925839B74004510975279",
+     "6925839B79875972026239",
+     "6925839B61839988636559"
+    ]
+   },
+   "bbox": [
+    35.615,
+    33.348,
+    36.622,
+    34.523
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Baalbek",
+     "Zahle",
+     "West Bekaa",
+     "Hermel",
+     "Rachaya"
+    ]
+   }
+  },
+  {
+   "order": 6665,
+   "id": "ird",
+   "name": "Irbid",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "JOR"
+   ],
+   "iso2": "JO",
+   "people": 1764040,
+   "origin": [
+    35.8466,
+    32.5556
+   ],
+   "tz": "Asia/Amman",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/jordan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "JOR": [
+     "86222999B24356459584241",
+     "86222999B7432817006575",
+     "86222999B40529855036644",
+     "86222999B11270423850308",
+     "86222999B75984396095942",
+     "86222999B34085424448272",
+     "86222999B45500739099206",
+     "86222999B60325545530524",
+     "86222999B87134792488183"
+    ]
+   },
+   "bbox": [
+    35.546,
+    32.248,
+    36.087,
+    32.755
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Wastiyyeh",
+     "Tayybeh",
+     "Ar Ramtha",
+     "Al-Aghwar Shamaliyyeh",
+     "Mazar Shamaliyyeh",
+     "Bani Knana",
+     "Irbid",
+     "Hariema",
+     "Kora"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6666,
+   "id": "mdv",
+   "name": "Madaba",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "JOR"
+   ],
+   "iso2": "JO",
+   "people": 1673001,
+   "origin": [
+    35.9002,
+    32.2796
+   ],
+   "tz": "Asia/Amman",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/jordan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "JOR": [
+     "86222999B67539387689070",
+     "86222999B1125449299555",
+     "86222999B64128102999374",
+     "86222999B63092752330130",
+     "86222999B36589903937176",
+     "86222999B41984369727866",
+     "86222999B92273363321680",
+     "86222999B39795935139344",
+     "86222999B5587866835972",
+     "86222999B77584192075792",
+     "86222999B89051160819958"
+    ]
+   },
+   "bbox": [
+    35.436,
+    31.328,
+    36.475,
+    32.53
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Jerash",
+     "Al-Mafraq",
+     "As-Salt",
+     "Madaba",
+     "Aljun",
+     "Bal'ama",
+     "Shuna al-Jabiniyya",
+     "Sama as-Sarhan",
+     "Dair Alla",
+     "Dhiban",
+     "Kofranjah"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
+  },
+  {
+   "order": 6667,
+   "id": "aqa",
+   "name": "Al-Aqaba",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "JOR"
+   ],
+   "iso2": "JO",
+   "people": 892650,
+   "origin": [
+    35.0136,
+    29.5275
+   ],
+   "tz": "Asia/Amman",
+   "utc_offset": 3,
+   "extracts": [
+    "asia/jordan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "JOR": [
+     "86222999B15878731234050",
+     "86222999B3327615489091",
+     "86222999B37011435365148",
+     "86222999B15546982005952",
+     "86222999B61959892681036",
+     "86222999B60982713729185",
+     "86222999B56224922120093",
+     "86222999B32399668533563",
+     "86222999B4308266651580",
+     "86222999B82988540247313",
+     "86222999B29585849598318",
+     "86222999B65876825797942",
+     "86222999B29584929245749",
+     "86222999B58358481420186",
+     "86222999B69136151762035",
+     "86222999B39141668555739",
+     "86222999B9102542539853",
+     "86222999B52255495566406"
+    ]
+   },
+   "bbox": [
+    34.949,
+    29.184,
+    37.997,
+    31.494
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Al-Aqaba",
+     "Al-Qasr",
+     "Al-Mazar al-Janubiyya",
+     "Al-Tafila",
+     "Ma'an",
+     "Wadi Musa",
+     "Al-Mazra'a",
+     "Ayy",
+     "Al-Quwayra",
+     "Faqqu",
+     "Birsayra",
+     "Ash-Shibek",
+     "Al-Karak",
+     "Al-Hasa",
+     "Al-Husanyniyya",
+     "Ayi",
+     "Al-Safi"
+    ],
+    "hand_edit": {
+     "task": "T-6853",
+     "why": "Wadi Araba in no row (82% of its GHSL people in bse's pack); Aqaba governorate"
+    }
+   },
+   "gate_relax": {
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   }
   }
  ],
  "dropped": [
@@ -509842,6 +511303,347 @@
     "Yeso'nbulag (18,051) stays as it is: no zone beside it",
     "Baruun-Urt (30,426) stays as it is: no zone beside it"
    ]
+  },
+  "SYR": {
+   "built": "2026-12-17",
+   "task": "T-6853",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000), grouped in their region until each zone holds the floor for its land (1,289,781 at 1,000 km2, 768,251 at 10,450, 452,542 at 100,000) (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within the cap of their joined land (2,304,752 at 10,450 km2) that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 80% of its floor another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [],
+   "merges": [
+    "Sabe Byar (455) joins Dhameer (biggest partner, shared border 155 km)",
+    "Quneitra (1,826) joins Khan Arnaba (biggest partner, shared border 34 km)",
+    "Kasab (2,324) joins Qastal Maaf (biggest partner, shared border 13 km)",
+    "Sadad (5,738) joins Mahin (biggest partner, shared border 36 km)",
+    "Jobet Berghal (7,104) joins Al-Qardaha (biggest partner, shared border 17 km)",
+    "Hameidiyyeh (7,407) joins Tartous (biggest partner, shared border 17 km)",
+    "Harf Elmseitra (7,770) joins Al-Qardaha (biggest partner, shared border 13 km)",
+    "Gharyeh (8,282) joins Salkhad (biggest partner, shared border 20 km)",
+    "Ein Et-teeneh (8,744) joins Al-Qardaha (biggest partner, shared border 8 km)",
+    "Bariqiyeh (9,133) joins Safita (biggest partner, shared border 3 km)",
+    "Sibbeh (9,216) joins Safita (biggest partner, shared border 4 km)",
+    "Rabee'a (9,351) joins Kansaba (biggest partner, shared border 21 km)",
+    "Thibeen (9,440) joins Salkhad (biggest partner, shared border 19 km)",
+    "Rawda (9,535) joins Tartous (biggest partner that wraps nothing, shared border 10 km)",
+    "Hamin (9,739) joins Tartous (biggest partner, shared border 12 km)",
+    "Taleen (10,450) joins Banyas (biggest partner, shared border 20 km)",
+    "Hamam Wasil (10,456) joins Banyas (biggest partner, shared border 10 km)",
+    "Tawahin (12,432) joins Qadmous (biggest partner, shared border 18 km)",
+    "Jneinet Raslan (12,843) joins Dreikish (biggest partner, shared border 16 km)",
+    "Kareemeh (13,389) joins Tartous (biggest partner, shared border 8 km)",
+    "Beit Yashout (13,395) joins Qteilbiyyeh (biggest partner, shared border 14 km)",
+    "Qarayya (13,681) joins As-Sweida (biggest partner, shared border 27 km)",
+    "Esal El-Ward (14,342) joins Yabroud (biggest partner, shared border 31 km)",
+    "Mashta Elhiu (14,867) joins Safita (biggest partner, shared border 25 km)",
+    "Hajeb (15,523) joins Banan (biggest partner that wraps nothing, shared border 15 km)",
+    "Ariqa (16,193) joins Shahba (biggest partner, shared border 14 km)",
+    "Mzair'a (16,770) joins Al-Haffa (biggest partner that wraps nothing, shared border 12 km)",
+    "Baramanet Elmashayekh (16,920) joins Qadmous (biggest partner, shared border 17 km)",
+    "Qourqeena (17,088) joins Dana (biggest partner, shared border 14 km)",
+    "Dweir Raslan (17,355) joins Safita (biggest partner, shared border 6 km)",
+    "Wadi El-oyoun (17,422) joins Masyaf (biggest partner, shared border 12 km)",
+    "Dalyeh (17,544) joins Qteilbiyyeh (biggest partner, shared border 26 km)",
+    "Qumseyyeh (17,697) joins Banyas (biggest partner that wraps nothing, shared border 11 km)",
+    "Ma'btali (17,829) joins Afrin (biggest partner, shared border 10 km)",
+    "Bulbul (18,030) joins Raju (biggest partner that wraps nothing, shared border 21 km)",
+    "Kherbet Elma'aza (18,146) joins Ras El-Khashufeh (biggest partner that wraps nothing, shared border 7 km)",
+    "Harim (18,219) joins Salqin (biggest partner, shared border 11 km)",
+    "Safsafa (18,588) joins Ras El-Khashufeh (biggest partner that wraps nothing, shared border 6 km)",
+    "Farqalas (18,637) joins Homs (biggest partner, shared border 20 km)",
+    "Eastern Bari (18,676) joins As-Salamiyeh (biggest partner, shared border 15 km)",
+    "Milh (18,817) joins As-Sweida (biggest partner, shared border 10 km)",
+    "Soda Khawabi (19,240) joins Tartous (biggest partner, shared border 34 km)",
+    "As-Saan (19,495) joins Hamra (biggest partner, shared border 52 km)",
+    "Sharan (19,592) joins Afrin (biggest partner, shared border 27 km)",
+    "Ma'loula (19,672) joins Yabroud (biggest partner, shared border 24 km)",
+    "Ein Shaqaq (19,879) joins Jablah (biggest partner, shared border 15 km)",
+    "Sheikh El-Hadid (20,323) joins Jandairis (biggest partner that wraps nothing, shared border 15 km)",
+    "Sarmin (20,383) joins Idleb (biggest partner, shared border 12 km)",
+    "Hole (20,637) joins Tal Hmis (biggest partner that wraps nothing, shared border 21 km)",
+    "Kafr Takharim (21,061) joins Salqin (biggest partner, shared border 17 km)",
+    "Hasyaa (21,449) joins Al-Qusayr (biggest partner, shared border 61 km)",
+    "Qastal Maaf (21,481) joins Ein El-Bayda (biggest partner, shared border 25 km)",
+    "Shaqa (21,912) joins Shahba (biggest partner, shared border 33 km)",
+    "Ein Halaqim (21,927) joins Masyaf (biggest partner, shared border 21 km)",
+    "Anaza (22,402) joins Banyas (biggest partner, shared border 12 km)",
+    "Qaryatein (22,981) joins Homs (biggest partner, shared border 70 km)",
+    "Mazra'a (23,041) joins As-Sweida (biggest partner, shared border 27 km)",
+    "Nasra (23,128) joins Tall Kalakh (biggest partner, shared border 12 km)",
+    "Fakhura (23,381) joins Jablah (biggest partner, shared border 6 km)",
+    "Ar-Ra'ee (23,463) joins Al Bab (biggest partner, shared border 15 km)",
+    "Ein Elsharqiyeh (23,463) joins Jablah (biggest partner, shared border 15 km)",
+    "Mashnaf (23,651) joins As-Sweida (biggest partner, shared border 94 km)",
+    "Qabu (24,330) joins Taldu (biggest partner, shared border 23 km)",
+    "Salanfa (24,585) joins Al-Qardaha (biggest partner, shared border 12 km)",
+    "Mahin (24,664) joins Raqama (biggest partner that wraps nothing, shared border 21 km)",
+    "Bahlolieh (25,327) joins Lattakia (biggest partner, shared border 7 km)",
+    "Ghandorah (25,339) joins Al Bab (biggest partner that wraps nothing, shared border 28 km)",
+    "Bait Jan (25,452) joins Sa'sa' (biggest partner, shared border 24 km)",
+    "Khanaser (26,126) joins Banan (biggest partner that wraps nothing, shared border 30 km)",
+    "Jeb Ej-Jarrah (26,728) joins Al Makhrim (biggest partner that wraps nothing, shared border 43 km)",
+    "Tassil (27,466) joins Nawa (biggest partner, shared border 20 km)",
+    "Janudiyeh (27,574) joins Jisr-Ash-Shugur (biggest partner, shared border 20 km)",
+    "Sisniyyeh (28,100) joins Safita (biggest partner, shared border 27 km)",
+    "Oqeirbat (28,442) joins Saboura (biggest partner that wraps nothing, shared border 13 km)",
+    "Sokhneh (30,051) joins Tadmor (biggest partner, shared border 222 km)",
+    "Kansaba (30,814) joins Lattakia (biggest partner, shared border 6 km)",
+    "Sheikh Badr (30,836) joins Tartous (biggest partner, shared border 20 km)",
+    "Jizeh (31,679) joins Dar'a (biggest partner, shared border 9 km)",
+    "Badama (31,848) joins Jisr-Ash-Shugur (biggest partner, shared border 35 km)",
+    "Darkosh (31,904) joins Jisr-Ash-Shugur (biggest partner, shared border 33 km)",
+    "Teftnaz (33,867) joins Bennsh (biggest partner that wraps nothing, shared border 17 km)",
+    "Hawash (34,046) joins Tall Kalakh (biggest partner, shared border 27 km)",
+    "Karnaz (34,262) joins Madiq Castle (biggest partner, shared border 9 km)",
+    "Shat-ha (36,093) joins Madiq Castle (biggest partner, shared border 23 km)",
+    "Haran Al'awameed (37,365) joins Nashabiyeh (biggest partner, shared border 26 km)",
+    "Mhambal (38,293) joins Jisr-Ash-Shugur (biggest partner, shared border 24 km)",
+    "Al-Khashniyyeh (38,662) joins Khan Arnaba (biggest partner, shared border 16 km)",
+    "Armanaz (38,695) joins Jisr-Ash-Shugur (biggest partner, shared border 21 km)",
+    "Hanadi (39,803) joins Lattakia (biggest partner, shared border 18 km)",
+    "Rasm Haram El-Imam (41,256) joins Dayr Hafir (biggest partner, shared border 14 km)",
+    "Tamanaah (41,487) joins Ma'arrat An Nu'man (biggest partner, shared border 7 km)",
+    "Areesheh (42,008) joins Shadadah (biggest partner, shared border 89 km)",
+    "Shin (42,098) joins Taldu (biggest partner, shared border 20 km)",
+    "Kafr Zeita (42,148) joins Muhradah (biggest partner, shared border 17 km)",
+    "Ein Elniser (42,513) joins Talbiseh (biggest partner that wraps nothing, shared border 19 km)",
+    "Hadideh (42,549) joins Tall Kalakh (biggest partner, shared border 15 km)",
+    "Suran (43,937) joins A'zaz (biggest partner, shared border 18 km)",
+    "Dhameer (44,114) joins Nashabiyeh (biggest partner, shared border 32 km)",
+    "Jurneyyeh (44,926) joins Ar-Raqqa (biggest partner, shared border 68 km)",
+    "A'rima (45,539) joins Menbij (biggest partner that wraps nothing, shared border 36 km)",
+    "Oj (46,122) joins Masyaf (biggest partner, shared border 18 km)",
+    "Al-Haffa (46,277) joins Lattakia (biggest partner, shared border 35 km)",
+    "Khasham (47,032) joins Deir-ez-Zor (biggest partner, shared border 28 km)",
+    "Ya'robiyah (47,081) joins Jawadiyah (biggest partner that wraps nothing, shared border 19 km)",
+    "Deir Attiyeh (47,244) joins An Nabk (biggest partner, shared border 49 km)",
+    "Markada (47,640) joins Shadadah (biggest partner, shared border 96 km)",
+    "Raheiba (47,675) joins Nashabiyeh (biggest partner, shared border 68 km)",
+    "Jalaa (47,930) joins Hajin (biggest partner, shared border 25 km)",
+    "Sanjar (48,355) joins Ma'arrat An Nu'man (biggest partner, shared border 81 km)",
+    "Dreikish (49,014) joins Safita (biggest partner, shared border 30 km)",
+    "Mseifra (49,055) joins Dar'a (biggest partner, shared border 22 km)",
+    "Salkhad (50,849) joins As-Sweida (biggest partner, shared border 70 km)",
+    "Tell Salhib (51,435) joins Muhradah (biggest partner that wraps nothing, shared border 14 km)",
+    "Jirud (51,552) joins Nashabiyeh (biggest partner, shared border 49 km)",
+    "Sheikh Miskine (51,785) joins Da'el (biggest partner, shared border 14 km)",
+    "Ash-Shajara (51,998) joins Nawa (biggest partner, shared border 16 km)",
+    "Maadan (52,300) joins Karama (biggest partner, shared border 25 km)",
+    "Ziyara (53,346) joins Madiq Castle (biggest partner, shared border 31 km)",
+    "Raqama (53,436) joins Homs (biggest partner, shared border 120 km)",
+    "Muhasan (53,872) joins Deir-ez-Zor (biggest partner, shared border 98 km)",
+    "Be'r Al-Hulo Al-Wardeyyeh (54,039) joins Quamishli (biggest partner, shared border 21 km)",
+    "Jeb Ramleh (54,065) joins Muhradah (biggest partner, shared border 29 km)",
+    "Abul Thohur (54,579) joins Ma'arrat An Nu'man (biggest partner, shared border 42 km)",
+    "Raju (55,603) joins Jandairis (biggest partner that wraps nothing, shared border 50 km)",
+    "Qadmous (56,293) joins Banyas (biggest partner, shared border 45 km)",
+    "Ein Issa (57,335) joins Ar-Raqqa (biggest partner, shared border 81 km)",
+    "Sur (57,781) joins Deir-ez-Zor (biggest partner, shared border 54 km)",
+    "Harbanifse (58,165) joins Hama (biggest partner, shared border 33 km)",
+    "Saboura (58,319) joins As-Salamiyeh (biggest partner, shared border 72 km)",
+    "Ein El-Bayda (59,488) joins Lattakia (biggest partner, shared border 63 km)",
+    "Heish (59,503) joins Ma'arrat An Nu'man (biggest partner, shared border 34 km)",
+    "Jasim (59,526) joins As-Sanamayn (biggest partner, shared border 27 km)",
+    "Jarablus (59,529) joins Menbij (biggest partner, shared border 32 km)",
+    "Busra Esh-Sham (59,611) joins Dar'a (biggest partner, shared border 40 km)",
+    "Daret Azza (59,794) joins Atareb (biggest partner, shared border 20 km)",
+    "Tell Abiad (60,291) joins Suluk (biggest partner that wraps nothing, shared border 25 km)",
+    "Basira (61,297) joins Deir-ez-Zor (biggest partner, shared border 70 km)",
+    "Ras El-Khashufeh (61,300) joins Safita (biggest partner, shared border 31 km)",
+    "Hrak (62,318) joins Kherbet Ghazala (biggest partner that wraps nothing, shared border 15 km)",
+    "Lower Shyookh (63,361) joins Menbij (biggest partner, shared border 29 km)",
+    "Tadaf (63,445) joins Al Bab (biggest partner, shared border 42 km)",
+    "Tall Refaat (63,791) joins Nabul (biggest partner, shared border 17 km)",
+    "Hamra (63,909) joins As-Salamiyeh (biggest partner, shared border 177 km)",
+    "Banan (66,299) joins As-Safira (biggest partner, shared border 56 km)",
+    "Abu Qalqal (67,176) joins Menbij (biggest partner, shared border 51 km)",
+    "Ghabagheb (67,940) joins As-Sanamayn (biggest partner, shared border 42 km)",
+    "As-Suqaylabiyah (68,436) joins Madiq Castle (biggest partner, shared border 46 km)",
+    "Qteilbiyyeh (69,293) joins Jablah (biggest partner, shared border 40 km)",
+    "Susat (69,572) joins Abu Kamal (biggest partner, shared border 29 km)",
+    "Al Makhrim (70,524) joins Homs (biggest partner, shared border 105 km)",
+    "Tal Tamer (71,547) joins Al-Hasakeh (biggest partner, shared border 83 km)",
+    "Khan Shaykun (72,023) joins Ma'arrat An Nu'man (biggest partner, shared border 38 km)",
+    "Kherbet Tin Noor (73,558) joins Taldu (biggest partner that wraps nothing, shared border 31 km)",
+    "Sabka (74,868) joins Karama (biggest partner, shared border 63 km)",
+    "Tabni (75,480) joins Kisreh (biggest partner, shared border 68 km)",
+    "Amuda (78,605) joins Quamishli (biggest partner, shared border 53 km)",
+    "Shahba (81,823) joins As-Sweida (biggest partner, shared border 104 km)",
+    "Maaret Tamsrin (82,816) joins Idleb (biggest partner, shared border 19 km)",
+    "Bennsh (83,769) joins Idleb (biggest partner, shared border 32 km)",
+    "Mansura (84,816) joins Al-Thawrah (biggest partner that wraps nothing, shared border 32 km)",
+    "Izra' (85,356) joins Da'el (biggest partner, shared border 25 km)",
+    "Ar-Rastan (87,964) joins Talbiseh (biggest partner, shared border 49 km)",
+    "Zarbah (88,576) joins Atareb (biggest partner, shared border 18 km)",
+    "Darbasiyah (89,117) joins Quamishli (biggest partner, shared border 42 km)",
+    "Qahtaniyyeh (91,622) joins Quamishli (biggest partner, shared border 18 km)",
+    "Ehsem (92,694) joins Jisr-Ash-Shugur (biggest partner that wraps nothing, shared border 20 km)",
+    "Maskana (94,438) joins Al-Khafsa (biggest partner, shared border 80 km)",
+    "Dayr Hafir (94,694) joins Menbij (biggest partner, shared border 19 km)",
+    "Kafr Nobol (95,295) joins Ma'arrat An Nu'man (biggest partner, shared border 37 km)",
+    "Suran (95,914) joins Hama (biggest partner, shared border 41 km)",
+    "Yabroud (98,148) joins An Nabk (biggest partner, shared border 38 km)",
+    "Sa'sa' (98,700) joins As-Sanamayn (biggest partner, shared border 23 km, another region)",
+    "Dana (102,526) joins Idleb (nearest centre, partner 0.83)",
+    "Sarin (102,788) joins Menbij (nearest centre, partner 1.00)",
+    "Jawadiyah (103,564) joins Al-Malikeyyeh (nearest centre, partner 1.00)",
+    "Al-Qardaha (104,859) joins Jablah (nearest centre, partner 0.79)",
+    "Tadmor (107,075) joins Homs (nearest centre, partner 1.00)",
+    "Thiban (108,291) joins Ashara (nearest centre, partner 1.00)",
+    "Mzeireb (109,670) joins Da'el (nearest centre, partner 0.90)",
+    "Salqin (110,459) joins Idleb (nearest centre, partner 1.00)",
+    "Ain al Arab (113,846) joins Menbij (nearest centre, partner 1.00)",
+    "A'zaz (114,870) joins Nabul (nearest centre, partner 1.00)",
+    "Ariha (118,677) joins Jisr-Ash-Shugur (nearest centre, partner 0.73)",
+    "Tal Hmis (121,071) joins Quamishli (nearest centre, partner 1.00)",
+    "Suluk (122,867) joins Ar-Raqqa (nearest centre, partner 1.00)",
+    "Jandairis (123,948) joins Afrin (nearest centre, partner 0.93)",
+    "Saraqab (127,936) joins Ma'arrat An Nu'man (nearest centre, partner 0.97)",
+    "Kherbet Ghazala (128,510) joins Dar'a (nearest centre, partner 1.00)",
+    "Al Mayadin (128,953) joins Ashara (nearest centre, partner 1.00)",
+    "Khan Arnaba (144,047) joins As-Sanamayn (nearest centre, partner 1.00, another region)",
+    "Nawa (165,402) joins Da'el (nearest centre, partner 1.00)",
+    "Shadadah (172,480) joins Al-Hasakeh (nearest centre, partner 1.00)",
+    "Kisreh (173,859) joins Deir-ez-Zor (nearest centre, partner 1.00)",
+    "Al-Qusayr (175,110) joins Homs (nearest centre, partner 1.00)",
+    "Masyaf (179,023) joins Muhradah (nearest centre, partner 0.55)",
+    "Ras Al Ain (179,525) joins Al-Hasakeh (nearest centre, partner 1.00)",
+    "Al-Thawrah (181,096) joins Ar-Raqqa (every join wraps; left to the ring cut)",
+    "Tall Kalakh (184,844) joins Taldu (nearest centre, partner 0.52)",
+    "Hajin (200,329) joins Abu Kamal (nearest centre, partner 0.80)",
+    "Banyas (205,352) joins Tartous (nearest centre, partner 0.61)",
+    "Talbiseh (216,426) stays as it is: no neighbour is a partner or makes a compact zone",
+    "An Nabk (227,457) joins Nashabiyeh (nearest centre, partner 1.00)",
+    "Al-Khafsa (228,164) joins Menbij (nearest centre, partner 1.00)",
+    "Karama (234,396) joins Ar-Raqqa (nearest centre, partner 1.00)",
+    "Nabul (254,556) joins Afrin (nearest centre, partner 1.00)",
+    "Al-Malikeyyeh (257,948) joins Quamishli (nearest centre, partner 1.00)",
+    "As-Safira (259,858) joins Menbij (every join wraps; left to the ring cut)",
+    "Safita (262,342) joins Tartous (nearest centre, partner 1.00)",
+    "Atareb (264,648) joins Idleb (nearest centre, none of its region passing, partner 1.00, another region)",
+    "Al Bab (273,216) joins Menbij (nearest centre, partner 1.00)",
+    "As-Salamiyeh (297,912) joins Hama (nearest centre, partner 0.92)",
+    "Madiq Castle (307,171) joins Muhradah (nearest centre, partner 0.66)",
+    "Jablah (368,441) joins Lattakia (nearest centre, partner 1.00)",
+    "Ashara (387,002) joins Abu Kamal (nearest centre, partner 0.79)",
+    "As-Sweida (415,177) joins Dar'a (every join wraps; left to the ring cut, another region)",
+    "Taldu (423,789) joins Muhradah (nearest centre, none of its region passing, compact 0.66, another region)",
+    "Da'el (477,841) joins Dar'a (nearest centre, partner 1.00)",
+    "Jisr-Ash-Shugur (506,123) joins Idleb (nearest centre, partner 1.00)",
+    "Afrin (510,380) joins Idleb (nearest centre, partner 1.00, another region)",
+    "Nashabiyeh (530,644) stays as it is: no zone beside it",
+    "As-Sanamayn (541,782) joins Dar'a (nearest centre, partner 1.00)",
+    "Al-Hasakeh (646,121) joins Quamishli (nearest centre, partner 1.00)",
+    "Tartous (684,318) joins Muhradah (nearest centre, partner 1.00, another region)",
+    "Ma'arrat An Nu'man (710,110) joins Idleb (smallest neighbour, none within the cap, partner 1.00)",
+    "Lattakia (1,016,552) stays as it is: no zone beside it",
+    "Sokhneh: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)",
+    "Raju: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ],
+   "remnants": {
+    "daa": [
+     "7960031B33739568250125",
+     "7960031B8471187345970",
+     "7960031B64455409333673",
+     "7960031B36923583907564",
+     "7960031B31719064911601",
+     "7960031B50651186718051",
+     "7960031B44318198331688",
+     "7960031B79445034646547"
+    ],
+    "alp": [
+     "7960031B73784477186367",
+     "7960031B50209877262465",
+     "7960031B42677679527026",
+     "7960031B12353284369973",
+     "7960031B5289602215073"
+    ]
+   }
+  },
+  "LBN": {
+   "built": "2026-12-17",
+   "task": "T-6853",
+   "rule": "free units at or over 20 people a km2 (or holding 400,000), grouped in their region until each zone holds the floor for its land (1,289,781 at 1,000 km2, 768,251 at 10,450, 452,542 at 100,000) (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within the cap of their joined land (2,304,752 at 10,450 km2) that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 80% of its floor another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [],
+   "merges": [
+    "Bcharre (21,849) joins Koura (biggest partner that wraps nothing, shared border 14 km)",
+    "Hasbaya (28,770) joins Marjaayoun (biggest partner, shared border 23 km)",
+    "Jezzine (30,781) joins Saida (biggest partner, shared border 23 km)",
+    "Rachaya (35,749) joins West Bekaa (biggest partner, shared border 47 km)",
+    "Hermel (53,102) joins Baalbek (biggest partner, shared border 52 km)",
+    "Bent Jbail (66,493) joins Nabatiye (biggest partner, shared border 2 km)",
+    "Marjaayoun (72,080) joins Nabatiye (biggest partner, shared border 46 km)",
+    "Zgharta (87,509) joins Tripoli (biggest partner, shared border 8 km)",
+    "Koura (110,043) joins Tripoli (every join wraps; left to the ring cut)",
+    "West Bekaa (170,876) joins Zahle (nearest centre, partner 1.00)",
+    "Minieh-Dinnieh (179,818) joins Tripoli (nearest centre, partner 1.00)",
+    "Chouf (270,475) joins Saida (nearest centre, partner 1.00, another region)",
+    "Sour (272,384) joins Saida (nearest centre, partner 0.81)",
+    "Nabatiye (367,745) joins Saida (nearest centre, partner 1.00, another region)",
+    "Baalbek (405,686) joins Zahle (nearest centre, partner 1.00, another region)",
+    "Akkar (476,781) joins Tripoli (nearest centre, partner 1.00, another region)",
+    "Zahle (860,087) stays as it is: no zone beside it",
+    "Tripoli (1,111,067) stays as it is: no zone beside it"
+   ],
+   "remnants": {
+    "beu": [
+     "6925839B96562179351486"
+    ]
+   }
+  },
+  "JOR": {
+   "built": "2026-12-17",
+   "task": "T-6853",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000), grouped in their region until each zone holds the floor for its land (1,289,781 at 1,000 km2, 768,251 at 10,450, 452,542 at 100,000) (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within the cap of their joined land (2,304,752 at 10,450 km2) that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 80% of its floor another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [],
+   "merges": [
+    "Al-Safi (5,800) joins Faqqu (biggest partner that wraps nothing, shared border 8 km)",
+    "Kora (6,511) joins Tayybeh (biggest partner, shared border 11 km)",
+    "Hariema (9,962) joins Wastiyyeh (biggest partner, shared border 6 km)",
+    "Ayi (12,085) joins Wadi Musa (biggest partner, shared border 26 km)",
+    "Al-Husanyniyya (15,127) joins Ash-Shibek (biggest partner, shared border 22 km)",
+    "Al-Hasa (17,081) joins Birsayra (biggest partner that wraps nothing, shared border 10 km)",
+    "Al-Karak (18,043) joins Al-Qasr (biggest partner, shared border 10 km)",
+    "Kofranjah (26,797) joins Aljun (biggest partner, shared border 18 km)",
+    "Faqqu (27,591) joins Al-Qasr (biggest partner, shared border 43 km)",
+    "Al-Quwayra (32,974) joins Al-Aqaba (biggest partner, shared border 103 km)",
+    "Ash-Shibek (34,741) joins Wadi Musa (biggest partner, shared border 12 km)",
+    "Ayy (36,943) joins Al-Mazar al-Janubiyya (biggest partner that wraps nothing, shared border 17 km)",
+    "Birsayra (37,203) joins Al-Tafila (biggest partner, shared border 58 km)",
+    "Dhiban (44,892) joins Madaba (biggest partner, shared border 33 km)",
+    "Al-Mazra'a (46,829) joins Al-Qasr (biggest partner, shared border 34 km)",
+    "Dair Alla (47,598) joins Shuna al-Jabiniyya (biggest partner, shared border 18 km)",
+    "Ma'an (66,677) joins Wadi Musa (biggest partner, shared border 131 km)",
+    "Sama as-Sarhan (70,371) joins Al-Mafraq (biggest partner, shared border 38 km)",
+    "Irbid (80,771) joins Wastiyyeh (biggest partner, shared border 17 km)",
+    "Bani Knana (84,057) joins Wastiyyeh (biggest partner, shared border 12 km)",
+    "Bal'ama (120,177) joins Al-Mafraq (nearest centre, partner 1.00)",
+    "Al-Tafila (138,164) joins Al-Mazar al-Janubiyya (nearest centre, partner 1.00, another region)",
+    "Shuna al-Jabiniyya (151,665) joins As-Salt (nearest centre, partner 1.00)",
+    "Wadi Musa (169,409) joins Al-Mazar al-Janubiyya (every join wraps; left to the ring cut, another region)",
+    "Mazar Shamaliyyeh (175,103) joins Wastiyyeh (nearest centre, partner 1.00)",
+    "Al-Aghwar Shamaliyyeh (176,089) joins Wastiyyeh (nearest centre, partner 1.00)",
+    "Aljun (187,133) joins Jerash (nearest centre, partner 0.61, another region)",
+    "Ar Ramtha (190,891) joins Wastiyyeh (nearest centre, partner 1.00)",
+    "Al-Aqaba (202,088) joins Al-Mazar al-Janubiyya (every join wraps; left to the ring cut, another region)",
+    "Al-Qasr (233,759) joins Al-Mazar al-Janubiyya (nearest centre, partner 1.00)",
+    "Madaba (254,942) joins As-Salt (nearest centre, partner 1.00, another region)",
+    "Tayybeh (296,353) joins Wastiyyeh (nearest centre, partner 1.00)",
+    "Al-Mafraq (448,818) joins Jerash (nearest centre, partner 0.58, another region)",
+    "As-Salt (639,026) joins Jerash (nearest centre, partner 1.00, another region)",
+    "Al-Aqaba: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)",
+    "Madaba: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ],
+   "remnants": {
+    "amm": [
+     "86222999B51380816957748",
+     "86222999B33973362353345",
+     "86222999B57727576293089",
+     "86222999B75802458029993",
+     "86222999B81424774794690"
+    ]
+   }
   }
  }
 }
