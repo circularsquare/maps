@@ -1303,8 +1303,7 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         let Some(alt) = ls.ends[r].alt else { continue };
         let run = r as u8;
         let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
-        let (e_stub, slot_alt, alt_track, xo_trail, xo_face) =
-            (alt.piece, alt.slot_alt, alt.alt_track, alt.xo_trail, alt.xo_face);
+        let (e_stub, slot_alt, alt_track, legs) = (alt.piece, alt.slot_alt, alt.alt_track, alt.legs);
         if !net.edge_ok(e_stub) {
             continue;
         }
@@ -1317,7 +1316,7 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
             let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
             rows.push([pe as f64, at as f64, w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0), dir as f64, stretch as f64, -1.0]);
         };
-        // Step A: emit rows along `alt`'s arrival-side scissors branch on its alternate track slots.
+        // Step A: emit rows along `alt`'s arrival-side branch on its alternate track slots.
         for &step in alt.branch() {
             if !net.edge_ok(step.edge) {
                 continue;
@@ -1356,9 +1355,11 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
             }
         }
         // Step C: any opposing crossover leg not already traversed by `r0` or `r1`.
-        for xo in [xo_trail.0, xo_face.0] {
-            if net.edge_ok(xo) && !used_edges.contains(&xo) {
-                rows.push([xo as f64, 0.0, 0.0, 1.0, 0.0, stretch as f64, -1.0]);
+        if let Some([xo_trail, xo_face]) = legs {
+            for xo in [xo_trail.0, xo_face.0] {
+                if net.edge_ok(xo) && !used_edges.contains(&xo) {
+                    rows.push([xo as f64, 0.0, 0.0, 1.0, 0.0, stretch as f64, -1.0]);
+                }
             }
         }
         out.push(TerminalAlt { run, station, alt_track, rows });

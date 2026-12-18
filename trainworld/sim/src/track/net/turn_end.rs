@@ -1,7 +1,8 @@
 //! One owner for which platforms a turning run end uses (`Network::end_turn`, T-7000) and the shared arrival-side
-//! scissors lookup (`TurnNeed`, `other_platform_slot`, `Network::turn_need`, `Network::arrival_start`,
-//! `Network::throat_crossover`, `Network::throat_scissors`) used by both service building and D2 scissors placement.
-//! The finder walks every pair a plain joint offers that the line runs on (`Network::throat_walk`).
+//! scissors and branch lookups (`TurnNeed`, `other_platform_slot`, `Network::turn_need`, `Network::arrival_start`,
+//! `Network::throat_crossover`, `Network::throat_scissors`, `Network::throat_branch`) used by both service building
+//! and D2 scissors placement. The finder walks every pair a plain joint offers that the line runs on
+//! (`Network::throat_walk`).
 
 use super::xo_room::ThroatStep;
 use super::{path_dir, path_edge, path_key, Network, PathEntry};
@@ -29,7 +30,7 @@ impl TurnNeed {
     }
 }
 
-/// One piece along an `EndAlt`'s scissors branch, with its walk direction (`true` toward end B) and alternate slot.
+/// One piece along an `EndAlt`'s arrival-side branch, with its walk direction (`true` toward end B) and alternate slot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AltStep {
     pub edge: u32,
@@ -37,7 +38,7 @@ pub struct AltStep {
     pub alt_slot: usize,
 }
 
-/// Arrival-side scissors turning onto a partner platform track at a 2+-track Terminal end.
+/// Arrival-side scissors or branch turning onto a partner platform track at a 2+-track Terminal end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EndAlt {
     /// Platform piece the train arrives and leaves on.
@@ -46,11 +47,10 @@ pub struct EndAlt {
     pub slot_alt: usize,
     /// Alternate platform `TrackId` on `piece`.
     pub alt_track: TrackId,
-    /// Trailing scissors leg: `(crossover single edge, host mid piece)`.
-    pub xo_trail: (u32, u32),
-    /// Facing scissors leg: `(crossover single edge, host mid piece)`.
-    pub xo_face: (u32, u32),
-    /// Pieces along the arrival-side branch from `piece` through the farther scissors leg's host.
+    /// Trailing and facing scissors legs as `(crossover single edge, host mid piece)`, or `None` where a branch joins
+    /// the tracks.
+    pub legs: Option<[(u32, u32); 2]>,
+    /// Pieces along the arrival-side branch from `piece` through the farther scissors leg's host, or up to the branch.
     pub branch: [AltStep; WALK_LEGS],
     /// Number of valid entries in `branch`.
     pub branch_len: u8,
@@ -69,18 +69,29 @@ pub struct EndTurn {
     pub station: Option<u32>,
     /// Arrival platform track key.
     pub arrival_key: Option<u8>,
-    /// Alternate platform and its two arrival-side scissors legs, where this end turns across both platforms.
+    /// Alternate platform and its arrival-side scissors or branch, where this end turns across both platforms.
     pub alt: Option<EndAlt>,
-    /// Platform places this end can stand waiting trains on (`LineSvc::end_places`).
-    pub places: u8,
-    /// Whether train bays spread across both platforms (`line_run_rows`' `SPREADS` bits).
-    pub spreads: bool,
 }
 
 impl EndTurn {
+    /// Platform places this end can stand waiting trains on (`LineSvc::end_places`).
     pub fn places(&self) -> u8 {
-        self.places.max(1)
+        if self.alt.is_some() { 2 } else { 1 }
     }
+
+    /// Whether train bays spread across both platforms (`line_run_rows`' `SPREADS` bits).
+    pub fn spreads(&self) -> bool {
+        self.alt.is_some()
+    }
+}
+
+fn alt_steps(steps: &[ThroatStep]) -> ([AltStep; WALK_LEGS], usize) {
+    let mut out = [AltStep::default(); WALK_LEGS];
+    let n = steps.len().min(WALK_LEGS);
+    for (dst, &st) in out[..n].iter_mut().zip(&steps[..n]) {
+        *dst = AltStep { edge: st.edge, fwd: st.fwd, alt_slot: st.slots[1] };
+    }
+    (out, n)
 }
 
 /// The other track paired with `s_in` at a Terminal end: its partner when that is another slot with a platform at
@@ -164,12 +175,9 @@ impl Network {
             steps[..len].copy_from_slice(&branch[..len]);
             Some((trail, face, steps, len))
         })?;
-        let mut out = [AltStep::default(); WALK_LEGS];
-        let mut out_len = 0usize;
+        let (mut out, mut out_len) = alt_steps(&steps[..len]);
         let (mut seen_trail, mut seen_face) = (false, false);
         for &st in &steps[..len] {
-            out[out_len] = AltStep { edge: st.edge, fwd: st.fwd, alt_slot: st.slots[1] };
-            out_len += 1;
             if st.edge == xo_trail.1 {
                 seen_trail = true;
             }
@@ -197,6 +205,40 @@ impl Network {
         Some((xo_trail, xo_face, out, out_len as u8))
     }
 
+    /// Nearest arrival-side branch of `need` whose far end links both tracks onto a shared two-way single track
+    /// (compiled `partner == Some(self)`) that `line` runs on (where given), returning `(branch, branch_len)` from
+    /// `need.edge` up to the branch.
+    pub(in crate::track) fn throat_branch(
+        &self,
+        need: &TurnNeed,
+        line: Option<[&[PathEntry]; 2]>,
+    ) -> Option<([AltStep; WALK_LEGS], u8)> {
+        let (e, s, fwd, slots) = self.arrival_start(need)?;
+        let (out, len) = self.throat_walk(need.station, e, s, fwd, slots, line, |branch| {
+            let last = branch.last()?;
+            let c = last.edge << 1 | last.fwd as u32;
+            let l0 = self.linked_ends(c, last.slots[0]);
+            let l1 = self.linked_ends(c, last.slots[1]);
+            let shared = l0.iter().any(|&(oc, oslot)| {
+                if !l1.contains(&(oc, oslot)) {
+                    return false;
+                }
+                let oe = oc >> 1;
+                let Some(okey) = self.edge_ok(oe).then(|| self.edge_recs[oe as usize].recs().get(oslot).map(|r| r.key)).flatten() else {
+                    return false;
+                };
+                if let Some(paths) = line {
+                    if !paths.iter().any(|path| path.iter().any(|&p| path_edge(p) == oe && path_key(p) == okey)) {
+                        return false;
+                    }
+                }
+                self.piece_tracks(oe).find(|&t| self.track(t).key == okey).is_some_and(|t| self.track(t).partner == Some(t))
+            });
+            shared.then(|| alt_steps(branch))
+        })?;
+        Some((out, len as u8))
+    }
+
     /// Decide which platforms a turning end at `station` uses, from its arriving and departing entries, whether the
     /// player picked a platform (`set`), and the line's paths.
     pub(in crate::track) fn end_turn(
@@ -210,14 +252,15 @@ impl Network {
         let e_stub = path_edge(arrive);
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-        if !self.edge_ok(e_stub) || self.edge_tracks[e_stub as usize] < 2 {
-            // Single-track shapes keep today's Terminal rule until L4.
-            let spreads = !set && is_terminal;
-            let places = if spreads { self.platform_tracks(station).max(1) } else { 1 };
-            return EndTurn { station: Some(station), arrival_key, alt: None, places, spreads };
-        }
         let alt = (|| {
-            if set || !is_terminal || !self.turns_back(arrive, depart) || path_edge(depart) != e_stub || path_key(depart) != path_key(arrive) {
+            if !self.edge_ok(e_stub)
+                || self.edge_tracks[e_stub as usize] < 2
+                || set
+                || !is_terminal
+                || !self.turns_back(arrive, depart)
+                || path_edge(depart) != e_stub
+                || path_key(depart) != path_key(arrive)
+            {
                 return None;
             }
             let recs = &self.edge_recs[e_stub as usize];
@@ -229,11 +272,14 @@ impl Network {
             let key_alt = recs.recs()[slot_alt].key;
             let alt_track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key_alt)?;
             let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
-            let (xo_trail, xo_face, branch, branch_len) = self.throat_scissors(&need, Some(line))?;
-            Some(EndAlt { piece: e_stub, slot_alt, alt_track, xo_trail, xo_face, branch, branch_len })
+            let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line)) {
+                (Some([xo_trail, xo_face]), branch, branch_len)
+            } else {
+                let (branch, branch_len) = self.throat_branch(&need, Some(line))?;
+                (None, branch, branch_len)
+            };
+            Some(EndAlt { piece: e_stub, slot_alt, alt_track, legs, branch, branch_len })
         })();
-        let spreads = alt.is_some();
-        let places = if spreads { 2 } else { 1 };
-        EndTurn { station: Some(station), arrival_key, alt, places, spreads }
+        EndTurn { station: Some(station), arrival_key, alt }
     }
 }

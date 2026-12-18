@@ -72,7 +72,7 @@ impl TrackApi {
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
         let own = rows(net, &p0, &windows(net, r0), &st0);
         let mut flags = 0.0;
-        if ls.ends[0].spreads {
+        if ls.ends[0].spreads() {
             flags += SPREADS_0;
         }
         let mut back = vec![];
@@ -90,7 +90,7 @@ impl TrackApi {
             if ls.runs_on(net, 1) {
                 flags += RUNS_ON_1;
             }
-            if ls.ends[1].spreads {
+            if ls.ends[1].spreads() {
                 flags += SPREADS_1;
             }
         }

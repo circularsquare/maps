@@ -355,3 +355,41 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
         }
     }
 }
+
+/// T-7007: single-track ends turn by the same `EndTurn` owner: drawn loops (one track) stay on one platform, real
+/// passing loops with a Terminal turn on both platforms via their branch, and toggling Terminal off drops back to one.
+#[test]
+fn t7007_single_track_ends_turn_by_the_owner() {
+    use crate::track::net::path_key;
+    use crate::track::wasm::runrows::SPREADS_0;
+    let (mut a, st) = single_run(true, true);
+    drawn_loops(&mut a, &st);
+    let mut d = a.w.net.station_data(st[2]).unwrap();
+    d.upgrades |= upgrades::TERMINAL;
+    assert_eq!(a.run(Op::Station { node: st[2], data: Some(d) }), 0, "{}", a.issues());
+    let l = line(&mut a, &st);
+
+    // Drawn loop (one track): 1 place, SPREADS_0 clear, no terminal_alt_ends entry at S2.
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
+    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == st[2]));
+
+    // Reload lays the real 2-track passing loops: 2 places, SPREADS_0 set, alt track is the loop's other track.
+    let mut b = reload(&a);
+    assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 2);
+    assert_ne!((b.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    let alts = b.terminal_alt_ends(l);
+    let alt = alts.iter().find(|x| x.station == st[2]).expect("terminal_alt_ends entry at S2");
+    let (loop_e, _) = b.w.net.anchor_of(st[2]).unwrap();
+    let arr_key = path_key(b.w.net.d_path_entry(*b.w.svc.lines[l as usize].runs[0].segs.last().unwrap()));
+    let other_track = b.w.net.piece_tracks(loop_e).find(|&t| b.w.net.track(t).key != arr_key).expect("loop's other track");
+    assert_eq!(alt.alt_track, other_track);
+    assert!(!alt.rows.is_empty() && alt.rows.iter().all(|r| r[0] as u32 == loop_e), "branch alt rows only on loop_e {loop_e}: {:?}", alt.rows);
+
+    // Turning Terminal off on the reloaded game drops back to 1 place, SPREADS_0 clear, no alt entry.
+    assert_eq!(b.set_station_upgrade(&[st[2]], upgrades::TERMINAL, false), 0, "{}", b.issues());
+    b.w.settle_owed();
+    assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 1);
+    assert_eq!((b.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!(!b.terminal_alt_ends(l).iter().any(|x| x.station == st[2]));
+}

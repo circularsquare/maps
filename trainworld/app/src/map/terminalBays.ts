@@ -219,7 +219,7 @@ const CLEAR_M = 200 + TURNBACK_M, CLEAR_S = 60;
  * `HANDOVER_MAX_S`), so a train standing as the window opens has the place it was given before. */
 export const BAY_LOOKBACK_S = 3600;
 
-/** A line end's places: `group` is shared by the lines arriving there along the same track. */
+/** A line end's places, as decided by the sim (`runRows.spreads` / `runsOn`): `group` is shared by the lines arriving there along the same track. */
 export interface TerminalEnd {
   group: number;
   /** 0 one place at a through station (no pick), 1 two platforms, 3 a dead end's one platform (no
@@ -231,9 +231,6 @@ export interface TerminalEnd {
   thru: boolean;
   /** The departing row starts on the other track from the arriving row's last track. */
   cross: boolean;
-  /** T-3202: a station on single track that splits (`splitsAt`), its two places the two tracks: each
-   * arriving train takes the one free longest, so the one it meets there is on the other */
-  single?: boolean;
   /** T-4816: trains carry on forward into the other run here (no bay; the train shader continues past the end along the other run's row) */
   runsOn?: boolean;
   loop?: boolean;
@@ -294,13 +291,11 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       const edge = edgeOf.get(loop && rows?.length ? rows[rows.length - ROW] : l.path[run === 0 ? l.path.length - 1 : 0] >> 1);
       if (!node || !node.platform || !edge) return null;
       const dead = endCount.get(node.id) === 1;
-      if (edge.tracks < 2 && (l.bus || !splitsAt(edge, edge.a === node.id ? 0 : 1, node))) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, cross: false };
+      // The sim decides whether an end spreads (`runRows.spreads`); a single-track end never spreads.
+      if (edge.tracks < 2) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, cross: false };
       const key = `${node.id}|${edge.id}`;
       let group = groups.get(key);
       if (group === undefined) groups.set(key, (group = groups.size));
-      // (the crossover past where the split joins the single track, so a train for the other side
-      // eases straight across to it)
-      if (edge.tracks === 1) return { group, kind: 1, p: (dead ? node.platform : node.platform / 2) + SINGLE_SPLIT_LEAD_M, thru: !dead, cross: true, single: true };
       const cross = changesTrack(l.runRows, run, loop), terminal = !!l.runRows?.spreads[run];
       // (both platforms of a dead end only where the turn spreads, as the sim's `LineSvc::ends`)
       if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, cross };
@@ -414,7 +409,7 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
     let f = free.get(end.group);
     if (!f) free.set(end.group, (f = [-Infinity, -Infinity]));
     // (wanted from when it comes up to the crossover, some 30 s before it stops)
-    const k = end.kind === 3 || (!end.single && f[0] <= at - 30) ? 0 : !end.single && f[1] <= at - 30 ? 1 : f[0] <= f[1] ? 0 : 1;
+    const k = end.kind === 3 || f[0] <= at - 30 ? 0 : f[1] <= at - 30 ? 1 : f[0] <= f[1] ? 0 : 1;
     // taken until its train on its next trip is off the platform (a hold there first included)
     const nt = nextOf(t), nx = nt && times(nt.profile);
     f[k] = Math.max(at, nt && nx ? nt.draw + nx.at(end.p + CLEAR_M) : t.end + CLEAR_S);

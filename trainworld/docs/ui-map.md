@@ -807,9 +807,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   than 0.01 game seconds, it stays at its last drawn position.
   Clicks, hover tags, the train panel and following a selected train use the drawn
   place. `?perfOff=follow` or `renderer.follow` turns it off.
-- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); where a line ends on double
-  track at a dead end with a terminal (T-1281), its trains use both platforms, and so do those at a through
-  station with one (track-and-service.md 6.2). Nothing is drawn past a line's last station (T-3053): a
+- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); on 2+ tracks, trains use both platforms where the sim spreads the turn (`runRows.spreads`: scissors or a branch at a Terminal, T-1281, T-7007, track-and-service.md 6.2), at dead ends and through stations alike. Nothing is drawn past a line's last station (T-3053): a
   train stands whole on its platform, its middle at a dead end's platform middle or at a through
   station's stop, over the line's end by up to half its length less half the platform (`endClear`;
   the place distances are sent as `-p - 1` at a through end). A dead end
@@ -822,10 +820,8 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   train for a dead end's other platform crosses the scissors on the way in, over the 50 m past the
   platform (or past its own length, if longer), and a train leaving from the arrival side's
   platform crosses on the way out; a train ending at a through platform without a terminal leaves
-  over the diagonal behind it instead of jumping across. A line ending at a station where single track
-  splits [T-3202, T-3212] has two places there, the split's two tracks, the crossover 60 m
-  past where they join, and each arriving train takes the place free longest, so the train it meets
-  there stands on the other. A train standing at such an end holds no one on its track; one due at a place still
+  over the diagonal behind it instead of jumping across. A line ending on single track has one place
+  (null at a dead end, kind 0 through), since the sim never spreads on one track. A train standing at an end with two places holds no one on its track; one due at a place still
   taken (its train standing there, or leaving and not yet off the platform, or another due there
   ahead of it and already past its own hold point; but not one standing for the single track until it
   is in) stands short of the crossover, 30 m before it, until it is free, or where its timetable
