@@ -728,6 +728,68 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
+    /// Re-lay crossovers for `lines` (`(line, built, refuse)`) on an edit already sketched into `laid`, cleaning up
+    /// crossovers they no longer use. With `refuse`, returns `NoRoomForCrossovers` (falling back to `fallback_node` if
+    /// `lay_line` named no stop pair); without it, unlays a line that still does not join so nothing is left half-laid.
+    pub(in crate::track::wasm) fn relay_broken(
+        &mut self,
+        lines: impl IntoIterator<Item = (u32, bool, bool)>,
+        fallback_node: Option<u32>,
+        laid: &mut Laid,
+    ) -> Result<(), Issue> {
+        let lines: Vec<_> = lines.into_iter().collect();
+        let old_xos: Vec<_> = lines.iter().flat_map(|&(l, _, _)| self.line_crossovers(l)).collect();
+        for (line, built, refuse) in lines {
+            let mark = laid.mark();
+            let relay = self.lay_line(line, built, MidRun::UntilClosed, refuse, false, laid);
+            if relay.is_err() || !self.runs_join(line) {
+                if refuse {
+                    let (from, to) = relay.err().map(LayErr::stops).unwrap_or_else(|| {
+                        let node = fallback_node.unwrap_or(u32::MAX);
+                        let stops = self.w.net.line_data(line).map(|d| crate::track::net::run_stop_nodes(&d)).unwrap_or_default();
+                        (node, if ends_line([&stops[0], &stops[1]], node) { node } else { u32::MAX })
+                    });
+                    return Err(Issue::NoRoomForCrossovers { line, from, to });
+                }
+                self.unlay_to(laid, mark);
+            }
+        }
+        self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
+        Ok(())
+    }
+
+    /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
+    /// that stops joining and has no cycle left. Unsketches before returning so the caller can commit or fall back.
+    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32]) -> Laid {
+        let mut laid = Laid::default();
+        let mut cands = self.w.net.lines_over(touched);
+        cands.sort_unstable();
+        cands.dedup();
+        cands.retain(|&l| {
+            self.w.net.line_ok(l)
+                && !self.w.net.is_bus(l)
+                && !self.w.net.is_ferry(l)
+                && !self.w.net.line_broken[l as usize]
+                && self.runs_join(l)
+        });
+        if cands.is_empty() {
+            return laid;
+        }
+        if let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) {
+            laid.sketched.push(inv);
+            let broken: Vec<_> = cands
+                .into_iter()
+                .filter(|&l| !self.runs_join(l) && !self.line_cycle_closes(l))
+                .map(|l| (l, false, false))
+                .collect();
+            if !broken.is_empty() {
+                let _ = self.relay_broken(broken, None, &mut laid);
+            }
+            self.unsketch_laid(&mut laid);
+        }
+        laid
+    }
+
     pub(in crate::track::wasm) fn stored_paths(&self, l: u32) -> [&[PathEntry]; 2] {
         let net = &self.w.net;
         [net.line_path(l), net.line_back[l as usize].as_ref().map_or(&[], |b| &b.path)]
@@ -746,7 +808,7 @@ impl TrackApi {
     }
 
     /// Whether live line `l` closes a cycle on existing track now.
-    pub(super) fn line_cycle_closes(&self, l: u32) -> bool {
+    pub(in crate::track::wasm) fn line_cycle_closes(&self, l: u32) -> bool {
         CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs()).is_some())
     }
 

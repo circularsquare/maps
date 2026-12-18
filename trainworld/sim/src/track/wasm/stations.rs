@@ -1,7 +1,7 @@
 //! Station placement, templates, previews, naming, binding, lengthening and removal exports.
 
 use super::*;
-use super::crossovers::{ends_line, Laid, MidRun};
+use super::crossovers::Laid;
 use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::world::{carry_lines, TrackRemap};
 use std::cell::OnceCell;
@@ -850,11 +850,43 @@ impl TrackApi {
                 } else {
                     ops
                 };
+                let laid = if !dry && self.turnbacks_enabled() {
+                    let mut touched = vec![];
+                    for &(e, s, _) in planned {
+                        if e == u32::MAX {
+                            let n = s as u32;
+                            if self.w.net.node_ok(n) {
+                                touched.extend(self.w.net.node_ports[n as usize].ends().iter().map(|&p| p >> 1));
+                            }
+                        } else {
+                            touched.push(e);
+                        }
+                    }
+                    touched.sort_unstable();
+                    touched.dedup();
+                    self.relay_station_ops(&ops, &touched)
+                } else {
+                    Laid::default()
+                };
                 let mut want = drawn_want.to_vec();
                 if !want.is_empty() {
                     want.extend_from_slice(&edges);
                 }
-                self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
+                // R36 / Track 9: if the commit check refuses a re-laid crossover, fall back to the station alone.
+                if !laid.ops.is_empty() {
+                    let mut all = ops.clone();
+                    all.extend(laid.ops);
+                    if self.attempt_with(Op::Batch(all), dry, fast_check, &want) == 0 {
+                        self.placed_turnbacks.extend(laid.placed);
+                        0
+                    } else {
+                        self.release(&laid.nodes, &laid.edges);
+                        self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
+                    }
+                } else {
+                    self.release(&laid.nodes, &laid.edges);
+                    self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
+                }
             }
         };
         if r != 0 || dry {
@@ -1566,18 +1598,7 @@ impl TrackApi {
             let inv = self.w.sketch(op.clone(), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchNode { node }))?;
             laid.sketched.push(inv);
             laid.ops.push(op);
-            let old_xos: Vec<_> = lines.keys().flat_map(|&l| self.line_crossovers(l)).collect();
-            for (line, (built, joined)) in lines {
-                let relay = self.lay_line(line, built, MidRun::UntilClosed, joined, false, &mut laid);
-                if joined && (relay.is_err() || !self.runs_join(line)) {
-                    let (from, to) = relay.err().map(super::crossovers::LayErr::stops).unwrap_or_else(|| {
-                        let stops = self.w.net.line_data(line).map(|d| crate::track::net::run_stop_nodes(&d)).unwrap_or_default();
-                        (node, if ends_line([&stops[0], &stops[1]], node) { node } else { u32::MAX })
-                    });
-                    return Err(Issue::NoRoomForCrossovers { line, from, to });
-                }
-            }
-            self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
+            self.relay_broken(lines.into_iter().map(|(l, (built, joined))| (l, built, joined)), Some(node), &mut laid)?;
             Ok(Op::Batch(std::mem::take(&mut laid.ops)))
         })();
         self.unsketch_laid(&mut laid);

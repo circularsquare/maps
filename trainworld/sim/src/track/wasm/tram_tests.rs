@@ -334,3 +334,89 @@ fn a_line_with_no_trains_caps_no_line_crossing_it() {
     let idle = limit(&a, north);
     assert!(idle.1 != u32::MAX && cap.res[idle.1 as usize].kind == ResKind::Crossing, "{idle:?}");
 }
+
+/// T-7002 fixture shaped like her Leeds save (1043 + 77 + 183 m, one middle crossover, two island stops, built):
+/// returns `(api, line, first_stop, mid_crossover)`.
+fn stub_turned_fixture(kind: u8, long: f64, first_x: f64, platform: u16) -> (TrackApi, u32, u32, u32) {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    a.set_route_kind(kind);
+    assert_eq!(route(&mut a, (0.0, 0.0), (long + 77.0 + 183.0, 0.0), 2), 0, "{}", a.issues());
+    let mid_xo = draw_xo(&mut a, long, 2.0, long + 77.0, -2.0);
+    let second_x = long + 77.0 + 45.0;
+    for (x, name) in [(first_x, "First"), (second_x, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, platform, name.into(), scenes::TEMPLATE_ISLAND, 2, x, 0.0), 0, "{name}: {}", a.issues());
+    }
+    let st0 = station_at(&a, first_x, 0.0);
+    let st1 = station_at(&a, second_x, 0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    let cars = if kind == 3 { 2 } else { 4 };
+    assert_eq!(a.set_line_with_trains(l, &[st0, st1], 6, 3, 1, DEFAULT_DWELL_S, 120.0, cars, 0xff0000, "Line 14".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running, "kind={kind}: line should run before mid stop");
+    assert_eq!(a.line_crossovers(l), vec![mid_xo], "kind={kind}: only the middle crossover");
+    assert!(a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).any(|&p| a.w.net.track_of(p).is_none() && a.w.net.entry_track(p).is_some()), "kind={kind}: turns at far stop by stub turn");
+    (a, l, st0, mid_xo)
+}
+
+#[test]
+fn t7002_stop_between_stub_turned_stops_keeps_the_line() {
+    use crate::track::wasm::test_util::scenes;
+    // Tram (her exact 1043 + 77 + 183 m shape) and regular track (short enough for D1 to keep the stub turn): same rule.
+    for (kind, long, platform, mid_x) in [(3u8, 1043.0, 40u16, 558.0), (0, 560.0, 80, 380.0)] {
+        let (mut a, l, st0, mid_xo) = stub_turned_fixture(kind, long, 143.0, platform);
+        let cash = a.cash();
+        let e = edge_at(&a, mid_x, 0.0);
+        assert_eq!(a.add_station_as(3, e, mid_x, 0.0, platform, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "kind={kind}: {}", a.issues());
+        assert!((a.cash() - cash).abs() < 1e-9, "kind={kind}: station click should charge nothing");
+        assert!(!a.w.net.line_broken[l as usize], "kind={kind}: line must not break");
+        assert!(a.runs_join(l), "kind={kind}: runs must join");
+        let new_xos: Vec<u32> = a.line_crossovers(l).into_iter().filter(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)).collect();
+        assert!(!new_xos.is_empty(), "kind={kind}: expected a new blueprint turnback");
+        let st0_x = a.w.net.node_x[st0 as usize];
+        let half = platform as f64 * 0.5;
+        assert!(new_xos.iter().any(|&xo| (a.crossover_spot(xo)[0] - st0_x).abs() - half <= 450.0), "kind={kind}: turnback not within 450 m of first stop");
+        let quote = a.line_costs(l)[0];
+        assert!(quote > 0.0, "kind={kind}: blueprint crossover must have a positive Construct quote");
+        let before_construct = a.cash();
+        assert_eq!(a.construct_line(l), 0, "kind={kind}: {}", a.issues());
+        assert!((before_construct - a.cash() - quote).abs() < 1e-6, "kind={kind}: charged {} quoted {quote}", before_construct - a.cash());
+        assert!(a.w.svc.lines[l as usize].running, "kind={kind}: line should run after Construct");
+    }
+}
+
+#[test]
+fn t7002_no_room_leaves_the_line_broken() {
+    use crate::track::params::{S_LEAST_V, TRACK_PITCH_M};
+    use crate::track::wasm::test_util::scenes;
+    let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
+    // First stop near the loose end so no crossover fits behind it, and the new stop closer than `least` ahead of it.
+    let platform = 40u16;
+    let first_x = 40.0;
+    let (mut a, l, _, _) = stub_turned_fixture(3, 940.0, first_x, platform);
+    let mid_x = first_x + platform as f64 + least * 0.5;
+    let e = edge_at(&a, mid_x, 0.0);
+    assert_eq!(a.add_station_as(3, e, mid_x, 0.0, platform, "Tight".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "{}", a.issues());
+    assert!(a.w.net.line_broken[l as usize], "line should be broken when no crossover fits");
+    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
+    assert!(live(&a).into_iter().all(|e| !a.is_blueprint_turnback(e)), "no blueprint turnback should be left from the edit");
+}
+
+#[test]
+fn t7002_refused_relay_falls_back_to_station_alone() {
+    use crate::track::wasm::test_util::scenes;
+    let (mut a, l, _, _) = stub_turned_fixture(3, 1043.0, 143.0, 40);
+    // Water covers where the re-laid ground crossover lands (not the stop at 558 m), so the commit check rejects the
+    // crossover while the hover preview reports ok; the click must still place the stop (R36 / Track 9).
+    let bx = a.w.net.node_x[a.w.net.edge_a[edge_at(&a, 143.0, 0.0) as usize] as usize];
+    a.w.net.set_water_mask(Box::new(move |x, _y| x > bx + 165.0 && x < bx + 535.0));
+    let mid_x = 558.0;
+    let e = edge_at(&a, mid_x, 0.0);
+    let preview = a.preview_station_pick(e, mid_x, 0.0, 40, scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0);
+    assert_eq!(preview[0], 1.0, "hover must allow the stop: {}", a.issue_kinds());
+    assert_eq!(a.add_station_as(3, e, mid_x, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "{}", a.issues());
+    assert!(a.w.net.line_broken[l as usize], "line stays broken when re-laid crossover is refused");
+    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
+    assert!(live(&a).into_iter().all(|e| !a.is_blueprint_turnback(e)), "no blueprint turnback should be left from the fallback");
+}

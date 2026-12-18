@@ -173,14 +173,6 @@ pub fn to_triples(rows: &[LineImpact]) -> Vec<f64> {
     rows.iter().flat_map(|r| [r.line as f64, r.kind as u8 as f64, r.at as f64]).collect()
 }
 
-fn lines_over(net: &Network, edges: &[u32]) -> Vec<u32> {
-    let mut lines = net.back_over(edges);
-    for &e in edges.iter().filter(|&&e| net.edge_ok(e)) {
-        lines.extend_from_slice(net.lines_on_edge(e));
-    }
-    lines
-}
-
 fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
     let mut out = vec![];
     if !net.edge_ok(e) { return out; }
@@ -207,7 +199,7 @@ impl TrackWorld {
         let fresh = &der.checked;
         let (mut edges, mut nodes): (Vec<u32>, Vec<u32>) = (t.edges.iter().chain(&der.edges).chain(&der.ways).copied().collect(), t.stations.iter().chain(&der.nodes).chain(&info.pairs).copied().collect());
         for v in [&mut edges, &mut nodes] { v.sort_unstable(); v.dedup(); }
-        let mut pool = lines_over(net, &edges);
+        let mut pool = net.lines_over(&edges);
         pool.extend_from_slice(&info.lines);
         let has_dead = edges.iter().any(|&e| !net.edge_ok(e));
         let can_mend = allow_mend && info.adds_track;
@@ -280,7 +272,7 @@ impl TrackWorld {
             pieces.extend(pairs.iter().flat_map(|(a, b)| a.iter().chain(b)).map(|&(e, _)| e));
             pieces.sort_unstable();
             pieces.dedup();
-            let mut candidates = lines_over(net, &pieces);
+            let mut candidates = net.lines_over(&pieces);
             candidates.sort_unstable();
             candidates.dedup();
             for l in candidates {

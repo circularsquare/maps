@@ -328,6 +328,15 @@ impl Network {
             .collect()
     }
 
+    /// Lines whose forward path (`lines_on_edge`) or kept return run (`line_back`) runs over any of `edges` (sorted).
+    pub fn lines_over(&self, edges: &[u32]) -> Vec<u32> {
+        let mut lines = self.back_over(edges);
+        for &e in edges.iter().filter(|&&e| self.edge_ok(e)) {
+            lines.extend_from_slice(self.lines_on_edge(e));
+        }
+        lines
+    }
+
     /// T-3954: the rail lines an edit of the pieces `edges` (sorted) may change the return run of, beyond the lines
     /// whose own path runs over them: those keeping a routed return over one of them (`line_back`), and those stopping
     /// beside a one-way platform (`way_beside`).
