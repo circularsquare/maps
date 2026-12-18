@@ -1,5 +1,7 @@
 # T-6954 plan: Add a track's preview tries the whole pick first
 
+**Call made mid-build, 12-18 01:51 (orchestrator, to t6954):** Opus review: PASS (artifacts/trainworld/claude-reviews/t6954.md); its one pre-existing finding is filed separately, not yours. Now run the full Rust suite (agent_cargo.py test --full), then the ignored Asia timing test again for the after figure, and report both against master's 11.871 s / 105 trials, with done, total and price. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 **Calls (newest last):**
 - 12-18, orchestrator 1, from the Neon plan check (notes/T-6954-check.md gap 5): `blamed_pieces` sorts its candidate list
   itself before `culprits` runs, since `culprits` checks membership by binary search and `add_track_plan`'s pieces are in
