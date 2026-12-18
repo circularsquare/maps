@@ -127787,7 +127787,7 @@
    "id": "mso",
    "name": "Mae Sot",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "THA"
@@ -127833,32 +127833,33 @@
      "Mae Ramat",
      "Wang Chao"
     ],
-    "rebuilt_for": "T-4823"
+    "rebuilt_for": "T-4366"
    },
    "run": {
-    "run_batch": "20261211-090302",
-    "built": "2026-12-11T10:09:55",
-    "shipped": "2026-12-11T11:47:32",
+    "run_batch": "20261218-172759",
+    "built": "2026-12-18T17:43:40",
+    "shipped": "2026-12-18T18:30:37",
+    "claim": "20261218-172759",
     "steps": {
-     "build": 42.6,
-     "stations": 20.4,
-     "places": 4.7,
-     "routes": 34.7,
+     "build": 50.3,
+     "stations": 18.2,
+     "places": 4.2,
+     "routes": 40.9,
      "merge": 1.7,
-     "everyday": 1.8
+     "everyday": 1.9
     },
     "built_sha": {
-     "json_sha256": "cef94a355f2eadce6e748a402edff2f73297b9e485ec82d1eb0584147b6ea5c7",
-     "bin_sha256": "68f3a54a03a39bd45063e996baf52d3f49b88f34bc854a38fdb669a8c8766da7"
+     "json_sha256": "a02ca58bc73fbda9fd2c7bda91fd5e19c89148350701525837919c51cdfc5d51",
+     "bin_sha256": "1095842e5946af899e903a8d14d5af1b10676cc90e644c2030ec2f4e7df3443c"
     },
-    "built_on": "c266cb69bcc235b7",
-    "gated": "2026-12-11T10:53:56",
+    "built_on": "99f5aa8d1c25f092",
+    "gated": "2026-12-18T17:45:37",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "78113c264769769b08cc1e749246a4972e558e4b6d0fd7a851974488a5ac54da",
-     "bin_sha256": "7e22836bc55d85e17ba75d6d089b9762c84b2119cccd027441d1935c83cd02fa"
+     "json_sha256": "62dc03b37153267ec18719e340326663cad4bc7913c98635cf30bfbd48d26bd4",
+     "bin_sha256": "38715e2a87b637f071dca7760c3d36f482c0433a17162bf92ae66d84672d3fb3"
     }
    }
   },
