@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-2107 [P3] {L:census-totals} Rebuild Cambodia's five rows on the 2019 census (2026-12-18): bnl khs prs ruk sip rebuilt on the 2019 census inside Cambodia's no-cut job t5571-kh-build (freeze of batch 20261218-132824)
+- T-6966 [P2] {L:small-fixes} Hover path in exact mode, on the click's own tracks (2026-12-18): Ghost from line_polylines of the dry-run line, drawn row by row; full suite 1058 passed; Leeds ghost matches the line after the click. Close check (Neon): done.
+- T-7002 [P1] {L:track-rework} Island stop added between tram stops breaks the line (2026-12-18): relay_broken shared by station placement and lengthening; R33 and E32 rewritten (her yes); no new refusal; full suite 1059 passed. Close check (Claude Opus): done.
 - T-3375 [P2] {L:region-redraws} Kyiv's empty hromadas join its zone (2026-12-18): Kyiv rebuilt with its five Ivankiv hromadas (1,524 people) on the Ukraine zones plan, in Ukraine's no-cut solve at 5 km (t3375-kyi, freeze 20261218-131401)
 - T-6988 [P2] {L:borders} Ukraine no-cut fit prepared, its held fixes riding along (2026-12-18): Solved with no cut at 5 km together with Kyiv's held fix (t3375-kyi); between 1.73 to 1.19, approved 796a5269b; docs in T-7010.
 - T-7003 [P1] {L:map-look} Single track high speed lines solid when zoomed in (2026-12-18): One-track high speed white times (1 - t); Line and Traffic; master-vs-after sweep and Opus visual pass. Close check (Neon): done.

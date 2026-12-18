@@ -1026,58 +1026,6 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t5571-kh-ret",
-      "task": "T-5571",
-      "what": "knd unregistered and its pack files moved to data/work/pre-T5571/retired/ before phn rebuilds",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5571/t5571-kh-techo.json",
-        "retire",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "packs",
-        "registry",
-        "successors"
-      ],
-      "locks": "packs",
-      "backup": true,
-      "est_min": 2,
-      "note": "unregisters knd; keep adjacent to t5571-kh-build"
-    },
-    {
-      "id": "t5571-kh-build",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "phn built again with Kandal Stueng (Techo airport) land, and bnl khs prs ruk sip on the 2019 census (T-2107, carried here), then Cambodia joined with no cut at 5 km (T-6989) and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "phn,bnl,khs,prs,ruk,sip",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-kh-ret"
-      ],
-      "est_min": 80,
-      "note": "retired row gives nothing; exit 3 names the restore.py undo"
     }
   ]
 }

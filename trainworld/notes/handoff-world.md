@@ -22,10 +22,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Done 12-18: all
    ten measured with cut on the fit board; reaches proposed for all (table; findings in scratch/nocut-reach-a and -b;
    Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine DONE 12-18
-   (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia running (runner bv0mp7inj, log
-   scratch/orchestrator/rq-run-kh.log): KH 5 committed; t2107-kh dropped, its rows in t5571-kh-build. A rebuild's
-   join solves its whole unit, so no extra solve job. When it ends: fit board KH against 5.92 (target about 0.8),
-   approve if near; close T-2107 by hand. Next in player order: TH/MM (after T-6646), TR, IN, PK, SA, BR, HT, CA.
+   (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia solved and shipped 12-18
+   (one job, t5571-kh-build; T-2107 closed): between 5.50 -> 4.94 against census about 0.8, flows mostly phn out to
+   Samraong Tong, S'ang, Bati. Asked her 12-18 whether to accept or look into it; T-6989 open until she answers.
+   A rebuild's join solves its whole unit, so no extra solve job. Next in player order: TH/MM (after T-6646), TR, IN, PK, SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
