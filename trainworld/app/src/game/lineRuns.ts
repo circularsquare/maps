@@ -1,6 +1,6 @@
 import type { LineStats } from "./types";
 
-export function runsOf(stops: string[], st: LineStats) {
+export function runsOf(stops: string[], st: LineStats | undefined) {
   return st?.backRun ? stops.concat(st.backRun) : stops;
 }
 
@@ -17,7 +17,57 @@ export function stretchIndex(n: number, run: number, j: number) {
   return run === 0 ? j : n - 1 + j;
 }
 
-// Until both directions have their own rows on the map, only equal counts can be paired.
+type Stops = readonly (string | number)[];
+
+export function runStops<T extends string | number>(stops: readonly T[], back: readonly T[] | undefined, run: number) {
+  return run === 0 ? stops : back ?? [...stops].reverse();
+}
+
+export function run0Stop(stops: Stops, back: Stops | undefined, m: number, index?: ReadonlyMap<string | number, number>) {
+  if (!back) return stops.length - 1 - m;
+  // A loop's two ends can have the same station id.
+  if (m === back.length - 1 && back[m] === stops[0]) return 0;
+  return index ? index.get(back[m]) ?? -1 : stops.lastIndexOf(back[m]);
+}
+
+// Only shared stops bound a stretch on both runs. Grouping them keeps a whole line linear even
+// when many consecutive stops are served in just one direction.
+function* sharedSpans(stops: Stops, back: Stops) {
+  const index = new Map(stops.map((id, k) => [id, k]));
+  let start = -1, previous = -1;
+  for (let m = 0; m < back.length; m++) {
+    const k = run0Stop(stops, back, m, index);
+    if (k < 0) continue;
+    if (start >= 0) yield { start, end: m, lo: Math.min(k, previous), hi: Math.max(k, previous) };
+    start = m;
+    previous = k;
+  }
+}
+
+export function run0Cover(stops: Stops, back: Stops | undefined, j: number): [number, number] {
+  if (!back) {
+    const hi = run0Stop(stops, back, j);
+    return [hi - 1, hi];
+  }
+  for (const { start, end, lo, hi } of sharedSpans(stops, back)) if (start <= j && j < end) return [lo, hi];
+  return [0, 0];
+}
+
+export function backLoads(row: Float32Array, stops: Stops, back: Stops | undefined) {
+  if (!back) return undefined;
+  const out = new Float32Array(stops.length - 1);
+  for (const { start, end, lo, hi } of sharedSpans(stops, back)) {
+    let peak = 0;
+    for (let j = start; j < end; j++) peak = Math.max(peak, row[stretchIndex(stops.length, 1, j)]);
+    for (let k = lo; k < hi; k++) out[k] = Math.max(out[k], peak);
+  }
+  return out;
+}
+
+export function backLoadAt(row: Float32Array, stops: Stops, back: Stops | undefined, k: number, projected = backLoads(row, stops, back)) {
+  return projected?.[k] ?? row[stretchIndex(stops.length, 1, run0Stop(stops, undefined, k + 1))];
+}
+
 export function paired(n: number, back = n) {
   return n === back;
 }

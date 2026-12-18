@@ -11,7 +11,7 @@
 // service its own station) share one hover listing them all. Stations the player linked (T-197) are
 // the renderer's bridges; their hover gives the distance.
 
-import { figuresFit, paired } from "../../game/lineRuns";
+import { figuresFit, runStops, stretchIndex } from "../../game/lineRuns";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLatestAnswer } from "../useClockQuery";
 import { complexTransfers, demandView, lineDemand, type LineDemand } from "../../game/demand";
@@ -27,20 +27,25 @@ import { anchor, EARTH_C } from "../../map/geo";
 import { stationIndexOf } from "../../map/networkEval";
 import { STATION_BOX_ZOOM } from "../../map/stationGeometry";
 
-/** Riders on a line's trains at its `k`th stop a day, both directions: in each direction the
- * busier of the arriving and leaving train loads, every period summed. */
-function ridersAt(dm: LineDemand, n: number, k: number): number {
-  let sum = 0;
-  if (!figuresFit(dm.loads, n, dm.backCount)) return 0;
-  const both = paired(n, dm.backCount);
-  for (const seg of dm.loads) {
-    // run 0 goes stop 0 to n - 1 (segment k is stop k to k + 1); run 1 comes back, its segment j
-    // is stop n - 1 - j to n - 2 - j, stored after run 0's
-    const in0 = k > 0 ? seg[k - 1] : 0, out0 = k < n - 1 ? seg[k] : 0;
-    const in1 = both && k < n - 1 ? seg[n - 1 + (n - 2 - k)] : 0, out1 = both && k > 0 ? seg[n - 1 + (n - 1 - k)] : 0;
-    sum += Math.max(in0, out0) + Math.max(in1, out1);
+type PlatformLine = { line: LineInput; boardings: number; riders: number; known: boolean };
+
+function ridersAt(line: LineInput, back: string[] | undefined, dm: LineDemand | null, platforms: ReadonlyMap<string, PlatformLine[]>) {
+  const n = line.stops.length, known = figuresFit(dm?.loads, n, back?.length, dm ?? undefined);
+  const out = new Map<string, PlatformLine>();
+  for (let r = 0; r < 2; r++) {
+    const stops = runStops(line.stops, back, r);
+    stops.forEach((id, k) => {
+      if (!platforms.has(id)) return;
+      const entry = out.get(id) ?? { line, boardings: 0, riders: 0, known };
+      out.set(id, entry);
+      if (!known || !dm) return;
+      // Mirrored boardings already include both directions.
+      if (!r || back) entry.boardings += dm.boardings[r * n + k] ?? 0;
+      const j = stretchIndex(n, r, k);
+      for (const row of dm.loads) entry.riders += Math.max(k ? row[j - 1] : 0, k + 1 < stops.length ? row[j] : 0);
+    });
   }
-  return sum;
+  return out;
 }
 
 const PAD = 24; // px kept clear round the platforms
@@ -160,10 +165,10 @@ export function ComplexMap({ id, members, stations, lines, now, onOpen }: {
   if (st.length < 2) return null;
 
   // what stops at each platform
-  const at = new Map<string, { line: LineInput; boardings: number; riders: number; known: boolean }[]>(st.map((s) => [s.id, []]));
+  const at = new Map<string, PlatformLine[]>(st.map((s) => [s.id, []]));
   for (const l of lines) {
-    const dm = lineDemand(l.id);
-    l.stops.forEach((sid, k) => at.get(sid)?.push({ line: l, boardings: dm?.boardings[k] ?? 0, riders: dm ? ridersAt(dm, l.stops.length, k) : 0, known: !!dm }));
+    const back = world.value?.lineStats[l.id]?.backRun;
+    for (const [sid, entry] of ridersAt(l, back, lineDemand(l.id), at)) at.get(sid)!.push(entry);
   }
 
   // each line's biggest changes at each platform, both directions, inside the complex only

@@ -21,7 +21,7 @@
 // upkeep by length, a ferry's share of each port's upkeep half to each side; a bus takes no share of the
 // stations it stops at, as `line_upkeep`), so they sum to its fares and its upkeep share too.
 
-import { runsFit, stretchIndex } from "./lineRuns";
+import { run0Stop, runsFit, stretchIndex } from "./lineRuns";
 import { computed } from "@preact/signals";
 import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, lineFareMul, type Fares } from "./fareCurve";
@@ -165,38 +165,47 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     let f = curves.get(lf);
     if (!f) curves.set(lf, (f = faresOf(lf, lf)));
     const { from } = scalesOf(g, sl, byId, lf);
-    const pk = new Array<number>(n - 1).fill(0), pkBack = new Array<number>(n - 1).fill(0);
+    const pk = new Array<number>(n - 1).fill(0), pkBack = new Array<number>((st.backRun?.length ?? n) - 1).fill(0);
     const backPieces = placedBack.get(l.id);
     const split = stretchIndex(n, 1, 0);
-    let separate = 0;
     for (const seg of dm.loads) {
       if (seg.length !== km.length) continue;
-      // run 1's stretch j covers run 0's stretch n - 2 - j
       for (let j = 0; j < seg.length; j++) {
         const riders = seg[j] * km[j] * from[j];
-        if (st.backRun && j >= split) { separate += riders; continue; }
-        pk[j < split ? j : 2 * n - 3 - j] += riders;
-        if (j >= split) pkBack[2 * n - 3 - j] += riders;
+        if (j < split) pk[j] += riders;
+        else {
+          const m = j - split;
+          pkBack[m] += riders;
+          // Keep mirrored lines' original summation order, including when the two runs use different tracks.
+          if (!st.backRun) pk[run0Stop(l.stops, undefined, m + 1)] += riders;
+        }
       }
     }
-    let pkAll = separate;
+    let pkAll = 0;
     for (const v of pk) pkAll += v;
+    if (st.backRun) for (const v of pkBack) pkAll += v;
     if (!(pkAll > 0)) continue;
     const fx = dm.fareX?.reduce((a, b) => a + b, 0) ?? 0;
     const mul = lineFareMul({ id: l.id, fast: st.fast, ferry: !!st.bus?.ferry, boat: boatOf(st.bus), bus: !!st.bus && !st.bus.ferry, brt: !!st.bus?.brt }, lf);
     const base = E * f.base * (based.get(l.id) ?? 0);
     const fareOf = (riders: number) => E * (mul * f.perKm * riders + fx * riders / pkAll) + base * riders / pkAll;
-    if (separate) spread((backPieces ?? pieces!).flat(), (p, sh) => (p.m.fares += fareOf(separate) * sh));
-    for (let s = 0; s < n - 1; s++) {
-      if (figs) figs[s].fares += fareOf(pk[s]);
-      else if (backPieces && !st.backRun) {
-        // the riders of run 1 pay on the track it runs
-        const [out, back] = [fareOf(pk[s] - pkBack[s]), fareOf(pkBack[s])];
-        spread(pieces![s], (p, sh) => (p.m.fares += out * sh));
-        spread(backPieces[n - 2 - s], (p, sh) => (p.m.fares += back * sh));
-      } else {
-        const fare = fareOf(pk[s]);
-        spread(pieces![s], (p, sh) => (p.m.fares += fare * sh));
+    const place = (rows: Span[][], paid: number[]) => {
+      for (let j = 0; j < paid.length; j++) {
+        const fare = fareOf(paid[j]);
+        spread(rows[j], (p, sh) => (p.m.fares += fare * sh));
+      }
+    };
+    if (figs) {
+      for (let j = 0; j < pk.length; j++) figs[j].fares += fareOf(pk[j]);
+    } else {
+      if (backPieces && !st.backRun) {
+        for (let j = 0; j < pk.length; j++) pk[j] -= pkBack[run0Stop(l.stops, undefined, j + 1)];
+      }
+      place(pieces!, pk);
+      if (backPieces) place(backPieces, pkBack);
+      else if (st.backRun) {
+        const fare = fareOf(pkBack.reduce((a, b) => a + b, 0));
+        spread(pieces!.flat(), (p, sh) => (p.m.fares += fare * sh));
       }
     }
   }

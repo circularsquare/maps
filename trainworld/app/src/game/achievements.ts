@@ -5,7 +5,7 @@
 // second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
 // once its first final result is in: everything met then is recorded and nothing is toasted.
 
-import { paired, runsOf } from "./lineRuns";
+import { run0Stop, runsOf, stretchIndex } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
 import { CITIES, cityById, type CityId } from "./cities";
 import { complexes } from "./complexView";
@@ -360,16 +360,20 @@ function longestRide(l: LineInput, st: LineStats, loads: Float32Array[], board: 
   if (board.some((p) => p.length !== n + (st.backRun?.length ?? n)) || board.length !== loads.length) return 0;
   const T = t0[n - 1];
   let best = 0;
-  for (let r = 0; r < (paired(n, st.backRun?.length) ? 2 : 1); r++) {
-    const t = (k: number) => (r === 0 ? t0[k] : T - t0[n - 1 - k]);
+  for (let r = 0; r < 2; r++) {
+    const count = r === 0 ? n : st.backRun?.length ?? n;
+    const times = r === 0 ? t0 : Array.from({ length: count }, (_, m) => {
+      const k = run0Stop(l.stops, st.backRun, m);
+      return k < 0 ? NaN : T - t0[k];
+    });
     // boardings up to each stop of this run, per period
-    const upTo = board.map((p) => { const s = new Float64Array(n); let a = 0; for (let k = 0; k < n; k++) s[k] = a += p[r * n + k]; return s; });
-    for (let a = 0; a < n - 1; a++) {
-      for (let b = a; b < n - 1; b++) {
-        const dur = t(b + 1) - t(a);
-        if (dur < SLEEPER_S || dur <= best) continue;
+    const upTo = board.map((p) => { const s = new Float64Array(count); let a = 0; for (let k = 0; k < count; k++) s[k] = a += p[r * n + k]; return s; });
+    for (let a = 0; a < count - 1; a++) {
+      for (let b = a; b < count - 1; b++) {
+        const dur = times[b + 1] - times[a];
+        if (!(dur >= SLEEPER_S && dur > best)) continue;
         let sure = 0;
-        for (let p = 0; p < loads.length; p++) sure += Math.max(0, loads[p][r * (n - 1) + b] - (upTo[p][b] - upTo[p][a]));
+        for (let p = 0; p < loads.length; p++) sure += Math.max(0, loads[p][stretchIndex(n, r, b)] - (upTo[p][b] - upTo[p][a]));
         if (sure >= SLEEPER_RIDERS) best = dur;
       }
     }

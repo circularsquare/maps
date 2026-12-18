@@ -6,7 +6,7 @@
 // Lines sharing track are drawn side by side (T-1799), each band its own line's width, so a trunk's
 // ribbon is their sum; folded back over each other zoomed out (renderer.ts).
 
-import { figuresFit, paired } from "../game/lineRuns";
+import { backLoadAt, backLoads, figuresFit } from "../game/lineRuns";
 import { gauge } from "../game/boarding";
 import { lineLoadsFor, type DemandView } from "../game/demand";
 import { loadFailure, tripsOff } from "../game/loading";
@@ -63,15 +63,14 @@ export const PENDING = -2;
 /** Riders a day on each stop-to-stop stretch of run 0, both directions, every period (the purpose
  * filter's purpose only); null when demand has no answer that fits the line's `stops`, its last
  * answer for other stops carried onto them (T-1419). */
-function stretchDay(dv: DemandView | null, lineId: string, stops: readonly string[], purpose: PurposeFilter, key?: StopKey): Float32Array | null {
+function stretchDay(dv: DemandView | null, lineId: string, stops: readonly string[], purpose: PurposeFilter, key?: StopKey, back?: readonly string[]): Float32Array | null {
   const n = stops.length;
-  const back = dv?.lines.get(lineId)?.backCount;
-  const all = dv ? lineLoadsFor(dv, lineId, purpose, stops, key, back) : undefined;
+  const all = lineLoadsFor(dv, lineId, purpose, stops, key, back?.length);
   if (!all?.length || n < 2) return null;
   const day = new Float32Array(n - 1);
   for (const shown of all) {
-    // run 1 runs the stops backwards: its stretch j covers run 0's stretch n - 2 - j
-    for (let k = 0; k < n - 1; k++) day[k] += shown[k] + (paired(n, back) ? shown[n - 1 + (n - 2 - k)] : 0);
+    const projected = backLoads(shown, stops, back);
+    for (let k = 0; k < n - 1; k++) day[k] += shown[k] + backLoadAt(shown, stops, back, k, projected);
   }
   return day;
 }
@@ -103,13 +102,14 @@ function lineNumbers(w: WorldView, dv: DemandView | null, period: number, purpos
     const v = numsKept.get(l.id, [l, st, dm, pm, factor, period, purpose, key], (): LineNums | null => {
       const n = l.stops.length;
       const loads = dm?.loads[period];
-      const perDay = stretchDay(dv, l.id, l.stops, purpose, key);
+      const perDay = stretchDay(dv, l.id, l.stops, purpose, key, st?.backRun);
       if (!st || st.status !== "running" || !perDay || n < 2) return null;
-      if (!loads || !figuresFit([loads], n, st.backRun?.length)) return { perDay, g0: null, g1: null };
+      if (!loads || !figuresFit([loads], n, st.backRun?.length, dm)) return { perDay, g0: null, g1: null };
       const trains = l.tphP[period] * hours;
       const g0 = new Float32Array(n - 1), g1 = new Float32Array(n - 1);
+      const projected = backLoads(loads, l.stops, st.backRun);
       for (let k = 0; k < n - 1; k++) {
-        const a = loads[k], b = paired(n, dm?.backCount) ? loads[n - 1 + (n - 2 - k)] : 0;
+        const a = loads[k], b = backLoadAt(loads, l.stops, st.backRun, k, projected);
         g0[k] = trains > 0 ? gauge(a / trains * factor, st.cars) : -1;
         g1[k] = trains > 0 ? gauge(b / trains * factor, st.cars) : -1;
       }
@@ -133,7 +133,7 @@ export function busiestDay(w: WorldView, dv: DemandView | null, purpose: Purpose
     if (st?.status !== "running") continue;
     best = Math.max(best, kept.get(l.id, [l, st, purpose, key], () => {
       let most = 0;
-      const day = stretchDay(dv, l.id, l.stops, purpose, key);
+      const day = stretchDay(dv, l.id, l.stops, purpose, key, st.backRun);
       if (day) for (const v of day) most = Math.max(most, v);
       return most;
     }));

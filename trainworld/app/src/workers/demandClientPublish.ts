@@ -572,8 +572,8 @@ export class DemandClientPublish {
       const t1 = performance.now();
       const base = (st.base ??= this.days);
       const was = this.h.log.find((x) => x.version === base[0].view?.version)?.layout ?? [];
-      const layoutWas = new Map(was.map((l) => [l.id, l])), layoutNow = new Map(fresh.map((l) => [l.id, l]));
-      const levels = PERIODS.map((p) => p.demand), ids = fresh.map((l) => l.id);
+      const layoutWas = new Map(foldedLayout(was).map((l) => [l.id, l])), layoutNow = new Map(foldedLayout(fresh).map((l) => [l.id, l]));
+      const levels = PERIODS.map((p) => p.demand), ids = [...layoutNow.keys()];
       // (the fares rule once: every kind of day's figures of a solve are at its fares; T-2188: a step of a whole solve too,
       // whose unsolved periods keep the shown riders, which would then pay the new fares: a fare edit in a one-city game)
       const held = new Set(ids.filter((id) => { const g = ests[0].view?.lines.get(id); return !!g && !takesMarketless(base[0].view?.lines.get(id), g); }));

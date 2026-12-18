@@ -7,7 +7,7 @@
 // tool's own tag. Trains, stations, platform crowds and station demand circles have tags of their
 // own (T-194, networkTips.ts).
 
-import { paired } from "../game/lineRuns";
+import { backLoadAt } from "../game/lineRuns";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { clock } from "../game/clock";
@@ -62,13 +62,12 @@ import type { BuildingInput } from "../game/types";
  * `purpose`: the map's purpose filter (T-158), that purpose's riders only. */
 export function dailyRiders(dv: DemandView | null, lineId: string, stopIds: readonly string[], k: number, purpose: PurposeFilter = "all"): number | null {
   const stops = stopIds.length;
-  const back = dv?.lines.get(lineId)?.backCount;
-  const loads = lineLoadsFor(dv, lineId, purpose, stopIds, stopKey, back);
+  const back = world.peek()?.lineStats[lineId]?.backRun;
+  const loads = lineLoadsFor(dv, lineId, purpose, stopIds, stopKey, back?.length);
   if (!loads?.length || stops < 2 || k < 0 || k > stops - 2) return null;
   let sum = 0;
   for (const p of loads) {
-    // run 1 runs the stops backwards: its stretch j covers run 0's stretch n - 2 - j
-    sum += p[k] + (paired(stops, back) ? p[stops - 1 + (stops - 2 - k)] : 0);
+    sum += p[k] + backLoadAt(p, stopIds, back, k);
   }
   return sum;
 }

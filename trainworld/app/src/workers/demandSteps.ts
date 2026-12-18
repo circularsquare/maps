@@ -1,5 +1,7 @@
-import { atStop, paired } from "../game/lineRuns";
+import { atStop, runStops } from "../game/lineRuns";
 import type { DayDemand, LineDemand, StationDemand } from "../game/demand";
+
+type Layout = { stops: string[]; back?: string[]; returnRow?: { stops: string[] } };
 
 /**
  * T-2624: one step of a local result as its periods come in (the morning peak first). The lines in `ids` take
@@ -15,7 +17,7 @@ import type { DayDemand, LineDemand, StationDemand } from "../game/demand";
  */
 export function localStep(
   shown: DayDemand, base: DayDemand, est: DayDemand, solved: readonly boolean[], levels: readonly string[], ids: readonly string[],
-  layoutNow: ReadonlyMap<string, { stops: string[]; back?: string[] }>, layoutWas: ReadonlyMap<string, { stops: string[]; back?: string[] }>,
+  layoutNow: ReadonlyMap<string, Layout>, layoutWas: ReadonlyMap<string, Layout>,
   keep: (id: string) => boolean,
 ): DayDemand {
   const view = shown.view, from = base.view, got = est.view;
@@ -25,16 +27,14 @@ export function localStep(
   const delta = new Map<string, [number, number]>();
   const add = (id: string, b: number, a: number) => { const d = delta.get(id); if (d) { d[0] += b; d[1] += a; } else delta.set(id, [b, a]); };
   // a line's boardings and alightings a day at its stations, signed
-  const stationsOf = (l: LineDemand, at: { stops: string[]; back?: string[] }, sign: number) => {
+  const stationsOf = (l: LineDemand, at: Layout, sign: number) => {
     const n = at.stops.length;
+    const back = l.backCount === undefined ? runStops(at.back ?? at.stops, undefined, 1) : at.returnRow?.stops;
     for (let q = 0; q < P; q++) {
       const b = l.board?.[q], a = l.alight?.[q];
-      if (!b || !a || b.length !== n + (l.backCount ?? n)) continue;
-      for (let k = 0; k < n; k++) {
-        const i = k, j = 2 * n - 1 - k, sa = at.stops[k], sb = at.back?.[k] ?? sa;
-        add(sa, sign * b[i], sign * a[i]);
-        if (paired(n, l.backCount)) add(sb, sign * b[j], sign * a[j]);
-      }
+      if (!b || !a || b.length !== n + (l.backCount ?? n) || a.length !== b.length) continue;
+      at.stops.forEach((id, k) => add(id, sign * b[k], sign * a[k]));
+      if (back?.length === b.length - n) back.forEach((id, k) => add(id, sign * b[n + k], sign * a[n + k]));
     }
   };
   const sum = (v: Float32Array | undefined) => { let s = 0; if (v) for (let k = 0; k < v.length; k++) s += v[k]; return s; };
@@ -44,7 +44,9 @@ export function localStep(
     // (a line with no shown figures, new or from a cached result, waits for the whole local result)
     if (!was?.board || !was.alight || !was.loads || !was.stops || !now?.board || !now.alight || !now.loads || !at || !keep(id)) continue;
     if (was.board.length !== P || now.board.length !== P) continue;
-    const sameStops = was.backCount === now.backCount && was.stops.join() === at.stops.join();
+    const wasAt = layoutWas.get(id);
+    const sameStops = was.backCount === now.backCount && was.stops.join() === at.stops.join()
+      && wasAt?.returnRow?.stops.join() === at.returnRow?.stops.join();
     const edited = !sameStops || (!!was.tph && !!now.tph && was.tph.join() !== now.tph.join()) || (was.cars !== undefined && now.cars !== undefined && was.cars !== now.cars);
     const riders = (l: LineDemand, q: number) => sum(l.board![q]);
     const level = new Map<string, { now: number; was: number; q: number }>();
@@ -88,7 +90,6 @@ export function localStep(
     const allHigh = levels.every((l, q) => l !== "high" || solved[q]);
     const line: LineDemand = { ...now, ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: allHigh ? now.fullestPct : was.fullestPct, boardings, tripStarts: tripStarts.length === P ? tripStarts : undefined, loads, board, alight, arrive, fareX, baseX };
     lines.set(id, line);
-    const wasAt = layoutWas.get(id);
     stationsOf(was, wasAt?.stops.join() === was.stops.join() ? wasAt : { stops: was.stops }, -1);
     stationsOf(line, at, 1);
   }
