@@ -1,5 +1,7 @@
 # T-6930 / T-6935 plan: a line put back is put back verbatim
 
+**Call made mid-build, 12-17 23:57 (orchestrator, to t6930):** Review findings: trainworld/notes/T-6930-review2.md (main tree). Fix finding 2: add write_line_with_service, put_line_with_service and RestoreLine to held-saves.mjs loadName. Skip finding 1 (undo_worse): the plan keeps it on the live set_line because it does not put the track back, so its stops must be worked out on the current network; leave it and say so in your notes. Then run agent_cargo.py test --full, agent_cargo.py wasm, and the held saves with --new (all 40 saves: L30 on helsinki-day-75 and day-77 must come out 588.9 m and nothing else moves), and the gates (--change fix). A failing test: fix your own code; ask (question.py) before changing a test's expected result, loosening a check or changing a rule. Report with the held-saves verdict lines.
+
 ## Model
 Invariant (R102): applying an inverse hands every line back exactly as it was stored, `stops` and `runs` included,
 whatever order the inverse batch puts track and lines back in. Only a live edit derives `runs` (`autofill`) and
