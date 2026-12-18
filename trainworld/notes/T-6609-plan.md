@@ -1,5 +1,7 @@
 # T-6609 plan: track rules about 30% shorter, and checked complete at every landing
 
+**Call made mid-build, 12-18 11:13 (orchestrator, to t6609):** From the orchestrator: the plan is 3 days old, and docs/track-rules.md has changed since (today: E19, R10, D1, D2, E25 rows edited by T-6955, T-6945, T-6934). Re-check the plan's row list against master's file before you cut, keep every rule's meaning, and list in your report any row whose meaning you think changes (that goes to Anita before landing).
+
 Read-only plan, 12-15, on master 493d60a24, with T-6519's tree (rewords R3, adds R91) read by `git diff`. Paths are under
 `trainworld/` unless they start with `sim/src/track/` (written as bare names, as the rules page does). Nothing was run
 except word counts.
