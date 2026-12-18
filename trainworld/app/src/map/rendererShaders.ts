@@ -17,7 +17,7 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
-import { HSR_WHITE_SHARE, LINE_K, TRACK_K } from "./strokeWidth";
+import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, TRACK_K } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -289,6 +289,7 @@ float unpickedAt(int at, vec2 p) {
 }
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
+${LINE_SPREAD_GLSL}
 ${RIBBON_PULL_GLSL}
 ${PAIR_LOOK_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -393,13 +394,9 @@ void main() {
   bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
   float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
   float bandW = (1.0 - bandOut) * muteW;
-  // a line on a double as one stroke covers it drawn on each of the two tracks (T-5878: so a pair row on the double's
-  // middle reaches both); lines sharing track side by side keep their slots, taking the pair's width as the bands fold
-  bool ramping = !tBand && (a_start_ref.w != 0 || a_end_ref.w != 0);
-  float paired = ramping ? clamp(bandOut / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0) : (shared ? bandOn : 0.0);
+  float bandShare = bandOn * clamp(mix(band0.z, band1.z, along) / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
   bool builtLine = u_kind == 1 && !trafficLine && !bpLine;
   float lv = mix(lane0, lane1, along);
-  float pairW = (builtLine ? lv : lfm) * G * (1.0 - paired);
   float extra = sel ? u_width.y : 0.0;
   bool full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
@@ -419,6 +416,10 @@ void main() {
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
   float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
   float wl = mix(core, lt, t);
+  float loneW = mix(u_width.x * wmul * lineK * muteW + extra, lt * muteW, t);
+  if (u_cap > 0.0) loneW = min(loneW, u_cap);
+  float loneSpread = lineSpreadPx(lv * G, lineGrowth(G, loneW), loneW, 0.0);
+  float pairW = bpLine ? lfm * G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
   float lineWidth = u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra;
   if (builtLine) lineWidth = mix(lineWidth, lt * muteW, t);
   if (u_cap > 0.0) lineWidth = min(lineWidth, u_cap);
@@ -440,7 +441,7 @@ void main() {
     // Grow only the outside edge, leaving the gap and every slot reader in place.
     if (shared && !trafficLine && !bpLine) {
       float n = mix(a_across.z * ${COUNT_RANGE} + band0.w, a_across.w * ${COUNT_RANGE} + band1.w, along);
-      float lone = u_width.x * wmul * lineK + lv * G;
+      float lone = u_width.x * wmul * lineK + loneSpread;
       pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
       w += abs(pairEdge) * bandOn;
     }

@@ -7,9 +7,9 @@
 // Run with: npx vite-node src/map/strokeWidth.test.ts
 import { LANE_ONE } from "./networkTypes";
 import "./testLocation";
-import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep } from "./rendererParts";
+import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep } from "./rendererParts";
 import { STROKE_FS, STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
-import { HSR_WHITE_SHARE, bpRailsPx, bpTrackPx, linePx, lineWidthPx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { HSR_WHITE_SHARE, LINE_K, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
@@ -38,12 +38,12 @@ const marks = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe = vec4\([^,]+,\s*hs\);/g, "v_stripe_hs = hs;")
   .replace(/v_stripe\.xy = [^;]+;/g, "")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; w: number; cw: number; lane_off: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number } | null;
+type Drawn = { core: number; w: number; cw: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number } | null;
 const drawnOf = new Function("env", `with (env) {
 let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_w = 0;
 ${body}
 ${marks}
-return { core, w, cw, lane_off, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w };
+return { core, w, cw, lane_off, pairW, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -53,7 +53,16 @@ const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-const glsl = { abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0 };
+const growthBody = /float lineGrowth\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+const spreadBody = /float lineSpreadPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+assert(growthBody && spreadBody, "STROKE_VS missing LINE_SPREAD_GLSL");
+const shaderGrowth = new Function("G", "partAt", "clamp", growthBody) as (G: number, partAt: number, cl: typeof clamp) => number;
+const shaderSpread = new Function("g", "growth", "W", "ribbon", "max", spreadBody) as (g: number, growth: number, W: number, ribbon: number, max: typeof Math.max) => number;
+const glsl = {
+  abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
+  lineGrowth: (G: number, partAt: number) => shaderGrowth(G, partAt, clamp),
+  lineSpreadPx: (g: number, growth: number, W: number, ribbon: number) => shaderSpread(g, growth, W, ribbon, Math.max),
+};
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
@@ -158,7 +167,9 @@ for (let i = 90; i <= 200; i++) {
     const mode = traffic && t > 0 ? 2 : 0;
     const one = stroke(0, mode)!, pair = stroke(1, mode)!;
     const outer = mode === 0 ? pair.w : pair.w + 2 * pair.lane_off;
-    assert(Math.abs(outer - one.w - G) <= 0.5, `high speed, traffic ${traffic}, zoom ${zoom}: middle ${outer} px, two tracks ${one.w + G} px`);
+    const loneW = mix(lineRampPx(zoom, 1, 1) * (traffic ? TRAFFIC_WIDTH * W_MIN : LINE_K), share * G, t);
+    const wantGap = mode === 0 ? lineSpreadPx(G, lineGrowth(G, loneW), loneW) : G;
+    assert(Math.abs(outer - one.w - wantGap) <= 0.5, `high speed, traffic ${traffic}, zoom ${zoom}: middle ${outer} px, two tracks ${one.w + wantGap} px`);
     assert(one.stripe === 0 && pair.stripe === 0 && one.offset === 0 && pair.offset === 0, "high speed line paints centred white only, no stripe");
     assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - t)), "single high speed white is a third of cw times (1 - t)");
     assert(near(pair.wire, mode > 1 ? 0 : (HSR_WHITE_SHARE / 2) * pair.cw), "parted double rail paints no per-rail white");
@@ -177,17 +188,18 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
     })!;
     const what = [kind.name, zoom, mute, cap, lane].join(" ");
     const pair = stroke(lane);
-    const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + gap) : 0;
+    const spread = lineSpreadPx(gap, lineGrowth(G, width), width);
+    const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + spread) : 0;
     const isMid = (pair.flags & 256) !== 0;
     assert(isMid === (!!kind.hsr && cap === 0), what + ": MIDDLE flag");
     const clear = isMid ? 0 : Math.max(0, pair.innerGap * 2);
     const white = Math.max(isMid ? Math.max(0, pair.innerGap * 2) : clear, kind.hsr ? 2 * pair.wire : 0), ink = (pair.w - white) / 2;
     assert(near(stroke(0).w, Math.max(1, width)), what + ": single width");
-    assert(near(pair.w, Math.max(1, width + gap)), what + ": double width");
-    assert(near(clear, isMid ? 0 : Math.max(0, gap - width)), what + ": transparent centre");
-    assert(near(white, Math.max(stripe, gap - width)), what + ": centre middle");
-    assert(near(Math.max(0, 2 * stroke(lane, 2).innerGap), Math.max(0, gap - width - 2)), what + ": casing");
-    const expectedWhite = Math.max(stripe, gap - width), expectedInk = (Math.max(1, width + gap) - expectedWhite) / 2;
+    assert(near(pair.w, Math.max(1, width + spread)), what + ": double width");
+    assert(near(clear, isMid ? 0 : Math.max(0, spread - width)), what + ": transparent centre");
+    assert(near(white, Math.max(stripe, spread - width)), what + ": centre middle");
+    assert(near(Math.max(0, 2 * stroke(lane, 2).innerGap), Math.max(0, spread - width - 2)), what + ": casing");
+    const expectedWhite = Math.max(stripe, spread - width), expectedInk = (Math.max(1, width + spread) - expectedWhite) / 2;
     assert(Math.abs(ink - expectedInk) <= 0.25, what + ": colour span");
     if (last) {
       // At high zoom even 0.05 zoom moves real rails several pixels. Bound the step beyond that motion.
@@ -403,8 +415,8 @@ for (const zoom of [10, Z]) for (const k of kinds) for (const [view0, look] of v
         const one = rail ? rail(z) * (mode === 0 ? look.oneHsr ?? 1 : 1) : 0;
         if (mode === 0 && lane > 0) {
           // a double (or a parted split) drawn as one stroke covers its two tracks at their true spacing; a line's
-          // stroke on it is the line drawn on each track (floored lines aside)
-          const want = rail && layer ? layer(pieceOuterPx(one, G, 2)) : single > 1 ? single + G : NaN;
+          // stroke on it adds the spread owner's spacing term (floored lines aside)
+          const want = rail && layer ? layer(pieceOuterPx(one, G, 2)) : single > 1 ? single + lineSpreadPx(G, lineGrowth(G, single), single) : NaN;
           if (!Number.isNaN(want)) assert(near(d.w, want), `${what} is ${d.w} px, not its two tracks ${G} px apart, ${want}`);
           n++;
           continue;
@@ -558,3 +570,49 @@ for (const [view, v] of pairViews) {
 }
 assert(misses.length === 0, `a pair row's stroke does not cover its two rails:\n${misses.join("\n")}`);
 console.log(`strokeWidth: a pair row's stroke covers both rails of its double in ${pairViews.length} views, zoom 10 to 20; ok`);
+
+// T-6592 L2 / T-6998 L1 invariant: built line double-track spread comes from strokeWidth.ts (`lineGrowth`, `lineSpreadPx`),
+// using the line's eased unbanded width `partAt` in both views, scaled by (1 - bandShare) in ribbons, with no zoom jump.
+let spreadCases = 0;
+const spreadViews = [
+  { name: "Line", traffic: 0, wmul: 1 },
+  { name: "Traffic thin", traffic: 1, wmul: TRAFFIC_WIDTH * W_MIN },
+  { name: "Traffic mid", traffic: 1, wmul: 1 },
+  { name: "Traffic busy", traffic: 1, wmul: 2.5 },
+];
+for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, MUTE![0]]) for (const cap of [0, 4]) for (const lane of [1, 2.5]) {
+  let last: { w: number; expected: number } | undefined;
+  for (let i = 180; i <= 400; i++) {
+    const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
+    assert(Math.abs(lineGrowth(G, LANE_PART_PX) - z) < 1e-9, `lineGrowth(G, LANE_PART_PX) != laneState.grow at z=${zoom}`);
+    const ramp = lineRampPx(zoom, 1, 1), lt = share * G * (kind.tram ? TRAM_WIDTH : 1);
+    const lineK = sv.traffic ? 1 : (kind.tram ? TRAM_WIDTH : LINE_K);
+    const baseW = ramp * sv.wmul * lineK * mute;
+    const loneW = Math.min(cap || Infinity, mix(baseW, lt * mute, t));
+    const oneW = Math.min(cap || Infinity, sv.traffic ? baseW : mix(baseW, lt * mute, t));
+    const g = lane * G, growth = lineGrowth(G, loneW), spread = lineSpreadPx(g, growth, loneW);
+    assert(near(glsl.lineGrowth(G, loneW), growth) && near(glsl.lineSpreadPx(g, growth, loneW, 0), spread), `GLSL spread twin differs at z=${zoom}`);
+    const mk = (ln: number, bandOn = 0, zLoss = 0) => drawnOf({
+      ...env({ kind: 1, traffic: sv.traffic, z, flags: 0, lane: ln, mode: 0, t, lt: share * G, G, width: ramp, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
+      a_wmul: { x: sv.wmul, y: 0, z: 0 }, u_mute: { x: mute }, u_cap: cap,
+      u_band: bandOn, bandEnd: () => ({ x: 0, w: 0, z: zLoss }),
+    })!;
+    const what = `${kind.name} ${sv.name} mute=${mute} cap=${cap} lane=${lane} z=${zoom}`;
+    const one = mk(0), pair = mk(lane);
+    assert(near(pair.pairW, spread), `${what}: shader pairW ${pair.pairW} != ${spread}`);
+    const expectedW = Math.max(1, oneW + spread);
+    assert(near(pair.w, expectedW), `${what}: double w ${pair.w} != ${expectedW}`);
+    if (G <= (4 / 7) * loneW && g <= loneW) assert(near(spread, 0) && near(pair.w, one.w), `${what}: double differs from single before growth`);
+    if (cap === 0) assert(pair.w / 2 >= g / 2 - 1e-6, `${what}: rails outside stroke (${pair.w / 2} < ${g / 2})`);
+    for (const bs of [0.5, 1]) {
+      const rib = mk(lane, bs, 1 - BAND_SHARE);
+      const ribLoneW = cap > 0 ? Math.min(cap, mix(ramp * lineK * mute, lt * mute, t)) : loneW;
+      const wantRib = lineSpreadPx(g, lineGrowth(G, ribLoneW), ribLoneW, bs);
+      assert(near(rib.pairW, wantRib), `${what}: ribbon (${bs}) pairW ${rib.pairW} != ${wantRib}`);
+    }
+    if (last) assert(Math.abs(pair.w - last.w - (expectedW - last.expected)) <= 0.5, `${what}: width jump`);
+    last = { w: pair.w, expected: expectedW };
+    spreadCases++;
+  }
+}
+console.log(`strokeWidth: ${spreadCases} double-track spread invariant cases; ok`);

@@ -142,9 +142,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   both, a track's width plus 4 m, so far out a double or four-track piece reads as one track; past that each is drawn
   on its own, a gap showing between them. In the Direction view that one stroke is split lengthwise, each half its own
   track's colour (Anita 12-11). In Line view the width of each track of a line eases from its ramp to 2.4 m as
-  the 4 m spacing grows from 7 to 10 CSS px. A double draws as one stroke that width plus the spacing until
-  the gap between the two individual strokes can replace the centre stripe (zero for ordinary rail). From then
-  on each stroke follows its own track. As spacing grows from 10 to 16 px the width narrows to 1.92 m
+  the 4 m spacing grows from 7 to 10 CSS px. A built line on double track draws as one stroke at its single-track width
+  until 4 m on screen reaches 4/7 of its eased unbanded width (`lineGrowth`, `lineSpreadPx` in `map/strokeWidth.ts`),
+  then grows to its width plus the true spacing by the time 4 m reaches that width (never narrower than covers both
+  rails, and zero inside a ribbon); once the gap between its two tracks is wider than one track, a see-through gap
+  opens between them (a pale middle with a thin centre line on high-speed doubles). As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A
