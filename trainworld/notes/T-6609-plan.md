@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 11:13 (orchestrator, to t6609):** From the orchestrator: the plan is 3 days old, and docs/track-rules.md has changed since (today: E19, R10, D1, D2, E25 rows edited by T-6955, T-6945, T-6934). Re-check the plan's row list against master's file before you cut, keep every rule's meaning, and list in your report any row whose meaning you think changes (that goes to Anita before landing).
 
+**Call made mid-build, 12-18 11:51 (orchestrator, to t6609):** The landing's rebase onto master stopped on a conflict in trainworld/docs/track-rules.md (your tree is mid-rebase). Today's landings edited rows you shortened: T-6945 (R10's Check: two t6945 tests, validate/check_anchor in Code), T-6934 (D1 Code gains turn_room, E25 Check gains t6934_unrouted_new_line_no_turnback_room_refuses_no_room, E25 wording), T-6955 (E19), T-6978 (R102's test). Resolve by keeping your shortened prose and folds while carrying over every Code and Check entry and wording change master added; change no rule's meaning. Then node trainworld/checks/agent-tree.mjs continue t6609, run node trainworld/checks/track-rules.mjs and gates.mjs --change docs, and report the new word and row counts with Fate: done.
+
 Read-only plan, 12-15, on master 493d60a24, with T-6519's tree (rewords R3, adds R91) read by `git diff`. Paths are under
 `trainworld/` unless they start with `sim/src/track/` (written as bare names, as the rules page does). Nothing was run
 except word counts.
