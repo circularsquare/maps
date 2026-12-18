@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-17 19:15 (orchestrator, to t6900):** Anita on your Berlin sheet (12-17): 'it still occasionally goes solid when i dont think it should'. In your report, name each place on the refreshed sheet where a line reads as one solid band instead of two tracks (view, zoom, between stations or at the island), and why. Fix the ones that are Line view and in this landing's scope; list the rest for T-6908/T-6909.
 
+**Call made mid-build, 12-17 19:16 (orchestrator, to t6900):** Change to my last answer, from Anita (12-17): 'lets also remove the grey stripe. i think its confusing cuz it looks like a track.' So do your proposal: omit the grey stripe (mode 1) on all built high speed track in parted Line view, unused track included; Traffic, overlays, blueprint and ghost stay as they are. No coverage data needed.
+
 Written against master 106373aba. Read only; nothing run. Cause and pixel samples: notes/hs-drawing-2026-12-17.md (the
 survey); earlier: notes/line-width-changes-2026-12-14.md. Her pictures: artifacts/trainworld/review/hs-drawing-2026-12-17/her-2..6.png.
 **Over 150 minutes in all (about 205), so three landings, each its own task:** T-6900 is landing 1; the orchestrator
