@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-18 10:29 (orchestrator, to t6967):** Pause from the orchestrator: Anita wants to discuss the high speed look more before anything else changes. Finish only the step you are on, make no further changes, and report where the tree stands (what the current build draws, and the findings you have checked so far) with Fate: left: waiting on her decision about the high speed look.
 
+**Call made mid-build, 12-18 10:31 (orchestrator, to t6967):** Anita: continue the high speed look, land it and put it on 8800 so we look at the same thing. Keep the in-stroke model. Fix finding 5 (parted double-track rails in Traffic view inside boxes each painting their own white on top of the box gap: no white on parted rails where the gap already shows between them; one white third per line, never three) and finding 3 (dotted white in thin ribbons inside boxes: make it read as a continuous stripe or, below the width where it can't, a steady lighter centre, never dots). Then shoot (e): a z17+ frame with two lines overlapping on a wide piece, and bare track alone in Line and Traffic view; and (c): the same frames for findings 2 and 4 on 8800 (a handful of shots, no sweep), saying for each whether it is new. Fix only what your change caused. Redo both sheets, rerun typecheck, tests, shader-varyings, gates, report with Fate: done.
+
 **Her call, 12-18 ~10:20, overrides the white pass below:** "my intentoin is that like we basically treat the line and
 its white center stroke as a unit and theyer just drawn as if theyre like one stroke". So each high speed stroke paints
 its white third in the same draw as its colour (inside the stroke, as today's wire does), at 1/3 of that stroke's drawn
