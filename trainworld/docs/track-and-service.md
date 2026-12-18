@@ -2751,7 +2751,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   line with high-speed trains charges its rate and its share of the curve's extra times the
   high-speed multiplier (`Fares.hsr`, default `HSR_FARE` 1.25 [was 1.5 until T-3338], 0 to 5, saved in the header; a save
   without one charges the default, a save with one keeps it); the base stays once a trip; a ferry line likewise with the Ferry multiplier
-  (`Fares.ferry`, default `FERRY_FARE` 1.00, `lineFareMul`, T-2195) and a bus line with the Bus multiplier
+  (`Fares.ferry`, default `FERRY_FARES` 1.5, 1, 1 by boat size, `lineFareMul`, T-2195) and a bus line with the Bus multiplier
   (`Fares.bus`, default `BUS_FARE` 0.80 [1.00 until T-3856; a save that set it keeps its own], 0 to 5 as the others, T-3028),
   a bus line on BRT with the BRT multiplier instead (`Fares.brt`, default `BRT_FARE` 1.00, T-3915). Each kind's row
   (high speed, Bus, BRT, each boat size) shows in the Money tab and Advanced fares only while one of its lines exists
