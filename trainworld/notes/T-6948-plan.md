@@ -1,5 +1,7 @@
 # T-6948 plan: the draw anchor moves only when float32 rounding at the view would show
 
+**Call made mid-build, 12-17 23:50 (orchestrator, to t6948):** I restored the four game json files to your tree's HEAD (that reset is mine, my brief was wrong to give it to you). Carry on with the plan.
+
 Written against master 5d2fad292 by p6948 (read-only). Profile behind it: notes/T-6946.md cause 1. Nothing here was run.
 
 ## What the anchor is for, and why a shader offset can't replace the move
