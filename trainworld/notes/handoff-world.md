@@ -19,11 +19,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live).
 4b. **Held fixes are work to prepare** (her 12-18: "we should have these prepared"): rule in orchestrator-world.md;
    status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
-   TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Running 12-18 ~11:10:
-   fit-board "before" measures (scratch/orchestrator/nocut-before.ps1, log scratch/nocut-before/summary.txt);
-   reach stage 1 helpers: A (UA, TR, CA; agent a86d75fbb7319745f, scratch/nocut-reach-a) and B (KH, TH, MM, PK, SA,
-   HT; agent a08b6dad2a5520ba9, scratch/nocut-reach-b). India 5, Brazil 5 already measured (T-6293): write to
-   borders.json with their combined jobs. Update the table at each step.
+   TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Done 12-18: all
+   ten measured with cut on the fit board; reaches proposed for all (table; findings in scratch/nocut-reach-a and -b;
+   Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine first: one
+   unit of 30 with kyi, so t3375-kyi's join is its no-cut conversion; UA 5 written to borders.json (uncommitted until
+   the job runs), dry preview running, then lift t3375-kyi. Then Cambodia (one unit phn-kh of 21; its held jobs touch
+   phn only, so add a KH solve after them). Update the table at each step.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
