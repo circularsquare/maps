@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-17 23:05 (orchestrator, answering t6900's question 5):** Keep the approved model. Report the Leeds four-track slivers and the Berlin terminal's striped single rail and crossover as remaining issues, each with its screenshot copied to artifacts/trainworld/review/ and a follow-up written out (line, title, context, goal) for me to file. Say plainly whether the four-track approach still shows a visible width jump where it meets the double, since that is what she called jarring. Question: "T-6900: sheet.png shows clean continuous white on paired HSR. At Berlin terminal the line uses one rail and a crossover, each still striped. Leeds curve-17.png still shows thin slivers on the four-track approach then 2 clean rails on the double, as predicted by the plan for 3+ tracks. I recommend retaining the approved model and reporting this as a remaining issue for another task. OK or change?"
 
+**Call made mid-build, 12-17 23:06 (orchestrator, answering t6900's question 6):** OK: leave them in your scratch folder and name each path in your report; I copy them to review at landing. Question: "T-6900: artifacts/trainworld/review is outside writable roots; please copy scratch/t6900/sheet.png, curve-17.png, after-island-16.5.png and dark.png to review at landing as in landing 1. OK?"
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
