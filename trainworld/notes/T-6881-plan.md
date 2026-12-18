@@ -1,5 +1,7 @@
 # T-6881 plan: no "Too many tracks meet here" refusal
 
+**Call made mid-build, 12-17 19:07 (orchestrator, to t6881):** Stop here: t6881_an_eight_track_station_takes_an_inlet_on_every_track failed 3 runs in a row. Don't run it again or change more code. In notes/T-6881.md write what the test expects, what it got on the last run (the assert lines), what you changed so far, and your read of why it still fails. Then report with Fate: left. A diagnosis takes it from there.
+
 ## Calls from the plan check (orchestrator 15, 12-17, notes/T-6881-check.md)
 - `ports_at` keeps the `n + 2` layout: the host's two codes are written into the two tail slots after the `n` piece ends, exactly where `derive_node` and the readers (`port_end`, `compiled_port_side`, `port_links`, `one_sided`) expect them, never pushed past them.
 - Widen the compiler-caught `u8` sites too: the `.moves` closures in `compile.rs` `drop_moves`, `wasm/conns_tests.rs` `has_crossing_move`, `wasm/crossover_tests.rs` `moves`, and `MeetEnd.port` in `net/conns.rs` `nearest_pairs`.
