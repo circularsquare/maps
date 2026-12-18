@@ -8,6 +8,7 @@ import { mainDemandByDay, demandView, platformTransfers } from "./demand";
 import { packArrivals, packRiders } from "./boarding";
 import { setDemandCostsSink } from "./openedZones";
 import type { ToClock } from "../workers/protocol";
+import { laterTask } from "../workers/yieldNow";
 
 export function attachClockFeeds(
   post: (msg: ToClock, transfer?: Transferable[]) => void,
@@ -24,7 +25,7 @@ export function attachClockFeeds(
   // the view each kind of day's riders were last sent from; the same view is not sent again (T-1209)
   let ridersSent: unknown[] = [];
   // T-715: a load clears the worker's riders; the next round sends them again even when they match the last game's
-  const forgetSent = () => { ridersSent = []; };
+  const forgetSent = () => { laterTask("clockRiders", null); ridersSent = []; };
   // Demand's riders for the boarding account (T-164): each new result, every kind of day's
   // (T-260); the trains and platforms of each hour read their own day's.
   effect(() => {
@@ -32,20 +33,25 @@ export function attachClockFeeds(
     // so the account reads the ordinary day's (track/boarding.rs `kind`)
     void resend.value;
     const soon = awaySoon.value, rush = rushSoon.value;
-    mainDemandByDay.value.slice(0, DAY_KINDS.length).forEach((d0, day) => {
-      const own = day === AWAY_DAY ? soon : day === OUT_DAY || day === BACK_DAY ? rush : null;
-      const d = own === false ? { view: null } : d0;
-      if (own !== null && !d.view) {
-        if (ridersSent[day]) post({ kind: "riders", packed: new Float32Array(0), day });
-        ridersSent[day] = null;
-        return;
-      }
-      if (d.view && d.view === ridersSent[day]) return;
-      ridersSent[day] = d.view;
-      const packed = d.view ? packRiders(d.view) : null;
-      // T-1255: with the riders who come to the platforms
-      const arrive = packed && d.view ? packArrivals(d.view) : null;
-      if (packed) post({ kind: "riders", packed, day, ...(arrive ? { arrive } : {}) }, arrive ? [packed.buffer, arrive.buffer] : [packed.buffer]);
+    const days = mainDemandByDay.value.slice(0, DAY_KINDS.length);
+    const game = getGameStamp();
+    laterTask("clockRiders", () => {
+      if (getGameStamp() !== game) return;
+      days.forEach((d0, day) => {
+        const own = day === AWAY_DAY ? soon : day === OUT_DAY || day === BACK_DAY ? rush : null;
+        const d = own === false ? { view: null } : d0;
+        if (own !== null && !d.view) {
+          if (ridersSent[day]) post({ kind: "riders", packed: new Float32Array(0), day });
+          ridersSent[day] = null;
+          return;
+        }
+        if (d.view && d.view === ridersSent[day]) return;
+        ridersSent[day] = d.view;
+        const packed = d.view ? packRiders(d.view) : null;
+        // T-1255: with the riders who come to the platforms
+        const arrive = packed && d.view ? packArrivals(d.view) : null;
+        if (packed) post({ kind: "riders", packed, day, ...(arrive ? { arrive } : {}) }, arrive ? [packed.buffer, arrive.buffer] : [packed.buffer]);
+      });
     });
   });
   // T-554: the changes between platforms of the solve shown, for when changing riders reach

@@ -14,6 +14,7 @@ import { world } from "./world";
 import { sameBuilt } from "./worldDiff";
 import type { ToClock } from "../workers/protocol";
 import type { FedDay, FedLine, WorkedFigures } from "../workers/protocolWorked";
+import { laterTask } from "../workers/yieldNow";
 
 export const fedLine = (x: LineDemand): FedLine => ({ ridersPerDay: x.ridersPerDay, boardings: x.boardings, tripStarts: x.tripStarts, backCount: x.backCount, loads: x.loads, board: x.board, alight: x.alight, fareX: x.fareX, baseX: x.baseX, stops: x.stops, tph: x.tph, cars: x.cars, solvedFares: x.solvedFares });
 /** the places as the stars read them, once per day's figures */
@@ -58,29 +59,32 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
     if (stale && (world.value === stale.world || (days === stale.days && figuresKept.value === stale.kept && !tripsOff.value && !loadFailure.value))) return;
     stale = null;
     const game = gameStamp.peek(), avg = settledDemand.value ?? undefined, starsWait = marketWaiting(avg);
-    // (each game's count starts again)
+    // (each game's count starts again; fed updates synchronously so moneyCaughtUp stays false until the worker answers)
     const was = fed.peek(), seq = was.game === game ? was.seq + 1 : 1;
     const W = world.peek()?.version ?? -1;
-    const out = DAY_KINDS.map((k): FedDay | null | undefined => {
-      const v = days[k]?.view ?? null, had = sentViews[k];
-      if (v === had) return undefined;
-      sentViews[k] = v;
-      if (!v) return null;
-      const lines: [string, FedLine][] = [];
-      for (const [id, x] of v.lines) if (had?.lines.get(id) !== x) lines.push([id, fedLine(x)]);
-      return { version: v.version, final: v.final, railTripsPerDay: v.railTripsPerDay, lines, order: [...v.lines.keys()] };
-    });
-    const rail = DAY_KINDS.map((k) => {
-      const d = days[k], s = sentRail[k];
-      if (!d || (s && s[0] === d.cities && s[1] === d.intercity)) return undefined;
-      sentRail[k] = [d.cities, d.intercity];
-      return [...railTripsByRegion(d)];
-    });
-    const stars = starsOf(avg), newStars = !sameBuilt(stars, sentStars);
-    sentStars = stars;
-    const pending = [...pend].filter(([, k]) => k === "change").map(([id]): [string, number] => [id, pendingFirst(id) ?? W]);
     fed.value = { game, seq };
-    post({ kind: "demandFeed", game, world: W, seq, days: out, rail, ...(newStars ? { stars } : {}), starsWait, made: DAY_KINDS.map((k) => kindMade(k, near, rush)), pending });
+    laterTask("demandFeed", () => {
+      if (gameStamp.peek() !== game) return;
+      const out = DAY_KINDS.map((k): FedDay | null | undefined => {
+        const v = days[k]?.view ?? null, had = sentViews[k];
+        if (v === had) return undefined;
+        sentViews[k] = v;
+        if (!v) return null;
+        const lines: [string, FedLine][] = [];
+        for (const [id, x] of v.lines) if (had?.lines.get(id) !== x) lines.push([id, fedLine(x)]);
+        return { version: v.version, final: v.final, railTripsPerDay: v.railTripsPerDay, lines, order: [...v.lines.keys()] };
+      });
+      const rail = DAY_KINDS.map((k) => {
+        const d = days[k], s = sentRail[k];
+        if (!d || (s && s[0] === d.cities && s[1] === d.intercity)) return undefined;
+        sentRail[k] = [d.cities, d.intercity];
+        return [...railTripsByRegion(d)];
+      });
+      const stars = starsOf(avg), newStars = !sameBuilt(stars, sentStars);
+      sentStars = stars;
+      const pending = [...pend].filter(([, k]) => k === "change").map(([id]): [string, number] => [id, pendingFirst(id) ?? W]);
+      post({ kind: "demandFeed", game, world: W, seq, days: out, rail, ...(newStars ? { stars } : {}), starsWait, made: DAY_KINDS.map((k) => kindMade(k, near, rush)), pending });
+    });
   });
 
   /** the worker's points by line, merged from its answers (line numbers repeat between games) */
@@ -99,7 +103,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   return {
     onWorked,
     // (run again at once: only a run while stale listens for what ends it)
-    forget: () => { sentViews = []; sentRail = []; sentStars = null; stale = { days: mainDemandByDay.peek(), world: world.peek(), kept: figuresKept.peek() }; rerun.value++; },
+    forget: () => { laterTask("demandFeed", null); sentViews = []; sentRail = []; sentStars = null; stale = { days: mainDemandByDay.peek(), world: world.peek(), kept: figuresKept.peek() }; rerun.value++; },
     resend: () => { stale = null; rerun.value++; },
   };
 }

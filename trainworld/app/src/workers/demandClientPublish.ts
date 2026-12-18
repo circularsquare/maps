@@ -172,7 +172,9 @@ export class DemandClientPublish {
   /** T-1208: `work` once every earlier publish has been applied, so the views change in the order
    * they were published while their sums are worked out in the sums worker. */
   inOrder(work: () => Promise<void> | void) {
-    this.dayQueue = this.dayQueue.then(work).catch((err) => console.error("demand publish:", err));
+    this.dayQueue = this.dayQueue
+      .then(async () => { await yieldNow(); await work(); })
+      .catch((err) => console.error("demand publish:", err));
   }
 
   /** T-1208: a solve's views of every kind of day for the lines of `layout`, worked out in the sums

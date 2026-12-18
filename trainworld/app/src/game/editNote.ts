@@ -26,6 +26,8 @@ import type { WorldView } from "./types";
 import { shownDay, shownDayPhrase } from "./ui";
 import { world } from "./world";
 import type { MoneyState } from "../workers/protocol";
+import { gameStamp } from "../workers/clockClient";
+import { laterTask } from "../workers/yieldNow";
 
 /** Wall ms the note stays (while the pointer is off it). */
 export const NOTE_MS = 8000;
@@ -163,6 +165,7 @@ export function startEditNote() {
   effect(() => {
     if (editStamp.value === stamp) return;
     stamp = editStamp.value;
+    laterTask("editNote", null);
     // the note shown is about the network before this edit
     if (editNote.peek() && !editNote.peek()!.estimating) { clearTimeout(hide); editNote.value = null; }
     const now = performance.now();
@@ -204,9 +207,9 @@ export function startEditNote() {
     const shown = shownDay.value, kind = shown < DAY_KINDS.length ? shown : 0;
     const dd = demandByDay.value[kind] ?? null, dv = dd?.view ?? null, inc = incomeByDay.value[kind], m = moneyState.value;
     const dropEstimate = () => { if (editNote.peek()?.estimating) { clearTimeout(hide); editNote.value = null; } };
-    if (!w) { base = null; setPending(null); dropEstimate(); return; }
+    if (!w) { laterTask("editNote", null); base = null; setPending(null); dropEstimate(); return; }
     // another day's figures are other figures
-    if (kind !== day) { day = kind; base = null; setPending(null); dropEstimate(); }
+    if (kind !== day) { laterTask("editNote", null); day = kind; base = null; setPending(null); dropEstimate(); }
     const now = performance.now();
     if (pending) {
       if (updating || loading) pending.last = now;
@@ -217,11 +220,12 @@ export function startEditNote() {
     // a network with nothing running has nothing for demand to solve: its train trips are 0 (a new game's
     // first line counts from there)
     const idle = !w.save.lines.some((l) => w.lineStats[l.id]?.status === "running");
-    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { estimate(w, m, now); return; }
+    if (updating || loading || held || !inc || !m || (!idle && (!dv?.final || !solvedForNow(w, dv)))) { laterTask("editNote", null); estimate(w, m, now); return; }
     // T-2658: not before a final solved with the edits in it (an older solve's final comes first while the
     // edit waits for it); an edit no network came for (nothing demand reads) settles after NO_SOLVE_MS
     const atWorld = finalWorld.value, given = networkWorld.value;
     if (pending && base && !idle && atWorld < editWorld && (given >= editWorld || now - pending.last < NO_SOLVE_MS)) {
+      laterTask("editNote", null);
       estimate(w, m, now);
       if (given < editWorld) later(NO_SOLVE_MS - (now - pending.last) + 50);
       return;
@@ -229,37 +233,43 @@ export function startEditNote() {
     // T-2682: the zone in view is shown coarse and its fine figures are on the way (a zone's first solve):
     // they come in seconds, and settling on the coarse ones first would leave the next edit at another level
     if (pending && !idle && refiningZone.value && now - pending.since < REFINE_WAIT_MS) {
+      laterTask("editNote", null);
       estimate(w, m, now);
       later(REFINE_WAIT_MS - (now - pending.since) + 50);
       return;
     }
-    const after = figuresOf(w, idle ? null : dd, kind, inc, m);
-    const was = pending ? base : null, edited = pending?.lines;
-    const est = editNote.peek()?.estimating ? editNote.peek()! : null;
-    base = after;
-    setPending(null);
-    if (!was || !edited) { dropEstimate(); return; }
-    // a zone's level of detail changed between them (a change already under way at the first edit):
-    // coarse and fine figures differ by more than a small edit moves (T-2180). An estimate showing stays,
-    // and goes like a settled note.
-    if (!sameLevels(was, after)) { if (est) holdNote(false); return; }
-    const trips = { from: Math.round(was.trips), to: Math.round(after.trips) };
-    const money = { from: was.money, to: after.money };
-    if (trips.from === trips.to && Math.abs(money.to - money.from) < 500) { dropEstimate(); return; }
-    // the lines the edits named, and the new ones; other lines' figures move with them, so it takes the edits
-    const touched = w.save.lines.filter((l) => after.lines.has(l.id) && (edited.has(l.num) || !was.lines.has(l.id))).map((l) => l.id);
-    let line: EditNote["line"];
-    if (touched.length === 1) {
-      const id = touched[0], f = after.lines.get(id)!, b = was.lines.get(id);
-      line = { id, riders: { from: Math.round(b?.riders ?? 0), to: Math.round(f.riders) }, money: { from: b?.money ?? 0, to: f.money } };
-    }
-    const moved = [...after.lines].map(([id, f]) => ({ id, riders: { from: Math.round(was.lines.get(id)?.riders ?? 0), to: Math.round(f.riders) } }))
-      .filter((x) => Math.abs(x.riders.to - x.riders.from) >= MOVED_MIN)
-      .sort((a, b) => Math.abs(b.riders.to - b.riders.from) - Math.abs(a.riders.to - a.riders.from))
-      .slice(0, MOVED_SHOWN);
-    clearTimeout(hide);
-    editNote.value = { trips, money, line, moved, day: shown < DAY_KINDS.length ? shownDayPhrase.peek() : DEMAND_DAY_PHRASE[0], at: now, start: est ? est.money.to - est.money.from : 0 };
-    holdNote(false);
+    const game = gameStamp.peek();
+    const phrase = shown < DAY_KINDS.length ? shownDayPhrase.peek() : DEMAND_DAY_PHRASE[0];
+    laterTask("editNote", () => {
+      if (gameStamp.peek() !== game) return;
+      const after = figuresOf(w, idle ? null : dd, kind, inc, m);
+      const was = pending ? base : null, edited = pending?.lines;
+      const est = editNote.peek()?.estimating ? editNote.peek()! : null;
+      base = after;
+      setPending(null);
+      if (!was || !edited) { dropEstimate(); return; }
+      // a zone's level of detail changed between them (a change already under way at the first edit):
+      // coarse and fine figures differ by more than a small edit moves (T-2180). An estimate showing stays,
+      // and goes like a settled note.
+      if (!sameLevels(was, after)) { if (est) holdNote(false); return; }
+      const trips = { from: Math.round(was.trips), to: Math.round(after.trips) };
+      const money = { from: was.money, to: after.money };
+      if (trips.from === trips.to && Math.abs(money.to - money.from) < 500) { dropEstimate(); return; }
+      // the lines the edits named, and the new ones; other lines' figures move with them, so it takes the edits
+      const touched = w.save.lines.filter((l) => after.lines.has(l.id) && (edited.has(l.num) || !was.lines.has(l.id))).map((l) => l.id);
+      let line: EditNote["line"];
+      if (touched.length === 1) {
+        const id = touched[0], f = after.lines.get(id)!, b = was.lines.get(id);
+        line = { id, riders: { from: Math.round(b?.riders ?? 0), to: Math.round(f.riders) }, money: { from: b?.money ?? 0, to: f.money } };
+      }
+      const moved = [...after.lines].map(([id, f]) => ({ id, riders: { from: Math.round(was.lines.get(id)?.riders ?? 0), to: Math.round(f.riders) } }))
+        .filter((x) => Math.abs(x.riders.to - x.riders.from) >= MOVED_MIN)
+        .sort((a, b) => Math.abs(b.riders.to - b.riders.from) - Math.abs(a.riders.to - a.riders.from))
+        .slice(0, MOVED_SHOWN);
+      clearTimeout(hide);
+      editNote.value = { trips, money, line, moved, day: phrase, at: performance.now(), start: est ? est.money.to - est.money.from : 0 };
+      holdNote(false);
+    });
   });
 
   /** While the pointer is on the note it stays; it goes NOTE_MS after it lands or the pointer leaves. */

@@ -32,6 +32,7 @@ import { complexChanges } from "./complexBuilder";
 import { checkPatches, freshly, freshNow, PerLine, sameBuilt, worldDiff } from "./worldDiff";
 import { gameStamp, postAchievements, queryClock } from "../workers/clockClient";
 import type { Achieved } from "../workers/saveFile";
+import { laterTask } from "../workers/yieldNow";
 
 export type Detail = Omit<Achieved, "at">;
 
@@ -416,21 +417,32 @@ const sleeperParts = new PerLine<number>();
 let sleeperView: DemandView | null = null;
 
 /** Only whole finals count, including coarse zones (T-4117). */
-export const demandFigures = computed(() => {
+export const demandFigures = signal<ReturnType<typeof demandFiguresOf> | null>(null);
+effect(() => {
   const w = achWorld.value, net = networkFigures.value;
   void zonesLoaded.value;
   const d = settledDemand.value;
   const v = d?.view;
   // (T-3509, T-3699: wait for the market's result while one is coming; fall back to local figures if none will)
-  if (!w || !net || !v || marketWaiting(d)) return null;
+  if (!w || !net || !v || marketWaiting(d)) {
+    laterTask("demandFigures", null);
+    demandFigures.value = null;
+    return;
+  }
   const cx = complexes.value;
-  const out = demandFiguresOf(w, d, v, cx, net.zones);
-  if (checkPatches() && !sameBuilt(out, freshly(() => demandFiguresOf(w, d, v, cx, net.zones)))) console.error("T-4150 check: the demand achievement figures kept per line differ from a whole build");
-  return out;
+  const game = gameStamp.peek();
+  // Never leave previous-input figures in demandFigures while metNow reads newer inputs.
+  demandFigures.value = null;
+  laterTask("demandFigures", () => {
+    if (gameStamp.peek() !== game) return;
+    const out = demandFiguresOf(w, d, v, cx, net.zones);
+    if (checkPatches() && !sameBuilt(out, freshly(() => demandFiguresOf(w, d, v, cx, net.zones)))) console.error("T-4150 check: the demand achievement figures kept per line differ from a whole build");
+    demandFigures.value = out;
+  });
 });
 /** Rings and the Transfers hover keep their figures during an edit. Awards always read demandFigures. */
 export const shownDemandFigures = signal<typeof demandFigures.value>(null);
-effect(() => { gameStamp.value; shownDemandFigures.value = null; });
+effect(() => { gameStamp.value; laterTask("demandFigures", null); demandFigures.value = null; shownDemandFigures.value = null; });
 effect(() => {
   const figures = demandFigures.value;
   if (figures) shownDemandFigures.value = figures;
