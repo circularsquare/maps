@@ -66,28 +66,71 @@ export function distFromCentre(lng: number, lat: number, c: [number, number]): n
   return metresBetween(lng, lat, c[0], c[1]);
 }
 
+export interface ScopedLists {
+  zone: CityId | null;
+  stations: StationInput[];
+  lines: LineInput[];
+  stationDist: Map<string, number>;
+  lineDist: Map<string, number>;
+  total: { stations: number; lines: number };
+}
+
+interface ScopeCache {
+  lines: readonly LineInput[];
+  bus: ReadonlyMap<string, StationInput> | null;
+  zone: CityId | null;
+  zones: number;
+  centre: [number, number] | null;
+  keepId: string | null;
+  result: ScopedLists;
+}
+// Keyed by stations array so a replaced save/world is never held alive after load or new game.
+const scopeCache = new WeakMap<readonly StationInput[], Partial<Record<"line" | "station", ScopeCache>>>();
+
 /** What a tab shows: the stations in the scope, each line with any stop in it, and each station's and
  * line's distance from the centre (a line's is its nearest stop's; null for a line with no stops).
  * A line with no stops, and the selected row, stay listed so nothing just made or opened vanishes.
  * Without `near` no distances, and the caller does not re-render as the view moves (T-1207). */
-export function scopedLists(stations: readonly StationInput[], lines: readonly LineInput[], keep: (kind: "line" | "station", id: string) => boolean, near = true) {
-  void zonesLoaded.value; // boundaries arriving re-place everything
+export function scopedLists(
+  stations: readonly StationInput[],
+  lines: readonly LineInput[],
+  keepKind: "line" | "station",
+  keepId: string | null,
+  near = true,
+): ScopedLists {
+  const zones = zonesLoaded.value; // boundaries arriving re-place everything
   const zone = scopeZone();
   const c = near ? viewCentre.value : null;
+  // T-1464: a bus line's other stops count for its place and distance, though they are no row
+  const w = world.peek();
+  const bus = w ? busStopsById(w) : null;
+  const slot = scopeCache.get(stations);
+  const prev = slot?.[keepKind];
+  if (
+    prev &&
+    prev.lines === lines &&
+    prev.bus === bus &&
+    prev.zone === zone &&
+    prev.zones === zones &&
+    prev.keepId === keepId &&
+    (prev.centre === c || (prev.centre !== null && c !== null && prev.centre[0] === c[0] && prev.centre[1] === c[1]))
+  ) return prev.result;
   const byId = new Map(stations.map((s) => [s.id, s]));
   const dist = new Map<string, number>();
   for (const s of stations) if (c) dist.set(s.id, distFromCentre(s.lng, s.lat, c));
-  // T-1464: a bus line's other stops count for its place and distance, though they are no row
-  const w = world.peek();
-  if (w) for (const [id, s] of busStopsById(w)) { byId.set(id, s); if (c) dist.set(id, distFromCentre(s.lng, s.lat, c)); }
+  if (bus) for (const [id, s] of bus) { byId.set(id, s); if (c) dist.set(id, distFromCentre(s.lng, s.lat, c)); }
   const inZone = (s: StationInput | undefined) => !!s && stationZone(s) === zone;
-  const outStations = zone ? stations.filter((s) => inZone(s) || keep("station", s.id)) : [...stations];
+  const outStations = zone ? stations.filter((s) => inZone(s) || (keepKind === "station" && s.id === keepId)) : [...stations];
   const lineDist = new Map<string, number>();
   const outLines = lines.filter((l) => {
     let best = Infinity;
     for (const id of l.stops) best = Math.min(best, dist.get(id) ?? Infinity);
     if (best < Infinity) lineDist.set(l.id, best);
-    return !zone || l.stops.length === 0 || keep("line", l.id) || l.stops.some((id) => inZone(byId.get(id)));
+    return !zone || l.stops.length === 0 || (keepKind === "line" && l.id === keepId) || l.stops.some((id) => inZone(byId.get(id)));
   });
-  return { zone, stations: outStations, lines: outLines, stationDist: dist, lineDist, total: { stations: stations.length, lines: lines.length } };
+  const result: ScopedLists = { zone, stations: outStations, lines: outLines, stationDist: dist, lineDist, total: { stations: stations.length, lines: lines.length } };
+  const nextSlot = slot ?? {};
+  nextSlot[keepKind] = { lines, bus, zone, zones, centre: c, keepId, result };
+  if (!slot) scopeCache.set(stations, nextSlot);
+  return result;
 }

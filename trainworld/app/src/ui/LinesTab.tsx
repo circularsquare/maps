@@ -6,14 +6,14 @@ import { sameNumbers } from "../same";
 import { clock, demandAt, lineSeconds } from "../game/clock";
 import { PERIODS, periodAt } from "../game/periods";
 import { t } from "../i18n";
-import { tipKeys } from "./tip";
+import { LazyTip, tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Fragment, type JSX } from "preact";
 import { COUNT_MS, countingRiders, openings } from "../game/openingDay";
 import { createLine } from "../game/lineActions";
 import { boatsText, busesText, count, money } from "../game/format";
-import type { Demand, LineInput, LineStats } from "../game/types";
+import type { Demand, LineInput, LineStats, StationInput } from "../game/types";
 import { lineSort, selection, uiScale } from "../game/ui";
 import { busStopsById, edit, renameLine, stationsById } from "../game/world";
 import { closedGroups, directGroup, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
@@ -23,7 +23,9 @@ import { GroupPill } from "./GroupPill";
 import { trainsNowAt } from "../game/lineRunning";
 import type { WorldView } from "../game/types";
 import { outlinesIn, cityById } from "../game/cities";
-import { listStats, listWorld, scopedLists, stationZone } from "../game/listScope";
+import { listStats, listWorld, scopedLists, stationZone, type ScopedLists } from "../game/listScope";
+import { zonesLoaded } from "../game/zones";
+import { panelFields } from "../game/pending";
 import { accountVersion } from "../game/boarding";
 import { crowdClass, crowdLevel, dayNote, endNames, PERIOD_STRIDE, pendingOf, pendingRiders, periodLoad, profitKnown, runningToday, today, todayService, upkeepToday, useToday, type LineToday } from "../game/today";
 import { lineReversed } from "../game/northUp";
@@ -88,17 +90,17 @@ function RidersToday({ line, d, k, pending }: { line: string } & Pick<Figures, "
   if (k) return <PendingRiders k={k} text={pending !== null ? count(pending) : ""} />;
   const shown = countingRiders(o, d?.riders ?? 0);
   const text = shown !== null ? count(shown) : d ? count(d.riders) : "";
-  return <span class="val w-riders" data-tip={d ? t("linesTab.ridersTip", { count: count(d.riders) }) : undefined}>{text}</span>;
+  return <LazyTip class="val w-riders" make={() => d ? t("linesTab.ridersTip", { count: count(d.riders) }) : undefined}>{text}</LazyTip>;
 }
 
 /** T-735, T-867, T-2475: a line's expected profit today: a whole day's fares of its kind of day now
  * minus a day's running cost and its share of upkeep. */
-function MoneyToday({ d, net, run, up, note, st }: Pick<Figures, "d" | "net" | "run" | "up" | "note"> & { st: LineStats }) {
+function MoneyToday({ l, d, net, run, up, st }: Pick<Figures, "d" | "net" | "run" | "up"> & { l: LineInput; st: LineStats }) {
   if (!d || net === undefined) return <span class="val w-linemoney" />;
   return (
-    <span class="val w-linemoney" data-tip={lineMoneyTip(d.dayFares, run, up, vehicleOf(st), note)}>
+    <LazyTip class="val w-linemoney" make={() => lineMoneyTip(d.dayFares, run, up, vehicleOf(st), dayNote(l, st))}>
       <Money dollars={net} />
-    </span>
+    </LazyTip>
   );
 }
 
@@ -106,12 +108,12 @@ function MoneyToday({ d, net, run, up, note, st }: Pick<Figures, "d" | "net" | "
  * the period now, graded over its stretches (T-2279) from `v`, its own kind of day's numbers, and
  * hovered with that day's figures for the level now as the line panel's dot is (`crowdLevel`). */
 function TrainsNow({ d, n, period, at, bus, ferry, tram, v, lev, stops, flip, ends }: { d?: LineToday; n: number; period: string; at: number; bus?: boolean; ferry?: boolean; tram?: boolean; v?: Float64Array; lev: Demand; stops: number; flip: boolean; ends?: [string, string] }) {
-  const c = v && n > 0 ? crowdLevel(v, lev, stops, flip, ends, tram ? "tram" : "train") : null;
   const load = d && (v ? periodLoad(v, at, stops) ?? d.crowdLoad : d.crowdLoad);
   const cls = d && n > 0 ? crowdClass(load!) : "";
   // T-2919: a bus or boat line's cell is a train line's; until its crowding is in, its vehicles
-  const tip = c?.tip ?? (bus ? t("linesTab.vehiclesTip", { period, vehicles: ferry ? boatsText(n) : busesText(n) }) : undefined);
-  return <span class={"val w-trains " + (cls || "muted")} data-tip={tip}>{n}</span>;
+  const make = () => (v && n > 0 ? crowdLevel(v, lev, stops, flip, ends, tram ? "tram" : "train")?.tip : undefined)
+    ?? (bus ? t("linesTab.vehiclesTip", { period, vehicles: ferry ? boatsText(n) : busesText(n) }) : undefined);
+  return <LazyTip class={"val w-trains " + (cls || "muted")} make={make}>{n}</LazyTip>;
 }
 
 /** T-1791: a group's riders, money and trains, each line's added up; hovers list them by line. */
@@ -134,9 +136,9 @@ function GroupFigures({ ls, w, figure, period, col }: { ls: LineInput[]; w: Worl
   return (
     <>
       {!col("riders") ? null : pending ? <PendingRiders k={pending} text={any ? count(riders) : ""} />
-        : <span class="val w-riders" data-tip={any ? t("linesTab.groupRidersTip", { count: count(riders), lines: by((l) => count(figure(l).d?.riders ?? 0)) }) : undefined}>{any ? count(riders) : ""}</span>}
-      {!col("money") ? null : anyProfit ? <span class="val w-linemoney" data-tip={t("linesTab.groupProfitTip", { money: money(net), lines: run.filter((l) => figure(l).known).map((l) => `${l.name}: ${money(figure(l).net ?? 0)}`).join("\n") })}><Money dollars={net} /></span> : <span class="val w-linemoney" />}
-      {col("trains") && <span class="val w-trains" data-tip={t("linesTab.groupTrainsTip", { period, count: n, lines: by((l) => String(figure(l).trains)) })}>{n}</span>}
+        : <LazyTip class="val w-riders" make={() => any ? t("linesTab.groupRidersTip", { count: count(riders), lines: by((l) => count(figure(l).d?.riders ?? 0)) }) : undefined}>{any ? count(riders) : ""}</LazyTip>}
+      {!col("money") ? null : anyProfit ? <LazyTip class="val w-linemoney" make={() => t("linesTab.groupProfitTip", { money: money(net), lines: run.filter((l) => figure(l).known).map((l) => `${l.name}: ${money(figure(l).net ?? 0)}`).join("\n") })}><Money dollars={net} /></LazyTip> : <span class="val w-linemoney" />}
+      {col("trains") && <LazyTip class="val w-trains" make={() => t("linesTab.groupTrainsTip", { period, count: n, lines: by((l) => String(figure(l).trains)) })}>{n}</LazyTip>}
     </>
   );
 }
@@ -231,10 +233,146 @@ function figuresOf(l: LineInput, st: LineStats, d: LineToday | undefined) {
     d, k, known, pending: k ? pendingRiders(l) : null,
     trains: running ? trainsNowAt(l.id) : 0,
     net: d && known ? d.dayFares - run - up : undefined,
-    run, up, note: d && known ? dayNote(l, st) : null,
+    run, up,
   };
 }
 type Figures = ReturnType<typeof figuresOf>;
+
+type Item = { ls: LineInput[]; g: number; name: string; kids: Item[] };
+
+function buildFilterMeta(lines: readonly LineInput[], lineStats: WorldView["lineStats"], stAt: ReadonlyMap<string, StationInput>, busAt: ReadonlyMap<string, StationInput>) {
+  const cityIds = new Map<string, Set<string>>();
+  const allCities = new Set<string>();
+  const modes = new Set<number>();
+  const firstZone = new Map<string, string>();
+  const allFirstZones = new Set<string>();
+  for (const l of lines) {
+    const cs = new Set<string>();
+    for (const id of l.stops) {
+      const s = stAt.get(id) ?? busAt.get(id);
+      const c = s && stationCity(s);
+      if (c) { cs.add(c); allCities.add(c); }
+    }
+    cityIds.set(l.id, cs);
+    if (l.stops.length) modes.add(lineTypeRank(lineStats[l.id]));
+    const s0 = stAt.get(l.stops[0]);
+    const z0 = s0 ? stationZone(s0) : null;
+    if (z0) { firstZone.set(l.id, z0); allFirstZones.add(z0); }
+  }
+  return {
+    cityIds,
+    modeChoices: [...modes].sort((a, b) => a - b),
+    cityChoiceIds: [...allCities],
+    firstZone,
+    firstZoneIds: [...allFirstZones],
+  };
+}
+
+function buildGroupData(listed: readonly LineInput[]) {
+  const groups = lineGroups(listed);
+  const tree = groupTree(listed);
+  const parentOf = (g: number) => { const p = tree.get(g)?.parent ?? 0; return tree.has(p) ? p : 0; };
+  const lineItem = (l: LineInput): Item => ({ ls: [l], g: 0, name: l.name, kids: [] });
+  const groupItem = (g: number): Item => {
+    const n = tree.get(g)!, ls = groups.get(g) ?? n.lines;
+    return { ls, g, name: groupName(ls, g), kids: [...n.lines.map(lineItem), ...n.groups.filter((k) => tree.has(k)).map(groupItem)] };
+  };
+  const allItems = [...listed.filter((l) => !directGroup(l)).map(lineItem), ...[...tree.keys()].filter((g) => !parentOf(g)).map(groupItem)];
+  return { groups, tree, allItems };
+}
+
+// Pure builders keep closures out of LinesTab's scope so memoized filters never retain old WorldView/demand/crowd locals.
+function buildFiltered(
+  listed: readonly LineInput[],
+  lineStats: WorldView["lineStats"],
+  meta: ReturnType<typeof buildFilterMeta>,
+  groupData: ReturnType<typeof buildGroupData>,
+  sc: ScopedLists,
+  modes: readonly number[],
+  cities: readonly string[],
+  colCity: boolean,
+  q: string,
+  keepLine: string | null,
+  zoneLabel: ReadonlyMap<string, string>,
+) {
+  const { cityIds, modeChoices, cityChoiceIds, firstZone } = meta;
+  const { groups, tree, allItems } = groupData;
+  const rankOf = (l: LineInput) => lineTypeRank(lineStats[l.id]);
+  const offModes = new Set(modeChoices.length >= 2 ? modes.filter((m) => modeChoices.includes(m)) : []);
+  const offCities = new Set(cityChoiceIds.length >= 2 ? cities.filter((c) => cityChoiceIds.includes(c)) : []);
+  /** a line the filters let through: one with no stops yet always, and one in no city whatever cities are chosen */
+  const passes = (l: LineInput) => {
+    if (!l.stops.length) return true;
+    if (offModes.has(rankOf(l))) return false;
+    const cs = cityIds.get(l.id)!;
+    return !offCities.size || !cs.size || [...cs].some((c) => !offCities.has(c));
+  };
+  const leftOut = offModes.size || offCities.size ? listed.filter((l) => !passes(l)).length : 0;
+  // the name filter: a line of that name, and every line in a group of that name (the group's row then shows them all)
+  const named = new Set<string>();
+  if (q) {
+    for (const l of listed) if (nameHas(l.name, q)) named.add(l.id);
+    for (const [g, n] of tree) {
+      const ls = groups.get(g) ?? n.lines;
+      if (nameHas(groupName(ls, g), q)) for (const l of ls) named.add(l.id);
+    }
+  }
+  /** the selected line stays listed, as the scope keeps it */
+  const shows = (l: LineInput) => (passes(l) && (!q || named.has(l.id))) || keepLine === l.id;
+  // T-670: on the whole world, a city column once lines start in two or more cities (a line's city is where its first stop is)
+  const cityOf = new Map<string, string>();
+  if (sc.zone === null && colCity) {
+    for (const l of sc.lines) {
+      const z = firstZone.get(l.id);
+      cityOf.set(l.id, z ? zoneLabel.get(z) ?? "" : "");
+    }
+  }
+  const showCity = new Set(sc.lines.filter(shows).map((l) => cityOf.get(l.id)).filter(Boolean)).size >= 2;
+  const shownIds = new Set(sc.lines.map((l) => l.id));
+  const listedItems = allItems.filter((it) => it.ls.some((l) => shownIds.has(l.id) && shows(l)));
+  return { leftOut, passes, shows, cityOf, showCity, listedItems };
+}
+
+/** T-3798: a group goes with the type most of its lines are, the earlier type on a tie */
+function typeOfLines(ls: readonly LineInput[], lineStats: WorldView["lineStats"]): number {
+  const n = [0, 0, 0, 0, 0];
+  for (const l of ls) n[lineTypeRank(lineStats[l.id])]++;
+  return n.indexOf(Math.max(...n));
+}
+
+function nearOfLines(ls: readonly LineInput[], lineDist: ReadonlyMap<string, number>): number | undefined {
+  return ls.reduce<number | undefined>((m, l) => { const d = lineDist.get(l.id); return d === undefined ? m : m === undefined ? d : Math.min(m, d); }, undefined);
+}
+
+/** items in the order shown, a group's members too: the hand order, else the tab's sort */
+function sortLineItems(
+  its: readonly Item[],
+  opts: {
+    hand: readonly string[];
+    key: string | null;
+    dir: number;
+    lineStats: WorldView["lineStats"];
+    cityOf: ReadonlyMap<string, string>;
+    lineDist: ReadonlyMap<string, number>;
+    figure?: (l: LineInput) => Figures;
+  },
+): Item[] {
+  const { hand, key, dir, lineStats, cityOf, lineDist, figure } = opts;
+  const sum = (ls: readonly LineInput[], f: (l: LineInput) => number) => ls.reduce((n, l) => n + f(l), 0);
+  const order = (a: Item, b: Item) =>
+    (key === "kind" ? (typeOfLines(a.ls, lineStats) - typeOfLines(b.ls, lineStats)) * dir
+      : key === "city" ? natural(cityOf.get(a.ls[0].id) ?? "", cityOf.get(b.ls[0].id) ?? "") * dir
+      : key === "riders" ? (sum(a.ls, (l) => figure!(l).d?.riders ?? 0) - sum(b.ls, (l) => figure!(l).d?.riders ?? 0)) * dir
+      : key === "money" ? (sum(a.ls, (l) => figure!(l).net ?? 0) - sum(b.ls, (l) => figure!(l).net ?? 0)) * dir
+      : key === "trains" ? (sum(a.ls, (l) => figure!(l).trains) - sum(b.ls, (l) => figure!(l).trains)) * dir
+      : key === "near" ? byNear(nearOfLines(a.ls, lineDist), nearOfLines(b.ls, lineDist), dir) : 0)
+    || natural(a.name, b.name) * (key === "name" ? dir : 1) || a.ls[0].num - b.ls[0].num;
+  const sortRec = (list: readonly Item[]): Item[] => {
+    const out = hand.length ? byHand([...list].sort(order), (it) => it.ls.map((l) => l.id), hand) : [...list].sort(order);
+    return out.map((it) => (it.g ? { ...it, kids: sortRec(it.kids) } : it));
+  };
+  return sortRec(its);
+}
 
 interface RowHandlers {
   pointerDown: (e: PointerEvent, id: string) => void;
@@ -266,7 +404,7 @@ interface LineProps extends Figures {
 }
 
 const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, eyes, renaming, city, riders, money, showTrains,
-  kind, near, distance, at, lev, v, flip, start, end, d, k, pending, trains, net, run, up, note }: LineProps) {
+  kind, near, distance, at, lev, v, flip, start, end, d, k, pending, trains, net, run, up }: LineProps) {
   if (import.meta.env.DEV) listStats.lineRows++;
   return (
     <li class={cls} style={depth || markDepth !== undefined ? { "--depth": depth || undefined, "--mark-depth": markDepth } : undefined}
@@ -287,7 +425,7 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
       ) : (
         <>
           {riders && <RidersToday line={l.id} d={d} k={k} pending={pending} />}
-          {money && <MoneyToday d={d} net={net} run={run} up={up} note={note} st={st} />}
+          {money && <MoneyToday l={l} d={d} net={net} run={run} up={up} st={st} />}
           {showTrains && <TrainsNow d={d} n={trains} period={PERIODS[at]?.name ?? ""} at={at} bus={!!st.bus} ferry={!!st.bus?.ferry} tram={!!st.tram} v={v} lev={lev} stops={l.stops.length} flip={flip} ends={start !== undefined && end !== undefined ? [start, end] : undefined} />}
         </>
       )}
@@ -342,17 +480,7 @@ export function LinesTab() {
     headKey.current = k;
     fitMoney();
   });
-  if (!w) return null;
   const sel = selection.value;
-  const tod = today.value, demand = demandView.value;
-  void todayService.value;
-  const figures = untracked(() => new Map(w.save.lines.map((l) => [l.id, figuresOf(l, w.lineStats[l.id], tod.get(l.id))])));
-  const figure = (l: LineInput) => figures.get(l.id)!;
-  const newLine = async () => {
-    if (creating) return;
-    setCreating(true);
-    try { await createLine(); } finally { setCreating(false); }
-  };
   // T-1813: while the player's hand order holds, no sort
   const hand = handOrder.value.lines;
   // T-3799: the columns the gear turned off
@@ -360,54 +488,69 @@ export function LinesTab() {
   const offCols = new Set<string>(view.cols);
   const col = (c: LineCol) => !offCols.has(c);
   const key = hand.length ? null : sortOff ? "name" : lineSort.value.key, dir = sortOff ? 1 : lineSort.value.dir;
-  const isSel = (id: string) => (sel?.kind === "line" || sel?.kind === "train") && sel.line === id;
+  const keepLine = sel?.kind === "line" || sel?.kind === "train" ? sel.line : null;
+  const isSel = (id: string) => keepLine === id;
   // T-332: only the viewed place unless the world is chosen
-  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "line" && isSel(id), key === "near");
+  const sc = w ? scopedLists(w.save.stations, w.save.lines, "line", keepLine, key === "near") : null;
   // T-3816: the gear's filters, on top of the scope. The choices are the whole game's, so they hold still as the
   // view moves; a turned-off choice the game does not offer now (another game's city) counts for nothing.
-  const listed = w.save.lines;
-  const stAt = stationsById(w), busAt = busStopsById(w);
-  const cityIds = new Map<string, Set<string>>();
-  for (const l of listed) {
-    const cs = new Set<string>();
-    for (const id of l.stops) { const s = stAt.get(id) ?? busAt.get(id), c = s && stationCity(s); if (c) cs.add(c); }
-    cityIds.set(l.id, cs);
+  const listed = w?.save.lines ?? null;
+  const lineStats = w?.lineStats ?? null;
+  const stAt = w ? stationsById(w) : null, busAt = w ? busStopsById(w) : null;
+  const zones = zonesLoaded.value;
+  const meta = useMemo(
+    () => (listed && lineStats && stAt && busAt ? buildFilterMeta(listed, lineStats, stAt, busAt) : null),
+    [listed, lineStats, stAt, busAt, zones],
+  );
+  const colCity = col("city");
+  // Resolve unique first-stop zone names once per render so cityOf/order caches track language and zone-name loads.
+  const zoneLabel = new Map<string, string>();
+  let zoneLabelsKey = "";
+  if (sc && meta && sc.zone === null && colCity) {
+    for (const z of meta.firstZoneIds) {
+      const name = tPlace(z, cityById(z).name);
+      zoneLabel.set(z, name);
+      zoneLabelsKey += z + "=" + name + "\0";
+    }
   }
-  const rankOf = (l: LineInput) => lineTypeRank(w.lineStats[l.id]);
-  const modeChoices: number[] = [...new Set(listed.filter((l) => l.stops.length).map(rankOf))].sort((a, b) => a - b);
-  const cityChoices = [...new Set([...cityIds.values()].flatMap((cs) => [...cs]))].map((id): [string, string] => [id, tPlace(id, cityById(id).name)]).sort((a, b) => natural(a[1], b[1]));
-  const offModes = new Set(modeChoices.length >= 2 ? view.modes.filter((m) => modeChoices.includes(m)) : []);
-  const offCities = new Set(cityChoices.length >= 2 ? view.cities.filter((c) => cityChoices.some(([id]) => id === c)) : []);
-  /** a line the filters let through: one with no stops yet always, and one in no city whatever cities are chosen */
-  const passes = (l: LineInput) => {
-    if (!l.stops.length) return true;
-    if (offModes.has(rankOf(l))) return false;
-    const cs = cityIds.get(l.id)!;
-    return !offCities.size || !cs.size || [...cs].some((c) => !offCities.has(c));
-  };
-  const leftOut = offModes.size || offCities.size ? listed.filter((l) => !passes(l)).length : 0;
-  const groups = lineGroups(listed), tree = groupTree(listed);
-  // the name filter: a line of that name, and every line in a group of that name (the group's row then shows them all)
+  const pending = panelFields.value;
+  const groupData = useMemo(() => (listed ? buildGroupData(listed) : null), [listed, pending]);
   const q = normalise(linesFind.value);
-  const named = new Set<string>();
-  if (q) {
-    for (const l of listed) if (nameHas(l.name, q)) named.add(l.id);
-    for (const [g, n] of tree) {
-      const ls = groups.get(g) ?? n.lines;
-      if (nameHas(groupName(ls, g), q)) for (const l of ls) named.add(l.id);
+  const filtered = useMemo(
+    () => (listed && lineStats && meta && groupData && sc
+      ? buildFiltered(listed, lineStats, meta, groupData, sc, view.modes, view.cities, colCity, q, keepLine, zoneLabel)
+      : null),
+    [listed, lineStats, meta, groupData, sc, view.modes, view.cities, colCity, q, keepLine, zoneLabelsKey],
+  );
+  const figureSort = key === "riders" || key === "money" || key === "trains";
+  const staticItems = useMemo(
+    () => (!filtered || !lineStats || !sc || figureSort
+      ? null
+      : sortLineItems(filtered.listedItems, { hand, key, dir, lineStats, cityOf: filtered.cityOf, lineDist: sc.lineDist })),
+    [filtered, lineStats, sc, hand, key, dir, figureSort],
+  );
+  if (!w || !listed || !sc || !meta || !groupData || !filtered) return null;
+  const tod = today.value, demand = demandView.value;
+  void todayService.value;
+  const figures = new Map<string, Figures>();
+  // Lazy per-line figures; stay untracked so reading world/moneyState does not subscribe LinesTab to edits.
+  const figure = (l: LineInput) => {
+    let f = figures.get(l.id);
+    if (!f) {
+      f = untracked(() => figuresOf(l, w.lineStats[l.id], tod.get(l.id)));
+      figures.set(l.id, f);
     }
-  }
-  /** the selected line stays listed, as the scope keeps it */
-  const shows = (l: LineInput) => (passes(l) && (!q || named.has(l.id))) || isSel(l.id);
-  // T-670: on the whole world, a city column once lines start in two or more cities (a line's city is where its first stop is)
-  const cityOf = new Map<string, string>();
-  if (sc.zone === null && col("city")) {
-    for (const l of sc.lines) {
-      const s = stAt.get(l.stops[0]), z = s ? stationZone(s) : null;
-      cityOf.set(l.id, z ? tPlace(z, cityById(z).name) : "");
-    }
-  }
-  const showCity = new Set(sc.lines.filter(shows).map((l) => cityOf.get(l.id)).filter(Boolean)).size >= 2;
+    return f;
+  };
+  const newLine = async () => {
+    if (creating) return;
+    setCreating(true);
+    try { await createLine(); } finally { setCreating(false); }
+  };
+  const { modeChoices, cityChoiceIds } = meta;
+  const cityChoices = cityChoiceIds.map((id): [string, string] => [id, tPlace(id, cityById(id).name)]).sort((a, b) => natural(a[1], b[1]));
+  const { tree, allItems } = groupData;
+  const { leftOut, passes, shows, cityOf, showCity, listedItems } = filtered;
   // T-1791: a group is one row, sorted by its lines' figures added up; it shows, with all its
   // lines, when any of them is in the viewed place. T-3423: a group's members are lines and groups,
   // to any depth; `ls` is every line in it. T-3816: a group shows if any line in it passes the gear's filters, and
@@ -415,48 +558,17 @@ export function LinesTab() {
   const parentOf = (g: number) => { const p = tree.get(g)?.parent ?? 0; return tree.has(p) ? p : 0; };
   /** `g` and the groups around it, nearest first */
   const upFrom = (g: number) => { const out: number[] = []; for (let c = g; c && !out.includes(c); c = parentOf(c)) out.push(c); return out; };
-  type Item = { ls: LineInput[]; g: number; name: string; kids: Item[] };
-  const lineItem = (l: LineInput): Item => ({ ls: [l], g: 0, name: l.name, kids: [] });
-  const groupItem = (g: number): Item => {
-    const n = tree.get(g)!, ls = groups.get(g) ?? n.lines;
-    return { ls, g, name: groupName(ls, g), kids: [...n.lines.map(lineItem), ...n.groups.filter((k) => tree.has(k)).map(groupItem)] };
-  };
-  const shownIds = new Set(sc.lines.map((l) => l.id));
-  // every line's item, the viewed place's or not, so a hand order made here keeps the others' places
-  const allItems = [...listed.filter((l) => !directGroup(l)).map(lineItem), ...[...tree.keys()].filter((g) => !parentOf(g)).map(groupItem)];
-  const sum = (ls: LineInput[], f: (l: LineInput) => number) => ls.reduce((n, l) => n + f(l), 0);
-  const riders = (ls: LineInput[]) => sum(ls, (l) => figure(l).d?.riders ?? 0);
-  const net = (ls: LineInput[]) => sum(ls, (l) => (figure(l).net ?? 0));
-  const near = (ls: LineInput[]) => ls.reduce<number | undefined>((m, l) => { const d = sc.lineDist.get(l.id); return d === undefined ? m : m === undefined ? d : Math.min(m, d); }, undefined);
-  // T-3798: a group goes with the type most of its lines are, the earlier type on a tie
-  const typeOf = (ls: LineInput[]) => {
-    const n = [0, 0, 0, 0, 0];
-    for (const l of ls) n[lineTypeRank(w.lineStats[l.id])]++;
-    return n.indexOf(Math.max(...n));
-  };
-  const order = (a: Item, b: Item) =>
-    (key === "kind" ? (typeOf(a.ls) - typeOf(b.ls)) * dir
-      : key === "city" ? natural(cityOf.get(a.ls[0].id) ?? "", cityOf.get(b.ls[0].id) ?? "") * dir
-      : key === "riders" ? (riders(a.ls) - riders(b.ls)) * dir
-      : key === "money" ? (net(a.ls) - net(b.ls)) * dir
-      : key === "trains" ? (sum(a.ls, (l) => figure(l).trains) - sum(b.ls, (l) => figure(l).trains)) * dir
-      : key === "near" ? byNear(near(a.ls), near(b.ls), dir) : 0)
-    || natural(a.name, b.name) * (key === "name" ? dir : 1) || a.ls[0].num - b.ls[0].num;
-  /** items in the order shown, a group's members too: the hand order, else the tab's sort */
-  const sortItems = (its: readonly Item[]): Item[] => {
-    const out = hand.length ? byHand([...its].sort(order), (it) => it.ls.map((l) => l.id), hand) : [...its].sort(order);
-    for (const it of out) if (it.g) it.kids = sortItems(it.kids);
-    return out;
-  };
-  const sorted = sortItems(allItems);
-  const items = sorted.filter((it) => it.ls.some((l) => shownIds.has(l.id) && shows(l)));
+  const near = (ls: LineInput[]) => nearOfLines(ls, sc.lineDist);
+  const typeOf = (ls: LineInput[]) => typeOfLines(ls, w.lineStats);
+  const sortOpts = { hand, key, dir, lineStats: w.lineStats, cityOf, lineDist: sc.lineDist, figure };
+  const items = staticItems ?? sortLineItems(listedItems, sortOpts);
   /** a group's members as listed: the lines and groups with a line the filters let through */
   const kidsShown = (it: Item) => it.kids.filter((k) => k.ls.some(shows));
   /** an item's lines in the order shown */
   const linesIn = (it: Item): string[] => (it.g ? it.kids.flatMap(linesIn) : [it.ls[0].id]);
-  /** every line in the order shown, the hidden ones included */
-  const fullOrder = () => sorted.flatMap(linesIn);
-  const findGroup = (g: number, its: readonly Item[] = sorted): Item | undefined => {
+  /** every line in the order shown, the hidden ones included (computed on demand for a drag drop) */
+  const fullOrder = () => sortLineItems(allItems, sortOpts).flatMap(linesIn);
+  const findGroup = (g: number, its: readonly Item[] = items): Item | undefined => {
     for (const it of its) {
       if (it.g === g) return it;
       const k = it.g ? findGroup(g, it.kids) : undefined;
@@ -475,20 +587,23 @@ export function LinesTab() {
   const rowsOf = (it: Item, home: number, depth: number): Row[] => it.g === 0
     ? [{ key: "l:" + it.ls[0].id, it, line: it.ls[0], home, depth }]
     : [{ key: "g:" + it.g, it, home, depth }, ...(!closed.has(it.g) ? kidsShown(it).flatMap((k) => rowsOf(k, it.g, depth + 1)) : [])];
-  const rowList: Row[] = items.flatMap((it) => rowsOf(it, 0, 0));
+  let rowListCache: Row[] | null = null;
+  const getRowList = () => (rowListCache ??= items.flatMap((it) => rowsOf(it, 0, 0)));
   /** What a drop does: `with` the line or group dropped onto, or `at` the gap (a row index) */
   type Drop = { with: Row } | { at: number };
   const dropAt = (d: Drag): Drop | null => {
-    const i = rowList.findIndex((r) => r.key === d.over);
+    const rows = getRowList();
+    const i = rows.findIndex((r) => r.key === d.over);
     if (i < 0) return null;
-    if (d.part === "on") return { with: rowList[i] };
+    if (d.part === "on") return { with: rows[i] };
     return { at: d.part === "before" ? i : i + 1 };
   };
   /** the gap's group (0 for none) for a row from group `from`, and the line it goes before or after:
    * the group of the row under the gap, unless `from` closes between the rows (the gap under its last
    * row counts as inside it for its own members) */
   const gapOf = (at: number, from: number): { g: number; before?: string; after?: string } => {
-    const a = rowList[at - 1], b = rowList[at];
+    const rows = getRowList();
+    const a = rows[at - 1], b = rows[at];
     const under = b ? b.home : 0;
     if (a && from && from !== under && upFrom(a.home).includes(from) && !upFrom(under).includes(from)) { const ls = linesIn(a.it); return { g: from, after: ls[ls.length - 1] }; }
     if (!b) return { g: 0 };
@@ -618,7 +733,7 @@ export function LinesTab() {
       if (typeof p.join === "number" && to.with.line) marks.set("g:" + p.join, " drop-on");
     } else if (to) {
       marks.set(drag.over!, drag.part === "before" ? " drop-before" : " drop-after");
-      const gr = p?.gapG ? rowList.find((r) => r.key === "g:" + p.gapG) : undefined;
+      const gr = p?.gapG ? getRowList().find((r) => r.key === "g:" + p.gapG) : undefined;
       markDepth = gr ? gr.depth + 1 : 0;
     }
   }
@@ -682,7 +797,7 @@ export function LinesTab() {
     if (n && n !== it.name) void edit({ op: "groupName", group: it.g, name: n });
   };
   const ghost = drag?.on ? w.save.lines.find((l) => l.id === drag.id) : undefined;
-  const ghostGroup = drag?.on && drag.id.startsWith("g:") ? findGroup(Number(drag.id.slice(2))) : undefined;
+  const ghostGroup = drag?.on && drag.id.startsWith("g:") ? (findGroup(Number(drag.id.slice(2))) ?? findGroup(Number(drag.id.slice(2)), allItems)) : undefined;
   const hasLines = w.save.lines.length > 0;
   const findOpen = hasLines && (linesFindOpen.value || linesFind.value.length > 0);
   return (
@@ -701,7 +816,7 @@ export function LinesTab() {
         </span>
       </div>
       {findOpen && <ListFind text={linesFind} open={linesFindOpen} />}
-      {items.length === 0 && <p class="muted">{w.save.lines.length === 0 ? t("linesTab.none") : q && sorted.some((it) => it.ls.some((l) => shownIds.has(l.id) && passes(l))) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
+      {items.length === 0 && <p class="muted">{w.save.lines.length === 0 ? t("linesTab.none") : q && sc.lines.some(passes) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
       <div ref={boxRef} class={"lines-box" + (showCity ? " with-city" : "") + (key === "near" ? " near-on" : "") + (eyes ? " vis-on" : "")}>
       {w.save.lines.length > 0 && <SortHead sort={lineSort} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
         { key: "name", label: t("linesTab.colName"), tip: t("linesTab.sortName"), first: 1 },

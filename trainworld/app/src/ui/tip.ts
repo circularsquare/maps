@@ -9,6 +9,8 @@
 // the game does not write (MapLibre's attribution button), a `title` met under the pointer is moved
 // to `data-tip` at once, before the browser's own tooltip would show.
 
+import { h, type ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { inkOn } from "../game/palette";
 import { isLineShape, type LineShape } from "../game/lineShape";
 import { bulletNode } from "../game/bullet";
@@ -203,6 +205,24 @@ function appendWithKeys(d: HTMLElement, text: string) {
     hint.append(parts[i + 1], k, parts[i + 3]);
     d.append(hint);
   }
+}
+
+/** A span whose `data-tip` is built on demand when the pointer enters it (or on re-render while hovered). */
+export function LazyTip({ class: cls, make, children }: { class?: string; make: () => string | undefined; children?: ComponentChildren }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const makeRef = useRef(make);
+  makeRef.current = make;
+  const sync = () => {
+    const el = ref.current;
+    if (!el) return;
+    const t = makeRef.current();
+    if (t) el.setAttribute("data-tip", t);
+    else el.removeAttribute("data-tip");
+  };
+  useEffect(() => {
+    if (ref.current?.matches(":hover")) sync();
+  });
+  return h("span", { ref, class: cls, onPointerEnter: sync }, children);
 }
 
 export function startTips() {

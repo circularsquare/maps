@@ -275,7 +275,7 @@ export function StationsTab() {
   const key = hand.length ? null : stationSort.value.key, dir = stationSort.value.dir;
   const d = display.value;
   const near = key === "near";
-  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "station" && sel?.kind === "station" && sel.station === id, near);
+  const sc = scopedLists(w.save.stations, w.save.lines, "station", sel?.kind === "station" ? sel.station : null, near);
   // re-sorted each game hour (the past 24 hours), or as the split for the map's mode arrives
   const riders = (r: StationRow) => untracked(() => stationRiders(r.members, d.stationUse)) ?? 0;
   const split = d.stationUse === "origins" || d.stationUse === "transfers";

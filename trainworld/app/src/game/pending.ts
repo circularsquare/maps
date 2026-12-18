@@ -564,7 +564,7 @@ export function releaseClickWait(seq: number) {
 // ---------------------------------------------------------------- what panels read
 
 // Group names in both lists read these. Map and cash changes alone must leave those readers still.
-const panelFields = computed(() => {
+export const panelFields = computed(() => {
   void pendingVersion.value;
   const fields = [];
   for (let i = entries.length - 1; i >= 0; i--) {
