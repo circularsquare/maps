@@ -1,0 +1,25 @@
+# T-7027 plan: tapered segments are exact at their own ends (with T-7028 in the same tree)
+
+This task is landing 1 of notes/T-7025-plan.md, and T-7028 is its landing 3. Read those two sections there, and the calls at
+that plan's top (her 12-18 "keep this drawing code simpel and reuse things where possible"). This file only gives the
+launch its file list and the order of work in the shared tree.
+
+## Order in tree tdraw (her 12-18 18:40: "implementing all the visual changes at once and then visual checking all of them")
+One tree holds four tasks, built by Neon runs back to back, each to Code written with its own tests and a few crops. There is
+no review or landing between runs; then one Opus code review, one z14-18 sweep, one visual review and one landing round.
+1. T-7027 (L1 of notes/T-7025-plan.md): one function of the end for the width chain, both ends from it.
+2. T-7028 (L3 of notes/T-7025-plan.md): high speed's middle keeps one width; extra room white far out, pale only close in.
+3. T-7029 (notes/T-7029-plan.md): the drawn join check places ends through `lineShiftPx`, shared with STROKE_VS.
+4. T-7025 (L2 of notes/T-7025-plan.md): a line on one track of a double stays inside it; its pull goes through `lineShiftPx`.
+
+## Production files
+- trainworld/app/src/map/rendererShaders.ts#STROKE_VS#STROKE_FS
+- trainworld/app/src/map/strokeWidth.ts#HSR_WHITE_SHARE
+- trainworld/app/src/map/strokeWidth.test.ts#*
+- trainworld/docs/ui-map.md ("High-speed track")
+
+## Check
+L1 and L3 passed the T-7025 plan check clean (notes/T-7025-check.md as committed in 626b70e34: "L1 and L3 are clean"); see
+notes/T-7027-check.md.
+
+VERDICT: simplest
