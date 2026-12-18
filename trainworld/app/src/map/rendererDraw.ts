@@ -21,7 +21,7 @@ import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTr
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, lineStripeFade, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -199,7 +199,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform3fv(u.u_ghost_rgb, rgbf(shades.ghost));
   gl.uniform1i(u.u_ghost_layer, -1);
   gl.uniform2f(u.u_ghost_min, GHOST_MIN_PX * dpr, 2 * GHOST_OUTLINE_PX * dpr);
-  gl.uniform3f(u.u_hsr, interp(zoom, HSR_WIDTH), HSR_STRIPE_PX[0] * dpr, HSR_STRIPE_PX[1] * dpr);
+  gl.uniform4f(u.u_hsr, interp(zoom, HSR_WIDTH), HSR_STRIPE_PX[0] * dpr, HSR_STRIPE_PX[1] * dpr, lineStripeFade(wLine / dpr));
   gl.uniform3fv(u.u_wire, rgbf(shades.tramWire));
   // blueprint track (T-322): a light blue middle between two thin dark blue rails
   const { mid: bpMid, rail: bpRail } = bpRailsPx(wLine, dpr);
@@ -263,7 +263,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    const strokeModes = laneModes(lanes, bareApart, kind === 0);
+    const look = kind === 0 ? "rails" : kind === 1 && !rnd.trafficWidths ? "line" : "band";
+    const strokeModes = laneModes(lanes, bareApart, look);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -271,8 +272,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       gl.uniform1i(u.u_full_pass, full);
       for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
-        if (full && mode > 1) continue;
-        if (phase === "under" && (kind === 1 ? mode !== 1 : cas === 0 && mode > 1)) continue;
+        if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
+        if (phase === "under" && cas === 0 && mode > 1) continue;
         if (phase === "over" && mode <= 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);
         drawAll();
@@ -435,7 +436,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.bindVertexArray(g.vao);
     for (let layer = 0; layer < 3; layer++) {
       gl.uniform1i(u.u_ghost_layer, layer);
-      for (const mode of laneModes(lanes, bareApart, true)) {
+      for (const mode of laneModes(lanes, bareApart, "rails")) {
         gl.uniform1i(u.u_lane_mode, mode);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.count);
       }

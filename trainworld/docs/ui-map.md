@@ -146,7 +146,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   tracks has its own lane at ±2 m, from a line's width narrowing to 2.4 m by 10 px, and from 10 to 16 px to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
-  between its two rails), parting where built track does; high-speed track's centre line is drawn over its tracks. A
+  between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A
   station's split on single track is drawn as a double where it has parted. A station on double track has a
   platform each side ("Stations").
 - **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
@@ -237,15 +237,15 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 ### High-speed track and lines sharing track
 
 - **High-speed track** [T-817, `F_HSR` in `map/network.ts`, the stroke shaders in
-  `map/renderer.ts`]: double track's colours with a thin centre line along the stroke, 18% of its
-  width: the casing colour on built track (light, dark in the dark theme), the rail colour on
-  blueprint and on the drawing ghost (at least 0.6 px there); lines of high-speed trains over it carry
-  it too, a line of ordinary trains is drawn as an ordinary line there [T-1494]. Built
-  high-speed track and its lines are wider while drawn as one stroke, 1.4 times at zoom 9 and
-  below, 1.25 at 11, as wide from 13 (`HSR_WIDTH`), and their centre line comes in only as the
-  stroke widens from 3 to 5 px (`HSR_STRIPE_PX`), so far out they are a solid stroke a little
-  heavier than ordinary track [T-1097]. Once the two tracks part, the line runs between them in the
-  track's or the line's own colour.
+  `map/rendererShaders.ts`]: the centre stripe takes the casing colour on built track and the rail
+  colour on blueprints and the drawing ghost. Lines of high-speed trains carry it too, except in
+  side-by-side bands. Ordinary trains keep their ordinary line [T-1494]. Built high-speed track and
+  Line view's high-speed lines are wider as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11,
+  as wide from 13 (`HSR_WIDTH`) [T-1097]. Traffic width follows riders. In both views the stripe
+  on a built line fades in as the Line view width ramp rises from 3 to 5 CSS px (`HSR_STRIPE_PX`).
+  Its half-width is 18% of the drawn stroke, at least half a device pixel before fading. Bare track
+  uses its own width for the fade. Once the lanes part in Line view, the grey centre stripe
+  on built high-speed track is half as wide, including on track without a line [T-6900].
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
@@ -345,7 +345,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as double track grows to its two tracks (from about zoom 16.5), where the lines are
-  drawn over each other on the real tracks again. In the **Traffic view** (stage 2) the same ribbons and knots,
+  drawn over each other on the real tracks again. In Line view each parted track has its own casing
+  and the line draws nothing between them. Traffic keeps the pale rider band behind the tracks.
+  In the **Traffic view** (stage 2) the same ribbons and knots,
   each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
   stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at
   its stations (`trafficBands` in `map/trafficBands.ts`, from `buildLayers`; the ribbons and each line's knots in

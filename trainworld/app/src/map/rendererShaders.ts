@@ -226,8 +226,7 @@ uniform int u_ghost;         // T-1038: 1 for the preview pass, whose placement 
 uniform int u_ghost_layer;   // T-1054: -1 the other strokes; 0 a ghost's outline, 1 its rails, 2 its middle
 uniform vec3 u_ghost_rgb;    // the outline
 uniform vec2 u_ghost_min;    // the ghost's least width across its rails (px), and its outline's both sides together
-uniform vec3 u_hsr;          // T-1097: high-speed strokes' width as a multiple (one stroke, built), and the
-                             // stroke widths (px) between which its centre line comes in (a tram's wires too)
+uniform vec4 u_hsr;          // width multiple, track stripe and wire thresholds (device px), line stripe fade
 uniform vec3 u_wire;         // T-2927: a tram's wires on built track and lines (T-3006: white)
 uniform float u_band;        // T-1799: how far lines sharing track are drawn side by side (0-1)
 uniform int u_band_traffic;  // 1: the Traffic view's bands, each its riders' width (a_wmul.yz)
@@ -439,29 +438,22 @@ void main() {
     if (shared && u_casing <= 0.0 && !full) {
       w = max(1.0, w - u_band_gap * clamp(mix(band0.z, band1.z, along) / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
     }
-  } else if (bareOpen) {
-    float wl = mix(core, lt, t);
-    lane_off = u_lane_off;
-    float band = max(core, lfm * G + wl);
-    bool casing = u_casing > 0.0;
-    // the band (1) draws only high-speed track's centre line, over its tracks (the ghost's with its middle)
-    bool keep = lm == 1 ? (!casing && striped && (!ghost || u_ghost_layer == 2)) : (lm == 2 || lfm > 0.0);
-    if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    w = lm == 1 ? band + extra + look : wl + (casing && !bpTrack ? extra + cas : look);
-    if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
   } else {
-    // each of a line's two lanes on its own track, 2 m off the middle, a single line's width narrowing to its lane; the
-    // band under both is the pair's width, or the traffic width behind them (Anita, 2026-10-19)
     float wl = mix(core, lt, t);
-    lane_off = 0.5 * G;
-    float band = max(core * (bpShape ? 1.0 : wmul), lfm * G + wl);
+    lane_off = bareOpen ? u_lane_off : 0.5 * G;
     bool casing = u_casing > 0.0;
-    bool keep = lm == 1
-      ? casing || (u_kind == 1 && !blueprint) || (striped && u_kind == 0)
-      : !casing && (lm == 2 || lfm > 0.0);
-    if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    w = lm == 1 ? band + extra + cas : bpLine ? max(0.0, wl - 2.0 * u_bp.y) : wl;
-    if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
+    bool perTrack = bareOpen || (u_kind == 1 && !trafficLine && !bpLine);
+    if (lm == 1) {
+      // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath.
+      bool keep = perTrack ? bareOpen && !casing && striped && (!ghost || u_ghost_layer == 2)
+        : casing || (trafficLine && !blueprint);
+      if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      w = max(core * (bareOpen ? 1.0 : wmul), lfm * G + wl) + extra + look;
+    } else {
+      if ((casing && !perTrack) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      w = bpLine ? max(0.0, wl - 2.0 * u_bp.y) : wl + (casing && !bpTrack ? extra + cas : look);
+      if (u_cap > 0.0) w = min(w, 0.5 * u_cap);
+    }
   }
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
   if (road && u_kind == 0 && (lm == 0 || lm == 2)) w = max(w, G + lt + extra + cas);
@@ -588,12 +580,15 @@ void main() {
   // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
   // between them
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
-  // T-1097: on a narrow built stroke no centre line, which would leave little of the colour; blueprint's and the ghost's
-  // as wide over their tracks as over the one stroke they were, narrowing to the gap's as the tracks part
-  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
-    : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * G, t) : 0.08 * G);
+  // The one-device-pixel minimum is a half-width here and must fade with the stripe.
+  const float STRIPE_SHARE = 0.18;
+  float hs = lm == 0 ? (bpShape || placement ? max(0.3, STRIPE_SHARE * w)
+    : u_kind == 1 ? max(0.5, STRIPE_SHARE * cw) * u_hsr.w : STRIPE_SHARE * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
+    : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * w, 0.08 * G, t) : 0.08 * G);
+  // A full-width grey stripe can read as a third track in the open Line view gap.
+  if (lm == 1 && t > 0.0 && u_kind == 0 && !bpShape && u_paint == 0 && u_band_traffic == 0) hs *= 0.5;
   // (a band has none: the gap between bands is the stripe, and its own would thin the band to two light strokes, T-6176)
-  if (striped && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
+  if (striped && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && (u_kind == 1 || hs >= 0.1)) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
   }
@@ -614,7 +609,7 @@ void main() {
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
   // the band behind a line's two tracks, pale so they stand out on it
-  if (lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, 0.6 * t);
+  if (trafficLine && lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, 0.6 * t);
 }`;
 
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a

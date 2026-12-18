@@ -27,8 +27,7 @@ export { BP_RAIL_SHARE } from "./strokeWidth";
 export const TRAIN_PX: [number, number][] = [[10, 3], [11, 5.25], [12, 6], [15, 9]];
 export { LINE_PX } from "./strokeWidth";
 /** T-1097 (Anita: "a tad more visual weight, not much"): high-speed track and its lines this many
- * times as wide by zoom while drawn as one stroke, and their centre line only on strokes this wide
- * (css px, coming in between the two) */
+ * times as wide by zoom while drawn as one stroke in Line view. */
 export const HSR_WIDTH: [number, number][] = [[9, 1.4], [11, 1.25], [13, 1]];
 export const HSR_STRIPE_PX = [3, 5] as const;
 
@@ -86,6 +85,9 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+// Even the quietest Traffic line needs its stripe at the same zoom as in Line view.
+export const lineStripeFade = (linePx: number) => smoothstep(...HSR_STRIPE_PX, linePx);
+
 export const bandStrength = (linePx: number, grow: number) =>
   smoothstep(BAND_FOLD_PX[0], BAND_FOLD_PX[1], linePx) * (1 - grow);
 
@@ -106,8 +108,12 @@ export const laneOffPx = (lanes: { gap: number }, bareApart: boolean) => (bareAp
 /** T-6112: the lane modes (`u_lane_mode`) a stroke set is drawn in, in order: track by track (2, 3, and 1 the band
  * between) once its tracks are drawn apart, else as one stroke (0). Rails (track of every look, and the ghost) part
  * where `bareApart`, their band (only high-speed track's centre line) after their tracks so it shows where blueprint's
- * overlap; lines (and previews) part once the lanes do (`t`), their band under them. */
-export const laneModes = (lanes: { t: number }, bareApart: boolean, rails: boolean) => ((rails ? bareApart : lanes.t > 0) ? (rails ? [2, 3, 1] : [1, 2, 3]) : [0]);
+ * overlap. Lines and previews part at `t`, with a band underneath only for Traffic and previews. */
+export function laneModes(lanes: { t: number }, bareApart: boolean, look: "rails" | "line" | "band") {
+  if (look === "rails") return bareApart ? [2, 3, 1] : [0];
+  if (lanes.t <= 0) return [0];
+  return look === "line" ? [2, 3] : [1, 2, 3];
+}
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
  * full (T-559). */
