@@ -1,5 +1,7 @@
 # T-7008 plan: a double split by a station draws as one pair
 
+**Call made mid-build, 12-18 15:33 (orchestrator, to t7008):** Review findings: artifacts/trainworld/claude-reviews/t7008-review.md (PASS, four non-blocking). Fix them now. Finding 1 (PLAN CHANGE, accepted: it makes the plan's own promise true, rows that already paired or pair with nothing are sent as master's): cut_rows takes breaks only from rows on the same or a neighbouring track that overlap the row. Finding 2: the Leeds save path in t6592_real_saves_two_track_strokes resolves from both the tree and the main checkout (copy the both-locations default the reviewer names) and panics if missing, never silently skips. Finding 3: the mismatches assert allows a double pushed wider than PAIR_LIMIT_M. Finding 4: correct the claim in notes/T-7008.md (check_strokes runs on built scenes only). Then agent_cargo.py test, the real-saves test with --ignored, check, wasm, typecheck, gates, and report. A failing test: fix your own code and carry on; ask before changing a test's expected result or loosening a check beyond these.
+
 Written 12-18 against master 052421083 (T-6955, T-6966 and T-7004 landed). Read only; nothing run. Paths under
 `trainworld/sim/src/track/` unless they start with `app/`.
 
