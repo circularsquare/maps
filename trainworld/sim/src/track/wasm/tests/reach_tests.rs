@@ -417,3 +417,97 @@ fn platform_room_refusals_name_what_is_reached() {
     let named: Vec<_> = kinds.lines().map(|k| room_kind(k).unwrap_or_else(|| panic!("{kinds}"))).collect();
     assert!(named.iter().all(|(m, ..)| m == "Station") && named.iter().any(|&(_, at, _)| at == near(&a, 1500.0)), "{kinds}");
 }
+
+/// T-6932 (E25): a stop click or platform button whose crossover is dropped by the proposer's room gate
+/// refuses with `NoRoomForCrossovers` naming the stations either side, and `click_path` previews tier 12.
+#[test]
+fn t6932_short_crossover_room_refusal_names_stations() {
+    use crate::track::net::{Candidates, CycleInput};
+    let s = scenes::straight(3, 666.0, &[(10.0, "A"), (656.0, "C")]);
+    let mut a = s.a;
+    let [st_a, st_c] = [s.stations[0], s.stations[1]];
+    let e = edge_under(&a, 333.0, 0.0);
+    // Middle station B has platforms on 2 of the 3 tracks; track without a platform at B carries the express line.
+    assert_eq!(a.add_station_as(3, e, 333.0, 0.0, 120, "B".into(), scenes::TEMPLATE_SIDE, 2, 333.0, -10.0), 0, "{}", a.issues());
+    let st_b = scenes::station_named(&a, "B");
+    let e_mid = edge_under(&a, 333.0, 0.0);
+    let express_slot = (0..3u8).find(|&slot| {
+        let key = a.w.net.edge_recs[e_mid as usize].recs()[slot as usize].key;
+        let t = a.w.net.track_of(crate::track::net::entry(e_mid, key, 0))
+            .or_else(|| a.w.net.track_of(crate::track::net::entry(e_mid, key, 1)))
+            .unwrap();
+        a.w.net.platform_on(st_b, t).is_none()
+    }).expect("one track has no platform at B");
+    assert_eq!(a.set_tracks_way(&[e_mid], &[express_slot], &[3]), 0, "{}", a.issues());
+    let key = a.w.net.edge_recs[e_mid as usize].recs()[express_slot as usize].key;
+    // Build the line from empty by pinning A and C onto the express track so stopping at B must cross over.
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, st_a, 1, key as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, st_c, 0, key as u32), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(l), vec![st_a, st_c]);
+    // Control: at B's first length (120 m, ~150 m room either side), adding B succeeds and `short_room` returns None.
+    {
+        let mut ctrl = a.w.net.line_data(l).unwrap();
+        ctrl.runs = crate::track::runs::autofill(&a.w.net, &ctrl.runs, &[st_a, st_b, st_c], false, None);
+        assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ctrl, false));
+        let ctrl_inp = CycleInput::of(&a.w.net, l, &ctrl, false).expect("control cycle input");
+        assert_eq!(a.short_room(&ctrl_inp), None, "strict cycle closes so short_room must not report no room");
+    }
+    assert_eq!(a.add_stop(l, st_b), 0, "control click should succeed: {}", a.issues());
+    assert_eq!(a.undo(), 0);
+    // Lengthen B until less than the proposer's tightest S remains on either side.
+    assert_eq!(a.set_station_props(st_b, 400, "B".into()), 0, "{}", a.issues());
+    let tight = geom::s_len(TRACK_PITCH_M, geom::curve_speed(crate::track::params::MIN_RADIUS));
+    let xa = a.w.net.node_x[st_a as usize];
+    let xb = a.w.net.node_x[st_b as usize];
+    let xc = a.w.net.node_x[st_c as usize];
+    let room_ab = (xb - xa) - a.w.net.platform_reach(st_a) - a.w.net.platform_reach(st_b);
+    let room_bc = (xc - xb) - a.w.net.platform_reach(st_b) - a.w.net.platform_reach(st_c);
+    assert!(room_ab < tight && room_bc < tight, "room_ab={room_ab} room_bc={room_bc} must be < tight={tight}");
+    // Step 1 check: normal propose_cycle returns None (room gate drops candidate); any_room closes with a short candidate.
+    let mut ld = a.w.net.line_data(l).unwrap();
+    ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
+    assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
+    let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
+    assert!(a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(), "room gate drops short crossover");
+    let relaxed = a.w.net.propose_cycle(&inp.runs(), &mut Candidates { any_room: true, ..Candidates::default() }).expect("any_room closes");
+    assert!(relaxed.laid.iter().any(|c| c.short), "relaxed cycle lays a short candidate");
+    // Station click refuses with NoRoomForCrossovers naming two adjacent stations, not LinePath.
+    assert_ne!(a.add_stop(l, st_b), 0);
+    let kinds = a.issue_kinds();
+    let parts: Vec<&str> = kinds.split(':').collect();
+    assert_eq!(parts.len(), 4, "expected NoRoomForCrossovers:l:a:b, got {kinds}");
+    assert_eq!(parts[0], "NoRoomForCrossovers", "got {kinds}");
+    assert_eq!(parts[1].parse::<u32>().unwrap(), l);
+    let (from, to): (u32, u32) = (parts[2].parse().unwrap(), parts[3].parse().unwrap());
+    assert_ne!(from, to, "through-stop crossover names two distinct stations: {kinds}");
+    assert!((from == st_a && to == st_b) || (from == st_b && to == st_c), "expected adjacent pair, got ({from}, {to})");
+    // Hover preview (`click_path`) returns tier 12 with the same station pair.
+    assert_eq!(a.click_path(l, st_b), vec![12.0, from as f64, to as f64]);
+    // Platform buttons at B report why 2 (NoRoom), checked per (side, place).
+    let ways = a.w.net.slot_ways(e_mid);
+    let recs = a.w.net.edge_recs[e_mid as usize].recs();
+    let two_way_key = (0..3usize).find(|&s| s != express_slot as usize && ways[s] == 3).map(|s| recs[s].key).unwrap();
+    let one_way_key = (0..3usize).find(|&s| s != express_slot as usize && ways[s] != 3).map(|s| recs[s].key).unwrap();
+    let reach = a.platform_reach(l, st_b);
+    let rows: Vec<_> = reach.chunks_exact(platforms::REACH_STRIDE).collect();
+    assert_eq!(rows.len(), 3, "B has 3 platform buttons (two-way sides 0 & 1, one-way side 0): {rows:?}");
+    for r in rows {
+        assert_eq!(r[2] as u8, 2, "platform_reach why should be 2 (NoRoom), got {r:?}");
+        let want = match (r[0] as u8, r[1] as u8) {
+            (0, k) if k == one_way_key => (st_a, st_b),
+            // Two-way track side 0 starts at A on that track and turns back at end stop C onto the express track (T-6933).
+            (0, k) if k == two_way_key => (st_c, st_c),
+            (1, k) if k == two_way_key => (st_c, st_b),
+            other => panic!("unexpected platform button {other:?}"),
+        };
+        assert_eq!((r[3] as u32, r[4] as u32), want, "platform_reach pair for (side, place)=({}, {})", r[0], r[1]);
+    }
+    // Shift-click one-way stop path (`one_way_stop`) also refuses with NoRoomForCrossovers, not LinePath.
+    assert_ne!(a.one_way_stop(l, st_b), 0);
+    assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "one_way_stop: {}", a.issue_kinds());
+    // Placer branch (`plan_crossovers_for_edit_inner`): moving existing stop A onto two_way_key needs a short crossover.
+    assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
+    assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "move A via placer: {}", a.issue_kinds());
+}

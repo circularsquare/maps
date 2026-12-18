@@ -136,7 +136,7 @@ fn t5685_click_path_is_the_commit() {
         let hover = a.click_path(id, s);
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         let code = super::order_table::with_order(false, || a.toggle_stop(id, s));
-        let hover_edges = if hover.len() > 2 { &hover[2..] } else { &[] };
+        let hover_edges = if hover.len() > 3 { &hover[3..] } else { &[] };
         if hover_edges.is_empty() {
             assert!(
                 code != 0 || a.crossover_offer.is_some() || a.w.net.line_path(id).is_empty(),

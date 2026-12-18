@@ -1243,10 +1243,11 @@ impl TrackApi {
             if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b))) {
                 return Ok((best, EditKind::Add));
             }
-            if let Some(best) = self.pick_best_runs(id, &d, bases.iter().flat_map(pinned).collect()) {
+            let cands: Vec<Runs> = bases.iter().flat_map(pinned).collect();
+            if let Some(best) = self.pick_best_runs(id, &d, cands.clone()) {
                 return Ok((best, EditKind::Add));
             }
-            return Err(PlatReach::NoRoute);
+            return Err(self.short_room_for_insert(id, &d, &cands).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)));
         }
 
         let new_stop = RunStop::pinned(station, side, place_opt);
@@ -1257,10 +1258,10 @@ impl TrackApi {
                 [vec![a, new_stop], vec![new_stop, a]],
                 [vec![new_stop, a], vec![a, new_stop]],
             ];
-            if let Some(best) = self.pick_best_runs(id, &d, pair_cands) {
+            if let Some(best) = self.pick_best_runs(id, &d, pair_cands.clone()) {
                 return Ok((best, EditKind::Add));
             }
-            return Err(PlatReach::NoRoute);
+            return Err(self.short_room_for_insert(id, &d, &pair_cands).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)));
         }
 
         // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop), every slot
@@ -1349,7 +1350,7 @@ impl TrackApi {
             return Ok((all.swap_remove(i), EditKind::Add));
         }
 
-        Err(PlatReach::NoRoute)
+        Err(self.short_room_for_insert(id, &d, &all).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)))
     }
 
     /// Score candidate `Runs` on the one router (`choose_runs` + `beats_choice`).

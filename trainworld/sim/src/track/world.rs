@@ -394,7 +394,7 @@ pub struct TrackWorld {
     /// Stations to report once the load's repairs finish.
     pub(super) load_no_passing: Vec<u32>,
     pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
-    pub(super) stop_pick: Option<((u32, u32, bool, bool), Option<super::runs::Runs>)>,
+    pub(super) stop_pick: Option<((u32, u32, bool, bool), Result<super::runs::Runs, Option<(u32, u32)>>)>,
     pub net: Network,
     pub svc: Service,
     /// T-4552: the 90 s gap between lines at shared stops (`gap_pass`), and the waits from real gaps (`span::gaps`), run. On

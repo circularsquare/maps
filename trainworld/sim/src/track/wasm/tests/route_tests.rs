@@ -48,7 +48,7 @@ fn t6283_hover_leaves_out_the_reorder() {
     assert_eq!(order_table::with_order(false, || a.toggle_stop(id, sb)), 0, "{}", a.issues());
     let before = a.w.net.line_data(id).unwrap();
     let edges: Vec<_> = lines::drawn_edges(&a.w.net, id, &before).into_iter().map(f64::from).collect();
-    assert_eq!(hover[2..], edges);
+    assert_eq!(hover[3..], edges);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.toggle_stop(id, sb), 0, "{}", a.issues());
     let after = a.w.net.line_data(id).unwrap();
@@ -146,14 +146,15 @@ fn stop_tiers_follow_the_line_tool() {
         }
         if t == 3.0 {
             assert_eq!(click[0], 3.0, "station {}", a.w.net.station_name(n));
-            assert_eq!(click.len(), 2, "unreachable station draws nothing ahead");
+            assert_eq!(click.len(), 3, "unreachable station draws nothing ahead");
             assert_ne!(a.add_stop(id, n), 0, "unreachable station refused");
             continue;
         }
         let hover_t = if n == facing_back { 4.0 } else { t };
         assert_eq!(click[0], hover_t, "click_path tier for {}", a.w.net.station_name(n));
         assert_eq!(click[1], if n == facing_back { last as f64 } else { -1.0 }, "click_path reversal for {}", a.w.net.station_name(n));
-        let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
+        assert_eq!(click[2], -1.0, "click_path second station unused for {}", a.w.net.station_name(n));
+        let guess: std::collections::BTreeSet<u32> = click[3..].iter().map(|&e| e as u32).collect();
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         assert_eq!(a.add_stop(id, n), 0, "{}", a.issues());
         a.settle_owed();
@@ -171,8 +172,8 @@ fn stop_tiers_follow_the_line_tool() {
     for via in [between, bypass] {
         assert_eq!(a.set_stops(id, &[first, via, last]), 0, "{}", a.issues());
         let click = a.click_path(id, via);
-        assert_eq!((click[0], click[1]), (-1.0, -1.0), "removal keeps bulk tier");
-        let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
+        assert_eq!((click[0], click[1], click[2]), (-1.0, -1.0, -1.0), "removal keeps bulk tier");
+        let guess: std::collections::BTreeSet<u32> = click[3..].iter().map(|&e| e as u32).collect();
         let was = a.line_path(id);
         assert_eq!(a.take_stop(id, via), 0, "{}", a.issues());
         assert_eq!(a.line_stops(id), vec![first, last]);

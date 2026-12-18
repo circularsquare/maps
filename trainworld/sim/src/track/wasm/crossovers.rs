@@ -1972,7 +1972,7 @@ impl TrackApi {
                 PlacerOutcome::Offer,
                 Some(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None }),
             ),
-            (_, Err((from, to))) if laid.ops.is_empty() => (PlacerOutcome::NoRoom { from, to }, None),
+            (_, r) if laid.ops.is_empty() => (r.err().or_else(|| self.short_room(&inp)).map_or(PlacerOutcome::Unreachable, |(from, to)| PlacerOutcome::NoRoom { from, to }), None),
             _ => (PlacerOutcome::Unreachable, None),
         }
     }

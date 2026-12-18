@@ -604,6 +604,8 @@ struct Pass<'a> {
     settled: usize,
     capped: bool,
     cut: bool,
+    /// Mirrors `Candidates::any_room` so `cands` caching (`build_cands` with defaults) sees it.
+    any_room: bool,
 }
 
 impl<'a> Pass<'a> {
@@ -614,7 +616,8 @@ impl<'a> Pass<'a> {
     /// `prefs`: an Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to
     /// keep it. `c` is an open line's two runs, or one lap of a loop line (`one_way`), searched as a circle lap
     /// (`circle`) or as a balloon lap. Its shunts reverse `shunt_m` in.
-    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, any_room: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
             append_layers(net, c, r, prefs, &mut layers);
@@ -681,6 +684,7 @@ impl<'a> Pass<'a> {
             settled: 0,
             cut: false,
             capped: false,
+            any_room,
         })
     }
 
@@ -1199,7 +1203,8 @@ impl Network {
     /// reverse `e` m in (`shunt_m`).
     #[allow(clippy::too_many_arguments)]
     fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[LapBan], fixed: &[Candidate], mut cands: Option<Candidates>, cap: usize, e: f64, ub: f64, cut: &mut bool, bounds: &mut HopBounds) -> Option<(Proposal, Vec<Candidate>)> {
-        let mut pass = Pass::new(self, c, cap, e, cands.is_none(), circle, mirror, fixed, bounds)?;
+        let any_room = cands.as_ref().is_some_and(|o| o.any_room);
+        let mut pass = Pass::new(self, c, cap, e, cands.is_none(), any_room, circle, mirror, fixed, bounds)?;
         let starts = self.cycle_starts(c.runs[0][0]);
         let f = match cands.as_mut() {
             Some(off) => pass.propose_on(&starts, off, ub),

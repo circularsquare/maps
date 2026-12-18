@@ -14,6 +14,8 @@ pub struct Candidate {
     pub s0_dm: i32,
     pub s1_dm: i32,
     pub far: Option<u32>,
+    /// True only in a relaxed (`any_room`) refusal search where `tight > room`.
+    pub short: bool,
 }
 
 impl Candidate {
@@ -57,6 +59,8 @@ impl MidPieces {
 pub struct Candidates {
     pub disabled: Vec<Candidate>,
     pub mid: MidPieces,
+    /// Keep crossovers whose tightest S exceeds `room`, marked `short`, to diagnose a refusal.
+    pub any_room: bool,
 }
 
 impl Candidates {
@@ -136,17 +140,23 @@ impl<'a> Pass<'a> {
             // (the fastest S the corridor holds, down to the kind's tightest; it spans only the tightest S, all the
             // placer is sure to need, so two turns in one short part do not collide where the placer fits both)
             let r_min = net.edge_kind[e as usize].spec().min_radius;
-            let tight = geom::s_len(gap, geom::curve_speed(r_min));
-            if tight <= room {
-                let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
-                let len = geom::s_len(gap, fit);
+            let v_min = geom::curve_speed(r_min);
+            let tight = geom::s_len(gap, v_min);
+            if tight <= room || self.any_room {
+                let short = tight > room;
+                let time = if short {
+                    tight / v_min
+                } else {
+                    let fit = v.min(geom::curve_speed(geom::s_radius(room, gap)));
+                    geom::s_len(gap, fit) / fit
+                };
                 // (a turn's crossover lies behind where it arrives, a run's at the start of its part: either way at the end
                 // of the part `q` leaves from)
                 let (s0, s1) = if m == 1 { (w1 - tight, w1) } else { (w0, w0 + tight) };
                 let (a_key, b_key) = if m == 0 { (k1, k2) } else { (k2, k1) };
-                let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: None };
+                let cand = Candidate { piece: e, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: None, short };
                 if !off.disabled.contains(&cand) {
-                    out.push((q, len / fit, cand));
+                    out.push((q, time, cand));
                 }
             }
             if turn {
@@ -181,7 +191,7 @@ impl<'a> Pass<'a> {
                 if room >= tight {
                     let (s0, s1) = if st.fwd { (st.start_s, st.start_s + tight) } else { (st.start_s - tight, st.start_s) };
                     let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0.min(s1) + 1e-6).count() as u32;
-                    let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n) };
+                    let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n), short: false };
                     let far = if st.fwd { s1 } else { s0 };
                     if let Some(run) = net.far_turn_run(st.edge, far, toward, st.slots, self.far_turn()) {
                         let v = net.v_cap(st.edge).max(1.0);
@@ -198,7 +208,7 @@ impl<'a> Pass<'a> {
                     let start = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
                     if let Some(run) = net.far_turn_run(o, start, 1 - which as usize, pair, self.far_turn()) {
                         let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < 1e-6).count() as u32;
-                        let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: 0, s1_dm: (len * 10.0).round() as i32, far: Some(n) };
+                        let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: 0, s1_dm: (len * 10.0).round() as i32, far: Some(n), short: false };
                         if !off.disabled.contains(&cand) {
                             let v = net.v_cap(st.edge).max(1.0);
                             let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
@@ -254,6 +264,10 @@ impl<'a> Pass<'a> {
     /// Resolve colliding candidates until a clash-free cycle under `ub` s is found or none beats `ub`.
     pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates, ub: f64) -> Option<Found> {
         while let Some(f) = self.with_cands(starts, off, ub) {
+            // Diagnosis search: clash resolution between short candidates is unnecessary and costly.
+            if off.any_room {
+                return Some(f);
+            }
             let clash = f.laid.iter().enumerate().find_map(|(i, a)| f.laid[i + 1..].iter().chain(&self.fixed).find(|b| a.collides(b)).map(|b| (*a, *b)));
             let Some((a, b)) = clash else {
                 return Some(f);
@@ -265,7 +279,7 @@ impl<'a> Pass<'a> {
             }
             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
             let mut without = |x: Candidate| {
-                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone() };
+                let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), mid: off.mid.clone(), any_room: off.any_room };
                 self.with_cands(starts, &o, ub).map_or(f64::INFINITY, |y| y.cost)
             };
             let (wa, wb) = (without(a), without(b));

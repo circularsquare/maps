@@ -365,6 +365,21 @@ impl TrackApi {
         laid.then_some(()).ok_or_else(|| no_room_stops(&self.w.net, runs.runs, &all, i))
     }
 
+    /// T-6932: if `inp` closes no strict cycle but closes once the proposer's room gate is relaxed (`any_room`),
+    /// return the station pair (`no_room_stops`) at the first crossover that was short of room.
+    pub(in crate::track::wasm) fn short_room(&self, inp: &CycleInput) -> Option<(u32, u32)> {
+        let runs = inp.runs();
+        if self.w.net.propose_cycle(&runs, &mut Candidates::default()).is_some() {
+            return None;
+        }
+        let mut off = Candidates { any_room: true, ..Candidates::default() };
+        let prop = self.w.net.propose_cycle(&runs, &mut off)?;
+        let c = prop.laid.iter().copied().find(|c| c.short)?;
+        let all: Vec<PathEntry> = prop.cycle.runs.iter().flatten().copied().collect();
+        let i = crossing_at(&self.w.net, &all, c)?;
+        Some(no_room_stops(&self.w.net, runs.runs, &all, i))
+    }
+
     fn lay_on_part(&mut self, p: PathEntry, q: PathEntry, slots: [usize; 2], shunt: Option<FarTurn<'_>>, built: bool, out: &mut Laid) -> bool {
         let net = &self.w.net;
         let e = path_edge(p);

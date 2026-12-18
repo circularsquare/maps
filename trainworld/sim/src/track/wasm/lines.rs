@@ -345,7 +345,7 @@ impl TrackApi {
             } else {
                 kind = crossovers::EditKind::Add;
                 let runs = d.stops.iter().all(|&s| !self.w.net.stand_nodes(s, &cx).contains(&station))
-                    .then(|| self.best_runs(id, &d, station, false, &cx)).flatten();
+                    .then(|| self.best_runs(id, &d, station, false, &cx).ok()).flatten();
                 let Some(runs) = runs else {
                     self.w.stop_pick = pick;
                     return STOP_SPLIT;
@@ -363,10 +363,11 @@ impl TrackApi {
         self.money_short = None;
         STOP_SPLIT
     }
-    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, reversal, edges...]`.
-    /// `tier` is 1, 2 or 4 (`insert_tier`) when the dry click added `station` (or its sister node) as a stop,
-    /// or a refusal tier (3 `LinePath`, 9 `TramTrack`, 11 `OneWayReach`/`NoWayBack`), else `-1` so the bulk tier
-    /// stands. `edges` are the existing edges the click leaves drawn.
+    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, a, b, edges...]`.
+    /// `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal node, `b` is `-1`) when the dry click added
+    /// `station` (or its sister node) as a stop, or a refusal tier (3 `LinePath`, 9 `TramTrack`,
+    /// 11 `OneWayReach`/`NoWayBack`, 12 `NoRoomForCrossovers` with `a`, `b` its stations), else `-1` so the
+    /// bulk tier stands. `edges` are the existing edges the click leaves drawn.
     pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
         let Some(before) = self.w.net.line_data(line) else { return vec![] };
         if before.bus.is_some() || before.ferry.is_some() {
@@ -376,28 +377,30 @@ impl TrackApi {
         let prev_stops = before.stops;
         let prev_app = crate::track::net::app_path(&before.path);
         let prev_turns = turn_nodes(&self.w.net, &prev_stops, &before.path);
-        let (tier, at, edges) = self.dry(false, |a| {
+        let (tier, a_node, b_node, edges) = self.dry(false, |a| {
             let r = a.toggle_stop(line, station);
             if r != 0 {
-                let refused = a.issues.iter().find_map(|i| match i {
-                    Issue::LinePath { .. } => Some(3.0),
-                    Issue::TramTrack { .. } => Some(9.0),
-                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some(11.0),
+                let (refused, a_node, b_node) = a.issues.iter().find_map(|i| match i {
+                    Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
+                    Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
+                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
+                    Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
                     _ => None,
-                }).unwrap_or(-1.0);
-                return (refused, -1.0, vec![]);
+                }).unwrap_or((-1.0, -1.0, -1.0));
+                return (refused, a_node, b_node, vec![]);
             }
             let Some(ld) = a.w.net.line_data(line) else {
-                return (-1.0, -1.0, vec![]);
+                return (-1.0, -1.0, -1.0, vec![]);
             };
             let adds = !was_stop && (crate::track::runs::stops_at(&ld.runs, station) || ld.stops.len() > prev_stops.len());
             let (tier, at) = if adds { insert_tier(&a.w.net, &prev_app, &prev_turns, &ld.stops, &ld.path) } else { (-1.0, -1.0) };
             let edges = drawn_edges(&a.w.net, line, &ld);
-            (tier, at, edges)
+            (tier, at, -1.0, edges)
         }).value;
-        let mut out = Vec::with_capacity(2 + edges.len());
+        let mut out = Vec::with_capacity(3 + edges.len());
         out.push(tier);
-        out.push(at);
+        out.push(a_node);
+        out.push(b_node);
         for e in edges {
             if self.w.net.edge_ok(e) {
                 out.push(e as f64);
@@ -562,7 +565,9 @@ impl TrackApi {
                     (None, None) => None,
                 };
                 let Some(runs) = chosen else {
-                    return self.refuse_no_insert(id, &d.stops, station);
+                    one_cands.extend(end_cands);
+                    let room = (!self.train_kept_off(&d.stops, station)).then(|| self.short_room_for_insert(id, &d, &one_cands)).flatten();
+                    return self.refuse_no_insert(id, &d.stops, station, room);
                 };
                 match self.commit_runs(id, runs, vec![], crossovers::EditKind::Add, false) {
                     Ok(code) => code,
@@ -776,8 +781,8 @@ impl TrackApi {
     /// back, or a stand-in pick), 2 joined by track (or a stand-in swap), 3 unreachable, 5 first or last
     /// stop that closes a circle (T-3203), 6 a loop's first stop that opens it (T-798), 7 stop before an
     /// end loop (`turn_end`), 8 that stop on a turned line (`open_loop`, T-3021), 10 a ferry port (T-3911).
-    /// Tiers 4 (reversal), 9 (tram track, T-3889) and 11 (one-way track, T-5193) come from `click_path`
-    /// on hover. Empty if the line is not there.
+    /// Tiers 4 (reversal), 9 (tram track, T-3889), 11 (one-way track, T-5193) and 12 (no room for
+    /// crossovers, T-6932) come from `click_path` on hover. Empty if the line is not there.
     /// Invariant (T-5794, R36): `stop_tiers(n)` == `loop_tiers(n)` where `loop_tiers` lists `n`, else
     /// `marker_tiers(n)`; all three share `tier_head` and `tiers_in`.
     pub fn stop_tiers(&self, line: u32) -> Vec<f64> {
@@ -1073,22 +1078,25 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router.
-    fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce) -> Option<Runs> {
+    /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router;
+    /// on failure, caches `short_room_for_insert` so a click after hover does not re-search.
+    fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce) -> Result<Runs, Option<(u32, u32)>> {
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.is_port(station)
             || d.stops.contains(&station) || tapped_stop(net, d.runs.iter().flatten(), station, cx).is_some() {
-            return None;
+            return Err(None);
         }
         if d.stops.is_empty() {
             let runs = crate::track::runs::autofill_in(net, &d.runs, &[station], d.one_way, None, cx);
-            return Some(runs);
+            return Ok(runs);
         }
         let turnbacks = self.turnbacks_enabled();
         let price = || {
             let mut cands = slot_cands(net, d, &d.runs, station, no_pick, cx);
-            let (i, _) = super::platforms::choose_runs(net, id, d, &cands, turnbacks)?;
-            Some(cands.swap_remove(i))
+            match super::platforms::choose_runs(net, id, d, &cands, turnbacks) {
+                Some((i, _)) => Ok(cands.swap_remove(i)),
+                None => Err((!self.train_kept_off(&d.stops, station)).then(|| self.short_room_for_insert(id, d, &cands)).flatten()),
+            }
         };
         if !self.untried() || &d.runs != net.line_runs(id) {
             return price();
@@ -1106,15 +1114,39 @@ impl TrackApi {
         pick
     }
 
-    /// Refusal when `best_runs` found no place to insert `station` into `stops`.
-    fn refuse_no_insert(&mut self, id: u32, stops: &[u32], station: u32) -> u32 {
+    /// Refusal when `best_runs` found no place to insert `station` into `stops`: tram track first, then a relaxed
+    /// crossover search (`short_room`) on the shortest settling non-duplicate candidate, else `no_route`.
+    fn refuse_no_insert(&mut self, id: u32, stops: &[u32], station: u32, short_room: Option<(u32, u32)>) -> u32 {
         if self.train_kept_off(stops, station) {
             return self.refuse(Issue::TramTrack { line: id });
+        }
+        if let Some((from, to)) = short_room {
+            return self.refuse(Issue::NoRoomForCrossovers { line: id, from, to });
         }
         if let Some(&anchor) = stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| stops.first()) {
             return self.no_route(id, &[anchor, station]);
         }
         self.refuse(Issue::LinePath { line: id })
+    }
+
+    pub(super) fn short_room_for_insert(&self, id: u32, d: &LineData, cands: &[Runs]) -> Option<(u32, u32)> {
+        let net = &self.w.net;
+        let mut order: Vec<usize> = (0..cands.len()).collect();
+        if order.len() > 1 {
+            let lengths: Vec<f64> = cands.iter().map(|runs| {
+                runs.iter().flat_map(|r| r.windows(2)).map(|w| net.passage_m(w[0].serves, w[1].serves)).sum()
+            }).collect();
+            order.sort_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
+        }
+        let inp = order.into_iter().find_map(|i| {
+            let mut ld = d.clone();
+            ld.runs = cands[i].clone();
+            if !super::platforms::settle_edit(net, id, &mut ld, false) || net.new_dup_refused(id, &ld, false) {
+                return None;
+            }
+            crate::track::net::CycleInput::of(net, id, &ld, false)
+        })?;
+        self.short_room(&inp)
     }
 
     /// `add_stop`: picks the winning runs via `best_runs` and commits through `commit_runs`.
@@ -1123,8 +1155,9 @@ impl TrackApi {
         if self.port_clash(&before, &[station]) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let Some(runs) = self.best_runs(id, &before, station, no_pick, cx) else {
-            return self.refuse_no_insert(id, &before.stops, station);
+        let runs = match self.best_runs(id, &before, station, no_pick, cx) {
+            Ok(runs) => runs,
+            Err(room) => return self.refuse_no_insert(id, &before.stops, station, room),
         };
         match self.commit_runs(id, runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
