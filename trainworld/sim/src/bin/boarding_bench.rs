@@ -22,6 +22,7 @@ fn riders(lines: &[(u32, usize)], round: u32) -> Vec<f32> {
     for &(id, n) in lines {
         v.push(id as f32);
         v.push(n as f32);
+        v.push(n as f32);
         // one line in seven crowded, so some platforms still wait at the day's end
         let scale = if id % 7 == 3 { 4000.0 } else { 120.0 };
         for p in 0..PERIODS {

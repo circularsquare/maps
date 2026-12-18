@@ -5,15 +5,15 @@ use super::*;
 #[wasm_bindgen]
 impl TrackApi {
     /// Demand's riders for the boarding account (T-164), as `Boarding::set_riders` reads them:
-    /// 5 busiest-hour factors, then per line its id, stop count `n`, and per period boardings
-    /// then alightings at each of its `2n` route nodes. One kind of day's (T-260, T-262: 0
-    /// weekday, 1 Saturday, 2 Sunday; each hour reads its own day's, `params::day_kind_at`).
+    /// 5 busiest-hour factors, then per line its id, run 0 and run 1 stop counts `n0`, `n1`, and
+    /// per period boardings then alightings at each of its `n0 + n1` route nodes. One kind of day's
+    /// (T-260, T-262: 0 weekday, 1 Saturday, 2 Sunday; each hour reads its own day's, `params::day_kind_at`).
     pub fn set_riders(&mut self, packed: Vec<f32>, day: u32) {
         self.boarding.set_riders_day(&packed, day as usize);
     }
     /// The riders coming to each platform (T-1255, `Boarding::set_arrivals_day`), after
-    /// `set_riders` for the same kind of day: per line its id, stop count `n`, and per period the
-    /// riders at each of its `2n` route nodes.
+    /// `set_riders` for the same kind of day: per line its id, run 0 and run 1 stop counts `n0`,
+    /// `n1`, and per period the riders at each of its `n0 + n1` route nodes.
     pub fn set_arrivals(&mut self, packed: Vec<f32>, day: u32) {
         self.boarding.set_arrivals_day(&packed, day as usize);
     }

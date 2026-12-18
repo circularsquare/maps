@@ -619,8 +619,8 @@ fn a_crowded_bus_stop_holds_a_bus_stops_crowd() {
     // run 0's riders board at its first stop for its last: 30 full buses an hour all morning
     let per_hour = [30.0 * BUS_CRUSH as f32, 100.0, 100.0, 100.0, 10.0];
     let (mut riders, mut come) = (vec![1.0f32; PERIODS], vec![]);
-    riders.extend([b as f32, n as f32]);
-    come.extend([b as f32, n as f32]);
+    riders.extend([b as f32, n as f32, n as f32]);
+    come.extend([b as f32, n as f32, n as f32]);
     for (p, &(h0, h1)) in PERIOD_HOURS.iter().enumerate() {
         let x = per_hour[p] * (h1 - h0) as f32;
         let (mut on, mut off, mut came) = (vec![0.0f32; 2 * n], vec![0.0f32; 2 * n], vec![0.0f32; 2 * n]);
@@ -652,8 +652,8 @@ fn riders_left_at_a_bus_stop_count_once_each() {
     let n = a.w.svc.lines[b as usize].runs[0].stop_s.len();
     assert!(n >= 3 && a.w.svc.lines[b as usize].waiting_cap(&a.w.net, 0, 1) == BUS_STOP_WAITING, "{n} stops");
     let (mut riders, mut come) = (vec![1.0f32; PERIODS], vec![]);
-    riders.extend([b as f32, n as f32]);
-    come.extend([b as f32, n as f32]);
+    riders.extend([b as f32, n as f32, n as f32]);
+    come.extend([b as f32, n as f32, n as f32]);
     for (p, &(h0, h1)) in PERIOD_HOURS.iter().enumerate() {
         let hours = (h1 - h0) as f32;
         // the rest of the day, no more than the fewer buses then take

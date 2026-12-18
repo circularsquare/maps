@@ -195,6 +195,7 @@ impl Boarding {
             if m == 0 {
                 continue;
             }
+            let stop_map = (r == 1 && ls.asymmetric).then(|| ls.run0_stops(1, ra.n));
             for k in 0..ra.n {
                 let arr = &ra.arrivals[k];
                 if arr.day <= 0.0 {
@@ -234,7 +235,11 @@ impl Boarding {
                     arrive[e] = arrive[e].max(events[(e - 1) * 2]).min(events[e * 2]);
                 }
                 let Some(node) = ls.stop_node(r, k) else { continue };
-                let d0 = if r == 0 { ls.runs[0].stop_s[k] } else { ls.runs[0].stop_s[ra.n - 1 - k] };
+                let idx = match &stop_map {
+                    Some(m) => m[k],
+                    None => ls.stop_index(r, k),
+                };
+                let d0 = idx.and_then(|i| ls.runs[0].stop_s.get(i).copied()).unwrap_or(-1.0);
                 let mid = epoch + 1800.0;
                 let p0 = pulses.len();
                 let carried = self.pulses(net, svc, game, (l, r, k), arr, node, &mut pulses);
@@ -286,12 +291,21 @@ impl Boarding {
 
     fn fill_trip_loads(&self, svc: &Service, epoch: f64, trips: &[Trip], fresh: &mut [Option<LineHour>]) {
         let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
+        let mut r1_covers: Vec<Option<Vec<std::ops::Range<usize>>>> = vec![None; fresh.len()];
         for t in trips {
             let l = t.line as usize;
             let Some(b) = fresh[l].as_mut() else { continue };
             let day = self.kind_at(epoch + shift(l), l);
+            let r1_cover = if t.run == 1 {
+                Some(r1_covers[l].get_or_insert_with(|| {
+                    let ls = &svc.lines[l];
+                    ls.stretch_cover(1, ls.run_stop_count(1))
+                }).as_slice())
+            } else {
+                None
+            };
             let from = b.loads.len();
-            let off = self.trip_loads(t, day, &mut b.loads);
+            let off = self.trip_loads(t, day, r1_cover, &mut b.loads);
             b.tr.push((if off < 0.0 { -1 } else { from as i32 }, (b.loads.len() - from) as u32, svc.lines[l].prof_of(t.run as usize, t.level as usize, t.var).duration as f32));
         }
     }

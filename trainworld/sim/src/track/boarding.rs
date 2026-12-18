@@ -174,16 +174,23 @@ impl Arrivals {
 }
 
 /// What demand puts on one line: per period, direction and stop (in that direction's order),
-/// boardings and alightings over the period. `n` is the line's stop count.
+/// boardings and alightings over the period. `n` is each run's stop count (`[n0, n1]`).
 #[derive(Clone, Debug, Default)]
 pub struct LineRiders {
-    pub n: usize,
-    /// `[(period * 2 + run) * n + stop]`
+    pub n: [usize; 2],
+    /// `[run_slot(n[0], n[1], period, run, stop)]`
     pub board: Vec<f64>,
     pub alight: Vec<f64>,
     /// T-1255: riders coming to each platform, laid out as `board` (at least its boardings: past them,
     /// riders demand's hold turned away there, T-5901); empty when demand sent none, and then the boardings
     pub come: Vec<f64>,
+}
+
+impl LineRiders {
+    #[inline]
+    pub fn slot(&self, p: usize, r: usize, k: usize) -> usize {
+        super::service::run_slot(self.n[0], self.n[1], p, r, k)
+    }
 }
 
 /// One direction of one line over the day.
@@ -553,9 +560,10 @@ impl Hash {
 }
 
 impl Boarding {
-    /// Replace the riders. `packed`: 5 busiest-hour factors, then per line: line id, stop count
-    /// `n`, then for each period, boardings at each route node (run 0's stops, then run 1's, each
-    /// in travel order: `2n`), then alightings likewise. The demand result's own layout.
+    /// Replace the riders. `packed`: 5 busiest-hour factors, then per line: line id, run 0 stop
+    /// count `n0`, run 1 stop count `n1`, then for each period, boardings at each route node
+    /// (run 0's `n0` stops, then run 1's `n1`, each in travel order: `n0 + n1`), then alightings
+    /// likewise. The demand result's own layout.
     pub fn set_riders(&mut self, packed: &[f32]) {
         self.set_riders_day(packed, 0);
     }
@@ -572,18 +580,19 @@ impl Boarding {
             self.peak[p] = packed[p] as f64;
         }
         let mut i = PERIODS;
-        while i + 2 <= packed.len() {
-            let (id, n) = (packed[i] as usize, packed[i + 1] as usize);
-            i += 2;
-            let len = PERIODS * 2 * n;
+        while i + 3 <= packed.len() {
+            let (id, n0, n1) = (packed[i] as usize, packed[i + 1] as usize, packed[i + 2] as usize);
+            i += 3;
+            let row = n0 + n1;
+            let len = PERIODS * row;
             if i + 2 * len > packed.len() {
                 break;
             }
-            let mut lr = LineRiders { n, board: vec![0.0; len], alight: vec![0.0; len], come: vec![] };
+            let mut lr = LineRiders { n: [n0, n1], board: vec![0.0; len], alight: vec![0.0; len], come: vec![] };
             for p in 0..PERIODS {
-                for k in 0..2 * n {
-                    lr.board[p * 2 * n + k] = packed[i + p * 4 * n + k].max(0.0) as f64;
-                    lr.alight[p * 2 * n + k] = packed[i + p * 4 * n + 2 * n + k].max(0.0) as f64;
+                for k in 0..row {
+                    lr.board[p * row + k] = packed[i + p * 2 * row + k].max(0.0) as f64;
+                    lr.alight[p * row + k] = packed[i + p * 2 * row + row + k].max(0.0) as f64;
                 }
             }
             i += 2 * len;
@@ -596,22 +605,23 @@ impl Boarding {
     }
 
     /// The riders coming to each platform on a kind of day (T-1255), after `set_riders_day`: per
-    /// line its id, stop count `n`, then for each period the riders at each route node (run 0's
-    /// stops, then run 1's, in travel order: `2n`). Those beyond the boardings are riders demand's hold
-    /// turned away there (T-5901); the account turns away whoever finds the queue too long.
+    /// line its id, run 0 stop count `n0`, run 1 stop count `n1`, then for each period the riders at
+    /// each route node (run 0's `n0` stops, then run 1's `n1`, in travel order: `n0 + n1`). Those
+    /// beyond the boardings are riders demand's hold turned away there (T-5901); the account turns
+    /// away whoever finds the queue too long.
     pub fn set_arrivals_day(&mut self, packed: &[f32], day: usize) {
         let day = day.min(DAY_KINDS - 1);
         self.generation[day] += 1;
         let mut i = 0;
-        while i + 2 <= packed.len() {
-            let (id, n) = (packed[i] as usize, packed[i + 1] as usize);
-            i += 2;
-            let len = PERIODS * 2 * n;
+        while i + 3 <= packed.len() {
+            let (id, n0, n1) = (packed[i] as usize, packed[i + 1] as usize, packed[i + 2] as usize);
+            i += 3;
+            let len = PERIODS * (n0 + n1);
             if i + len > packed.len() {
                 break;
             }
             if let Some(Some(lr)) = self.riders[day].get_mut(id) {
-                if lr.n == n {
+                if lr.n == [n0, n1] {
                     lr.come = packed[i..i + len].iter().map(|&v| v.max(0.0) as f64).collect();
                 }
             }
@@ -828,7 +838,8 @@ impl Boarding {
                 continue;
             }
             let lr = self.riders[day].get(l).and_then(|r| r.as_ref());
-            let ok = ls.running && l < net.line_count() && lr.map_or(false, |r| r.n == ls.stops.len() && r.n >= 2);
+            let want = [ls.run_stop_count(0), ls.run_stop_count(1)];
+            let ok = ls.running && l < net.line_count() && lr.map_or(false, |r| r.n == want && r.n[0] >= 2 && r.n[1] >= 2);
             if !ok {
                 if self.accounts[day][l].take().is_some() {
                     self.lost[day][l] = true;
@@ -854,7 +865,7 @@ impl Boarding {
             let runs = Arc::new(self.simulate_day(net, svc, l, day, base, svc.eras_of(l)));
             // a whole day beside `runs` is left to `typical_step`, so no edit waits for it
             let owed = !svc.eras_of(l).is_empty();
-            let last = self.accounts[day][l].take().and_then(|a| a.whole).filter(|w| w[0].n == runs[0].n);
+            let last = self.accounts[day][l].take().and_then(|a| a.whole).filter(|w| w[0].n == runs[0].n && w[1].n == runs[1].n);
             let whole = if owed { last } else { Some(runs.clone()) };
             self.made += 1;
             self.lost[day][l] = false;
@@ -966,15 +977,17 @@ impl Boarding {
         let rated = ls.rated();
         let mut out = vec![0.0f64; s * 24];
         for (r, ra) in acc.typical().iter().enumerate() {
-            if ra.n != n || ra.hour_load.len() != s * 24 {
+            let rs = ra.n.saturating_sub(1);
+            if ra.hour_load.len() != rs * 24 {
                 continue;
             }
-            for k in 0..s {
-                let t = if r == 0 { k } else { s - 1 - k };
-                for h in 0..24 {
-                    let v = ra.hour_load[k * 24 + h] as f64 / rated;
-                    if v > out[t * 24 + h] {
-                        out[t * 24 + h] = v;
+            for (k, range) in ls.stretch_cover(r, ra.n).into_iter().enumerate() {
+                for t in range.start..range.end.min(s) {
+                    for h in 0..24 {
+                        let v = ra.hour_load[k * 24 + h] as f64 / rated;
+                        if v > out[t * 24 + h] {
+                            out[t * 24 + h] = v;
+                        }
                     }
                 }
             }
@@ -1083,17 +1096,28 @@ impl Boarding {
     }
 
     /// Append a trip's loads (run 0's stretch order) and return where they start, or -1 when it
-    /// has no account.
-    fn trip_loads(&self, t: &Trip, day: usize, loads: &mut Vec<f32>) -> f32 {
+    /// has no account. `r1_cover` is run 1's stretch cover (`LineSvc::stretch_cover`), built once per line.
+    fn trip_loads(&self, t: &Trip, day: usize, r1_cover: Option<&[std::ops::Range<usize>]>, loads: &mut Vec<f32>) -> f32 {
         let Some(Some(acc)) = self.accounts[day].get(t.line as usize) else { return -1.0 };
         let ra = &acc.runs[t.run as usize];
         let Some(i) = ra.find(t.dep + acc.shift) else { return -1.0 };
-        let n = ra.n;
+        let s0 = acc.runs[0].n.saturating_sub(1);
         let at = loads.len();
-        loads.resize(at + n - 1, 0.0);
-        for k in 0..n - 1 {
-            let s = if t.run == 0 { k } else { n - 2 - k };
-            loads[at + s] = ra.load[i * n + k];
+        loads.resize(at + s0, 0.0);
+        let n = ra.n;
+        if t.run == 0 {
+            for k in 0..s0.min(n.saturating_sub(1)) {
+                loads[at + k] = ra.load[i * n + k];
+            }
+        } else if let Some(cover) = r1_cover {
+            for (k, range) in cover.iter().enumerate().take(n.saturating_sub(1)) {
+                let v = ra.load[i * n + k];
+                for s in range.start..range.end.min(s0) {
+                    if v > loads[at + s] {
+                        loads[at + s] = v;
+                    }
+                }
+            }
         }
         at as f32
     }
@@ -1205,50 +1229,53 @@ impl Boarding {
     fn line_periods_of(acc: &LineAccount, ls: &LineSvc) -> Vec<f64> {
         let mut out = Self::crowding(acc, ls).concat();
         let n = acc.typical()[0].n;
-        let mut stretch_here = vec![0.0f64; PERIODS * n.saturating_sub(1)];
-        let mut stretch_came = vec![0.0f64; PERIODS * n.saturating_sub(1)];
+        let s0 = n.saturating_sub(1);
+        let mut stretch_here = vec![0.0f64; PERIODS * s0];
+        let mut stretch_came = vec![0.0f64; PERIODS * s0];
         let mut at = vec![0.0f64; PERIODS * n];
         // T-1255: per period and stop, the riders arriving there, both directions
         let mut came = vec![0.0f64; PERIODS * n];
         for (r, ra) in acc.typical().iter().enumerate() {
-            if ra.n == n {
-                for k in 0..n {
-                    let s = if r == 0 { k } else { n - 1 - k };
+            let rn = ra.n;
+            let stop_map = ls.run0_stops(r, rn);
+            let covers = ls.stretch_cover(r, rn);
+            for k in 0..rn {
+                if let Some(s) = stop_map[k].filter(|&s| s < n) {
                     for p in 0..PERIODS {
                         came[p * n + s] += ra.arrivals[k].per[p];
                     }
                 }
             }
             let m = ra.trains.deps.len();
-            if ra.n != n {
-                continue;
-            }
-            for k in 0..n {
+            for k in 0..rn {
                 let ts = ra.stop_times(k);
                 let ord = ts.ord;
-                let s = if r == 0 { k } else { n - 1 - k };
+                let s = stop_map[k].filter(|&s| s < n);
                 let mut here = [0.0f64; PERIODS];
                 let t0 = if m > 0 { ts.at(0) } else { 0.0 };
                 let mut ti = t0;
                 for i in 0..m {
-                    let q = ra.queues.q_after(ord.get(i) * n + k) as f64;
-                    let gone = ra.queues.gone(ord.get(i) * n + k) as f64;
+                    let q = ra.queues.q_after(ord.get(i) * rn + k) as f64;
+                    let gone = ra.queues.gone(ord.get(i) * rn + k) as f64;
                     let next = if i + 1 < m { ts.at(i + 1) } else { t0 + DAY };
                     let gap = next - ti;
                     let w = q * gap.max(0.0) + gone * WAIT_FOR_ROOM_S;
-                    at[period_at(ti) * n + s] += w;
+                    if let Some(s) = s {
+                        at[period_at(ti) * n + s] += w;
+                    }
                     here[period_at(ti)] += w;
                     ti = next;
                 }
                 // T-1926: the stretch leaving this stop, in run 0's numbering; the fuller way's
-                if k + 1 < n {
-                    let t = if r == 0 { k } else { n - 2 - k };
-                    for p in 0..PERIODS {
-                        let c = ra.arrivals[k].per[p];
-                        let at_t = p * (n - 1) + t;
-                        if c > 0.0 && here[p] * stretch_came[at_t] >= stretch_here[at_t] * c {
-                            stretch_here[at_t] = here[p];
-                            stretch_came[at_t] = c;
+                if let Some(range) = covers.get(k) {
+                    for t in range.start..range.end.min(s0) {
+                        for p in 0..PERIODS {
+                            let c = ra.arrivals[k].per[p];
+                            let at_t = p * s0 + t;
+                            if c > 0.0 && here[p] * stretch_came[at_t] >= stretch_here[at_t] * c {
+                                stretch_here[at_t] = here[p];
+                                stretch_came[at_t] = c;
+                            }
                         }
                     }
                 }
@@ -1478,12 +1505,12 @@ impl RunAccount {
 /// that no stop dips below zero; where it `rides_on`, the last stop lets off only its share too,
 /// elsewhere everyone.
 fn alight_shares(lr: &LineRiders, r: usize, fed: bool, rides_on: bool) -> Vec<f64> {
-    let n = lr.n;
+    let n = lr.n[r];
     let mut out = vec![0.0; PERIODS * n];
     let mut day_in = vec![0.0; n];
     let mut day_off = vec![0.0; n];
     for p in 0..PERIODS {
-        let base = (p * 2 + r) * n;
+        let base = lr.slot(p, r, 0);
         // a fed run reaches its first stop with riders from the run before: at least
         // enough that no stop sees fewer than nobody aboard
         let mut on = 0.0f64;
@@ -1550,14 +1577,14 @@ pub const CROWDED_FROM: f64 = 1.005;
 pub const BUSY_PLATFORM_S: f64 = 60.0;
 
 /// Per run of `ls`: whether it carries riders past its last stop (`rides_on`), and which run feeds its
-/// first stop (`feeder`). Only where both runs are live and have the account's stop count `n`.
-fn line_carry(ls: &LineSvc, n: usize) -> ([bool; 2], [Option<usize>; 2]) {
+/// first stop (`feeder`). Only where both runs are live and have their own stop counts `n`.
+fn line_carry(ls: &LineSvc, n: [usize; 2]) -> ([bool; 2], [Option<usize>; 2]) {
     let mut rides_on = [false; 2];
     let mut feeder = [None; 2];
     let live = ls.live_runs();
     for p in 0..live {
         let q = ls.after(p);
-        if ls.carries_on[p] && q < live && ls.runs[p].stop_s.len() == n && ls.runs[q].stop_s.len() == n {
+        if ls.carries_on[p] && q < live && ls.runs[p].stop_s.len() == n[p] && ls.runs[q].stop_s.len() == n[q] {
             rides_on[p] = true;
             feeder[q] = Some(p);
         }
@@ -1677,9 +1704,9 @@ impl Cum<'_> {
 /// `rides_on` the riders staying aboard at the last stop pushed to `carry_out`.
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, fed: bool, rides_on: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era], carry_in: &[(f64, f64)], carry_out: &mut Vec<(f64, f64)>) -> RunAccount {
-    let masks = masks.filter(|m| m.len() == lr.n);
+    let n = lr.n[r];
+    let masks = masks.filter(|m| m.len() == n);
     let ls = &svc.lines[l];
-    let n = lr.n;
     let cap = ls.crush();
     let t0 = svc.account_start(l, eras, START_HOUR);
     let from = if warm { t0 - DAY } else { t0 };
@@ -1701,7 +1728,7 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
     let arrivals: Vec<Arrivals> = (0..n)
         .map(|k| {
             let per = std::array::from_fn(|p| {
-                let i = (p * 2 + r) * n + k;
+                let i = lr.slot(p, r, k);
                 lr.board[i].max(lr.come.get(i).copied().unwrap_or(0.0))
             });
             match masks {

@@ -290,6 +290,13 @@ impl Run {
     }
 }
 
+/// Flat index for period `q`, run `r`, stop `k` in a per-run array of `n0` then `n1` stops per period
+/// (`line_span`, `shared_gaps`, `LineRiders`). Equals `(q * 2 + r) * n + k` whenever `n0 == n1 == n`.
+#[inline]
+pub fn run_slot(n0: usize, n1: usize, q: usize, r: usize, k: usize) -> usize {
+    q * (n0 + n1) + if r == 0 { 0 } else { n0 } + k
+}
+
 impl LineSvc {
     /// Whether a run names track an edit took away since it was built (an answered edit's owed services, T-4272). The
     /// readers that look up the piece under each entry answer such a line as one not running until it is built again.
@@ -315,9 +322,7 @@ impl LineSvc {
     /// Equals `(q * 2 + r) * n + k` whenever both runs have `n` stops.
     #[inline]
     pub fn span_slot(&self, q: usize, r: usize, k: usize) -> usize {
-        let n0 = self.run_stop_count(0);
-        let n1 = self.run_stop_count(1);
-        q * (n0 + n1) + if r == 0 { 0 } else { n0 } + k
+        run_slot(self.run_stop_count(0), self.run_stop_count(1), q, r, k)
     }
     /// T-4897: total entries in `line_span` across all periods (`PERIOD_HOURS.len() * (n0 + n1)`).
     #[inline]
@@ -334,6 +339,50 @@ impl LineSvc {
         } else {
             self.stops.len().checked_sub(1 + k)
         }
+    }
+    /// Run `r`'s stop indices mapped to run 0's `stops` (`stop_index`), built once per line.
+    pub fn run0_stops(&self, r: usize, n: usize) -> Vec<Option<usize>> {
+        (0..n).map(|k| self.stop_index(r, k)).collect()
+    }
+    /// Per stretch of run `r` (`0..n.saturating_sub(1)`), the run-0 stretch range it lies over
+    /// between the nearest stops both runs share (empty when either side has no shared stop), built
+    /// once per line. For a mirrored line (`r == 1`), stretch `j` is `(n - 2 - j)..(n - 1 - j)`.
+    pub fn stretch_cover(&self, r: usize, n: usize) -> Vec<std::ops::Range<usize>> {
+        let ns = n.saturating_sub(1);
+        if r == 0 {
+            return (0..ns).map(|j| if j + 1 < self.stops.len() { j..j + 1 } else { 0..0 }).collect();
+        }
+        if !self.asymmetric {
+            return (0..ns)
+                .map(|j| match self.stops.len().checked_sub(2 + j) {
+                    Some(s) => s..s + 1,
+                    None => 0..0,
+                })
+                .collect();
+        }
+        let stops = self.run0_stops(1, n);
+        let mut prev = vec![None; n];
+        let mut cur = None;
+        for k in 0..n {
+            if stops[k].is_some() {
+                cur = stops[k];
+            }
+            prev[k] = cur;
+        }
+        let mut next = vec![None; n];
+        cur = None;
+        for k in (0..n).rev() {
+            if stops[k].is_some() {
+                cur = stops[k];
+            }
+            next[k] = cur;
+        }
+        (0..ns)
+            .map(|j| match (prev[j], next[j + 1]) {
+                (Some(a), Some(b)) if a != b => a.min(b)..a.max(b),
+                _ => 0..0,
+            })
+            .collect()
     }
     /// Bitmask of runs (`1 << r`) whose trains stop at `s`; 3 when `s` is not in `stops`.
     pub fn runs_at(&self, s: u32) -> u8 {

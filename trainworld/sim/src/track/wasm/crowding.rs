@@ -29,18 +29,31 @@ impl TrackApi {
         out.extend([runs as f64, n as f64, ls.rated(), ls.crush()]);
         for r in 0..runs {
             let ra = &acc.typical()[r];
-            let has_load = ra.n == n && ra.hour_load.len() == s * 24;
-            for t in 0..s {
-                let k = if r == 0 { t } else { s - 1 - t };
-                for h in 0..24 {
-                    out.push(if has_load { ra.hour_load[k * 24 + h] as f64 } else { 0.0 });
-                }
-            }
-            let has_left = ra.n == n && ra.left_h.len() == n * 24;
-            for t in 0..s {
-                let k = if r == 0 { t } else { s - 1 - t };
-                for h in 0..24 {
-                    out.push(if has_left { ra.left_h[k * 24 + h] as f64 } else { 0.0 });
+            let base = out.len();
+            out.resize(base + s * 48, 0.0);
+            let rs = ra.n.saturating_sub(1);
+            let has_load = ra.hour_load.len() == rs * 24;
+            let has_left = ra.left_h.len() == ra.n * 24;
+            for (k, range) in ls.stretch_cover(r, ra.n).into_iter().enumerate() {
+                for t in range.start..range.end.min(s) {
+                    if has_load {
+                        for h in 0..24 {
+                            let v = ra.hour_load[k * 24 + h] as f64;
+                            let slot = &mut out[base + t * 24 + h];
+                            if v > *slot {
+                                *slot = v;
+                            }
+                        }
+                    }
+                    if has_left {
+                        for h in 0..24 {
+                            let v = ra.left_h[k * 24 + h] as f64;
+                            let slot = &mut out[base + s * 24 + t * 24 + h];
+                            if v > *slot {
+                                *slot = v;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -144,7 +157,7 @@ mod tests {
     /// - Run 1: `r1_cb` riders/hr board at C (run 1 stop 0) and alight at B (run 1 stop 1) -> run 0's stretch 1 only.
     fn asymmetric_riders(l: u32, r0_ab: f32, r1_cb: f32) -> Vec<f32> {
         let mut v = vec![1.0; PERIODS];
-        v.extend([l as f32, 3.0]);
+        v.extend([l as f32, 3.0, 3.0]);
         for p in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[p];
             let dur = (h1 - h0) as f32;
@@ -217,7 +230,7 @@ mod tests {
         assert_eq!(api.set_line_one_way(l, true), 0, "{}", api.issues());
 
         let mut v = vec![1.0; PERIODS];
-        v.extend([l as f32, 4.0]);
+        v.extend([l as f32, 4.0, 4.0]);
         for p in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[p];
             let x = 600.0 * (h1 - h0) as f32;

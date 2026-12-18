@@ -114,13 +114,12 @@ impl DayKept {
     /// Line `l`'s block read whole at its local time `t` (time of day `tod`) from today's account `acc` and, for the past
     /// 24 hours, yesterday's `ya`. `was`: the line's last, whose crowding is taken over if read from the same.
     pub(super) fn read(l: usize, ls: &LineSvc, stands: [f64; 2], acc: &LineAccount, ya: Option<&LineAccount>, t: f64, tod: f64, key: Vec<u64>, was: Option<DayKept>) -> DayKept {
-        let n = acc.runs[0].n;
         let day0 = t - tod;
         let mut parts = vec![];
-        if let Some(ya) = ya.filter(|ya| ya.runs[0].n == n) {
-            parts.push(Part::read(ya, n, tod, DAY, day0 - DAY, true));
+        if let Some(ya) = ya.filter(|ya| ya.runs[0].n == acc.runs[0].n && ya.runs[1].n == acc.runs[1].n) {
+            parts.push(Part::read(ya, tod, DAY, day0 - DAY, true));
         }
-        parts.push(Part::read(acc, n, f64::NEG_INFINITY, tod, day0, false));
+        parts.push(Part::read(acc, f64::NEG_INFINITY, tod, day0, false));
         // an opening counts only within a day before the window's (`tally`'s `prev` is never before -DAY)
         let far = |a: &LineAccount, d0: f64| a.runs.iter().all(|ra| ra.open - d0 < -DAY && ra.stop_open.iter().all(|&o| o - d0 < -DAY));
         let simple = far(acc, day0) && ya.is_none_or(|ya| far(ya, day0 - DAY));
@@ -154,7 +153,7 @@ impl DayKept {
             }
         };
         let mut d = DayKept { key, tod, simple, parts, span, packed, crowd, crowd_key, block: vec![] };
-        d.block = d.block(l, n, acc, ya, cap);
+        d.block = d.block(l, ls, acc, ya, cap);
         d
     }
 
@@ -181,7 +180,6 @@ impl DayKept {
         if tod.to_bits() == self.tod.to_bits() {
             return true;
         }
-        let n = acc.runs[0].n;
         for part in &mut self.parts {
             let a = if part.past { ya.expect("yesterday's part reads yesterday's account") } else { acc };
             for run in &mut part.runs {
@@ -189,13 +187,15 @@ impl DayKept {
             }
         }
         self.tod = tod;
-        self.block = self.block(l, n, acc, ya, ls.crush());
+        self.block = self.block(l, ls, acc, ya, ls.crush());
         true
     }
 
     /// The block (`Boarding::today` has the layout).
-    fn block(&self, l: usize, n: usize, acc: &LineAccount, ya: Option<&LineAccount>, cap: f64) -> Vec<f64> {
+    fn block(&self, l: usize, ls: &LineSvc, acc: &LineAccount, ya: Option<&LineAccount>, cap: f64) -> Vec<f64> {
+        let n = acc.runs[0].n;
         let mut stops = vec![0.0f64; n];
+        let r1_stops = ls.asymmetric.then(|| ls.run0_stops(1, acc.runs[1].n));
         let (mut boarded, mut left, mut came, mut fullest, mut trains) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let mut full: Vec<f64> = vec![];
         for part in &self.parts {
@@ -206,7 +206,10 @@ impl DayKept {
                         continue;
                     }
                     let b = st.boarded();
-                    stops[if run.r == 0 { k } else { n - 1 - k }] += b;
+                    let idx = if run.r == 0 { Some(k) } else if let Some(m) = &r1_stops { m.get(k).copied().flatten() } else { ls.stop_index(1, k) };
+                    if let Some(i) = idx.filter(|&i| i < n) {
+                        stops[i] += b;
+                    }
                     boarded += b;
                     left += st.left;
                     came += st.came();
@@ -277,11 +280,11 @@ impl DayKept {
 impl Part {
     /// One account's departures with time of day in (`from`, `to`] (`day0` the local time of the window's midnight), as
     /// `tally` counted them.
-    fn read(acc: &LineAccount, n: usize, from: f64, to: f64, day0: f64, past: bool) -> Part {
+    fn read(acc: &LineAccount, from: f64, to: f64, day0: f64, past: bool) -> Part {
         let mut runs = vec![];
         for (r, ra) in acc.runs.iter().enumerate() {
-            let m = ra.trains.deps.len();
-            if m == 0 || ra.n != n {
+            let (m, n) = (ra.trains.deps.len(), ra.n);
+            if m == 0 {
                 continue;
             }
             // T-680: nothing ran before the line's trains started

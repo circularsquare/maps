@@ -1778,7 +1778,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   already Auto so the router settles it (and on an exact line `settle_auto` then pins it where it first runs). On an
   exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
   refused (T-6019). Demand packs two runs that share no order as two one-way lines and keeps their figures per
-  run. Riders pay on their own run's stretches (T-4897, T-6879). Left for later (T-3981, T-2920):
+  run. Riders pay on their own run's stretches (T-4897, T-6879), and the boarding account runs each on its own
+  stops (T-6957). Left for later (T-3981, T-2920):
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
@@ -2938,7 +2939,7 @@ turns demand's riders per period into a load per train and a crowd per platform.
 per person and does not change who travels: demand still decides that (SPEC 4).
 
 - **Input**: per line, direction, stop and period, demand's boardings and alightings (transfers
-  included), sent by the main thread with each demand result, and each period's busiest-hour
+  included), each run on its own stops (T-6957), sent by the main thread with each demand result, and each period's busiest-hour
   factor (docs/demand-timing.md). One set per kind of day (T-260): a weekday's and a weekend's riders
   make two accounts of the same trains, and each game hour's trains and platforms read their own
   day's (`day_kind_at`; a kind with no riders yet reads the weekday's). A line's panel shows the

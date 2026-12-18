@@ -169,9 +169,13 @@ function place(n: NetworkBuffers, b: BoardHour) {
     station[q] = s;
     if (s < 0) continue;
     const line = b.queues[base + 1], run = b.queues[base + 2], d = b.queues[base + 3];
-    const [ax, ay] = lineAt(n, line, d - 5), [bx, by] = lineAt(n, line, d + 5);
-    const dot = ((bx - ax) * (n.stationAxis?.[s * 2] ?? 1) + (by - ay) * (n.stationAxis?.[s * 2 + 1] ?? 0)) * (run === 1 ? -1 : 1) * (n.keep ?? 1);
-    side[q] = dot >= 0 ? 1 : -1;
+    if (d < 0) {
+      side[q] = run === 1 ? -1 : 1;
+    } else {
+      const [ax, ay] = lineAt(n, line, d - 5), [bx, by] = lineAt(n, line, d + 5);
+      const dot = ((bx - ax) * (n.stationAxis?.[s * 2] ?? 1) + (by - ay) * (n.stationAxis?.[s * 2 + 1] ?? 0)) * (run === 1 ? -1 : 1) * (n.keep ?? 1);
+      side[q] = dot >= 0 ? 1 : -1;
+    }
     sides[s] |= side[q] > 0 ? 1 : 2;
   }
   return { station, side, sides, board: b, net: n };
