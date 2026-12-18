@@ -3,6 +3,9 @@
 Call, 12-18 18:10 (orchestrator 17, for T-7027, T-7028 and T-7025): her words "lets try to keep this drawing code simpel and
 reuse things where possible". Each builder reuses the existing width chain, spread helper and band block rather than adding
 a parallel path, and its report says what it reused and what it added.
+Call, 12-18 18:25 (orchestrator 17, for T-7025 L2): T-7029 makes the I5 drawn-join check place ends through one function
+shared with STROKE_VS (notes/na-i5-gaps-2026-12-18.md). L2's pull goes through that same function, so the check sees it;
+if T-7029 has not landed when L2 starts, L2 rebases onto it first.
 
 Written 12-18 against master 3d63b269f; L2 revised 12-18 against 105a0a529 after notes/T-7025-check.md. T-7025 is now
 landing 2 only; landings 1 and 3 are T-7027 and T-7028 and keep their sections here. Read only; nothing run. Her words
