@@ -1,5 +1,7 @@
 # T-6973 plan: A at Leeds Regent St still turns on one track
 
+**Call made mid-build, 12-18 12:12 (orchestrator, to t6973):** review findings: artifacts/trainworld/claude-reviews/t6973-review.md (FIX - 3). Mid-build call on finding 1 (PLAN CHANGE): not in this task. Placement's fan step (PastJunction(Some(line))) choosing pairs by a different rule than pair_through_joint is not a regression and goes to T-7000 (one owner for which platforms a turning end uses); do not change placement here. Fix findings 2 and 3, then run your full tests (agent_cargo.py test --full, since this moves which turnbacks are found), add the D2 Code/Check entries to docs/track-rules.md if t6609 has landed (else name them in your report for the orchestrator), changelog, gates --change fix, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written against master ddffc18e1 by p6973, read only (nothing run). Diagnosis: notes/T-6973-diagnosis.md (Neon, on her
 save). Paths are under `trainworld/sim/src/track/` unless they start with `docs/`. One landing, builder **Gemini Neon**,
 budget row "Trip figures, sim" (with `--full`: placement of D2 scissors can move). **Starts after T-6934** (it edits
