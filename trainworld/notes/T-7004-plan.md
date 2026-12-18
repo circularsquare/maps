@@ -1,5 +1,7 @@
 # T-7004 plan: a high speed double's middle stays a third, pale close in, white further out
 
+**Call made mid-build, 12-18 13:34 (orchestrator, to t7004):** Opus visual review: artifacts/trainworld/claude-reviews/t7004-visual.md (FIX - 3). Finding 1 is a real fault: the pale middle covers the crossover just outside the New York Road box (nyroad-line z17.6, z17.8); crossovers must draw over the middle, as they do over a regular line's gap. Fix finding 2 as it says, and for finding 3 reshoot with the camera on the line from z17 to z18 so the close-in look can be compared with her picture (artifacts/trainworld/review/t7003-her-pale-middle-zoomed-in.png). Master beside after, view toggle checked. Rerun tests and report.
+
 Written 12-18 against master 449307059 plus T-7003 as planned and building (tree t7003: a one-track high speed stroke's
 white times `1 - t`). Read only; nothing run. Paths under `trainworld/app/src/` unless they say otherwise.
 
