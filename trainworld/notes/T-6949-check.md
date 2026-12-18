@@ -1,0 +1,24 @@
+VERDICT: simplest
+Only two code files ([cellIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/cellIndex.ts), [pick.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/pick.ts), plus [snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts) for the `?patch=check` fix below) and [architecture.md](file:///C:/Users/anita/projects/maps/trainworld/docs/architecture.md). Making `CellIndex` resumable in ~4 ms timer slices with a coarser-level fallback removes the blocking `BUILD_NOW` path without moving edit-carry into the worker or relying on anchor-offset segment ordering. Hover-while-dragging is already gated ([main.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/main.ts#L763), [trackHover.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackHover.ts#L506), [hoverRest.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/hoverRest.ts#L147)).
+
+2. edit time ok
+Edit-time carry (`CellLevels.carried`, [pick.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/pick.ts#L79-L91), [cellIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/cellIndex.ts#L289-L390)) is unchanged, and non-carried builds move off pointer moves into ~4 ms timer slices. (Requires the coarser-only fallback fix in item 5 so zooming out never probes a fine level's cells quadratically.)
+
+3. derived state: none
+`CellLevels` stays a lazy spatial cache keyed by the posted `seg` array ([pick.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/pick.ts#L66)) or `WorldView`/`NetworkBuffers` ([snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L48), [snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L253)), and retiring superseded sets in `carried`/`after` drops stale slice jobs.
+
+4. visible: as asked
+Pick and snap answers stay identical; the player only stops seeing 57–205 ms hitches on the first mouse move after a zoom band or long pan.
+
+4b. limits: ok
+The timing stop rule compares before and after in one run with no fixed ms cap (only zero `for`/`CellIndex` LoAF entries and worst below before). Deleting `BUILD_NOW` ([cellIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/cellIndex.ts#L11), [cellIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/cellIndex.ts#L256)) names what it held up—T-1861/T-2404's starved idle builds ([T-2404.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-2404.md#L86-L87))—which timer slices plus coarser fallback now cover.
+
+5. gaps:
+- **`snapIndex.ts` `?patch=check` readers will false-fail.** The plan's Readers table says `snapIndex.ts:24` treats the grid as a superset, but `checkNodeGrid` ([snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L152-L160)) and `checkEdgeGrid` ([snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L347-L357)) call `near` ([snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts#L24)) and assert **exact cell-for-cell equality** (`a.length !== b.length`, `key(a) !== key(b)`) between `g.base` (`now = false`) and `whole` (`now = true`). If `g.base` has e.g. level 1 built and not level 0, `g.base.levels.for(64)` returns the fallback level while `whole` builds level 0, firing `T-4284 check` errors. Fix: restrict `checkNodeGrid`/`checkEdgeGrid` to exact-level matches (e.g. an optional `exact` flag on `for` or checking `b` is a subset of `a`), add [snapIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/snapIndex.ts) to Production files, and check for zero `T-4284 check` errors alongside `T-1030` in the done command.
+- **Fallback must be coarser-only (`L' > L`), not "nearest built level".** Plan lines 7 and 36 say "nearest built level" (while line 39 says "a coarser level"). In `CellIndex.near` ([cellIndex.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/cellIndex.ts#L98-L99)), querying a finer level (`side = 256`) at z6 (`reach = 50000`) probes ~391×391 ≈ 153k cells per mouse move. Fall back only to the nearest coarser built level (`L' > L`, always ≤ 2×2 cells), else `null`.
+- All other readers (`whenIdle`, `CellLevels`, `carryGrids`, `BUILD_NOW`) match grep; fixture ([asianita-day633.save](file:///C:/Users/anita/projects/maps/artifacts/trainworld/perfbench/saves/asianita-day633.save)) and probe ([probe2.mjs](file:///C:/Users/anita/projects/maps/artifacts/trainworld/scratch/d6946/probe2.mjs)) exist; no new mode/setting or edit-pricing step.
+
+6. goal P1 still untrue: removes pick-grid stalls on pan/zoom and non-carried edits, but other whole-world pan/edit waits remain; held by T-6948, T-6951, T-6952, T-6953 and other edit-speed tasks.
+goals: none further away
+
+CHECK: PASS WITH FIXES
