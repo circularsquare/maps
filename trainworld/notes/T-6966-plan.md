@@ -1,5 +1,7 @@
 # T-6966 plan: the hover ghost is the click's own rows, track by track, in every stop mode
 
+**Call made mid-build, 12-18 13:24 (orchestrator, to t6966):** review findings: artifacts/trainworld/claude-reviews/t6966-review.md (FIX - 2, no plan change). Fix them, then run the full suite (agent_cargo.py test --full), typecheck, changelog if a player would notice (the hover ghost shows exactly the tracks the click will use), gates --change fix, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-18 against master 24bb253f9 (T-6910 landed as e783a3906). Paths are under `trainworld/` unless they start
 with `app/`, which means `trainworld/app/src/`. Nothing here was run. Builder: Astra (sim reads plus app).
 
