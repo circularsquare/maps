@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-17 23:42 (orchestrator, to t6900):** Decision (orchestrator, on her 'pick by urself' and her tram wish): row C. High speed strokes reuse the tram shader with one centred wire (offset zero), replacing the built high-speed stripe calculation; keep E19 pairing, spacing encoding, continuous widths and picking. Build it, keep R38 and E19's approved wording, update the tests that the stripe change touches only where their expected result is about the stripe being replaced (list each with why), and rerun the zoom sweep sheet (14-18 every 0.2 plus the island stretch, Bunsenstrasse 16-17 and the Leeds curve) with master beside it, your tests and gates. Same rule as before: ask before changing any other expected result or loosening a check. Report with the screenshot paths.
 
+**Call made mid-build, 12-18 00:10 (orchestrator, answering t6900's question 1):** Yes: keep '... down the middle, following the tracks.' (30 words). She approved that shortened wording 12-17 night. Gate unchanged. Question: "The original E19 quote ending down the middle that follows the tracks has 31 words and the gate refuses it. The tree on resume ended down the middle, following the tracks. I would restore that previously passing 30-word wording and leave the gate unchanged. Is that the approved wording to keep?"
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
