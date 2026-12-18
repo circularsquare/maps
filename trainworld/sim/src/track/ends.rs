@@ -102,13 +102,19 @@ fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f6
     let target = by + ease_sum(recs, key, s);
     let mut flat = TrackEase::from_m(key, [target; 2], [0.0, len], [len; 2], Shape::Smooth);
     let mut old_cut = None;
+    let other = [len, 0.0][w];
     for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
         // The platform's flat uses both amplitudes for one end. Leaving half creates a sliver on each shrink.
         if r.win[1 - w] != flat.win[1 - w] && r.d[0] == r.d[1] && r.pos == flat.pos && r.len == flat.len && r.shape == flat.shape {
             old_cut = Some(r.win[1 - w]);
             r.d = [0, 0];
         } else {
-            r.d[w] = 0;
+            // Only clear end w's ramp when its tail is already 0 at the far end (a split-off piece can carry a longer ramp).
+            let mut only = *r;
+            only.d[1 - w] = 0;
+            if !r.holds(other) || only.value(other).abs() <= 1e-9 {
+                r.d[w] = 0;
+            }
         }
     }
     if let Some(cut) = old_cut {
@@ -169,6 +175,32 @@ impl Network {
                 (join, rails, real)
             })
         }).collect()
+    }
+
+    pub(super) fn stored_joins(&self) -> Vec<[u32; 3]> {
+        (0..self.node_count() as u32)
+            .filter(|&n| self.node_ok(n) && self.port_count(n) >= 2)
+            .flat_map(|n| self.conns_at(n).iter().map(move |&(a, b)| [n, a, b]))
+            .collect()
+    }
+
+    /// Ease unmet stored joins between 2+ track pieces once on load, without dropping any join.
+    pub(super) fn meet_old_joins(&mut self) {
+        let mut laid = LaidEnds::default();
+        for (_, rails, real) in self.unmet_joins(&self.stored_joins(), LEAD_M) {
+            laid.tracks.extend((0..2).filter(|&i| real[i]).map(|i| rails[i]));
+        }
+        if laid.tracks.is_empty() {
+            return;
+        }
+        for (e, eases) in self.end_eases(&laid) {
+            self.edge_recs[e as usize].set_eases(eases);
+            self.touch.edges.push(e);
+        }
+        let touched = self.take_touch();
+        if !touched.is_empty() {
+            self.derive(&touched);
+        }
     }
 
     /// Capture each node before its first push changes, including station removal before the spread batches.

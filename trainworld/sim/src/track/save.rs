@@ -463,6 +463,10 @@ pub const STORED_JOINS_LEVEL: u32 = 94;
 /// First level with linked singles' end ramps in their own stored profiles (no new bytes).
 pub const LINKED_ENDS_LEVEL: u32 = 98;
 const _: () = assert!(LEVEL >= LINKED_ENDS_LEVEL);
+/// First level whose stored joins between 2+ track pieces meet within `LEAD_M`; saves below it ease unmet ends once on
+/// load (`Network::meet_old_joins`, no new bytes).
+pub const MEETING_JOINS_LEVEL: u32 = 100;
+const _: () = assert!(LEVEL >= MEETING_JOINS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

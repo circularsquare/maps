@@ -553,7 +553,44 @@ fn assert_pushes_kept(name: &str, saved: &Network, net: &Network, n: u32) {
     assert!(remaining.is_empty(), "{name} station {n} unexpected pushes {remaining:?}");
 }
 
-fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network) {
+fn met_old_joins(before: &Network, net: &Network) -> std::collections::HashMap<(u32, u8), Vec<usize>> {
+    use crate::track::ends::LEAD_M;
+    let eases_of = |n: &Network, e: u32, k: u8| -> Vec<_> {
+        n.edge_recs[e as usize].eases().iter().filter(|r| r.key == k).copied().collect()
+    };
+    let mut met: std::collections::HashMap<(u32, u8), Vec<usize>> = std::collections::HashMap::new();
+    for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.port_count(n) >= 2 && before.node_ok(n)) {
+        let ends = net.node_ends(n);
+        let before_ends = before.node_ends(n);
+        let find = |id| ends.iter().find(|x| x.at.id == id && net.edge_tracks[x.edge as usize] >= 2);
+        for &(a, b) in net.conns_at(n) {
+            let (Some(ea), Some(eb)) = (find(a), find(b)) else { continue };
+            if (net.end_pos_m(n, ea) - net.end_pos_m(n, eb)).abs() > LEAD_M {
+                continue;
+            }
+            let key_of = |edge: u32, slot: usize| net.edge_recs[edge as usize].recs()[slot].key;
+            let (ka, kb) = (key_of(ea.edge, ea.slot), key_of(eb.edge, eb.slot));
+            let before_end = |edge, w, key| before_ends.iter().find(|x| {
+                x.edge == edge && x.w == w && before.edge_recs[edge as usize].recs()[x.slot].key == key
+            });
+            if let (Some(sa), Some(sb)) = (before_end(ea.edge, ea.w, ka), before_end(eb.edge, eb.w, kb)) {
+                if (before.end_pos_m(n, sa) - before.end_pos_m(n, sb)).abs() > LEAD_M {
+                    for (e, w, k) in [(ea.edge, ea.w, ka), (eb.edge, eb.w, kb)] {
+                        if eases_of(net, e, k) != eases_of(before, e, k) {
+                            let ws = met.entry((e, k)).or_default();
+                            if !ws.contains(&w) {
+                                ws.push(w);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    met
+}
+
+fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network, skip: &std::collections::HashMap<(u32, u8), Vec<usize>>) {
     use crate::track::ends::MEET_M;
     use crate::track::invariants::RAIL_KEPT_M;
     use crate::track::wasm::tests::offset_tests::snapshot_rails;
@@ -575,7 +612,14 @@ fn assert_load_rails(name: &str, stage: &str, before: &Network, after: &Network)
         // A split re-fits corners within FIT_TOL (10 mm = RAIL_KEPT_M), which can shift an endpoint along its tangent.
         let limit = if split { RAIL_KEPT_M } else { MEET_M };
         // Splitting shifts the sample grid, so a chord between samples can miss the unchanged curve by over 1 mm.
-        for p in pts {
+        let check_pts: Vec<[f64; 2]> = match skip.get(&(e, k)) {
+            None => pts,
+            Some(eased_ends) => (0..2)
+                .filter(|w| !eased_ends.contains(w))
+                .filter_map(|w| if w == 0 { pts.first() } else { pts.last() }.copied())
+                .collect(),
+        };
+        for p in check_pts {
             let m = parts.iter().map(|&part| {
                 let (s, _) = after.project(part, p[0], p[1]);
                 let (x, y, _) = after.track_pos_at(part, k, s);
@@ -622,20 +666,28 @@ fn t6518_held_saves_keep_station_pushes() {
         }
         let api = load_real_bytes(name, level, bytes);
         let net = &api.w.net;
+        let unmet = net.unmet_joins(&net.stored_joins(), crate::track::ends::LEAD_M);
+        assert!(unmet.is_empty(), "{name} unmet 2+ joins: {unmet:?}");
+        let empty = std::collections::HashMap::new();
+        let met = met_old_joins(&world.net, net);
         if level >= ENDS_LEVEL {
             saved.store_linked_ends();
+            let met_saved = met_old_joins(&saved, net);
             for n in (0..saved.node_count() as u32).filter(|&n| saved.node_ok(n) && saved.is_station(n)) {
                 assert_eq!(world.net.stored_spread(n), saved.stored_spread(n), "{name} station {n}");
                 assert_pushes_kept(name, &saved, net, n);
             }
             for e in (0..saved.edge_count()).filter(|&e| saved.edge_ok(e as u32)) {
                 assert!(net.edge_ok(e as u32), "{name} missing piece {e}");
-                assert_eq!(net.edge_recs[e].eases(), saved.edge_recs[e].eases(), "{name} piece {e}");
+                let kept = |r: &&crate::track::lateral::TrackEase| !met_saved.contains_key(&(e as u32, r.key));
+                let got: Vec<_> = net.edge_recs[e].eases().iter().filter(kept).collect();
+                let want: Vec<_> = saved.edge_recs[e].eases().iter().filter(kept).collect();
+                assert_eq!(got, want, "{name} piece {e}");
             }
-            assert_load_rails(name, "stored", &saved, &world.net);
+            assert_load_rails(name, "stored", &saved, &world.net, &empty);
             checked += 1;
         }
-        assert_load_rails(name, "repaired", &world.net, net);
+        assert_load_rails(name, "repaired", &world.net, net, &met);
     }
     assert!(helsinki, "missing Helsinki day 75 before stored ends");
     assert!(checked > 0, "no held saves with old stored ramps");

@@ -1,4 +1,4 @@
-// Save conversions and repairs must preserve rail length and running routes on every held save.
+// Save conversions and repairs must preserve rail length and running routes, and leave no diagonal links, on every held save.
 // node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 // pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
@@ -15,7 +15,7 @@ import { maps } from './twpaths.mjs';
 
 const script = fileURLToPath(import.meta.url);
 const loadPath = /^trainworld\/sim\/src\/track\/(?:save\/|(?:save|legacy|wasm\/(?:saves|mend)|world\/load)\.rs$)/;
-const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level|lay_turn|lay_line|lay_input|lay_past_split|spot_past_split|try_turns|mend_one|set_line_with_service|put_line_with_service|write_line_with_service|RestoreLine|sync_stops)\b/;
+const loadName = /\b(?:settle_old_joins|meet_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level|lay_turn|lay_line|lay_input|lay_past_split|spot_past_split|try_turns|mend_one|set_line_with_service|put_line_with_service|write_line_with_service|RestoreLine|sync_stops)\b/;
 
 export function saveLoadReason(dir, base, head) {
   const scope = ['--', 'trainworld/sim/', ':!*tests.rs', ':!**/tests/**'];
@@ -118,9 +118,30 @@ function railLossReason(old, railMetres) {
   return lost > toleranceMetres ? 'lost ' + tenth(lost) + ' m of rail' : null;
 }
 
-export function compare(old, lines, railMetres) {
+function diagonalLeads(api, edges, { EDGE_INFO_STRIDE, EDGE_COL }) {
+  const tracks = new Map();
+  for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
+    tracks.set(edges[i + EDGE_COL.id], edges[i + EDGE_COL.tracks]);
+  }
+  const rows = api.track_rows(), start = 1 + 7 * rows[0], nodes = new Set();
+  let count = 0;
+  for (let i = start; i + 5 < rows.length; i += 6) {
+    if ((tracks.get(rows[i + 1]) ?? 0) >= 2 && (tracks.get(rows[i + 5]) ?? 0) >= 2) {
+      count++;
+      nodes.add(rows[i]);
+    }
+  }
+  return { count, nodes: [...nodes].sort((a, b) => a - b) };
+}
+
+export function compare(old, lines, railMetres, leads = { count: 0, nodes: [] }) {
   const loss = railLossReason(old, railMetres);
   const failures = loss ? [{ railMetres, reasons: [loss] }] : [];
+  if (leads?.count) {
+    failures.push({
+      reasons: [leads.count + ' diagonal ' + (leads.count === 1 ? 'link' : 'links') + ' at nodes ' + leads.nodes.join(', ')],
+    });
+  }
   for (const [id, before] of Object.entries(old.lines)) {
     const after = lines[id], reasons = [];
     if (!after) reasons.push('stopped');
@@ -156,7 +177,8 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
     const edges = api.edges_info(), railMetres = railLength(edges, layout);
     if (railOnly) return { railMetres };
     const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
-    return old ? compare(old, lines, railMetres) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
+    const leads = diagonalLeads(api, edges, layout);
+    return old ? compare(old, lines, railMetres, leads) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
   } catch (error) {
     return { error: String(error) };
   } finally { api.free(); }

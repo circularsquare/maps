@@ -15,6 +15,9 @@ test('Polska day 15922 lost passing track without changing running routes', () =
   assert.deepEqual(compare(old, lines, old.railMetres - 1), []);
   assert.deepEqual(compare(old, lines, old.railMetres + 2), []);
   assert.deepEqual(compare({ lines }, lines, 6549372.6), []);
+  const diag = compare(old, lines, old.railMetres, { count: 3, nodes: [542, 623] });
+  assert.deepEqual(diag, [{ reasons: ['3 diagonal links at nodes 542, 623'] }]);
+  assert.throws(() => approveFailures({ 'H.save': structuredClone(old) }, diag.map(f => ({ save: 'H.save', ...f })), []), /Only rail losses/);
 });
 
 test('rail approvals match each save and reason and leave other failures blocking', () => {

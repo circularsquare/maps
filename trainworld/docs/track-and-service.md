@@ -1189,8 +1189,11 @@ beside placed tracks first joins a new track of the same edit following the same
 joint. Only after these pairs are made across the whole node can remaining tracks join a free rail across
 within `LEAD_M` or a lone non-branch single. Passing tracks inherit joins
 only where one piece lies across. Before a fan they merge on the approach where there is room to cut, so the fork
-keeps its width. Legacy passing stations use Auto until the batch is complete. Load preserves one-to-one hand
-links, including crossover hosts, even when the rails need a diagonal lead.
+keeps its width. Legacy passing stations use Auto until the batch is complete. Load keeps one-to-one hand links,
+crossover hosts included. A save below `MEETING_JOINS_LEVEL` then has each join between two pieces of 2+ tracks
+whose rails end over `LEAD_M` apart eased once onto the rail it joins, the end with more room moving
+(`meet_old_joins`): placed rails move without an edit, a known gap against Track 1 that Anita took for old saves
+(a-2026-12-16-14).
 Between multi-track pieces of different widths, a fresh cut on both sides pairs
 aligned rails one to one. A new narrower piece takes only the matching tracks of a placed wider piece. A new wider
 piece can fan into a narrower piece. Storing a join creates no turning place. A stub turn through a single uses a
