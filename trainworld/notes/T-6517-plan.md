@@ -1,5 +1,16 @@
 # T-6517 plan: a line that can't turn back names the place
 
+**Design round 12-18 (planner, read only, after t6517 stopped on E1):** the stored path is not at fault, so no new task.
+Every op that cuts a piece under a line carries the line's path and return through `carry_lines` (`Op::Split`, station
+cuts, joins, blueprint plans and unplans, removal's uncut), and `Op::Split` keeps the host's id for its first half, so a
+split cannot leave an entry on a dead piece even if a rename were missed. A broken line keeping entries on track that was
+*removed* is the existing model (reroute.rs `check`, T-859; I1 checks only running lines). What t6517 saw is the gate:
+`check_run` tests `path_runs` before `check_line` reaches `line_gap`, and Sikora's stored reversal between the platform
+and the crossover is a step the new branch takes away (`steps_on_at`: the stub or turn move is gone once the branch is on
+that stretch), so the same broken step comes back as `LinePath`. Changed here: reason 3 no longer asks which issue
+`check_line` names (item 3, gap.rs, test 5); one dead-piece check, I1's `dead_step`, shared instead of copied; test 3
+reads tier 11 from `click_path`; the gap tests are exempt from the track-rule naming gate (they prove no track rule).
+
 **Call made mid-build, 12-18 18:10 (orchestrator, to t6517):** From the orchestrator: the same two gap_tests (sikora_branch_between_platform_and_crossover_marks_turn_place, t6139_one_way_single_refusal_marks_track) failed twice. Before another run, read each failing assertion against the plan (notes/T-6517-plan.md: first named fault along the stops wins; gap, then one-way, then can't turn back) and say in your Before rerun section which is right, the test or the code. If the test's expected place or reason is what changed, stop and report it with your reading (that's an expected result: ask, don't change it). If the next run still fails the same two, stop and report rather than retry.
 
 Landing 3 of `notes/loose-ends-design-2026-12-14.md` (table C), with T-6139 taken in. Written against master 626b70e34 by the
@@ -22,9 +33,11 @@ along the stops (out, then back) wins:
 1. **Gap** (T-6515, unchanged): a neighbouring pair with no joined track.
 2. **One-way** (new): the pair is joined but a train only gets through against a track's way. Place: the middle of the
    first such track on the way with the fewest of them.
-3. **Can't turn back** (new): every pair reaches, `check_line` is `NoWayBack`, and every stored entry is live. Place:
-   the end node of the entry before the first step of the stored cycle no train takes (`line_gap`, I1's own rule).
-   For Sikora's shape that is the branch or the end station; for a line with no stored way back, the end of its way out.
+3. **Can't turn back** (new): an open line (not a closed loop) that is broken, every pair reaches, no stored entry names
+   a dead piece (`dead_step`), and `line_gap` finds a step of the stored cycle no train takes. Place: the end node of
+   the entry before that step (I1's own rule). Which issue `check_line` names doesn't matter: its `LinePath` from
+   `path_runs` and its `NoWayBack` from `line_gap` are the same broken step, found in a different order. For Sikora's
+   shape that is the branch or the end station; for a line with no stored way back, the end of its way out.
 
 **One search for reach, with and without ways.** `hop_reaches(.., ways)` runs twice per blocked hop today.
 `hop_way(a, b, tram, end_xo)` is one search where a step with the way costs 0 and a step only allowed ignoring ways
@@ -44,6 +57,8 @@ goes stale as nearby track changes (T-6515's reason).
 - **New task, after this:** her 12-14 E2 answer, "offer both": one offer on the alert lays the crossover and sets the
   stretch both ways. Line track-rework; Goal "A line that needs a crossover and two-way track to get back gets one
   offer for both"; its own plan (one edit, one undo, a button), about 60 min. Until then E2 shows as reason 2.
+- **No storage task (design round 12-18):** splits already rewrite stored paths (`carry_lines`), so E1 stays reason 3
+  in this landing. Test 5's dead-entry stop rule is what would open one.
 
 ## Places that change
 - **wasm/lines.rs:** `hop_reaches` becomes `hop_way` (0-1 search, parents kept per state as `seen` and `from_cut` are,
@@ -52,9 +67,13 @@ goes stale as nearby track changes (T-6515's reason).
 - **wasm/gap.rs:** `pair_gap` returns joined, gap, or unnamed (no shared part, tram only, missing crossover), so the
   hop search runs only on joined pairs. `route_faults`: per pair, gap, else `hop_way` (`end_xo` as `first_blocked`:
   open line, first pair of a run, turnbacks on); a "reaches only against" answer is reason 2, `from`/`to` the hop's
-  stops, a = b at that track's middle (`rail(..).point`). With no row from the pairs, a line asked as it stands whose
-  `check_line` is `NoWayBack` gets reason 3 at `line_gap`'s place (new `turn_place`), `from` = `to` = its stop
-  nearest the place, metres 0. The doc comment lists reasons 1-3.
+  stops, a = b at that track's middle (`rail(..).point`). With no row from the pairs, an open line asked as it stands
+  that is broken (`line_broken`) gets reason 3 at `line_gap`'s place (new `turn_place`), `from` = `to` = its stop
+  nearest the place, metres 0; none when `dead_step` finds a dead entry or `line_gap` finds no step. The doc comment
+  lists reasons 1-3.
+- **invariants.rs:** `dead_step` becomes `pub(crate)`, so `turn_place` reads I1's dead-piece check instead of a copy.
+- **checks/track-rules.mjs** `UNKEYED`: `gap_tests` joins the exempt `wasm/` names. Its tests prove where a fault is
+  reported, no track rule, so no row's Check cell can name them (the gate refused the six new ones).
 - **app/src/game/routeFaults.ts:** `faultText` picks the alert by reason (1 as now, 2, 3); `REASON` names for 1-3.
 - **app/src/map/routeMarks.ts** `hoverAt`: reason 2 reuses `stopMarkers.wrongWay`, reason 3 the new ring text.
 - **app/src/ui/inspector/LineInspector.tsx:** with no row, the alert reads `st.issue` alone: `NoLapBack` its own text
@@ -75,7 +94,9 @@ goes stale as nearby track changes (T-6515's reason).
 | `track_steps` | lines.rs:1398 | `hop_way` only |
 | `pair_gap` (gap.rs) | gap.rs:490 | **`route_faults`** |
 | `route_faults` | clockQueries.ts:45; edit_fuzz.rs:373; gap_tests.rs:44 | gap.rs |
-| `line_gap` (read only) | validate.rs:615; turns.rs:803; load.rs:80; invariants.rs:204; mend_tests.rs:358 | unchanged |
+| `line_gap` (read only) | validate.rs:615; turns.rs:803; load.rs:80; invariants.rs:204; mend_tests.rs:358 | unchanged, + gap.rs `turn_place` |
+| `dead_step` | invariants.rs:198 (`line_breaks`) | invariants.rs, + gap.rs `turn_place` |
+| `UNKEYED` | track-rules.mjs:170 (`unnamedNewTests`) | track-rules.mjs |
 | `NoWayBack` made | validate.rs:598, :616 (cycle); lines.rs:1255 (one-way way back) | unchanged; the row tells them apart |
 | `faultText` | TroubleList.tsx:87; LineInspector.tsx:891 | **routeFaults.ts** |
 | ring hover | routeMarks.ts:56 | routeMarks.ts |
@@ -128,7 +149,8 @@ None. Search states live for one call; the app keeps the last answer and asks ag
 
 ## Production files
 - `trainworld/sim/src/track/wasm/lines.rs#hop_way#HopWay#hop_reaches#first_blocked#track_steps`
-- `trainworld/sim/src/track/wasm/gap.rs#pair_gap#route_faults#turn_place`
+- `trainworld/sim/src/track/wasm/gap.rs#pair_gap#route_faults#turn_place`, `trainworld/sim/src/track/invariants.rs#dead_step`
+- `trainworld/checks/track-rules.mjs#UNKEYED` (design round: one name added to the exempt list)
 - `trainworld/sim/src/track/wasm/gap_tests.rs#*`, `trainworld/sim/src/track/wasm/trackrec_tests.rs#t4031_a_loose_track_end_connects_nothing_across_its_node_and_keeps_through_save_and_undo`,
   `trainworld/sim/src/track/wasm/mend_tests.rs#open_balloon` (made `pub(crate)`)
 - `trainworld/app/src/game/routeFaults.ts#faultText#RouteFault`, `trainworld/app/src/map/routeMarks.ts#RouteMarks::hoverAt`,
@@ -148,13 +170,17 @@ New tests in `gap_tests.rs` (its `route`, `station`, `line`, `faults` helpers), 
 2. **Fewest:** a second way around, two pieces against the line, beside one piece against it: the ring is on the
    one-piece way.
 3. **T-6139:** three stations on one single (`crate::track::tests` `single`), `set_edge_oneway`, a line at the first,
-   add the second: refused `OneWayReach` or `NoWayBack` (tier 11), and `route_faults` for the refused stop gives
-   reason 2. **Stop rule:** if master's refusal there comes from outside `no_route`, `first_blocked` or `hop_way`, stop and report where.
+   add the second: refused `OneWayReach` or `NoWayBack`, `click_path` for that stop gives tier 11 (the bulk
+   `marker_tiers` checks plain reach only and says 1, as on master: not asserted), and `route_faults` for the refused
+   stop gives reason 2. **Stop rule:** if master's refusal there comes from outside `no_route`, `first_blocked` or `hop_way`, stop and report where.
 4. **Balloon:** `open_balloon()` (mend_tests): reason 3, at the balloon's first stop (master: none).
 5. **Sikora (E1):** `double_line(true, 0)` as in turns_tests.rs; draw a single joining the double between E's platform
-   and the line's turnback crossover. The line is broken `NoWayBack`; the row is reason 3 and lies between E's node and
-   the crossover's far end. **Stop rule:** if the line still runs (the game re-lays or reroutes), E1 is gone on master:
-   keep test 4 only and report the shape.
+   and the line's turnback crossover (t6517's run-3 setup: the arrival-side crossover, the branch on the track the
+   train reverses along). The line is broken (`check_line` may say `LinePath` or `NoWayBack`: not asserted); the row
+   is reason 3 and lies between E's node and the crossover's far end. **Stop rules:** if the line still runs, E1 is
+   gone on master: keep test 4 only and report the shape. If `dead_step` finds a stored entry on a dead piece after
+   the edit, a cut missed `carry_lines` after all: stop and report which op left it (that is a storage fault and its
+   own task, not something `route_faults` reads past).
 6. **Order:** a line with a one-way hop first and a gap later gets the one-way row.
 7. Existing: T-6515's gap test and t4031's three reach asserts keep their answers. **Stop rule:** any refusal-kind or
    tier test that changes (t5193, t5445, t6024's, lane_preview_tests.rs:539) means `hop_way` is not the same reach: stop.
@@ -173,5 +199,7 @@ Done:
 Similar: T-6024 (`hop_reaches`, `first_blocked`, 220+/92-) 82 min from launch to landing; T-6122 (a new broken
 reason through the app, 96+/100-) 67. About 90 Rust lines, 130 of test, 40 TS lines net, 7 keys out and 3 in:
 **80-90 min**, Neon. If it runs past 90, a second run in the same tree for the app part (the row is the seam), as T-6515.
+After the design round: t6517 resumed in its tree, about 35-45 min (`turn_place`'s gate and `dead_step`, about 10
+lines; tests 3 and 5; the exempt name; then the done list, which it has not run yet: cargo, wasm, typecheck, Leeds run).
 
 VERDICT: simplest
