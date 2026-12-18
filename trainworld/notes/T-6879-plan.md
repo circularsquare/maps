@@ -1,5 +1,7 @@
 # T-6879 plan: each run earns on its own stops (board group is g332, not g319 as the task says; g319 is the box-select crash)
 
+**Call made mid-build, 12-18 00:36 (orchestrator, to t6879):** Heads up: T-6900 is landing now and also changes app/src/map/trackHover.ts (its import lines). Before you report, rebase your tree onto master with node trainworld/checks/agent-tree.mjs rebase t6879 (resolve conflicts, then agent-tree.mjs continue t6879; never git add), keeping both changes.
+
 Planner p6879, 12-18, read-only, against master 033742663. Diagnosis: notes/T-6879.md. Paths under `trainworld/app/src/`.
 
 ## Simplest model and invariant
