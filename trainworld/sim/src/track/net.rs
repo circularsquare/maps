@@ -936,6 +936,8 @@ pub enum Issue {
     PlatformRoom { node: u32, meets: Meets, at: u32, room: f32 },
     PlatformNotLevel { node: u32 },
     PlatformCrossing { node: u32 },
+    /// T-6945: track drawn, moved or reshaped across an existing platform on the same level.
+    TrackPlatformBlock { node: u32 },
     /// T-4037: a station's platform is not on a track of its piece (the piece or the track is gone).
     PlatformOffTrack { node: u32 },
     StationGroundOverWater { node: u32 },

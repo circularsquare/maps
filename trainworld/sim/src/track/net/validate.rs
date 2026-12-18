@@ -144,9 +144,18 @@ impl Network {
                 self.check_edge(e, &mut out);
             }
         }
+        let mut flat_other: Vec<(u32, f64)> = vec![];
         for c in &self.crossings {
-            if !matches!(c.kind, CrossKind::Flat(_)) && (edges.binary_search(&c.e1).is_ok() || edges.binary_search(&c.e2).is_ok()) {
+            let e1_in = edges.binary_search(&c.e1).is_ok();
+            let e2_in = edges.binary_search(&c.e2).is_ok();
+            if !e1_in && !e2_in {
+                continue;
+            }
+            if !matches!(c.kind, CrossKind::Flat(_)) {
                 out.push(self.crossing_issue(c, edges));
+            } else if e1_in != e2_in {
+                // Both sides edited means the platform's own piece is in scope, so `check_anchor`/`check_station` covers it.
+                flat_other.push(if e1_in { (c.e2, c.s2) } else { (c.e1, c.s1) });
             }
         }
         // T-4035 / T-5722: build one platform-cover index for anchors in reach so `check_anchor` checks overlaps from
@@ -160,8 +169,31 @@ impl Network {
                 }
             }
         }
-        let near = self.anchors_near(&scope);
+        // Keep `scope` free of crossed unedited pieces so `check_node_with` does not re-check their stations' old crossings.
+        let near = if flat_other.is_empty() {
+            self.anchors_near(&scope)
+        } else {
+            let mut query = scope.clone();
+            query.extend(flat_other.iter().map(|&(e, _)| e));
+            self.anchors_near(&query)
+        };
         let idx = self.platform_index(&near);
+        for &(other, s) in &flat_other {
+            for &(node, from, to, _) in idx.on_piece(other) {
+                if stations::crossing_hits_span(s, from, to) {
+                    out.push(Issue::TrackPlatformBlock { node });
+                }
+            }
+            if self.edge_ok(other) {
+                for (which, n) in [(0u32, self.edge_a[other as usize]), (1, self.edge_b[other as usize])] {
+                    if let Some((a, b)) = self.node_platform_span(n, other, which) {
+                        if stations::crossing_hits_span(s, a, b) {
+                            out.push(Issue::TrackPlatformBlock { node: n });
+                        }
+                    }
+                }
+            }
+        }
         for &n in nodes {
             if self.node_ok(n) {
                 self.check_node_with(n, Some(&idx), &mut out);

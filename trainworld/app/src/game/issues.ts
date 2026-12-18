@@ -44,6 +44,7 @@ const TEXT: Record<string, () => string> = {
   PlatformOffTrack: () => t("issues.platformOffTrack", { tram: onTram() }),
   PlatformNotLevel: () => t("issues.platformNotLevel", { tram: onTram() }),
   PlatformCrossing: () => t("issues.platformCrossing", { tram: onTram() }),
+  TrackPlatformBlock: () => t("issues.trackPlatformBlock"),
   StationGroundOverWater: () => t("issues.stationInWater"),
   StationInUse: () => t("issues.stationInUse"),
   LineStops: () => t("issues.lineStops"),

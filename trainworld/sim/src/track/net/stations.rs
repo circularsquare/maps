@@ -1050,6 +1050,17 @@ impl Network {
         }
     }
 
+    /// Platform chainage span `[a, b]` on piece `e` from end `which` (0 = a, 1 = b) for a ported node station `n`,
+    /// or `None` if `n` is not a ported node station (1-2 ports with a platform).
+    pub(super) fn node_platform_span(&self, n: u32, e: u32, which: u32) -> Option<(f64, f64)> {
+        if !self.node_ok(n) || self.platform_len(n) == 0 || !(1..=2).contains(&self.port_count(n)) {
+            return None;
+        }
+        let reach = self.platform_reach(n);
+        let len = self.edge_len[e as usize];
+        Some(if which == 0 { (0.0, reach) } else { (len - reach, len) })
+    }
+
     pub(super) fn check_station(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>) {
         let i = n as usize;
         if let Some(b) = self.station_berth(i as u32) {
@@ -1099,7 +1110,6 @@ impl Network {
         let room = if p.n <= 1 { shorter } else { 2.0 * shorter };
         for &c in p.ends() {
             let (e, which) = (c >> 1, c & 1);
-            let len = self.edge_len[e as usize];
             if reach > spare(c) {
                 // a station has no walk to record what stops it: named here from the far node as the walk would
                 let other = self.end_node(e, 1 - which);
@@ -1116,14 +1126,15 @@ impl Network {
                 };
                 out.push(Issue::PlatformRoom { node: n, meets, at: other, room: room.max(0.0) as f32 });
             }
-            let (a, b) = if which == 0 { (0.0, reach) } else { (len - reach, len) };
-            if geom::on_ramp(self.edge_vert(e), a, b) {
-                out.push(Issue::PlatformNotLevel { node: n });
-            }
-            for x in &self.crossings {
-                let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
-                if s >= a - 1.0 && s <= b + 1.0 {
-                    out.push(Issue::PlatformCrossing { node: n });
+            if let Some((a, b)) = self.node_platform_span(n, e, which) {
+                if geom::on_ramp(self.edge_vert(e), a, b) {
+                    out.push(Issue::PlatformNotLevel { node: n });
+                }
+                for x in &self.crossings {
+                    let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
+                    if crossing_hits_span(s, a, b) {
+                        out.push(Issue::PlatformCrossing { node: n });
+                    }
                 }
             }
         }
@@ -1185,7 +1196,7 @@ impl Network {
             }
             for x in &self.crossings {
                 let s = if x.e1 == span.piece { x.s1 } else if x.e2 == span.piece { x.s2 } else { continue };
-                if s >= span.from - 1.0 && s <= span.to + 1.0 {
+                if crossing_hits_span(s, span.from, span.to) {
                     out.push(Issue::PlatformCrossing { node: n });
                 }
             }
@@ -1657,6 +1668,11 @@ impl Network {
         }
         Ok((next_e, next_w as u32, next_keys))
     }
+}
+
+/// Whether a crossing at chainage `s` lies within 1 m of platform span `[from, to]`.
+pub(super) fn crossing_hits_span(s: f64, from: f64, to: f64) -> bool {
+    s >= from - 1.0 && s <= to + 1.0
 }
 
 /// Per-piece platform covers for a set of anchors, built once per `validate` call (`Network::platform_index`).

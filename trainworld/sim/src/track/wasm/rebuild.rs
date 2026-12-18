@@ -953,6 +953,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::PlatformRoom { node, .. }
             | Issue::PlatformNotLevel { node }
             | Issue::PlatformCrossing { node }
+            | Issue::TrackPlatformBlock { node }
             | Issue::StationGroundOverWater { node }
             | Issue::StationInUse { node, .. }
             | Issue::BranchNoRoom { node }

@@ -115,8 +115,9 @@ fn t6904_beside_past_a_branch_keeps_the_start_side() {
     let end = (ex + nx * 20.0, ey + ny * 20.0);
     let req = [0.0, 0.0, start.0, start.1, 0.0, 0.0, 0.0, end.0, end.1, 0.0];
 
+    let start_req = [0.0, 0.0, start.0, start.1, 0.0, 0.0, 0.0, start.0 + 400.0, start.1, 0.0];
     a.set_route_beside(from, u32::MAX);
-    let pv_start = a.preview_route(&req, &[], 2, false);
+    let pv_start = a.preview_route(&start_req, &[], 2, false);
     assert_eq!(pv_start[0], 1.0, "start-only: {}", a.issues());
     let start_at = first(&pv_start);
 

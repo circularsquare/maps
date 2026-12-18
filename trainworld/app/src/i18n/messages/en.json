@@ -1246,6 +1246,7 @@
   "issues.platformOffTrack": "{tram, select, true {The stop would be left off its track.} other {The platform would be left off its track.}}",
   "issues.platformNotLevel": "{tram, select, true {The stop would be on a ramp.} other {The platform would be on a ramp.}}",
   "issues.platformCrossing": "{tram, select, true {Another track crosses here on the same level. Move the stop or put one of the tracks on another level.} other {Another track crosses here on the same level. Move the platform or put one of the tracks on another level.}}",
+  "issues.trackPlatformBlock": "A platform blocks this track.",
   "issues.stationInWater": "A station at ground level cannot stand in water.",
   "issues.stationInUse": "A line stops here. Take the station out of that line first.",
   "issues.lineStops": "A line needs at least two different stations.",

@@ -493,6 +493,7 @@ impl TrackWorld {
                 | Issue::PlatformRoom { node, .. }
                 | Issue::PlatformNotLevel { node }
                 | Issue::PlatformCrossing { node }
+                | Issue::TrackPlatformBlock { node }
                 | Issue::StationGroundOverWater { node }
                 | Issue::PlatformOffTrack { node } => nodes.push(node),
                 Issue::LinePath { line }

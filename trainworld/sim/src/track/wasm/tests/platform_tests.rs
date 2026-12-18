@@ -145,3 +145,96 @@ fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
     assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Junction", 1), "{}", a.issue_kinds());
     assert!((room - 148.0).abs() <= 1.0, "room {room}");
 }
+
+fn crossing_single_ends(a: &TrackApi, xc: f64, deg: f64) -> Vec<f64> {
+    let k = a.w.net.k_at(0.0);
+    let dx = 600.0 * k;
+    let dy = dx * deg.to_radians().tan();
+    vec![0.0, 0.0, xc - dx, -dy, 0.0, 0.0, 0.0, xc + dx, dy, 0.0]
+}
+
+#[test]
+fn t6945_track_across_a_platform_is_refused() {
+    use crate::track::wasm::test_util::scenes::{node_station, piece_near, straight};
+
+    // Anchor station on a double at x = 2000 (200 m platform: 1900..2100).
+    let mut a = straight(2, 4000.0, &[]).a;
+    let e = piece_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_station(2, e, 2000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+
+    // Crossing through the platform at x = 2000: refused in preview and real edit with TrackPlatformBlock.
+    let at_plat = crossing_single_ends(&a, 2000.0, 20.0);
+    assert_eq!(a.preview_route(&at_plat, &[], 1, false)[0], 0.0, "preview at 2000 should refuse");
+    assert!(a.issue_kinds().contains("TrackPlatformBlock"), "preview at 2000: {}", a.issue_kinds());
+    assert_ne!(a.add_route(&at_plat, &[], 1, false), 0, "add_route at 2000 should refuse");
+    assert!(a.issue_kinds().contains("TrackPlatformBlock"), "add_route at 2000: {}", a.issue_kinds());
+
+    // Same single at x = 2300 (past the platform cover): accepted.
+    let clear = crossing_single_ends(&a, 2300.0, 20.0);
+    assert_eq!(a.add_route(&clear, &[], 1, false), 0, "at 2300: {}", a.issues());
+
+    // Ported node station on a joint (`mid` at x = 4000, 200 m platform -> 100 m reach each way).
+    let mut ns = node_station();
+    let mid_x = ns.a.w.net.node_x[ns.mid as usize];
+    let hit_node = crossing_single_ends(&ns.a, mid_x + 50.0, 45.0);
+    assert_ne!(ns.a.add_route(&hit_node, &[], 1, false), 0, "crossing node station at {} should refuse", mid_x + 50.0);
+    assert!(ns.a.issue_kinds().contains("TrackPlatformBlock"), "node station at {}: {}", mid_x + 50.0, ns.a.issue_kinds());
+
+    let clear_node = crossing_single_ends(&ns.a, mid_x + 250.0, 45.0);
+    assert_eq!(ns.a.add_route(&clear_node, &[], 1, false), 0, "node station at {}: {}", mid_x + 250.0, ns.a.issues());
+}
+
+#[test]
+fn t6945_an_old_crossing_under_a_platform_blocks_nothing() {
+    use crate::track::net::{Bundle, CrossKind, EdgeData, NodeData, Tracks};
+    use crate::track::params::TrackKind;
+    use crate::track::wasm::Lv;
+    use crate::track::wasm::test_util::scenes::{piece_near, straight};
+    use crate::track::wasm::test_util::{at_node, ends, free, from_old_save};
+    use crate::track::world::Op;
+
+    let mut a = straight(2, 4000.0, &[]).a;
+    let e = piece_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_station(2, e, 2000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+
+    // Lay a flat crossing under the platform via a raw op (an old save's shape).
+    let k = a.w.net.k_at(0.0);
+    let dx = 600.0 * k;
+    let dy = dx * 20.0f64.to_radians().tan();
+    let na = a.w.net.node_count() as u32;
+    let nb = na + 1;
+    let ec = a.w.net.edge_count() as u32;
+    let raw = Op::Batch(vec![
+        Op::Node { id: na, data: Some(NodeData { x: 2000.0 - dx, y: -dy, level: Lv::GROUND, flying: false }) },
+        Op::Node { id: nb, data: Some(NodeData { x: 2000.0 + dx, y: dy, level: Lv::GROUND, flying: false }) },
+        from_old_save(ec, EdgeData {
+            a: na,
+            b: nb,
+            tracks: Tracks::new(1),
+            pis: vec![],
+            built: false,
+            off: false,
+            thru: vec![],
+            kind: TrackKind::Regular,
+            sep: false,
+            day: 0,
+            limit: 0,
+            ramp: 0,
+            bundle: Bundle::default(),
+        }),
+    ]);
+    a.unchecked(|a| { a.w.apply_and_derive(raw).unwrap(); });
+    assert!(
+        a.w.net.crossings.iter().any(|c| matches!(c.kind, CrossKind::Flat(_)) && ((c.e1 == e && c.e2 == ec) || (c.e2 == e && c.e1 == ec))),
+        "old crossing under platform should exist"
+    );
+
+    // A second single crossing the same piece at x = 3000 is accepted.
+    let at_3000 = crossing_single_ends(&a, 3000.0, 20.0);
+    assert_eq!(a.add_route(&at_3000, &[], 1, false), 0, "crossing at 3000: {}", a.issues());
+
+    // Drawing off the old crossing single's end is accepted in both preview and real edit.
+    let ext = ends(at_node(&a, nb), free(2000.0 + 2.0 * dx, 2.0 * dy));
+    assert_eq!(a.preview_route(&ext, &[], 1, false)[0], 1.0, "preview off old crossing: {}", a.issue_kinds());
+    assert_eq!(a.add_route(&ext, &[], 1, false), 0, "add_route off old crossing: {}", a.issues());
+}

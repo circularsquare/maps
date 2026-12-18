@@ -1244,6 +1244,7 @@
   "issues.platformOffTrack": "Refusal of an edit that would take away the track under a station placed on the track without cutting it (T-4037). tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformNotLevel": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformCrossing": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
+  "issues.trackPlatformBlock": "Refusal of drawing, moving or reshaping track across a platform on the same level.",
   "issues.stationInWater": "Refusal of placing a station.",
   "issues.stationInUse": "Refusal of removing a station.",
   "issues.lineStops": "Refusal when making a line.",

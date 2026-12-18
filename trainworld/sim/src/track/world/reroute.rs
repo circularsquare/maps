@@ -590,6 +590,7 @@ pub(super) fn same_issue(a: &Issue, b: &Issue) -> bool {
     match (a, b) {
         (Issue::Crossing { e1, e2, overlap, .. }, Issue::Crossing { e1: f1, e2: f2, overlap: o2, .. }) => (e1, e2, overlap) == (f1, f2, o2),
         (Issue::GroundOverWater { edge, .. }, Issue::GroundOverWater { edge: f, .. }) => edge == f,
+        (Issue::PlatformCrossing { node: a } | Issue::TrackPlatformBlock { node: a }, Issue::PlatformCrossing { node: b } | Issue::TrackPlatformBlock { node: b }) => a == b,
         _ => a == b,
     }
 }
