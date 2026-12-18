@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 21:03 (orchestrator, answering t6924's question 1):** Yes: count a population's own held commute and everyday signatures as live for flowRail, purposes and flows only, on a non-split final, with stale set as for those three. It is the plan's invariant read per population instead of per cluster, with no new state. Every other query kind stays as now. Add it to the test that shows answers surviving a new network (an untouched city answering during a local edit), and name it in your report. Question: "T-6924 review confirmed an untouched city in runEditLocal still holds the requested final but isHeld checks the whole cluster. May I count its own held commute and everyday signatures as live for the three local selection queries only on a non-split final, including flows and stale handling? I recommend yes to cover this wait without extra state. Alternative is leave this documented as the approved plan did."
 
+**Call made mid-build, 12-17 21:29 (orchestrator, to t6924):** Heads-up: your tree had copied the main tree's uncommitted registry.json (Toronto first, no nyc), which makes her saves refuse to load and play.mjs time out with no reason. I reset it to your tree's HEAD. If your game is already running, restart your Vite before the Asia click check.
+
 Written 12-17 against master 5cfe45175 by a read-only planner. Nothing here was run. Paths are under `trainworld/`.
 Goals: no goal is made less true. This serves Performance 3 ("The city you're looking at loads without waiting for
 the rest of the save"). Memory is no goal, but the plan raises a whole recalculation's peak (below); that figure goes to her.
