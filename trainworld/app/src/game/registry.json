@@ -45126,6 +45126,150 @@
       {
         "name": "Lipa City",
         "regionName": "Lipa City region"
+      },
+      {
+        "name": "Kauai County",
+        "regionName": "Kauai County region"
+      },
+      {
+        "name": "Kauai County",
+        "regionName": "Kauai County region"
+      },
+      {
+        "name": "Kauai County",
+        "regionName": "Kauai County region"
+      },
+      {
+        "name": "Baltimore",
+        "regionName": "Baltimore region"
+      },
+      {
+        "name": "Boston",
+        "regionName": "Boston region"
+      },
+      {
+        "name": "New Haven",
+        "regionName": "New Haven region"
+      },
+      {
+        "name": "New York",
+        "regionName": "New York region"
+      },
+      {
+        "name": "Philadelphia",
+        "regionName": "Philadelphia region"
+      },
+      {
+        "name": "Providence",
+        "regionName": "Providence region"
+      },
+      {
+        "name": "Springfield",
+        "regionName": "Springfield region"
+      },
+      {
+        "name": "Washington, DC",
+        "regionName": "Washington, DC region"
+      },
+      {
+        "name": "Worcester County",
+        "regionName": "Worcester County region"
+      },
+      {
+        "name": "Beirut",
+        "regionName": "Beirut region"
+      },
+      {
+        "name": "Tartous",
+        "regionName": "Tartous region"
+      },
+      {
+        "name": "Amman",
+        "regionName": "Amman region"
+      },
+      {
+        "name": "Damascus",
+        "regionName": "Damascus region"
+      },
+      {
+        "name": "Aleppo",
+        "regionName": "Aleppo region"
+      },
+      {
+        "name": "Idlib",
+        "regionName": "Idlib region"
+      },
+      {
+        "name": "As Suwayda",
+        "regionName": "As Suwayda region"
+      },
+      {
+        "name": "Qamishli",
+        "regionName": "Qamishli region"
+      },
+      {
+        "name": "Manbij",
+        "regionName": "Manbij region"
+      },
+      {
+        "name": "Homs",
+        "regionName": "Homs region"
+      },
+      {
+        "name": "Latakia",
+        "regionName": "Latakia region"
+      },
+      {
+        "name": "Ar-Raqqa",
+        "regionName": "Ar-Raqqa region"
+      },
+      {
+        "name": "Hama",
+        "regionName": "Hama region"
+      },
+      {
+        "name": "Hajin",
+        "regionName": "Hajin region"
+      },
+      {
+        "name": "Deir-ez-Zor",
+        "regionName": "Deir-ez-Zor region"
+      },
+      {
+        "name": "Nashabiyeh",
+        "regionName": "Nashabiyeh region"
+      },
+      {
+        "name": "Ar-Rastan",
+        "regionName": "Ar-Rastan region"
+      },
+      {
+        "name": "Irbid",
+        "regionName": "Irbid region"
+      },
+      {
+        "name": "Madaba",
+        "regionName": "Madaba region"
+      },
+      {
+        "name": "Al-Aqaba",
+        "regionName": "Al-Aqaba region"
+      },
+      {
+        "name": "Saida",
+        "regionName": "Saida region"
+      },
+      {
+        "name": "Tripoli",
+        "regionName": "Tripoli region"
+      },
+      {
+        "name": "Baalbek",
+        "regionName": "Baalbek region"
+      },
+      {
+        "name": "Amman",
+        "regionName": "Amman region"
       }
     ],
     "rule": {
@@ -45370,6 +45514,7 @@
         "CH|IT": 0.07,
         "CH|LI": 0.07,
         "CN|HK": 0.05,
+        "CN|KP": 0,
         "CZ|DE": 0.07,
         "CZ|PL": 0.07,
         "CZ|SK": 0.07,
@@ -45393,9 +45538,12 @@
         "HU|RO": 0.07,
         "HU|SI": 0.07,
         "HU|SK": 0.07,
+        "IL|LB": 0,
         "IL|PS": 0.01,
+        "IL|SY": 0,
         "IN|PK": 0,
         "KP|KR": 0,
+        "KP|RU": 0,
         "LT|LV": 0.07,
         "LT|PL": 0.07,
         "MF|SX": 0.5,
@@ -45490,206 +45638,6 @@
     }
   },
   "cities": [
-    {
-      "id": "nyc",
-      "name": "New York",
-      "origin": {
-        "lon": -73.985,
-        "lat": 40.758
-      },
-      "center": [
-        -74.00602,
-        40.71273
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 67001176.0,
-      "box": [
-        -75.219,
-        39.475,
-        -71.777,
-        42.1
-      ],
-      "place": 0,
-      "country": "US",
-      "realm": "us-northeast"
-    },
-    {
-      "id": "phl",
-      "name": "Philadelphia",
-      "origin": {
-        "lon": -75.1636,
-        "lat": 39.9526
-      },
-      "center": [
-        -75.1636,
-        39.9526
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 18383616.0,
-      "box": [
-        -76.257,
-        39.272,
-        -74.366,
-        40.627
-      ],
-      "place": 1,
-      "country": "US",
-      "realm": "us-northeast"
-    },
-    {
-      "id": "bos",
-      "name": "Boston",
-      "origin": {
-        "lon": -71.0589,
-        "lat": 42.3601
-      },
-      "center": [
-        -71.0589,
-        42.3601
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 13769572.0,
-      "box": [
-        -71.924,
-        41.565,
-        -70.322,
-        42.905
-      ],
-      "place": 3,
-      "country": "US",
-      "realm": "us-northeast"
-    },
-    {
-      "id": "wdc",
-      "name": "Washington, DC",
-      "origin": {
-        "lon": -77.0365,
-        "lat": 38.8977
-      },
-      "center": [
-        -77.0365,
-        38.8977
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 19009223.0,
-      "box": [
-        -78.418,
-        37.972,
-        -76.321,
-        39.739
-      ],
-      "place": 4,
-      "country": "US",
-      "realm": "us-south"
-    },
-    {
-      "id": "bal",
-      "name": "Baltimore",
-      "origin": {
-        "lon": -76.6122,
-        "lat": 39.2904
-      },
-      "center": [
-        -76.6122,
-        39.2904
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 8149016.0,
-      "box": [
-        -77.335,
-        38.694,
-        -75.724,
-        39.74
-      ],
-      "place": 5,
-      "country": "US",
-      "realm": "us-south"
-    },
-    {
-      "id": "pvd",
-      "name": "Providence",
-      "origin": {
-        "lon": -71.4128,
-        "lat": 41.824
-      },
-      "center": [
-        -71.4128,
-        41.824
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 4676785.0,
-      "box": [
-        -71.908,
-        41.095,
-        -70.752,
-        42.114
-      ],
-      "place": 6,
-      "country": "US",
-      "realm": "us-northeast"
-    },
-    {
-      "id": "nhv",
-      "name": "New Haven",
-      "origin": {
-        "lon": -72.9279,
-        "lat": 41.3083
-      },
-      "center": [
-        -72.9279,
-        41.3083
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 2261632.0,
-      "box": [
-        -73.352,
-        41.087,
-        -72.512,
-        41.663
-      ],
-      "place": 7,
-      "country": "US",
-      "realm": "us-northeast"
-    },
-    {
-      "id": "spf",
-      "name": "Springfield",
-      "origin": {
-        "lon": -72.5898,
-        "lat": 42.1015
-      },
-      "center": [
-        -72.5898,
-        42.1015
-      ],
-      "zoom": 11.2,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 1977315.0,
-      "box": [
-        -73.1,
-        41.979,
-        -72.11,
-        42.76
-      ],
-      "place": 9,
-      "country": "US",
-      "realm": "us-northeast"
-    },
     {
       "id": "tor",
       "name": "Toronto",
@@ -45989,32 +45937,6 @@
       "localTrips": 4106824.0,
       "country": "JP",
       "realm": "japan"
-    },
-    {
-      "id": "wor",
-      "name": "Worcester County",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.8023,
-        "lat": 42.2626
-      },
-      "center": [
-        -71.8023,
-        42.2626
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "localTrips": 2168129.0,
-      "box": [
-        -72.341,
-        41.989,
-        -71.453,
-        42.74
-      ],
-      "place": 10,
-      "country": "US",
-      "realm": "us-northeast"
     },
     {
       "id": "sao",
@@ -55153,32 +55075,6 @@
       "place": 2512,
       "country": "US",
       "localTrips": 1891843.0,
-      "realm": "us-west"
-    },
-    {
-      "id": "kuc",
-      "name": "Kauai County",
-      "kind": "zone",
-      "origin": {
-        "lon": -159.357,
-        "lat": 21.992
-      },
-      "center": [
-        -159.357,
-        21.992
-      ],
-      "zoom": 10.5,
-      "utcOffset": -10,
-      "market": -1,
-      "box": [
-        -160.306,
-        21.728,
-        -159.241,
-        22.291
-      ],
-      "place": 2517,
-      "country": "US",
-      "localTrips": 209101.0,
       "realm": "us-west"
     },
     {
@@ -172529,6 +172425,852 @@
       "country": "PH",
       "localTrips": 2900521.0,
       "realm": "luzon"
+    },
+    {
+      "id": "kuc",
+      "name": "Kauai County",
+      "kind": "zone",
+      "origin": {
+        "lon": -159.357,
+        "lat": 21.992
+      },
+      "center": [
+        -159.357,
+        21.992
+      ],
+      "zoom": 10.5,
+      "utcOffset": -10,
+      "market": -1,
+      "box": [
+        -160.306,
+        21.728,
+        -159.241,
+        22.291
+      ],
+      "place": 11279,
+      "country": "US",
+      "localTrips": 209659.0,
+      "realm": "us-west"
+    },
+    {
+      "id": "bal",
+      "name": "Baltimore",
+      "origin": {
+        "lon": -76.6122,
+        "lat": 39.2904
+      },
+      "center": [
+        -76.6122,
+        39.2904
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -77.335,
+        38.694,
+        -75.724,
+        39.74
+      ],
+      "place": 11280,
+      "country": "US",
+      "localTrips": 8759943.0,
+      "realm": "us-south"
+    },
+    {
+      "id": "bos",
+      "name": "Boston",
+      "origin": {
+        "lon": -71.0589,
+        "lat": 42.3601
+      },
+      "center": [
+        -71.0589,
+        42.3601
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -71.924,
+        41.565,
+        -70.322,
+        42.905
+      ],
+      "place": 11281,
+      "country": "US",
+      "localTrips": 14519813.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "nhv",
+      "name": "New Haven",
+      "origin": {
+        "lon": -72.9279,
+        "lat": 41.3083
+      },
+      "center": [
+        -72.9279,
+        41.3083
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -73.352,
+        41.087,
+        -72.512,
+        41.663
+      ],
+      "place": 11282,
+      "country": "US",
+      "localTrips": 2658361.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "nyc",
+      "name": "New York",
+      "origin": {
+        "lon": -73.985,
+        "lat": 40.758
+      },
+      "center": [
+        -73.985,
+        40.758
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -75.219,
+        39.475,
+        -71.777,
+        42.1
+      ],
+      "place": 11283,
+      "country": "US",
+      "localTrips": 67926683.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "phl",
+      "name": "Philadelphia",
+      "origin": {
+        "lon": -75.1636,
+        "lat": 39.9526
+      },
+      "center": [
+        -75.1636,
+        39.9526
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -76.257,
+        39.272,
+        -74.366,
+        40.627
+      ],
+      "place": 11284,
+      "country": "US",
+      "localTrips": 19131848.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "pvd",
+      "name": "Providence",
+      "origin": {
+        "lon": -71.4128,
+        "lat": 41.824
+      },
+      "center": [
+        -71.4128,
+        41.824
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -71.908,
+        41.095,
+        -70.752,
+        42.114
+      ],
+      "place": 11285,
+      "country": "US",
+      "localTrips": 5025087.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "spf",
+      "name": "Springfield",
+      "origin": {
+        "lon": -72.5898,
+        "lat": 42.1015
+      },
+      "center": [
+        -72.5898,
+        42.1015
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -73.1,
+        41.979,
+        -72.11,
+        42.76
+      ],
+      "place": 11286,
+      "country": "US",
+      "localTrips": 2120381.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "wdc",
+      "name": "Washington, DC",
+      "origin": {
+        "lon": -77.0365,
+        "lat": 38.8977
+      },
+      "center": [
+        -77.0365,
+        38.8977
+      ],
+      "zoom": 11.2,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -78.418,
+        37.972,
+        -76.321,
+        39.739
+      ],
+      "place": 11287,
+      "country": "US",
+      "localTrips": 19694030.0,
+      "realm": "us-south"
+    },
+    {
+      "id": "wor",
+      "name": "Worcester County",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.8023,
+        "lat": 42.2626
+      },
+      "center": [
+        -71.8023,
+        42.2626
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -72.341,
+        41.989,
+        -71.453,
+        42.74
+      ],
+      "place": 11288,
+      "country": "US",
+      "localTrips": 2540836.0,
+      "realm": "us-northeast"
+    },
+    {
+      "id": "beu",
+      "name": "Beirut",
+      "origin": {
+        "lon": 35.5076,
+        "lat": 33.8538
+      },
+      "center": [
+        35.5076,
+        33.8538
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        35.437,
+        33.682,
+        36.064,
+        34.362
+      ],
+      "place": 11289,
+      "country": "LB",
+      "localTrips": 5321994.0,
+      "realm": "levant"
+    },
+    {
+      "id": "ttu",
+      "name": "Tartous",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.8837,
+        "lat": 34.889
+      },
+      "center": [
+        35.8837,
+        34.889
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.832,
+        34.596,
+        36.696,
+        35.781
+      ],
+      "place": 11290,
+      "country": "SY",
+      "localTrips": 3243824.0,
+      "realm": "syria"
+    },
+    {
+      "id": "daa",
+      "name": "Damascus",
+      "origin": {
+        "lon": 36.2761,
+        "lat": 33.4982
+      },
+      "center": [
+        36.2761,
+        33.4982
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.796,
+        32.95,
+        36.976,
+        33.877
+      ],
+      "place": 11292,
+      "country": "SY",
+      "localTrips": 10275481.0,
+      "realm": "syria"
+    },
+    {
+      "id": "alp",
+      "name": "Aleppo",
+      "origin": {
+        "lon": 37.0926,
+        "lat": 36.1922
+      },
+      "center": [
+        37.0926,
+        36.1922
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.951,
+        35.496,
+        37.629,
+        36.688
+      ],
+      "place": 11293,
+      "country": "SY",
+      "localTrips": 6807524.0,
+      "realm": "syria"
+    },
+    {
+      "id": "idl",
+      "name": "Idlib",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.673,
+        "lat": 35.649
+      },
+      "center": [
+        36.673,
+        35.649
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.126,
+        35.358,
+        37.331,
+        36.848
+      ],
+      "place": 11294,
+      "country": "SY",
+      "localTrips": 3867693.0,
+      "realm": "syria"
+    },
+    {
+      "id": "auw",
+      "name": "As Suwayda",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.108,
+        "lat": 32.6246
+      },
+      "center": [
+        36.108,
+        32.6246
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.725,
+        32.294,
+        37.516,
+        33.423
+      ],
+      "place": 11295,
+      "country": "SY",
+      "localTrips": 3022180.0,
+      "realm": "syria"
+    },
+    {
+      "id": "qam",
+      "name": "Qamishli",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.2286,
+        "lat": 37.045
+      },
+      "center": [
+        41.2286,
+        37.045
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.416,
+        35.486,
+        42.398,
+        37.337
+      ],
+      "place": 11296,
+      "country": "SY",
+      "localTrips": 2889427.0,
+      "realm": "syria"
+    },
+    {
+      "id": "mjx",
+      "name": "Manbij",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.9462,
+        "lat": 36.5259
+      },
+      "center": [
+        37.9462,
+        36.5259
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.189,
+        35.365,
+        38.744,
+        36.943
+      ],
+      "place": 11297,
+      "country": "SY",
+      "localTrips": 2431912.0,
+      "realm": "syria"
+    },
+    {
+      "id": "hms",
+      "name": "Homs",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7088,
+        "lat": 34.7321
+      },
+      "center": [
+        36.7088,
+        34.7321
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.297,
+        33.513,
+        40.255,
+        35.417
+      ],
+      "place": 11298,
+      "country": "SY",
+      "localTrips": 2804904.0,
+      "realm": "syria"
+    },
+    {
+      "id": "ltk",
+      "name": "Latakia",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.799,
+        "lat": 35.5265
+      },
+      "center": [
+        35.799,
+        35.5265
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.694,
+        35.198,
+        36.278,
+        35.959
+      ],
+      "place": 11299,
+      "country": "SY",
+      "localTrips": 2238244.0,
+      "realm": "syria"
+    },
+    {
+      "id": "aaq",
+      "name": "Ar-Raqqa",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.0111,
+        "lat": 35.9467
+      },
+      "center": [
+        39.0111,
+        35.9467
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.034,
+        35.253,
+        39.922,
+        36.801
+      ],
+      "place": 11300,
+      "country": "SY",
+      "localTrips": 1695900.0,
+      "realm": "syria"
+    },
+    {
+      "id": "hmx",
+      "name": "Hama",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7556,
+        "lat": 35.1421
+      },
+      "center": [
+        36.7556,
+        35.1421
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.401,
+        34.836,
+        38.473,
+        35.586
+      ],
+      "place": 11301,
+      "country": "SY",
+      "localTrips": 1771395.0,
+      "realm": "syria"
+    },
+    {
+      "id": "hjn",
+      "name": "Hajin",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.8311,
+        "lat": 34.6886
+      },
+      "center": [
+        40.8311,
+        34.6886
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.678,
+        34.093,
+        41.237,
+        35.271
+      ],
+      "place": 11302,
+      "country": "SY",
+      "localTrips": 1386684.0,
+      "realm": "syria"
+    },
+    {
+      "id": "drz",
+      "name": "Deir-ez-Zor",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.1382,
+        "lat": 35.3342
+      },
+      "center": [
+        40.1382,
+        35.3342
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.235,
+        34.771,
+        41.332,
+        36.348
+      ],
+      "place": 11303,
+      "country": "SY",
+      "localTrips": 1324117.0,
+      "realm": "syria"
+    },
+    {
+      "id": "nsa",
+      "name": "Nashabiyeh",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.6065,
+        "lat": 33.4809
+      },
+      "center": [
+        36.6065,
+        33.4809
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.245,
+        32.674,
+        39.138,
+        34.26
+      ],
+      "place": 11304,
+      "country": "SY",
+      "localTrips": 697146.0,
+      "realm": "syria"
+    },
+    {
+      "id": "aae",
+      "name": "Ar-Rastan",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7283,
+        "lat": 34.9239
+      },
+      "center": [
+        36.7283,
+        34.9239
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.568,
+        34.688,
+        37.013,
+        34.997
+      ],
+      "place": 11305,
+      "country": "SY",
+      "localTrips": 279785.0,
+      "realm": "syria"
+    },
+    {
+      "id": "ird",
+      "name": "Irbid",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.8466,
+        "lat": 32.5556
+      },
+      "center": [
+        35.8466,
+        32.5556
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.524,
+        32.227,
+        36.111,
+        32.766
+      ],
+      "place": 11306,
+      "country": "JO",
+      "localTrips": 3853774.0,
+      "realm": "levant"
+    },
+    {
+      "id": "mdv",
+      "name": "Madaba",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.9002,
+        "lat": 32.2796
+      },
+      "center": [
+        35.9002,
+        32.2796
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.437,
+        31.392,
+        36.497,
+        32.541
+      ],
+      "place": 11307,
+      "country": "JO",
+      "localTrips": 2885514.0,
+      "realm": "levant"
+    },
+    {
+      "id": "aqa",
+      "name": "Al-Aqaba",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.0136,
+        "lat": 29.5275
+      },
+      "center": [
+        35.0136,
+        29.5275
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.939,
+        29.165,
+        38.018,
+        31.513
+      ],
+      "place": 11308,
+      "country": "JO",
+      "localTrips": 1720702.0,
+      "realm": "levant"
+    },
+    {
+      "id": "skb",
+      "name": "Saida",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.3758,
+        "lat": 33.5589
+      },
+      "center": [
+        35.3758,
+        33.5589
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        35.081,
+        33.036,
+        35.86,
+        33.782
+      ],
+      "place": 11309,
+      "country": "LB",
+      "localTrips": 2955340.0,
+      "realm": "levant"
+    },
+    {
+      "id": "tpl",
+      "name": "Tripoli",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.8481,
+        "lat": 34.4367
+      },
+      "center": [
+        35.8481,
+        34.4367
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        35.682,
+        34.163,
+        36.461,
+        34.686
+      ],
+      "place": 11310,
+      "country": "LB",
+      "localTrips": 2627031.0,
+      "realm": "levant"
+    },
+    {
+      "id": "beq",
+      "name": "Baalbek",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.2095,
+        "lat": 34.0101
+      },
+      "center": [
+        36.2095,
+        34.0101
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        35.585,
+        33.393,
+        36.626,
+        34.533
+      ],
+      "place": 11311,
+      "country": "LB",
+      "localTrips": 1912064.0,
+      "realm": "levant"
+    },
+    {
+      "id": "amm",
+      "name": "Amman",
+      "origin": {
+        "lon": 35.9638,
+        "lat": 31.9522
+      },
+      "center": [
+        35.9638,
+        31.9522
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.606,
+        31.236,
+        39.323,
+        33.394
+      ],
+      "place": 11312,
+      "country": "JO",
+      "localTrips": 16990054.0,
+      "realm": "levant"
     }
   ]
 }
