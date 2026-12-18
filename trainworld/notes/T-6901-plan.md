@@ -1,5 +1,7 @@
 # T-6901 plan: show which platforms 'A' picks
 
+**Call made mid-build, 12-18 07:15 (orchestrator, to t6901):** Before calling it a failure: check whether Line 3 really uses both tracks at Regent St on the Leeds save. Read terminal_alt_ends for line 3 (does it have an entry at Regent St's node, and which place), whether a crossover lets trains reach the second platform there, and what the station inspector lists for Regent St (line 3 on one platform or both). If line 3 turns on one track only there (no alternate), one faded platform is the right answer and the plan's two-platform expectation was wrong: say so with the evidence and end Fate: done. If terminal_alt_ends does have an alternate but station_platforms doesn't mark it, fix that and re-shoot. No other changes. Report in 10-20 lines.
+
 Written against master 0e61c88fa (T-6902 landed, b02a28b3a). Paths are under `trainworld/` unless they start with
 `sim/src/track/` written short as `wasm/...`. Nothing here was run. One landing, builder **Astra**, budget row "App
 logic" plus the Rust tests (the change starts in the sim).
