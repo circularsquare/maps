@@ -1,5 +1,7 @@
 # T-6932 plan: a stop click that needs a crossover with no room says so
 
+**Call made mid-build, 12-18 02:57 (orchestrator, to t6932):** The watch flags t6932_short_crossover_room_refusal_names_stations: 3 runs without a pass. One more try at most: if it still fails, stop editing, and report the exact failure, the fixture shape you built, and what shape you think the test needs (or whether the code is wrong). Don't change the test's expected result to make it pass.
+
 Written 12-17 against master 6ddeb4219, {after:T-6933} (uses its `crossing_at` and `stops_beside`). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run. Diagnosis:
 notes/discord-seoul-refusals-2026-12-17.md, fault 1.
