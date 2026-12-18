@@ -354,14 +354,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-6965 [P2] {L:small-fixes} Leeds line on A uses one Regent St platform
-  - Context: Her 12-18 on 8800: Line 3 ends on 'A' at Regent St but uses one platform and runs on past the station; she expects both platforms used. T-6901 found terminal_alt_ends skips Regent St because runs_on is true there. Save: scratch/t6904/trainsworld-leeds-day-2.save.
-  - Goal: Line 3 on 'A' at Regent St turns back on both platforms, like other A ends.
-  - Other: notes/T-6901.md
 - T-6966 [P2] {L:small-fixes} Hover path in exact mode, on the click's own tracks
   - Context: Her 12-18: no ghost in exact mode, and hovering a station lit all four approach tracks where the click then used two: the ghost must come from the click's own dry run, track by track, never derived separately. T-6910 drew whole pieces and left exact mode out.
   - Goal: In every stop mode, the hover ghost lights exactly the tracks the click then uses.
   - Other: notes/T-6910-plan.md
+- T-6973 [P1] {L:small-fixes} A at Leeds Regent St still turns on one track
+  - Context: Her 12-18 on 8800 (34d2ef4fa): she re-picked Line 3's Regent St end (platform, then A) and it still uses one platform and runs on past the station, so the stored-route explanation (T-6965, closed) was wrong. Reproduce on her save first. Save: scratch/t6904/trainsworld-leeds-day-2.save.
+  - Goal: Line 3 on A at Regent St turns back on both platforms after re-picking A.
+  - Other: notes/T-6965-plan.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
