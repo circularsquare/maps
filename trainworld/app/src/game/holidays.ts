@@ -10,7 +10,7 @@
 
 import { batch, computed, effect, signal } from "@preact/signals";
 import { clock } from "./clock";
-import { cityById, cityWithin, outlinesIn } from "./cities";
+import { cityById, cityWithin, outlinesIn, outlinesMoved } from "./cities";
 import { awayNear, awaySoon, dateRange, rushRun, rushSoon, whenAway, whenBack, whenOut } from "./days";
 import { holidayName, kindOfIn, rowOfIn, superPart, superRuns, type HolidayData, type SuperRun } from "./holidayCalendar";
 import { shiftAt, viewShift } from "./localTime";
@@ -62,25 +62,36 @@ export function lineCountry(stops: readonly string[]): string | null {
     const b = busStopsById(world.value!).get(stops[0]);
     if (!b) return null;
     let c = busStopCountry.get(b.id);
-    if (!c || c.outlines !== outlines || c.lng !== b.lng || c.lat !== b.lat) busStopCountry.set(b.id, (c = { outlines, lng: b.lng, lat: b.lat, country: countryAt(b.lng, b.lat) }));
+    if (!c || c.lng !== b.lng || c.lat !== b.lat || needsPlacement(c, b, outlines)) {
+      busStopCountry.set(b.id, (c = { outlines, lng: b.lng, lat: b.lat, country: countryAt(b.lng, b.lat) }));
+    }
     return c.country;
   }
   let c = stationCountry.get(s);
-  if (!c || c.outlines !== outlines) stationCountry.set(s, (c = { outlines, country: countryAt(s.lng, s.lat) }));
+  if (!c || needsPlacement(c, s, outlines)) stationCountry.set(s, (c = { outlines, country: countryAt(s.lng, s.lat) }));
   return c.country;
 }
-/** the world's stations by id, and each station's country while the zone outlines stay (a moved
+type Country = { outlines: number; country: string | null };
+type Position = { lng: number; lat: number };
+function needsPlacement(c: Country, p: Position, outlines: number): boolean {
+  if (c.outlines === outlines) return false;
+  if (outlinesMoved(p.lng, p.lat, c.outlines)) return true;
+  c.outlines = outlines;
+  return false;
+}
+
+/** the world's stations by id, and each station's country while nearby outlines stay (a moved
  * station is a new object) */
-const stationsById = new WeakMap<readonly object[], Map<string, { lng: number; lat: number }>>();
-const stationCountry = new WeakMap<object, { outlines: unknown; country: string | null }>();
+const stationsById = new WeakMap<readonly object[], Map<string, Position>>();
+const stationCountry = new WeakMap<object, Country>();
 /** a bus line's first street stop's country by stop id (its stop objects are new with each state) */
-const busStopCountry = new Map<string, { outlines: unknown; lng: number; lat: number; country: string | null }>();
+const busStopCountry = new Map<string, Country & Position>();
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 export const countryName = (cc: string): string => regionNames ? countryNameIn("en", cc) : cc;
 
 /** per station node: its zone's country and local time, kept while the node stays put */
-const placeOf = new Map<number, { lng: number; lat: number; outlines: number; country: string | null; shift: number }>();
+const placeOf = new Map<number, Country & Position & { shift: number }>();
 
 /** The countries the player has built track or stations in (blueprint left out, T-1098), each with
  * the local times (seconds ahead of the game clock) its built nodes keep: "country shift" keys. */
@@ -112,9 +123,8 @@ let railCount: RailCount | null = null;
 function railKey(n: TrackNode, outlines: number): string | undefined {
   if (n.builtPorts <= 0) return undefined;
   let p = placeOf.get(n.id);
-  if (!p || p.lng !== n.lng || p.lat !== n.lat || p.outlines !== outlines) {
-    const z = cityWithin(n.lng, n.lat);
-    p = { lng: n.lng, lat: n.lat, outlines, country: z ? cityById(z).country ?? null : null, shift: shiftAt(n.lng, n.lat) };
+  if (!p || p.lng !== n.lng || p.lat !== n.lat || needsPlacement(p, n, outlines)) {
+    p = { lng: n.lng, lat: n.lat, outlines, country: countryAt(n.lng, n.lat), shift: shiftAt(n.lng, n.lat) };
     placeOf.set(n.id, p);
   }
   return p.country ? `${p.country} ${p.shift}` : undefined;

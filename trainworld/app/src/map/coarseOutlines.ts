@@ -175,7 +175,7 @@ function applyData(doc: OutlineFile, replace: boolean) {
   packedWater = replace ? w : mergePacked(packedWater, w);
   zonesView.update(packedZones);
   waterView.update(packedWater);
-  placeBy((id) => zonesView.get(id)?.coordinates.flatMap((p) => p.map((r) => Float64Array.from(r.flat()))));
+  placeBy((id) => zonesView.get(id)?.coordinates.flatMap((p) => p.map((r) => Float64Array.from(r.flat()))), replace ? undefined : z.ids);
   notify();
 }
 
@@ -325,7 +325,7 @@ async function fetchOutlineJson(url: string, allowMissing: boolean): Promise<Out
 /** T-1265: name places by the outlines (game/cities.ts `cityWithin`): the zone whose outline holds the
  * place, else the one whose outline is nearest within `ZONE_REACH_M`, else null. `rings` gives a
  * zone's rings as flat lon, lat pairs; each becomes a footprint when a place near it is first asked. */
-function placeBy(rings: (id: string) => Float64Array[] | undefined) {
+function placeBy(rings: (id: string) => Float64Array[] | undefined, ids?: readonly string[]) {
   const fps = new Map<string, Footprint | null>();
   const fp = (id: CityId): Footprint | null => {
     let f = fps.get(id);
@@ -362,7 +362,7 @@ function placeBy(rings: (id: string) => Float64Array[] | undefined) {
       if (d <= bd) (bd = d), (best = c.id);
     }
     return best;
-  });
+  }, ids);
 }
 
 /** The clock worker's outlines (T-1265, T-2802), each zone decoded when a place near it is first asked about. */

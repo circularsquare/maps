@@ -12,7 +12,7 @@
 import { computed, effect, signal } from "@preact/signals";
 import type { MultiPolygon } from "geojson";
 import realmsJson from "./realms.json";
-import { CITIES, cityById, cityNear, cityWithin, outlinesIn, zoneBox, zonesTouching, type CityId } from "./cities";
+import { CITIES, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
 import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, loadAllOutlines, onOutlinesUpdate, outlinesUnavailable } from "../map/coarseOutlines";
@@ -253,13 +253,13 @@ export function realmsAhead(frame: FrameSpec, xy: Float64Array) {
 /** The realms with a station, from each world snapshot (stations placed by position, kept by id). */
 export function followStations(): () => void {
   const at = new Map<string, { lng: number; lat: number; realm: string | null }>();
-  let outlinesSeen = -1;
+  let outlinesSeen = outlinesIn.peek();
   return effect(() => {
     const w = world.value, outlines = outlinesIn.value;
     if (startRealm.peek() !== undefined && w !== waitFor && !gameIn.peek()) gameIn.value = true;
     if (outlines !== outlinesSeen) {
+      for (const [id, p] of at) if (outlinesMoved(p.lng, p.lat, outlinesSeen)) at.delete(id);
       outlinesSeen = outlines;
-      at.clear();
     }
     const next = new Set<string>(), missing = new Set<string>();
     const note = (lng: number, lat: number) => {
