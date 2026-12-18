@@ -1,5 +1,7 @@
 # T-7007 plan: single track stations turn by the same owner (T-7000 landing 4)
 
+**Call made mid-build, 12-18 17:55 (orchestrator, to t7007):** Review findings: C:\Users\anita\projects\maps\artifacts\trainworld\claude-reviews\t7007-code.md (PASS WITH FIXES). Mid-build call on its PLAN CHANGE (finding 2), orchestrator 17: take it. A branch only gives an end its alt when the line itself runs over that shared single track, so an arriving train can really reach the other platform (the only sane reading of goal Track 3 and E30); inside the hit, require (oe, okey) to be on one of the line's paths. Also take the ui-map wording fix and finding 3's pin (every row of the S2 TerminalAlt is on loop_e). Then run your full tests (agent_cargo.py test --full, since this moves where trains turn) and the held saves check (node trainworld/checks/held-saves.mjs), and report. As always: ask before you change a test's expected result, loosen a check or change a rule; fix everything else and carry on.
+
 Rewritten against master a8d3a4965 (T-7006 plan 2 landed as 3d63b269f) by the T-7007 planner, read only (nothing run).
 Folds in notes/T-7007-check.md's three fixes. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Builder **Gemini Neon**. Parent plan: notes/T-7000-plan.md (L4). Her yes: a-2026-12-18-26 (the
