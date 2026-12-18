@@ -951,7 +951,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her yes 12-18 (a-2026-12-18-5): when Add a track on a big selection skips some segments, the preview counts them ('100 of 101 segments') but doesn't show which. Mark the skipped ones on the map, say in red.
   - Goal: Add a track's preview shows on the map which segments won't get a track.
 - T-6970 [P2] {L:track-rework} {goal:T4} Snap beside lays the drawn route, never 'no clean line'
-  - Context: Her 12-18 (a-2026-12-18-8): 'what is a clean line? we should not refuse.' Snap beside's BesideNoRoom ('no clean line beside') refusal isn't on Track 4's list; when no beside line fits, lay the route as drawn instead.
+  - Context: Her 12-18 (a-2026-12-18-8): 'what is a clean line? we should not refuse.' Snap beside's BesideNoRoom ('no clean line beside') refusal isn't on Track 4's list. Her follow-up: a curve tighter than the spacing may be refused, but as the normal 'curve too tight' refusal, not a separate one; otherwise lay the route as drawn.
   - Goal: Snap beside never refuses with 'no clean line beside'; it lays the drawn route.
 - T-6971 [P2] {L:track-rework} {after:T-6905} Express pair follows the Track spacing setting
   - Context: Her 12-18 (a-2026-12-18-10): 'it should follow the setting!' Express pair lays its second pair 8 m away (QUAD_SPACING) whatever Track spacing says. After T-6905 lands (snap beside follows the setting).
