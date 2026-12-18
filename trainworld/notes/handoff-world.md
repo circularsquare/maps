@@ -7,10 +7,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 
 ## Next (12-18 00:45, times local)
 
-1. **Levant (T-6853) DONE, archived 7c731da43** (23 zones, approved 12-18 at 5 km, freeze 20261218-093247). Left
-   outside it: shonei-server's three leaderboard tables updated, uncommitted; redeploy waits for her (asked 12-18).
-   Her open question (asked 12-18): file country docs as their own task so stages don't hit the retry limit? TR, IQ,
-   IL, PS, SA re-measure on their new market files (fit board) when next measured.
+1. **Levant (T-6853) DONE, archived 7c731da43** (23 zones, approved 12-18 at 5 km, freeze 20261218-093247). Leaderboard
+   tables: first deploy refused (merged-away ids dropped); T-6985 landed 201f278ae, tables recommitted af1805b in
+   shonei-server (Go test ok), orch 9 deploys and pushes (her yes 12-18). Country docs are now their own task
+   (orchestrator-world.md, her 12-18). TR, IQ, IL, PS, SA re-measure on their new market files (fit board) when next measured.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
    Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
