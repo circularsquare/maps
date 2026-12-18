@@ -1,5 +1,7 @@
 # T-6949 plan: pick grid levels are built in slices, never by a pointer move
 
+**Call made mid-build, 12-18 01:00 (orchestrator, answering t6949's question 1):** Keep all snap bases synchronous; slice only the pick grid levels the profile measured (pick.ts segsNear / CellLevels.for on pointer moves). No scan fallback and no second synchronous mode: that adds a branch per reader. Record this as a mid-build call in your notes and say in your report how much of the measured 57-205 ms hitch the pick grid alone accounts for, if you can tell from the code. Question: "T-6949: grep found snapIndex readers that treat null as no matches (rendererHidden.hideMarks per mark, trackDraw.trackHeading/heightOf, trackSnap.besideAt, stationTool.placedBox), and stationNames can scan per station. Moving snap base grids off synchronous builds would regress results and risk quadratic scans. I recommend keeping whole snap levels sliced, giving the missing-result pointer readers a shared scan fallback and using explicit synchronous exact levels only for non-pointer batches hideMarks and stationNames, preserving their old large-set cost. Alternative keep all snap bases synchr"
+
 Written against master 2d59288dc by p6949 (read-only). Profile: notes/T-6946.md cause 2. Nothing here was run.
 
 ## Model and invariant
