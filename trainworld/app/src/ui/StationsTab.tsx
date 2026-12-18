@@ -19,7 +19,7 @@ import { stationsToday, today, todayLoaded, useToday } from "../game/today";
 import { Chip, Icon, SortHead } from "./widgets";
 import { GroupPill } from "./GroupPill";
 import { locateStation } from "./locate";
-import { byNear, ListFind, ListFindButton, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen } from "./listParts";
+import { byNear, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen, useRowLimit } from "./listParts";
 import { stationLineOrder, type StationLineOrder } from "./stationLines";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
 import { t } from "../i18n";
@@ -136,25 +136,6 @@ function Chips({ bullets, name }: { bullets: StationBullet[]; name: string }) {
   );
 }
 
-/** T-1200: rows drawn at first, and more each time the list's end scrolls into view. New York's
- * 1,000-odd rows at once froze the page 0.45 s on opening the tab (1.8 s on a phone-speed CPU). */
-const ROWS_FIRST = 80, ROWS_MORE = 160;
-
-/** An empty row at the list's end that calls `more` when it scrolls into view. */
-function MoreRows({ more }: { more: () => void }) {
-  const ref = useRef<HTMLLIElement>(null);
-  const call = useRef(more);
-  call.current = more;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) call.current(); }, { rootMargin: "400px 0px" }); // i18n-ignore (CSS)
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <li ref={ref} class="rows-more" aria-hidden="true" />;
-}
-
 /** A Stations tab row: a station complex (T-530), or a station on its own. */
 interface StationRow {
   /** the member a click selects (`leadOf`: a typed name, then most lines) */
@@ -260,7 +241,6 @@ export function StationsTab() {
   if (import.meta.env.DEV) listStats.stations++;
   const down = useRef<(e: PointerEvent, id: string) => void>(pointerDown);
   useToday(); // T-293
-  const [limit, setLimit] = useState(ROWS_FIRST);
   const [renamingStation, setRenamingStation] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** a drag just ended: the click that follows it selects nothing */
@@ -268,14 +248,15 @@ export function StationsTab() {
   void accountVersion.value; // re-sorted each game hour, as the lines
   void todayLoaded.value;
   const w = listWorld.value;
-  if (!w) return null;
   const sel = selection.value;
   // T-1813: while the player's hand order holds, no sort
   const hand = handOrder.value.stations;
   const key = hand.length ? null : stationSort.value.key, dir = stationSort.value.dir;
   const d = display.value;
   const near = key === "near";
-  const sc = scopedLists(w.save.stations, w.save.lines, "station", sel?.kind === "station" ? sel.station : null, near);
+  const sc = w ? scopedLists(w.save.stations, w.save.lines, "station", sel?.kind === "station" ? sel.station : null, near) : null;
+  const [limit, more] = useRowLimit(sc?.zone ?? null);
+  if (!w || !sc) return null;
   // re-sorted each game hour (the past 24 hours), or as the split for the map's mode arrives
   const riders = (r: StationRow) => untracked(() => stationRiders(r.members, d.stationUse)) ?? 0;
   const split = d.stationUse === "origins" || d.stationUse === "transfers";
@@ -365,7 +346,7 @@ export function StationsTab() {
             down={down} dragged={dragged} mode={d.stationUse} n={r.built ? stationRiders(r.members, d.stationUse) : null}
             bullets={rowBullets(r.lines, lineOrder, collapseGroups.value)} />
         ))}
-        {st.length > limit && <MoreRows key={limit} more={() => setLimit((n) => n + ROWS_MORE)} />}
+        {st.length > limit && <MoreRows key={limit} more={more} />}
       </ul>
       {ghost && drag && (
         // the dock is zoomed by the UI scale, the pointer is not

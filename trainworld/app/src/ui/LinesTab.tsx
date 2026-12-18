@@ -9,7 +9,7 @@ import { t } from "../i18n";
 import { LazyTip, tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Fragment, type JSX } from "preact";
+import type { JSX } from "preact";
 import { COUNT_MS, countingRiders, openings } from "../game/openingDay";
 import { createLine } from "../game/lineActions";
 import { boatsText, busesText, count, money } from "../game/format";
@@ -38,7 +38,7 @@ import { useFirstAsk } from "./useClockQuery";
 import { Chip, Icon, SortHead } from "./widgets";
 import { lineMoneyTip, Money } from "./MoneyText";
 import { locateLine } from "./locate";
-import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, nameHas, natural, Near, ScopeToggle } from "./listParts";
+import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, useRowLimit } from "./listParts";
 import { normalise } from "../game/nameMatch";
 import { linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
@@ -492,6 +492,7 @@ export function LinesTab() {
   const isSel = (id: string) => keepLine === id;
   // T-332: only the viewed place unless the world is chosen
   const sc = w ? scopedLists(w.save.stations, w.save.lines, "line", keepLine, key === "near") : null;
+  const [limit, more] = useRowLimit(sc?.zone ?? null);
   // T-3816: the gear's filters, on top of the scope. The choices are the whole game's, so they hold still as the
   // view moves; a turned-off choice the game does not offer now (another game's city) counts for nothing.
   const listed = w?.save.lines ?? null;
@@ -763,32 +764,29 @@ export function LinesTab() {
       v={v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demand, l.id, l.stops.length, st.backRun?.length) ? v : undefined}
       flip={lineReversed(l, w, !!st.loop)} start={ends?.[0]} end={ends?.[1]} />;
   };
-  const groupRows = (it: Item, depth: number): JSX.Element => {
+  const groupRow = (it: Item, depth: number): JSX.Element => {
     const isOpen = !closed.has(it.g), drop = "g:" + it.g, dp = depthOf(depth, drop);
     const on = !isOpen && sel?.kind === "group" && sel.group === it.g;
     return (
-      <Fragment key={drop}>
-        <li class={"group-row" + (on ? " on" : "") + dp.cls + (it.ls.every((l) => hid.has(l.id)) ? " hidden-line" : "") + (marks.get(drop) ?? "") + (drag?.on && drag.id === drop ? " dragged" : "")} style={dp.style} data-drop={drop} onPointerDown={(e) => pointerDown(e, drop)}
-          onClick={() => { if (!dragged.current) selection.value = { kind: "group", group: it.g }; }} onDblClick={() => locateLine(it.ls.flatMap((l) => l.stops))}>
-          {eyes && <VisToggle ids={it.ls.map((l) => l.id)} group />}
-          <button class={"btn icon mini chevron" + (isOpen ? " open" : "")} data-tip={isOpen ? t("linesTab.closeGroupTip") : t("linesTab.openGroupTip")} aria-label={isOpen ? t("linesTab.closeGroup") : t("linesTab.openGroup")}
-            aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); if (e.detail < 2) toggleGroup(it.g); }}
-            onDblClick={(e) => { e.stopPropagation(); setAllGroups(closedGroups.peek().has(it.g) ? tree.keys() : null); }}><Icon.chevron /></button>
-          <GroupPill ls={it.ls} g={it.g} tip={it.ls.map((l) => l.name).join("\n")} />
-          {renaming === it.g ? (
-            <input class="name-edit grow" value={it.name} aria-label={t("linesTab.groupName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-              onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
-              onBlur={(e) => renameGroup(it, e.currentTarget.value)} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }} />
-          ) : (
-            <span class="grow line-name" onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{it.name}</span>
-          )}
-          {showCity && <span class="val muted w-city">{cityOf.get(it.ls[0].id)}</span>}
-          <GroupFigures ls={it.ls} w={w} figure={figure} period={periodOf(it.ls[0])} col={col} />
-          {col("kind") && <TypeCell rank={typeOf(it.ls)} />}
-          {key === "near" && <Near m={near(it.ls)} />}
-        </li>
-        {isOpen && kidsShown(it).map((k) => (k.g ? groupRows(k, depth + 1) : lineRow(k.ls[0], depth + 1)))}
-      </Fragment>
+      <li key={drop} class={"group-row" + (on ? " on" : "") + dp.cls + (it.ls.every((l) => hid.has(l.id)) ? " hidden-line" : "") + (marks.get(drop) ?? "") + (drag?.on && drag.id === drop ? " dragged" : "")} style={dp.style} data-drop={drop} onPointerDown={(e) => pointerDown(e, drop)}
+        onClick={() => { if (!dragged.current) selection.value = { kind: "group", group: it.g }; }} onDblClick={() => locateLine(it.ls.flatMap((l) => l.stops))}>
+        {eyes && <VisToggle ids={it.ls.map((l) => l.id)} group />}
+        <button class={"btn icon mini chevron" + (isOpen ? " open" : "")} data-tip={isOpen ? t("linesTab.closeGroupTip") : t("linesTab.openGroupTip")} aria-label={isOpen ? t("linesTab.closeGroup") : t("linesTab.openGroup")}
+          aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); if (e.detail < 2) toggleGroup(it.g); }}
+          onDblClick={(e) => { e.stopPropagation(); setAllGroups(closedGroups.peek().has(it.g) ? tree.keys() : null); }}><Icon.chevron /></button>
+        <GroupPill ls={it.ls} g={it.g} tip={it.ls.map((l) => l.name).join("\n")} />
+        {renaming === it.g ? (
+          <input class="name-edit grow" value={it.name} aria-label={t("linesTab.groupName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
+            onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
+            onBlur={(e) => renameGroup(it, e.currentTarget.value)} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }} />
+        ) : (
+          <span class="grow line-name" onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{it.name}</span>
+        )}
+        {showCity && <span class="val muted w-city">{cityOf.get(it.ls[0].id)}</span>}
+        <GroupFigures ls={it.ls} w={w} figure={figure} period={periodOf(it.ls[0])} col={col} />
+        {col("kind") && <TypeCell rank={typeOf(it.ls)} />}
+        {key === "near" && <Near m={near(it.ls)} />}
+      </li>
     );
   };
   const renameGroup = (it: Item, typed: string) => {
@@ -800,6 +798,7 @@ export function LinesTab() {
   const ghostGroup = drag?.on && drag.id.startsWith("g:") ? (findGroup(Number(drag.id.slice(2))) ?? findGroup(Number(drag.id.slice(2)), allItems)) : undefined;
   const hasLines = w.save.lines.length > 0;
   const findOpen = hasLines && (linesFindOpen.value || linesFind.value.length > 0);
+  const rows = getRowList();
   return (
     <>
       <div class="line-list-actions">
@@ -830,7 +829,8 @@ export function LinesTab() {
         { key: "near", label: t("linesTab.colNear"), tip: t("linesTab.sortNear"), first: 1, ...(key === "near" ? { cls: "w-near" } : { cls: "near-off", beside: true }) },
       ]} />}
       <ul class={"rows pick" + (drag?.on ? " dragging" : "")}>
-        {items.map((it) => (it.g ? groupRows(it, 0) : lineRow(it.ls[0], 0)))}
+        {rows.slice(0, limit).map((r) => (r.line ? lineRow(r.line, r.depth) : groupRow(r.it, r.depth)))}
+        {rows.length > limit && <MoreRows key={limit} more={more} />}
       </ul>
       </div>
       {ghost && drag && (

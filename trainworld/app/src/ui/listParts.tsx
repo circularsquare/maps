@@ -1,6 +1,6 @@
 // Parts the Lines and Stations tabs share: the scope toggle, the name filter, the distance column, the name order.
 
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Signal } from "@preact/signals";
 import { signal } from "@preact/signals";
 import { shortDistance } from "../game/format";
@@ -100,3 +100,42 @@ export function Near({ m }: { m: number | undefined }) {
 /** Rows with no distance (a line with no stops) sort last whichever way the column runs. */
 export const byNear = (a: number | undefined, b: number | undefined, dir: number) =>
   a === undefined || b === undefined ? (a === undefined ? 1 : 0) - (b === undefined ? 1 : 0) : (a - b) * dir;
+
+/** T-1200, T-7019: rows drawn at first, and more each time the list's end scrolls into view.
+ * Mounting hundreds of rows in one task stalls a tab open or a scope change while panning. */
+export const ROWS_FIRST = 80, ROWS_MORE = 160;
+
+/** Current row batch limit for a scoped list tab, reset to `ROWS_FIRST` on every scope change.
+ * Keyed by a generation counter rather than the scope value so an A -> B -> A pan never remounts
+ * A's previously grown list in one task. */
+export function useRowLimit(scope: string | null): [number, () => void] {
+  const prev = useRef(scope);
+  const gen = useRef(0);
+  if (prev.current !== scope) {
+    prev.current = scope;
+    gen.current++;
+  }
+  const curGen = gen.current;
+  const [state, setState] = useState({ gen: curGen, limit: ROWS_FIRST });
+  const limit = state.gen === curGen ? state.limit : ROWS_FIRST;
+  const more = () => setState((s) => ({
+    gen: gen.current,
+    limit: (s.gen === gen.current ? s.limit : ROWS_FIRST) + ROWS_MORE,
+  }));
+  return [limit, more];
+}
+
+/** An empty row at the list's end that calls `more` when it scrolls into view. */
+export function MoreRows({ more }: { more: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const call = useRef(more);
+  call.current = more;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) call.current(); }, { rootMargin: "400px 0px" }); // i18n-ignore (CSS)
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <li ref={ref} class="rows-more" aria-hidden="true" />;
+}

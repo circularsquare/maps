@@ -205,7 +205,7 @@ purpose filter the purpose drawn is ringed in the bar.
   is used); sorted by it, each row ends with its distance from the centre of the screen (a line's is
   its nearest stop's, hover "1.4 km from the centre of the screen"), rows without one last, and the
   column's width is given back to the names under any other sort. The centre is taken at each move end (`viewCentre`, set in
-  `map/zoneFocus.ts`), so the order follows the view without moving while it is dragged.
+  `map/zoneFocus.ts`), so the order follows the view without moving while it is dragged. Both tabs draw the first 80 rows when opened and 160 more each time the list's end comes within 400 px of view as it scrolls; a change of scope starts again at the first 80 [T-1200, T-7019].
 - **City column** [T-670]: with the whole world listed and the lines' first stops in two or more cities, a
   City column follows Name (the first stop's city, named as the Cities list names it, `stationZone`;
   hover "The first stop is in Toronto"). It sorts like the others and takes room from the Riders and
@@ -893,8 +893,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   is boardings in the past 24 hours. Its hovers, header and footer say which. The scope
   toggle, distance column and name filter are the Lines tab's (above), a row kept when its complex's name or a
   member's holds what is typed ("No stations match." when none does); the footer reads "N of M stations" when
-  only the viewed place is listed. The first 80 rows are drawn when the tab opens, and 160 more each
-  time the list's end comes within 400 px of view as it scrolls [T-1200]. A row is a station complex [T-530] (the button "Show stations separately" beside the place toggle, off at each load, gives each station its own row, T-2788): the name of its member with
+  only the viewed place is listed. A row is a station complex [T-530] (the button "Show stations separately" beside the place toggle, off at each load, gives each station its own row, T-2788): the name of its member with
   the most lines, every line stopping at any member, riders summed over the members, and a
   click selects the complex as a click on the map does and a double click also moves the map to
   that member, to zoom 14 or closer so its platform boxes show [T-569]; a station on its own is its own row, and
