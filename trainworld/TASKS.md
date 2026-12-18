@@ -262,6 +262,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save still take 3-6 s
   - Context: Stop clicks on the Seoul save still take 3-6 s native: turn and into crossover candidates keep the old room guess (10-11 rounds on Yongsan), and searches that never close run to the 200,000-state cap. Through candidates done (notes/T-6934.md).
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
+  - Plan: notes/T-6934-plan3.md
   - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-6938 [P2] {L:edit-speed} {goal:P1} Build tool marks rebuilt on every camera frame
   - Context: the fps_bench timing on her Asia save, station and track tools, master vs tree in one hold
@@ -291,6 +292,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: the far-z9 timing on her Asia save against master, naming which half is heavy; the camera wait waits for her (a-2026-12-18-6)
   - Goal: Panning far at region zoom has no frame over about 50 ms.
   - Other: notes/pan-timings-2026-12-18.md
+- T-6972 [P2] {L:edit-speed} {after:T-6934} {goal:P1} Stop clicks repeat a 200,000-state search that never closes
+  - Context: From T-6934's third plan: on the Seoul save some existing-track searches can't close and run to the 200,000-state cap, several times per click. Not a smaller cap (one real cycle closes at 186,000). First step: ask the existing-track question once per edit, seeding lay_line's Known from commit_order's route_on_track answer.
+  - Goal: A Seoul stop click runs at most one capped search.
+  - Other: notes/T-6934-plan3.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
