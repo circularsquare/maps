@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 09:52 (orchestrator, to t6945):** Heads-up from the orchestrator: T-6905 is landing now and also changes sim/src/track/wasm/beside_tests.rs (t6904_beside_past_a_branch_keeps_the_start_side). Leave that test as master has it unless your fix needs it; if it does, say so in your report. I will rebase your tree onto master after T-6905 lands, before your landing.
 
+**Call made mid-build, 12-18 10:13 (orchestrator, to t6945):** T-6905 and T-6955 have landed. 1) Rebase your tree: node trainworld/checks/agent-tree.mjs rebase t6945. beside_tests.rs t6904_beside_past_a_branch_keeps_the_start_side will conflict with T-6905: keep master's version of that test plus your setup move (Arc to x=700) only if it is still needed after the rebase; resolve, then node trainworld/checks/agent-tree.mjs continue t6945. 2) docs/track-rules.md is free now: name your two tests in the Check column of the row they check. If R10 is at its 5-test cap, put them on the row whose rule they test most directly, or replace R10's weakest test name with the stronger one; say which in your report. Do not change any rule's wording. 3) Add your changelog item: area track, --fix, plain words, --note 'PR 57 fix 3, co-author Vulpes1agopus' (tools/changelog.py add). Then run agent_cargo.py test --full and gates.mjs --change fix, and report with Fate: done.
+
 ## What the player will see
 Drawing, moving or reshaping track so it crosses an existing platform on the same level is refused while the ghost is
 still shown, with the station tool's existing reason "Another track crosses here on the same level. Move the platform or
