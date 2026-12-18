@@ -623,6 +623,8 @@ artifacts/trainworld/T-4120/.
 
 ## World data and zones
 
+- 2026-12-17 (T-6853): land no geoBoundaries unit covers is split among the units within 100 m of it, each part to its nearest (was: whole to the longest-border unit, which gave Lebanon's coast from Tyre to Khalde to Sour). Fresh-read countries change along coasts and holes on their next build (Iran's Isfahan hole: 228k people from Barkhar to Isfahan and Shahin Shahr; Cambodia's Tonle Sap edge); plan_units countries keep their stored units.
+
 - 2026-12-13 (her 12-13: "range with 40% slack makes snese. tho target shouldn't move from where we have it now unless u confirm with me", T-6263): a European country with no survey passes if each number is inside the five surveyed countries' real range (trips 1.93-3.13 a day, trips over 10 km 22-28%, commuters between zones 1.9-11.1 per 100) or within 40% of its nearer end; the range is stored as these numbers and moves only with her OK. China switches before the US (her 12-13).
 - 2026-12-13 (her 12-13: "lets juts get rid of them as independent tasks", T-4876): an airport's staff figure is never a rebuild of its own; it is picked up when the area switches to no cut or is next rebuilt for a bigger reason. The last four (Hobart, Tawau, Eilat, Bintulu; 639-1,240 jobs short each) were dropped.
 - 2026-12-11 (her 12-11: "ok yeah 0.07 is fine", T-6174): commutes and everyday outings across Europe's open land borders (Schengen, the microstates, Ireland-Northern Ireland) take 0.07, was the 0.05 default, fitted on published cross-border workers; Italy-Slovenia stays 0.05. It lands with Europe's no-cut re-solve. notes/T-6174.md
