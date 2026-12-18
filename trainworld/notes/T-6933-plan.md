@@ -1,5 +1,7 @@
 # T-6933 plan: "No room for crossovers" says turnback only at a real turnback
 
+**Call made mid-build, 12-17 21:51 (orchestrator, to t6933):** Diagnosis by Opus (read trainworld/notes/T-6933-diagnosis.md in your tree first): your code is right; the test's fixture is at fault. Tightening the gaps also blocked the fixture's own move of the express onto the other track, so the test failed in its setup. Change only t6933_through_crossover_refusal_names_both_stations, in the order the diagnosis gives: add Mid at 120 m, move both stops to the express track while Mid is still 120 m, then set Mid to 280 m, then finalize and add_stop(l, mid); keep half_gap and the asserts as they are. If setting Mid to 280 m is refused because of a leftover crossover, assert line_crossovers is empty after the moves and report instead of retuning. Then run your full tests (agent_cargo.py test --full) and report. A failing test otherwise: fix your code and keep going; ask before changing any test's expected result, loosening a check or changing a rule.
+
 Written 12-17 against master 6ddeb4219. Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing
 here was run. Diagnosis: notes/discord-seoul-refusals-2026-12-17.md, fault 2.
 
