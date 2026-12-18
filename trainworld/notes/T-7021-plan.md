@@ -1,5 +1,7 @@
 # T-7021 plan: a line keeps one width through a crossover beside a station
 
+**Call made mid-build, 12-18 17:21 (orchestrator, answering t7021's question 1):** Orchestrator: option A. A crossover single whose offset lies between a host-host LINE_PAIR's two tracks joins that pair stroke, so Edward St draws one stroke at every zoom. Write the close-in look (both host tracks coloured, the X rails bare underneath while trains ride 30) in your report with a crop at z17 and z18, master beside after, so I can judge it; and have check_strokes check absorbed members lie between the two halves. Lady Lane and the single-host cases as planned. Question: "Master probe on Leeds found a surprise at Edward St (line 2, pieces 30 and 12) that disagrees with the plan. The plan assumed line 2 only had two rows there (30 forward, 12 k=1 return), but alt_ends_in emits two LINE_ALT rows there too: 12 k=0 (which ALREADY pairs with 12 k=1 into a LINE_PAIR stroke on master) and 14 (the other scissors leg). So there are 4 rows in host 12s frame: 30 (spine), 12 k=1 (spine), 12 k=0 (LINE_ALT), and 14 (LINE_ALT). Under the plan as written, 30 pairs with 12 k=1 and 12 k=0 pairs with 14, leaving TWO overlapping LINE_PAIR strokes on Edward St instead of one. Optio"
+
 Written 12-18 against master 45564deb6 (T-7008 landed as 4d4e157a7). Read only; nothing built or run except a Python
 read of her Leeds save (`pipeline/readsave.py`, scratch script). Paths under `trainworld/sim/src/track/` unless they
 start with `app/`, `docs/` or `notes/`.
