@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 17:49 (orchestrator, to t7021):** Review findings: C:\Users\anita\projects\maps\artifacts\trainworld\claude-reviews\t7021-code.md (PASS WITH FIXES, no plan changes). Fix them, run your full tests (agent_cargo.py test, and the ignored t6592_real_saves_two_track_strokes), then on her Leeds save take the zoom sweep the plan asks for, every 0.2 zoom from 14 to 18, at Edward St and Lady Lane, into artifacts/trainworld/scratch/t7021/, and report. As always: ask before you change a test's expected result, loosen a check or change a rule; fix everything else and carry on.
 
+**Call made mid-build, 12-18 18:16 (orchestrator, to t7021):** Visual review: C:\Users\anita\projects\maps\artifacts\trainworld\claude-reviews\t7021-visual.md. Widths pass in every frame shown, but the Edward St X-crossover leaves the frame above z17.0, so the close-in check (z17.4-18.0, both host tracks coloured with the X rails bare underneath) was never shot. Screenshots only, no code change: re-shoot Edward St centred on the crossover at z17.0, 17.2, 17.4, 17.6, 17.8 and 18.0, master and your tree side by side at the same dpr, into artifacts/trainworld/scratch/t7021/, and report the paths.
+
 Written 12-18 against master 45564deb6 (T-7008 landed as 4d4e157a7). Read only; nothing built or run except a Python
 read of her Leeds save (`pipeline/readsave.py`, scratch script). Paths under `trainworld/sim/src/track/` unless they
 start with `app/`, `docs/` or `notes/`.
