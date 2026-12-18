@@ -98,13 +98,22 @@ export const ANCHOR_REACH_M = 100_000;
 /** Degrees, leaving at most about 80 km of ground to the nearest grid point. */
 export const ANCHOR_GRID_DEG = 1;
 
+/** Nearest anchor grid point for (lng, lat), clamped away from the poles, or null for non-finite coords. */
+export function anchorGrid(lng: number, lat: number): [number, number] | null {
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  const g = ANCHOR_GRID_DEG;
+  return [
+    Math.max(-180, Math.min(180, Math.round(lng / g) * g)),
+    Math.max(-80, Math.min(80, Math.round(lat / g) * g)),
+  ];
+}
+
 /** Where the anchor should go for a view centred at (lng, lat) at `zoom`, or null to stay at `a`. */
 export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor): [number, number] | null {
-  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  const to = anchorGrid(lng, lat);
+  if (!to) return null;
   if (Math.hypot(...toLocal(lng, lat, a)) * pxPerUnitAt(zoom) <= ANCHOR_REACH_PX) return null;
   if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;
-  const g = ANCHOR_GRID_DEG;
-  const to: [number, number] = [Math.max(-180, Math.min(180, Math.round(lng / g) * g)), Math.max(-80, Math.min(80, Math.round(lat / g) * g))];
   return to[0] === a.lng && to[1] === a.lat ? null : to;
 }
 

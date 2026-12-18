@@ -1147,7 +1147,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   anchor: (msg) => {
     // the view travelled far (T-307): every drawn position again, relative to the new anchor
-    if (msg.version !== anchor().version) {
+    if (msg.version > anchor().version) {
       cs.timing = {};
       setAnchor(makeAnchor(msg.lng, msg.lat, msg.version));
       redrawNetwork();

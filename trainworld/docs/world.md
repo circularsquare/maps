@@ -148,11 +148,13 @@ whenever `anchorVersion` (`map/anchorVersion.ts`, set by the clock client when t
 arrives) changes, and every answer names its anchor. Disc sizes use k at the disc.
 
 - **One draw anchor, following the view.** `geo.ts`'s `anchor()` is the current anchor, with a
-  version number (`HOME_ANCHOR`, New York, until the first move). At the end of a pan or zoom,
-  the main thread moves it only if the view centre is more than 2^20 CSS pixels away in Mercator
-  and more than 100 km away on the ground. At the pixel limit a Float32 offset rounds by at most
-  1/16 pixel. At close zooms the ground minimum takes precedence so the anchor can snap to the
-  nearest degree without flipping back and forth on small pans across a grid boundary.
+  version number. A game's first network is posted at the grid point of its busiest degree of built
+  stations (`HOME_ANCHOR`, New York, for a game with none), then the anchor follows the view. At
+  the end of a pan or zoom, the main thread moves it only if the view centre is more than 2^20 CSS
+  pixels away in Mercator and more than 100 km away on the ground. At the pixel limit a Float32
+  offset rounds by at most 1/16 pixel. At close zooms the ground minimum takes precedence so the
+  anchor can snap to the nearest degree without flipping back and forth on small pans across a grid
+  boundary.
 - **What follows the anchor.** The clock worker keeps network positions in float64 world units,
   measured from the equator and prime meridian (`WORLD_ANCHOR`). Only the post subtracts the draw
   anchor and rounds positions to float32. This covers strokes, train samples, picking geometry,

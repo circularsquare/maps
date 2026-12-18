@@ -422,7 +422,9 @@ export class ClockClient {
   /** The anchor of `version`, as the worker reported it. */
   private anchorOf(spec: { lng: number; lat: number; version: number }): Anchor {
     let a = this.anchors.get(spec.version);
-    if (!a) this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version)));
+    if (!a || a.lng !== spec.lng || a.lat !== spec.lat) {
+      this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version)));
+    }
     return a;
   }
 
@@ -956,6 +958,7 @@ export class ClockClient {
 
   private atAnchor({ anchor: spec, net }: Pick<ClockState, "anchor" | "net">, take: () => void) {
     const a = spec ? this.anchorOf(spec) : anchor();
+    if (a.version >= this.wantedAnchor.version) this.wantedAnchor = a;
     const moved = a !== anchor();
     if (moved) setAnchor(a);
     if (net) net.anchor = a;
