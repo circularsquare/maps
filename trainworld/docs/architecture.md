@@ -513,6 +513,9 @@ Web first, so it can be shared as a link.
   a time; a newer request replaces one waiting on the main thread and marks the one in flight
   unwanted (`previewStale`, outside the worker's queue), which is answered at once if it has not
   started or is waiting for water masks; the end of a run (Esc, another tool) and of a drag drop both.
+  While trips calculate, the clock worker rests between previews for twice the preview time
+  (50–250 ms, T-4142). Street and real network snaps keep only the usual 16 ms between starts
+  when the ghost needs the answer to move.
   The router worker's route search and fit stop at their next look (every 20,000 states, every 25 ms)
   when a newer route is asked or the pointer leaves real track.
 - **Edits never queue behind polling** [T-3801, `ClockClient.query`]: the clock worker answers its messages one at

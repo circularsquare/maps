@@ -519,8 +519,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   heading, the lead-in is long enough for an 18 m curve onto the street, and up to 3 street corners by that end are
   dropped where the curve has no room before them, fewest first (`tram_ends`, T-2997). While the pointer moves, the
   last fitted route's ghost and tag stay until the next is ready; the street's line stands in only where none
-  shows (T-2996). A route being fitted or priced is finished and shown, and only the pointer's newest spot is
-  asked next (T-3263); a click asks for its own spot at once. Each curve whose middle lies more than 5 m from its two legs, or more than 10 m
+  shows (T-2996). Once a fit finishes, the search and fit for the pointer's newest spot can run while the
+  previous route is priced (T-3263). An older answer can replace the temporary street line but never a newer
+  route, refusal or ordinary segment. A click asks for its own spot at once. Each curve whose middle lies more than 5 m from its two legs, or more than 10 m
   from the street line, and each straight any part of which lies more than 10 m from the street line (the fit cut a
   corner), is cut out as a piece of tram track (off-street, 0.5x), 1 m beyond each end of its arc, taking in a
   neighbouring curve where no joint fits between; such a piece at ground level over water stays street track, as it

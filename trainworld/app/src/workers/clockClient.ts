@@ -127,7 +127,8 @@ export const POLL_LOST_MS = 10000;
 /** T-4142: track preview pacing (as POLL_REST above): idle previews wait at most one frame between starts;
  * while trips calculate (`demandUpdating`), the worker rests at least PREVIEW_CALC_MIN_MS and
  * PREVIEW_CALC_REST times the preview's own time (capped at PREVIEW_CALC_MAX_MS), keeping clock.worker
- * at <= 33% duty while the bent ghost stays at 0 px lag. */
+ * at <= 33% duty while the bent ghost stays at 0 px lag. Street and real snap need the answer
+ * to move the ghost, so they keep only the idle spacing. */
 const PREVIEW_MIN_MS = 16;
 const PREVIEW_CALC_MIN_MS = 50;
 const PREVIEW_CALC_REST = 2;
@@ -364,7 +365,7 @@ export class ClockClient {
     return this.sent.values().next().value?.at ?? null;
   }
   private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }]>();
-  private previews = new Newest<(seq: number) => ToClock, [a: PreviewAnswer]>();
+  private previews = new Newest<{ msg: (seq: number) => ToClock; ghostWaits: boolean }, [a: PreviewAnswer]>();
   private pickReads = new WeakMap<object, Newest<PickRequest, [Float64Array | null]>>();
   /** whether a preview is in flight (read by checks) */
   private epoch = NaN;
@@ -1346,7 +1347,7 @@ export class ClockClient {
           if (msg.ramps) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.ramps);
           if (msg.dots) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.dots);
           cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, offLine: msg.offLine, arc: msg.arc, marks: msg.marks, ways: msg.ways, slotWays: msg.slotWays, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots, corners: msg.corners });
-        }, (q, cb) => this.ask(q, cb));
+        }, (q, cb) => this.ask(q.msg, cb, q.ghostWaits));
         break;
       }
       case "stationCheck": {
@@ -1539,8 +1540,8 @@ export class ClockClient {
   }
 
   /** Ask what a route would cost. One request in flight; newer ones replace a waiting one. */
-  preview(req: RouteAsk, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "preview", seq, ...req }), cb);
+  preview(req: RouteAsk, cb: (a: PreviewAnswer) => void, ghostWaits = false) {
+    this.ask((seq) => ({ kind: "preview", seq, ...req }), cb, ghostWaits);
   }
 
   /** What giving blueprint track new PIs would do (T-064); shares the one-in-flight queue. */
@@ -1569,10 +1570,14 @@ export class ClockClient {
   /** Drop a preview waiting to be sent, and the one in flight if it is not yet being worked out (a
    * drag was cancelled or finished, a run ended). */
   dropPreview() {
+    this.clearWaitingPreview();
+    this.staleInFlight();
+  }
+
+  private clearWaitingPreview() {
     this.previews.waiting = null;
     clearTimeout(this.previewTimer);
     this.previewTimer = 0;
-    this.staleInFlight();
   }
 
   /** the preview in flight, and whether the worker was told it is no longer wanted (T-1039) */
@@ -1588,29 +1593,23 @@ export class ClockClient {
     this.post({ kind: "previewStale", seq: this.previewSeq });
   }
 
-  private ask(msg: (seq: number) => ToClock, cb: (a: PreviewAnswer) => void) {
+  private ask(msg: (seq: number) => ToClock, cb: (a: PreviewAnswer) => void, ghostWaits = false) {
     const now = performance.now();
     this.lastPreviewAt = now;
+    this.clearWaitingPreview();
+    const q = { msg, ghostWaits };
     if (this.previews.busy) {
-      this.previews.waiting = { q: msg, cb };
+      this.previews.waiting = { q, cb };
       // not yet started, or waiting for masks, it is dropped for this one (T-1039)
       this.staleInFlight();
       return;
     }
-    const wait = this.previewRestUntil - now;
+    const wait = (ghostWaits ? this.previewSentAt + PREVIEW_MIN_MS : this.previewRestUntil) - now;
     if (wait > 1) {
-      this.previews.waiting = { q: msg, cb };
-      if (!this.previewTimer) {
-        this.previewTimer = setTimeout(() => {
-          this.previewTimer = 0;
-          const n = this.previews.waiting;
-          this.previews.waiting = null;
-          if (n) this.ask(n.q, n.cb);
-        }, Math.ceil(wait)) as unknown as number;
-      }
+      this.previewTimer = setTimeout(() => this.ask(msg, cb, ghostWaits), Math.ceil(wait)) as unknown as number;
       return;
     }
-    this.previews.ask(msg, cb);
+    this.previews.ask(q, cb);
     this.previewSeq = ++this.seq;
     this.previewStaleSent = false;
     this.previewSentAt = now;

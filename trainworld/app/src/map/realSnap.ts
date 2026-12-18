@@ -459,7 +459,7 @@ export class RealSnap {
         this.roadsDirty = false;
         this.reprice(s, s.route!);
       }
-    });
+    }, true);
   }
 
   /** The real line in local units for the ghost, a vertex kept only half a pixel or more from the last. */
