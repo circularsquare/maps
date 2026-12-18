@@ -28402,7 +28402,7 @@
    "order": 303,
    "id": "phn",
    "name": "Phnom Penh",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -28463,27 +28463,38 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Techo International Airport (KTI) lies in Kandal Stueng, 18 km from Phnom Penh, whose own zone (knd, one unit) had it; knd folds into Phnom Penh."
-    }
+    },
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:22",
+    "shipped": "2026-12-18T13:57:32",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 189.4,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 23.9,
+     "build": 30.0,
+     "stations": 4.8,
+     "places": 2.3,
+     "routes": 24.1,
      "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.3
+     "everyday": 1.5
     },
-    "built": "2026-11-02T13:55:06",
+    "built_sha": {
+     "json_sha256": "e0fc9e0d410f467fa9e14eaf2ab3e83f59b75e37c5b248cdcd2d439e072aea7c",
+     "bin_sha256": "68b047bc039f0726e340e203a9970bfeb84bcd8f55757e76b7c8da8ec422426d"
+    },
+    "built_on": "02e4df8acc452d20",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T14:05:41",
-    "shipped": "2026-11-02T14:33:47"
+    "gate_sha": {
+     "json_sha256": "01e43d0c887cde0a3477b2ddcf73edc2af0aa63a6f711b16b7ba4c1559540658",
+     "bin_sha256": "b9f7cfe223e8f43ba553c563cd35497435580b2a601fdd0329f17e4645d473f6"
+    }
    }
   },
   {
@@ -128790,7 +128801,7 @@
    "id": "sip",
    "name": "Siem Reap",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -128845,28 +128856,37 @@
      "Kralanh",
      "Srei Snam",
      "Angkor Thum"
-    ]
+    ],
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:20",
+    "shipped": "2026-12-18T13:57:33",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 189.6,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 29.2,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.6
+     "build": 25.0,
+     "stations": 3.9,
+     "places": 2.1,
+     "routes": 25.3,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T13:55:11",
+    "built_sha": {
+     "json_sha256": "dd1d876d82740db0b7350cc1710156cc6b8047467f23731c6b68a82f5a3d6460",
+     "bin_sha256": "385b14437906fb650d0313f87223ab03f348593d1b57313d17fbcf390158f40d"
+    },
+    "built_on": "bc0242b5119ce106",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15120833308878723",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-02T14:05:41",
-    "shipped": "2026-11-02T14:33:48"
+    "gate_sha": {
+     "json_sha256": "d29e72879258d51371b9f21f11357c4ed236df15bc527b8f6ba072a911444fc0",
+     "bin_sha256": "2552d39baeef64b4730bb4fadb66f88435789dfa5f55f67f28c723703279e9cb"
+    }
    }
   },
   {
@@ -128874,7 +128894,7 @@
    "id": "prs",
    "name": "Preah Sdach",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -128947,27 +128967,38 @@
      "Pur Rieng",
      "Chantrea",
      "Prey Veng"
-    ]
+    ],
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:25",
+    "shipped": "2026-12-18T13:57:34",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 187.6,
-     "stations": 1.3,
-     "places": 1.7,
-     "routes": 32.9,
+     "build": 26.5,
+     "stations": 9.2,
+     "places": 2.2,
+     "routes": 24.9,
      "merge": 1.5,
-     "nocar": 2.0,
-     "everyday": 1.4
+     "everyday": 1.7
     },
-    "built": "2026-11-02T13:55:14",
+    "built_sha": {
+     "json_sha256": "5029004cfa2bc73823edefc41cfb554621e375d75f5193688744beb580e246bf",
+     "bin_sha256": "13760b7b685306ed3ef2e916b72bd8ffa3167cb4c204bb81c1ddaedb68995c7f"
+    },
+    "built_on": "660a1aa7266c8391",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "pop_vs_plan 1.3735562212570085",
+      "top_school_cell_pupils 6013.626953125"
      ]
     },
-    "gated": "2026-11-02T14:05:42",
-    "shipped": "2026-11-02T14:33:48"
+    "gate_sha": {
+     "json_sha256": "fb89c77807b837dfd6c297502100560e38884d68b9e32a729a23117970f16c0b",
+     "bin_sha256": "6d9cf0c858d93acc95a46554d5ffc778415653e686bafd0e81b6e9a03cf6fe12"
+    }
    }
   },
   {
@@ -129610,7 +129641,7 @@
    "id": "ruk",
    "name": "Rukh Kiri",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -129657,27 +129688,37 @@
      "Koas Krala",
      "Pursat",
      "Kandieng"
-    ]
+    ],
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:19",
+    "shipped": "2026-12-18T13:57:34",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 14.0,
-     "stations": 1.7,
+     "build": 25.4,
+     "stations": 3.3,
      "places": 2.1,
-     "routes": 20.9,
-     "merge": 1.4,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "routes": 25.8,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T13:56:44",
+    "built_sha": {
+     "json_sha256": "fa09165c088d04c1bc3070fbbebac885f229c10823efcdc476d7e8e96d299185",
+     "bin_sha256": "00e34d428d850fa547b667a2f705fe210c2784ad02112457cf3b13fd04a0edf2"
+    },
+    "built_on": "c608a2d8422c6294",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-02T14:05:44",
-    "shipped": "2026-11-02T14:33:52"
+    "gate_sha": {
+     "json_sha256": "8ee15531154f3cf210d9e4340fc254d10e1689a9375b3183f49566f7dd34c9df",
+     "bin_sha256": "f62204d110cc7f0c20caf9f0831f3e40f84c01023899a2422fa327d30649f46c"
+    }
    }
   },
   {
@@ -130052,7 +130093,7 @@
    "id": "khs",
    "name": "Khsach Kandal",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -130087,28 +130128,39 @@
     "unit_names": [
      "Khsach Kandal",
      "Mukh Kampul"
-    ]
+    ],
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:49",
+    "shipped": "2026-12-18T13:57:35",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 13.4,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 9.2,
-     "merge": 0.9,
-     "nocar": 1.6,
+     "build": 12.2,
+     "stations": 2.2,
+     "places": 1.9,
+     "routes": 9.1,
+     "merge": 1.0,
      "everyday": 1.4
     },
-    "built": "2026-11-02T13:57:15",
+    "built_sha": {
+     "json_sha256": "afca5daae01472420f07edfa5c3a0e02711c153cde714d30307b3489d3438851",
+     "bin_sha256": "c2509663df91ad8197ff0badaee08f442b6e2aae9d2ab562f44a069852844407"
+    },
+    "built_on": "9cb48b4b086131e0",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "fleet_range 4"
+      "pop_vs_plan 1.2269668122132846",
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-02T14:05:46",
-    "shipped": "2026-11-02T14:33:54"
+    "gate_sha": {
+     "json_sha256": "6a814964b252817493501c181801cdc2d345a27c09ff188488233ddf4986ca42",
+     "bin_sha256": "00dd3d07a28b98c165cc079618c192fb61a710e4d79725ee88730941f6215c7d"
+    }
    }
   },
   {
@@ -130116,7 +130168,7 @@
    "id": "bnl",
    "name": "Ban Lung",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KHM"
@@ -130155,32 +130207,40 @@
      "Lumphat",
      "Bar Kaev",
      "Ou Chum"
-    ]
+    ],
+    "rebuilt_for": "T-5571"
    },
    "run": {
-    "run_batch": "20261102-134628",
+    "run_batch": "20261218-132824",
+    "built": "2026-12-18T13:33:50",
+    "shipped": "2026-12-18T13:57:36",
+    "claim": "20261218-132824",
     "steps": {
-     "build": 8.0,
-     "stations": 1.4,
-     "places": 1.9,
-     "routes": 6.7,
-     "merge": 0.9,
-     "nocar": 1.7,
+     "build": 9.2,
+     "stations": 4.4,
+     "places": 1.8,
+     "routes": 7.5,
+     "merge": 1.0,
      "everyday": 1.6
     },
-    "built": "2026-11-02T13:57:15",
+    "built_sha": {
+     "json_sha256": "ddecf3512f48ae8085fbf30bf9273d102c9c0a9a5d57b81eb20cc4cde324a768",
+     "bin_sha256": "0a308812d4e79fd5b200c6dd14a26db3a1db5394a586fecca726f073a5718a08"
+    },
+    "built_on": "5ee1de98157ac154",
+    "gated": "2026-12-18T13:35:33",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.2287424126297354",
-      "top_school_cell_pupils 6000.0",
-      "road_snap_median_m 346.7",
+      "pop_vs_plan 0.7148935009706782",
+      "road_snap_median_m 346.5",
       "fleet_range 4"
      ]
     },
-    "parked": "2026-11-02T14:05:09",
-    "gated": "2026-11-02T14:07:25",
-    "shipped": "2026-11-02T14:33:55"
+    "gate_sha": {
+     "json_sha256": "be12573bf549d38092a4a24a824eb229d5b6b4f518db61a08c9dbee7981b2d65",
+     "bin_sha256": "3a65005ed4bc2a0d3f19b132725873dc8d583013e5f0c1c1a8c624db16a15c3c"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "a zone of 0.16M (Ratanakiri): Ban Lung town holds the jobs",
