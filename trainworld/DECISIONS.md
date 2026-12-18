@@ -423,6 +423,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-12-18 (T-6956): where an exact-stops line's way back has several stretches inside one way-out stretch, the map width and hover show the busiest of them per period; the map has room for one width per way-out stretch (notes/T-6956.md).
 - 2026-12-17 (Anita, T-6832, T-6835 declined): undo is not worth significant complexity, so an edit the game makes final (a dropped end stop's automatic crossover) stays not undoable: "people can juts delete things ... if undo feature would add significant complexity we probably dont have to do it."
 - 2026-12-14 (Anita, T-6176): a line's stroke is one width with or without an island platform, and the light fill between its two tracks goes ("lets simplify and remove it"). Lines on separate tracks still narrow each other, to keep the change focused (T-6568).
 - 2026-12-13 (Anita, ack -1, T-6429): on desktop the platform picture opens no directions box (right-click flips, Shift-click toggles one-way); tapping a track on a phone opens the box. Her words: "thats all we need for desktop. so yeah i think we can just remove the box for desktop. i think for phone tappping to open the box is also fine."
