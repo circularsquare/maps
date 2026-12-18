@@ -125,6 +125,7 @@ def add_to(cities, path=PLAN):
         if cid in cities:
             if "extract" not in cities[cid]:
                 cities[cid]["extract"] = row["extracts"]
+            cities[cid].setdefault("name", row["name"])  # the plan row owns the display name
         elif is_plan_row(row):
             cities[cid] = global_config(row, sources)
 
