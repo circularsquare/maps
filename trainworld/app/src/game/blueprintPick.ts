@@ -308,6 +308,9 @@ export function addTrackPieces(p: BpPicked): number[] {
   return p.edges.filter((id) => { const e = rows.get(id); return !!e && e.kind !== 4; });
 }
 
+/** T-6969: piece ids of skipped segments while hovering the selection bar's Add a track button. */
+export const addTrackRed = signal<number[]>([]);
+
 /** T-4024: Add a track on every segment of `pieces`, on `side` of the first (1 left, -1 right looking a to b, 0 the
  * side with more room), one undoable blueprint edit (T-4085: on constructed track too, built on Construct). `preview`
  * is the preview's counts and reason, which the notice says. The pick keeps its pieces, which now hold the new track

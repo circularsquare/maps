@@ -366,7 +366,7 @@ function rampEndSizes(c: Ctx3) {
  * would refuse in red (T-3059). Kind 2 placement strokes in a casing pass take u_sel. */
 function pickBand(rnd: NetworkRenderer, c: Ctx3) {
   const { gl, u, dpr, lanes, G, bpMid, bpRail, wLine, shades } = c;
-  if (!rnd.highlight) return;
+  if (!rnd.highlight && !rnd.refused) return;
   gl.uniform1i(u.u_kind, 2);
   gl.uniform1f(u.u_cap, 0);
   gl.uniform1i(u.u_only_sel, 0);

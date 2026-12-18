@@ -8,13 +8,34 @@ use crate::track::tracks::MAX_TRACKS;
 use crate::track::addtrack::{Addition, Laying, NewTrack};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
-/// how many segments take a track and how many were asked for, and the first refused segment's reason.
+/// each picked segment's piece ids and outcome (`None` when it takes a track, `Some(issue)` when skipped).
 pub(super) struct AddPlan {
     pub ops: Vec<Op>,
-    pub done: usize,
-    pub total: usize,
-    pub why: Option<Issue>,
+    pub segs: Vec<Vec<u32>>,
+    pub reasons: Vec<Option<Issue>>,
     pub trial: Result<EditResult, Vec<Issue>>,
+}
+
+impl AddPlan {
+    pub fn done(&self) -> usize {
+        self.reasons.iter().filter(|r| r.is_none()).count()
+    }
+
+    pub fn total(&self) -> usize {
+        self.reasons.len()
+    }
+
+    pub fn why(&self) -> Option<Issue> {
+        self.reasons.iter().flatten().next().cloned()
+    }
+
+    pub fn skipped(&self) -> impl Iterator<Item = u32> + '_ {
+        self.segs
+            .iter()
+            .zip(&self.reasons)
+            .filter(|(_, r)| r.is_some())
+            .flat_map(|(pieces, _)| pieces.iter().copied())
+    }
 }
 
 #[wasm_bindgen]
@@ -38,7 +59,8 @@ impl TrackApi {
     }
 
     /// What `add_track` would do: `[price US$M (what the new track adds to the blueprint), segments taking a track,
-    /// segments asked for]`, or `[-1, 0, segments]` when refused. `issue_kinds()` gives the first refused segment's
+    /// segments asked for]`, followed by the piece ids of every skipped segment (in segment order) when ok and
+    /// `done < total`, or `[-1, 0, segments]` when refused. `issue_kinds()` gives the first refused segment's
     /// reason either way.
     pub fn preview_add_track(&mut self, edges: &[u32], side: i32) -> Vec<f64> {
         let p = match self.add_track_plan(edges, side) {
@@ -48,7 +70,10 @@ impl TrackApi {
                 return vec![-1.0, 0.0, self.segments_of(edges).len() as f64];
             }
         };
-        let why = p.why.clone();
+        let why = p.why();
+        let done = p.done();
+        let total = p.total();
+        let skipped: Vec<f64> = if done < total { p.skipped().map(|e| e as f64).collect() } else { vec![] };
         let r = p.trial;
         let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
         let ok = r.is_ok();
@@ -64,9 +89,11 @@ impl TrackApi {
             _ => {}
         }
         if !ok {
-            return vec![-1.0, 0.0, p.total as f64];
+            return vec![-1.0, 0.0, total as f64];
         }
-        vec![price, p.done as f64, p.total as f64]
+        let mut out = vec![price, done as f64, total as f64];
+        out.extend(skipped);
+        out
     }
 }
 
@@ -119,7 +146,6 @@ impl TrackApi {
             .collect();
         let mut in_batch = vec![false; total];
         let mut batch_ops: Vec<Op> = vec![];
-        let mut batch_done = 0usize;
         let mut batch_trial: Option<EditResult> = None;
         let mut reasons: Vec<Option<Issue>> = vec![None; total];
 
@@ -131,7 +157,6 @@ impl TrackApi {
                     for &idx in &cands {
                         in_batch[idx] = true;
                     }
-                    batch_done = cands.len();
                     batch_ops = try_ops;
                     batch_trial = Some(res);
                 }
@@ -156,7 +181,6 @@ impl TrackApi {
                                 for &idx in &rest {
                                     in_batch[idx] = true;
                                 }
-                                batch_done = rest.len();
                                 batch_ops = rest_ops;
                                 batch_trial = Some(res);
                             }
@@ -182,8 +206,7 @@ impl TrackApi {
         }
         self.w.roll_back_kept(kept);
 
-        let mut done = batch_done + step2_placed.len();
-        if done == 0 {
+        if !reasons.iter().any(Option::is_none) {
             let why = reasons.into_iter().flatten().next();
             return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
         }
@@ -207,7 +230,6 @@ impl TrackApi {
                             reasons[idx] = Some(map_fallback(idx));
                         }
                         ops = batch_ops;
-                        done = batch_done;
                         Ok(res)
                     } else {
                         let mut it = step2_placed.into_iter();
@@ -216,14 +238,13 @@ impl TrackApi {
                             reasons[idx] = Some(map_fallback(idx));
                         }
                         ops = first_ops;
-                        done = 1;
                         self.w.trial(Op::Batch(ops.clone()))
                     }
                 }
             }
         };
-        let why = reasons.into_iter().flatten().next();
-        Ok(AddPlan { ops, done, total, why, trial })
+        let segs = segs.into_iter().map(|(run, _)| run.into_iter().map(|(e, _)| e).collect()).collect();
+        Ok(AddPlan { ops, segs, reasons, trial })
     }
 
     fn map_add_track_issue(edge: u32, issue: Issue) -> Issue {

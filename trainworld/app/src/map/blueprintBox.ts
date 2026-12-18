@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { addPath, addTrackRed, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { TrackEdge, WorldView } from "../game/types";
 import type { PickShape } from "./rendererParts";
 import { trimPolyline } from "./toolParts";
@@ -130,6 +130,7 @@ export class BlueprintBox {
     effect(() => {
       bpPicked.value;
       bpHover.value;
+      addTrackRed.value;
       rebuildQuote.value;
       world.value;
       tool.value;
@@ -326,14 +327,16 @@ export class BlueprintBox {
       }
       this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
     }
-    // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
-    const refused = quote?.red ?? [];
-    const rp: Float32Array[] = [];
+    // T-3059, T-6969: the pieces Add a track would skip (while hovered), else those a rebuild would refuse, in red over the pick (T-3088)
+    const addRed = addTrackRed.peek();
+    const refused = addRed.length ? addRed : quote?.red ?? [];
+    const rOnes: Float32Array[] = [], rPts: Float32Array[] = [];
     if (n && !bpHover.peek().length) for (const e of refused) {
-      const a = n.edgePts.get(e);
-      if (a) rp.push(a);
+      const l = pickedLines(e, true);
+      if (l?.ones) rOnes.push(...l.on);
+      else if (l) rPts.push(...l.on);
     }
-    this.overlay.renderer.setRefused(rp.length ? strokesFromEdges(rp) : null);
+    this.overlay.renderer.setRefused(rOnes.length || rPts.length ? strokesFromEdges([...rOnes, ...rPts], rOnes.length) : null);
     this.overlay.invalidate();
   }
 

@@ -1032,7 +1032,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   junction (track-and-service.md "Add a track"), blueprint on built track too (drawn as blueprint beside the
   built tracks, paid on Construct) [T-4085]. Its hover:
   "Add a track for {price} (blueprint)" or "on # segments", "Each segment goes to the next junction or track end",
-  and "Some cannot: {why}"; greyed with the reason when none can. With the whole place picked the track picture has
+  and "Some cannot: {why}" (while hovered, the segments that cannot take one are outlined in red on the map [T-6969]);
+  greyed with the reason when none can. With the whole place picked the track picture has
   a + above and below, adding the track on that side (hover: the price line). Then Copy ([below](#the-select-tool) "Copy"), Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B

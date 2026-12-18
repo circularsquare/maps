@@ -777,13 +777,16 @@ export function rebuildQuoteAnswer(edges: number[], stations: number[], level: n
   return out;
 }
 
-/** T-4024: Add a track's preview (`TrackApi::preview_add_track`): price (US$M, -1 refused), segments taking a track,
- * segments picked, then the first refused segment's reason as character codes. */
+/** T-4024, T-6969: Add a track's preview (`TrackApi::preview_add_track`): `[price US$M (-1 refused), segments taking a track,
+ * segments picked]`, then when refused or `done < total`: count `n` of skipped piece ids, the `n` piece ids, then the
+ * first refused segment's reason as character codes (`n` is 0 on a refusal). */
 export function addTrackAnswer(edges: number[], side: number): Float64Array {
   const p = cs.api!.preview_add_track(new Uint32Array(edges), side);
   const head = [p[0], p[1] ?? 0, p[2] ?? 0];
-  const kinds = p[0] < 0 || p[1] < p[2] ? cs.api!.issue_kinds() : "";
-  return new Float64Array([...head, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
+  if (p[0] >= 0 && p[1] >= p[2]) return new Float64Array(head);
+  const skipped = p.length > 3 ? p.subarray(3) : [];
+  const kinds = cs.api!.issue_kinds();
+  return new Float64Array([...head, skipped.length, ...skipped, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
 /** T-4870: what the delete tool's click would remove, for its ghost (`removal_spans`): (piece, from m, to m) triples of

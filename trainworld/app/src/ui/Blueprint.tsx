@@ -4,7 +4,7 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, addTrackRed, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
 import { TrackPicture, useAddTrack } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks, tramOffered } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
@@ -245,15 +245,25 @@ function PickLimit() {
  * inspector and the one place its track is changed (T-3746: the track panel only informs): how many pieces
  * and how much track, then for blueprint the elevation buttons, regular or high-speed track (T-1898, for its
  * double track), Disable and Enable; Remove and Clear for either kind. Appears and goes in one step. */
+const NO_RED: number[] = [];
+
 export function BlueprintBar() {
   const s = pickedState.value;
   const n = s.edges + s.stations;
   const [levels, setLevels] = useState(false);
+  const [addHover, setAddHover] = useState(false);
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
   const addPieces = useMemo(() => addTrackPieces(bpPicked.value), [bpPicked.value, world.value]);
   const add = useAddTrack(addPieces, 0);
   // T-2283, T-3746: plain selecting's pick is the track clicked and Shift+clicked (game/blueprintPick.ts)
-  if ((tool.value !== "blueprint" && tool.value !== "select") || n === 0) return null;
+  const shownBar = (tool.value === "blueprint" || tool.value === "select") && n > 0;
+  const showAdd = shownBar && addPieces.length > 0 && !pickedTrack(bpPicked.value);
+  useEffect(() => { if (!showAdd || !add.ok) setAddHover(false); }, [showAdd, add.ok]);
+  useEffect(() => {
+    addTrackRed.value = showAdd && addHover && add.ok && add.skipped.length ? add.skipped : NO_RED;
+  }, [showAdd, addHover, add.ok, add.skipped]);
+  useEffect(() => () => { addTrackRed.value = NO_RED; }, []);
+  if (!shownBar) return null;
   // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
   const shown = s.places + s.stations;
   const piece = t("blueprint.piece", { built: s.built, pieces: pieces(s.places, s.stations) });
@@ -307,8 +317,10 @@ export function BlueprintBar() {
         </div>
       )}
       {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} onMore={() => pickTracks(moreTracks.value)} moreCount={moreTracks.value} fewerOff={s.fours > 0} />}
-      {addPieces.length > 0 && !pickedTrack(bpPicked.value) && (
-        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
+      {showAdd && (
+        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok}
+          onPointerEnter={() => setAddHover(true)} onPointerLeave={() => setAddHover(false)}
+          onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
           <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>
         </button>
       )}

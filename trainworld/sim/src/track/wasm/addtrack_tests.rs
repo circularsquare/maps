@@ -202,11 +202,14 @@ fn t4024_side_and_refusals() {
     let wx = piece(&a, w, x, 2);
     let p = a.preview_add_track(&[wx], 0);
     assert_eq!(p[0] > 0.0, true, "{p:?} {} {:?}", a.issue_kinds(), a.w.net.station_data(w).map(|s| s.at));
+    assert_eq!(p.len(), 3, "{p:?}");
     let before = a.blueprint_cost();
     let _ = crate::track::scans::take_steps();
     let p = a.preview_add_track(&[xm, wx], 0);
     let (trials, _) = trial_stats();
     assert_eq!(&p[1..3], &[1.0, 2.0], "{p:?} {}", a.issue_kinds());
+    let xm_pieces: Vec<f64> = a.w.net.track_segment(xm).0.into_iter().map(|(e, _)| e as f64).collect();
+    assert_eq!(&p[3..], &xm_pieces[..], "{p:?}");
     assert_eq!(a.issue_kinds(), "AddTrack:NoFit");
     assert_eq!(trials, 1);
     assert_eq!(a.add_track(&[xm, wx], 0), 0, "{}", a.issue_kinds());
