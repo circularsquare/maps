@@ -1,5 +1,7 @@
 # T-6618 plan: old saves load without fake diagonal joins
 
+**Call made mid-build, 12-18 04:44 (orchestrator, to t6618):** Opus review findings: artifacts/trainworld/claude-reviews/t6618.md (FIX, 2 findings, both code fixes, no plan change): fix 1 in replace_end (the short-piece case that moved e442's far end), fix 2 narrows the t6518 skip sets. Fix both, run t6518 once, then the full Rust suite (agent_cargo.py test --full), node --test held-saves.test.mjs, the held-saves check if your brief allows (else say it's owed to landing), and the gates, and report. Any held-save route, stop or rail change is a stop: report it, don't pin. Ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 Re-planned 12-18 on master 0918b91aa (T-6668 L1-L3, T-6726, T-6779, T-6821, T-6881 landed since the 12-16 plan). Replaces
 the 12-16 plan, whose Neon check (notes/T-6618-check.md) failed on the Track 1 trade and two gaps. Probed in Node with
 master's track WASM (built for a2b56adcd; nothing on the load path landed after it) on all 40 held saves, with a
