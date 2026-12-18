@@ -1,0 +1,24 @@
+VERDICT: simplest
+Reuses `culprits` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L898)) for one blame round before falling back to the existing per-segment loop in [crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L89-L147), and keeps the accepted batch `EditResult` inside `AddPlan` instead of caching across calls. A single all-or-nothing trial would break skipping invalid segments ([track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L554)).
+
+2. edit time ok
+Replaces O(segments) trials in [crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L104-L142) with 1-3 whole-pick trials plus solo trials only for blamed segments; adds only an O(pick) piece-to-segment map and one `culprits` pass per refused batch trial ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L898-L970)). No whole-save scan is added inside a loop, and no cache is skipped.
+
+3. derived state: none
+`AddPlan` ([crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L12-L17)) lives only for one `add_track` or `preview_add_track` call; no state is stored on `TrackApi`, `TrackWorld`, or `Network`.
+
+4. visible: as asked
+Only faster Add a track previews/clicks and the existing skip rule acting on the whole pick (a segment that fits only alongside another picked segment is now placed on its first-choice side rather than skipped); no new UI or player text.
+
+4b. limits: ok
+The stop rule in [T-6954-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6954-plan.md#L122-L125) compares against master measured in the same session with no fixed time or memory ceiling, and no penalty, rule, or test limit is removed.
+
+5. gaps: `culprits` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L899)) checks membership with `cand.binary_search(&e)`, which requires `cand` to be sorted ascending; `segs` pieces in `add_track_plan` are in pick order, so `add_track_plan` must sort `cand` before calling `blamed_pieces` (or `blamed_pieces` must require/document sorted `cand` or sort internally) so blame does not silently miss pieces.
+- Readers verified by `git grep` match the plan: `add_track_plan` ([crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L32), `:43`), `AddPlan` ([crossings.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossings.rs#L12), `:146`), `preview_add_track` ([clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L783), [addtrack_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/addtrack_tests.rs#L27), `:198`, `:203`, `:205`, `:231`, [spread_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/spread_tests.rs#L2065), [t4116_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/t4116_tests.rs#L51), [invariants_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/invariants_tests.rs#L230)), `add_track` ([clockEdits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L255)), `culprits` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L1244), `:1246`), `scans::take_steps` ([mod.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/mod.rs#L200)).
+- Fixtures (`scene(true)`, `chain_with_tracks` in [scenes.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/scenes.rs#L517), `load_real` in [mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L677), and `artifacts/trainworld/perfbench/saves/asianita-day633.save`), done command, and pricing/charging path all check out; no off-by-default setting is added. Note: `scans::scope("tw.trial")` in [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L297) must be `#[cfg(test)]` as at [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L106-L107).
+
+6. goal P1 still untrue: each remaining `trial_light` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L297-L332)) still runs whole-save scans and `plan_edges` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L1181-L1270)) still runs O(pick) trials; held by T-6959 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L320-L323)).
+goals: none further away
+Adds no refusal, rollback, or undone edit (T4, T9 untouched), and moves P1 and P2 closer.
+
+CHECK: PASS WITH FIXES
