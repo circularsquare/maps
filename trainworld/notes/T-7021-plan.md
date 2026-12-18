@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-18 18:46 (orchestrator, to t7021):** The close check refused landing: C:\Users\anita\projects\maps\artifacts\trainworld\review\close-check-T-7021-2026-12-18.md. ribbonSlots.ts shapeOf leaves out drawnOff, so a line edit that adds or drops a host+crossover pair leaves the other lines on that host piece with stale packing slots and possible overlap (goal L3 further away). Fix it at the owner: whatever decides a row's packing shape reads drawnOff, so packing is recomputed whenever the pairing changes. Add one ribbonSlots test that adds and drops such a pair and checks the neighbours repack. Run your tests (agent_cargo.py test, ribbonSlots.test.ts, typecheck, gates) and report. No new screenshots needed unless the drawing changes.
 
+**Call made mid-build, 12-18 18:59 (orchestrator, to t7021):** Landing stopped: the rebase onto master stopped on a conflict in trainworld/docs/ui-map.md (T-6998 landing 2 changed the same section). Resolve it keeping both changes, each describing what is true now, then run node trainworld/checks/agent-tree.mjs continue t7021, then npm run check --prefix trainworld/app and gates.mjs --change fix, and report. No other changes.
+
 Written 12-18 against master 45564deb6 (T-7008 landed as 4d4e157a7). Read only; nothing built or run except a Python
 read of her Leeds save (`pipeline/readsave.py`, scratch script). Paths under `trainworld/sim/src/track/` unless they
 start with `app/`, `docs/` or `notes/`.
