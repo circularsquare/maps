@@ -985,7 +985,8 @@ pub enum Issue {
     NoRoomForCrossover { edge: u32 },
     /// T-3975: line `line` cannot reach a stop or platform without crossovers; the placer has planned them as a pending offer.
     NeedCrossovers { line: u32 },
-    /// T-3975: line `line` needs a crossover between stations `from` and `to`, but no free spot fits between them.
+    /// T-3975: line `line` needs a crossover between stations `from` and `to`, but no free spot fits between them;
+    /// `from == to` only for a turnback at one of the line's end stops; `to == u32::MAX` names no second station.
     NoRoomForCrossovers { line: u32, from: u32, to: u32 },
     /// A route end that would branch off a ramp: a node has one level, so a ramp is not split.
     SplitRamp { edge: u32 },

@@ -82,6 +82,62 @@ thread_local! {
     static CHECK_REUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
+/// Index in cycle entries `all` where the train crosses candidate `c`.
+pub(super) fn crossing_at(net: &Network, all: &[PathEntry], c: Candidate) -> Option<usize> {
+    (0..all.len()).find(|&i| {
+        let (p, q) = (all[i], all[(i + 1) % all.len()]);
+        if let Some(n) = c.far {
+            return path_edge(p) == path_edge(q) && path_dir(p) != path_dir(q) && net.path_nodes(p).1 == n;
+        }
+        path_edge(p) == c.piece && path_edge(q) == c.piece && path_part(p) == c.part && path_part(q) == c.part && {
+            let k = [path_key(p), path_key(q)];
+            k == [c.a_key, c.b_key] || k == [c.b_key, c.a_key]
+        }
+    })
+}
+
+/// Nearest stations with a platform either side of `all[i]` along cycle `all`: behind its start and at or ahead of its
+/// end (`u32::MAX` where no distinct second station exists, e.g. a one-station loop).
+pub(super) fn stops_beside(net: &Network, all: &[PathEntry], i: usize) -> (u32, u32) {
+    let n = all.len();
+    if n == 0 {
+        return (u32::MAX, u32::MAX);
+    }
+    let from = (0..n)
+        .map(|s| net.path_nodes(all[(i + n - s) % n]).0)
+        .find(|&id| net.platform_len(id) > 0)
+        .unwrap_or(u32::MAX);
+    let to = (0..n)
+        .map(|s| net.path_nodes(all[(i + s) % n]).1)
+        .find(|&id| net.platform_len(id) > 0 && id != from)
+        .unwrap_or(u32::MAX);
+    (from, to)
+}
+
+/// Whether `st` is the first or last stop of a non-empty run.
+pub(in crate::track::wasm) fn ends_line(stops: [&[u32]; 2], st: u32) -> bool {
+    stops.iter().any(|r| r.first() == Some(&st) || r.last() == Some(&st))
+}
+
+/// Station pair for `Issue::NoRoomForCrossovers` at crossing `i` of `all`: `(st, st)` only for a reversal whose
+/// nearest stop of the line both ways is the same end stop, otherwise `stops_beside`.
+pub(super) fn no_room_stops(net: &Network, stops: [&[u32]; 2], all: &[PathEntry], i: usize) -> (u32, u32) {
+    let n = all.len();
+    if n == 0 {
+        return (u32::MAX, u32::MAX);
+    }
+    let (p, q) = (all[i], all[(i + 1) % n]);
+    if path_dir(p) != path_dir(q) {
+        let in_stops = |id: u32| stops.iter().any(|r| r.contains(&id));
+        let back = (0..n).map(|s| net.path_nodes(all[(i + n - s) % n]).1).find(|&id| in_stops(id));
+        let fwd = (0..n).map(|s| net.path_nodes(all[(i + s) % n]).1).find(|&id| in_stops(id));
+        if let Some(st) = back.filter(|&st| fwd == Some(st) && ends_line(stops, st)) {
+            return (st, st);
+        }
+    }
+    stops_beside(net, all, i)
+}
+
 impl TrackApi {
     #[cfg(test)]
     pub(in crate::track::wasm) fn disable_reuse_check_for_timing() {
@@ -274,59 +330,39 @@ impl TrackApi {
     /// nothing where `cy`'s path does not cross `c`.
     pub(super) fn lay_candidate(&mut self, c: Candidate, cy: &Proposal, runs: &CycleRuns, built: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
         let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
-        let keys = |p: PathEntry, q: PathEntry| [path_key(p), path_key(q)];
-        let at = (0..all.len()).find(|&i| {
-            let (p, q) = (all[i], all[(i + 1) % all.len()]);
-            if let Some(n) = c.far {
-                return path_edge(p) == path_edge(q) && path_dir(p) != path_dir(q) && self.w.net.path_nodes(p).1 == n;
-            }
-            path_edge(p) == c.piece && path_edge(q) == c.piece && path_part(p) == c.part && path_part(q) == c.part && {
-                let k = keys(p, q);
-                k == [c.a_key, c.b_key] || k == [c.b_key, c.a_key]
-            }
-        });
-        let Some(i) = at else { return Ok(()) };
+        let Some(i) = crossing_at(&self.w.net, &all, c) else { return Ok(()) };
         let (p, q) = (all[i], all[(i + 1) % all.len()]);
         let net = &self.w.net;
         let station = net.path_nodes(p).1;
-        let near = |i: usize, back: bool| {
-            let mut k = i;
-            for _ in 0..all.len() {
-                k = if back { (k + all.len() - 1) % all.len() } else { (k + 1) % all.len() };
-                let n = net.path_nodes(all[k]).1;
-                if net.platform_len(n) > 0 {
-                    return n;
+        let recs = &net.edge_recs[path_edge(p) as usize];
+        let laid = match (recs.slot_of(path_key(p)), recs.slot_of(path_key(q))) {
+            (Some(sp), Some(sq)) => {
+                let (sp, sq) = (sp as usize, sq as usize);
+                if path_dir(p) != path_dir(q) {
+                    let need = TurnNeed::at(net, station, path_edge(p), path_dir(p), sp, sq);
+                    let walks = [Walk::Throat, Walk::PastMerge, Walk::PastJunction(c.far.is_none().then_some(&all))];
+                    let mirror;
+                    let (start, facing, cap, turn) = if c.far.is_some() {
+                        let first = &cy.cycle.runs[0];
+                        mirror = if i >= first.len() && crate::track::runs::stops_closed(runs.runs[0]) { net.mirror_of(first) } else { vec![] };
+                        let turn = FarTurn { shunt_m: cy.shunt_m, tram: runs.tram, mirror: &mirror };
+                        (self.far_start(&need), false, None, Some(turn))
+                    } else {
+                        // Another crossover in the same part shares its room.
+                        let shared = cy.laid.iter().any(|o| *o != c && o.piece == c.piece && o.part == c.part);
+                        let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
+                        let k = [path_key(p), path_key(q)];
+                        let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
+                        (self.arrival_start(&need), facing, half, None)
+                    };
+                    self.lay_turn(&need, start, facing, built, cap, turn, &walks, out)
+                } else {
+                    self.lay_on_part(p, q, [sp, sq], None, built, out)
                 }
             }
-            station
+            _ => false,
         };
-        let stops = || (near(i + 1, true), near(i, false));
-        let recs = &net.edge_recs[path_edge(p) as usize];
-        let (Some(sp), Some(sq)) = (recs.slot_of(path_key(p)), recs.slot_of(path_key(q))) else { return Err((station, station)) };
-        let (sp, sq) = (sp as usize, sq as usize);
-        if path_dir(p) != path_dir(q) {
-            let need = TurnNeed::at(net, station, path_edge(p), path_dir(p), sp, sq);
-            let walks = [Walk::Throat, Walk::PastMerge, Walk::PastJunction(c.far.is_none().then_some(&all))];
-            let mirror;
-            let (start, facing, cap, turn) = if c.far.is_some() {
-                let first = &cy.cycle.runs[0];
-                mirror = if i >= first.len() && crate::track::runs::stops_closed(runs.runs[0]) { net.mirror_of(first) } else { vec![] };
-                let turn = FarTurn { shunt_m: cy.shunt_m, tram: runs.tram, mirror: &mirror };
-                (self.far_start(&need), false, None, Some(turn))
-            } else {
-                // Another crossover in the same part shares its room.
-                let shared = cy.laid.iter().any(|o| *o != c && o.piece == c.piece && o.part == c.part);
-                let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
-                let k = keys(p, q);
-                let facing = [c.a_key, c.b_key] != if path_dir(p) == 1 { k } else { [k[1], k[0]] };
-                (self.arrival_start(&need), facing, half, None)
-            };
-            let ends = if net.platform_len(station) > 0 { (station, station) } else { stops() };
-            return self.lay_turn(&need, start, facing, built, cap, turn, &walks, out)
-                .then_some(()).ok_or(ends);
-        }
-        let (from, to) = stops();
-        self.lay_on_part(p, q, [sp, sq], None, built, out).then_some(()).ok_or((from, to))
+        laid.then_some(()).ok_or_else(|| no_room_stops(&self.w.net, runs.runs, &all, i))
     }
 
     fn lay_on_part(&mut self, p: PathEntry, q: PathEntry, slots: [usize; 2], shunt: Option<FarTurn<'_>>, built: bool, out: &mut Laid) -> bool {

@@ -168,6 +168,28 @@ fn t6390_a_line_turns_back_past_the_platform() {
     let reversals = net.shunts(run, &[stations[2], stations[0]], &back);
     assert!(reversals.iter().any(|&k| back[..k].iter().any(|&p| path_edge(p) == xs[0])), "{back:?}");
     assert!(net.line_legacy_ends(0).is_empty());
+
+    // T-6933: no_room_stops names (st, st) only for a reversal at an end stop, never for a through station or
+    // non-end reversal.
+    let (st_a, st_c, st_b) = (stations[0], stations[1], stations[2]);
+    let fwd = net.line_path(0);
+    let all: Vec<PathEntry> = fwd.iter().chain(&back).copied().collect();
+    let line_stops = [&[st_a, st_b][..], &[st_b, st_a][..]];
+    let rev_b = (0..all.len())
+        .find(|&i| {
+            let (p, q) = (all[i], all[(i + 1) % all.len()]);
+            path_edge(p) == path_edge(q) && path_dir(p) != path_dir(q) && net.path_nodes(p).1 != st_a
+        })
+        .expect("reversal past B");
+    assert_eq!(no_room_stops(net, line_stops, &all, rev_b), (st_b, st_b));
+    assert_eq!(no_room_stops(net, line_stops, &all, all.len() - 1), (st_a, st_a));
+    let r0_c = (0..fwd.len()).find(|&i| net.path_nodes(all[i]).1 == st_c).expect("run 0 entry ending at C");
+    let r1_c = (fwd.len()..all.len()).find(|&i| net.path_nodes(all[i]).1 == st_c).expect("run 1 entry ending at C");
+    assert_eq!(no_room_stops(net, line_stops, &all, r0_c), (st_a, st_c));
+    assert_eq!(no_room_stops(net, line_stops, &all, r1_c), (st_b, st_c));
+    let thru_b = no_room_stops(net, [&[st_a, st_b, st_c], &[st_c, st_b, st_a]], &all, rev_b);
+    assert_ne!(thru_b.0, thru_b.1, "reversal at non-end stop B must not name a turnback: {thru_b:?}");
+    assert_eq!(no_room_stops(net, [&[st_a, st_c], &[st_c, st_a]], &all, rev_b), (st_c, st_c));
 }
 
 #[test]
