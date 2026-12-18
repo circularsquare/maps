@@ -167,7 +167,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
   - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
   - Other: notes/city-load-scale-2026-12-14.md
-- T-6925 [P2] {L:loading} {goal:P3} A bubble's trips to other cities from last finished figures
+- T-6925 [P2] {L:loading} {goal:P3} A bubble's trips to other cities from last finished figures (taking, 2026-12-18, agent t6925)
   - Context: Second landing of T-6924's plan: the same kept final for the longer trips (market parts), so a clicked bubble's trips to other cities also answer during a trip calculation instead of waiting for the round. About 50 min, Astra.
   - Goal: A clicked bubble's trips to other cities show at once from the last finished figures during a trip calculation.
   - Other: notes/T-6924-plan.md
@@ -263,7 +263,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
-- T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s
+- T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s (taking, 2026-12-18, agent t6934)
   - Context: Breakdown on the player's Seoul save (notes/T-6934.md "Seoul"): 18-26 s per click, 78-90% in Add-a-track clash rounds on Yongsan's 12-track piece, where the proposer's room gate passes crossovers the placer refuses, one pair per round (22-32 rounds); repeated existing-track searches next (12%). New plan from it.
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Plan: notes/T-6934-plan2.md
@@ -350,16 +350,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-saves.md), clockClient.ts: a failed start while leaving from the loading screen skips the navigation, so the button needs a second click; deleting the open game while Save and quit is in flight skips the delete. Both rare.
   - Goal: Leave works on the first click after a failed start, and a delete during Save and quit still deletes
   - Other: artifacts/trainworld/review/release-0.5.0.3-saves.md
-- T-6901 [P2] {L:small-fixes} Show which platforms 'A' picks (taking, 2026-12-18, agent t6901)
-  - Context: Her 12-17: on 'A' (any platform) 'its pretty confusing cuz it doesnt show which platforms its actually using'. Nothing marks the platforms 'A' resolves to.
-  - Goal: Platforms that 'A' resolves to look selected, a little faded, with their stop numbers.
-  - Other: notes/her-playtest-2026-12-17-evening.md
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-6910 [P2] {L:small-fixes} Hovering a stop or waypoint previews the line's path
-  - Context: Discord (gloomilktea, Manual Path Configuration): bus routes preview the path before a click confirms it; rail lines don't. Her 12-17: 'we can do show path on hover ... if we do it for waypoints we should also do it for stops cuz those are basically the same thing'. Needs a plan; Astra.
-  - Goal: Before clicking a stop or waypoint, the player sees the path the line would take.
+- T-6964 [P3] {L:small-fixes} Room refusal at a line end names one station twice
+  - Context: Found in T-6934's test: when no crossover fits next to a line's end station, the NoRoomForCrossovers refusal names that end station on both sides (lay_input keeps the last refused turn candidate). Same on master. Check how the message reads to a player, then name the stations either side.
+  - Goal: A room refusal at a line end names two different stations, or says where it fails in other words.
+  - Other: notes/T-6934.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -929,11 +926,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-17: the terminal's auto single crossover was not laid because of passing tracks in the way, with no word. She suggests 'maybe' an error like 'no room to fit crossover'. Needs a plan and new text.
   - Goal: Building a terminal whose crossover can't be laid says so in a short message.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6904 [P2] {L:track-rework} Snap beside near station boxes picks the right side
-  - Context: Her 12-17: first click north of Regent St, then a point northeast of the track's east end: it 'goes straight line through the existing track and snaps to the southeast side'. 'fine if i dont go near station boxes'. Wanted before 0.5.
-  - Goal: Snap beside lands on the side the cursor is on, near station boxes too.
-  - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6905 [P2] {L:track-rework} Snap beside sits at the track spacing
+- T-6905 [P2] {L:track-rework} Snap beside sits at the track spacing (taking, 2026-12-18, agent t6905)
   - Context: Her 12-17: spacing set to 4m, but snapped track lands 'like 12m' away; 'it should try to fit snugly 4m'. 'way higher than it used to be'. Check whether T-6318 or an earlier landing changed it.
   - Goal: Snapped track sits exactly the set track spacing from the track it snaps beside.
   - Other: notes/her-playtest-2026-12-17-evening.md
