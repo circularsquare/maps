@@ -13,7 +13,7 @@ use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{propose_cands, Laid, LayErr, MidRun};
+pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun};
 
 #[path = "detour.rs"]
 mod detour;
@@ -1114,11 +1114,11 @@ impl TrackApi {
     }
 
     pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
-        self.run_line_turnbacks_kind(id, d, pre_ops, allow_dup, EditKind::Add)
+        self.run_line_turnbacks_kind(id, d, pre_ops, allow_dup, EditKind::Add, None)
     }
 
-    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> u32 {
-        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind) {
+    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, seed: Option<CycleSeed>) -> u32 {
+        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, seed) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
@@ -1145,7 +1145,7 @@ impl TrackApi {
 
     /// With turnbacks off, `commit_line_in` never sends an unrouted Add here; an unrouted removal goes through
     /// `cycle_on_track` and commits not running.
-    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<u32, Issue> {
+    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, seed: Option<CycleSeed>) -> Result<u32, Issue> {
         let pre_inv = (!pre_ops.is_empty())
             .then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).map_err(|mut v| v.swap_remove(0)))
             .transpose()?;
@@ -1183,7 +1183,7 @@ impl TrackApi {
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
-        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, &mut laid).err();
+        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, &mut laid, seed).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
@@ -1550,8 +1550,8 @@ fn find_singles_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<((u32, f
 
 /// T-5416 / T-6460: whether a line edit is adding/moving stops, removing stops (always succeeds), or a
 /// priced service-setting edit (`set_line_with_trains` on a new line, `set_line_one_way`) that keeps the money check.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum EditKind {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::track) enum EditKind {
     Add,
     Removal,
     Priced,
@@ -1652,7 +1652,7 @@ impl TrackApi {
     /// candidates (`turns.rs`) over the same runs `build_pending_line` verifies, laid on a sketch, and the edit checked
     /// on it. Stores `self.crossover_offer` on success.
     pub(super) fn plan_crossovers_for_edit(&mut self, edit: PendingLineEdit) -> PlacerOutcome {
-        let (outcome, offer) = self.plan_crossovers_for_edit_inner(edit);
+        let (outcome, offer) = self.plan_crossovers_for_edit_inner(edit, None);
         if let Some(o) = offer {
             self.crossover_offer = Some(o);
         }
@@ -1660,7 +1660,7 @@ impl TrackApi {
     }
 
     /// Read-only crossover planner: returns `(PlacerOutcome, Option<CrossoverOffer>)` without touching `self.crossover_offer`.
-    pub(super) fn plan_crossovers_for_edit_inner(&mut self, edit: PendingLineEdit) -> (PlacerOutcome, Option<CrossoverOffer>) {
+    pub(super) fn plan_crossovers_for_edit_inner(&mut self, edit: PendingLineEdit, seed: Option<CycleSeed>) -> (PlacerOutcome, Option<CrossoverOffer>) {
         let (id, d, via) = match &edit {
             PendingLineEdit::Line { id, data, .. } | PendingLineEdit::Detour { id, data, .. } => (*id, data, false),
             PendingLineEdit::Via { id, data, .. } => (*id, data, true),
@@ -1668,7 +1668,8 @@ impl TrackApi {
         let Some(inp) = CycleInput::of(&self.w.net, id, d, false) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid::default();
-        let res = self.lay_input(&inp, false, MidRun::Lay, true, &mut laid, &mut None);
+        let mut known = turns::seed_known(&laid, seed);
+        let res = self.lay_input(&inp, false, MidRun::Lay, true, &mut laid, &mut known);
         let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
@@ -1755,7 +1756,7 @@ impl TrackApi {
             let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
             laid.sketched.push(inv);
             laid.ops.push(line_op);
-            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, false, &mut laid);
+            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, false, &mut laid, None);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
             laid.ops.push(line_op);

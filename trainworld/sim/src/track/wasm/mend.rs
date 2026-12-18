@@ -306,7 +306,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
     let mut ops = vec![line.clone()];
     if let Ok(inv) = api.w.sketch(line, false) {
         let mut laid = Laid::default();
-        let _ = api.lay_line(id, true, MidRun::Never, false, false, &mut laid);
+        let _ = api.lay_line(id, true, MidRun::Never, false, false, &mut laid, None);
         api.unsketch_laid(&mut laid);
         api.w.unsketch(inv);
         ops.extend(laid.ops);

@@ -241,17 +241,17 @@ mod tests {
         assert_eq!(a.set_line_with_trains(l, &[st[0], st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0);
         let hover = |a: &mut TrackApi| {
             a.click_path(l, st[2]);
-            assert!(a.w.stop_pick.is_some());
+            assert!(a.w.stop_memo.pick.is_some());
         };
         hover(&mut a);
         assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "".into()), 0);
-        assert!(a.w.stop_pick.is_none());
+        assert!(a.w.stop_memo.pick.is_none());
         hover(&mut a);
         assert_eq!(a.reshape_building(0, &rect(-100.0, -25.0, 100.0, 53.0)), 0);
-        assert!(a.w.stop_pick.is_none());
+        assert!(a.w.stop_memo.pick.is_none());
         hover(&mut a);
         assert_eq!(a.remove_building(0), 0);
-        assert!(a.w.stop_pick.is_none());
+        assert!(a.w.stop_memo.pick.is_none());
     }
 
     #[test]

@@ -336,7 +336,7 @@ impl TrackApi {
         if flips.iter().filter_map(|&s| self.w.net.station_of(s)).any(|st| !seen.insert(st)) {
             return STOP_SPLIT;
         }
-        let pick = self.w.stop_pick.clone();
+        let pick = self.w.stop_memo.pick.clone();
         let cx = ComplexesOnce::new();
         let mut kind = crossovers::EditKind::Removal;
         for station in flips {
@@ -347,7 +347,7 @@ impl TrackApi {
                 let runs = d.stops.iter().all(|&s| !self.w.net.stand_nodes(s, &cx).contains(&station))
                     .then(|| self.best_runs(id, &d, station, false, &cx).ok()).flatten();
                 let Some(runs) = runs else {
-                    self.w.stop_pick = pick;
+                    self.w.stop_memo.pick = pick;
                     return STOP_SPLIT;
                 };
                 runs
@@ -357,7 +357,7 @@ impl TrackApi {
         if let Ok(0) = self.commit_runs(id, d.runs, vec![], kind, kind == crossovers::EditKind::Removal) {
             return 0;
         }
-        self.w.stop_pick = pick;
+        self.w.stop_memo.pick = pick;
         self.clear_crossover_offer();
         self.issues.clear();
         self.money_short = None;
@@ -1164,7 +1164,7 @@ impl TrackApi {
             return price();
         }
         let key = (id, station, no_pick, turnbacks);
-        if let Some((_, pick)) = self.w.stop_pick.as_ref().filter(|(k, _)| *k == key) {
+        if let Some((_, pick)) = self.w.stop_memo.pick.as_ref().filter(|(k, _)| *k == key) {
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                 assert_eq!(*pick, price(), "stale stop pick {key:?}");
@@ -1172,7 +1172,7 @@ impl TrackApi {
             return pick.clone();
         }
         let pick = price();
-        self.w.stop_pick = Some((key, pick.clone()));
+        self.w.stop_memo.pick = Some((key, pick.clone()));
         pick
     }
 

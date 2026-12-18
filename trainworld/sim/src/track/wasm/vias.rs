@@ -121,7 +121,7 @@ impl TrackApi {
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
         }
-        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal))
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,

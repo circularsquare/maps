@@ -388,13 +388,19 @@ pub struct EditResult {
     pub charge: f64,
 }
 
+#[derive(Default)]
+pub(super) struct StopMemo {
+    pub(super) pick: Option<((u32, u32, bool, bool), Result<super::runs::Runs, Option<(u32, u32)>>)>,
+    pub(super) refused: Option<(super::wasm::platforms::RefusedCommitKey, super::wasm::platforms::RefusedCommit)>,
+}
+
 pub struct TrackWorld {
     /// Returns to retry once the load's mend has laid its crossovers.
     pub(super) load_routed: Vec<u32>,
     /// Stations to report once the load's repairs finish.
     pub(super) load_no_passing: Vec<u32>,
     pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
-    pub(super) stop_pick: Option<((u32, u32, bool, bool), Result<super::runs::Runs, Option<(u32, u32)>>)>,
+    pub(super) stop_memo: StopMemo,
     pub net: Network,
     pub svc: Service,
     /// T-4552: the 90 s gap between lines at shared stops (`gap_pass`), and the waits from real gaps (`span::gaps`), run. On

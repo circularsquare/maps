@@ -495,7 +495,7 @@ pub(super) enum ModelChange<'a> {
 impl TrackApi {
     // Passages and buildings can change the available stand-ins without touching a track record.
     pub(super) fn note_model_change(&mut self, change: ModelChange<'_>) {
-        self.w.stop_pick = None;
+        self.w.stop_memo = Default::default();
         match change {
             ModelChange::Edit(d) => {
                 if !d.edges.is_empty() || !d.nodes.is_empty() {

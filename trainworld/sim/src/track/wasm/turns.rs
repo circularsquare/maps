@@ -83,7 +83,12 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
 
 // Each round refreshes this slot before trying one candidate. An unlay restores the earlier
 // sketch, but a split can change the vias or lap bounds when the input is rebuilt.
-type Known = Option<([usize; 8], CycleInput, Option<Cycle>)>;
+pub(in crate::track::wasm) type CycleSeed = (CycleInput, Option<Cycle>);
+pub(super) type Known = Option<([usize; 8], CycleInput, Option<Cycle>)>;
+
+pub(super) fn seed_known(out: &Laid, seed: Option<CycleSeed>) -> Known {
+    seed.map(|(inp, cy)| (out.mark(), inp, cy))
+}
 
 #[cfg(test)]
 thread_local! {
@@ -680,7 +685,7 @@ impl TrackApi {
     ) -> bool {
         let mark = out.mark();
         if let Some((built, mid)) = lay {
-            let _ = self.lay_line(l, built, mid, false, true, out);
+            let _ = self.lay_line(l, built, mid, false, true, out, None);
         } else {
             self.write_cycle_runs(l, true, Some((out, &mut None)));
         }
@@ -695,8 +700,8 @@ impl TrackApi {
     /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join). Err as `lay_input`, only where `refuse`.
-    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, force: bool, out: &mut Laid) -> Result<(), LayErr> {
-        let mut known = None;
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, force: bool, out: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
+        let mut known = seed_known(out, seed);
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
             self.terminal_scissors(l, built, out, &mut known);
@@ -728,7 +733,7 @@ impl TrackApi {
         let old_xos: Vec<_> = lines.iter().flat_map(|&(l, _, _)| self.line_crossovers(l)).collect();
         for (line, built, refuse) in lines {
             let mark = laid.mark();
-            let relay = self.lay_line(line, built, MidRun::UntilClosed, refuse, false, laid);
+            let relay = self.lay_line(line, built, MidRun::UntilClosed, refuse, false, laid, None);
             if relay.is_err() || !self.runs_join(line) {
                 if refuse {
                     let (from, to) = relay.err().map(LayErr::stops).unwrap_or_else(|| {

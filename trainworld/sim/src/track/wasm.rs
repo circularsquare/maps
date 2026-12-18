@@ -586,7 +586,7 @@ mod touched;
 mod kept;
 mod copy;
 mod trip_memo;
-mod platforms;
+pub(super) mod platforms;
 mod vias;
 mod polylines;
 

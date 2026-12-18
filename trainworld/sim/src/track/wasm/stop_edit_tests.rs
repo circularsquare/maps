@@ -112,6 +112,97 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     (w, [a, x1, x2, b])
 }
 
+/// T-6972 (R36): a refused click after its hover reuses the hover's answer with no search states settled under
+/// `Bound::On`, and an edit between them clears the memo so the click searches again.
+#[test]
+fn t6972_refused_click_after_hover_reuses_its_answer() {
+    use crate::track::net::{with_bound, Bound, Network};
+    use crate::track::wasm::test_util::scenes;
+
+    let edge_at_mid = |a: &TrackApi| {
+        (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e))
+            .min_by(|&p, &q| a.w.net.project(p, 333.0, 0.0).1.total_cmp(&a.w.net.project(q, 333.0, 0.0).1))
+            .unwrap()
+    };
+
+    // Fixture from reach_tests::t6932_short_crossover_room_refusal_names_stations.
+    let s = scenes::straight(3, 666.0, &[(10.0, "A"), (656.0, "C")]);
+    let mut a = s.a;
+    let [st_a, st_c] = [s.stations[0], s.stations[1]];
+    let e = edge_at_mid(&a);
+    assert_eq!(a.add_station_as(3, e, 333.0, 0.0, 120, "B".into(), scenes::TEMPLATE_SIDE, 2, 333.0, -10.0), 0, "{}", a.issues());
+    let st_b = scenes::station_named(&a, "B");
+    let e_mid = edge_at_mid(&a);
+    let express_slot = (0..3u8).find(|&slot| {
+        let key = a.w.net.edge_recs[e_mid as usize].recs()[slot as usize].key;
+        let t = a.w.net.track_of(crate::track::net::entry(e_mid, key, 0))
+            .or_else(|| a.w.net.track_of(crate::track::net::entry(e_mid, key, 1)))
+            .unwrap();
+        a.w.net.platform_on(st_b, t).is_none()
+    }).expect("one track has no platform at B");
+    assert_eq!(a.set_tracks_way(&[e_mid], &[express_slot], &[3]), 0, "{}", a.issues());
+    let key = a.w.net.edge_recs[e_mid as usize].recs()[express_slot as usize].key;
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, st_a, 1, key as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, st_c, 0, key as u32), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(st_b, 400, "B".into()), 0, "{}", a.issues());
+
+    with_bound(Bound::On, || {
+        // 1. Hover (`click_path`) then `toggle_stop` on the refused stop B.
+        let hover = a.click_path(l, st_b);
+        assert_eq!(hover.len(), 3, "expected [12, from, to], got {hover:?}");
+        assert_eq!(hover[0], 12.0, "expected NoRoomForCrossovers tier 12, got {hover:?}");
+        let (from, to) = (hover[1] as u32, hover[2] as u32);
+        let want = format!("NoRoomForCrossovers:{l}:{from}:{to}");
+
+        Network::take_search_counts();
+        assert_ne!(a.toggle_stop(l, st_b), 0);
+        assert_eq!(a.issue_kinds(), want);
+        assert_eq!(Network::take_search_counts().0, 0, "refused toggle_stop after hover must settle no search states");
+
+        // An edit between them clears the memo so the click searches again.
+        assert_eq!(a.set_station_props(st_b, 400, "B2".into()), 0, "{}", a.issues());
+        Network::take_search_counts();
+        assert_ne!(a.toggle_stop(l, st_b), 0);
+        assert_eq!(a.issue_kinds(), want);
+        assert!(Network::take_search_counts().0 > 0, "toggle_stop after an edit must search again");
+
+        // 2. Dry run directly through `commit_order` (`can_platform_stop`) then `platform_stop` hits `stop_memo.refused`.
+        let ways = a.w.net.slot_ways(e_mid);
+        let recs = a.w.net.edge_recs[e_mid as usize].recs();
+        let two_way_key = (0..3usize).find(|&s| s != express_slot as usize && ways[s] == 3).map(|s| recs[s].key).unwrap();
+        let reach = a.can_platform_stop(l, st_a, 1, two_way_key as u32);
+        assert!(matches!(reach, super::platforms::PlatReach::NoRoom(_, _)), "expected NoRoom, got {reach:?}");
+        assert!(a.w.stop_memo.refused.is_some(), "dry commit_order refusal must populate stop_memo.refused");
+
+        Network::take_search_counts();
+        assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
+        assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
+        assert_eq!(Network::take_search_counts().0, 0, "refused platform_stop after dry run must settle no search states");
+
+        // An edit between them clears `stop_memo.refused` so `platform_stop` searches again.
+        assert_eq!(a.set_station_props(st_b, 400, "B3".into()), 0, "{}", a.issues());
+        assert!(a.w.stop_memo.refused.is_none());
+        Network::take_search_counts();
+        assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
+        assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
+        assert!(Network::take_search_counts().0 > 0, "platform_stop after an edit must search again");
+        assert!(a.w.stop_memo.refused.is_none(), "real clicks do not populate stop_memo.refused");
+
+        // 3. A money refusal on a priced edit is never stored in `stop_memo.refused`, so raising cash succeeds.
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l2 = a.new_line_id();
+        a.set_cash(0.0);
+        assert_ne!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0);
+        assert!(a.issue_kinds().starts_with("Money:"), "expected Money refusal, got {}", a.issue_kinds());
+        assert!(a.w.stop_memo.refused.is_none(), "money refusal must not populate stop_memo.refused");
+        a.set_cash(1e9);
+        assert_eq!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", a.issues());
+    });
+}
+
 /// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click
 /// across simple and exact lines, detours, teardrops, passed stations (`four_track`), balloon stem growth,
 /// extending an exact line past a shared end (`single_loop`), and stand-in swap, pick and out (`stand_in_tests`).

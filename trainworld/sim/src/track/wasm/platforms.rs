@@ -645,8 +645,25 @@ struct SlotPrice {
     entries: [Vec<u32>; 2],
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::track) struct RefusedCommitKey {
+    id: u32,
+    data: LineData,
+    kind: EditKind,
+    allow_dup: bool,
+    keep_kind: bool,
+    turnbacks: bool,
+    auto_crossovers: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::track) struct RefusedCommit {
+    res: Result<u32, PlatReach>,
+    issues: Vec<Issue>,
+}
+
 /// The same post-split line is returned unrouted when no cycle closes on existing track.
-fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool) {
+fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
     let old = net.line_data(id);
     let split = if routes_simply(d)
         && crate::track::runs::exact_closed(&d.runs[0])
@@ -664,7 +681,7 @@ fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(
         None
     };
     let base = split.as_ref().unwrap_or(d);
-    let (cycle, cut) = CycleInput::route_under(net, id, base, limit);
+    let (cycle, cut, searched) = CycleInput::route_under(net, id, base, limit);
     let result = match cycle {
         Some(cy) => {
             let mut ld = base.clone();
@@ -678,7 +695,7 @@ fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(
         }
         None => Err(unrouted(net, base)),
     };
-    (result, cut)
+    (result, cut, searched)
 }
 
 /// Loop offers must pass the same checks as a stop click (R36).
@@ -841,7 +858,7 @@ fn price_slots(
         } else {
             best.as_ref().map_or(f64::INFINITY, |b| b.1).min(initial.unwrap_or(f64::INFINITY))
         };
-        let (result, cut) = route_on_track(net, id, &ld, limit);
+        let (result, cut, _) = route_on_track(net, id, &ld, limit);
         let (cost, routed) = match result {
             Ok((routed, _router)) if on_track_ok(net, id, &routed, false) => {
                 let Some(cost) = super::route_search::line_cycle_cost(net, id, &routed) else { continue };
@@ -1022,6 +1039,7 @@ impl TrackApi {
     }
 
     pub(super) fn commit_order(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
+        let fresh = self.untried() && pre_ops.is_empty() && kind != EditKind::Removal;
         // Sketch `pre_ops` before `settle_edit` so waypoints on a rejoined piece validate against the post-`pre_ops` network.
         let pre_inv = (!pre_ops.is_empty()).then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()).flatten();
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
@@ -1037,7 +1055,7 @@ impl TrackApi {
                     _ => None,
                 });
                 if let Some(ld) = d_routed {
-                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal);
+                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
                     if r == 0 {
                         return Ok(0);
                     }
@@ -1066,12 +1084,63 @@ impl TrackApi {
             return Ok(if kind == EditKind::Priced { self.commit(op, EditMode::free(false)) } else { self.run_answered(op) });
         }
 
+        let turnbacks = self.turnbacks_enabled();
+        let auto_crossovers = self.auto_crossovers;
+        let cached = fresh.then(|| {
+            self.w.stop_memo.refused.as_ref().and_then(|(k, v)| {
+                (k.id == id
+                    && k.kind == kind
+                    && k.allow_dup == allow_dup
+                    && k.keep_kind == keep_kind
+                    && k.turnbacks == turnbacks
+                    && k.auto_crossovers == auto_crossovers
+                    && k.data == d)
+                    .then(|| v.clone())
+            })
+        }).flatten();
+        if let Some(hit) = cached.as_ref() {
+            #[cfg(test)]
+            let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
+            #[cfg(not(test))]
+            let check = false;
+            if !check {
+                self.money_short = None;
+                self.impact.clear();
+                self.crossover_offer = None;
+                self.issues = hit.issues.clone();
+                return hit.res;
+            }
+        }
+        // Only dry runs populate the memo: real runs can take money-steered branches that dry runs never see.
+        let memo_data = (fresh && self.dry.is_some()).then(|| d.clone());
+
+        let res = self.commit_order_body(id, d, pre_ops, kind, allow_dup);
+        #[cfg(test)]
+        if let Some(hit) = cached {
+            if self.money_short.is_none() {
+                assert_eq!(res, hit.res, "stale refused commit memo for line {id}");
+                if res.is_ok() {
+                    assert_eq!(self.issues.as_slice(), hit.issues.as_slice(), "stale refused commit memo issues for line {id}");
+                }
+            }
+        }
+        if let Some(data) = memo_data {
+            if !matches!(res, Ok(0)) && self.crossover_offer.is_none() {
+                let key = RefusedCommitKey { id, data, kind, allow_dup, keep_kind, turnbacks, auto_crossovers };
+                self.w.stop_memo.refused = Some((key, RefusedCommit { res, issues: self.issues.clone() }));
+            }
+        }
+        res
+    }
+
+    fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool) -> Result<u32, PlatReach> {
         // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when none closes and turnbacks are on,
         // send the unrouted line to `run_line_turnbacks_kind` so `lay_line` lays crossovers before routing; otherwise
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let routed_existing = match route_on_track(&self.w.net, id, &d, f64::INFINITY).0 {
+        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, f64::INFINITY);
+        let routed_existing = match routed {
             Ok((ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => Some(ld),
             Ok(_) => None,
             Err(ld) if self.turnbacks_enabled() => Some(ld),
@@ -1082,7 +1151,7 @@ impl TrackApi {
         }
         let mut refused = None;
         if let Some(ld) = routed_existing {
-            let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, kind));
+            let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, kind, seed.clone()));
             if r == 0 {
                 return Ok(0);
             }
@@ -1096,7 +1165,7 @@ impl TrackApi {
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
         let pre_inv = sketch_pre(self).ok().flatten();
         let edit = PendingLineEdit::Line { id, data: d, allow_dup };
-        let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit);
+        let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit, seed);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }

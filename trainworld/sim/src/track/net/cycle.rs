@@ -221,32 +221,55 @@ impl CycleInput {
         Self::route_under(net, l, d, f64::INFINITY).0.map(|cy| cy.runs)
     }
 
-    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<Cycle>, bool) {
+    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<Cycle>, bool, Option<(CycleInput, Option<Cycle>)>) {
         let mut cut = false;
-        let cycle = Self::route_with(net, l, d, None, limit, &mut cut);
-        (cycle, cut)
+        let (cycle, searched) = Self::route_with(net, l, d, None, limit, &mut cut);
+        (cycle, cut, searched)
     }
 
     // Some(None) means the first search already failed. Only the relaxed lap still needs searching.
-    fn route_with(net: &Network, l: u32, d: &LineData, first: Option<Option<Cycle>>, limit: f64, cut: &mut bool) -> Option<Cycle> {
-        let inp = Self::of(net, l, d, true)?;
-        let mut cr = inp.runs();
+    fn route_with(
+        net: &Network,
+        l: u32,
+        d: &LineData,
+        first: Option<Option<Cycle>>,
+        limit: f64,
+        cut: &mut bool,
+    ) -> (Option<Cycle>, Option<(CycleInput, Option<Cycle>)>) {
+        let Some(mut inp) = Self::of(net, l, d, true) else {
+            return (None, None);
+        };
         // Only a proven failure permits relaxing the handed lap.
-        if cr.no_partway {
-            if let Some(cy) = first.unwrap_or_else(|| net.route_cycle(&cr)) {
-                return Some(cy);
+        if inp.no_partway {
+            let cy = first.unwrap_or_else(|| net.route_cycle(&inp.runs()));
+            if let Some(cy) = cy {
+                return (Some(cy.clone()), Some((inp, Some(cy))));
             }
-            cr.no_partway = false;
+            let strict = inp.clone();
+            inp.no_partway = false;
+            let cr = inp.runs();
+            let cy = if !limit.is_finite() {
+                net.route_cycle(&cr)
+            } else {
+                let ub = limit + cr.slot_ties() + 2.0 * QUICKER_TIE_S;
+                let (cy, pruned) = net.route_cycle_bounded(&cr, ub.next_up());
+                *cut = pruned;
+                cy
+            };
+            return (cy, Some((strict, None)));
         } else if let Some(cy) = first {
-            return cy;
+            return (cy.clone(), Some((inp, cy)));
         }
+        let cr = inp.runs();
         if !limit.is_finite() {
-            return net.route_cycle(&cr);
+            let cy = net.route_cycle(&cr);
+            return (cy.clone(), Some((inp, cy)));
         }
         let ub = limit + cr.slot_ties() + 2.0 * QUICKER_TIE_S;
         let (cy, pruned) = net.route_cycle_bounded(&cr, ub.next_up());
         *cut = pruned;
-        cy
+        let searched = (!pruned).then(|| (inp, cy.clone()));
+        (cy, searched)
     }
 
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
@@ -257,7 +280,7 @@ impl CycleInput {
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, first: Option<Option<Cycle>>) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).0.map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
             return false;
         };
         if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]]).is_some() {
