@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 18:59 (orchestrator, answering t6900's question 1):** Yes: keep the sheet in scratch/t6900/sheet.png and name it in your report; I'll copy it to review at landing. Carry on. Question: "T-6900: review/t6900 is outside the writable roots and worker_copy only accepts tree/scratch/temp. Can the orchestrator copy scratch/t6900/sheet.png to review/t6900/sheet.png at landing? I recommend that handoff to respect the shared artifacts rule."
 
+**Call made mid-build, 12-17 19:12 (orchestrator, to t6900):** Review findings: trainworld/notes/T-6900-review.md on master (Neon, FAIL). Its PLAN CHANGE is settled by her 12-15 call (no light fill between a line's two tracks): in Line view, the bare high speed track's grey stripe must not show in the parted gap under a line on plain doubles either; fix that. Also remove the dead lm==1 shader conditions. Rerun the strokeWidth/bandConstants tests, typecheck and gates, refresh the sheet in scratch/t6900/sheet.png, and report.
+
 Written against master 106373aba. Read only; nothing run. Cause and pixel samples: notes/hs-drawing-2026-12-17.md (the
 survey); earlier: notes/line-width-changes-2026-12-14.md. Her pictures: artifacts/trainworld/review/hs-drawing-2026-12-17/her-2..6.png.
 **Over 150 minutes in all (about 205), so three landings, each its own task:** T-6900 is landing 1; the orchestrator
