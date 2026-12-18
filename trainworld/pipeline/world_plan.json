@@ -33067,7 +33067,6 @@
     "rebuilt_for": "T-6853"
    },
    "run": {
-    "claim": "20261217-235341",
     "run_batch": "20261217-235341",
     "steps": {
      "build": 35.1,
@@ -453657,7 +453656,6 @@
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
    },
    "run": {
-    "claim": "20261217-235341",
     "run_batch": "20261217-235341",
     "steps": {
      "build": 53.8,
