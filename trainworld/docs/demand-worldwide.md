@@ -1037,7 +1037,7 @@ notes/T-420.md has the tables.
   place's share s counting as s / (1 + s / 0.05), so the lone listed place of a town does not take
   most of its people's outings (T-1905), plus
   one world pool of tourists (World Bank international arrivals plus one domestic trip a resident a
-  year, 0.6 listed places a trip) shared by views^0.5. Global constants, except where a country's
+  year, 1.08 listed places a trip) shared by views^0.5. Global constants, except where a country's
   people hardly read Wikipedia: estimates in mainland China times 5 (blocked there) and South Korea
   times 2.5 (Namuwiki), observation towers excepted (T-1935; Anita: per-country attraction factors
   are fine). Kept
@@ -1048,12 +1048,12 @@ notes/T-420.md has the tables.
   in practice China's AAAAA class), and so does a park that is also a museum, zoo, cave or other counted kind
   (Park Güell, Jurong Bird Park; T-6922); a presidential palace or headquarters counts only with a figure.
   Waterfalls, caves, hot springs, opera houses, Ferris wheels and casinos (also hotels) count too
-  (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 18,500
+  (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 16,800
   OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language
-  named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 19% of built people (from 50%) live
-  in a pack with no attraction. Of 13,304 Wikidata places, 1,295 carry a
-  figure (the US 275, Italy 193, France 156, China 21, Japan 25, Nigeria none); against them the
-  budget is within 3x for 75%, within 2x for 54%. Why it may not
+  named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 13% of built people (from 31%) live
+  in a pack with no attraction. Of 34,017 Wikidata places, 1,314 carry a
+  figure (the US 280, Italy 196, France 157, China 23, Japan 25, Nigeria none); against them the
+  budget is within 3x for 74%, within 2x for 52%. Why it may not
   carry over: the country factors rest on few figures (China 18, Korea 7), and another country
   where Wikipedia is little read would need its own; views follow fame abroad as well as visits, so a
   famous place with no figure runs high (the Oriental Pearl Tower 5.5M against about 3.4M, Delhi's

@@ -449,7 +449,9 @@ def people_within(points):
 # Wikidata figure; arrivals and people by country are the World Bank's.
 OUTINGS = 6.0
 DOMESTIC = 1.0
-SEEN = 0.6
+# SEEN goes with the list's tourist weight (views^TOURIST_POWER summed): set so that a place a 10-sitelink floor
+# would list has the same tourists at the 5-sitelink floor (notes/T-6922.md)
+SEEN = 1.08
 # Page views of a place with no article in English or its country's languages: this many a
 # Wikipedia edition that writes about it.
 VIEWS_PER_EDITION = 300

@@ -296,19 +296,19 @@ libraries, hospitals, hotels, shops and offices left out; a tower or skyscraper 
 figure; a lake, hill or island that Wikidata also tags a tourist attraction, as West Lake is, counts, and so
 does a park or protected area that is also one of the kinds above, as Park Güell, a museum, and Jurong Bird Park are).
 A place is a candidate with a visitor figure or 5 or more Wikipedia editions (sitelinks; T-6922: Leeds's Royal
-Armouries has 8).Each has its visitors a year: its latest Wikidata figure (P1174; a 2020 or 2021 figure only
+Armouries has 8). Each has its visitors a year: its latest Wikidata figure (P1174; a 2020 or 2021 figure only
 when there is no other, and none above 25M, which is an institution's or a slip), else its share of
 a budget by its Wikipedia page views (English plus its country's own editions, a month of the
 monthly dump times 12; notes/T-1766.md): 6 outings a year for each person within 25 km (GHSL),
 shared among the places within 25 km by views^1.3 with 0.03 views a resident standing for places
 not listed, a place's share s counting as s / (1 + s / 0.05) so no place takes much over 5% of
 them (T-1905); and one world pool of tourists, the World Bank's international arrivals (2019) plus one
-domestic trip a resident a year, each seeing 0.6 listed places, shared among all places by
+domestic trip a resident a year, each seeing 1.08 listed places, shared among all places by
 views^0.5; times 5 in mainland China and 2.5 in South Korea, where Wikipedia is little read, but
 not for an observation tower, a Ferris wheel or an opera house (T-1935, T-2666); at most 25M. A presidential palace or headquarters counts only with a figure. Kept from
 100,000. One that lies in another (location or part of, within 500 m) or within 100 m of
 a larger one is left to the larger, and a few the build names (passers-by, a resort beside its own
-parks) are left out. About 13,300 from Wikidata worldwide.
+parks) are left out. About 34,000 from Wikidata worldwide.
 Plus places OpenStreetMap has and Wikidata lacks (T-2667, `pipeline/attractions_osm.py`, rows with a negative id and source 2):
 each shipped pack's Geofabrik extract is read once for a named `tourism` attraction, museum, theme park, zoo or aquarium,
 or a named `historic` castle, fort or archaeological site (not a settlement, street, station, park, stadium, hotel, shop or office;
@@ -316,8 +316,8 @@ a park or protected-area tag drops only a `tourism` attraction, which is then th
 within 2 km of a pack cell, with no Wikidata place within 300 m and not a Wikidata candidate by its `wikidata` tag;
 two within 100 m keep the one named in more languages. It has no article to count, so it stands for 4,000 views
 a year for each language it is named in (`name:xx` tags, 1 to 4), then shares the same residents' pool as above. It has no share of the
-tourists pool, and Wikidata's places are sized without it. Kept from 100,000: about 18,500, mostly China, India, Southeast Asia,
-Brazil and Africa. Packs with no attraction within reach: 50% to 19% of built people; Nigeria, China, India,
+tourists pool, and Wikidata's places are sized without it. Kept from 100,000: about 16,800, mostly China, India, Southeast Asia,
+Brazil and Africa. Packs with no attraction within reach: 31% to 13% of built people; Nigeria, China, India,
 Brazil, the Philippines and Vietnam reach 1 to 7 a million people (notes/T-2667.md). The 41 Japan packs and a few
 hand-built ones have no extract in the world plan and add nothing (Japan is at 1% without already). At a pack's opening the demand worker hands its
 everyday layer the attractions in its box (`EverydayApi.beside_with`); each goes to the nearest cell

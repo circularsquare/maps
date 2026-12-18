@@ -35,10 +35,10 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   only every 4 km. So the corner shop draws its street, and the dense centre, where department
   stores, theatres and galleries are, draws people from across the city. Those are the long
   everyday trips a train can win.
-- **Attractions.** Museums, zoos, theme parks, temples, castles and the like, about 12,700 places
+- **Attractions.** Museums, zoos, theme parks, temples, castles and the like, about 34,000 places
   worldwide from Wikidata, each with its visitors a year: Wikidata's own figure where it has one
   (the Met 6.5M, Tokyo Disneyland 15.1M), otherwise a share of a budget: everyone living within
-  25 km makes 6 outings a year, and the world's tourists see 0.6 listed places a trip, both shared
+  25 km makes 6 outings a year, and the world's tourists see 1.08 listed places a trip, both shared
   by how often the place's Wikipedia page is read, no one place taking much over 5% of its
   neighbours' outings (Kiyomizu-dera 2.2M, Nagoya Castle 2.7M). China's estimates are times 5 and
   Korea's times 2.5, since few people there read Wikipedia. A theme park's own staff don't also

@@ -458,13 +458,13 @@ passengers (flights and seats, not passengers; the market's air routes use it, n
 CC BY 4.0, the country's latest year, cached in `pipeline/hospital_beds.json`; none for Taiwan,
 which takes the world figure) scale every pack's hospital beds (T-387). U attractions from
 Wikidata through QLever (CC0; visitors P1174 where given; one world file,
-`pipeline/attractions_json.py`, T-263): figures for 1,295 of 13,304 places, most in the US and
-Western Europe (China 21, Japan 24, India 19, Nigeria none); the rest sized by a budget shared by
+`pipeline/attractions_json.py`, T-263): figures for 1,314 of 34,017 places, most in the US and
+Western Europe (China 23, Japan 25, India 19, Nigeria none); the rest sized by a budget shared by
 U Wikipedia page views (Wikimedia's monthly pageview dump, September 2026, CC0; English plus the
 country's editions; the per-article APIs allow a client naming no contact 10 requests a minute) and
 U the World Bank's international arrivals (ST.INT.ARVL) and population, 2019 (CC BY 4.0; Taiwan's
 from UNWTO and its Ministry of the Interior), T-1766, cached in `data/built/attractions/views/`; the OSM places read from the extracts live in `data/built/attractions/osm/`; N national
-tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 18,500 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m). N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
+tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 16,800 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m). N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
 (Brazil, China, India, Nigeria), T-508. Tier 0 alone covers any input marked tier 0 above; its rules are in
 demand-worldwide.md "Tier 0".
 
