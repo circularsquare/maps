@@ -13,7 +13,7 @@ import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
 import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
-import { FIXED_PITCH, bandGapPx, pitchAt, BAND_SHARE } from "./bandConstants";
+import { bandGapPx, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
@@ -21,7 +21,7 @@ import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTr
 import { headingTable } from "./directionColour";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -171,19 +171,24 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
   // thin out zoomed out and as double track opens into its two tracks close in
   // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
-  const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes, TRAM_WIDTH) * (mute?.[0] ?? 1);
-  const foldWidth = c.through && !rnd.trafficWidths ? Math.min(narrowest, c.trackCap) : narrowest;
-  const bandOn = !rnd.lineBands || opt.paint || (rnd.trafficWidths && !rnd.trafficBands) ? 0 : bandStrength(wLine / dpr, lanes.gap, foldWidth / dpr);
+  const view = rnd.trafficWidths ? "traffic" : "line"; // view: ridersWidth
+  const setup = viewStrokeSetup(view, zoom, lanes, k, {
+    lineBands: !!rnd.lineBands,
+    paint: !!opt.paint,
+    hasTrafficBands: !!rnd.trafficBands, // view: ridersRibbon
+    lineScale: opt.lineScale,
+  });
+  const bandOn = setup.bandOn;
   rnd.bandPx = bandOn * wLine / dpr;
   rnd.bandShiftM = rnd.bandPx / (pxPerUnitAt(zoom) * kAtY(0));
   rnd.bandOn = bandOn;
   rnd.bandMPx = bandOn * pxPerUnitAt(zoom) * kAtY(0);
   gl.uniform1f(u.u_band, bandOn);
-  rnd.bandPitch = rnd.trafficWidths ? FIXED_PITCH : pitchAt(zoom, opt.lineScale);
+  rnd.bandPitch = setup.pitch;
   gl.uniform1f(u.u_band_pitch, rnd.bandPitch);
   gl.uniform1i(u.u_stroke_bends, units.bends);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
-  gl.uniform1i(u.u_band_traffic, rnd.trafficWidths ? 1 : 0);
+  gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
   gl.uniform1f(u.u_band_gap, BAND_GAP ? bandGapPx(BAND_SHARE * wLine / dpr) * dpr : 0);
   gl.uniform3fv(u.u_bad, BAD_RGB);
   gl.uniform3fv(u.u_sel, rgbf(shades.mapInk));
@@ -221,7 +226,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  return { u, mute, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx, narrowest };
+  const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes, TRAM_WIDTH) * (mute?.[0] ?? 1); // view: ridersWidth
+  return { u, mute, bandOn, setup, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx, narrowest };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
@@ -266,9 +272,9 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    const look = kind === 0 ? "rails" : kind === 1 && !blueprint && !rnd.trafficWidths ? "line" : "band";
+    const look = kind === 0 ? "rails" : kind === 1 && !blueprint ? "line" : "band";
     const apart = look === "rails" ? bareApart : lanes.t > 0;
-    const strokeModes = look === "line" && apart ? [1, 0] : laneModes(apart, look);
+    const strokeModes = laneModes(apart, look);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -277,7 +283,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
         if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
-        if (look === "line" && cas > 0 && mode === 1) continue;
+        if (look === "line" && (cas > 0 || full) && mode === 1) continue;
         if (phase === "under" && cas === 0 && mode !== 1) continue;
         if (phase === "over" && mode === 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);
@@ -397,7 +403,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   if (bareApart) stroke(rnd.turnback, 0, wTrack, false);
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
-  if (!opt.paint && !rnd.trafficWidths)
+  if (c.setup.oneWayChevrons)
     rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {

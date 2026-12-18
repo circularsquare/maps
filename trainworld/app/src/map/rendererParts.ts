@@ -10,7 +10,8 @@ import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
-import { TRAM_WIDTH } from "./strokeWidth";
+import { FIXED_PITCH, pitchAt } from "./bandConstants";
+import { LINE_K, lineRampPx, TRAM_WIDTH } from "./strokeWidth";
 
 /** The render epoch moves to the start of each game hour. */
 export const EPOCH_S = 3600;
@@ -84,14 +85,14 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Slot offsets must be gone by the first possible split, including a muted tram.
-export function bandFold(linePx: number, narrowest = TRAM_WIDTH * linePx) {
-  const end = Math.min(LANE_PART_PX, narrowest);
+// Slot offsets must be gone by the first possible split (a tram line's width).
+export function bandFold(linePx: number) {
+  const end = Math.min(LANE_PART_PX, LINE_K * TRAM_WIDTH * linePx);
   return { start: end * LANE_GROW_PX / LANE_PART_PX, end };
 }
 
-export function bandStrength(linePx: number, gap: number, narrowest?: number) {
-  const { start, end } = bandFold(linePx, narrowest);
+export function bandStrength(linePx: number, gap: number) {
+  const { start, end } = bandFold(linePx);
   return smoothstep(...BAND_FOLD_PX, linePx) * Math.max(0, Math.min(1, (end - gap) / (end - start)));
 }
 
@@ -109,11 +110,35 @@ export function laneState(zoom: number, k = kAtY(0)) {
  * (`bareApart`: 4 m on screen wider than one track), half of 4 m on screen, its true place; else 0, the two drawn as
  * one stroke. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
 export const laneOffPx = (lanes: { gap: number }, bareApart: boolean) => (bareApart ? 0.5 * lanes.gap : 0);
-/** Rails put the grey stripe last so blueprint rails cannot cover it. Traffic and previews put the band first. */
+/** Rails put the grey stripe last so blueprint rails cannot cover it. Built lines put mode 1 (pale middle/band) under mode 0; planned lines and previews put the band first. */
 export function laneModes(apart: boolean, look: "rails" | "line" | "band") {
-  if (!apart || look === "line") return [0];
+  if (!apart) return [0];
   if (look === "rails") return [2, 3, 1];
+  if (look === "line") return [1, 0];
   return [1, 2, 3];
+}
+export interface ViewStrokeSetup {
+  bandOn: number;
+  pitch: number;
+  trafficUniform: 0 | 1;
+  oneWayChevrons: boolean;
+}
+/** Per-view CPU stroke setup (T-6998): every Line-vs-Traffic choice outside the shader sits here, tagged to `VIEW_DIFFERENCES`. */
+export function viewStrokeSetup(
+  view: "line" | "traffic",
+  zoom: number,
+  lanes: { gap: number },
+  k: number,
+  flags: { lineBands: boolean; paint: boolean; hasTrafficBands: boolean; lineScale?: number },
+): ViewStrokeSetup {
+  const traffic = view === "traffic";
+  const wLineCss = lineRampPx(zoom, 1, k);
+  const bandOn = !flags.lineBands || flags.paint || (traffic && !flags.hasTrafficBands) // view: ridersRibbon
+    ? 0 : bandStrength(wLineCss, lanes.gap);
+  const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
+  const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
+  const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
+  return { bandOn, pitch, trafficUniform, oneWayChevrons };
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is

@@ -35,12 +35,84 @@ export const lineRampPx = (zoom: number, dpr: number, k: number) => interp(zoom,
 export const trackPx = (zoom: number, dpr: number, k: number, overlay: boolean) => TRACK_K * trackRampPx(zoom, dpr, k, overlay);
 /** A Line view line's width alone on its track, device px, on any piece */
 export const linePx = (zoom: number, dpr: number, k: number) => LINE_K * lineRampPx(zoom, dpr, k);
+/** A built line's single-track width: W muted, selection extra faded by parting `t`, eased to track size `lt`, capped in boxes. */
+export function lineWidthEased(baseW: number, lt: number, muteW: number, extra: number, t: number, cap = 0) {
+  const w = baseW * muteW + extra + (lt * muteW - (baseW * muteW + extra)) * t;
+  return cap > 0 ? Math.min(w, cap) : w;
+}
+export const LINE_WIDTH_GLSL = `float lineWidthEased(float baseW, float lt, float muteW, float extra, float t, float cap) {
+  float w = mix(baseW * muteW + extra, lt * muteW, t);
+  return cap > 0.0 ? min(w, cap) : w;
+}`;
 /** One Line-view track in device pixels. The centre spacing sets the lane width once the ramp ends. */
 export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: number; share: number; t: number }, tramWidth = 1) {
-  const ramp = linePx(zoom, dpr, k) * tramWidth;
-  const lane = lanes.share * lanes.gap * dpr * tramWidth;
-  return ramp + (lane - ramp) * lanes.t;
+  return lineWidthEased(linePx(zoom, dpr, k) * tramWidth, lanes.share * lanes.gap * dpr * tramWidth, 1, 0, lanes.t, 0);
 }
+
+/** Case passed to `VIEW_DIFFERENCES` predicates in the Line-vs-Traffic parity loop (`strokeWidth.test.ts`). */
+export interface ViewParityCase {
+  kind: "rail" | "tram" | "hsr";
+  blueprint: boolean;
+  ribbon: 0 | 2 | 3;
+  lane: number;
+  cap: number;
+  mute: number;
+  sel: boolean;
+  zoom: number;
+  t: number;
+  /** Lane mode for shader checks; omitted for `viewStrokeSetup` checks. */
+  mode?: number;
+}
+export type ViewParityField =
+  | "w" | "cw" | "lineWidth" | "pairW" | "pairEdge" | "innerGap" | "lane_off"
+  | "wire" | "offset" | "flags" | "drawn"
+  | "pitch" | "oneWayChevrons";
+export interface ViewDifference {
+  readonly key: string;
+  readonly reason: string;
+  readonly predicate: (c: ViewParityCase) => boolean;
+  readonly fields: readonly ViewParityField[];
+}
+/** Every intentional difference between Line view and Traffic view line drawing (T-6998). Enforced by both the
+ * numeric parity loop and the source tag check in `strokeWidth.test.ts`. */
+export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
+  {
+    key: "ridersWidth",
+    reason: "Traffic view draws each line at its riders' width (T-3580, T-5464) rather than Line view's kind scale (LINE_K, TRAM_WIDTH 0.75 in Line view, T-7024).",
+    predicate: (c) => !c.blueprint && ((c.kind === "tram" && c.t > 0) || (c.ribbon > 0 && c.cap > 0)),
+    fields: ["w", "cw", "lineWidth", "pairW", "pairEdge", "innerGap", "wire", "offset"],
+  },
+  {
+    key: "ridersRibbon",
+    reason: "Traffic ribbons use riders' slot widths (a_wmul.yz) with no band narrowing (bandOut = 0) and no two-line T-6176 widening (T-1799 stage 2, T-6176).",
+    predicate: (c) => c.ribbon > 0 && c.cap === 0,
+    fields: ["w", "cw", "lineWidth", "pairEdge", "innerGap", "wire", "offset"],
+  },
+  {
+    key: "ribbonFittedOnce",
+    reason: "Traffic ribbons are fitted once at FIXED_PITCH from riders' widths, not refitted by zoom (T-6238).",
+    predicate: () => true,
+    fields: ["pitch"],
+  },
+  {
+    key: "crowdedMarks",
+    reason: "Crowded red edges on shared Traffic ribbons draw in the colour pass (T-819, T-2184, T-2347).",
+    predicate: () => false,
+    fields: [],
+  },
+  {
+    key: "oneWayChevrons",
+    reason: "One-way loop chevrons draw on Line-view strokes only (T-2991).",
+    predicate: () => true,
+    fields: ["oneWayChevrons"],
+  },
+  {
+    key: "paleBand",
+    reason: "Traffic view keeps the pale riders band behind parted tracks in lane mode 1 (Anita 10-19, settled a-2026-12-17-72).",
+    predicate: (c) => !c.blueprint && c.mode === 1 && c.t > 0 && c.cap === 0,
+    fields: ["drawn", "w", "cw", "innerGap", "wire", "flags"],
+  },
+];
 /** A piece of `n` tracks `track` wide drawn as one stroke: what its tracks cover at their true spacing `G` (same units) */
 export const pieceOuterPx = (track: number, G: number, n: number) => track + (n - 1) * G;
 /** Double-track spread growth (0-1) as 4 m on screen (`G`) runs from 4/7 of `partAt` to all of it. */

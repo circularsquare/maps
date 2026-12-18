@@ -216,11 +216,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   (T-4034, T-4038, above). On a double drawn as one stroke, a line's row on one of its tracks is drawn
   on that track (folded onto the ribbon's middle until the tracks part). Where a line uses both tracks
   of a built double, over the stretch it uses both, one stroke follows their middle, including where
-  platforms push the tracks apart (track-rules E19). In Line view its width is one track's line
-  width plus the local spacing. Where the spacing exceeds that width the difference is transparent,
-  with a casing along each track. In Traffic view the two tracks sit over a band as wide as the pair or its traffic
-  width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
-  band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
+  platforms push the tracks apart (track-rules E19). In both Line and Traffic views its width is one track's line
+  width plus the local spacing (`lineSpreadPx`, `lineWidthEased` in `map/strokeWidth.ts`; Traffic starts from its
+  riders' width rather than the kind scale). Where the spacing exceeds that width the difference is transparent,
+  with a casing along each track. In Traffic view, once tracks part (`t > 0`), a pale riders band (`max(riders W,
+  eased width) + spread`, 60% toward the casing, fading in over `t`) sits underneath the tracks, including under
+  single track (Anita, 2026-10-19; settled a-2026-12-17-72). Every intentional difference between Line and Traffic
+  views is listed in `VIEW_DIFFERENCES` (`map/strokeWidth.ts`) and enforced by `strokeWidth.test.ts`. Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,
   each its own rails and middle. Single track stays one track on the centre line, 2.4 m wide;
   double track narrows into it over 40 m where the two meet at a plain node (`lanePoints` in
@@ -252,7 +254,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   centre inside each stroke as one unit, a third of the stroke's drawn colour width
   (`HSR_WHITE_SHARE` in `strokeWidth.ts`) with no floor (Line and Traffic, ribbons, station boxes,
   muted, selected and crowded); where another line's stroke is drawn on top, it covers that line's
-  colour and white together [T-6967]. In Line view outside station boxes, a built double-track
+  colour and white together [T-6967]. In Line and Traffic views outside station boxes, a built double-track
   high-speed stroke keeps a filled middle at least a third of its width (`max(cw / 6, innerGap)`
   half width), turning from white to pale (60% toward the casing) with a thin centre line a third
   of the middle wide as the tracks part from 4 m at 7 px to 10 px on screen; once the tracks start
@@ -360,8 +362,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   on a narrower stretch shorter than its eases (a short passing loop) the line keeps its place. A line's band is drawn by knots (`BandProfile`, one per stroke,
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
-  centre line as track spacing grows from 4 to 7 CSS px. In Line view this range scales down
-  with the narrowest line width, including muted trams and lines through station boxes. Traffic keeps the pale rider band behind the tracks.
+  centre line as track spacing grows from 4/7 of the fold width (`min(7 px, LINE_K * TRAM_WIDTH * linePx)`) to it,
+  the same in both Line and Traffic views (`bandFold` in `map/rendererParts.ts`, matching `drawnJoins.ts`).
+  Traffic keeps the pale riders band behind the tracks once they part.
   In the **Traffic view** (stage 2) the same ribbons and knots,
   each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
   stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at

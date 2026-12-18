@@ -17,7 +17,7 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
-import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: a tram stop's dot as a share of a station's */
@@ -284,6 +284,7 @@ float unpickedAt(int at, vec2 p) {
 }
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
+${LINE_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
 ${RIBBON_PULL_GLSL}
 ${PAIR_LOOK_GLSL}
@@ -359,17 +360,18 @@ void main() {
   // track crossing between two) keep the lines' shapes
   bool bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
-  bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  bool builtLine = u_kind == 1 && !trafficLine && !bpLine;
-  float tw = builtLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
+  bool trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
+  bool builtLine = u_kind == 1 && !bpLine;
+  float tw = builtLine && !trafficLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0; // view: ridersWidth
   // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
   // lines under it
-  float tk = turnback || trafficLine ? 1.0
+  float tk = turnback ? 1.0
     : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
+    : trafficLine ? 1.0 // view: ridersWidth
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
-  float lineK = trafficLine ? 1.0 : tw * tk;
+  float lineK = tw * tk;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * tw;
   float core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
@@ -379,13 +381,13 @@ void main() {
   // Traffic view each band is its riders' width (a_wmul.yz the shifts); through a station's box
   // (u_cap) every view takes the Line view's slots, a line wide each before the cap
   float bandOn = u_kind == 1 ? u_band : 0.0;
-  bool tBand = u_band_traffic == 1 && u_cap <= 0.0;
-  float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch;
+  bool tBand = u_band_traffic == 1 && u_cap <= 0.0; // view: ridersRibbon
+  float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch; // view: ribbonFittedOnce
   vec4 band0 = bandEnd(a_start, a_start_ref, pitch);
   vec4 band1 = bandEnd(a_end, a_end_ref, pitch);
   bool shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
-  float bandOut = tBand ? 0.0 : bandOn * mix(band0.z, band1.z, along);
+  float bandOut = tBand ? 0.0 : bandOn * mix(band0.z, band1.z, along); // view: ridersRibbon
   // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
   bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
   float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
@@ -397,7 +399,7 @@ void main() {
   bool fullOut = u_full_pass == 2;
   // a crowded stretch on a band of shared track: its red edges drawn after every
   // line's colour (pass 3), over the bands beside it, since under the ribbon's casing they would not show
-  bool waitIn = shared && tBand && a_full.x > 0.0;
+  bool waitIn = shared && tBand && a_full.x > 0.0; // view: crowdedMarks
   // (T-2347: drawn with the line's colour, in the line's own order, so no line's edges lie over a line above it)
   bool late = waitIn && u_kind == 1 && u_casing <= 0.0 && u_only_sel == 0 && u_full_pass == 0;
   if (late) v_dash = u_full_dash;
@@ -411,18 +413,18 @@ void main() {
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
   float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
   float wl = mix(core, lt, t);
-  float loneW = mix(u_width.x * wmul * lineK * muteW + extra, lt * muteW, t);
-  if (u_cap > 0.0) loneW = min(loneW, u_cap);
+  float loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, u_cap);
   float loneSpread = lineSpreadPx(lv * G, lineGrowth(G, loneW), loneW, 0.0);
   float pairW = bpLine ? lfm * G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
-  float lineWidth = u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra;
-  if (builtLine) lineWidth = mix(lineWidth, lt * muteW, t);
-  if (u_cap > 0.0) lineWidth = min(lineWidth, u_cap);
+  float lineWidth = lineWidthEased(u_width.x * wmul * bandWidth(lineK, bandOut), lt, muteW, extra, builtLine ? t : 0.0, u_cap);
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int lm = closed ? 0 : u_lane_mode;
+  bool casing = u_casing > 0.0;
+  bool hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
+  bool trafficBand = lm == 1 && trafficLine && !bpLine && !casing && !full && u_cap <= 0.0 && t > 0.0; // view: paleBand
   if (lm == 0) {
     if (bareOpen) {
       // a piece as one stroke covers its tracks at their true spacing (blueprint high-speed track is drawn as rail)
@@ -434,7 +436,7 @@ void main() {
         : lineWidth + pairW + cas;
     }
     // Grow only the outside edge, leaving the gap and every slot reader in place.
-    if (shared && !trafficLine && !bpLine) {
+    if (shared && !trafficLine && !bpLine) { // view: ridersRibbon
       float n = mix(a_across.z * ${COUNT_RANGE} + band0.w, a_across.w * ${COUNT_RANGE} + band1.w, along);
       float lone = u_width.x * wmul * lineK + loneSpread;
       pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
@@ -447,15 +449,20 @@ void main() {
     }
   } else {
     lane_off = bareOpen ? u_lane_off : 0.5 * G;
-    bool casing = u_casing > 0.0;
     if (lm == 1) {
       // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath;
-      // Line-view high-speed doubles draw their pale middle here so crossovers (track and line) draw over it.
-      bool hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
+      // built high-speed doubles draw their pale middle here so crossovers (track and line) draw over it.
       bool keep = bareOpen ? !casing && striped && (!ghost || u_ghost_layer == 2)
-        : casing || (trafficLine && !blueprint) || hsrFill;
+        : (!builtLine && casing) || trafficBand || hsrFill; // view: paleBand
       if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-      w = hsrFill ? lineWidth + pairW + cas : max(core * (bareOpen ? 1.0 : wmul), lfm * G + wl) + extra + look;
+      if (trafficBand) { // view: paleBand
+        float rawW = u_width.x * wmul * lineK * muteW + extra * (1.0 - t);
+        w = max(rawW, lineWidth) + pairW;
+      } else if (hsrFill) {
+        w = lineWidth + pairW + cas;
+      } else {
+        w = max(core, lfm * G + wl) + extra + look;
+      }
     } else {
       if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       w = bpLine ? max(0.0, wl - 2.0 * u_bp.y)
@@ -470,7 +477,8 @@ void main() {
     w = u_ghost_layer == 0 ? w + u_ghost_min.y : u_ghost_layer == 2 ? max(0.0, w - 2.0 * u_bp.y) : w;
   }
   // thinner than a pixel (zoomed far out, T-205): a pixel wide and fainter, rather than broken up
-  float innerGap = builtLine ? w * 0.5 - (lineWidth + cas) : 0.0;
+  float strokeW = trafficBand ? lineWidth + pairW + cas : w; // view: paleBand
+  float innerGap = builtLine && (lm == 0 || hsrFill) ? strokeW * 0.5 - (lineWidth + cas) : 0.0;
   float faint = clamp(w, 0.05, 1.0);
   w = max(w, 1.0);
   // (the width the centre line is sized from: a band's colour, not its quad's smoothed edge)
@@ -507,7 +515,7 @@ void main() {
   // station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
     float toMid = ribbonPull(mix(band0.y, band1.y, along) * u_band_m, u_width.x);
-    off += axis * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
+    off += axis * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid // view: ridersRibbon
       : (u_width.x * slot + toMid + pairEdge * 0.5) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
   }
   c.xy += off / half_vp * c.w;
@@ -594,21 +602,25 @@ void main() {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
   }
-  if (builtLine && lfm > 0.0) {
+  if (builtLine && lfm > 0.0 && (lm == 0 || (hsrFill && !trafficLine))) { // view: paleBand
     v_stroke_flags |= LINE_GAP;
     v_stripe.xy = vec2(innerGap, 0.5 * (lineWidth + cas));
   }
   // High-speed lines paint their white centre as part of the stroke itself (HSR_WHITE_SHARE of cw, no fade or floor).
   // Parted double-track rails (lm > 1, lfm > 0) keep their gap as the white rather than painting a stripe per rail.
   // One track (lfm <= 0) has no white once a double's tracks part (Anita 12-18, T-7003).
-  // Built double-track in Line view outside boxes keeps a filled middle third: white far out, pale with a thin centre line close in (T-7004).
+  // Built double-track outside boxes keeps a filled middle third: white far out, pale with a thin centre line close in (T-7004).
   if (u_kind == 1 && hsr && !placement && u_casing <= 0.0 && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
-    v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), t) : u_wire, 0.0);
-    v_wire_hw = ${HSR_WHITE_SHARE / 2} * cw * (lfm > 0.0 ? 1.0 : 1.0 - t);
-    if (hsrMid) {
-      v_stroke_flags |= MIDDLE | (lm == 1 ? STRIPE_ONLY : 0);
-      v_stripe.w = t;
+    if (lm != 1 || hsrMid) {
+      float midCw = trafficBand ? max(strokeW, 1.0) : cw; // view: paleBand
+      v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), t) : u_wire, 0.0);
+      v_wire_hw = ${HSR_WHITE_SHARE / 2} * midCw * (lfm > 0.0 ? 1.0 : 1.0 - t);
+      if (hsrMid) {
+        v_stroke_flags |= MIDDLE | (lm == 1 ? STRIPE_ONLY : 0);
+        v_stripe.x = innerGap;
+        v_stripe.w = t;
+      }
     }
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
@@ -626,10 +638,10 @@ void main() {
       v_wire_dash = max(6.0, 12.0 * u_band_m);
     }
   }
+  // Traffic pale band behind parted tracks: one fade path in STROKE_FS via v_stripe.z (plain and HSR alike)
+  if (trafficBand) v_stripe.z = t; // view: paleBand
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
-  // the band behind a line's two tracks, pale so they stand out on it
-  if (trafficLine && lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, ${PALE_SHARE} * t);
 }`;
 
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a
@@ -714,25 +726,29 @@ void main() {
     } else if (!mid && gap > 0.0) {
       a *= 1.0 - clamp(min(2.0 * gap, gap + 0.5 - x), 0.0, 1.0);
     }
-  } else if (v_stripe.w > 0.0) {
+  } else if (!strokeFlag(MIDDLE) && v_stripe.w > 0.0) {
     float s = clamp(v_stripe.w + 0.5 - abs(v_cap.z), 0.0, 1.0);
     // (the stroke's own colour between parted tracks, which on track of more stretches is the fragment's)
     if (strokeFlag(STRIPE_ONLY)) { c = parted ? c : v_stripe.rgb; a *= s; }
     else c = mix(c, v_stripe.rgb, s);
   }
   float wire = 0.0;
+  float bandA = !strokeFlag(LINE_GAP) && (strokeFlag(MIDDLE) || v_stripe.w <= 0.0) ? v_stripe.z : 0.0;
+  float a0 = a, inMid = 0.0, midA = 0.0;
+  vec3 pale = mix(c, u_casing_rgb, ${PALE_SHARE});
   if (strokeFlag(MIDDLE)) {
     float mh = max(v_wire_hw, v_stripe.x);
     float rMid = max(mh, 1.0);
     float mid = clamp(rMid + 0.5 - abs(v_cap.z), 0.0, 1.0) * (mh / rMid);
     if (strokeFlag(STRIPE_ONLY)) {
-      if (past > mh) discard;
+      if (bandA <= 0.0 && past > mh) discard;
       // Match over-pass's (1 - mid) cut so over + (1 - a_over) * under == a at every opacity (opaque and 55% faded).
       a = mid > 0.0 ? (a * mid) / max(1.0 - a * (1.0 - mid), 1e-4) : 0.0;
       float ch = mh / 3.0;
       float rCen = max(ch, 1.0);
       float cen = clamp(rCen + 0.5 - abs(v_cap.z), 0.0, 1.0) * (ch / rCen);
       c = mix(v_wire.rgb, c, cen * v_stripe.w);
+      if (bandA > 0.0 && past <= mh) { inMid = mid; midA = a; }
     } else if (v_stripe.w > 0.0) {
       // Leave the middle open for the under-pass pale fill and any crossover (track or line) over it.
       if (past <= 0.0) a *= 1.0 - mid;
@@ -751,6 +767,10 @@ void main() {
     // the neighbour's own wire, which a straight joint needs kept
     if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
     c = mix(c, v_wire.rgb, wire);
+  }
+  if (bandA > 0.0) {
+    c = mix(pale, c, inMid);
+    a = max(midA, a0 * bandA);
   }
   // T-3378: a built busway's road: its kerbs solid, between them see-through, so a bus line under it shows; its dashes solid
   if (strokeFlag(ROAD)) {
