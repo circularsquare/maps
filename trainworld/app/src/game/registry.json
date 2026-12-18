@@ -45274,6 +45274,30 @@
       {
         "name": "Kyiv",
         "regionName": "Kyiv region"
+      },
+      {
+        "name": "Phnom Penh",
+        "regionName": "Phnom Penh region"
+      },
+      {
+        "name": "Siem Reap",
+        "regionName": "Siem Reap region"
+      },
+      {
+        "name": "Preah Sdach",
+        "regionName": "Preah Sdach region"
+      },
+      {
+        "name": "Rukh Kiri",
+        "regionName": "Rukh Kiri region"
+      },
+      {
+        "name": "Khsach Kandal",
+        "regionName": "Khsach Kandal region"
+      },
+      {
+        "name": "Ban Lung",
+        "regionName": "Ban Lung region"
       }
     ],
     "rule": {
@@ -57018,83 +57042,6 @@
       "realm": "ch-at"
     },
     {
-      "id": "phn",
-      "name": "Phnom Penh",
-      "origin": {
-        "lon": 104.9152,
-        "lat": 11.5265
-      },
-      "center": [
-        104.9152,
-        11.5265
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.677,
-        11.372,
-        105.316,
-        11.913
-      ],
-      "place": 4012,
-      "country": "KH",
-      "localTrips": 7138686.0,
-      "realm": "cambodia"
-    },
-    {
-      "id": "sip",
-      "name": "Siem Reap",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.8727,
-        "lat": 13.3629
-      },
-      "center": [
-        103.8727,
-        13.3629
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.37,
-        12.754,
-        104.702,
-        13.99
-      ],
-      "place": 4013,
-      "country": "KH",
-      "localTrips": 3288690.0,
-      "realm": "cambodia"
-    },
-    {
-      "id": "prs",
-      "name": "Preah Sdach",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.3159,
-        "lat": 11.1109
-      },
-      "center": [
-        105.3159,
-        11.1109
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.064,
-        10.789,
-        106.209,
-        11.89
-      ],
-      "place": 4014,
-      "country": "KH",
-      "localTrips": 3486898.0,
-      "realm": "cambodia"
-    },
-    {
       "id": "mmo",
       "name": "Memot",
       "kind": "zone",
@@ -57117,7 +57064,7 @@
       ],
       "place": 4015,
       "country": "KH",
-      "localTrips": 2848874.0,
+      "localTrips": 2833305.0,
       "realm": "cambodia"
     },
     {
@@ -57143,7 +57090,7 @@
       ],
       "place": 4016,
       "country": "KH",
-      "localTrips": 2249385.0,
+      "localTrips": 2258254.0,
       "realm": "cambodia"
     },
     {
@@ -57169,7 +57116,7 @@
       ],
       "place": 4017,
       "country": "KH",
-      "localTrips": 2572150.0,
+      "localTrips": 2591711.0,
       "realm": "cambodia"
     },
     {
@@ -57195,7 +57142,7 @@
       ],
       "place": 4018,
       "country": "KH",
-      "localTrips": 2056955.0,
+      "localTrips": 2049000.0,
       "realm": "cambodia"
     },
     {
@@ -57221,7 +57168,7 @@
       ],
       "place": 4019,
       "country": "KH",
-      "localTrips": 2192958.0,
+      "localTrips": 2211107.0,
       "realm": "cambodia"
     },
     {
@@ -57247,33 +57194,7 @@
       ],
       "place": 4020,
       "country": "KH",
-      "localTrips": 2105639.0,
-      "realm": "cambodia"
-    },
-    {
-      "id": "ruk",
-      "name": "Rukh Kiri",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.5288,
-        "lat": 12.5379
-      },
-      "center": [
-        103.5288,
-        12.5379
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        102.482,
-        12.14,
-        104.617,
-        13.286
-      ],
-      "place": 4021,
-      "country": "KH",
-      "localTrips": 1891599.0,
+      "localTrips": 2103717.0,
       "realm": "cambodia"
     },
     {
@@ -57299,7 +57220,7 @@
       ],
       "place": 4022,
       "country": "KH",
-      "localTrips": 1574131.0,
+      "localTrips": 1575604.0,
       "realm": "cambodia"
     },
     {
@@ -57325,7 +57246,7 @@
       ],
       "place": 4023,
       "country": "KH",
-      "localTrips": 1609315.0,
+      "localTrips": 1611685.0,
       "realm": "cambodia"
     },
     {
@@ -57351,7 +57272,7 @@
       ],
       "place": 4024,
       "country": "KH",
-      "localTrips": 1198350.0,
+      "localTrips": 1197279.0,
       "realm": "cambodia"
     },
     {
@@ -57377,33 +57298,7 @@
       ],
       "place": 4025,
       "country": "KH",
-      "localTrips": 1273450.0,
-      "realm": "cambodia"
-    },
-    {
-      "id": "khs",
-      "name": "Khsach Kandal",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.0624,
-        "lat": 11.6813
-      },
-      "center": [
-        105.0624,
-        11.6813
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.837,
-        11.54,
-        105.179,
-        11.9
-      ],
-      "place": 4026,
-      "country": "KH",
-      "localTrips": 372630.0,
+      "localTrips": 1278532.0,
       "realm": "cambodia"
     },
     {
@@ -58003,32 +57898,6 @@
       "country": "MY",
       "localTrips": 493694.0,
       "realm": "borneo"
-    },
-    {
-      "id": "bnl",
-      "name": "Ban Lung",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.9912,
-        "lat": 13.7389
-      },
-      "center": [
-        106.9912,
-        13.7389
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.826,
-        13.154,
-        107.395,
-        13.993
-      ],
-      "place": 4059,
-      "country": "KH",
-      "localTrips": 373937.0,
-      "realm": "cambodia"
     },
     {
       "id": "kua",
@@ -61007,7 +60876,7 @@
       ],
       "place": 4557,
       "country": "KH",
-      "localTrips": 442029.0,
+      "localTrips": 444076.0,
       "realm": "cambodia"
     },
     {
@@ -61033,7 +60902,7 @@
       ],
       "place": 4558,
       "country": "KH",
-      "localTrips": 552048.0,
+      "localTrips": 554405.0,
       "realm": "cambodia"
     },
     {
@@ -61059,7 +60928,7 @@
       ],
       "place": 4559,
       "country": "KH",
-      "localTrips": 178001.0,
+      "localTrips": 178435.0,
       "realm": "cambodia"
     },
     {
@@ -61111,7 +60980,7 @@
       ],
       "place": 4571,
       "country": "KH",
-      "localTrips": 396448.0,
+      "localTrips": 397036.0,
       "realm": "cambodia"
     },
     {
@@ -173249,6 +173118,161 @@
       "country": "UA",
       "localTrips": 9747934.0,
       "realm": "ukraine"
+    },
+    {
+      "id": "phn",
+      "name": "Phnom Penh",
+      "origin": {
+        "lon": 104.9152,
+        "lat": 11.5265
+      },
+      "center": [
+        104.9152,
+        11.5265
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.637,
+        11.308,
+        105.316,
+        11.913
+      ],
+      "place": 11314,
+      "country": "KH",
+      "localTrips": 7351434.0,
+      "realm": "cambodia"
+    },
+    {
+      "id": "sip",
+      "name": "Siem Reap",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.8727,
+        "lat": 13.3629
+      },
+      "center": [
+        103.8727,
+        13.3629
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.37,
+        12.754,
+        104.702,
+        13.99
+      ],
+      "place": 11315,
+      "country": "KH",
+      "localTrips": 2803869.0,
+      "realm": "cambodia"
+    },
+    {
+      "id": "prs",
+      "name": "Preah Sdach",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.3159,
+        "lat": 11.1109
+      },
+      "center": [
+        105.3159,
+        11.1109
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.085,
+        10.789,
+        106.209,
+        11.89
+      ],
+      "place": 11316,
+      "country": "KH",
+      "localTrips": 4173102.0,
+      "realm": "cambodia"
+    },
+    {
+      "id": "ruk",
+      "name": "Rukh Kiri",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.5288,
+        "lat": 12.5379
+      },
+      "center": [
+        103.5288,
+        12.5379
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        102.499,
+        12.178,
+        104.412,
+        13.147
+      ],
+      "place": 11317,
+      "country": "KH",
+      "localTrips": 1567306.0,
+      "realm": "cambodia"
+    },
+    {
+      "id": "khs",
+      "name": "Khsach Kandal",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.0624,
+        "lat": 11.6813
+      },
+      "center": [
+        105.0624,
+        11.6813
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.837,
+        11.54,
+        105.179,
+        11.9
+      ],
+      "place": 11318,
+      "country": "KH",
+      "localTrips": 422551.0,
+      "realm": "cambodia"
+    },
+    {
+      "id": "bnl",
+      "name": "Ban Lung",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.9912,
+        "lat": 13.7389
+      },
+      "center": [
+        106.9912,
+        13.7389
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.826,
+        13.154,
+        107.395,
+        13.993
+      ],
+      "place": 11319,
+      "country": "KH",
+      "localTrips": 293959.0,
+      "realm": "cambodia"
     }
   ]
 }

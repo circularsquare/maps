@@ -413,8 +413,6 @@
 "les": ["Mytilene", "Μυτιλήνη", "Chios", "Χίος"],
 "osk": ["Aalen", "Schwäbisch Gmünd", "Göppingen", "Heidenheim an der Brenz", "Heidenheim", "Geislingen an der Steige", "Geislingen (Steige)", "Ellwangen", "Ellwangen an der Jagst", "Ellwangen (Jagst)"],
 "ins": ["Dornbirn", "Feldkirch", "Bregenz", "Lustenau", "Lustenoua"],
-"phn": ["រាជធានីភ្នំពេញ"],
-"sip": ["ក្រុងសៀមរាប"],
 "cuk": ["Sihanoukville", "ព្រះសីហនុ", "ក្រុង​កំពង់សោម", "ក្រុងព្រះសីហនុ", "Kampot", "កំពត", "Kep", "កែប"],
 "pay": ["Serei Saophoan", "ក្រុងសិរីសោភ័ណ"],
 "bti": ["Doun Kaev", "ក្រុងដូនកែវ"],
@@ -4083,5 +4081,7 @@
 "tpl": ["طرابلس", "Al Qoubaiyat", "القبيات"],
 "beq": ["Joub Jannine", "جب جنين", "Joubb Jannine", "Jeb Jennine", "Jeb Jannine", "بعلبك"],
 "amm": ["عمان", "Zarqa", "الزرقاء"],
-"kyi": ["Київ", "Brovary", "Бровари", "Boryspil", "Бориспіль", "Irpin", "Ірпінь", "Vyshneve", "Вишневе", "Vasylkiv", "Васильків"]
+"kyi": ["Київ", "Brovary", "Бровари", "Boryspil", "Бориспіль", "Irpin", "Ірпінь", "Vyshneve", "Вишневе", "Vasylkiv", "Васильків"],
+"phn": ["រាជធានីភ្នំពេញ"],
+"sip": ["ក្រុងសៀមរាប"]
 }
