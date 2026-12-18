@@ -137,7 +137,9 @@ impl DemandApi {
         let k = self.od_st.len();
         HalfTable::build(k * k, |i| od[self.od_st[i / k] as usize * s + self.od_st[i % k] as usize])
     }
+}
 
+impl SelectionView<'_> {
     /// `sub.od` at stations (a, t): 0 where either is in no access list.
     #[inline]
     pub(super) fn sub_od(&self, sub: &SubOut, a: usize, t: usize) -> f32 {

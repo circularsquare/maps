@@ -68,6 +68,8 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
     const m = viewOf(c, p).net;
+    const sig = held.get(p);
+    if (sig !== undefined && !(p instanceof IntercityApi)) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
     p.set_complexes(m.complex);

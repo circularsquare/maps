@@ -4,13 +4,13 @@ import { DemandApi, EverydayApi, IntercityApi, trip_length_edges } from "../wasm
 import { REGISTRY, cityToMarket, cityToWorld, setWorldFrame, worldToCity, type CityId } from "../game/cities";
 import { AIRPORT_KIND, EVERYDAY_NAMES } from "../game/purposes";
 import { PERIODS } from "../game/periods";
-import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type FromDemand, type QueryKind, type SelSquares } from "./demandProtocol";
+import { ALL_PERIODS, isLocalSelection, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type FromDemand, type QueryKind, type SelSquares } from "./demandProtocol";
 import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
 import { setupAuxCity } from "./demandWorkerPlan";
 import { layoutMatches } from "./demandLayoutSpan";
-import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
+import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, held, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
 
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
@@ -144,7 +144,7 @@ function tripNodesGlobal(v: Float64Array, nodeGlobal: Uint32Array, { HEAD, PAIR_
   }
 }
 
-/** The demand views' queries (T-078). They run between periods, never inside a solve. */
+/** The demand views' queries (T-078). A solve takes them up at each population pass's yield. */
 export function query(msg: Query) {
   // (T-1533: and the bubbles' sums read from the live state: a weekend's, one purpose's)
   // (T-3373 B: and the squares of a selection of a zone this worker solves, `bareSquares` from a solving worker)
@@ -175,7 +175,7 @@ export function query(msg: Query) {
   // an empty answer is out of date, not "nothing to give". The aux worker holds no rounds: it answers from what it is
   // sent, so its answers are never out of date
   const sendMessage = (reply: WithoutCity<FromDemand>, transfer: Transferable[] = []) => {
-    const stale = !state.aux && !(live || netLive || marketLive || sameNet);
+    const stale = !state.aux && (selection ? !answered(reply) : !(live || netLive || marketLive || sameNet));
     postMessage({ ...reply, city: msg.city, stale, qStart, qMs: performance.timeOrigin + performance.now() - qStart, ...(split ? { pops: popsOf(reply), ...(reply.kind === "transfers" ? { of: [...covers.of], popMasks: Object.fromEntries(covers.masks) } : {}) } : {}) }, { transfer });
   };
   // T-3373 B: about a split solve, the populations the answer covers (demandProtocol `MARKET_POP`): the zone asked
@@ -183,22 +183,31 @@ export function query(msg: Query) {
   // holding a route node asked about (`covers`, `of`, and per-population masks for copied units)
   const split = at?.split;
   const covers = { pops: new Set<string>(), of: new Set<string>(), masks: new Map<string, number>(), mask: ALL_PERIODS };
+  const answered = (r: WithoutCity<FromDemand>) => "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : false;
   const popsOf = (r: WithoutCity<FromDemand>): string[] => {
     if (r.kind === "transfers") return r.pairs ? [...covers.pops] : [];
-    const answered = "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : false;
-    if (!answered) return [];
+    if (!answered(r)) return [];
     if (MARKET_QUERIES.has(r.kind as QueryKind)) return split?.market ? [MARKET_POP] : [];
     return cities.has(msg.city) ? [msg.city] : [];
   };
   // T-402: the rounds this worker holds are its group's; a cluster of another group has none of them
   const atRound = (c: JobCluster | undefined) => msg.kind !== "cells" && msg.version === state.current && (!c || (groupOf.get(c) ?? state.stageGroup) === state.stageGroup) && state.units.every(q => roundsHeld[q] === msg.round);
   const live = !!a && msg.kind !== "cells" && (atRound(cl) || (kept && msg.round === at!.rounds));
+  // Only local selections can read the displaced final. Other queries still need the stale retry.
+  const selection = isLocalSelection(msg);
+  const layer = selection ? everyday.get(msg.city) : undefined;
+  // A local edit can displace another city in the cluster while this one still holds its final.
+  const localFinal = selection && !state.aux && !live && !!a && !!cl && msg.round === at!.rounds;
+  const localHeld = localFinal && held.get(a) === cl.sig && (!layer || held.get(layer) === cl.sig);
+  const shown = localFinal && !localHeld && a.shown_sig() === cl.sig && (!layer || layer.shown_sig() === cl.sig);
+  const selectionApi = live || localHeld || shown ? a : undefined;
+  const selectionMask = () => selectionApi?.[shown ? "shown_mask" : "solved_mask"]() ?? 0;
   // (T-3373 B: under the split, for a worker that may hold nothing of the zone asked about's cluster, the market's
   // holder or a worker adding its own populations' transfers: the version's last round, or the round in hand; each
   // cluster then answers only if it holds that round, `transfersAt`, `clusterLive`)
   const netLive = !!at?.split && msg.kind !== "cells" && (msg.round === at.rounds || (msg.version === state.current && state.units.every((q) => roundsHeld[q] === msg.round)));
   // the network's subzones, whatever round (cellModes, flows)
-  const sameNet = msg.kind !== "cells" && ((msg.version === state.current && (!cl || !groupOf.has(cl) || ready.has(cl))) || kept);
+  const sameNet = msg.kind !== "cells" && ((msg.version === state.current && (!cl || !groupOf.has(cl) || ready.has(cl))) || kept || localHeld);
   // the regional market's state at the round asked about (its clusters may not be the city's):
   // every part of it for a selection, the station's own for a station
   const clusterLive = (c: JobCluster) => msg.kind !== "cells" && (atRound(c) || (isHeld(c) && msg.round === at!.rounds));
@@ -250,19 +259,19 @@ export function query(msg: Query) {
       const packed = live ? stationRiders(at!, cl, a!, msg.station, day) : null;
       sendMessage({ kind: "station", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "flowRail") {
-      const sums = live ? a!.flow_rail_day(msg.end, msg.cells, day) : null;
+      const sums = selectionApi?.[shown ? "shown_flow_rail_day" : "flow_rail_day"](msg.end, msg.cells, day) ?? null;
       // empty is a real answer on a network with no running line (no subzones, T-099)
-      sendMessage({ kind: "flowRail", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, sums }, sums ? [sums.buffer] : []);
+      sendMessage({ kind: "flowRail", id: msg.id, version: msg.version, mask: selectionMask(), sums }, sums ? [sums.buffer] : []);
     } else if (msg.kind === "purposes") {
-      const work = live ? a!.purpose_timing_day(msg.end, msg.cells, day) : null;
-      const layer = live ? everyday.get(msg.city) : undefined;
+      const work = selectionApi?.[shown ? "shown_purpose_timing_day" : "purpose_timing_day"](msg.end, msg.cells, day) ?? null;
       // T-285: packed, only the far cells the selection's samples reach (demandProtocol `everyday`)
-      const extra = layer?.selection_sparse_day(msg.end, msg.cells, day) ?? null;
-      const names = EVERYDAY_NAMES.slice(0, layer?.purpose_count() ?? 0);
-      sendMessage({ kind: "purposes", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, work, everyday: extra, names }, [...(work ? [work.buffer] : []), ...(extra ? [extra.buffer] : [])]);
+      const purposes = selectionApi && layer;
+      const extra = purposes?.[shown ? "shown_selection_sparse_day" : "selection_sparse_day"](msg.end, msg.cells, day) ?? null;
+      const names = EVERYDAY_NAMES.slice(0, purposes?.purpose_count() ?? 0);
+      sendMessage({ kind: "purposes", id: msg.id, version: msg.version, mask: selectionMask(), work, everyday: extra, names }, [...(work ? [work.buffer] : []), ...(extra ? [extra.buffer] : [])]);
     } else if (msg.kind === "flows") {
       // reads the network's subzones and the sums it is given, not any period's state (as cellModes)
-      const packed = a && sameNet ? a.flows_day(msg.end, msg.cells, msg.sums, day) : null;
+      const packed = a && (shown || sameNet) ? a[shown ? "shown_flows_day" : "flows_day"](msg.end, msg.cells, msg.sums, day) : null;
       sendMessage({ kind: "flows", id: msg.id, version: msg.version, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "icSel") {
       // T-336: a zone open bare in the aux worker comes with its squares (this worker does not hold

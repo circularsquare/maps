@@ -12,7 +12,7 @@ import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
 import { layoutKeep } from "./demandLayoutSpan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -78,7 +78,7 @@ function solved(r: RunState, c: JobCluster) {
   const shown = inOf(c);
   for (const p of c.pops) {
     shownIntact.set(p, shown);
-    held.set(p, c.sig);
+    holdFinal(p, c.sig);
     const h = heldQ.get(p)!;
     for (const q of state.units) if (solvesQ(p, q)) h[q] = c.psig[q];
     heldOn.set(p, { sig: c.sig, psig: c.psig, shape: c.shape, net: c.net });
@@ -533,7 +533,7 @@ async function runEditLocal(r: RunState) {
   if (r.endHere) for (const [c, e] of editOf) {
     const keep = localKeep.get(c) ?? 0;
     for (const p of c.pops) {
-      held.set(p, c.sig);
+      holdFinal(p, c.sig);
       const h = heldQ.get(p) ?? [];
       for (const q of state.mine) if (solvesQ(p, q) && !(keep & (1 << q))) h[q] = c.psig[q] + LOCAL;
       heldQ.set(p, h);
@@ -568,7 +568,7 @@ async function runEarly(r: RunState) {
       if ((!hl || state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) && fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { r.stale = true; break; }
       if (c.part) windowShown.delete(c.part); // (T-4220: its result shown with no window)
       for (const p of c.pops) {
-        held.set(p, c.sig);
+        holdFinal(p, c.sig);
         if (!fresh.includes(p)) continue;
         cityOn.set(p, viewOf(c, p));
         shownIntact.set(p, inOf(c));

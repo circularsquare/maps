@@ -210,6 +210,49 @@ fn layout_kept_through_renumbered_complexes() {
     assert!(!api.layout_kept(), "a station moved");
 }
 
+/// docs/demand-runtime.md "Warm-up and the worker pool" (T-6924). A click must still match the final on screen.
+#[test]
+fn shown_answers_survive_a_new_network() {
+    let (mut api, mut xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    assert!(api.solve(0));
+    let cells: Vec<_> = api.cell_xy().chunks_exact(2).enumerate()
+        .filter(|(_, p)| p[0].hypot(p[1]) < 2000.0).map(|(i, _)| i as u32).collect();
+    let day = WEEKDAY as u32;
+    let answers = [0, 1].map(|end| {
+        let rail = api.flow_rail_day(end, &cells, day);
+        let flows = api.flows_day(end, &cells, &rail, day);
+        let timing = api.purpose_timing_day(end, &cells, day);
+        assert!(flows[0] > 0.0);
+        (end, rail, flows, timing)
+    });
+    api.keep_shown("first".into());
+    let slower: Vec<_> = times.iter().map(|t| t * 1.1).collect();
+    for same in [true, false] {
+        if !same {
+            xy.extend([500.0, 500.0]);
+        }
+        api.set_network(&xy, &n, &stops, &slower, &tph, &cars).unwrap();
+        assert_eq!(api.layout_kept(), same);
+        assert!(api.solve(1));
+        assert_eq!(api.shown_sig(), "first");
+        assert_eq!(api.shown_mask(), 1);
+        for (end, rail, flows, timing) in &answers {
+            assert_eq!(bits(&api.shown_flow_rail_day(*end, &cells, day)), bits(rail));
+            assert_eq!(bits(&api.shown_flows_day(*end, &cells, rail, day)), bits(flows));
+            assert_eq!(bits(&api.shown_purpose_timing_day(*end, &cells, day)), bits(timing));
+        }
+    }
+    api.drop_shown();
+    assert!(api.shown_sig().is_empty());
+    assert_eq!(api.shown_mask(), 0);
+    for (end, rail, _, _) in answers {
+        assert!(api.shown_flow_rail_day(end, &cells, day).is_empty());
+        assert!(api.shown_flows_day(end, &cells, &rail, day).is_empty());
+        assert!(api.shown_purpose_timing_day(end, &cells, day).is_empty());
+    }
+}
+
 #[test]
 fn shared_crowding_uses_complete_loads_without_overwriting_own_assignment() {
     let (mut own, xy, n, stops, times, tph, cars) = small();
@@ -982,7 +1025,7 @@ fn far_rail_stays_within_reach() {
     let o = (0..api.city.len()).filter(|&c| rail[c] > 0.0 && sz.walk_c[c].is_finite()).max_by(|&a, &b| sz.walk_c[a].total_cmp(&sz.walk_c[b])).unwrap();
     let fr = api.flow_rail(0, &[o as u32]);
     let f = api.flows(0, &[o as u32], &fr);
-    let (reach, win) = api.far_reach(true, &[o as u32]);
+    let (reach, win) = api.far_reach(Some(sz), true, &[o as u32]);
     let k = f[6] as usize;
     let ns = sz.n;
     let (mut got, mut out) = (vec![0f64; ns], 0);

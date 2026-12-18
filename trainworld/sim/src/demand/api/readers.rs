@@ -4,6 +4,17 @@ use super::*;
 
 /// Readers of a solved period for tests and the bins; not exported to the app.
 impl DemandApi {
+    pub(super) fn selection_view<'a>(&'a self, shown: Option<&'a Shown>) -> SelectionView<'a> {
+        let (sz, od_st, od_at, stations) = match shown.and_then(|h| h.layout.as_deref()) {
+            Some(l) => (l.sz.as_ref(), &l.od_st, &l.od_at, l.stations),
+            None => (self.sz.as_ref(), &self.od_st, &self.od_at, self.svc.as_ref().map_or(0, |s| s.st_x.len())),
+        };
+        let sub = std::array::from_fn(|q| match shown {
+            Some(h) => h.sub[q].as_deref(),
+            None => self.period(q).map(|p| p.sub.as_ref()),
+        });
+        SelectionView { sz, od_st, od_at, stations, sub }
+    }
     /// The network solved on; a period's result implies one.
     pub(crate) fn svc(&self) -> &Service {
         self.svc.as_ref().expect("a solved period has a network")
@@ -254,6 +265,7 @@ impl DemandApi {
             z.jobs[zi] += jobs[c] as f64;
         }
         DemandApi {
+            shown: None,
             city: self.city.clone(),
             residents: self.residents,
             z: Arc::new(z),

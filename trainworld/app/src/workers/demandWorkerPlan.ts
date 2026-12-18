@@ -11,7 +11,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -370,7 +370,7 @@ export async function planJob(r: Prep) {
       if (!(agreed ? agreed.get(c)!.noise && c.pops.length > 0 : noiseOk(c))) continue;
       const was = held.get(c.pops[0])!;
       for (const p of c.pops) {
-        held.set(p, c.sig);
+        holdFinal(p, c.sig);
         const h = heldQ.get(p)!, on = heldOn.get(p)!;
         for (const q of state.units) h[q] = c.psig[q];
         on.sig = c.sig;

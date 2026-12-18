@@ -299,6 +299,12 @@ export function nodeLocal(v: PopView, nodes: number): Int32Array {
 /** T-326: the cluster `sig` each population holds every one of this worker's periods solved for,
  * to the last round */
 export const held = new Map<Population, string>();
+
+export function holdFinal(p: Population, sig: string) {
+  held.set(p, sig);
+  if (!(p instanceof IntercityApi)) p.drop_shown();
+}
+
 /** T-124: per population and period, the cluster's `psig` it holds that period solved for, to the
  * last round, in a solve where every population of the cluster solved it too */
 export const heldQ = new Map<Population, string[]>();

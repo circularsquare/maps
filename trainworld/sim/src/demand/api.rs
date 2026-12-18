@@ -89,7 +89,7 @@ pub(crate) struct Period {
     ms: f64,
     pairs: u64,
     /// Where the rail trips come from and go to, averaged like the loads (T-078's demand views).
-    pub(crate) sub: SubOut,
+    pub(crate) sub: Arc<SubOut>,
     /// The crowding factors the last pass was solved with, and whether every pass so far used
     /// these same ones (free flow is all ones). Then another pass with them would give exactly
     /// the loads already averaged in, so the round is skipped (T-119).
@@ -108,6 +108,7 @@ pub(crate) struct Period {
 
 /// A pass's rail trips by place (`kernel::ModeOut`), both directions of the period's commutes
 /// counted at their home and work ends.
+#[derive(Clone)]
 pub(crate) struct SubOut {
     /// Rail trips by home/work subzone, and the walkers rail takes by home/work subzone (`ModeOut`).
     pub(crate) rail_home: Vec<f32>,
@@ -130,6 +131,11 @@ pub(crate) struct SubOut {
 }
 
 impl SubOut {
+    fn array_bytes(&self) -> usize {
+        use super::mem::vb;
+        vb(&self.rail_home) + vb(&self.rail_work) + vb(&self.walk_lost_home) + vb(&self.walk_lost_work)
+            + vb(&self.unr_lost_home) + vb(&self.unr_lost_work) + vb(&self.acc_home) + vb(&self.acc_work)
+    }
     fn empty() -> SubOut {
         SubOut { rail_home: vec![], rail_work: vec![], walk_lost_home: vec![], walk_lost_work: vec![], unr_lost_home: vec![], unr_lost_work: vec![], acc_home: vec![], acc_work: vec![], od: HalfTable::default() }
     }
@@ -180,8 +186,32 @@ fn zone_trip_factors(city: &City, z: &Zones, gr: &Gravity, from_pack: bool) -> (
     }
 }
 
+struct Shown {
+    sig: String,
+    mask: u32,
+    sub: [Option<Arc<SubOut>>; PERIODS],
+    // The live layout serves both versions until a rebuild displaces it.
+    layout: Option<Box<ShownLayout>>,
+}
+
+struct ShownLayout {
+    sz: Option<Subzones>,
+    od_st: Vec<u32>,
+    od_at: Vec<u32>,
+    stations: usize,
+}
+
+struct SelectionView<'a> {
+    sz: Option<&'a Subzones>,
+    od_st: &'a [u32],
+    od_at: &'a [u32],
+    stations: usize,
+    sub: [Option<&'a SubOut>; PERIODS],
+}
+
 #[wasm_bindgen]
 pub struct DemandApi {
+    shown: Option<Shown>,
     /// Shared with the city's everyday layer (`with_weights`, T-399).
     pub(crate) city: Arc<City>,
     /// Total residents of the pack (sum of its `pop` array, not `city.pop` when the pack ships
@@ -307,8 +337,21 @@ impl DemandApi {
             avg += mem::loads(&p.avg);
             let s = &p.sub;
             od += s.od.heap_bytes();
-            sub += vb(&s.rail_home) + vb(&s.rail_work) + vb(&s.walk_lost_home) + vb(&s.walk_lost_work) + vb(&s.unr_lost_home) + vb(&s.unr_lost_work) + vb(&s.acc_home) + vb(&s.acc_work);
+            sub += s.array_bytes();
             rest += vb(&p.fac) + vb(&p.seen) + mem::xfer(&p.xi) + vb(&p.xfer) + vb(&p.len.rail) + vb(&p.len.walk) + vb(&p.len.unr);
+        }
+        if let Some(h) = &self.shown {
+            let mut bytes = h.sig.capacity();
+            if let Some(l) = &h.layout {
+                bytes += vb(&l.od_st) + vb(&l.od_at) + std::mem::size_of::<ShownLayout>();
+                if let Some(sz) = &l.sz {
+                    mem::subzones(sz, r, &format!("{at}kept final: "));
+                }
+            }
+            for s in h.sub.iter().flatten().filter(|s| Arc::strong_count(s) == 1) {
+                bytes += s.od.heap_bytes() + s.array_bytes();
+            }
+            r.add(format!("{at}kept final's views"), bytes);
         }
         r.add(format!("{at}periods: network copies"), net);
         r.add(format!("{at}periods: graphs"), g);

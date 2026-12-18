@@ -59,7 +59,7 @@ fn t2214_sado_ferry() {
         assert!(a.solve(q));
     }
     let sums = a.sub_sums();
-    let m = a.modes_cells(&sums, WEEKDAY as u32);
+    let m = a.modes_cells(a.sz.as_ref(), &sums, WEEKDAY as u32);
     let n = a.city.len();
     let on = |c: usize| pp.cell[c] == sado;
     let sum = |k: usize| (0..n).filter(|&c| on(c)).map(|c| m[k * n + c] as f64).sum::<f64>();
@@ -197,7 +197,7 @@ fn t2256_far_end_parts() {
             }
         }
         let sums = a.sub_sums();
-        let cm = a.modes_cells(&sums, WEEKDAY as u32);
+        let cm = a.modes_cells(a.sz.as_ref(), &sums, WEEKDAY as u32);
         let island = [2u32, 3];
         for end in 0..2u32 {
             let fr = if with_ferry { a.flow_rail(end, &island) } else { vec![] };

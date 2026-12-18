@@ -30,11 +30,8 @@ impl DemandApi {
             self.crowd(0);
         }
         self.per.iter_mut().for_each(|p| *p = None);
+        self.clear_layout();
         self.svc = None;
-        self.sz = None;
-        self.want.clear();
-        self.od_st.clear();
-        self.od_at.clear();
         clear_skim_cache();
         now_ms() - t0
     }
@@ -64,7 +61,7 @@ impl DemandApi {
         let walk0 = if self.part.0 == 0 { walk0 } else { 0.0 };
         let unr0 = if self.part.0 == 0 { self.unr_all * p.period_share as f64 } else { 0.0 };
         let unr = unr0 - sub.unr_rail();
-        self.per[q] = Some(Period { net, p, g, avg, rail, rail_d, len, walk: walk0 - rail_walk, unr, trips, round: 0, ms: now_ms() - t0, pairs, sub, fac: no_crowding, uniform: true, seen: vec![], xi, xfer, part: self.part });
+        self.per[q] = Some(Period { net, p, g, avg, rail, rail_d, len, walk: walk0 - rail_walk, unr, trips, round: 0, ms: now_ms() - t0, pairs, sub: Arc::new(sub), fac: no_crowding, uniform: true, seen: vec![], xi, xfer, part: self.part });
         true
     }
 
@@ -95,7 +92,7 @@ impl DemandApi {
         rail_d.scale(k);
         let mut len = src.len.clone();
         len.scale(k, k, k);
-        let est = Period { avg: src.avg.scaled(k as f32), rail: src.rail * k, rail_d, len, walk: src.walk * k, unr: src.unr * k, trips, round: 0, ms: 0.0, pairs: src.pairs, sub: src.sub.scaled(k as f32), fac: no_crowding, uniform: true, seen: vec![], net, p, g, xi, xfer, part: src.part };
+        let est = Period { avg: src.avg.scaled(k as f32), rail: src.rail * k, rail_d, len, walk: src.walk * k, unr: src.unr * k, trips, round: 0, ms: 0.0, pairs: src.pairs, sub: Arc::new(src.sub.scaled(k as f32)), fac: no_crowding, uniform: true, seen: vec![], net, p, g, xi, xfer, part: src.part };
         self.per[to] = Some(est);
         true
     }
@@ -156,7 +153,7 @@ impl DemandApi {
             let r = st.round;
             msa(&mut st.xfer, &xfer, r);
             st.avg.msa(&l, r);
-            st.sub.msa(&sub, r);
+            Arc::make_mut(&mut st.sub).msa(&sub, r);
             let w = 1.0 / (r as f64 + 1.0);
             st.avg.dropped += (l.dropped - st.avg.dropped) * w;
             st.rail += (rail - st.rail) * w;
@@ -197,7 +194,7 @@ impl DemandApi {
         let (w, h) = (TO_WORK[q], TO_HOME[q]);
         let (fw, fh) = (w / (w + h), h / (w + h));
         let all = all as f32;
-        let sub = &mut st.sub;
+        let sub = Arc::make_mut(&mut st.sub);
         let (mut lost0, mut lost1) = (0f64, 0f64);
         for u in 0..sz.n {
             let ks = sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize;

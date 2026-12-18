@@ -27,8 +27,7 @@ impl DemandApi {
 
     /// The selection's share of each subzone at its end (`end` 0: homes, 1: jobs), by the
     /// commuters living or working in the selected cells. Repeated or unknown cells are ignored.
-    pub(super) fn selection(&self, end: u32, cells: &[u32]) -> Vec<f32> {
-        let Some(sz) = self.sz.as_ref() else { return vec![] };
+    pub(super) fn selection(&self, sz: &Subzones, end: u32, cells: &[u32]) -> Vec<f32> {
         let (w, wsub) = if end == 0 { (&self.city.pop, &sz.pop) } else { (&self.city.jobs, &sz.jobs) };
         let mut seen = vec![false; self.city.len()];
         let mut su = vec![0f32; sz.n];
@@ -49,16 +48,23 @@ impl DemandApi {
 
     /// `flow_rail` on a kind of day (T-260): each period weighed by the commute's load factor.
     pub fn flow_rail_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
-        let (Some(sz), Some(svc)) = (self.sz.as_ref(), self.svc.as_ref()) else { return vec![] };
-        let su = self.selection(end, cells);
-        let (ns, s) = (sz.n, svc.st_x.len());
+        self.flow_rail_in(self.selection_view(None), end, cells, day)
+    }
+
+    pub fn shown_flow_rail_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
+        self.shown.as_ref().map_or_else(Vec::new, |h| self.flow_rail_in(self.selection_view(Some(h)), end, cells, day))
+    }
+
+    fn flow_rail_in(&self, view: SelectionView<'_>, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
+        let Some(sz) = view.sz else { return vec![] };
+        let su = self.selection(sz, end, cells);
+        let (ns, s) = (sz.n, view.stations);
         let mut out = vec![0f32; 4 * ns];
         let (mut dep, mut arr, mut q) = (vec![0f32; s], vec![0f32; s], vec![0f32; s]);
         let mut far_st = vec![0f32; s];
         for p in 0..PERIODS {
-            let Some(st) = self.period(p) else { continue };
-            let sub = &st.sub;
-            if sub.acc_home.len() != sz.acc_st.len() || sub.od.len() != self.od_st.len() * self.od_st.len() {
+            let Some(sub) = view.sub[p] else { continue };
+            if sub.acc_home.len() != sz.acc_st.len() || sub.od.len() != view.od_st.len() * view.od_st.len() {
                 continue;
             }
             let (near_rail, near_lost) = if end == 0 { (&sub.rail_home, &sub.walk_lost_home) } else { (&sub.rail_work, &sub.walk_lost_work) };
@@ -93,15 +99,15 @@ impl DemandApi {
                 }
                 if end == 0 {
                     let f = q[a] / dep[a];
-                    let k = self.od_st.len();
-                    let i = self.od_at[a] as usize;
-                    for (&t, x) in self.od_st.iter().zip(sub.od.range(i * k, (i + 1) * k)) {
+                    let k = view.od_st.len();
+                    let i = view.od_at[a] as usize;
+                    for (&t, x) in view.od_st.iter().zip(sub.od.range(i * k, (i + 1) * k)) {
                         far_st[t as usize] += f * x;
                     }
                 } else {
                     let f = q[a] / arr[a];
                     for (b, o) in far_st.iter_mut().enumerate() {
-                        *o += f * self.sub_od(sub, b, a);
+                        *o += f * view.sub_od(sub, b, a);
                     }
                 }
             }
@@ -137,10 +143,18 @@ impl DemandApi {
     /// `flows` on a kind of day (T-260), from that day's `flow_rail_day`: everyone and the
     /// walkers scaled by the day's commute rate.
     pub fn flows_day(&self, end: u32, cells: &[u32], sums: &[f32], day: u32) -> Vec<f32> {
+        self.flows_in(self.selection_view(None), end, cells, sums, day)
+    }
+
+    pub fn shown_flows_day(&self, end: u32, cells: &[u32], sums: &[f32], day: u32) -> Vec<f32> {
+        self.shown.as_ref().map_or_else(Vec::new, |h| self.flows_in(self.selection_view(Some(h)), end, cells, sums, day))
+    }
+
+    fn flows_in(&self, view: SelectionView<'_>, end: u32, cells: &[u32], sums: &[f32], day: u32) -> Vec<f32> {
         let rate = day_rate(day as usize, WORK);
         // No subzones (no running line): no rail, everyone walks or drives (T-099; this answered
         // empty before, and a selection's far end never came after a new game).
-        let (scell, szone, spart, spop, sjobs, ns): (&[u32], &[u32], &[u16], &[f32], &[f32], usize) = match self.sz.as_ref() {
+        let (scell, szone, spart, spop, sjobs, ns): (&[u32], &[u32], &[u16], &[f32], &[f32], usize) = match view.sz {
             Some(s) => (&s.cell, &s.zone, &s.part, &s.pop, &s.jobs, s.n),
             None => (&[], &[], &[], &[], &[], 0),
         };
@@ -265,7 +279,7 @@ impl DemandApi {
         // per far cell: its slot's commuters by its people, rail from its subzone over its cells
         // the selection reaches (T-1920), same-part non-rail split as walk and drive, across-part
         // non-rail as no way
-        let (reach, win) = self.far_reach(home, cells);
+        let (reach, win) = self.far_reach(view.sz, home, cells);
         let mut fc: Vec<(u32, f32, f32, f32, f32)> = vec![];
         for c in 0..n {
             let sb = self.slot(c);
@@ -369,8 +383,8 @@ impl DemandApi {
     /// reach, as the trip explorer's cells have it: the far cell's cheapest walk (a home's ride
     /// where the two zones are far enough apart for one) and the selection's cheapest end
     /// together within `Params::pair_walk_max`. Then per subzone the far end's weight in reach.
-    pub(super) fn far_reach(&self, home: bool, cells: &[u32]) -> (Vec<bool>, Vec<f32>) {
-        let Some(sz) = self.sz.as_ref().filter(|s| s.walk_c.len() == self.city.len()) else { return (vec![], vec![]) };
+    pub(super) fn far_reach(&self, sz: Option<&Subzones>, home: bool, cells: &[u32]) -> (Vec<bool>, Vec<f32>) {
+        let Some(sz) = sz.filter(|s| s.walk_c.len() == self.city.len()) else { return (vec![], vec![]) };
         let p = &self.base;
         let (w, fw) = if home { (&self.city.pop, &self.city.jobs) } else { (&self.city.jobs, &self.city.pop) };
         // the selection's cheapest walk, and per zone its homes' cheapest ride

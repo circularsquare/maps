@@ -4,6 +4,40 @@ use super::*;
 
 #[wasm_bindgen]
 impl DemandApi {
+    pub fn keep_shown(&mut self, sig: String) {
+        self.shown = Some(Shown {
+            sig, mask: self.solved_mask(), layout: None,
+            sub: std::array::from_fn(|q| self.period(q).map(|p| p.sub.clone())),
+        });
+    }
+
+    pub fn drop_shown(&mut self) {
+        self.shown = None;
+    }
+
+    pub fn shown_sig(&self) -> String {
+        self.shown.as_ref().map_or_else(String::new, |h| h.sig.clone())
+    }
+
+    pub fn shown_mask(&self) -> u32 {
+        self.shown.as_ref().map_or(0, |h| h.mask)
+    }
+
+    pub(super) fn clear_layout(&mut self) {
+        if let Some(h) = self.shown.as_mut().filter(|h| h.layout.is_none()) {
+            h.layout = Some(Box::new(ShownLayout {
+                sz: self.sz.take(),
+                od_st: std::mem::take(&mut self.od_st),
+                od_at: std::mem::take(&mut self.od_at),
+                stations: self.svc.as_ref().map_or(0, |s| s.st_x.len()),
+            }));
+        }
+        self.sz = None;
+        self.want.clear();
+        self.od_st.clear();
+        self.od_at.clear();
+    }
+
     /// Parse a city pack (header text and .bin bytes) and rebuild its zone gravity.
     #[wasm_bindgen(constructor)]
     pub fn new(header: &str, bin: &[u8]) -> Result<DemandApi, String> {
@@ -69,7 +103,7 @@ impl DemandApi {
         let unr_all = ns.unr_home.iter().sum();
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
-        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], base_at: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], on_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
+        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], base_at: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], on_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
     }
 
     /// `new` at a level of detail (T-1222, `lod::FINE` or `lod::COARSE`): the commute chunks
@@ -252,10 +286,7 @@ impl DemandApi {
             self.base_mul.clear();
             self.base_at.clear();
             self.fare_zones = FareZones::default();
-            self.sz = None;
-            self.want.clear();
-            self.od_st.clear();
-            self.od_at.clear();
+            self.clear_layout();
             if ns > 0 && nl > 0 {
                 let net = Self::period_net(&svc, 0);
                 let acc = build_access(&self.city, &net, &self.base);

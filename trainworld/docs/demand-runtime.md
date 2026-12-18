@@ -267,7 +267,7 @@ that zone is shown (T-4265, `keepShownSums`), the solve's own rounds beside them
 network's subzones, so the worker with no periods answers them whatever round the others are in.
 Stations, selections, transfers, trips and longer-trip queries read a period's state, so a worker
 answers them only at a round all its periods hold; a selection's far end spread (`flows`) reads
-only the sums it is handed and answers at any round. A worker answers one question at a time, so a
+the sums it is handed and the matching layout at any round. A worker answers one question at a time, so a
 bubble selection's longer trips (`icSel`, seconds at most) are asked only once its far end's `flows`
 is posted (at most 1 s later while a solve runs), and not at all once the selection is gone (T-2746). While the running solve's estimates are
 shown (startup, a zone just opened), a cached result of the same network is, or nothing is shown
@@ -283,7 +283,7 @@ no figure; solves after an edit run without it. A click then waits at most one s
 figures are at most one crowding round ahead of the bubbles; the answer for the next round is
 asked for at once, so each publish finds its answer waiting, and the final replaces it as always.
 A worker already past the round asked about answers nothing and the question goes to the newer
-round. After an edit questions about a zone being solved wait for its final (the workers hold a
+round. After an edit most questions about a zone being solved wait for its final (the workers hold a
 network the map does not show yet); others are answered at once ("Clusters" below). T-327, notes/T-327.md.
 Its bubbles do not wait (T-4265, notes/T-4265.md): they are drawn from the sums the page kept of the
 final it shows, and the aux worker maps those onto cells while the zone's network has the subzones of
@@ -292,8 +292,13 @@ that final (every network it was set on since its layout last changed, `demandLa
 set up for an older version, T-5382, is set up again; else the bubbles wait as before). Their trips with other places, the airports' across the zone line
 included, are the last answered for the zone and day (`lastReg`, `lastAir`, T-4277), none for a zone not drawn
 since the game loaded, since the workers' market no longer holds that final either (the solving workers are not
-asked: an answer would wait behind a pass and come back empty). A
-station's riders, a bubble selection, a zone's trips by length and one purpose's bubbles still wait.
+asked: an answer would wait behind a pass and come back empty).
+For a bubble selection (T-6924), each population keeps the last final's local trips and layout until its next final.
+At a pass's yield the worker answers from them when both the commute and any everyday layer match the final on
+screen. An untouched city can still answer directly from its own final during another city's local edit in
+the same cluster. This covers the local far end and purposes (`flowRail`, `purposes`, `flows`). Split solves use
+the shown version's holders and require coverage of all periods as for a live answer.
+A station's riders, a selection's longer trips, a zone's trips by length and one purpose's bubbles still wait.
 
 ## Clusters
 

@@ -19,36 +19,40 @@ impl DemandApi {
     /// `purpose_timing` on a kind of day (T-260): each period's legs scaled by the commute's load
     /// factor and split into to work and home by that day's shares.
     pub fn purpose_timing_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
-        self.purpose_timing_in(end, cells, day, u32::MAX)
+        self.purpose_timing_in(self.selection_view(None), end, cells, day, u32::MAX)
     }
 
     /// `purpose_timing_day` over the solved periods in `mask` alone (bit q = period q; T-336): a
     /// zone no station reaches, held by the auxiliary worker alone, answers for each solving
     /// worker's periods in turn, so a selection's figures add up as a solve's would.
     pub fn purpose_timing_mask_day(&self, end: u32, cells: &[u32], mask: u32, day: u32) -> Vec<f32> {
-        self.purpose_timing_in(end, cells, day, mask)
+        self.purpose_timing_in(self.selection_view(None), end, cells, day, mask)
     }
 
-    pub(super) fn purpose_timing_in(&self, end: u32, cells: &[u32], day: u32, mask: u32) -> Vec<f32> {
+    pub fn shown_purpose_timing_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
+        self.shown.as_ref().map_or_else(Vec::new, |h| self.purpose_timing_in(self.selection_view(Some(h)), end, cells, day, u32::MAX))
+    }
+
+    fn purpose_timing_in(&self, view: SelectionView<'_>, end: u32, cells: &[u32], day: u32, mask: u32) -> Vec<f32> {
         let day = day as usize;
         let n = self.city.len();
         let mut out = vec![0.0; 30];
         for q in 0..PERIODS {
             if mask >> q & 1 == 0 { continue; }
-            let Some(st) = self.period(q) else { continue };
-            let mut sums = vec![0.0; 6 * self.sz.as_ref().map_or(0, |s| s.n)];
+            let Some(sub) = view.sub[q] else { continue };
+            let mut sums = vec![0.0; 6 * view.sz.map_or(0, |s| s.n)];
             let ns = sums.len() / 6;
             if ns > 0 {
-                sums[..ns].copy_from_slice(&st.sub.rail_home);
-                sums[ns..2*ns].copy_from_slice(&st.sub.rail_work);
-                sums[2*ns..3*ns].copy_from_slice(&st.sub.walk_lost_home);
-                sums[3*ns..4*ns].copy_from_slice(&st.sub.walk_lost_work);
-                if !st.sub.unr_lost_home.is_empty() {
-                    sums[4*ns..5*ns].copy_from_slice(&st.sub.unr_lost_home);
-                    sums[5*ns..].copy_from_slice(&st.sub.unr_lost_work);
+                sums[..ns].copy_from_slice(&sub.rail_home);
+                sums[ns..2*ns].copy_from_slice(&sub.rail_work);
+                sums[2*ns..3*ns].copy_from_slice(&sub.walk_lost_home);
+                sums[3*ns..4*ns].copy_from_slice(&sub.walk_lost_work);
+                if !sub.unr_lost_home.is_empty() {
+                    sums[4*ns..5*ns].copy_from_slice(&sub.unr_lost_home);
+                    sums[5*ns..].copy_from_slice(&sub.unr_lost_work);
                 }
             }
-            let modes = self.cell_modes(&sums);
+            let modes = self.modes_cells(view.sz, &sums, WEEKDAY as u32);
             let share = TO_WORK[q] + TO_HOME[q];
             for &c in cells {
                 let c = c as usize;
@@ -62,13 +66,13 @@ impl DemandApi {
                 let s = self.slot(c);
                 let (mass, zmass, walkz) = if end == 0 { (self.city.pop[c], self.slot_w(s, true), self.walk_home_zone[s]) }
                     else { (self.city.jobs[c], self.slot_w(s, false), self.walk_work_zone[s]) };
-                let (lost, unr_lost) = if let Some(sz) = &self.sz {
+                let (lost, unr_lost) = if let Some(sz) = view.sz {
                     let u = sz.cell[c];
                     if u == u32::MAX { (0.0, 0.0) } else {
                         let u = u as usize;
                         let denom = if end == 0 { sz.pop[u] } else { sz.jobs[u] };
-                        let v = if end == 0 { st.sub.walk_lost_home[u] } else { st.sub.walk_lost_work[u] };
-                        if denom > 0.0 { (v * mass / denom, st.sub.unr_lost(end == 0, u) * mass / denom) } else { (0.0, 0.0) }
+                        let v = if end == 0 { sub.walk_lost_home[u] } else { sub.walk_lost_work[u] };
+                        if denom > 0.0 { (v * mass / denom, sub.unr_lost(end == 0, u) * mass / denom) } else { (0.0, 0.0) }
                     }
                 } else { (0.0, 0.0) };
                 let walk = ((walkz / zmass.max(1e-9)) as f32 * mass * share - lost).max(0.0);
@@ -127,7 +131,7 @@ impl DemandApi {
     /// `cell_modes` on a kind of day (T-260), from that day's `sub_sums_day`: everyone's trips
     /// and the walkers scaled by the day's commute rate.
     pub fn cell_modes_day(&self, sums: &[f32], day: u32) -> Vec<f32> {
-        let mut out = self.modes_cells(sums, day);
+        let mut out = self.modes_cells(self.sz.as_ref(), sums, day);
         out.truncate(6 * self.city.len());
         out
     }
@@ -165,7 +169,7 @@ impl DemandApi {
     /// per cell, at the home end and at the work end (0 everywhere in a pack with one land part).
     /// `cell_modes_day`'s drive leaves them out.
     pub fn cell_unreach_day(&self, sums: &[f32], day: u32) -> Vec<f32> {
-        let mut out = self.modes_cells(sums, day);
+        let mut out = self.modes_cells(self.sz.as_ref(), sums, day);
         if out.is_empty() {
             return out;
         }
@@ -173,12 +177,11 @@ impl DemandApi {
     }
 
     /// `cell_modes_day`'s six blocks, then `cell_unreach_day`'s two.
-    pub(super) fn modes_cells(&self, sums: &[f32], day: u32) -> Vec<f32> {
+    pub(super) fn modes_cells(&self, sz: Option<&Subzones>, sums: &[f32], day: u32) -> Vec<f32> {
         let r = day_rate(day as usize, WORK);
         let n = self.city.len();
         // No subzones (a network with no running line): nobody by rail, everyone walks or drives.
         // An empty answer would leave the demand views on the previous network's (T-099).
-        let sz = self.sz.as_ref();
         let ns = sz.map_or(0, |s| s.n);
         if sums.len() != 6 * ns {
             return vec![];
@@ -235,6 +238,7 @@ impl DemandApi {
         let (Some(sz), Some(svc)) = (self.sz.as_ref(), self.svc.as_ref()) else { return vec![] };
         let Some(&a) = svc.st_map.get(station as usize) else { return vec![] };
         let a = a as usize;
+        let view = self.selection_view(None);
         let s = svc.st_x.len();
         let nz = self.z.n;
         let (mut home_r, mut work_r) = (vec![0f32; sz.n], vec![0f32; sz.n]);
@@ -270,10 +274,10 @@ impl DemandApi {
                     // over the subzones arriving at t; and where its work riders live
                     let zu = sz.zone[u] as usize;
                     if arr[t] > 0.0 {
-                        to_zone[zu] += self.sub_od(sub, a, t) * sub.acc_work[k] / arr[t] * f;
+                        to_zone[zu] += view.sub_od(sub, a, t) * sub.acc_work[k] / arr[t] * f;
                     }
                     if dep[t] > 0.0 {
-                        from_zone[zu] += self.sub_od(sub, t, a) * sub.acc_home[k] / dep[t] * f;
+                        from_zone[zu] += view.sub_od(sub, t, a) * sub.acc_home[k] / dep[t] * f;
                     }
                 }
             }
