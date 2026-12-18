@@ -4,6 +4,7 @@
 // explorer for the same two stations.
 
 import type { Vehicle } from "../../game/vehicle";
+import { runStops } from "../../game/lineRuns";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { demandView, type LineDemand } from "../../game/demand";
 import { exact } from "../../game/format";
@@ -36,14 +37,15 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
   const dv = demandView.value;
   const n = line.stops.length;
   const st = w?.lineStats[line.id];
-  const last = st?.loop === "circle" ? n - 2 : n - 1;
+  const stops = runStops(line.stops, st?.backRun, run);
+  const last = stops.length - (st?.loop === "circle" ? 2 : 1);
   const picked = useRef<Rider | null>(null);
   const tries = useRef(0);
   const [, again] = useState(0);
   const [read, setRead] = useState<{ id: string; trip: RiderTrip | null | undefined } | null>(null);
   const weights = dv ? purposeWeights(dv, line.id, p, n, run, seg) : [];
   const { fed, ridesOn } = runCarry(st, n, run);
-  const shares = alightShares(dm, n, run, fed, ridesOn)[p] ?? [];
+  const shares = alightShares(dm, stops.length, run * n, fed, ridesOn)[p] ?? [];
 
   let r = picked.current;
   // a rider who has got off by now is replaced
@@ -55,7 +57,6 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
 
   useEffect(() => {
     if (!r || !w) return;
-    const stops = run === 0 ? line.stops : [...line.stops].reverse();
     const a = stationPoint(stops[r.from]), b = stationPoint(stops[r.to]);
     if (!a || !b) return;
     let live = true;
@@ -77,7 +78,6 @@ export function OneRider({ line, dm, run, seg, p, vehicle }: { line: LineInput; 
 
   if (!r || !w) return null;
   const name = stationNames(w);
-  const stops = run === 0 ? line.stops : [...line.stops].reverse();
   const from = name.get(stops[r.from]) ?? t("oneRider.aStation"), to = name.get(stops[r.to]) ?? t("oneRider.aStation");
   const trip = read?.id === id ? read.trip : undefined;
   const total = weights.reduce((s, x) => s + x.w, 0);

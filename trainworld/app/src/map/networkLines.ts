@@ -2,6 +2,7 @@
 // builders. Extracted from `network.ts`.
 
 import { LANE_ONE } from "./networkTypes";
+import { backStretches, run0Stretch } from "../game/lineRuns";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
@@ -1066,7 +1067,7 @@ export function buildLines(
   /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
    * rows; `pieceStrokes`: its plan's entries), each its piece, window, way, stretch and key, NO_STROKE where it draws none. A
    * row's stretch is counted from the first stop its trains serve (-1 where none runs it): spine and terminal rows count
-   * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's. */
+   * their spine's stops, turn rows their run's, alt rows run 0's. */
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
     const lastStretch = Math.max(0, l.stops.length - 2);
     // (`SlotStroke.key`: stretch s by its first stop's node and how many times that node came earlier in the stops, so a
@@ -1090,11 +1091,16 @@ export function buildLines(
       }
       const drawn = [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
       const lineFaded = drawn.length > 0 && drawn.every((q) => q.flags & LINE_FADED);
+      const back = l.backRun && backStretches(l.stops, l.backRun);
+      const lastBack = back ? back.length - 1 : lastStretch;
       for (const q of drawn) {
         const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
-        const s = q.flags & LINE_ALT ? q.stretch : q.run ? lastStretch - q.stretch : q.stretch;
+        // Turnback rows beyond the terminus still belong to the run's last stretch.
+        const returning = q.run && !(q.flags & LINE_ALT);
+        const j = Math.min(q.stretch, returning ? lastBack : lastStretch);
+        const s = returning ? back?.[j] ?? run0Stretch(l.stops, undefined, 1, j) : j;
         if (q.pts.length < 6 || !edgesSeen.has(q.piece) || !(len > 0)) { strokes.push(NO_STROKE); continue; }
-        const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, Math.max(0, Math.min(lastStretch, s)), (q.flags & LINE_FADED) !== 0, lineFaded);
+        const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
         strokes.push(plan);

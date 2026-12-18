@@ -13,6 +13,7 @@
 import { t, tNumber } from "../i18n";
 import { capacity, crowdAt, QUEUE_STRIDE, tripLoad } from "../game/boarding";
 import { clock } from "../game/clock";
+import { run0Stretch, runStops } from "../game/lineRuns";
 import { complexes } from "../game/complexView";
 import { membersOf } from "../game/complexes";
 import { demandView } from "../game/demand";
@@ -77,12 +78,13 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   if (!at || !st) return [name];
   const dv = demandView.peek();
   if (!dv) return [name, t("networkTips.calculating")];
-  const n = l.stops.length, run = profileRun(profile);
+  const run = profileRun(profile);
   const stopS = st.stopS[run] ?? [];
+  const n = stopS.length;
   let seg = 0;
   while (seg + 1 < n - 1 && stopS[seg + 1] <= at.s + 1) seg++;
   const atEnd = at.s >= (stopS[n - 1] ?? Infinity) - 1;
-  const own = r.board && i >= 0 ? tripLoad(r.board, i, run === 0 ? seg : n - 2 - seg) : null;
+  const own = r.board && i >= 0 ? tripLoad(r.board, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
   const { crush } = capacity(vehicleCars(st));
   // full: drawn with a red edge (T-207)
   // T-324: a new or changed line's first figures, from an estimate the solve is still refining
@@ -130,7 +132,8 @@ function crowdLines(ov: Overlay, w: WorldView, id: string, i: number): TipLine[]
     if (waiting < 1) continue;
     const l = w.save.lines.find((x) => x.id === String(b.queues[base + 1]));
     if (!l) continue;
-    const to = names.get(b.queues[base + 2] === 0 ? l.stops[l.stops.length - 1] : l.stops[0]) ?? "";
+    const stops = runStops(l.stops, w.lineStats[l.id]?.backRun, b.queues[base + 2]);
+    const to = names.get(stops[stops.length - 1]) ?? "";
     out.push(waitRow(lineBullet(l, true), to ? t("networkTips.toStation", { name: to }) : t("networkTips.toEnd"), t("networkTips.waiting", { n: exact(waiting) }),(r.queueShare(q) ?? 0) >= 1));
   }
   return out.length ? out : [t("networkTips.nobody", { tram: !!w.save.stations.find((x) => x.id === id)?.tram })];

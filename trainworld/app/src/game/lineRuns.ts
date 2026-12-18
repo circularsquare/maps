@@ -68,8 +68,20 @@ export function backLoadAt(row: Float32Array, stops: Stops, back: Stops | undefi
   return projected?.[k] ?? row[stretchIndex(stops.length, 1, run0Stop(stops, undefined, k + 1))];
 }
 
-export function paired(n: number, back = n) {
-  return n === back;
+// The return train enters the highest numbered stretch of its cover first.
+function firstBackStretch(lo: number, hi: number) {
+  return hi > lo ? hi - 1 : -1;
+}
+
+export function run0Stretch(stops: Stops, back: Stops | undefined, run: number, j: number) {
+  if (j < 0 || j + 1 >= (run && back ? back : stops).length) return -1;
+  return run === 0 ? j : firstBackStretch(...run0Cover(stops, back, j));
+}
+
+export function backStretches(stops: Stops, back: Stops) {
+  const stretches = new Int32Array(Math.max(0, back.length - 1)).fill(-1);
+  for (const { start, end, lo, hi } of sharedSpans(stops, back)) stretches.fill(firstBackStretch(lo, hi), start, end);
+  return stretches;
 }
 
 export function atStop(row: Float32Array, k: number, separate: boolean) {

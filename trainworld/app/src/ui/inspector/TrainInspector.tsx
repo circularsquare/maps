@@ -1,6 +1,6 @@
 // The train inspector (SPEC 8): where the train is and who is aboard.
 
-import { figuresFit, paired } from "../../game/lineRuns";
+import { figuresFit, run0Stretch, runStops } from "../../game/lineRuns";
 import { clock } from "../../game/clock";
 import { demandView, lineDemand } from "../../game/demand";
 import { loadFailure, tripsOff } from "../../game/loading";
@@ -34,7 +34,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   const at = tripAt(net, profile, dep + ren.tripLag(ti), clock.now(), ti >= 0 && ren.tripEnds ? ren.tripEnds[ti] + ren.tripsEpoch : -Infinity);
   const name = stationNames(w);
   const run = profileRun(profile);
-  const stops = run === 0 ? l.stops : [...l.stops].reverse();
+  const stops = runStops(l.stops, st.backRun, run);
   const stopS = st.stopS[run] ?? [];
   const next = at ? stopS.findIndex((s) => s > at.s + 1) : -1;
   const head = stops.length - 1;
@@ -75,9 +75,10 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
  */
 function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: LineInput; run: number; s: number; stopS: number[]; cars: number; what: Vehicle; profile: number; dep: number }) {
   const dm = lineDemand(line.id);
-  const n = line.stops.length;
+  const st = world.value?.lineStats[line.id];
+  const n = stopS.length;
   // T-309: the period in the line's own local time
-  const p = periodAt(clock.minute.value * 60 + (world.value?.lineStats[line.id]?.shift ?? 0));
+  const p = periodAt(clock.minute.value * 60 + (st?.shift ?? 0));
   const tph = line.tphP[p];
   const trains = tph * (PERIODS[p].to - PERIODS[p].from);
   let seg = 0;
@@ -85,8 +86,9 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   const loads = dm?.loads[p];
   const r = live.overlay?.renderer;
   const i = r?.board ? r.tripIndex(profile, dep - r.tripsEpoch) : -1;
-  const own = r?.board && i >= 0 ? tripLoad(r.board, i, run === 0 ? seg : n - 2 - seg) : null;
-  if (!demandView.value || own === null || !loads || !figuresFit([loads], n, world.value?.lineStats[line.id]?.backRun?.length) || trains <= 0)
+  const stretch = run0Stretch(line.stops, st?.backRun, run, seg);
+  const own = r?.board && i >= 0 ? tripLoad(r.board, i, stretch) : null;
+  if (!demandView.value || own === null || !loads || !figuresFit([loads], line.stops.length, st?.backRun?.length) || trains <= 0)
     return (
       <ul class="rows">
         <Row label={t("trainInspector.riders")}>
@@ -99,7 +101,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   // the typical train this hour on this stretch, from the same account as this one (T-230): its
   // line's trains in this direction drawn this hour
   let sum = 0, many = 0;
-  const b = r!.board!, stretch = run === 0 ? seg : n - 2 - seg;
+  const b = r!.board!;
   for (let k = 0; k < r!.tripCount; k++) {
     const pk = r!.trips[k * 2];
     if (profileLine(pk) !== profileLine(profile) || profileRun(pk) !== run) continue;
@@ -135,7 +137,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
         <Row label={t("trainInspector.fullAt")}>{exact(crush)}</Row>
       </ul>
       {!atEnd && dm && <TrainStops line={line} dm={dm} board={b} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
-      {!atEnd && dm && (run === 0 || paired(n, dm.backCount)) && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} dm={dm} run={run} seg={seg} p={p} vehicle={what} />}
+      {!atEnd && dm && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} dm={dm} run={run} seg={seg} p={p} vehicle={what} />}
     </>
   );
 }

@@ -4,7 +4,7 @@
 // lets them off (`alight_shares` in sim/src/track/boarding.rs), so the figures agree with the
 // train's loads: arriving less getting off plus boarding is the load leaving.
 
-import { paired } from "../../game/lineRuns";
+import { run0Stretch, runStops } from "../../game/lineRuns";
 import type { BoardHour } from "../../game/boarding";
 import { tripLoad } from "../../game/boarding";
 import { clock } from "../../game/clock";
@@ -30,14 +30,15 @@ export function runCarry(st: LineStats | undefined, n: number, r: number): { fed
   const ro = st?.runsOn;
   if (!ro) return { fed: false, ridesOn: false };
   const live = st.oneWay ? 1 : 2;
-  const ok = (p: number) => p < live && ro[p] >= 0 && ro[p] < live && st.stopS[p].length === n && st.stopS[ro[p]].length === n;
+  const fits = (p: number) => p >= 0 && p < live && st.stopS[p].length === (p === 0 ? n : st.backRun?.length ?? n);
+  const ok = (p: number) => fits(p) && fits(ro[p]);
   return { ridesOn: ok(r), fed: (ok(0) && ro[0] === r) || (ok(1) && ro[1] === r) };
 }
 
 /** The share of the riders arriving at each stop of run `r` who get off there, in period `p`
  * (travel order): demand's alightings over the riders it has arriving, the day's where none
  * arrive in the period. A port of `alight_shares` in boarding.rs. */
-export function alightShares(dm: LineDemand, n: number, r: number, fed: boolean, ridesOn: boolean): number[][] {
+export function alightShares(dm: LineDemand, n: number, offset: number, fed: boolean, ridesOn: boolean): number[][] {
   const out: number[][] = [];
   const dayIn = new Array(n).fill(0), dayOff = new Array(n).fill(0);
   for (let p = 0; p < PERIODS.length; p++) {
@@ -45,7 +46,7 @@ export function alightShares(dm: LineDemand, n: number, r: number, fed: boolean,
     const row = new Array(n).fill(-1);
     out.push(row);
     if (!b || !a) continue;
-    const at = (v: Float32Array, k: number) => Math.max(0, v[r * n + k] ?? 0);
+    const at = (v: Float32Array, k: number) => Math.max(0, v[offset + k] ?? 0);
     let on = 0;
     if (fed) {
       let x = 0, low = 0;
@@ -85,16 +86,17 @@ export function TrainStops({ line, dm, board, trip, run, seg, stopS, profile, de
   line: LineInput; dm: LineDemand; board: BoardHour; trip: number; run: number; seg: number; stopS: number[]; profile: number; dep: number;
 }) {
   const w = world.value;
-  const n = line.stops.length;
-  if (!w || !dm.board || !dm.alight || n < 2 || (run === 1 && !paired(n, dm.backCount))) return null;
+  if (!w || !dm.board || !dm.alight) return null;
   const st = w.lineStats[line.id];
+  const stops = runStops(line.stops, st?.backRun, run);
+  const n = stops.length;
+  if (n < 2) return null;
   // a circle's trip ends at its first stop again and carries on round as the next trip
   const last = st?.loop === "circle" ? n - 2 : n - 1;
   const names = stationNames(w);
-  const stops = run === 0 ? line.stops : [...line.stops].reverse();
-  const { fed, ridesOn } = runCarry(st, n, run);
-  const shares = alightShares(dm, n, run, fed, ridesOn);
-  const load = (t: number) => (t < 0 || t >= n - 1 ? 0 : tripLoad(board, trip, run === 0 ? t : n - 2 - t) ?? 0);
+  const { fed, ridesOn } = runCarry(st, line.stops.length, run);
+  const shares = alightShares(dm, n, run * line.stops.length, fed, ridesOn);
+  const load = (t: number) => tripLoad(board, trip, run0Stretch(line.stops, st?.backRun, run, t)) ?? 0;
   const net = live.overlay?.renderer.net;
   const tripS = net ? net.meta[profile * 4 + 2] : 0;
   const now = clock.now() - dep;

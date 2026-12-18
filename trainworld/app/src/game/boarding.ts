@@ -337,5 +337,5 @@ export function trainStands(h: BoardHour, trips: Float32Array, nexts: Float32Arr
 export function tripLoad(h: BoardHour, i: number, s: number): number | null {
   const o = h.offs[i * 2];
   if (!(o >= 0)) return null;
-  return h.loads[o + s] ?? null;
+  return s < 0 ? 0 : h.loads[o + s] ?? null;
 }

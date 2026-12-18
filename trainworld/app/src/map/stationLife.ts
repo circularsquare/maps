@@ -17,6 +17,7 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { boardedBy, QUEUE_STRIDE, stoppedAt, tripLoad, waitingAt, type BoardHour } from "../game/boarding";
 import { clock } from "../game/clock";
+import { run0Stretch, runStops } from "../game/lineRuns";
 import { display } from "../game/ui";
 import type { LineInput, StationInput } from "../game/types";
 import { world } from "../game/world";
@@ -201,16 +202,21 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     if (!inView.size) return;
     const lines = new Map<string, VisLine>();
     for (const l of w.save.lines) {
-      if (w.lineStats[l.id]?.bus || hidden.lines.has(Number(l.id)) || !(l.stops.some((id) => inView.has(id)) || w.lineStats[l.id]?.backStops?.some((id) => inView.has(id)))) continue; // a bus uses no platform (T-1464)
-      const run0: { k: number; s: StationInput }[] = [], run1: { k: number; s: StationInput }[] = [];
+      const st = w.lineStats[l.id];
+      if (st?.bus || hidden.lines.has(Number(l.id))) continue; // a bus uses no platform (T-1464)
+      const visible = (id: string) => inView.has(id);
+      if (!l.stops.some(visible) && !(st?.backRun ?? st?.backStops)?.some(visible)) continue;
       // T-3348: the return run stops at its own platforms where they differ
-      const back = w.lineStats[l.id]?.backStops;
-      l.stops.forEach((id, k) => {
-        const s = inView.get(id), b = back ? inView.get(back[k]) : s;
-        if (s) run0.push({ k, s });
-        if (b) run1.push({ k: l.stops.length - 1 - k, s: b });
-      });
-      lines.set(l.id, { line: l, num: Number(l.id), runs: [run0, run1] });
+      const platforms = (ids: readonly string[]) => {
+        const out: { k: number; s: StationInput }[] = [];
+        ids.forEach((id, k) => {
+          const s = inView.get(id);
+          if (s) out.push({ k, s });
+        });
+        return out;
+      };
+      const back = runStops(st?.backStops ?? l.stops, st?.backRun, 1);
+      lines.set(l.id, { line: l, num: Number(l.id), runs: [platforms(l.stops), platforms(back)] });
     }
     if (!lines.size) return;
 
@@ -241,8 +247,9 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     let off = 0, on = 0, mood: Mood = "happy";
     const q = board ? queueOf(board, s.num, vl.num, run) : -1;
     if (board) {
-      const n = vl.line.stops.length;
-      const stretch = (seg: number) => (run === 0 ? seg : n - 2 - seg);
+      const st = world.peek()!.lineStats[vl.line.id];
+      const n = st.stopS[run].length;
+      const stretch = (seg: number) => run0Stretch(vl.line.stops, st.backRun, run, seg);
       const before = k > 0 ? tripLoad(board, i, stretch(k - 1)) : 0;
       const after = k < n - 1 ? tripLoad(board, i, stretch(k)) : 0;
       if (before !== null && after !== null) {
