@@ -430,7 +430,7 @@ impl Network {
 
     /// A planned track still needs its own blueprint stroke.
     pub fn shares_line_stroke(&self, e: u32) -> bool {
-        self.edge_ok(e) && self.edge_tracks[e as usize] == 2 && !self.edge_planned(e)
+        self.edge_ok(e) && self.edge_tracks[e as usize] >= 2 && !self.edge_planned(e)
     }
 
     /// The entry running `dir` on piece `e` on the first track (in id order) that runs that way: how an entry that

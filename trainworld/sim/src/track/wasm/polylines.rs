@@ -21,8 +21,7 @@ pub(super) const PT_STRIDE: usize = 3;
 pub(super) const LINE_PT_STRIDE: usize = 6;
 /// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint;
 /// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch; bit 8 (T-6004, track-rules E19) a
-/// stroke row, drawing the routed rows that name it (`stroke_groups`), with bit 7 where it lies on the middle of a
-/// double's two rails.
+/// stroke row, drawing the routed rows that name it (`stroke_groups`), with bit 7 midway between neighbouring rails.
 pub(super) const LINE_FADED: u32 = 4;
 pub(super) const LINE_BLUEPRINT: u32 = 8;
 pub(super) const LINE_TURN: u32 = 16;
@@ -378,37 +377,57 @@ struct StrokeGroup {
     pair: Option<(usize, Vec<f64>)>,
 }
 
+pub(super) fn same_window(a: [f64; 2], b: [f64; 2]) -> bool {
+    (0..2).all(|k| (a[k] - b[k]).abs() < SAME_S)
+}
+
+pub(super) fn neighbouring_tracks(net: &Network, e: u32, a: u8, b: u8, s: f64) -> bool {
+    if a == b {
+        return false;
+    }
+    if net.edge_tracks[e as usize] == 2 {
+        return true;
+    }
+    let (x, y) = (net.track_off_at(e, a, s), net.track_off_at(e, b, s));
+    !net.piece_tracks(e).any(|t| {
+        let key = net.track(t).key;
+        if key == a || key == b {
+            return false;
+        }
+        let z = net.track_off_at(e, key, s);
+        x.min(y) < z && z < x.max(y)
+    })
+}
+
 /// E19: leads can move two runs on the same track to different ends. Only identical shapes share a
-/// half, and only the first shape on each track of a double can share the middle of a window.
+/// half, and only neighbouring tracks of a piece can share the middle of a window.
 fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<StrokeGroup> {
     let mut shapes: HashMap<u32, Vec<(usize, usize)>> = HashMap::new();
     let mut groups: Vec<StrokeGroup> = vec![];
     'rows: for (i, q) in rows.iter().enumerate() {
         let bucket = shapes.entry(q.rail.e).or_default();
-        let mut first = None;
-        let mut first_on_track = true;
-        for &(j, g) in bucket.iter() {
+        let matching = bucket.iter().copied().filter(|&(j, _)| same_window(rows[j].window, q.window));
+        for (j, g) in matching.clone() {
             let p = &rows[j];
-            if (0..2).any(|k| (p.window[k] - q.window[k]).abs() >= SAME_S) {
-                continue;
-            }
-            first.get_or_insert((j, g));
-            if p.rail.key == q.rail.key {
-                first_on_track = false;
-                if (0..2).all(|k| (p.rail.off_at(p.window[k]) - q.rail.off_at(q.window[k])).abs() < SAME_S) {
-                    groups[g].members.push(i);
-                    continue 'rows;
-                }
+            if p.rail.key == q.rail.key && (0..2).all(|k| (p.rail.off_at(p.window[k]) - q.rail.off_at(q.window[k])).abs() < SAME_S) {
+                groups[g].members.push(i);
+                continue 'rows;
             }
         }
-        if let Some((j, g)) = first.filter(|_| first_on_track && net.shares_line_stroke(q.rail.e)) {
-            let p = &rows[j];
-            let ss = mid_chainages(&p.rail, &q.rail, p.window[0], p.window[1]);
-            if ss.iter().all(|&s| (p.rail.off_at(s) - q.rail.off_at(s)).abs() <= PAIR_LIMIT_M) {
-                groups[g].pair = Some((i, ss));
-                groups[g].members.push(i);
-                bucket.push((i, g));
-                continue;
+        if net.shares_line_stroke(q.rail.e) {
+            let mid = (q.window[0] + q.window[1]) / 2.0;
+            for (j, g) in matching {
+                let p = &rows[j];
+                if groups[g].pair.is_some() || !neighbouring_tracks(net, q.rail.e, p.rail.key, q.rail.key, mid) {
+                    continue;
+                }
+                let ss = mid_chainages(&p.rail, &q.rail, p.window[0], p.window[1]);
+                if ss.iter().all(|&s| (p.rail.off_at(s) - q.rail.off_at(s)).abs() <= PAIR_LIMIT_M) {
+                    groups[g].pair = Some((i, ss));
+                    groups[g].members.push(i);
+                    bucket.push((i, g));
+                    continue 'rows;
+                }
             }
         }
         bucket.push((i, groups.len()));
@@ -863,11 +882,11 @@ impl TrackApi {
     /// T-5473 / T-5833 / T-5852: every rail line's spines (forward plan and return spine) and branch rows (turn,
     /// terminal platform, alt terminus) along their rails: `[rows, rows x LINE_STRIDE, points]`, each row `[line, run,
     /// entry, piece, key, dir, from, to (the piece's window, m from a), flags (1 moved a, 2 moved b, 4 faded, 8
-    /// blueprint, 16 turn, 32 terminal, 64 alt, 128 on the middle of its double's two rails, 256 a stroke row),
+    /// blueprint, 16 turn, 32 terminal, 64 alt, 128 midway between neighbouring rails, 256 a stroke row),
     /// app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches),
     /// drawn_by (T-6004: a row drawn by a stroke row, that stroke's index among its line's stroke rows; else -1), first
     /// point, point count]`, each point in travel order `[x, y, height, lane]`. Lane is the two rails' gap as a share of
-    /// track pitch capped at one, zero for a single rail. Stroke rows follow routed rows in their lead row's columns.
+    /// track pitch, zero for a single rail. Stroke rows follow routed rows in their lead row's columns.
     pub fn line_polylines(&self) -> Vec<f64> {
         line_polylines_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }

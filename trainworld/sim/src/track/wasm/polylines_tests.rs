@@ -187,28 +187,24 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
     for l in lines {
         let mine: Vec<&[f64]> = all.iter().copied().filter(|r| r[0] == l).collect();
         let strokes: Vec<&[f64]> = mine.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
-        let mut draws = vec![0; strokes.len()];
+        let mut draws = vec![Vec::new(); strokes.len()];
+        let paired = |r: &[f64]| r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
         let rows = routed(&mine);
         for (i, &r) in rows.iter().enumerate() {
             let ends = |q: &[f64]| {
                 let p = row_pts(q, pts);
                 [p[0], p[p.len() - 1]]
             };
-            let mut prior = rows[..i].iter().copied().filter(|q| q[3] == r[3] && (0..2).all(|k| (q[6 + k] - r[6 + k]).abs() < SAME_S));
-            let same_track = prior.clone().filter(|q| q[4] == r[4]);
-            if same_track.clone().next().is_none() && net.shares_line_stroke(r[3] as u32) {
-                if let Some(q) = prior.next() {
+            let prior = rows[..i].iter().copied().filter(|q| q[3] == r[3] && same_window([q[6], q[7]], [r[6], r[7]]));
+            let e = r[3] as u32;
+            if net.shares_line_stroke(e) && !paired(r) {
+                for q in prior.clone().filter(|q| !paired(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (r[6] + r[7]) / 2.0)) {
                     // Opposite rails may have different sample counts where just one follows a lead.
                     let fits = |a: &[f64], b: &[f64]| row_pts(a, pts).iter().all(|&p| dist_to(p, row_pts(b, pts)) <= PAIR_LIMIT_M * net.k_at(p[1]));
-                    if fits(r, q) && fits(q, r) {
-                        assert!(
-                            r[14] >= 0.0 && r[14] == q[14] && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0,
-                            "{label}: missing pair stroke for {r:?} and {q:?}"
-                        );
-                    }
+                    assert!(!(fits(r, q) && fits(q, r)), "{label}: missing pair stroke for {r:?} and {q:?}");
                 }
             }
-            for q in same_track {
+            for q in prior.filter(|q| q[4] == r[4]) {
                 let mut other = ends(q);
                 if q[5] != r[5] {
                     other.reverse();
@@ -229,10 +225,20 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
                 }).fold(f64::INFINITY, f64::min);
                 assert!(gap <= SAME_S, "{label}: {r:?} misses {s:?} by {gap} m");
             }
-            draws[r[14] as usize] += 1;
+            draws[r[14] as usize].push(r[4] as u8);
         }
-        for (s, &n) in strokes.iter().zip(&draws) {
+        for (s, mut keys) in strokes.iter().zip(draws) {
+            let n = keys.len();
             assert!(n >= 2 && s[14] == -1.0 && row_pts(s, pts).len() >= 2, "{label}: line {l}: stroke {s:?} draws {n} rows");
+            keys.sort_unstable();
+            keys.dedup();
+            if s[8] as u32 & LINE_PAIR != 0 {
+                let e = s[3] as u32;
+                assert_eq!(keys.len(), 2, "{label}: {s:?} draws {keys:?}");
+                assert!(net.shares_line_stroke(e) && neighbouring_tracks(net, e, keys[0], keys[1], (s[6] + s[7]) / 2.0), "{label}: invalid pair {s:?} {keys:?}");
+            } else {
+                assert_eq!(keys.len(), 1, "{label}: {s:?} draws {keys:?}");
+            }
         }
     }
 }
@@ -362,6 +368,53 @@ fn t6004_two_way_plain_double_is_one_stroke_on_the_middle() {
     check_i5(a, "t6004-double-line");
 }
 
+fn check_straight_pair(net: &Network, p: &[f64], members: &[&[f64]], pts: &[[f64; 2]]) {
+    // Compare at equal chainage even on the island taper.
+    for r in members {
+        let rail = row_pts(r, pts);
+        let ab = rail.windows(2).find(|w| (w[0][0] - p[0]) * (w[1][0] - p[0]) <= 0.0).unwrap();
+        let y = ab[0][1] + (ab[1][1] - ab[0][1]) * (p[0] - ab[0][0]) / (ab[1][0] - ab[0][0]);
+        let d = (y - p[1]).abs() / net.k_at(p[1]);
+        assert!((d - p[3] * TRACK_PITCH_M / 2.0).abs() < 0.01, "{p:?} is {d} m from its rail");
+    }
+}
+
+#[test]
+fn t6592_four_track_line_on_two_tracks_is_one_stroke() {
+    let scene = crate::track::wasm::test_util::scenes::four_track_with_station_tracks(2);
+    let net = &scene.a.w.net;
+    assert_eq!(net.edge_tracks[scene.main as usize], 4);
+    let mut pairs = 0;
+    for line in [scene.local, scene.express] {
+        let lv = scene.a.line_polylines_of(&[line]);
+        let (all, pts) = unpack(&lv, LINE_STRIDE);
+        let raw = &lv[1 + all.len() * LINE_STRIDE..];
+        let rows: Vec<_> = routed(&all).into_iter().filter(|r| r[3] == scene.main as f64).collect();
+        let strokes: Vec<_> = all.iter().copied().filter(|s| s[8] as u32 & LINE_STROKE != 0).collect();
+        for (i, &r) in rows.iter().enumerate() {
+            for &q in &rows[..i] {
+                if r[4] == q[4] || !same_window([r[6], r[7]], [q[6], q[7]]) {
+                    continue;
+                }
+                let shared = r[14] >= 0.0 && r[14] == q[14];
+                if !neighbouring_tracks(net, scene.main, r[4] as u8, q[4] as u8, (r[6] + r[7]) / 2.0) {
+                    assert!(!shared, "non-neighbours {r:?} {q:?}");
+                    continue;
+                }
+                assert!(shared, "separate strokes {r:?} {q:?}");
+                let s = strokes[r[14] as usize];
+                assert_ne!(s[8] as u32 & LINE_PAIR, 0);
+                for p in stroke_points(raw, s) {
+                    check_straight_pair(net, p, &[r, q], &pts);
+                }
+                pairs += 1;
+            }
+        }
+    }
+    assert!(pairs > 0, "expected neighbouring tracks on the four-track piece");
+    check_i5(&scene.a, "t6592-four-track");
+}
+
 #[test]
 fn t6004_pushed_apart_double_is_one_stroke_on_the_middle() {
     let (a, l) = run(2, &[800.0, 4000.0, 7200.0], true, true);
@@ -379,21 +432,14 @@ fn t6004_pushed_apart_double_is_one_stroke_on_the_middle() {
         if s[3] != piece as f64 || s[8] as u32 & LINE_PAIR == 0 {
             continue;
         }
-        let members: Vec<_> = rows.iter().filter(|r| r[14] == i as f64).collect();
+        let members: Vec<_> = rows.iter().copied().filter(|r| r[14] == i as f64).collect();
         assert!(members.iter().any(|r| r[4] != members[0][4]));
         let samples = stroke_points(raw, s);
         let (a, b) = (samples.clone().next().unwrap(), samples.clone().next_back().unwrap());
         windows.push(if a[0] < b[0] { (a, b) } else { (b, a) });
         for p in samples {
             pitches.push(p[3]);
-            for r in &members {
-                // This fixture is straight. Compare at equal chainage even on the island taper.
-                let rail = row_pts(r, &pts);
-                let ab = rail.windows(2).find(|w| (w[0][0] - p[0]) * (w[1][0] - p[0]) <= 0.0).unwrap();
-                let y = ab[0][1] + (ab[1][1] - ab[0][1]) * (p[0] - ab[0][0]) / (ab[1][0] - ab[0][0]);
-                let d = (y - p[1]).abs() / net.k_at(p[1]);
-                assert!((d - p[3] * TRACK_PITCH_M / 2.0).abs() < 0.01, "{p:?} is {d} m from its rail");
-            }
+            check_straight_pair(net, p, &members, &pts);
         }
     }
     // The middle stop cuts this straight piece into two windows. Neither rail may peel off there.

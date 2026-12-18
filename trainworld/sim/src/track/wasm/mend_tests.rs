@@ -727,6 +727,51 @@ fn city_saves() -> [(&'static str, String); 2] {
 
 #[test]
 #[ignore]
+fn t6592_real_saves_two_track_strokes() {
+    use super::polylines::{neighbouring_tracks, same_window, LINE_PAIR, LINE_STRIDE, LINE_STROKE};
+    use crate::track::drawn::SAME_S;
+    for (name, path) in city_saves() {
+        let Some(a) = load_real(&path) else {
+            eprintln!("{name}: missing {path}");
+            continue;
+        };
+        let breaks: Vec<_> = load_breaks(&a).into_iter().filter(|b| b.starts_with("I5")).collect();
+        eprintln!("{name}: {} I5 breaks", breaks.len());
+        for b in breaks {
+            eprintln!("{name}: {b}");
+        }
+        let net = &a.w.net;
+        let lv = a.line_polylines();
+        let rows: Vec<_> = lv[1..1 + lv[0] as usize * LINE_STRIDE].chunks_exact(LINE_STRIDE).collect();
+        let mut mismatches = 0;
+        for line in rows.chunk_by(|a, b| a[0] == b[0]) {
+            let (routes, strokes) = line.split_at(line.partition_point(|r| r[8] as u32 & LINE_STROKE == 0));
+            let mut pieces = std::collections::HashMap::<u32, Vec<&[f64]>>::new();
+            for &r in routes {
+                let e = r[3] as u32;
+                if !net.shares_line_stroke(e) || (r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0) {
+                    continue;
+                }
+                let prior = pieces.entry(e).or_default();
+                let window = |q: &[f64]| same_window([r[6], r[7]], [q[6], q[7]]);
+                if prior.iter().any(|q| q[4] == r[4] && window(q)) {
+                    continue;
+                }
+                for q in prior.iter() {
+                    let (start, end) = (q[6].max(r[6]), q[7].min(r[7]));
+                    if end - start > SAME_S && !window(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
+                        mismatches += 1;
+                    }
+                }
+                prior.push(r);
+            }
+        }
+        eprintln!("{name}: {mismatches} unpaired neighbouring stretches with different windows");
+    }
+}
+
+#[test]
+#[ignore]
 fn t6431_boblovespi_joins_meet() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let path = std::env::var("T6431_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6238/fetched/trainsworld-new-york-boblovespi-day-511.save"));

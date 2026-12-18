@@ -263,11 +263,15 @@ pub(crate) struct FourTrack {
 }
 
 pub(crate) fn four_track() -> FourTrack {
+    four_track_with_station_tracks(4)
+}
+
+pub(crate) fn four_track_with_station_tracks(count: u8) -> FourTrack {
     let mut b = Build::new("four_track");
     b.route(free(0.0, 0.0), free(4000.0, 0.0), &[], 4);
-    let st_a = b.station("A", 500.0, 0.0, 120, TEMPLATE_ISLAND, 4, 0.0);
-    let st_b = b.station("B", 2000.0, 0.0, 120, TEMPLATE_ISLAND, 4, 0.0);
-    let st_c = b.station("C", 3500.0, 0.0, 120, TEMPLATE_ISLAND, 4, 0.0);
+    let st_a = b.station("A", 500.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);
+    let st_b = b.station("B", 2000.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);
+    let st_c = b.station("C", 3500.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);
     let local = b.line("Local", &[st_a, st_b, st_c]);
     let express = b.line("Express", &[st_a, st_c]);
     b.construct_all();
