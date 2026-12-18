@@ -530,11 +530,15 @@ fn a_run_at_ground_and_on_bridges_goes_down_whole() {
 fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let (mut a, st, line) = wet_run(true);
     let edges = run_edges(&a);
+    let _ = crate::track::scans::take_steps();
     let q = a.rebuild_quote(&edges, &st, -1.0, 0, 0);
+    let dry_calls = crate::track::scans::take_steps().into_iter().find(|s| s.name == "tw.dry").map_or(0, |s| s.calls);
     let refused: Vec<u32> = q[5..5 + q[3] as usize].iter().map(|&e| e as u32).collect();
     let x = |n: u32| a.w.net.node_x[n as usize] - a.from_lonlat(-73.985, 40.758)[0];
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
+    let has_corners = a.w.net.edge_data(refused[0]).is_some_and(|d| !d.pis.is_empty() || !d.thru.is_empty());
+    assert_eq!(dry_calls, 2 + u64::from(has_corners) + 1, "rounds + solo pass 1 (corners={has_corners}) + price, no pass-2 retry");
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0, 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped() as usize, refused.len());

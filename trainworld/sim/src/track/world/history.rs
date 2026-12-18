@@ -359,6 +359,8 @@ impl TrackWorld {
     /// Apply `op` as a checked trial without touching history or services, returning its inverse and impact rows.
     /// The caller saves `net.line_broken` before the trial and passes it to `roll_back`.
     pub(crate) fn dry_apply(&mut self, op: Op, mend: bool) -> Result<(Op, Vec<LineImpact>), Vec<Issue>> {
+        #[cfg(test)]
+        let _dry = crate::track::scans::scope("tw.dry");
         self.apply_checked_inner(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
     }
 

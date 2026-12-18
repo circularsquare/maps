@@ -1141,8 +1141,9 @@ impl TrackApi {
     /// its track. Nothing is applied.
     ///
     /// The whole pick is tried at once; a refusal blames the pieces its problems name (T-3087), which
-    /// leave the pick, so the rest still change whole and ramp only to them. Pieces with corners
-    /// refused that way are tried last on their own, ends kept. Problems that name no piece fall back
+    /// leave the pick, so the rest still change whole and ramp only to them. What is accepted stays
+    /// applied while the rest (groups and blamed pieces with corners, ends kept) are tried on top of
+    /// it, then rolled back once and checked whole as one batch. Problems that name no piece fall back
     /// to trying the groups of pieces joined through moving nodes one by one.
     ///
     /// T-3241: a level change takes the stations on the picked track with it, picked or not, and a station
@@ -1192,32 +1193,47 @@ impl TrackApi {
             v
         };
         let before = flat(net);
-        // the track model accepts `ops` with no new flat crossing; else its problems, a new flat crossing among them
-        let try_ops = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
-            let (_, after) = tw.trial_light(Op::Batch(ops), |tw| flat(&tw.net))?;
-            let new: Vec<Issue> = after.iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing { e1: k.0, e2: k.1 }).collect();
+        let (mut kept, mut saved_flags): (Vec<Op>, Option<Vec<bool>>) = (vec![], None);
+        let new_flats = |tw: &TrackWorld| -> Vec<Issue> {
+            flat(&tw.net).iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing { e1: k.0, e2: k.1 }).collect()
+        };
+        // apply `ops` on top of what is kept; keep on accept, roll back that one apply on new flat crossing
+        let try_keep = |tw: &mut TrackWorld, ops: Vec<Op>, kept: &mut Vec<Op>, saved: &mut Option<Vec<bool>>| -> Result<(), Vec<Issue>> {
+            let flags = tw.net.line_broken.clone();
+            let (inv, _) = tw.dry_apply(Op::Batch(ops), false)?;
+            let new = new_flats(tw);
+            if !new.is_empty() {
+                tw.roll_back([inv], &flags);
+                return Err(new);
+            }
+            if saved.is_none() { *saved = Some(flags); }
+            kept.push(inv);
+            Ok(())
+        };
+        let try_check = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
+            let new = tw.trial_check(Op::Batch(ops), &new_flats)?;
             if new.is_empty() { Ok(()) } else { Err(new) }
         };
         // T-3889: rail and tram may join, so a change of family no longer takes whole stretches; it
         // still goes in one trial with its stations and lines
         let families = kind.is_some_and(|k| cand.iter().any(|&e| net.edge_kind[e as usize].spec().family != k.spec().family));
-        let mut last_issues = vec![];
-        let mut take = vec![];
-        // pieces refused by the track model, to try alone with their ends kept
-        let mut todo: Vec<u32> = vec![];
+        let solo_ops = |net: &Network, e: u32| -> Option<Vec<Op>> {
+            (w.level.is_some() && !cornerless(net, e) && !families).then(|| edge_ops(net, w, e)).filter(|ops| !ops.is_empty())
+        };
+        let (mut last_issues, mut round_take, mut take) = (vec![], vec![], vec![]);
+        // pieces refused by the track model, built on the untouched network to try alone with ends kept
+        let mut solo: Vec<(u32, Vec<Op>)> = vec![];
+        // accepted group/solo items (edges, raw ops before keep_rebuild_conns) for step 4's batch check
+        let mut step2: Vec<(Vec<u32>, Vec<Op>)> = vec![];
         // T-3241: the stations moving with the pick and the track beyond them, worked out again each round
-        let mut bey = Beyond::default();
-        let mut both: Vec<u32> = stations.clone();
+        let (mut bey, mut both) = (Beyond::default(), stations.clone());
         // stations with no room for their ramp beyond, and the problems a ramp beyond was refused for
-        let mut no_room: Vec<(u32, u32)> = vec![];
-        let mut why: Vec<(u32, Vec<Issue>)> = vec![];
+        let (mut no_room, mut why): (Vec<(u32, u32)>, Vec<(u32, Vec<Issue>)>) = (vec![], vec![]);
         for round in 0.. {
             loop {
                 bey = beyond(&self.w.net, &cand, level, built_ok, joints);
                 for x in &bey.no_room {
-                    if !no_room.contains(x) {
-                        no_room.push(*x);
-                    }
+                    if !no_room.contains(x) { no_room.push(*x); }
                 }
                 both = stations.iter().chain(bey.stations.iter()).copied().collect();
                 both.sort_unstable();
@@ -1225,30 +1241,21 @@ impl TrackApi {
                 let n0 = cand.len();
                 let wb = Want { level, kind, tracks, stations: &both, ext: &bey.nodes, cuts: &cuts, stay: &stay, left: &left };
                 prune(&self.w.net, &mut cand, wb, &mut refused, &mut root);
-                if cand.len() == n0 {
-                    break;
-                }
+                if cand.len() == n0 { break; }
             }
             let wb = Want { level, kind, tracks, stations: &both, ext: &bey.nodes, cuts: &cuts, stay: &stay, left: &left };
             let gs = groups(&self.w.net, &cand, wb, &bey);
-            if gs.is_empty() {
-                break;
-            }
+            if gs.is_empty() { break; }
             let mut all: Vec<Op> = gs.iter().flat_map(|g| g.1.iter().cloned()).collect();
             let mut extra = family_ops(&self.w.net, &cand, wb);
             one_track_ops(&self.w.net, &cand, wb, &mut extra);
             all.extend(extra.iter().cloned());
             keep_rebuild_conns(&self.w.net, &mut all);
-            let issues = match try_ops(&mut self.w, all.clone()) {
-                Ok(()) => {
-                    take = all;
-                    break;
-                }
+            let issues = match try_keep(&mut self.w, all.clone(), &mut kept, &mut saved_flags) {
+                Ok(()) => { round_take = all.clone(); take = all; break; }
                 Err(x) => x,
             };
-            if !issues.is_empty() {
-                last_issues = issues.clone();
-            }
+            if !issues.is_empty() { last_issues = issues.clone(); }
             let blamed = culprits(&self.w.net, &cand, &issues, &bey);
             if !bey.runs.is_empty() && !issues.is_empty() {
                 let own = blamed_pieces(&self.w.net, &cand, &issues);
@@ -1266,72 +1273,80 @@ impl TrackApi {
                     refused.sort_unstable();
                     root.sort_unstable();
                 } else {
-                    todo.extend(&blamed);
+                    for &e in &blamed {
+                        if let Some(ops) = solo_ops(&self.w.net, e) { solo.push((e, ops)); } else { refused.push(e); root.push(e); }
+                    }
                 }
                 continue;
             }
             // nothing to blame: the groups one by one, as far as they fit; a change of family only
             // whole, with its stations and lines (`family_ops`)
             if families {
-                todo.clear();
+                solo.clear();
                 refused.extend(&cand);
                 root.extend(&cand);
                 break;
             }
-            for (edges, ops) in gs {
-                let mut more = take.clone();
-                more.extend(ops.iter().cloned());
-                keep_rebuild_conns(&self.w.net, &mut more);
-                match try_ops(&mut self.w, more.clone()) {
-                    Ok(()) => take = more,
+            // build solo ops on the untouched network before earlier groups mutate it
+            let group_solos: Vec<Vec<(u32, Option<Vec<Op>>)>> =
+                gs.iter().map(|(edges, _)| edges.iter().map(|&e| (e, solo_ops(&self.w.net, e))).collect()).collect();
+            for ((edges, raw), g_solo) in gs.into_iter().zip(group_solos) {
+                let mut ops = raw.clone();
+                keep_rebuild_conns(&self.w.net, &mut ops);
+                match try_keep(&mut self.w, ops.clone(), &mut kept, &mut saved_flags) {
+                    Ok(()) => { take.extend(ops); step2.push((edges, raw)); }
                     Err(issues) => {
-                        if !issues.is_empty() {
-                            last_issues = issues;
+                        if !issues.is_empty() { last_issues = issues; }
+                        for (e, sops) in g_solo {
+                            if let Some(sops) = sops { solo.push((e, sops)); } else { refused.push(e); root.push(e); }
                         }
-                        todo.extend(edges);
                     }
                 }
             }
             break;
         }
-        // alone with the ends kept, twice, since a ramp may fit only once its neighbour has changed
-        let net = &self.w.net;
-        let solo: Vec<(u32, Vec<Op>)> = todo
-            .iter()
-            .filter_map(|&e| match (w.level.is_some() && !cornerless(net, e) && !families, edge_ops(net, w, e)) {
-                (true, ops) if !ops.is_empty() => Some((e, ops)),
-                _ => {
+        // alone with the ends kept, twice, since a ramp may fit only once its neighbour has changed;
+        // pass 2 retries a piece only if something was accepted since its last try
+        let (mut todo, mut last_acc): (Vec<(u32, Vec<Op>, Vec<Issue>)>, usize) = (solo.into_iter().map(|(e, op)| (e, op, vec![])).collect(), 0);
+        for pass in 0..2 {
+            if todo.is_empty() { break; }
+            let (mut rest, mut acc) = (vec![], false);
+            for (i, (e, op, prev)) in todo.into_iter().enumerate() {
+                if pass == 1 && i >= last_acc && !acc {
+                    if !prev.is_empty() { last_issues = prev; }
                     refused.push(e);
                     root.push(e);
-                    None
+                    continue;
                 }
-            })
-            .collect();
-        let mut todo = solo;
-        for _ in 0..2 {
-            if todo.is_empty() {
-                break;
-            }
-            let mut rest = vec![];
-            for (e, op) in todo {
-                let mut more = take.clone();
-                more.extend(op.iter().cloned());
-                keep_rebuild_conns(&self.w.net, &mut more);
-                match try_ops(&mut self.w, more.clone()) {
-                    Ok(()) => take = more,
+                let mut ops = op.clone();
+                keep_rebuild_conns(&self.w.net, &mut ops);
+                match try_keep(&mut self.w, ops.clone(), &mut kept, &mut saved_flags) {
+                    Ok(()) => { take.extend(ops); step2.push((vec![e], op)); acc = true; if pass == 0 { last_acc = rest.len(); } }
                     Err(issues) => {
-                        if !issues.is_empty() {
-                            last_issues = issues;
-                        }
-                        rest.push((e, op));
+                        if !issues.is_empty() { last_issues = issues.clone(); }
+                        rest.push((e, op, issues));
                     }
                 }
             }
             todo = rest;
         }
-        for (e, _) in todo {
-            refused.push(e);
-            root.push(e);
+        for (e, _, _) in todo { refused.push(e); root.push(e); }
+        if let Some(flags) = saved_flags { self.w.roll_back(kept.into_iter().rev(), &flags); }
+        if !step2.is_empty() && try_check(&mut self.w, take.clone()).is_err() {
+            take = round_take;
+            for (edges, raw) in step2 {
+                let mut more = take.clone();
+                more.extend(raw);
+                keep_rebuild_conns(&self.w.net, &mut more);
+                match try_check(&mut self.w, more.clone()) {
+                    Ok(()) => take = more,
+                    Err(issues) => {
+                        if !issues.is_empty() { last_issues = issues; }
+                        refused.extend(&edges);
+                        root.extend(&edges);
+                    }
+                }
+            }
         }
         refused.sort_unstable();
         refused.dedup();
@@ -1606,8 +1621,8 @@ impl TrackApi {
         for (e, mut ops, ids, single, cut_nodes) in todo {
             // every single part keeps the same track, the one `edge_ops` would (a split keeps slot i as slot i)
             let slot = self.w.net.edge_recs[e as usize].middle()[usize::from(!left.contains(&e))];
-            match self.w.trial_light(Op::Batch(ops.clone()), |tw| ids.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
-                Ok((_, Some(mut ds))) => {
+            match self.w.trial_check(Op::Batch(ops.clone()), |tw| ids.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
+                Ok(Some(mut ds)) => {
                     for (d, &is_single) in ds.iter_mut().zip(&single) {
                         if is_single {
                             d.tracks = d.tracks.single_at(slot);
@@ -1887,8 +1902,8 @@ impl TrackApi {
         } else {
             let shown = changed.clone();
             self.w
-                .trial_light(Op::Batch(plan.take.clone()), |w| (full_price(&w.net, &priced, &charged, &plan.beyond), looks_after(&w.net, &shown)))
-                .map_or((0.0, vec![]), |(_, out)| out)
+                .trial_check(Op::Batch(plan.take.clone()), |w| (full_price(&w.net, &priced, &charged, &plan.beyond), looks_after(&w.net, &shown)))
+                .unwrap_or_else(|_| (0.0, vec![]))
         };
         self.rebuild_looks = looks;
         self.release(&plan.fresh.0, &plan.fresh.1);
