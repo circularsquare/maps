@@ -32,6 +32,7 @@
 // (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends). `?perfOff=singleWait` turns it off.
 
 import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
+import { CameraKey, type LocalCamera } from "./gl";
 import { TRAM_MARK, carsOf, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
 
@@ -141,6 +142,11 @@ export class TrainGuard {
   private trips: Float32Array | null = null;
   private epoch = NaN;
   private net: NetworkBuffers | null = null;
+  private view = new CameraKey();
+  private phases: Float32Array | null = null;
+  private meta: Float32Array | null = null;
+  private ends: Float32Array | null = null;
+  private nexts: Float32Array | null = null;
   /** lines worth guarding: sharing a track (an edge in one direction) with another line; with
    * conflicts, also those passing a flat crossing or a crossing junction move */
   private guardedTrack = new Uint8Array(0);
@@ -246,6 +252,7 @@ export class TrainGuard {
    */
   setNetwork(n: NetworkBuffers, touched?: EditTouched | null) {
     if (n === this.net) return;
+    this.view.reset();
     const was = this.net, kept = this.kept;
     this.net = n;
     this.kept = null;
@@ -690,14 +697,37 @@ export class TrainGuard {
     }
   }
 
+  clearLag(): boolean {
+    this.view.reset();
+    if (!this.lag.some((v) => v !== 0)) return false;
+    this.lag.fill(0);
+    return true;
+  }
+
+  draw(f: GuardFrame, lc: LocalCamera, version: number): boolean {
+    const n = this.net;
+    if (!n) return false;
+    // Even at a fixed time the view selects candidates and service edits replace tables in place.
+    const conflicts = this.crossings && f.close !== false;
+    if (this.view.same(lc, f.w, f.h, +conflicts, +this.singles, version) &&
+        f.time === this.lastTime && f.epoch === this.epoch && f.trips === this.trips &&
+        (f.bays ?? null) === this.baysFor && f.ends === this.ends && f.nexts === this.nexts &&
+        n.phases === this.phases && n.meta === this.meta) return false;
+    this.phases = n.phases;
+    this.meta = n.meta;
+    this.ends = f.ends;
+    this.nexts = f.nexts;
+    const changed = this.update(f, conflicts);
+    return this.steady(f, performance.now()) || changed;
+  }
+
   /**
    * Work out every guarded trip's lag for the frame; true when `lag` changed. Candidates are the
    * trips of guarded lines drawn in or near the view.
    */
-  update(f: GuardFrame): boolean {
-    const n = this.net;
-    if (!n || !n.pathTable || !n.pathEntry || !n.pathFrom || !n.pathLen) return false;
-    const conflicts = this.crossings && f.close !== false;
+  private update(f: GuardFrame, conflicts: boolean): boolean {
+    const n = this.net!;
+    if (!n.pathTable || !n.pathEntry || !n.pathFrom || !n.pathLen) return false;
     this.guarded = conflicts ? this.guardedAll : this.guardedTrack;
     const placed = this.placeLines(f);
     if (placed || f.trips !== this.trips || f.epoch !== this.epoch) this.remap(f);
@@ -970,7 +1000,7 @@ export class TrainGuard {
   }
 
   /** Before culling, so gathered trips and a full VAO share the same history. */
-  steady(f: GuardFrame, wallNow: number): boolean {
+  private steady(f: GuardFrame, wallNow: number): boolean {
     const { net, lag, lastTau, shownAt, steadyCounts, step } = this;
     if (!net || this.trips !== f.trips || this.epoch !== f.epoch) return false;
     const time = f.time - f.epoch;

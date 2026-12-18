@@ -981,7 +981,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     rnd.detailedTrains = zoom >= STATION_BOX_ZOOM && !opt.hollowTrains;
     const tw = interp(zoom, TRAIN_PX) * dpr * k;
     const wCss = vp[0] / dpr, hCss = vp[1] / dpr;
-    guardTrains(rnd, time, cam, a, project, wCss, hCss, zoom >= CONFLICT_ZOOM);
+    guardTrains(rnd, time, cam, lc, project, wCss, hCss, zoom >= CONFLICT_ZOOM);
     const sel = opt.selTrain;
     let gathered = false, pass0Count = rnd.tripCount, pass0Cars = rnd.maxCars, selIdx = -1, selCars = rnd.maxCars;
     if (rnd.trainCull) {
@@ -1117,9 +1117,9 @@ export function drawFrame(rnd: NetworkRenderer, cam: Camera, time: number, zoom:
 
 /** T-1965: hold trains in view back behind those ahead on their track (`TrainGuard`), and upload
  * their lags when they change. `w`, `h`: the view, CSS px; `close`: zoomed in to CONFLICT_ZOOM. */
-export function guardTrains(rnd: NetworkRenderer, time: number, cam: Camera, a: Anchor, project: Project, w: number, h: number, close: boolean) {
+export function guardTrains(rnd: NetworkRenderer, time: number, cam: Camera, lc: LocalCamera, project: Project, w: number, h: number, close: boolean) {
   const t0 = performance.now();
-  guardTrainsOn(rnd, time, cam, a, project, w, h, close);
+  guardTrainsOn(rnd, time, cam, lc, project, w, h, close);
   rnd.guardMs = performance.now() - t0;
 }
 
@@ -1141,21 +1141,17 @@ function postSteadyCounts(counts: SteadyCounts) {
   }, 1000);
 }
 
-export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, a: Anchor, globeProject: Project, w: number, h: number, close: boolean) {
+export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, lc: LocalCamera, globeProject: Project, w: number, h: number, close: boolean) {
   let changed = rnd.lagDirty;
   rnd.lagDirty = false;
   if (rnd.follow) {
     // the flat map's projection without an array a call (`projector` makes one each)
-    const m = cam.globe ? null : mul4(cam.merc, localToMercMatrix(a)), out = rnd.guardOut;
+    const m = cam.globe ? null : lc.m, out = rnd.guardOut;
     const project = m ? (x: number, y: number) => { clipToCss(m, x, y, w, h, out); return out; } : globeProject;
     const frame = { time, epoch: rnd.tripEpoch, trips: rnd.trips, ends: rnd.tripEnds, nexts: rnd.tripNexts, bays: rnd.tripBays, project, w, h, close };
-    changed = rnd.guard.update(frame) || changed;
-    changed = rnd.guard.steady(frame, performance.now()) || changed;
+    changed = rnd.guard.draw(frame, lc, rnd.tripVersion) || changed;
     postSteadyCounts(rnd.guard.steadyCounts);
-  } else if (rnd.guard.lag.some((v) => v !== 0)) {
-    rnd.guard.lag.fill(0);
-    changed = true;
-  }
+  } else changed = rnd.guard.clearLag() || changed;
   if (!changed || rnd.guard.lag.length !== rnd.tripCount || !rnd.tripCount) return;
   rnd.lagBufStale = true;
 }
