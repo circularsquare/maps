@@ -1,5 +1,7 @@
 # T-7000 plan: one owner decides which platforms a turning end uses
 
+**Call made mid-build, 12-18 14:11 (orchestrator, to t7000):** review findings: artifacts/trainworld/claude-reviews/t7000-review.md (FIX - 1, no plan change). Fix it, then run the full suite (agent_cargo.py test --full), gates --change refactor, changelog only if a player would notice, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written against master abe7e8859 by p7000, read only (nothing run). Paths are under `trainworld/sim/src/track/` unless
 they start with `app/` or `docs/`. Builder **Gemini Neon** for every landing. Her words (12-18, on T-6973's wrong A):
 "why do we have two methods for this that can disagree when picking the "A"? should these be unified in a more
