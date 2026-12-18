@@ -1,5 +1,6 @@
 // T-5816: a removal's stretches drawn ahead (`aheadParts` with `EdgeLook.spans`) and joined across edits (`mergeLook`).
 // Run with: npx vite-node src/map/lineAhead.test.ts (or imported in the game page through Vite)
+import { LANE_ONE } from "./networkTypes";
 import { mergeLook } from "../game/pending";
 import { newBand } from "./bandConstants";
 import { aheadParts, noAhead } from "./lineAhead";
@@ -13,7 +14,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 function strokes(colour: number): Strokes {
   const m = 10, seg = new Float32Array(4 * m);
   for (let k = 0; k < m; k++) seg.set([10 * k, 0, 10 * k + 10, 0], 4 * k);
-  return { seg, colour: new Uint32Array(m).fill(colour), edge: new Uint32Array(m).fill(1), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane: new Uint8Array(2 * m).fill(255), band: newBand(m), count: m };
+  return { seg, colour: new Uint32Array(m).fill(colour), edge: new Uint32Array(m).fill(1), level: new Float32Array(m), flags: new Float32Array(m), dist: new Float32Array(m), lane: new Uint8Array(2 * m).fill(LANE_ONE), band: newBand(m), count: m };
 }
 const net = { lines: strokes(7), track: strokes(0), edgePts: new Map([[1, new Float32Array([0, 0, 0, 100, 0, 0])]]) } as unknown as NetworkBuffers;
 const xs = (s: Strokes | null) => (s ? Array.from({ length: s.count }, (_, k) => s.seg[4 * k]) : []);
@@ -28,7 +29,7 @@ const xs = (s: Strokes | null) => (s ? Array.from({ length: s.count }, (_, k) =>
   assert(JSON.stringify(xs(p.track)) === JSON.stringify(kept), `track strokes: ${xs(p.track)}`);
   assert(JSON.stringify(xs(p.lines)) === JSON.stringify(kept), `line strokes: ${xs(p.lines)}`);
   const lanes = xs(p.track).map((_, k) => p.track!.lane![2 * k]);
-  assert(JSON.stringify(lanes) === JSON.stringify([255, 255, 255, 0, 0, 255, 255]), `lanes: ${lanes}`);
+  assert(JSON.stringify(lanes) === JSON.stringify([LANE_ONE, LANE_ONE, LANE_ONE, 0, 0, LANE_ONE, LANE_ONE]), `lanes: ${lanes}`);
 }
 
 // mergeLook: stretches of two edits join (the later winning where they overlap); a later look with none drops them

@@ -19,7 +19,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, TRAM_WIDTH, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, lineStripeFade, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
@@ -171,7 +171,9 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
   // thin out zoomed out and as double track opens into its two tracks close in
   // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
-  const bandOn = !rnd.lineBands || opt.paint || (rnd.trafficWidths && !rnd.trafficBands) ? 0 : bandStrength(wLine / dpr, lanes.grow);
+  const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes, TRAM_WIDTH) * (mute?.[0] ?? 1);
+  const foldWidth = c.through && !rnd.trafficWidths ? Math.min(narrowest, c.trackCap) : narrowest;
+  const bandOn = !rnd.lineBands || opt.paint || (rnd.trafficWidths && !rnd.trafficBands) ? 0 : bandStrength(wLine / dpr, lanes.gap, foldWidth / dpr);
   rnd.bandPx = bandOn * wLine / dpr;
   rnd.bandShiftM = rnd.bandPx / (pxPerUnitAt(zoom) * kAtY(0));
   rnd.bandOn = bandOn;
@@ -219,11 +221,12 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  return { u, mute, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx };
+  return { u, mute, bandOn, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx, narrowest };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, bareApart } = c;
+  const linesApart = lanes.t > 0 || G >= c.narrowest;
   const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
   if (redraw) {
     rnd.strokeInstances = 0;
@@ -234,7 +237,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     }
   }
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
-  const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all") => {
+  const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
     if (!s0 || !s0.count) return;
     gl.activeTexture(gl.TEXTURE0 + units.bends);
     gl.bindTexture(gl.TEXTURE_2D, s0.bendTex?.tex ?? null);
@@ -263,8 +266,9 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    const look = kind === 0 ? "rails" : kind === 1 && !rnd.trafficWidths ? "line" : "band";
-    const strokeModes = laneModes(lanes, bareApart, look);
+    const look = kind === 0 ? "rails" : kind === 1 && !blueprint && !rnd.trafficWidths ? "line" : "band";
+    const apart = look === "rails" ? bareApart : lanes.t > 0;
+    const strokeModes = laneModes(apart, look);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -273,8 +277,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
         if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
-        if (phase === "under" && cas === 0 && mode > 1) continue;
-        if (phase === "over" && mode <= 1) continue;
+        if (phase === "under" && cas === 0 && mode !== 1) continue;
+        if (phase === "over" && mode === 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);
         drawAll();
       }
@@ -300,12 +304,12 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
         gl.uniform1i(u.u_ahead, 0);
       }
     };
-    const drawLines = (c: number, phase: "all" | "under" | "over") => {
-      stroke(rnd.lines, 1, wLine, selLine, c, phase);
+    const drawLines = (c: number, phase: "all" | "under" | "over", blueprint = false) => {
+      stroke(rnd.lines, 1, wLine, selLine, c, phase, blueprint);
       // T-4114: lines drawn ahead of the network, over the others
       if (rnd.aheadVao) {
         gl.uniform1i(u.u_ahead, 1);
-        stroke(rnd.aheadVao, 1, wLine, selLine, c, phase);
+        stroke(rnd.aheadVao, 1, wLine, selLine, c, phase, blueprint);
         gl.uniform1i(u.u_ahead, 0);
       }
     };
@@ -314,14 +318,14 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
       const c = part === 2 ? 0 : cap;
       // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
-      if (!byOverlay && lanes.t > 0 && c === 0 && part !== 2) {
+      if (!byOverlay && linesApart && c === 0 && part !== 2) {
         drawTrack(c, "under");
         drawLines(c, "under");
         drawTrack(c, "over");
         drawLines(c, "over");
       } else {
         drawTrack(c, "all");
-        if (!byOverlay) drawLines(c, "all");
+        if (!byOverlay) drawLines(c, "all", part === 2);
       }
       // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
       if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {
@@ -418,7 +422,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
 /** The ghost, and a placed segment's stand-in until its network is drawn (T-1407), over the strokes' cached layer
  * (T-4136): a ghost that follows the pointer every frame redraws only itself, never the network under it. */
 function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, lc, vp, wLine, u, lanes, bareApart, stroke } = c;
+  const { zoom, dpr, opt, gl, lc, vp, wLine, u, bareApart, stroke } = c;
   if (!rnd.placed.length && !rnd.preview?.count && !rnd.marks.previewing) return;
   gl.useProgram(rnd.strokeProg);
   // (the cache's layer was drawn from the profit view's texture unit)
@@ -436,7 +440,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.bindVertexArray(g.vao);
     for (let layer = 0; layer < 3; layer++) {
       gl.uniform1i(u.u_ghost_layer, layer);
-      for (const mode of laneModes(lanes, bareApart, "rails")) {
+      for (const mode of laneModes(bareApart, "rails")) {
         gl.uniform1i(u.u_lane_mode, mode);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.count);
       }

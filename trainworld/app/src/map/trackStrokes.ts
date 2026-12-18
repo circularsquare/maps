@@ -3,6 +3,7 @@
 // `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
 // `facilityPlace`, `buildingNet`) so main-thread callers never pull worker code into the UI bundle.
 
+import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
 import { acrossDirection, axisAngle, writeAcross, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
@@ -82,11 +83,11 @@ export class StrokeBuilder {
     this.cap = cap;
   }
   /** pts: x, y, z triples; `stretch` as `Strokes.stretch`, for every segment added; `lane`: per point of
-   * `pts`, 0 single track to 255 double (`Strokes.lane`), or one value for all; `band`: per point, its
+   * `pts`, 0 single track to LANE_ONE double (`Strokes.lane`), or one value for all; `band`: per point, its
    * shift (line widths), `1 - width share` and metres (`Strokes.band`); `from`, if given, gets each
    * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `knot`: per point of
    * `pts`, its local knot position before adding the Traffic section's base */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array): number {
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
@@ -283,8 +284,9 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   // the points `from` to `to` with their lanes: each point takes its own segment's, the last its segment before
   spans.forEach(([a, z], i) => {
     const p = parts[i];
-    if (typeof lane === "number" || !lane.length) return b.add(p, TRACK, 0xffffffff, flags, false, 0, undefined, typeof lane === "number" ? lane : 255);
-    const l = Uint8Array.from({ length: z - a + 1 }, (_, i) => lane[Math.min(a + i, z - 1, lane.length - 1)]);
+    const encode = (v: number) => Math.round(v * LANE_ONE / 255);
+    if (typeof lane === "number" || !lane.length) return b.add(p, TRACK, 0xffffffff, flags, false, 0, undefined, typeof lane === "number" ? encode(lane) : LANE_ONE);
+    const l = Uint8Array.from({ length: z - a + 1 }, (_, i) => encode(lane[Math.min(a + i, z - 1, lane.length - 1)]));
     return b.add(p, TRACK, 0xffffffff, flags, false, 0, undefined, l);
   });
   const strokes = b.build();
@@ -304,7 +306,7 @@ export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
 }
 
 /** Parts as a placement preview, red when it cannot be built. */
-export function strokesFromParts(parts: Float32Array[], bad: boolean, placement = true, lane = 255, singles = 0): Strokes {
+export function strokesFromParts(parts: Float32Array[], bad: boolean, placement = true, lane = LANE_ONE, singles = 0): Strokes {
   const b = new StrokeBuilder();
   // (the first `singles` parts are one track each, drawn single width)
   parts.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | (bad ? F_BAD : 0), false, 0, undefined, i < singles ? 0 : lane));
@@ -330,7 +332,7 @@ export function addDrawn(
   d: DrawnEdge | null | undefined,
 ) {
   if (!d || kind === 4) {
-    b.add(pts, TRACK, edge, flags, false, 0, undefined, tracks >= 2 && kind !== 4 ? 255 : 0);
+    b.add(pts, TRACK, edge, flags, false, 0, undefined, tracks >= 2 && kind !== 4 ? LANE_ONE : 0);
     return;
   }
   if (oneStroke(d)) {
@@ -377,7 +379,7 @@ export function strokesFromRows(
 export function strokesFromEdges(lines: Float32Array[], singles = 0): Strokes {
   const b = new StrokeBuilder();
   // T-3956: the first `singles` lines are one track each, drawn single width
-  lines.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_PLACEMENT, false, 0, undefined, i < singles ? 0 : 255));
+  lines.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_PLACEMENT, false, 0, undefined, i < singles ? 0 : LANE_ONE));
   return b.build();
 }
 
@@ -647,7 +649,7 @@ export function nearestPoint(pts: Float32Array, x: number, y: number): [number, 
 export interface RailHit { x: number; y: number; slot: number; px: number; same: boolean }
 
 /** T-5836: the track of piece `e` (centre line `pts`) drawn nearest local point (x, y), `perPx` local units to a CSS px.
- * Tracks are the sim's rails as drawn (`slotLines`); a double drawn as one stroke has its two `lane/255 × laneOffPx`
+ * Tracks are the sim's rails as drawn (`slotLines`); a double drawn as one stroke has its two `lane/LANE_ONE × laneOffPx`
  * CSS px either side of the stroke on screen, where the shader puts them (`rnd.laneOffPx`); a piece drawn track by track
  * has them at their true places, as stored. */
 export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks" | "spread">, x: number, y: number, perPx: number, laneOffPx: number): RailHit | null {
@@ -662,7 +664,7 @@ export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" |
     const shift = (j: number) => {
       const t = j * 3;
       const axis = acrossDirection(axisAngle(a[t] - b[t], a[t + 1] - b[t + 1]), dx, dy);
-      const off = (typeof laneOf === "number" ? laneOf : laneOf[j]) / 255 * laneOffPx * perPx;
+      const off = (typeof laneOf === "number" ? laneOf : laneOf[j]) / LANE_ONE * laneOffPx * perPx;
       return { x: axis.x * off, y: axis.y * off };
     };
     const u = shift(i), v = shift(i + 1);

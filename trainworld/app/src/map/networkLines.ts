@@ -1,6 +1,7 @@
 // Worker-only line strokes, band points, train sample tables, and per-segment train speed
 // builders. Extracted from `network.ts`.
 
+import { LANE_ONE } from "./networkTypes";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
@@ -512,9 +513,9 @@ export function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: n
 const laneCum = new WeakMap<Float64Array, Float64Array>();
 /** The lane value (0-1) a fraction `f` of the way along an edge's drawn points. */
 function laneAlong(dr: LanePoints<Float64Array>, f: number): number {
-  if (typeof dr.lane === "number") return dr.lane / 255;
+  if (typeof dr.lane === "number") return dr.lane / LANE_ONE;
   const p = dr.lpts, n = p.length / 3;
-  if (n < 2) return dr.lane[0] / 255;
+  if (n < 2) return dr.lane[0] / LANE_ONE;
   let at = laneCum.get(p);
   if (!at) {
     at = new Float64Array(n);
@@ -532,7 +533,7 @@ function laneAlong(dr: LanePoints<Float64Array>, f: number): number {
   }
   const k = lo, s = Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
   const u = s > 0 ? Math.max(0, Math.min(1, (want - at[k - 1]) / s)) : 0;
-  return (dr.lane[k - 1] + (dr.lane[k] - dr.lane[k - 1]) * u) / 255;
+  return (dr.lane[k - 1] + (dr.lane[k] - dr.lane[k - 1]) * u) / LANE_ONE;
 }
 
 // Pair axes take priority to keep both rails on their tracks. Where the rails coincide,
@@ -730,13 +731,13 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
     // how far apart the tracks are (T-658), one value where the drawn piece's lanes are (NaN: they change along it)
     let lv = NaN;
     if (dr) {
-      if (typeof dr.lane === "number") lv = dr.lane / 255;
-      else if (dr.lpts.length < 6) lv = dr.lane[0] / 255;
+      if (typeof dr.lane === "number") lv = dr.lane / LANE_ONE;
+      else if (dr.lpts.length < 6) lv = dr.lane[0] / LANE_ONE;
       else {
         const L = dr.lane;
         let i = 1;
         while (i < L.length && L[i] === L[0]) i++;
-        if (i === L.length) lv = L[0] / 255;
+        if (i === L.length) lv = L[0] / LANE_ONE;
       }
     }
     if (!dr) continue;

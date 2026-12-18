@@ -1,18 +1,29 @@
+import { LANE_ONE } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, LINE_PAIR, type I5Break } from "../workers/railPolylines";
-import { acrossAt, bandAt, bandShiftAt, pitchAt } from "./bandConstants";
+import { acrossAt, bandAt, bandFraction, bandShiftAt, pitchAt } from "./bandConstants";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
-import { bandStrength, laneState, LANE_GROW_PX, LANE_M } from "./rendererParts";
+import { bandFold, bandStrength, LANE_M } from "./rendererParts";
 import { LINE_SCALE_MAX, LINE_SCALE_MIN, lineRampPx } from "./strokeWidth";
 import type { LineEntry } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
 
 function bandViews(k: number) {
   // The close fitting pitches at zoom 18 have no bands. Sample the last full shift instead.
-  const close = Math.log2(LANE_GROW_PX / (LANE_M * k * pxPerUnitAt(0)));
-  return [[12, LINE_SCALE_MAX], [12, 1], [14, 1], [15, 1], [close, 1], [close, LINE_SCALE_MIN]].map(([zoom, scale]) => {
+  const gap0 = LANE_M * k * pxPerUnitAt(0);
+  const close = (scale: number) => {
+    // Below zoom 15 the line ramp itself changes while finding the fold.
+    let zoom = 15;
+    for (let i = 0; i < 12; i++) {
+      const next = Math.log2(bandFold(lineRampPx(zoom, 1, scale)).start / gap0);
+      if (Math.abs(next - zoom) < 1e-6) return next;
+      zoom = next;
+    }
+    return zoom;
+  };
+  return [[12, LINE_SCALE_MAX], [12, 1], [14, 1], [15, 1], [close(1), 1], [close(LINE_SCALE_MIN), LINE_SCALE_MIN]].map(([zoom, scale]) => {
     const px = pxPerUnitAt(zoom), line = lineRampPx(zoom, 1, scale);
-    const on = bandStrength(line, laneState(zoom, k).grow);
+    const on = bandStrength(line, LANE_M * k * px);
     return { px, pitch: pitchAt(zoom, scale, k), width: line * on, on, perM: px * k };
   });
 }
@@ -27,12 +38,13 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const seg = side ? last : first, j = seg * 4;
   const x = s.seg[j + 2 * side], y = s.seg[j + 2 * side + 1];
   const axis = acrossAt(s.band, seg, side, s.seg);
-  const half = (s.lane?.[2 * seg + side] ?? 255) / 255 * HALF_GAP_M * kAtY(y, WORLD_ANCHOR);
+  const half = (s.lane?.[2 * seg + side] ?? LANE_ONE) / LANE_ONE * HALF_GAP_M * kAtY(y, WORLD_ANCHOR);
   const offset = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -half : half;
-  const shift = ({ pitch, width, on, perM }: ReturnType<typeof bandViews>[number]) => {
-    if (!s.band) return 0;
+  const shift = ({ px, pitch, width, on, perM }: ReturnType<typeof bandViews>[number]) => {
+    const rail = offset * px;
+    if (!s.band) return rail;
     const band = bandAt(s.band, seg, side, s.bends, pitch);
-    return bandShiftAt(band.slot, band.metres * perM, width, on);
+    return rail * (1 - bandFraction(on * band.widthLoss)) + bandShiftAt(band.slot, band.metres * perM, width, on);
   };
   return { x, y, px: x + axis.x * offset, py: y + axis.y * offset, axis, shift };
 }

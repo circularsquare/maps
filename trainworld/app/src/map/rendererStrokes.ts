@@ -5,7 +5,7 @@ import { F_HOLE, forPieces, planPatch, slotRanges, slotShare, wholeItems, wholeL
 import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather, bindBands } from "./strokeGather";
-import { type Strokes } from "./networkTypes";
+import { LANE_ONE, type Strokes } from "./networkTypes";
 import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
@@ -211,7 +211,7 @@ function valuesFor(s: Strokes, more?: { wmul?: Float32Array | null; full?: Float
   const given = more?.full instanceof Float32Array ? more.full : null, wm = more?.wmul ?? held;
   return [
     [sub(s.seg, 4), 16], [sub(s.colour, 1), 4], [sub(s.edge, 1), 4], [sub(s.level, 1), 4], [sub(s.flags, 1), 4], [speedOf, 4],
-    [lane ? sub(lane, 2) : (_, count) => new Uint8Array(count * 2).fill(255), 2],
+    [lane ? sub(lane, 2) : (_, count) => new Uint8Array(count * 2).fill(LANE_ONE), 2],
     [band ? sub(band, BAND_STRIDE) : (_, count) => new Int16Array(count * BAND_STRIDE), BAND_STRIDE * 2],
     [wm ? sub(wm, 3) : (_, count) => plainWmul(count), 12],
     [given ? sub(given, 2) : (start, count) => fullFrom(s, start, count), 8],
@@ -384,7 +384,7 @@ function sameBoxes(a: ChunkBoxes, b: ChunkBoxes): boolean {
 /** a stroke set's buffers after its attributes: `a_wmul`'s and `a_full`'s (`StrokeVao.caps`) */
 const WMUL = STROKE_ATTRIBS.length, FULL = WMUL + 1;
 /** each buffer of a set of no segments */
-const EMPTY: (() => ArrayBufferView)[] = [() => new Float32Array(4), () => new Uint32Array(1), () => new Uint32Array(1), () => new Float32Array(1), () => new Float32Array(1), () => new Float32Array(1).fill(160), () => new Uint8Array(2).fill(255), () => new Int16Array(BAND_STRIDE), () => plainWmul(1), () => new Float32Array(2)];
+const EMPTY: (() => ArrayBufferView)[] = [() => new Float32Array(4), () => new Uint32Array(1), () => new Uint32Array(1), () => new Float32Array(1), () => new Float32Array(1), () => new Float32Array(1).fill(160), () => new Uint8Array(2).fill(LANE_ONE), () => new Int16Array(BAND_STRIDE), () => plainWmul(1), () => new Float32Array(2)];
 
 /** T-4262: whether a patch's runs make every segment of the old set (`was` of them) again, where it was; a set cut
  * short at its end keeps the rest where it was, so is not (T-4508: its zoomed-out copies still held what was cut) */
@@ -395,7 +395,7 @@ export function unchangedRuns(runs: Int32Array, count: number, was: number): boo
 export function checkStrokes(rnd: NetworkRenderer, name: string, v: StrokeVao | null, s: Strokes) {
   if (!v?.attribs || !s.count) return;
   const gl = rnd.gl, n = s.count;
-  const want: ArrayBufferView[] = [s.seg, s.colour, s.edge, s.level, s.flags, s.speed ? shownSpeed(s.speed, s.trainSpeed) : new Float32Array(n).fill(160), s.lane ?? new Uint8Array(n * 2).fill(255), s.band ?? new Int16Array(n * BAND_STRIDE)];
+  const want: ArrayBufferView[] = [s.seg, s.colour, s.edge, s.level, s.flags, s.speed ? shownSpeed(s.speed, s.trainSpeed) : new Float32Array(n).fill(160), s.lane ?? new Uint8Array(n * 2).fill(LANE_ONE), s.band ?? new Int16Array(n * BAND_STRIDE)];
   const bad: string[] = [];
   v.attribs.forEach(({ buf, bytes }, i) => {
     const got = readSegs(rnd, v, buf, bytes), w = want[i];

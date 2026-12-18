@@ -1,6 +1,7 @@
 // T-5473: the sim's drawn geometry (`TrackApi.rail_polylines`, `line_polylines`, `stop_stand_points`; the layouts in
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
+import { LANE_ONE } from "../map/networkTypes";
 import type { Frame } from "../game/frame";
 import type { InvariantBreak } from "./protocolState";
 import { axisAngle } from "../map/bandConstants";
@@ -157,7 +158,7 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
       ab[i * PT_STRIDE + 2] = pts[j + 2];
       // Local Mercator flips y. Subtracting local Float32 positions loses the normal far from the anchor.
       across[i] = axisAngle(pts[j + 4], -pts[j + 5]);
-      const v = Math.round(255 * pts[j + 3]);
+      const v = Math.min(255, Math.round(LANE_ONE * pts[j + 3]));
       if (!i) lane = v;
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;

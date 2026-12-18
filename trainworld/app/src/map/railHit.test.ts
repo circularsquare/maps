@@ -2,6 +2,7 @@
 // station) the track under the pointer, the empty middle out of reach; a double drawn as one stroke zoomed out, its
 // middle with no one track told; once its tracks part on screen (`laneOffPx`), each.
 // Run with: npx vite-node src/map/railHit.test.ts
+import { LANE_ONE } from "./networkTypes";
 import { putShownNet, railHit, setPatchedNetReader } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -25,7 +26,7 @@ assert(r && near(r.px, 12), `the empty middle measures 12 px to the nearer track
 
 // a plain double whose two sim rails average to y = 1 (off the centre line y = 0), with non-identity slot order
 const plainPts = line(0), plain = { id: 2, tracks: 2 };
-putShownNet({ edgePts: new Map([[2, plainPts]]), edgeDraw: new Map([[2, { rails: [line(-1), line(3)], order: [1, 0], lane: 255 }]]) });
+putShownNet({ edgePts: new Map([[2, plainPts]]), edgeDraw: new Map([[2, { rails: [line(-1), line(3)], order: [1, 0], lane: LANE_ONE }]]) });
 r = railHit(plainPts, plain, 0, 0, perPx, 0);
 assert(r && r.same && near(r.y, 1) && near(r.px, 2), `zoomed out, one stroke: cached mean at y=1, no one track: ${JSON.stringify(r)}`);
 r = railHit(plainPts, plain, 0, -0.4, perPx, 3);
@@ -46,7 +47,7 @@ assert(r && r.slot === 0 && near(r.y, -4) && near(r.px, 1), `a single eased off 
 
 // a patched double (e.g. station spread right after an edit) overrides shownNet via setPatchedNetReader
 const patchPts = line(0), patchEdge = { id: 4, tracks: 2, spread: [1] };
-putShownNet({ edgePts: new Map([[4, line(0)]]), edgeDraw: new Map([[4, { rails: [line(-2), line(2)], order: [0, 1], lane: 255 }]]) });
+putShownNet({ edgePts: new Map([[4, line(0)]]), edgeDraw: new Map([[4, { rails: [line(-2), line(2)], order: [0, 1], lane: LANE_ONE }]]) });
 const patchedView = { edgePts: new Map([[4, patchPts]]), edgeDraw: new Map([[4, { rails: [line(-8), line(8)], order: [0, 1], lane: 0 }]]) };
 setPatchedNetReader(() => patchedView);
 r = railHit(patchPts, patchEdge, 0, -7.5, perPx, 0);

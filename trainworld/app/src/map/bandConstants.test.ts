@@ -116,10 +116,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   }
 }
 
-// every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, track and line, blueprint's middle eased
-// to all of it, high speed)
-const kinds: number[] = [];
-for (const tw of [1, TRAM_WIDTH]) for (const tk of [TRACK_K, LINE_K, 1]) for (const [, h] of [[0, 1] as const, ...HSR_WIDTH]) kinds.push(tw * tk * h);
+const kinds = [TRAM_WIDTH, TRACK_K, LINE_K, 1];
 const full = 1 - BAND_SHARE;
 let cases = 0;
 for (const kind of kinds) {
@@ -192,7 +189,7 @@ for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   // (no `lfd` here: a built line's scale never reads its piece's track count, T-6066)
   const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, bpShape: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
   assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr})`);
-  assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr})`);
+  assert(lineKOf(env(0)) === (tram ? TRAM_WIDTH : LINE_K), `only trams have their own line scale (tram ${tram}, high speed ${hsr})`);
 }
 // T-6164: two bands side by side carry about one lone line's ink at every zoom
 for (let z = 9.5; z <= 16; z += 0.5) {

@@ -26,6 +26,12 @@ export const lineRampPx = (zoom: number, dpr: number, k: number) => interp(zoom,
 export const trackPx = (zoom: number, dpr: number, k: number, overlay: boolean) => TRACK_K * trackRampPx(zoom, dpr, k, overlay);
 /** A Line view line's width alone on its track, device px, on any piece */
 export const linePx = (zoom: number, dpr: number, k: number) => LINE_K * lineRampPx(zoom, dpr, k);
+/** One Line-view track in device pixels. The centre spacing sets the lane width once the ramp ends. */
+export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: number; share: number; t: number }, tramWidth?: number) {
+  const ramp = tramWidth === undefined ? linePx(zoom, dpr, k) : lineRampPx(zoom, dpr, k) * tramWidth;
+  const lane = lanes.share * lanes.gap * dpr * (tramWidth ?? 1);
+  return ramp + (lane - ramp) * lanes.t;
+}
 /** A piece of `n` tracks `track` wide drawn as one stroke: what its tracks cover at their true spacing `G` (same units) */
 export const pieceOuterPx = (track: number, G: number, n: number) => track + (n - 1) * G;
 

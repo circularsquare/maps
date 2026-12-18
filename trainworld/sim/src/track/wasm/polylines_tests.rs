@@ -362,21 +362,55 @@ fn t6004_two_way_plain_double_is_one_stroke_on_the_middle() {
     check_i5(a, "t6004-double-line");
 }
 
-/// T-6004 (E19): island platforms push a double's tracks apart (station spreads): there a line keeps a stroke on each
-/// track (the plain double's one stroke is `t6004_two_way_plain_double_is_one_stroke_on_the_middle`).
 #[test]
-fn t6004_pushed_apart_double_keeps_a_stroke_per_track() {
+fn t6004_pushed_apart_double_is_one_stroke_on_the_middle() {
     let (a, l) = run(2, &[800.0, 4000.0, 7200.0], true, true);
     let net = &a.w.net;
-    let spread = net.spread_all();
     let lv = a.line_polylines_of(&[l]);
-    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let raw = &lv[1 + all.len() * LINE_STRIDE..];
     let rows = routed(&all);
-    let both = |e: u32| rows.iter().filter(|r| r[3] == e as f64).map(|r| r[4] as i64).collect::<std::collections::HashSet<i64>>().len() == 2;
-    let pushed: Vec<u32> = rows.iter().map(|r| r[3] as u32).filter(|&e| spread.pieces.contains(&e) && net.edge_tracks[e as usize] == 2 && both(e)).collect();
-    assert!(!pushed.is_empty(), "premise: the line runs both tracks of a pushed-apart double");
-    for &e in &pushed {
-        assert_eq!(both_track_strokes(&a, l, e), (0, 0), "piece {e}: a stroke per track");
+    let piece = edge_over(&a, 4000.0);
+    assert!(net.spread_all().pieces.contains(&piece));
+    let mut pitches = vec![];
+    let strokes: Vec<_> = all.iter().copied().filter(|s| s[8] as u32 & LINE_STROKE != 0).collect();
+    let mut windows = vec![];
+    for (i, &s) in strokes.iter().enumerate() {
+        if s[3] != piece as f64 || s[8] as u32 & LINE_PAIR == 0 {
+            continue;
+        }
+        let members: Vec<_> = rows.iter().filter(|r| r[14] == i as f64).collect();
+        assert!(members.iter().any(|r| r[4] != members[0][4]));
+        let samples = stroke_points(raw, s);
+        let (a, b) = (samples.clone().next().unwrap(), samples.clone().next_back().unwrap());
+        windows.push(if a[0] < b[0] { (a, b) } else { (b, a) });
+        for p in samples {
+            pitches.push(p[3]);
+            for r in &members {
+                // This fixture is straight. Compare at equal chainage even on the island taper.
+                let rail = row_pts(r, &pts);
+                let ab = rail.windows(2).find(|w| (w[0][0] - p[0]) * (w[1][0] - p[0]) <= 0.0).unwrap();
+                let y = ab[0][1] + (ab[1][1] - ab[0][1]) * (p[0] - ab[0][0]) / (ab[1][0] - ab[0][0]);
+                let d = (y - p[1]).abs() / net.k_at(p[1]);
+                assert!((d - p[3] * TRACK_PITCH_M / 2.0).abs() < 0.01, "{p:?} is {d} m from its rail");
+            }
+        }
+    }
+    // The middle stop cuts this straight piece into two windows. Neither rail may peel off there.
+    windows.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    assert_eq!(windows.len(), 2, "{windows:?}");
+    let ends = [net.edge_a[piece as usize], net.edge_b[piece as usize]].map(|n| net.node_x[n as usize]);
+    assert!((windows[0].0[0] - ends[0].min(ends[1])).abs() < 0.01 && (windows[1].1[0] - ends[0].max(ends[1])).abs() < 0.01, "{ends:?} {windows:?}");
+    let (left, right) = (windows[0].1, windows[1].0);
+    assert!((left[0] - right[0]).hypot(left[1] - right[1]) < 0.01);
+    assert!((left[3] - right[3]).abs() < 0.001 && (left[3] - 2.5).abs() < 0.001);
+    for r in rows {
+        if r[3] == piece as f64 {
+            assert!(r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0, "unpaired {r:?}");
+        }
+    }
+    for want in [1.0, 2.5] {
+        assert!(pitches.iter().any(|v| (v - want).abs() < 0.001), "missing {want} pitches: {pitches:?}");
     }
     check_i5(&a, "t6004-islands");
 }

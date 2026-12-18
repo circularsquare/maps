@@ -1013,7 +1013,7 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   checked++;
 }
 
-// The two separate tracks of one line join a pair stroke at its middle.
+// Pulling an unshared approach to the pair's middle would pinch the join.
 {
   const n = net([[1, 0, 1, [[0, 0], [400, 0]]], [2, 1, 2, [[400, 0], [900, 0]]]]);
   const rails = new Map(n.edges.map(({ id }) => {
@@ -1031,7 +1031,7 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   for (const i of [0, 1, 2]) {
     const ks = knotsOf(pair, i);
     const shift = ks.length ? ks[i === 2 ? 0 : ks.length - 1].m : 0;
-    assert(Math.abs([8, 4, 6][i] + shift - 6) < TOL, "pair joint");
+    assert(Math.abs(shift) < TOL, "unshared joint stays on its own rail");
     checked++;
   }
   assert(!read([first], true).prof[0], "lone stroke stays on its rail");

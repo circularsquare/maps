@@ -3,7 +3,7 @@
 // out, before the tracks part, the double is picked as one stroke. Built and blueprint, in either drawing order.
 // Run with: npx vite-node src/map/crossoverPick.test.ts
 import "./testLocation";
-import { F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
+import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -13,11 +13,11 @@ function assert(cond: unknown, msg: string): asserts cond {
 // (what `pick` imports touches the page when loaded, as picking-stacking.mjs stands it in)
 const g = globalThis as Record<string, unknown>;
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };
-const { pick, trackAt } = await import("./pick");
+const { pick, trackAt, linesAt } = await import("./pick");
 
 const HOST = 1, CROSS = 2;
 // local units are metres here: the double's centre line y = 0, the crossover from its y = -2 track to its y = +2 one
-const host = { edge: HOST, seg: [-50, 0, 50, 0], lane: 255 };
+const host = { edge: HOST, seg: [-50, 0, 50, 0], lane: LANE_ONE };
 const cross = { edge: CROSS, seg: [-10, -2, 10, 2], lane: 0 };
 
 function overlay(pieces: (typeof host)[], flags: number, pxPerM: number): Overlay {
@@ -44,7 +44,7 @@ function overlay(pieces: (typeof host)[], flags: number, pxPerM: number): Overla
     pickBandPx: 0,
     pickBand: null,
     lineWidths: null,
-    busesShown: false,
+    buses: { any: false },
     stationAt: () => -1,
   };
   return {
@@ -95,4 +95,13 @@ for (const [kind, flags] of [["built", 0], ["blueprint", F_BLUEPRINT]] as const)
     checks += near.length + 2;
   }
 }
-console.log(`crossoverPick: ${checks} checks passed`);
+
+const island = overlay([{ ...host, lane: 2.5 * LANE_ONE }], 0, 8);
+const rnd = island.renderer;
+rnd.net!.lines = { ...rnd.net!.track, colour: new Uint32Array([7]) } as NetworkBuffers["lines"];
+rnd.slotPx = 8;
+rnd.stationStyle = { halfPitchPx: 16 } as typeof rnd.stationStyle;
+for (const y of [-40, 40]) assert(linesAt(island, 0, y, null, 1)[0] === "7", "line missed at island rail");
+assert(!linesAt(island, 0, 0, null, 1).length, "picked a line through the island");
+for (const y of [15, -15, 60, -60]) assert(!linesAt(island, 0, y, null, 1).length, "picked a line away from the island rail at " + y);
+console.log(`crossoverPick: ${checks} crossover checks and 7 island checks passed`);

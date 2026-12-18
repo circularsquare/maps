@@ -141,9 +141,10 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   on screen no wider than one track, `bareApart`, about zoom 15.1 in New York) they are drawn as one stroke covering
   both, a track's width plus 4 m, so far out a double or four-track piece reads as one track; past that each is drawn
   on its own, a gap showing between them. In the Direction view that one stroke is split lengthwise, each half its own
-  track's colour (Anita 12-11). A line on a double is one stroke a line wide plus 4 m (lines sharing the track side by
-  side keep their slots, taking the pair's width as the bands fold) until 4 m is 7 px; from there each of its two
-  tracks has its own lane at ±2 m, from a line's width narrowing to 2.4 m by 10 px, and from 10 to 16 px to 1.92 m
+  track's colour (Anita 12-11). In Line view the width of each track of a line eases from its ramp to 2.4 m as
+  the 4 m spacing grows from 7 to 10 CSS px. A double draws as one stroke that width plus the spacing until
+  the gap between the two individual strokes can replace the centre stripe (zero for ordinary rail). From then
+  on each stroke follows its own track. As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A
@@ -162,7 +163,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   built; the station's box covers its tracks there, as wide as they are (`station_slots`). The station tool's ghost does the
   same for its box before the click (T-4991): `station_pick`'s rows hold each track's offset with the platforms' push (`pick_shifts`,
   the sim's own `spread_shifts_with_nodes` / `spread_groups`), while the track arrow ends stay at each track's current (pre-spread) drawn position (`pushed_at`, T-5090).
-  Two tracks of a piece are drawn as one stroke
+  For bare track, two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,
   draws each on its own (bare track: each track `trackPx` with a 1 px floor, as single track is,
@@ -211,9 +212,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other; on a
   piece drawn track by track (three or more tracks, or a double running ways of its own), on the track it runs on
   (T-4034, T-4038, above). On a double drawn as one stroke, a line's row on one of its tracks is drawn
-  on that track (folded onto the ribbon's middle until the tracks part), and a line over both tracks of a double is one
-  stroke on the middle of the two, ways of their own included, unless a station's platforms push them apart or one is
-  still planned (track-rules E19, T-6004). Under a line's two tracks is a band as wide as the pair or its traffic
+  on that track (folded onto the ribbon's middle until the tracks part). Where a line uses both tracks
+  of a built double between the same two places, one stroke follows their middle, including where
+  platforms push the tracks apart (track-rules E19). In Line view its width is one track's line
+  width plus the local spacing. Where the spacing exceeds that width the difference is transparent,
+  with a casing along each track. In Traffic view the two tracks sit over a band as wide as the pair or its traffic
   width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
   band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,
@@ -238,12 +241,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 - **High-speed track** [T-817, `F_HSR` in `map/network.ts`, the stroke shaders in
   `map/rendererShaders.ts`]: the centre stripe takes the casing colour on built track and the rail
-  colour on blueprints and the drawing ghost. Lines of high-speed trains carry it too, except in
-  side-by-side bands. Ordinary trains keep their ordinary line [T-1494]. Built high-speed track and
-  Line view's high-speed lines are wider as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11,
-  as wide from 13 (`HSR_WIDTH`) [T-1097]. Traffic width follows riders. In both views the stripe
-  on a built line fades in as the Line view width ramp rises from 3 to 5 CSS px (`HSR_STRIPE_PX`).
-  Its half-width is 18% of the drawn stroke, at least half a device pixel before fading. Bare track
+  colour on blueprints and the drawing ghost. Ordinary trains keep their ordinary line [T-1494]. Only built high-speed track gets
+  extra width as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11 and 1 from 13 (`HSR_WIDTH`)
+  [T-1097]. High-speed lines use ordinary rail widths. In Line view each built stroke has one
+  centred tram wire. It fades in as the individual line width rises from 3 to 5 CSS px
+  (`HSR_STRIPE_PX`). The space between the tracks replaces the wire as the gap widens.
+  Traffic width follows riders. Its stripe spans 36% of one track's line width, at least
+  one device pixel before fading with the Line view width ramp. Bare track
   uses its own width for the fade. Once the lanes part in Line view, the grey centre stripe
   on built high-speed track is half as wide, including on track without a line [T-6900].
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
@@ -330,7 +334,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
   piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
   in the widest ribbon there (ties: the longer piece, then the lower piece number), turned to its own way off the
-  node, so every branch starts where the line is. **A change of walk eases over a long S-curve** (T-2058,
+  node, so every branch starts where the line is. Without a shared ribbon, each approach meets
+  its own rail of the paired stroke. **A change of walk eases over a long S-curve** (T-2058,
   Anita: lines "never like suddenly turn or translate if they don't suddenly turn in the actual track"): a
   smoothstep 250 m long for ribbons of up to two lines and 50 m more per line beyond, at most 800 m (`SMOOTH_M`,
   `SMOOTH_PER_LINE_M`, `SMOOTH_MAX_M`), on the side with fewer lines (into the chain from a split; centred where
@@ -344,9 +349,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   on a narrower stretch shorter than its eases (a short passing loop) the line keeps its place. A line's band is drawn by knots (`BandProfile`, one per stroke,
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
-  centre line as double track grows to its two tracks (from about zoom 16.5), where the lines are
-  drawn over each other on the real tracks again. In Line view each parted track has its own casing
-  and the line draws nothing between them. Traffic keeps the pale rider band behind the tracks.
+  centre line as track spacing grows from 4 to 7 CSS px. In Line view this range scales down
+  with the narrowest line width, including muted trams and lines through station boxes. Traffic keeps the pale rider band behind the tracks.
   In the **Traffic view** (stage 2) the same ribbons and knots,
   each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
   stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at
@@ -645,7 +649,7 @@ number) and shows n as its symbol.
   face each other across a 6–80 m gap (at most 45°) fuse into one tapering box with end-cap rims, a faint
   grey tapered island surface between the inner tracks, and polygon picking across the interior.
 - **Inside the white** [T-236], over the crowd fill: the track and line strokes run through the
-  box (drawn where a stencil marks the white, no wider than 30% of it, without casing). Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998]. Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
+  box (drawn where a stencil marks the white, without casing, each track capped at 30% of the white before adding the spacing). Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998]. Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
 - **A platform each side, close in** [T-658c]: on a double-track station, or one where single track splits (T-3212, T-3564; flag 16 in the
   station buffer), each direction's riders stand on their own platform, from the outer edge of its track (2 m off
   the middle plus half a track, at every zoom, T-6143) out to the rim [T-1121], instead of filling half the box:

@@ -544,6 +544,8 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const p = pins.get(j);
     if (!p) return null;
     const o = outOf(k, end);
+    // Without another line to share a slot, each approach meets its own rail on the paired stroke.
+    if (c.read.pack && p.val.K === 1) return { ...o.val, m: 0 };
     const val = o.u[0] * p.u[0] + o.u[1] * p.u[1] >= 0 ? p.val : turned(p.val);
     const [x, y] = origins[2 * k + end];
     const shift = ((p.origin[0] - x) * o.u[1] - (p.origin[1] - y) * o.u[0]) / kAtY(y, WORLD_ANCHOR);

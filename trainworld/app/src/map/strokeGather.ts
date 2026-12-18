@@ -2,6 +2,7 @@
 // a set by ranges (strokeLod.ts) rebinds its ten attribute buffers for every range, in every pass, and
 // zoomed in that is hundreds of ranges a pass. Gathered, a pass is one draw of a few thousand instances.
 
+import { LANE_ONE } from "./networkTypes";
 import { BAND_ATTRS, BAND_STRIDE } from "./bandConstants";
 
 export function bindBands(gl: WebGL2RenderingContext, buf: WebGLBuffer, loc: (name: string) => number, start?: number) {
@@ -145,7 +146,7 @@ export class StrokeGather {
       if (cpu.band) copy(band, at * BAND_STRIDE, cpu.band, start * BAND_STRIDE, n * BAND_STRIDE);
       at += n;
     }
-    if (!cpu.lane) lane.fill(255, 0, total * 2);
+    if (!cpu.lane) lane.fill(LANE_ONE, 0, total * 2);
     if (!cpu.wmul) {
       wmul.fill(0, 0, total * 3);
       for (let i = 0; i < total; i++) wmul[i * 3] = 1;

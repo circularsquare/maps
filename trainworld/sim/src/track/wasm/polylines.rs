@@ -9,6 +9,7 @@ use crate::track::derived::DEntry;
 use crate::track::drawn::{spaced, Lead, Rail, SAME_S};
 use crate::track::geom::render_chainages;
 use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
+use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_MAX_M};
 use crate::track::service::LineSvc;
 
 /// Numbers per rail row, line entry row, stand row, platform way row, and per point (`polyline_strides`).
@@ -88,7 +89,7 @@ fn sample_mid(a: &Rail, b: &Rail, mut ss: Vec<f64>, backward: bool, out: &mut Ve
         let d = dx.hypot(dy);
         let gap = d / a.net.k_at(mid[1]);
         out.extend(mid);
-        out.push((gap / TRACK_PITCH_M).clamp(0.0, 1.0));
+        out.push(gap / TRACK_PITCH_M);
         out.extend(if d > 0.0 { [dx / d, dy / d] } else { [0.0; 2] });
     }
     ss.len()
@@ -369,7 +370,7 @@ impl LineRow<'_> {
     }
 }
 
-const PAIR_LIMIT_M: f64 = TRACK_PITCH_M + SAME_S;
+const PAIR_LIMIT_M: f64 = TRACK_PITCH_MAX_M + PLATFORM_STRIP_M + SAME_S;
 
 struct StrokeGroup {
     members: Vec<usize>,

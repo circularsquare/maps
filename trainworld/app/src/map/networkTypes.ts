@@ -16,6 +16,9 @@ export const BUS_CAR = [0.6, 0.9] as const;
  * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). The shader tells the size by it. */
 export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
 
+/** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */
+export const LANE_ONE = 36;
+
 /** Colour index of bare track (not a line). */
 export const TRACK = 0xffffff;
 /** Segment flags. */
@@ -94,7 +97,7 @@ export interface Strokes<P extends Pts = Float32Array> {
   /** a preview only (T-3137): the chevrons of the one-way track it would lay, `CHEVRON_STRIDE` numbers each */
   chevrons?: Float32Array;
   /** 2 per segment (T-658): how far apart its two tracks are drawn at its start and end, 0 (single
-   * track, one track on the centre line) to 255 (double track); absent: all double */
+   * track, one track on the centre line) to LANE_ONE (4 m), wider at islands; absent: all double */
   lane?: Uint8Array;
   /** Two end blocks per segment (bandConstants.ts), shared with Direction-view track tangents. */
   band?: Int16Array;
@@ -135,7 +138,7 @@ export interface DrawnEdge<P extends Pts = Float32Array> {
   rails: P[];
   /** Per slot from the left looking a->b (the sim's), its track's index in `ClockEdge.offsets` / `loose` (id order). */
   order: number[];
-  /** Per-vertex or uniform lane width (0 single track to 255 double) for a single-stroke double or split single; 0 when track-by-track or plain shifted single. */
+  /** Per-vertex or uniform lane width (0 single track, LANE_ONE per pitch) for a single-stroke double or split single; 0 when track-by-track or plain shifted single. */
   lane: number | Uint8Array;
 }
 

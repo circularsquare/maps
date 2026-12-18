@@ -14,6 +14,7 @@
 // network's arrays are views of the same buffers: so the write waits until the page draws the new
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
+import { LANE_ONE } from "./networkTypes";
 import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { writeLocal } from "./geo";
 import type { Strokes, TrackStrokes, LineStrokes } from "./networkTypes";
@@ -69,7 +70,7 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
     if (f === "trainSpeed" && a?.length === 0) out[f].fill(-1, to, to + n);
     else if (f === "band" && a) copyBands(out.band as Int16Array, to, a as Int16Array, 0, n, bendStart);
     else if (a) out[f].set(a, to * WIDTH[f]);
-    else if (f === "lane") out[f].fill(255, to * 2, (to + n) * 2);
+    else if (f === "lane") out[f].fill(LANE_ONE, to * 2, (to + n) * 2);
     else if (f === "knot") out[f].fill(-1, to * 2, (to + n) * 2);
     else if (f === "colour" || f === "edge" || f === "flags") out[f].fill(p[f] ?? 0, to, to + n);
   }

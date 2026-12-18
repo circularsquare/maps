@@ -28,7 +28,7 @@ import { circleTip, stationTip, trainTip, upgradeTip, type TipLine } from "./net
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
-import { pick, SLOP_PX, topSeg } from "./pick";
+import { lineSlop2, pick, SLOP_PX, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
@@ -231,15 +231,15 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   const reach = Math.max(SLOP_PX, ov.renderer.laneReachPx);
   const slop = reach * reach + 1;
   if (hit.kind === "line") {
-    const L = n.lines;
+    const L = n.lines, lineBest = lineSlop2(ov);
     // a selected line's highlight is drawn above the others (pick.ts)
     const sel = selection.peek();
     // as wide as drawn (traffic thickness, T-227), as pick() takes it
     const wide = ov.renderer.lineWidths, widePx = ov.renderer.slotPx;
     // side by side (T-1799) the band pick() hit, the selected line's only when that is it
     const bandPx = ov.renderer.pickBandPx, B = ov.renderer.pickBand;
-    let [i] = sel?.kind === "line" && (!(bandPx > 0) || sel.line === hit.line) ? topSeg(ov, L.seg, L.count, px, py, slop, B, bandPx, (j) => String(L.colour[j]) === sel.line, wide, widePx) : [-1];
-    if (i < 0) [i] = topSeg(ov, L.seg, L.count, px, py, slop, B, bandPx, (j) => String(L.colour[j]) === hit.line, wide, widePx);
+    let [i] = sel?.kind === "line" && (!(bandPx > 0) || sel.line === hit.line) ? topSeg(ov, L.seg, L.count, px, py, lineBest, B, bandPx, (j) => String(L.colour[j]) === sel.line, wide, widePx) : [-1];
+    if (i < 0) [i] = topSeg(ov, L.seg, L.count, px, py, lineBest, B, bandPx, (j) => String(L.colour[j]) === hit.line, wide, widePx);
     if (i < 0) return null;
     if (out) out.hot = { line: L.colour[i] };
     // T-473: the track under the line says its elevation and speed too; T-2387: the other lines on it

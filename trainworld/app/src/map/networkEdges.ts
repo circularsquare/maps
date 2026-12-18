@@ -1,6 +1,7 @@
 // Worker-only track edge piece builder, edge diffing/patching, single-lead crossover strokes,
 // and shared network build diagnostics (`netWork`, `netLaps`). Extracted from `network.ts`.
 
+import { LANE_ONE } from "./networkTypes";
 import type { ClockEdge, ClockState, EdgeRails } from "../workers/protocol";
 import { axisAngle } from "./bandConstants";
 import { anchor, kAtY, WORLD_ANCHOR, type Anchor, type Pts } from "./geo";
@@ -193,7 +194,7 @@ function pairLane(p: Pts, q: Pts, frame: Anchor, mid?: Pts, across?: Float32Arra
     const gap = Math.hypot(dx, dy) / kAtY(my, frame);
     // (vertices not across from each other are on different chainages: averaging them would cut corners)
     if (gap > 2 * HALF_GAP_M + 0.05) return null;
-    lane[i] = Math.round(255 * Math.max(0, Math.min(1, gap / (2 * HALF_GAP_M))));
+    lane[i] = Math.round(LANE_ONE * Math.max(0, Math.min(1, gap / (2 * HALF_GAP_M))));
   }
   return lane.every((v) => v === lane[0]) ? lane[0] : lane;
 }
@@ -230,7 +231,7 @@ function railPoints(given: Float64Array, tracks: Float64Array[], apart: boolean)
     const mid = new Float64Array(tracks[0].length), across = new Float32Array(mid.length / 3);
     const lane = pairLane(tracks[0], tracks[1], WORLD_ANCHOR, mid, across);
     if (lane !== null) {
-      if (near(mid, given, tol) && lane === 255) return { lpts: given, lane, across, src: null };
+      if (near(mid, given, tol) && lane === LANE_ONE) return { lpts: given, lane, across, src: null };
       return { lpts: mid, lane, across, src: segsOn(given, mid) };
     }
   }
@@ -270,7 +271,7 @@ export function splitPoints(pts: Float64Array, split: readonly SplitEnd[], lenM:
       if (m > 0 && m < lenM) cutM.push(m);
     }
   }
-  const value = (d: number) => Math.round(255 * splitValue(split, (d / len) * lenM, lenM));
+  const value = (d: number) => Math.round(LANE_ONE * splitValue(split, (d / len) * lenM, lenM));
   const cuts = cutM.map((m) => (m / lenM) * len).sort((x, y) => x - y);
   const out: number[] = [pts[0], pts[1], pts[2]], lane: number[] = [value(0)], src: number[] = [];
   let c = 0;

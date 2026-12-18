@@ -9,7 +9,7 @@ import { perfOff } from "../perfFlags";
 import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
-import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
+import { LANE_SHARE, SEL_SET_MAX, TRAM_WIDTH } from "./rendererShaders";
 
 /** The render epoch moves to the start of each game hour. */
 export const EPOCH_S = 3600;
@@ -26,8 +26,7 @@ export { BP_RAIL_SHARE } from "./strokeWidth";
  * 12); its true 3 m is wider only from about zoom 19. */
 export const TRAIN_PX: [number, number][] = [[10, 3], [11, 5.25], [12, 6], [15, 9]];
 export { LINE_PX } from "./strokeWidth";
-/** T-1097 (Anita: "a tad more visual weight, not much"): high-speed track and its lines this many
- * times as wide by zoom while drawn as one stroke in Line view. */
+/** Only built high-speed track gets extra weight while drawn as one stroke. */
 export const HSR_WIDTH: [number, number][] = [[9, 1.4], [11, 1.25], [13, 1]];
 export const HSR_STRIPE_PX = [3, 5] as const;
 
@@ -59,9 +58,8 @@ export function shownSpeed(limit: Float32Array, trains?: Float32Array): Float32A
  * across its rails, CSS px, with this much outline either side. */
 export const GHOST_MIN_PX = 4, GHOST_OUTLINE_PX = 1;
 /** Double track's two tracks (T-658): their centres 4 m apart on the ground, each a line's width
- * of LANE_SHARE of that (2.4 m) once apart. Where 4 m is LANE_GROW_PX on screen a double track's
- * stroke starts growing to the pair's width, which it reaches at LANE_PART_PX, where the two tracks
- * start parting; they are fully apart at LANE_APART_PX (zoom 16.7 to 17.2 in New York). */
+ * of LANE_SHARE of that (2.4 m) once apart. Widths ease toward their lanes between LANE_PART_PX and
+ * LANE_APART_PX. Each line splits when its natural gap can replace its centre stripe. */
 export const LANE_M = 2 * LANE_HALF_M, LANE_GROW_PX = 4, LANE_PART_PX = 7, LANE_APART_PX = 10;
 /** Past LANE_APART_PX each track narrows by up to LANE_NARROW (T-713, Anita: "reduce the width of
  * the individual tracks by around 20%" so the riders waiting behind them show), reached at
@@ -85,11 +83,19 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Even the quietest Traffic line needs its stripe at the same zoom as in Line view.
+// Even the quietest Traffic line needs its stripe when the width ramp rises.
 export const lineStripeFade = (linePx: number) => smoothstep(...HSR_STRIPE_PX, linePx);
 
-export const bandStrength = (linePx: number, grow: number) =>
-  smoothstep(BAND_FOLD_PX[0], BAND_FOLD_PX[1], linePx) * (1 - grow);
+// Slot offsets must be gone by the first possible split, including a muted tram.
+export function bandFold(linePx: number, narrowest = TRAM_WIDTH * linePx) {
+  const end = Math.min(LANE_PART_PX, narrowest);
+  return { start: end * LANE_GROW_PX / LANE_PART_PX, end };
+}
+
+export function bandStrength(linePx: number, gap: number, narrowest?: number) {
+  const { start, end } = bandFold(linePx, narrowest);
+  return smoothstep(...BAND_FOLD_PX, linePx) * Math.max(0, Math.min(1, (end - gap) / (end - start)));
+}
 
 /** The widths double track is drawn with at `zoom`, by the size of 4 m on screen at scale `k`: the gap in CSS
  * px, the growth and parting (0-1, width ramps only: every track sits at its true offset at every zoom, track-rules
@@ -105,14 +111,11 @@ export function laneState(zoom: number, k = kAtY(0)) {
  * (`bareApart`: 4 m on screen wider than one track), half of 4 m on screen, its true place; else 0, the two drawn as
  * one stroke. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
 export const laneOffPx = (lanes: { gap: number }, bareApart: boolean) => (bareApart ? 0.5 * lanes.gap : 0);
-/** T-6112: the lane modes (`u_lane_mode`) a stroke set is drawn in, in order: track by track (2, 3, and 1 the band
- * between) once its tracks are drawn apart, else as one stroke (0). Rails (track of every look, and the ghost) part
- * where `bareApart`, their band (only high-speed track's centre line) after their tracks so it shows where blueprint's
- * overlap. Lines and previews part at `t`, with a band underneath only for Traffic and previews. */
-export function laneModes(lanes: { t: number }, bareApart: boolean, look: "rails" | "line" | "band") {
-  if (look === "rails") return bareApart ? [2, 3, 1] : [0];
-  if (lanes.t <= 0) return [0];
-  return look === "line" ? [2, 3] : [1, 2, 3];
+/** Rails put the grey stripe last so blueprint rails cannot cover it. Traffic and previews put the band first. */
+export function laneModes(apart: boolean, look: "rails" | "line" | "band") {
+  if (!apart || look === "line") return [0];
+  if (look === "rails") return [2, 3, 1];
+  return [1, 2, 3];
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is

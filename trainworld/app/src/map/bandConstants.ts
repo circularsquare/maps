@@ -16,12 +16,13 @@ export const FIT_UNITS = pitchUnits(15);
 /** Slot `slot` of a ribbon of `n` lines: its shift left of the ribbon's middle, line widths. Slots are
  * BAND_SHARE apart, the same for every line, so trains, chevrons and picking read one pitch. */
 export const slotShift = (n: number, slot: number) => BAND_SHARE * ((n - 1) / 2 - slot);
+export const bandFraction = (out: number) => Math.min(1, Math.max(0, out / (1 - BAND_SHARE)));
 /** T-5398: a line's base width before any pair adjustment, line widths, from its track kind's width `kind` (tram, single or double
  * track, high speed) and `out`, how far it has narrowed into a band (`bandOn` x `1 - width share`, 0 alone
  * to 1 - BAND_SHARE in a ribbon): alone `kind`, in a ribbon exactly its slot's BAND_SHARE whatever the
  * kind, so bands tile with no gap for the track to show through and no overlap. `BAND_WIDTH_GLSL` is
  * the same for the stroke shader. */
-export const bandWidth = (kind: number, out: number) => (kind + (1 - kind) * Math.min(1, Math.max(0, out / (1 - BAND_SHARE)))) * (1 - out);
+export const bandWidth = (kind: number, out: number) => (kind + (1 - kind) * bandFraction(out)) * (1 - out);
 const PAIR_HALF = 1.1 / 2;
 export function pairExtra(lonePx: number, linePx: number, gapPx: number, n: number) {
   return Math.max(0, PAIR_HALF * lonePx - bandPitch(linePx) + gapPx / 2) * Math.max(0, 1 - Math.abs(n - 2));

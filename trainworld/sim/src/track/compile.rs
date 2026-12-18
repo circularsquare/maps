@@ -428,11 +428,9 @@ impl Network {
         tr.partner.filter(|&q| q != t && !self.drawn_by_track(tr.piece))
     }
 
-    /// T-6004 (track-rules E19): whether a line's rows on both tracks of piece `e` are drawn as one stroke on the middle
-    /// of the two: a double (ways of their own included) with neither track still in the blueprint nor pushed aside by
-    /// a station's platforms, so the stroke stays between its rails and a planned track still shows as planned.
+    /// A planned track still needs its own blueprint stroke.
     pub fn shares_line_stroke(&self, e: u32) -> bool {
-        self.edge_ok(e) && self.edge_tracks[e as usize] == 2 && !self.edge_planned(e) && !self.spread_all().pieces.contains(&e)
+        self.edge_ok(e) && self.edge_tracks[e as usize] == 2 && !self.edge_planned(e)
     }
 
     /// The entry running `dir` on piece `e` on the first track (in id order) that runs that way: how an entry that
