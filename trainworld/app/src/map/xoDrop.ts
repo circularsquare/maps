@@ -7,7 +7,7 @@ import { clickWorld } from "./clickMap";
 import { pointerLocal } from "./pick";
 import { TRACK_EDGE_PX } from "./toolParts";
 import { edgeById } from "./trackSnap";
-import { drawnLines, railHit, strokesFromDrawn } from "./trackStrokes";
+import { pieceStrokes, railHit } from "./trackStrokes";
 import type { Tools } from "./tools";
 
 export interface DroppableXo {
@@ -76,16 +76,7 @@ export function xoAt(tk: Tools, px: number, py: number): DroppableXo | null {
 
 function drawXoPreview(tk: Tools, edge: number) {
   const n = tk.pickNet;
-  const pts = n?.edgePts.get(edge), d = n?.edgeDraw?.get(edge);
-  const strokes: { pts: Float32Array; lane: number | Uint8Array }[] = [];
-  if (d) {
-    const lines = drawnLines(d);
-    const lane = lines.length === 1 ? d.lane : 0;
-    for (const l of lines) if (l.length >= 6) strokes.push({ pts: l, lane });
-  } else if (pts && pts.length >= 6) {
-    strokes.push({ pts, lane: 0 });
-  }
-  tk.overlay.renderer.setPreview(strokes.length ? strokesFromDrawn(strokes, true, false) : null);
+  tk.overlay.renderer.setPreview(n ? pieceStrokes(n, [edge], true, false) : null);
   tk.overlay.invalidate();
 }
 

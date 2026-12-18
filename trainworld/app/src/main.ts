@@ -51,6 +51,7 @@ import { baseTrips, incomeByDay, lastSaved, moneyState } from "./game/money";
 import { lineRunFactor } from "./game/regionMoney";
 import { stretchMoney } from "./game/stretchMoney";
 import { faresOf } from "./game/fareCurve";
+import { hoverPath } from "./map/lineToolAhead";
 import { live } from "./map/live";
 import { setBasemapLabels, setBasemapLanguage, setBasemapShade, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
 import { townVersion } from "./map/townArea";
@@ -441,6 +442,7 @@ client.onState = (s) => {
     const mp = buildMovePlanDraw(world.peek(), renderer.net);
     renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);
     blueprintBox.refreshHighlight();
+    hoverPath();
     overlay.invalidate();
   };
   // T-1071: a train count is drawn from the moment it takes effect, with its own trips

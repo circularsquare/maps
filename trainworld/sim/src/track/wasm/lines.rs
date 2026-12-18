@@ -369,44 +369,15 @@ impl TrackApi {
     /// 11 `OneWayReach`/`NoWayBack`, 12 `NoRoomForCrossovers` with `a`, `b` its stations), else `-1` so the
     /// bulk tier stands. `edges` are the existing edges the click leaves drawn.
     pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
-        let Some(before) = self.w.net.line_data(line) else { return vec![] };
-        if before.bus.is_some() || before.ferry.is_some() {
-            return vec![];
-        }
+        let Some(before) = self.preview_rail_line(line) else { return vec![] };
         let was_stop = crate::track::runs::stops_at(&before.runs, station);
         let prev_stops = before.stops;
         let prev_app = crate::track::net::app_path(&before.path);
         let prev_turns = turn_nodes(&self.w.net, &prev_stops, &before.path);
-        let (tier, a_node, b_node, edges) = self.dry(false, |a| {
-            let r = a.toggle_stop(line, station);
-            if r != 0 {
-                let (refused, a_node, b_node) = a.issues.iter().find_map(|i| match i {
-                    Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
-                    Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
-                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
-                    Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
-                    _ => None,
-                }).unwrap_or((-1.0, -1.0, -1.0));
-                return (refused, a_node, b_node, vec![]);
-            }
-            let Some(ld) = a.w.net.line_data(line) else {
-                return (-1.0, -1.0, -1.0, vec![]);
-            };
+        self.dry_path(line, |a| a.toggle_stop(line, station), |net, ld| {
             let adds = !was_stop && (crate::track::runs::stops_at(&ld.runs, station) || ld.stops.len() > prev_stops.len());
-            let (tier, at) = if adds { insert_tier(&a.w.net, &prev_app, &prev_turns, &ld.stops, &ld.path) } else { (-1.0, -1.0) };
-            let edges = drawn_edges(&a.w.net, line, &ld);
-            (tier, at, -1.0, edges)
-        }).value;
-        let mut out = Vec::with_capacity(3 + edges.len());
-        out.push(tier);
-        out.push(a_node);
-        out.push(b_node);
-        for e in edges {
-            if self.w.net.edge_ok(e) {
-                out.push(e as f64);
-            }
-        }
-        out
+            if adds { insert_tier(net, &prev_app, &prev_turns, &ld.stops, &ld.path) } else { (-1.0, -1.0) }
+        })
     }
     /// T-4097 / T-5416 §2.3: the line tool's plain click on a stop: every visit of `station` out, never refusing.
     pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
@@ -1078,6 +1049,42 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    pub(super) fn preview_rail_line(&self, line: u32) -> Option<LineData> {
+        self.w.net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none())
+    }
+
+    pub(super) fn dry_path(&mut self, line: u32, edit: impl FnOnce(&mut Self) -> u32, taken: impl FnOnce(&Network, &LineData) -> (f64, f64)) -> Vec<f64> {
+        let (tier, a_node, b_node, edges) = self.dry(false, |a| {
+            let r = edit(a);
+            if r != 0 {
+                let (refused, a_node, b_node) = a.issues.iter().find_map(|i| match i {
+                    Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
+                    Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
+                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
+                    Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
+                    _ => None,
+                }).unwrap_or((-1.0, -1.0, -1.0));
+                return (refused, a_node, b_node, vec![]);
+            }
+            let Some(ld) = a.w.net.line_data(line) else {
+                return (-1.0, -1.0, -1.0, vec![]);
+            };
+            let (tier, at) = taken(&a.w.net, &ld);
+            let edges = drawn_edges(&a.w.net, line, &ld);
+            (tier, at, -1.0, edges)
+        }).value;
+        let mut out = Vec::with_capacity(3 + edges.len());
+        out.push(tier);
+        out.push(a_node);
+        out.push(b_node);
+        for e in edges {
+            if self.w.net.edge_ok(e) {
+                out.push(e as f64);
+            }
+        }
+        out
+    }
+
     /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router;
     /// on failure, caches `short_room_for_insert` so a click after hover does not re-search.
     fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce) -> Result<Runs, Option<(u32, u32)>> {

@@ -31,6 +31,24 @@ fn detour_line() -> (TrackApi, u32, [u32; 4], u32) {
     (t, l, [a, x1, x2, b], far)
 }
 
+#[test]
+fn t6910_via_path_is_the_click() {
+    let (mut a, l, _, far) = detour_line();
+    let x = node(&mut a.w, 0.0, 20000.0, 0);
+    let y = node(&mut a.w, 4000.0, 20000.0, 0);
+    let apart = single_edge(&mut a.w, x, y, &[]);
+    let before = a.w.net.line_path(l).to_vec();
+    assert_eq!(a.via_path(l, apart, 0, 0.5), [3.0, -1.0, -1.0]);
+    let hover = a.via_path(l, far, 0, 0.5);
+    assert!(hover[3..].contains(&(far as f64)));
+    assert!(a.line_vias(l).is_empty());
+    assert_eq!(a.w.net.line_path(l), before);
+    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    let edges = lines::drawn_edges(&a.w.net, l, &a.w.net.line_data(l).unwrap());
+    assert_eq!(hover[3..], edges.into_iter().map(f64::from).collect::<Vec<_>>());
+    assert_ne!(a.add_line_via(l, apart, 0, 0.5), 0);
+}
+
 fn detour_leg(t: &TrackApi, n: u32, middle: u32) -> u32 {
     let net = &t.w.net;
     (0..net.edge_count() as u32).find(|&e| {

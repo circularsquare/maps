@@ -572,8 +572,9 @@ export type ToClock =
       kind: "query";
       seq: number;
       q:
-        /** T-5875: dry run of `toggle_stop`, returning `[tier, reversalNode, ...existingEdgeIds]` (`tier = -1` keeps bulk tier). */
+        /** Both dry clicks return `[tier, a, b, ...existingEdgeIds]` so the tag and path share one answer. */
         | { what: "clickPath"; line: number; station: number }
+        | { what: "viaPath"; line: number; edge: number; slot: number; at: number }
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }
         | { what: "loopTiers"; line: number }

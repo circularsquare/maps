@@ -1220,9 +1220,12 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 (New line, name it, click stations; [ui-inspectors.md](ui-inspectors.md)) and its stops edited from
 the line panel (Edit stops). Map clicks price every insertion slot on the one cycle router (`choose_runs`,
 `route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
-keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
-preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
-drawing only existing track where the click lays new crossovers. For edits covered by R77, the game
+keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). Hovering over a station marker runs
+the plain click in dry mode (`click_path`). When the answer arrives, a ghost band shows the path and return
+on existing track only, across the whole piece even on multi-track segments. A refusal draws nothing. The band
+clears on leaving the marker or clicking it and stays off until the pointer leaves a clicked marker. Holding
+Shift over a station hides the band. Pressing or releasing Shift updates the preview on the next pointer move.
+For edits covered by R77, the game
 then puts the whole list in the quickest order found in that same undo step. Hover skips this step (E25).
 End the line here keeps the selected station at the end.
 Ties within 0.001 s in
@@ -1301,7 +1304,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   **Waypoints** (T-4929, T-4984; `lineVia`, `dropVia`, `moveVia`, `TrackApi::add_line_via`, `drop_line_via`, `move_line_via`, `line_vias`; the rules in
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
-  under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping. On touch, the
+  under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
+  Shift over track previews the same band from a dry `add_line_via` (`via_path`), using the first spot hovered
+  on that track of the piece. On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
   a refusal says "No route passes this track." (no route passes it, or the stretch holds 4 already), or the worker's own

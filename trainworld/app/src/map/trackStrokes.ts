@@ -313,6 +313,22 @@ export function strokesFromParts(parts: Float32Array[], bad: boolean, placement 
   return b.build();
 }
 
+export function pieceStrokes(n: NetworkBuffers, edges: Iterable<number>, bad: boolean, placement: boolean): Strokes | null {
+  const strokes: { pts: Float32Array; lane: number | Uint8Array }[] = [];
+  for (const edge of edges) {
+    const d = n.edgeDraw?.get(edge);
+    if (d) {
+      const lines = drawnLines(d);
+      const lane = lines.length === 1 ? d.lane : 0;
+      for (const l of lines) if (l.length >= 6) strokes.push({ pts: l, lane });
+    } else {
+      const pts = n.edgePts.get(edge);
+      if (pts && pts.length >= 6) strokes.push({ pts, lane: 0 });
+    }
+  }
+  return strokes.length ? strokesFromDrawn(strokes, bad, placement) : null;
+}
+
 /** T-5146: rendered track polylines with their per-piece (or per-vertex) lane widths as a preview stroke set */
 export function strokesFromDrawn(parts: readonly { pts: Float32Array; lane: number | Uint8Array }[], bad: boolean, placement = false): Strokes {
   const b = new StrokeBuilder();

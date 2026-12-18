@@ -67,6 +67,7 @@ import { checkGhost, nameAhead, stationClick, placePending, layout } from "./sta
 import { askLegs, onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
+import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, hasXoHover, xoHover, xoHoverVersion } from "./xoDrop";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
@@ -201,6 +202,8 @@ export class Tools {
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
+      if (tool.peek() === "line") this.stops?.leaveMap();
+      hoverPath(null);
       if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && tool.peek() !== "point" && !hasXoHover())) return;
       if (tool.peek() === "track" && this.start) return;
       this.hover = this.hoverBeside = null;
@@ -316,7 +319,10 @@ export class Tools {
       this.ghostSpent = false;
       if (tool.value !== "delete") clearDelHover(this);
       if (tool.value !== "point" || touchInput.peek()) this.pointSpot = null;
-      if (tool.value !== "line") clearXoHover(this);
+      if (tool.value !== "line") {
+        clearXoHover(this);
+        hoverPath(null);
+      }
       this.place();
     });
     // T-1039: a run ends with the track tool however it is left (a game loaded sets the tool directly)
@@ -324,6 +330,8 @@ export class Tools {
     effect(() => {
       const active = tool.value === "line" ? lineDraft.value.line : null;
       const w = world.value;
+      if (active !== this.editingLine || !w) hoverPath(null);
+      else hoverPath();
       if (active !== this.editingLine) {
         clearXoHover(this);
         const prev = this.editingLine;
@@ -523,14 +531,12 @@ export class Tools {
     if (d) return d.move(e);
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
     if (t === "line") {
-      if (this.busStops?.active) {
-        clearXoHover(this);
-        this.busStops.hover(e.point.x, e.point.y, this.noSnap);
-      } else if (this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey, () => !!this.viaTrack(e.point.x, e.point.y))) {
-        clearXoHover(this);
-      } else {
-        xoHover(this, e.point.x, e.point.y);
-      }
+      const bus = this.busStops?.active;
+      const hit = !bus && this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
+      if (bus || hit) clearXoHover(this);
+      hoverPath(typeof hit === "object" ? hit : null);
+      if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap);
+      else if (!hit) xoHover(this, e.point.x, e.point.y);
     }
     this.streetSwitch();
     this.ghostSpent = false;

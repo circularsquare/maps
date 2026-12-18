@@ -20,10 +20,12 @@ import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
 import { TRACK_EDGE_PX } from "./toolParts";
 import { edgeById } from "./trackSnap";
+import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
 
 export function lineClick(tk: Tools, e: MapMouseEvent) {
+  hoverPath(null);
   if (tk.busStops?.active) return tk.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
   const n = tk.pickNet;
   if (!n) return;

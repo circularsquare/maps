@@ -16,6 +16,7 @@ type QueryHandlers = {
 };
 
 const QUERY_HANDLERS: QueryHandlers = {
+  viaPath: (a, q) => a.via_path(q.line, q.edge, q.slot, q.at),
   clickPath: (a, q) => a.click_path(q.line, q.station),
   stopTiers: (a, q) => a.stop_tiers(q.line),
   markerTiers: (a, q) => a.marker_tiers(q.line),

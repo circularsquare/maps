@@ -1,10 +1,5 @@
-// T-4147: the line tool's stop click drawn at the click. While the pointer is over a station of the line or one it could
-// take, its path once taken out or added is read (`clickPath`, T-4097: the worker's own toggle, read again after each
-// edit sent, queued through `pointerRead` so sweeping across stops never stacks worker reads); a click on it then draws
-// that path before the worker has applied the edit (its word follows a moment later and replaces it). T-4170: with the
-// line edits' other guesses from their op (game/editGuess.ts): a removed end stop's path cut back, a line deleted, its
-// colour, the panel's switches.
-
+import { pieceStrokes } from "./trackStrokes";
+import type { NetworkBuffers } from "./networkTypes";
 import { stopsQueued, world } from "../game/world";
 import { rgb } from "../game/palette";
 import { editsSentCount, type Show } from "../game/pending";
@@ -14,40 +9,75 @@ import { pointerRead } from "../workers/oneRead";
 import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead";
 import { live } from "./live";
 
-/** the last path read: the game and the count of edits sent when it was posted (the worker reads in message order, so it
- * is of the model those edits left), so a click after any later edit draws nothing from it */
-const read = { game: -1, after: -1, line: -1, station: -1, edges: null as number[] | null, tier: -1, a: -1, b: -1 };
-const readFor = (line: number, station: number) => read.game === gameStamp.peek() && read.after === editsSentCount() && read.line === line && read.station === station;
+export type PathTarget = Extract<Parameters<typeof queryClock>[0], { what: "clickPath" | "viaPath" }>;
+type PathRead = { game: number; after: number; target: PathTarget; data: Float64Array | null };
+let read: PathRead | null = null;
+let current: PathTarget | null = null;
+let drawn: { data: Float64Array; net: NetworkBuffers } | null = null;
 
-/** The pointer is over `station`'s marker while line `line` is edited. */
-export function hoverStop(line: number, station: number, landed?: () => void) {
-  if (readFor(line, station)) return;
+// The worker reads in message order. Within a track slot, keep the first spot so movement along it costs one read.
+function readFor(target: PathTarget) {
+  if (!read || read.game !== gameStamp.peek() || read.after !== editsSentCount()) return null;
+  const t = read.target;
+  if (t.line !== target.line) return null;
+  const same = t.what === "clickPath"
+    ? target.what === t.what && t.station === target.station
+    : target.what === t.what && t.edge === target.edge && t.slot === target.slot;
+  return same ? read : null;
+}
+
+function askPath(target: PathTarget, landed?: () => void) {
+  if (readFor(target)) return target;
   pointerRead.ask(() => {
-    if (readFor(line, station)) return;
-    const game = gameStamp.peek(), after = editsSentCount();
-    Object.assign(read, { game, after, line, station, edges: null, tier: -1, a: -1, b: -1 });
-    return queryClock({ what: "clickPath", line, station }).then((d) => {
-      if (read.game === game && read.after === after && read.line === line && read.station === station) {
-        read.tier = d && d.length >= 3 ? d[0] : -1;
-        read.a = d && d.length >= 3 ? d[1] : -1;
-        read.b = d && d.length >= 3 ? d[2] : -1;
-        read.edges = d && d.length > 3 ? Array.from(d.subarray(3)) : null;
-        landed?.();
-      }
+    if (readFor(target)) return;
+    const request: PathRead = { game: gameStamp.peek(), after: editsSentCount(), target, data: null };
+    read = request;
+    return queryClock(target).then((data) => {
+      if (readFor(target) !== request) return;
+      request.data = data;
+      hoverPath();
+      landed?.();
     });
   }, "map");
+  return target;
+}
+
+export function hoverStop(line: number, station: number, landed?: () => void) {
+  return askPath({ what: "clickPath", line, station }, landed);
+}
+
+export function hoverVia(line: number, spot: { edge: number; slot: number; at: number }) {
+  return askPath({ what: "viaPath", line, ...spot });
+}
+
+export function hoverPath(target: PathTarget | null = current) {
+  current = target;
+  const overlay = live.overlay, net = overlay?.renderer.net;
+  const data = target && readFor(target)?.data;
+  if (overlay && net && data && data.length > 3) {
+    if (drawn?.data === data && drawn.net === net) return;
+    drawn = { data, net };
+    overlay.renderer.setPreview(pieceStrokes(net, data.subarray(3), false, true));
+  } else {
+    if (!drawn) return;
+    drawn = null;
+    overlay?.renderer.setPreview(null);
+  }
+  overlay?.invalidate();
 }
 
 /** Dry-run `[tier, a, b]` for the hovered station (`a`: reversal node for tier 4, or `from`/`to` stations for tier 12), or null when unavailable or unused (-1). */
 export function hoverTier(line: number, station: number): [number, number, number] | null {
-  return readFor(line, station) && read.tier >= 0 ? [read.tier, read.a, read.b] : null;
+  const data = readFor({ what: "clickPath", line, station })?.data;
+  return data && data.length >= 3 && data[0] >= 0 ? [data[0], data[1], data[2]] : null;
 }
 
 /** T-4114: a plain stop click's path at the click: the path the pointer read over the station since the last edit sent
  * (added or taken out; T-4097: so a click in a burst has its own), else an end stop taken out cuts the strokes back, only
  * with no other click out and the network drawn from the world's stops */
 function stopPath(lineNum: number, station: number): Iterable<number> | null {
-  if (readFor(lineNum, station) && read.edges) return read.edges;
+  const data = readFor({ what: "clickPath", line: lineNum, station })?.data;
+  if (data && data.length > 3) return data.subarray(3);
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
   // (a network older than the world has an earlier click's stops: its stretches are not these stops')

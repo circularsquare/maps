@@ -38,7 +38,7 @@ import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { stopClick } from "../game/routeFaults";
-import { hoverStop, hoverTier } from "./lineToolAhead";
+import { hoverStop, hoverTier, hoverVia, type PathTarget } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
@@ -265,6 +265,7 @@ export class StopMarkers {
   private swallow = false;
   /** T-4984: mouse or touch press/drag on a waypoint dot, and active touch pointers */
   private viaPress: { via: LineVia; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
+  private clickedStation: string | null = null;
   private viaDrag: { via: LineVia; k: number; px: number; py: number; target: ViaHit | null } | null = null;
   private swallowVia = false;
   private fingers = new Set<number>();
@@ -306,6 +307,7 @@ export class StopMarkers {
       this.box.style.display = on ? "" : "none";
       if (!on || id === null || !w) {
         this.cancelViaDrag();
+        this.clickedStation = null;
         this.line = null;
         this.exact = false;
         this.visits = [];
@@ -326,6 +328,7 @@ export class StopMarkers {
       // lineDraft is set again after every stop edit with the same line: nothing to do then
       if (w === this.seenWorld && id === this.seenLine && this.line) return;
       const sameLine = id === this.seenLine && this.line !== null;
+      if (!sameLine) this.clickedStation = null;
       this.seenWorld = w;
       this.seenLine = id;
       this.line = w.save.lines.find((l) => l.num === id) ?? null;
@@ -1190,12 +1193,20 @@ export class StopMarkers {
     say(notice, true);
   }
 
-  /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. Returns true when a marker, waypoint, or refusal tag claimed the pointer. */
-  hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false): boolean {
+  leaveMap() {
+    this.clickedStation = null;
+    this.pointer = null;
+    pointerRead.drop("map");
+  }
+
+  /** A claimed pointer suppresses crossover hover, even when there is no path to draw. */
+  hover(px: number, py: number, shift = false): boolean | PathTarget {
     pointerRead.drop("map");
     this.hoverPlat = null;
     this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
+    if (id !== this.clickedStation) this.clickedStation = null;
+    let target: PathTarget | null = null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
     const refusedHere = id !== null && this.reasonFor === id;
     const nextPlat = !refusedHere && h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
@@ -1211,7 +1222,7 @@ export class StopMarkers {
     const add = stopRowAdd.peek();
     const rowAdd = add?.mode === "rail" && add.line === this.line?.num ? add : null;
     if (rowAdd?.kind === "waypoint") {
-      const overTrack = onTrack();
+      const overTrack = this.viaTrack(px, py);
       this.map.getCanvas().style.cursor = overTrack ? "pointer" : "crosshair";
       if (this.reasonFor !== null) this.hideTag();
       if (overTrack) this.showTag(id !== null ? [this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")] : [t("ferryDraw.addWay")], px, py);
@@ -1223,16 +1234,20 @@ export class StopMarkers {
       return true;
     }
     const via = id === null && this.line ? this.viaAt(px, py)?.via ?? null : null;
-    const shiftVia = shift && h?.place !== ANY_PLACE && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
+    const shiftVia = shift && h?.place !== ANY_PLACE && !touchInput.peek() && this.line !== null;
+    const spot = shiftVia && id === null && !via ? this.viaTrack(px, py) : null;
     this.map.getCanvas().style.cursor = via ? "grab" : id ? "pointer" : "crosshair";
     if (id === null) {
       if (this.reasonFor !== null) return true;
       if (via) { this.showTag([t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")], px, py); return true; }
-      if (shiftVia) { this.showTag([t("ferryDraw.addWay")], px, py); return true; }
+      if (spot && this.line) {
+        this.showTag([t("ferryDraw.addWay")], px, py);
+        return rowAdd ? true : hoverVia(this.line.num, spot);
+      }
       this.hideTag();
       return false;
     }
-    if (shiftVia) {
+    if (shiftVia && this.exact) {
       if (this.reasonFor !== null) this.hideTag();
       this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
       return true;
@@ -1245,25 +1260,28 @@ export class StopMarkers {
     // (a click there adds or takes out a stop: its path and insert tier are read from a dry run, T-4147, T-4097, T-5875)
     if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) {
       const lineNum = this.line.num;
-      hoverStop(lineNum, Number(id), () => {
+      const stop = hoverStop(lineNum, Number(id), () => {
         if (this.line?.num !== lineNum || this.reasonFor !== null || this.tag.style.display === "none") return;
         const p = this.pointer;
         if (!p) return;
         const cur = this.hit(p.px, p.py);
         if (cur?.id === id && cur.side === null) this.showTag(this.words(id, null, 0), p.px, p.py);
       });
+      if (!shift && !touchInput.peek() && this.clickedStation !== id) target = stop;
     }
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
     this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py } : null;
     if (this.line && h && h.side !== null) this.askPlatReach(id);
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
-    return true;
+    return target ?? true;
   }
 
   /** A click on the marker of station `id`: the stop added or taken out; with Shift held (T-3711) added as a stop
    * served one way, or a stop made one way or both ways again. */
   activate(id: string, px: number, py: number, shift = false) {
     if (this.swallow) return void (this.swallow = false);
+    // The read behind this click describes the next click, not the one the player is waiting for.
+    this.clickedStation = id;
     const refusedAt = stopClick();
     // T-3118: the touch Loop button was on
     if (loopTap.peek()) {

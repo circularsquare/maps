@@ -143,6 +143,8 @@ fn t5475_previews_leave_the_game_as_it_was() {
             assert!(any_off_line_reachable, "at least one off-line platform must be reachable");
         }
         let e = scenes::piece_near(&t, x_mid, 0.0);
+        let _ = t.via_path(l, e, 0, 0.5);
+        check(&mut t, "via_path");
         let rem_piece = t.removal_report(&[e], &[], &[], &[], u32::MAX);
         assert!(rem_piece.first() == Some(&0.0) && rem_piece.len() > 1, "tracks={tracks}: whole-piece removal_report should succeed and name affected lines: {rem_piece:?}");
         check(&mut t, "removal_report whole piece");

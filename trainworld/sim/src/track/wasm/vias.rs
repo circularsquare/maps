@@ -16,6 +16,11 @@ impl TrackApi {
         self.put_line_via(id, None, None, None, edge, slot, at)
     }
 
+    pub fn via_path(&mut self, line: u32, edge: u32, slot: u32, at: f64) -> Vec<f64> {
+        let Some(_) = self.preview_rail_line(line) else { return vec![] };
+        self.dry_path(line, |a| a.add_line_via(line, edge, slot, at), |_, _| (-1.0, -1.0))
+    }
+
     /// T-5175: `add_line_via` pinned to exact hop `after` of run `run` (0 forward, 1 return), as Exact Stops "Add
     /// waypoint after stop N" uses. When `from` and `to` are non-negative, verifies hop `after` still connects
     /// `(from, to)` and re-finds the nearest matching hop if an earlier queued stop edit shifted indices (or refuses
