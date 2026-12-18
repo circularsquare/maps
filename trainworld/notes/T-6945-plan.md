@@ -5,7 +5,8 @@ Drawing, moving or reshaping track so it crosses an existing platform on the sam
 still shown, with the station tool's existing reason "Another track crosses here on the same level. Move the platform or
 put one of the tracks on another level." (tram wording for tram track). Crossing past the platform's end, or a full level
 above or below, works as before. A crossing an older save already has under a platform stays, and edits near it go
-through. Nothing else changes. Goal T4 ("it intersects with a platform" is a refusal) becomes true; no goal gets less true.
+through. Nothing else changes. Goal T4's "it intersects with a platform" refusal becomes true (T4's "refused only in these cases" stays held by
+T-6492 and T-6497); no goal gets less true.
 
 ## Model (one rule, both directions)
 Invariant: **no edit makes a new flat crossing within 1 m of a platform's cover.** Today one predicate (crossing
@@ -17,12 +18,17 @@ look up platform covers on the other (unedited) side at the crossing's chainage 
 already covers it. The ±1 m test moves into one small helper both callers use (one owner for the tolerance).
 Nothing simpler: re-checking whole stations on the crossed piece (adding it to `scope`) would also flag their *old*
 crossings, and the rollback re-check could not forgive those (the crossing is gone before the edit), so old saves would
-block nearby drawing. Node stations (`check_station`'s ported path) need nothing: since T-5861 every station on track is
-an anchor in the platform index.
+block nearby drawing. Node stations still exist (a station placed on a joint stays on its node, wasm/stations.rs
+`anchor_clear_of` path; `anchor_of` is None for any node with ports, so the platform index never lists them): for the
+unedited side `other` at chainage `s`, also test each end node of `other` that has `platform_len > 0` and 1-2 ports,
+span `0..platform_reach` from end a or `len - platform_reach..len` from end b, with the same ±1 m helper
+`check_station` uses.
 
 ## Where it runs, edit time, old crossings
 Only in `Network::validate` (edit check, trials, hover previews), never on load. Extra cost: the crossed unedited pieces
-go into the existing `anchors_near` + `platform_index` lookup (bounded, 300 m), then one hash lookup per crossing. No new
+go into the existing `anchors_near` + `platform_index` lookup (bounded, `NEAR_REACH_M` 400 m), then one hash lookup per
+crossing. Only that lookup's input grows: `scope_set` (which picks the stations `check_node_with` re-checks whole) stays
+built from `scope` alone, so stations on crossed pieces are never fully re-checked and their old crossings never flagged. No new
 world scan; it reuses `validate`'s existing `self.crossings` pass (already a full crossing-list scan per edit: noted, not
 changed). Derived state: none. Old crossings: only crossings on edited edges are looked at, and the existing rollback
 re-check in `apply_checked_core` (`recheck_issues` for sketches) forgives a `PlatformCrossing` the scope had before.
@@ -36,13 +42,13 @@ R10's Code gains `net/validate.rs` `validate`, `net/stations.rs` `check_anchor`;
 
 ## Production files
 - sim/src/track/net/validate.rs#validate
-- sim/src/track/net/stations.rs#check_anchor#PlatformIndex (helper for the ±1 m span test; `on_piece` read from validate)
+- sim/src/track/net/stations.rs#check_anchor#check_station#PlatformIndex (helper for the ±1 m span test; `on_piece` read from validate)
 - sim/src/track/wasm/spread_tests.rs#t6945_track_across_a_platform_is_refused#t6945_an_old_crossing_under_a_platform_blocks_nothing
 - trainworld/docs/track-rules.md (R10), trainworld/docs/track-and-service.md (the flat-crossing paragraph: one sentence, refused within 1 m of a platform whichever is laid second; an older save's stays)
 - trainworld/app/src/i18n/context.json (`issues.platformCrossing` translator note: "Refusal of placing a platform" -> "Refusal of placing a platform, or of drawing track across one")
 
 ## Readers (one owner: `Network::validate` for the check, `check_anchor` for the station side)
-- validate callers: world/reroute.rs:375 `check` (owner), bench.rs:248, bin/realsave.rs:586 (all edges: both sides edited, new loop skips), params.rs:921 (test)
+- validate callers: world/reroute.rs:375 `check` (owner), bench.rs:248, bin/realsave.rs:586 (all edges: both sides edited, new loop skips), tests passing all live edges and unaffected: params.rs:921, bridge_tests.rs:54, rebuild_tests.rs:176 and 492, station_sweep_tests.rs:17, water_gap_tests.rs:35
 - `Issue::PlatformCrossing`: net.rs:939; stations.rs:1126, 1189, 1220; wasm/stations.rs:625, 918; wasm/copy.rs:91; wasm/rebuild.rs:955; world/history.rs:423; app/src/game/issues.ts:46; app/src/map/toolParts.ts:53 (station tool only); app/src/map/stationSnap.ts:145-163 (station tool only)
 - `PlatformIndex::on_piece`: stations.rs:1194 (check_anchor); new reader validate. `anchors_near` in validate: validate.rs:163
 - Near-copy left alone: wasm/stations.rs:620-625 (station-with-track tool refuses any flat crossing on its new piece; wider reach, its own rule in track-and-service.md)
@@ -55,7 +61,8 @@ Player text: `issues.platformCrossing` reused as is (all languages); no new stri
 ## Tests and done command
 Fixture: spread_tests.rs `route`, `place`, and t6206's crossing-single closure (lift it to a module fn).
 1. `t6945_track_across_a_platform_is_refused`: double, station at x 2000; a single crossing at 2000 is refused with
-   `PlatformCrossing`; the same single at 2300 (past the cover) is accepted.
+   `PlatformCrossing`; the same single at 2300 (past the cover) is accepted; a station on a joint (scenes.rs
+   `node_station`) crossed within its platform reach is refused the same way.
 2. `t6945_an_old_crossing_under_a_platform_blocks_nothing`: crossing laid under the platform by a raw op in
    `a.unchecked` (an old save's shape, as spread_tests `check` does); then a second single crossing the same piece at
    3000 and a track drawn off the old crossing single's end are both accepted.
@@ -75,6 +82,6 @@ About 40 minutes, one landing, Astra (as filed) or Neon. Commit carries a Co-aut
 3. derived state: none.
 4. visible: as asked.
 5. limits: ok (adds a refusal; removes none).
-6. gaps: none; goal T4: true after this plan.
+6. gaps: none after the check's fixes (node stations, scope_set, readers); goal T4 still untrue: its "refused only in these cases" held by T-6492 and T-6497.
 
 VERDICT: simplest
