@@ -1,5 +1,7 @@
 # T-6900 plan: high speed lines look the same in every view
 
+**Call made mid-build, 12-17 22:30 (orchestrator, to t6900):** Sheet change (her rule, 12-17): show a zoom sweep, every 0.2 zoom from 14.0 to 18.0, for the single, the ordinary double and the high speed double (master vs after), plus the island stretch at 15.0, 16.0, 16.5, 17.0. A compact strip per line kind is fine.
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
