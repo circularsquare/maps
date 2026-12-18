@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-18 03:34 (orchestrator, to t6932):** Your reading is right: the assert keyed buttons by side only, and B has three buttons. Check each of the three by (side, place): one-way track side 0 -> (C, C), two-way side 0 -> (A, B), two-way side 1 -> (C, B), with a one-line comment on the turnback one. Run that test once, then the full Rust suite once, wasm, the plan's game run in a fresh Berlin game, and the gates, and report with every in-game string old -> new. If anything else fails, stop and report; no more reruns of the same test.
 
+**Call made mid-build, 12-18 03:39 (orchestrator, to t6932):** Swap the two side-0 arms as your report says (one-way key -> (A, B), two-way key -> (C, C)), keeping the comment true to which button is the turnback. Then the full Rust suite once, wasm, the Berlin game run and the gates, and report. If anything fails, stop and report; no further reruns.
+
 Written 12-17 against master 6ddeb4219, {after:T-6933} (uses its `crossing_at` and `stops_beside`). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run. Diagnosis:
 notes/discord-seoul-refusals-2026-12-17.md, fault 1.
