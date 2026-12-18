@@ -3623,25 +3623,36 @@
       "10664576B97992554308263",
       "10664576B59587550722292"
      ]
-    }
+    },
+    "rebuilt_for": "T-3375"
    },
    "run": {
-    "run_batch": "20261104-194048",
+    "run_batch": "20261218-114650",
+    "built": "2026-12-18T12:28:53",
+    "shipped": "2026-12-18T13:08:33",
+    "claim": "20261218-114650",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 334.2,
-     "stations": 1.5,
-     "places": 5.8,
-     "routes": 99.5,
-     "merge": 6.3,
-     "nocar": 3.5,
-     "everyday": 3.7
+     "build": 219.0,
+     "stations": 32.9,
+     "places": 6.7,
+     "routes": 73.0,
+     "merge": 1.9,
+     "everyday": 1.7
     },
-    "built": "2026-11-04T20:07:34",
+    "built_sha": {
+     "json_sha256": "af0c6d5c8f79c6be39073901d9f486bd7fea8521f9eb66cf8d6728e2646f9703",
+     "bin_sha256": "7fcfd887658e471da0b32c7893ea5dd8a6fe842cee884e9adbd6609908f2119d"
+    },
+    "built_on": "7eb8e810b6e5ee1e",
+    "gated": "2026-12-18T12:30:50",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-04T20:33:46",
-    "shipped": "2026-11-04T22:19:54"
+    "gate_sha": {
+     "json_sha256": "7482f0ec3cfe218848b650d35950dd1fa4b044a2d7e949c78f9960eb45f897b9",
+     "bin_sha256": "5d54e549237b7a8d9c116ff3c7a65efc289ece913708f749c0a9fd6f97eb4631"
+    }
    }
   },
   {
