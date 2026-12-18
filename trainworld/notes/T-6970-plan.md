@@ -1,5 +1,7 @@
 # T-6970 plan: Snap beside lays the drawn route, never "no clean line"
 
+**Call made mid-build, 12-18 11:50 (orchestrator, to t6970):** review findings: artifacts/trainworld/claude-reviews/t6970-review.md (FIX - 1, no plan change). Fix it, then run your full tests (agent_cargo.py test, and the full suite since this moves what routes are laid), changelog, gates --change fix, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule. Then T-6971 in the same tree, per its plan.
+
 Written 12-18 by a read-only planner (p6970) against master 47844fd47, after T-6905 landed. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run. Her words (a-2026-12-18-8):
 "what is a clean line? we should not refuse." Her follow-up: a curve tighter than the spacing may be refused, but as
