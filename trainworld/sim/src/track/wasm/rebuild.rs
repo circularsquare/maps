@@ -631,7 +631,8 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
 /// T-3971: a station with a platform each way, which on single track stands on a passing loop.
 fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
     let keeps = |m: u32| !net.one_track(m) && net.node_platforms(m).count() >= 2;
-    crate::track::loops::station_windows(net, e, crate::track::loops::RUN_OUT_M, &keeps)
+    let run = crate::track::loops::loop_run_out(net.edge_kind[e as usize]);
+    crate::track::loops::station_windows(net, e, run, run, &keeps)
 }
 
 /// The family (rail or tram) `e` has once the plan's pieces `cand` have changed.

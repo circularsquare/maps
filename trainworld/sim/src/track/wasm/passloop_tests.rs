@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::capacity::ResKind;
-use crate::track::loops::{wants_loop, RUN_OUT_M};
+use crate::track::loops::{loop_run_out, wants_loop};
 use crate::track::upgrades;
 
 fn piece_at(a: &TrackApi, x: f64) -> u32 {
@@ -73,7 +73,7 @@ fn users(a: &TrackApi, kind: ResKind) -> Vec<Vec<(u32, u8, f64)>> {
     (0..cap.res.len()).filter(|&r| cap.res[r].kind == kind).map(|r| cap.users_of(r).iter().map(|u| (u.line, u.run, u.occ)).collect()).collect()
 }
 
-/// The station tool lays each station's loop: on two tracks along its platform and `RUN_OUT_M` past it, a platform on
+/// The station tool lays each station's loop: on two tracks along its platform and `loop_run_out` past it, a platform on
 /// each, single track between.
 #[test]
 fn the_station_tool_lays_the_loop() {
@@ -83,7 +83,7 @@ fn the_station_tool_lays_the_loop() {
         let (e, mid) = net.anchor_of(m).expect("an anchor");
         let len = net.edge_len[e as usize];
         assert_eq!(net.edge_recs[e as usize].n(), 2, "two tracks");
-        assert!((len - (200.0 + 2.0 * RUN_OUT_M)).abs() < 2.5, "platform and run-out: {len}");
+        assert!((len - (200.0 + 2.0 * loop_run_out(crate::track::params::TrackKind::Regular))).abs() < 2.5, "platform and run-out: {len}");
         assert!((mid - len / 2.0).abs() < 2.5, "{mid} of {len}");
         let keys: Vec<u8> = net.station_data(m).unwrap().at.all().map(|p| p.place()).collect();
         assert!(keys.len() == 2 && keys[0] != keys[1], "a platform on each track: {keys:?}");
@@ -271,32 +271,48 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
     }
 }
 
-/// T-6571: a passing loop on single track (tram and rail, through and terminus) bends only past its platform
-/// (within the track kind's least radius), keeping full spacing on tram (4 m within 0.05 m) and at least 3.6 m on
-/// rail, without lengthening the loop.
+/// T-6571 / T-6574: a passing loop on single track (tram, rail and high speed, through and terminus) runs
+/// `loop_run_out(kind)` past each platform end so its bend stays off the platform, keeping full 4 m spacing
+/// (within 0.01 m) along the whole platform while every stored ease stays at or above the kind's least radius.
 #[test]
 fn t6571_passing_loop_keeps_spacing_along_platform() {
-    use crate::track::params::TrackKind;
-    let cases: &[(TrackKind, &str, &[u16], f64)] = &[
-        (TrackKind::Tram, "tram", &[60, 80], 3.95),
-        (TrackKind::Regular, "rail", &[60, 100, 200], 3.6),
+    use crate::track::params::{TrackKind, TRACK_PITCH_M};
+    let cases: &[(TrackKind, &str, &[u16])] = &[
+        (TrackKind::Tram, "tram", &[60, 80]),
+        (TrackKind::Regular, "rail", &[60, 100, 200]),
+        (TrackKind::HighSpeed, "hsr", &[60, 200]),
     ];
-    for &(kind, label, lens, min_gap) in cases {
+    let check_ease_radii = |a: &TrackApi, e: u32, kind: TrackKind, ctx: &str| {
+        let min_r = kind.spec().min_radius;
+        for r in a.w.net.edge_recs[e as usize].eases() {
+            let (dm, lm) = (r.d_m(), r.len_m());
+            for w in 0..2 {
+                if dm[w].abs() > 1e-4 && lm[w] > 1e-6 {
+                    let rad = lm[w] * lm[w] / (6.0 * dm[w].abs());
+                    assert!(rad >= min_r, "{ctx}: ease radius {rad:.2} m < min_radius {min_r} m");
+                }
+            }
+        }
+    };
+    for &(kind, label, lens) in cases {
+        let run = loop_run_out(kind);
         for &plat in lens {
             let mut a = TrackApi::new(-73.985, 40.758, true);
             a.set_cash(1e6);
             a.set_route_kind(kind as u8);
+            a.set_route_hsr(kind == TrackKind::HighSpeed);
             assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 1, false), 0, "{label} {plat}: {}", a.issues());
             let host = piece_at(&a, 2000.0);
             assert_eq!(a.add_station(2, host, 2000.0, 0.0, plat, "S".into()), 0, "{label} {plat}: {}", a.issues());
             let m = station_near(&a, 2000.0);
             let (e, mid) = a.w.net.anchor_of(m).unwrap();
             let len = a.w.net.edge_len[e as usize];
+            assert_eq!(a.w.net.edge_kind[e as usize], kind, "{label} {plat}: loop kind");
             assert_eq!(a.w.net.edge_recs[e as usize].n(), 2, "{label} {plat}: loop is double");
             assert!(
-                len <= plat as f64 + 2.0 * RUN_OUT_M + 2.5,
+                len <= plat as f64 + 2.0 * run + 2.5,
                 "{label} {plat}: loop grew to {len:.1} m (max {:.1} m)",
-                plat as f64 + 2.0 * RUN_OUT_M + 2.5
+                plat as f64 + 2.0 * run + 2.5
             );
             let recs = a.w.net.edge_recs[e as usize].recs();
             let (k0, k1) = (recs[0].key, recs[1].key);
@@ -307,10 +323,11 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
                 let gap = (a.w.net.track_off_at(e, k0, s) - a.w.net.track_off_at(e, k1, s)).abs();
                 worst = worst.min(gap);
                 assert!(
-                    gap >= min_gap,
-                    "{label} {plat}: gap at s={s:.1} (platform [{lo:.1}, {hi:.1}]) is {gap:.3} m < {min_gap} m"
+                    (gap - TRACK_PITCH_M).abs() <= 0.01,
+                    "{label} {plat}: gap at s={s:.1} (platform [{lo:.1}, {hi:.1}]) is {gap:.3} m (want {TRACK_PITCH_M} ± 0.01 m)"
                 );
             }
+            check_ease_radii(&a, e, kind, &format!("{label} {plat}"));
             let cap = kind.v_cap();
             let ease_kmh = a.w.net.edge_recs[e as usize]
                 .eases()
@@ -330,17 +347,24 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
     }
 
     // Terminus passing loop (station standing on a loose end node, finding 1): bends only past its platform.
-    for &(kind, label, plat, min_gap) in &[(TrackKind::Tram, "tram", 60u16, 3.95), (TrackKind::Regular, "rail", 200u16, 3.6)] {
+    for &(kind, label, plat) in &[
+        (TrackKind::Tram, "tram", 60u16),
+        (TrackKind::Regular, "rail", 200u16),
+        (TrackKind::HighSpeed, "hsr", 200u16),
+    ] {
+        let run = loop_run_out(kind);
         let mut a = TrackApi::new(-73.985, 40.758, true);
         a.set_cash(1e6);
         a.set_route_kind(kind as u8);
+        a.set_route_hsr(kind == TrackKind::HighSpeed);
         assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 1, false), 0, "term {label}: {}", a.issues());
         let end = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == 0.0).unwrap();
         assert_eq!(a.add_station(1, end, 0.0, 0.0, plat, "Term".into()), 0, "term {label}: {}", a.issues());
         let e = a.w.net.node_ports[end as usize].ends()[0] >> 1;
         let len = a.w.net.edge_len[e as usize];
+        assert_eq!(a.w.net.edge_kind[e as usize], kind, "term {label}: loop kind");
         assert_eq!(a.w.net.edge_recs[e as usize].n(), 2, "term {label}: loop is double");
-        assert!(len <= plat as f64 + RUN_OUT_M + 2.5, "term {label}: len={len:.1} m");
+        assert!(len <= plat as f64 + run + 2.5, "term {label}: len={len:.1} m");
         let recs = a.w.net.edge_recs[e as usize].recs();
         let (k0, k1) = (recs[0].key, recs[1].key);
         let from_a = a.w.net.edge_a[e as usize] == end;
@@ -349,10 +373,11 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
             let s = lo + (hi - lo) * (i as f64 / 20.0);
             let gap = (a.w.net.track_off_at(e, k0, s) - a.w.net.track_off_at(e, k1, s)).abs();
             assert!(
-                gap >= min_gap,
-                "term {label} {plat}: gap at s={s:.1} (platform [{lo:.1}, {hi:.1}]) is {gap:.3} m < {min_gap} m"
+                (gap - TRACK_PITCH_M).abs() <= 0.01,
+                "term {label} {plat}: gap at s={s:.1} (platform [{lo:.1}, {hi:.1}]) is {gap:.3} m (want {TRACK_PITCH_M} ± 0.01 m)"
             );
         }
+        check_ease_radii(&a, e, kind, &format!("term {label} {plat}"));
     }
 }
 

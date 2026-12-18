@@ -845,22 +845,24 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Side platforms on outer tracks** (remembered in the browser).
   On single and double track (each pair of quad) side platforms, outer and an island all put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on standalone two-way single track
-  lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
-  past each end become a piece of double track split from the single track, which joins both its tracks at each end by
+  lay a **passing loop** in the same edit (T-3971, T-6574, notes/T-3971.md; `track/loops.rs`): the platform and
+  `loop_run_out` (the shortest whole-metre stretch in which the kind's track parts one track spacing at its least
+  radius: tram 21 m, rail 25 m, high speed 35 m) past each end become a piece of double track split from the single
+  track, which joins both its tracks at each end by
   explicit track end ids and saved node pairs (T-4932, notes/T-4932.md; laid by `loop_link_ops`, and on load for old
   saves and pre-T-4932 loops still on `Auto`, and on double-to-single rebuild cuts), so
   the station is an ordinary one with a platform each way (several close together share one stretch of double). Each
-  loop end bends within that 20 m run-out down to `min_ramp_len` (R89), keeping 4 m along tram platforms and dipping
-  slightly at the platform ends on rail and high-speed track where their smallest radius needs more than 20 m. On
+  new loop end bends within that run-out at or above the kind's least radius (R89), keeping 4 m apart along the whole
+  platform; loops laid before keep their run-out until their platform is lengthened. On
   constructed track the second track waits in the blueprint beside the first, which runs both ways with both platforms
   until Construct; the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
   double track no longer than the longest windows of its stations (`PLATFORM_MAX`), with single track beyond at least one
   end and nothing double or with a station at the other, so a shorter platform leaves it a loop. Loops and stub turns
   count tracks joined at either end (`Network::line_slots`). If none are joined, all count. Adding a loose track
   beside a connected one leaves the loop, its turns and its upkeep unchanged until that track is joined.
-  A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end (T-4977; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
+  A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `loop_run_out` past each end (T-4977, T-6574; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
   switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
-  before) has it laid on load, free where the station is built (a blueprint station's second track waits in the blueprint with it;
+  before) has it laid on load at `loop_run_out`, free where the station is built (a blueprint station's second track waits in the blueprint with it;
   `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
   the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
@@ -1338,7 +1340,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   and junction moves 45 s (T-3125, Anita 2026-11-10)
 - single-track section between passing points (every station but a one-track one, T-3332; T-3971: held from the stop of
   the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
-  directed track from a station within its platform's reach, `RUN_OUT_M` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
+  directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
   about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every
   running train uses one way (whatever its set way: her 12-10), or set one way, or one way by its
   run's joins (6.1) takes the track-section rule above, per direction (T-3094, T-3137)
@@ -2535,7 +2537,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   Anita 2026-11-12): each picked pair goes single on its own, so quad picked whole becomes two singles side by side
   and one pair picked leaves single beside double; a station on a pair becomes a single-track station. A station with
   passing tracks (T-3339) or a platform each way (T-3971) stays a double-track passing place: each picked piece at it keeps double track along the
-  platform's reach and `RUN_OUT_M` (20 m) past it (a station on a piece, T-4518: along its platform and 20 m
+  platform's reach and `loop_run_out` past it (a station on a piece, T-4518: along its platform and `loop_run_out`
   either side), split there in the same edit (`passing_cuts`, `Op::Split`, free), and goes single beyond; a piece too short to split that way (under 10 m of single left), one that will not
   split there (a ramp), or one whose level or type changes in the same rebuild stays double whole; one left with
   nothing else to change is refused with its reason (T-5439, `Issue::NoSingle` "Passing").
@@ -2548,7 +2550,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   or makes it double, as a split station at the pick's end did: the cut falls 2 m past its platform for a level change
   (the ramp beyond starts there, as above), otherwise past it and any station whose platform the cut would
   fall on. A station left out keeps its track and the cut falls short of its platform. On either side of the pick,
-  `loops::run_out` leaves 20 m beyond the platform or its spread, extended to fit a turnback between the station's
+  `loops::run_out` leaves `loop_run_out` (tram 21 m, rail 25 m, high speed 35 m) beyond the platform or its spread, extended to fit a turnback between the station's
   outer tracks when the count changes and at least two tracks continue on both sides. Parts side by side are one stretch, the stations between them changing with it; a part with
   under 10 m left between kept platforms is refused. A station on a picked piece changes with it, charged as a station
   at a picked piece's end is, and a ramp beyond keeps off the platforms of stations on that track. One way needs no

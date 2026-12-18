@@ -393,12 +393,12 @@ fn push_res(cap: &mut Capacity, kind: ResKind, x: f64, y: f64, node: u32, edge: 
 /// while a loop was only drawn and its station cut the single track. `entry`, `exit` as the section's entries give them;
 /// `directed` is the sections' own rule for a key held one way.
 fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, entry: f64, exit: f64, directed: &dyn Fn(u32) -> bool) -> (f64, f64) {
-    let near = |n: u32, len: f64| net.platform_len(n) > 0 && len <= net.platform_reach(n) + super::loops::RUN_OUT_M + super::loops::CUT_ROOM_M;
+    let near = |n: u32, piece: u32, len: f64| net.platform_len(n) > 0 && len <= net.platform_reach(n) + super::loops::loop_run_out(net.edge_kind[piece as usize]) + super::loops::CUT_ROOM_M;
     let mut out = (entry, exit);
-    if i0 > 0 && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) && directed(key_of(run.segs[i0 - 1])) {
+    if i0 > 0 && near(run.nodes[i0 - 1], net.d_piece(run.segs[i0 - 1].edge()), run.seg_off[i0] - run.seg_off[i0 - 1]) && directed(key_of(run.segs[i0 - 1])) {
         out.0 = out.0.min(run.seg_off[i0 - 1]);
     }
-    if i1 + 2 < run.nodes.len() && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) && directed(key_of(run.segs[i1 + 1])) {
+    if i1 + 2 < run.nodes.len() && near(run.nodes[i1 + 2], net.d_piece(run.segs[i1 + 1].edge()), run.node_s[i1 + 2] - run.node_s[i1 + 1]) && directed(key_of(run.segs[i1 + 1])) {
         out.1 = out.1.max(run.node_s[i1 + 2]);
     }
     out

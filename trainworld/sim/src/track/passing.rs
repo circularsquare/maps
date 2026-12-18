@@ -62,7 +62,7 @@ fn legacy_windows(net: &Network, n: u32) -> Result<Windows, Issue> {
     } else {
         // The old bit used each piece's own turnback run and never extended a node station past it.
         net.station_joint_pieces(n, passing_sides)?.map(|e| {
-            let span = super::loops::station_windows(net, e, station_run(passing_sides, net, e), &|m| m == n)[0];
+            let span = super::loops::station_windows(net, e, station_run(passing_sides, net, e), super::loops::RUN_OUT_M, &|m| m == n)[0];
             if net.crowded(n, e, span.0, span.1, 0.0, 0.0) { Err(Issue::PassingHere { node: n }) } else { Ok((e, vec![span])) }
         }).collect::<Result<_, _>>()?
     };

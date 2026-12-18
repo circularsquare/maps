@@ -371,7 +371,7 @@ impl Network {
             let from = if wins.is_empty() { anchor.map_or(start, |(_, mid)| mid) } else { start };
             let available = if forward { len - from } else { from };
             let spans = if wins.is_empty() && anchor.is_none() {
-                super::loops::station_windows(self, e, reach, &|m| m == n)
+                super::loops::station_windows(self, e, reach, super::loops::RUN_OUT_M, &|m| m == n)
             } else {
                 let span = if forward { (from, (from + left).min(len)) } else { ((from - left).max(0.0), from) };
                 vec![snap_window(len, span)]

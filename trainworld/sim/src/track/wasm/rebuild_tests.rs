@@ -707,7 +707,8 @@ fn rebuilds_between_rail_and_tram() {
     let k0 = a.part_at(e0, 500.0, 0.0);
     assert_eq!(a.set_parts_kind(&[e0], &[k0], 3), 0, "{}", a.issue_kinds());
     let west = live(&a).into_iter().find(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Tram).unwrap();
-    assert!((a.w.net.edge_len[west as usize] - 880.0).abs() < 2.5, "to 20 m short of the platform: {}", a.w.net.edge_len[west as usize]);
+    let run = crate::track::loops::loop_run_out(TrackKind::Regular);
+    assert!((a.w.net.edge_len[west as usize] - (900.0 - run)).abs() < 2.5, "to {run} m short of the platform: {}", a.w.net.edge_len[west as usize]);
     assert_eq!(live(&a).len(), edges.len() + 1);
     assert!(!a.w.net.tram_stop(st[0]) && a.w.net.platform_len(st[0]) == 200 && !a.line_tram(line));
     assert_eq!(a.undo(), 0);
@@ -777,7 +778,8 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
     assert!((own[3] - own[2] - a.w.net.edge_len[single as usize]).abs() < 0.5, "{own:?}");
     assert_eq!(ends_of(&a, single), [own[4] as u32, own[5] as u32]);
     assert_eq!(a.part_marks(single), vec![a.w.net.edge_len[single as usize]]);
-    assert!((a.w.net.edge_len[single as usize] - (3000.0 - 2.0 * 120.0)).abs() < 2.5, "{}", a.w.net.edge_len[single as usize]);
+    let run = crate::track::loops::loop_run_out(TrackKind::Regular);
+    assert!((a.w.net.edge_len[single as usize] - (3000.0 - 2.0 * (100.0 + run))).abs() < 2.5, "{}", a.w.net.edge_len[single as usize]);
     assert_eq!(live(&a).len(), whole.len() + 2);
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "every station keeps its double track");
     assert!(!a.w.net.line_broken[line as usize]);

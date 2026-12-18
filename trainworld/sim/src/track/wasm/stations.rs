@@ -1610,7 +1610,7 @@ impl TrackApi {
 
     /// `station` (an `Op::Station` on `node`) preceded by any ops a longer platform needs:
     /// - T-4977: on a passing loop (`loops::on_loop`), extends the loop's double track into the
-    ///   adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end of the
+    ///   adjacent two-way single pieces in the same edit, keeping `loop_run_out` past each end of the
     ///   platform.
     /// - Anchors follow their tracks across joints, including when the middle moves.
     /// - Node stations still join pieces with `unjoin_near`.
@@ -1655,11 +1655,11 @@ impl TrackApi {
     }
 
     /// T-4977: lengthen a passing-loop station `node` to `d.platform` by splitting and doubling the
-    /// adjacent two-way single-track pieces so the loop keeps `RUN_OUT_M` past each end of the
+    /// adjacent two-way single-track pieces so the loop keeps `loop_run_out` past each end of the
     /// platform, rekeying lines on the doubled stretches, and joining them into the loop piece in
     /// one edit. None when no extension is needed or the single track cannot be split and joined.
     fn extend_loop_op(&mut self, node: u32, mut d: StationData) -> Option<(Op, (Vec<u32>, Vec<u32>))> {
-        use crate::track::loops::{self, LoopPlan, CUT_ROOM_M, RUN_OUT_M};
+        use crate::track::loops::{self, loop_run_out, LoopPlan, CUT_ROOM_M};
         let net = &self.w.net;
         let mut places: Vec<(u32, f64, f64)> = vec![];
         let mut extends: Vec<(u32, u32, f64)> = vec![];
@@ -1678,7 +1678,8 @@ impl TrackApi {
                 let len = net.edge_len[e as usize];
                 let half = d.platform as f64 / 2.0;
                 let (l0, l1) = spread_l(e);
-                let (want_a, want_b) = (half + l0 + RUN_OUT_M, half + l1 + RUN_OUT_M);
+                let run = loop_run_out(net.edge_kind[e as usize]);
+                let (want_a, want_b) = (half + l0 + run, half + l1 + run);
                 if want_a > mid {
                     extends.push((e, 0, want_a - mid));
                 }
@@ -1696,7 +1697,7 @@ impl TrackApi {
                     let len = if which == 0 { net.edge_len[e as usize] - s } else { s };
                     let (l0, l1) = spread_l(e);
                     let far = 1 - which;
-                    let want = reach + if far == 0 { l0 } else { l1 } + RUN_OUT_M;
+                    let want = reach + if far == 0 { l0 } else { l1 } + loop_run_out(net.edge_kind[e as usize]);
                     if want > len {
                         extends.push((e, far, want - len));
                     }

@@ -1,6 +1,6 @@
 //! T-3971: passing loops on single track as real track (notes/T-4758.md "Real passing loops"; T-3444 design 05-sim
 //! section 4 and 01-model's table). A station on two-way single track with a platform each way stands on two tracks:
-//! its platform and `RUN_OUT_M` past each end are a piece of double track, the single track joining both its tracks at
+//! its platform and `loop_run_out` past each end are a piece of double track, the single track joining both its tracks at
 //! each end, so it is an ordinary station by the station rules (one platform each way, so no picks). The station tool
 //! and the platform switch lay the loop in their edit (`TrackApi::with_loops`); a load lays it, free, for a station
 //! saved with its loop only drawn (`TrackWorld::lay_old_loops`). A station whose loop cannot be laid (a cut on a ramp)
@@ -12,16 +12,24 @@ use super::params::TrackKind;
 use super::tracks::{Join, TrackRec, Tracks};
 use super::world::{Op, TrackWorld};
 
-/// How far a loop's double track runs past its platform's ends, m, as a junction keeps room past a platform
-/// (`BRANCH_CLEAR`); also what a station keeps double where its track is rebuilt single (rebuild.rs).
+/// Margin past a station's spread push for `passing.rs#legacy_windows` and `addtrack.rs#station_stretch`, and Add a
+/// track's partial-stretch floor, m. Passing loops use `loop_run_out`.
 pub const RUN_OUT_M: f64 = 20.0;
+
+/// Shortest whole-metre run-out past each platform end in which a passing loop's new track moves one track pitch
+/// (`TRACK_PITCH_M`) at `kind`'s least radius, so the tracks stay 4 m apart along the whole platform (tram 21 m,
+/// rail 25 m, high speed 35 m).
+pub fn loop_run_out(kind: TrackKind) -> f64 {
+    super::lateral::min_ramp_len(super::params::TRACK_PITCH_M, kind.spec().min_radius).ceil()
+}
 
 /// A turnout onto single track already lets the train turn back.
 pub(crate) fn run_out(net: &Network, e: u32, kind: TrackKind, here: u8, beyond: u8) -> f64 {
+    let base = loop_run_out(kind);
     if here != beyond && here >= 2 && beyond >= 2 {
-        RUN_OUT_M.max(super::throat::turn_run_out(net, e, kind, here))
+        base.max(super::throat::turn_run_out(net, e, kind, here))
     } else {
-        RUN_OUT_M
+        base
     }
 }
 
@@ -33,10 +41,10 @@ pub const CUT_ROOM_M: f64 = 7.0;
 /// T-4518: a stretch left this short between two kept ones, m, goes with them.
 pub const MIN_WINDOW_M: f64 = 10.0;
 
-/// Maximum length of a passing loop holding `stations` stations, m (`on_loop`).
-fn loop_cap(stations: usize) -> f64 {
+/// Maximum length of a passing loop holding `stations` stations with `run` m run-out each end (`on_loop`).
+fn loop_cap(stations: usize, run: f64) -> f64 {
     let k = stations.max(1) as f64;
-    k * (LOOP_PLATFORM_M + 2.0 * RUN_OUT_M) + 2.0 * CUT_ROOM_M + MIN_WINDOW_M * (k - 1.0)
+    k * (LOOP_PLATFORM_M + 2.0 * run) + 2.0 * CUT_ROOM_M + MIN_WINDOW_M * (k - 1.0)
 }
 
 /// Piece `e` is a crossover's single: linked at both ends alongside a 2+ track piece to the same two nodes (T-3974 / T-5172).
@@ -107,20 +115,27 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
             if !pieces.iter().all(|&p| net.edge_ok(p) && tracks(p) == 2 && !crossover(net, p)) || !single_beyond(&pieces) {
                 return false;
             }
+            let run = loop_run_out(net.edge_kind[e as usize]);
             let long: f64 = pieces.iter().map(|&p| net.edge_len[p as usize]).sum();
-            if long <= loop_cap(1) {
+            if long <= loop_cap(1, run) {
                 return true;
             }
             // (built: the constructed stations alone, one still in the blueprint adds no room)
             let mut on: Vec<u32> = pieces.iter().flat_map(|&p| net.platforms_on(p, 0.0).into_iter().map(|x| x.node)).filter(|&m| !built || m == n || net.station_built(m)).collect();
             on.sort_unstable();
             on.dedup();
-            long <= loop_cap(on.len())
+            long <= loop_cap(on.len(), run)
         }
         None => {
             let pieces: Vec<u32> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&c| !built || net.edge_built[c as usize]).collect();
-            let long = pieces.iter().map(|&e| net.edge_len[e as usize]).fold(0.0, f64::max);
-            !pieces.is_empty() && long <= LOOP_PLATFORM_M + RUN_OUT_M + CUT_ROOM_M && pieces.iter().all(|&e| net.edge_ok(e) && tracks(e) == 2 && !crossover(net, e)) && single_beyond(&pieces)
+            !pieces.is_empty()
+                && pieces.iter().all(|&e| {
+                    net.edge_ok(e)
+                        && net.edge_len[e as usize] <= LOOP_PLATFORM_M + loop_run_out(net.edge_kind[e as usize]) + CUT_ROOM_M
+                        && tracks(e) == 2
+                        && !crossover(net, e)
+                })
+                && single_beyond(&pieces)
         }
     }
 }
@@ -147,7 +162,7 @@ pub(crate) fn passing_loop_end(net: &Network, piece: u32) -> bool {
                     return false;
                 }
                 let len = pieces.iter().map(|&p| net.edge_len[p as usize]).sum::<f64>();
-                snap_window(len, (0.0, net.platform_reach(n) + RUN_OUT_M)).1 == len
+                snap_window(len, (0.0, net.platform_reach(n) + loop_run_out(net.edge_kind[e as usize]))).1 == len
             }) || net.platforms_on(e, 0.0).iter().any(|p| on_loop(net, p.node, built))
         })
     })
@@ -230,9 +245,9 @@ fn anchors_reaching(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> bool
 
 /// The stretches of piece `e`, from end a, m, that the stations `wants` names keep or get double: from a station at
 /// an end its platform's reach and `run`, around an anchor its platform and `run` each side, followed across
-/// the joints its platform runs on over (`anchors_reaching`). Run
+/// the joints its platform runs on over (`anchors_reaching`), extending `push_margin` past any spread push on `e`. Run
 /// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is.
-pub fn station_windows(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> bool) -> Vec<(f64, f64)> {
+pub fn station_windows(net: &Network, e: u32, run: f64, push_margin: f64, wants: &dyn Fn(u32) -> bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
     let mut keep: Vec<(f64, f64)> = vec![];
     for which in 0..2u32 {
@@ -242,8 +257,8 @@ pub fn station_windows(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> b
             let (mut a, mut b) = if which == 0 { (0.0, r) } else { (len - r, len) };
             if let Ok(pushes) = net.station_spread(n) {
                 for p in pushes.iter().filter(|p| p.piece == e) {
-                    a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
-                    b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
+                    a = a.min(p.s[0] - p.l[0] - push_margin);
+                    b = b.max(p.s[1] + p.l[1] + push_margin);
                 }
             }
             keep.push((a.max(0.0), b.min(len)));
@@ -252,8 +267,8 @@ pub fn station_windows(net: &Network, e: u32, run: f64, wants: &dyn Fn(u32) -> b
     for (m, (mut a, mut b)) in anchors_reaching(net, e, run, wants) {
         if let Ok(pushes) = net.station_spread(m) {
             for p in pushes.iter().filter(|p| p.piece == e) {
-                a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
-                b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
+                a = a.min(p.s[0] - p.l[0] - push_margin);
+                b = b.max(p.s[1] + p.l[1] + push_margin);
             }
         }
         keep.push((a.max(0.0), b.min(len)));
@@ -284,7 +299,7 @@ pub(crate) fn snap_window(len: f64, (a, b): (f64, f64)) -> (f64, f64) {
 fn loop_stations(net: &Network, e: u32) -> Vec<u32> {
     let wants = |n: u32| net.platform_len(n) > 0 && wants_loop(net, n);
     let ends = (0..2u32).map(|w| net.end_node(e, w)).filter(|&n| wants(n));
-    ends.chain(anchors_reaching(net, e, RUN_OUT_M, &wants).into_iter().map(|x| x.0)).collect()
+    ends.chain(anchors_reaching(net, e, loop_run_out(net.edge_kind[e as usize]), &wants).into_iter().map(|x| x.0)).collect()
 }
 
 /// One single-track piece's loops: the stretches made double (`station_windows`).
@@ -313,7 +328,10 @@ pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
     pieces
         .into_iter()
         .filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1 && !crossover(net, e) && !matches!(net.edge_way(e), 1 | 2))
-        .map(|e| LoopPlan { edge: e, wins: station_windows(net, e, RUN_OUT_M, &wants) })
+        .map(|e| {
+            let run = loop_run_out(net.edge_kind[e as usize]);
+            LoopPlan { edge: e, wins: station_windows(net, e, run, run, &wants) }
+        })
         .filter(|p| !p.wins.is_empty())
         .collect()
 }
