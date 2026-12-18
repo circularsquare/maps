@@ -1,5 +1,15 @@
 # T-6945 plan: drawing track across a platform is refused (PR 57 fix 3, Vulpes1agopus co-author)
 
+**Call made mid-build, 12-18 09:38 (orchestrator, to t6945):** Review findings: artifacts/trainworld/claude-reviews/t6945.md (FIX - 2 findings, plus minor finding 3). Fix all three. 1: emit a separate issue from the track-side loop and map it to issues.trackPlatformBlock; keep PlatformCrossing and its original text for the station side (no station branch in describeIssue); add the new issue to same_issue (reroute.rs), recheck_issues (history.rs), copy.rs and rebuild.rs. 2: drop the tram variant; the string is 'A platform blocks this track.' alone, her sentence. 3: one small helper for the node-station platform span shared with check_station. Then run your full tests (agent_cargo.py test --full) and report. General rule: fix your own code and carry on; ask before you change a test's expected result, loosen or skip a check, or change a rule.
+
+## Mid-build calls (orch 9, 12-18 09:50; these override the plan below)
+- Resume note after the Opus review (artifacts/trainworld/claude-reviews/t6945.md, FIX - 2 findings + 1 minor): fix all three.
+  Finding 1: the track-side loop emits its own issue (mapped to issues.trackPlatformBlock); PlatformCrossing keeps its
+  original text for the station side, so describeIssue needs no `station` branch; add it to same_issue, recheck_issues,
+  copy.rs and rebuild.rs. Finding 2: no tram variant: "A platform blocks this track." alone (her sentence; the tram line
+  was the worker's addition and followed the drawn track, not the stop). Finding 3: one helper for the node-station span.
+  Then the full suite (`agent_cargo.py test --full`). Ask before changing an expected result, loosening a check or a rule.
+
 ## What the player will see
 Drawing, moving or reshaping track so it crosses an existing platform on the same level is refused while the ghost is
 still shown, with the station tool's existing reason "Another track crosses here on the same level. Move the platform or
