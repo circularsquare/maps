@@ -1,5 +1,7 @@
 # T-6924 plan: a bubble's destinations from the last finished figures during a trip calculation
 
+**Call made mid-build, 12-17 21:01 (orchestrator, to t6924):** Neon code review: VERDICT PASS (trainworld/notes/T-6924-review.md; fix any non-blocking findings in it that are real, after checking each against the code). Now run what your report left: the module tests and the full Rust suite (agent_cargo.py test --full, since this moves demand state), agent_cargo.py wasm, the TypeScript typecheck, the Berlin click check and the Asia click check on artifacts/trainworld/perfbench/saves/asianita-day633.save (a bubble's destinations during a trip calculation: seconds before and after). A failing test: fix your code and keep going; ask before changing any test's expected result, loosening a check or changing a rule. Report with Fate: done, and ask for the perf_bench memory run on asianita in your report (the orchestrator runs it).
+
 Written 12-17 against master 5cfe45175 by a read-only planner. Nothing here was run. Paths are under `trainworld/`.
 Goals: no goal is made less true. This serves Performance 3 ("The city you're looking at loads without waiting for
 the rest of the save"). Memory is no goal, but the plan raises a whole recalculation's peak (below); that figure goes to her.
