@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (2026-12-18): v0.4 turning removed across sim, saves (LLT1 read and dropped), app and text; 4 old lines stop on the held saves; full suite 1,047 passed; Opus review finding fixed. Close check (Claude Opus): done.
+- T-6962 [P3] {L:track-rework} Add a track keeps the part that fit (2026-12-18): KeptTrial helper shared by add_track_plan and plan_edges; fallback to the accepted set; full suite 1,048 passed; Opus review PASS; no test shape reproduced the rare fault on master. Close check (Claude Opus): done.
 - T-6961 [P3] {L:small-fixes} Timetables show an exact line's way back on its stops (2026-12-18): per-run timetable rows via lineRuns.ts; Berlin 6-5-3-2 and 6-5-4-3-2 shapes right, way-back-only stop labelled with its grid line; Neon review and Opus visual review PASS. Close check (Neon): done.
 - T-6952 [P2] {L:edit-speed} {goal:P1} Keep node places when a new realm arrives (2026-12-18): new-realm outlines frame 172 to 76 ms, under a fifth of a second (notes/pan-timings-2026-12-18.md)
 - T-6951 [P2] {L:edit-speed} {goal:P1} Raise zonesLoaded only for zones holding the network (2026-12-18): far-z9 pan: no long frame in zone code left, worst 195 to 177 ms; the rest is demandQueries (notes/pan-timings-2026-12-18.md)

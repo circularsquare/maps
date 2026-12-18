@@ -283,8 +283,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
   - Other: notes/T-6946.md
-- T-6953 [P2] {L:edit-speed} {goal:P1} Skip the train guard when the clock is paused
-  - Context: Measured 12-18 on her Asia save (notes/pan-timings-2026-12-18.md): the train guard still costs about 1.6 ms on each frame that runs it, paused or not, after 4e50cb05b. Guard only trips near the view. Neon, about 45 min; needs a plan.
+- T-6953 [P2] {L:edit-speed} {goal:P1} Guard only the trips near the view
+  - Context: the guard still costs about 1.1 ms a frame on dense ground (single-track candidates allocate per frame, whole-buffer remap, line checks); the goal is about 1 ms less, this landing took 0.44 ms
   - Goal: Panning on a big save costs about 1 ms less per frame.
   - Other: notes/T-6946.md
 - T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute
@@ -911,9 +911,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-6668 [P2] {L:track-rework} {goal:T8} Old saves load as they are (taking, 2026-12-18, agent t6668c)
-  - Context: L3: v0.4 turning goes, with easy fixes for the 7 lines on 0.4.x saves that rely on it
-  - Goal: Lines in an old save that cannot run show broken, same as a new game; the repair code is gone.
 - T-6833 [P3] {L:track-rework} T-4149 check misreads a dropped stop's line as changed
   - Context: Found 12-17 (T-6807 diagnosis, master too): with ?patch=check, every stop drop logs 'T-4149 check: the kept run samples of lines 5 differ'. dropStop defers the service update, so the check reads empty geometry from svc_geom while the world still owes it. Dev check only; players see nothing. Fix: skip or wait for the owed update in checkSamples.
   - Goal: The ?patch=check run is quiet on a correct stop drop.
@@ -947,14 +944,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-17: 'you can only snap next to centerlines, it seems. i'd like to be able to snap next to any single track. really. including like passing tracks.'
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6932 [P2] {L:track-rework} A stop click that needs crossovers says so (taking, 2026-12-18, agent d6932)
+- T-6932 [P2] {L:track-rework} A stop click that needs crossovers says so (taking, 2026-12-18, agent t6932)
   - Context: A player's Seoul save (Discord, 12-17): express lines pass stations on a track with no platform; stopping needs a crossover with no room, yet the refusal says 'No track joins it to this line' or 'No route to this platform'. price_slots drops slots with no crossover; refuse_no_insert and no_route recheck without crossovers. Sonnet with a plan, about 45 min.
   - Goal: The refusal names the missing crossover or the lack of room for it, between the stops either side.
   - Other: notes/discord-seoul-refusals-2026-12-17.md
-- T-6962 [P3] {L:track-rework} Add a track keeps the part that fit (taking, 2026-12-18, agent t6962)
-  - Context: Rare: in a big Add a track, a blamed segment that fits alone but clashes with the rest is added back, the final trial refuses, and the whole Add is refused though the second try had an accepted set. Pre-existing (Opus review of T-6954). Fix: fall back to the second try's set. Neon, about 30 min; needs a plan.
-  - Goal: Add a track on a big selection never refuses everything when part of it fits.
-  - Other: artifacts/trainworld/claude-reviews/t6954.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
