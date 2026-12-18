@@ -26,7 +26,8 @@ Only rebuildq.py edits notes/rebuildq.json in the main tree, top job first:
       "task": "T-1988",
       "what": "every market pack's airports and direct routes refreshed",
       "cmd": ["{py}", "-I", "trainworld/pipeline/market_zones.py", "--air"],
-                                         run from the maps root; {py} the venv's python, {cores} the cores granted
+                                         run from the maps root; {py} the venv's python, {cores} the cores granted;
+                                         a .cmd file runs as ["cmd", "/c", "path\\to.cmd"]
       "cores": 2, "min": 2,              optional when cmd uses {cores} (then wants world_cores, starts with min(min or 4, world_cores));
                                          a job with its own "cores" keeps it (default min: cores)
       "writes": ["packs", "registry"],   what it writes; two jobs sharing a tag never run at once ("packs" meets

@@ -77,6 +77,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   every country with a held fix has a task on the borders line for its no-cut conversion, and its status (reach
   source, fit-board measure, combined job) in notes/no-cut-plan.md "Countries with held fixes". Keep at least the next
   one in player order prepared; when its fit is ready, its held fixes and its no-cut solve go in as one queue job.
+  A rebuild of any member solves its whole unit (world-run.md "Each solve unit a gated pack joined is solved once"),
+  so the held fix's rebuild is that solve: widen it to the other held rows, no separate solve job. A prepared country
+  goes in the queue at once; a question about an earlier country's result is no reason to hold the next (her 12-18:
+  "why is the queue idle?").
 - Rebuild work across several countries is one task per country (her 12-10, splitting T-3033), so each lands and
   closes on its own and the launch retry limit counts real retries.
 

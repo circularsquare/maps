@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 13:30
+Updated: 2026-12-18 17:50
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -9,26 +9,23 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 
 1. **Levant (T-6853) DONE, archived 7c731da43** (23 zones, approved 12-18 at 5 km, freeze 20261218-093247). Leaderboard
    tables: first deploy refused (merged-away ids dropped); T-6985 landed 201f278ae, tables recommitted af1805b in
-   shonei-server (Go test ok), orch 9 deploys and pushes (her yes 12-18). Country docs are now their own task
-   (orchestrator-world.md, her 12-18). TR, IQ, IL, PS, SA re-measure on their new market files (fit board) when next measured.
+   shonei-server (Go test ok), orch 9 deploys and pushes (her yes 12-18). Levant docs done (7c731da43). TR, IQ, IL, PS, SA re-measure on their new market files (fit board) when next measured.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922) DONE, archived 678123288**: 31,799 -> 50,805 rows (Wikidata 13,302 -> 34,017, OSM 18,497
    -> 16,788), visits 11.2B -> 16.6B a year, SEEN 1.08 (her 12-18: "attractions floor of 5: sounds fine. triple places
    seems fine"). Changelog c793. Follow-ups filed: T-6986 (closed places + check() back to master's line, carried
-   done-when 3), T-6987 (Bangkok temples' classes). A queue .cmd job needs ["cmd","/c",path].
+   done-when 3), T-6987 (Bangkok temples' classes).
    Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live).
-4b. **Held fixes are work to prepare** (her 12-18: "we should have these prepared"): rule in orchestrator-world.md;
-   status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
+4b. **No-cut conversions of countries with held fixes**: status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
    TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Done 12-18: all
    ten measured with cut on the fit board; reaches proposed for all (table; findings in scratch/nocut-reach-a and -b;
    Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine DONE 12-18
    (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia solved and shipped 12-18
    (one job, t5571-kh-build; T-2107 closed): between 5.50 -> 4.94 against census about 0.8, flows mostly phn out to
-   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed, why is T-7040.
-   A rebuild's join solves its whole unit, so no extra solve job. Thailand with Myanmar running (t4366-origins,
+   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed; T-7040 (why)
+   running as agent t7040-diag (read-only, scratch/t7040). Thailand with Myanmar running (t4366-origins,
    runner b55s4hus7 from 17:26): approve on the fit board when it ends. Turkey queued after it (t4562-ankara,
-   about 4 h, 6 cores; table row). Then prepare India, Pakistan (add mwh's rebuild), SA, BR, HT, CA. Never leave
-   the queue idle with a country prepared (her 12-18 "why is the queue idle?").
+   about 4 h, 6 cores; table row). Then prepare India, Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
@@ -45,7 +42,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
   landed files), T-6950. T-6928 closed declined (her: small shape moves fine).
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
   a-22 (ack T-6730); retry-limit change for review-fix relaunches (asked, unanswered).
-- **Queue:** the rest held, folding into each country's no-cut rebuild; jobs under closed tasks: fold or drop.
+- **Queue:** the rest held until their country's no-cut task.
 - **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
 - **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b; A's replacement local_271292cf (started 12-18 on her yes).
