@@ -53,6 +53,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
   wait, its fine").
 - Priorities are yours (her 12-13: "theyre mostly just to help you keep track").
+- A new country's docs after its solve (register rows, DECISIONS) are filed as their own small task, so the country
+  task's stage runs (plan, dry runs, desk) don't hit `tasks.py launch`'s retry limit (her 12-18: "sure final docs can be
+  their own small task").
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country with no survey: inside the five surveyed countries' real range or within 40% of its nearer end; the range
   (pipeline/fit_ranges.json) "shouldn't move from where we have it now unless u confirm with me" (her 12-13).
