@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 00:36 (orchestrator, to t6879):** Heads up: T-6900 is landing now and also changes app/src/map/trackHover.ts (its import lines). Before you report, rebase your tree onto master with node trainworld/checks/agent-tree.mjs rebase t6879 (resolve conflicts, then agent-tree.mjs continue t6879; never git add), keeping both changes.
 
+**Call made mid-build, 12-18 00:40 (orchestrator, to t6879):** Fix the typecheck at fareEstimate.ts:63 (the purpose-demand row needs backCount for figuresFit). For the asymmetric test (expected 0.00002575, got 0.0000515, exactly 2x): don't change either side yet. Work out by hand from the rule, for the five-out four-back fixture, each run's passenger-km times the per-km rate plus its base share, and write the arithmetic in your notes. Then say which is right: if the code counts a run twice (for example the return folded in and also counted as its own run), fix the code; if the test's expected value left out one run, ask me with question.py, quoting the arithmetic, before changing it. Symmetric pins must stay exactly equal. Then gates and the Berlin game run, and report.
+
 Planner p6879, 12-18, read-only, against master 033742663. Diagnosis: notes/T-6879.md. Paths under `trainworld/app/src/`.
 
 ## Simplest model and invariant
