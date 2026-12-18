@@ -358,7 +358,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-18: no ghost in exact mode, and hovering a station lit all four approach tracks where the click then used two: the ghost must come from the click's own dry run, track by track, never derived separately. T-6910 drew whole pieces and left exact mode out.
   - Goal: In every stop mode, the hover ghost lights exactly the tracks the click then uses.
   - Other: notes/T-6910-plan.md
-- T-6973 [P1] {L:small-fixes} A at Leeds Regent St still turns on one track
+- T-6973 [P1] {L:small-fixes} A at Leeds Regent St still turns on one track (taking, 2026-12-18, agent t6973)
   - Context: Her 12-18 on 8800 (34d2ef4fa): she re-picked Line 3's Regent St end (platform, then A) and it still uses one platform and runs on past the station, so the stored-route explanation (T-6965, closed) was wrong. Reproduce on her save first. Save: scratch/t6904/trainsworld-leeds-day-2.save.
   - Goal: Line 3 on A at Regent St turns back on both platforms after re-picking A.
   - Other: notes/T-6965-plan.md
@@ -728,6 +728,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-18, fifth report: a high speed line still draws fully filled with no white centre in some places (Edward St approach in her Leeds save, near Swan St). The white centre must be a constant fraction of the drawn line width in every form and zoom, with one owner and a test.
   - Goal: A high speed line always shows its white centre, a fixed share of its drawn width.
   - Other: notes/T-6900.md
+- T-6974 [P2] {L:map-look} {goal:L4} Removing a station draws its train off the track
+  - Context: Her 12-18 on 8800, Leeds Regent St: with a train standing in the station, removing the station draws the train diagonally off the track, pointing away from the station, for about 2 frames before it settles. Likely the train's position read against the old run paths after the edit, or a stale sample.
+  - Goal: Removing a station with a train in it never draws the train off its track, not even for a frame.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
