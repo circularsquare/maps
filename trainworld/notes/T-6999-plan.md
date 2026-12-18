@@ -1,5 +1,7 @@
 # T-6999 plan: the Lines tab re-renders every row each game hour
 
+**Call made mid-build, 12-18 12:13 (orchestrator, to t6999):** review findings: artifacts/trainworld/claude-reviews/t6999-review.md (FIX - 1: module-level caches keep the previous world alive after a load or new game). Fix it, rerun typecheck and gates --change fix, add a changelog item if a player would notice (the Lines tab stays smooth on big saves), and report.
+
 Written 12-18 against master 195b11cd9 by p6999, from notes/T-6976-diagnosis.md and the d6976 CPU profiles (re-read for
 this plan; the minified names map to `TrainsNow`, `MoneyToday`, `lineMoneyTip`, `LinesTab`, `scopedLists`, `figuresOf`).
 Paths are under `trainworld/app/src/` unless they start with `trainworld/` or `artifacts/`. Nothing here was run.
