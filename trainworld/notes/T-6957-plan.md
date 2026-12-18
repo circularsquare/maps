@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 01:41 (orchestrator, to t6957):** Mid-build addition from the T-6960 planner (notes/T-6960-plan.md, its sim step): as your plan stands, trip_loads writes nothing where a way-back stretch skips or splits a way-out stretch, so trains there would draw empty. Please add a LineSvc::stretch_cover (the run-0 stretches a run-1 stretch lies over, between stops both runs share) and have trip_loads fill every run-0 stretch a run-1 stretch covers. For mirrored lines it must give exactly today's n - 2 - j. One test on the same shape your other new test uses. About 10-15 min more; everything else in your plan stands.
 
+**Call made mid-build, 12-18 01:53 (orchestrator, to t6957):** Review findings: artifacts/trainworld/claude-reviews/t6957.md (FIX, 3 findings). Call on its PLAN CHANGE (finding 2): accepted. One rule folds run 1's stretches onto run 0: stretch_hours and line_crowding_detail use the stretch cover like trip_loads, taking the larger value per stretch; mirrored lines must not change; delete run0_stretches. Fix all three findings, then run the full Rust suite (agent_cargo.py test --full) and npm run check, and report. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 Planner p6957, 12-18, read-only, against master 0ffa39ae9 with T-6879's tree (tw/t6879) on top. Paths under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run.
 
