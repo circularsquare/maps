@@ -238,7 +238,8 @@ The world-data orchestrator skips this section.
 
 ### Your own cycling
 
-When the hook's note says context passed 500k (the `handoff` skill; never an estimate), or when she asks for a handover: read `docs/orchestrator/handover.md`, message a
+Only when the hook's note says context passed 500k (the `handoff` skill), or when she asks for a handover; never on your own estimate
+of context (her 12-17: "can you stop handing off before 500k? theres a hook that tells u when to hand off"). Then read `docs/orchestrator/handover.md`, message a
 `standby: trainworld A` (else B) by its session id, pass on everything she said this session, and check on the successor an hour in.
 
 ### World data

@@ -18,6 +18,9 @@ meanwhile.
   12-11: "the issue is that it shows 'a few seconds left' then jumps to saying like '4 minutes left' and actually ends
   up taking about 4 minutes"; "the first 50% loads in like 2-5 seconds ... then the second 50% shows a more realistic
   '4 minutes left' and takes like 4 minutes". Still there after T-5826 (artifacts/trainworld/scratch/v5826/samples.md).
+  12-17: "the time it takes for a city's demand bubbles to come into view and like for me to click on a demand bubble to
+  see its destinations is still pretty slow if it happens to get stuck behind something. can wait for about a minute";
+  then "yup we should definitely answer from last finished figures." Filed T-6924 (destinations from the last finished figures).
 - Claimed fixes: T-793 (10-21), T-884 (10-21), T-1195 (10-24), T-2552 (11-05), T-2638 (11-07), T-3876 (11-20),
   T-3881 (11-20), T-4051 (11-24), the half-bar shift (11-22, app/src/game/loadBarCore.ts), T-5826 (12-11). Open: T-344
   [P4], T-6184 [P1].
@@ -94,6 +97,11 @@ meanwhile.
   each form alone. The stripe: T-6176's first landing (12-11) drops it wherever a line narrows at all, and any line within 20 m
   narrows it. `notes/line-width-changes-2026-12-14.md`. Open: T-6176 (one width for both forms, stripe back); no task yet for lines on
   other tracks narrowing each other.
+- Her words: 12-17 ~20:00 (on `5cfe45175`, after T-6900 L1; Leeds, Edward St to New York Road; pictures and save in
+  `artifacts/trainworld/scratch/t6900/fetched/`): "first screenshot: 3 thin blue lines, then 2 thick blue lines, then 2 thin blue
+  lines. second screenshot: 2 thin blue lines, then 2 thick (so thick they touch and dont show any white between them), then 2 thin
+  blue lines. third screenshot: just 2 lines. this looks good. these 3 screenshots are taken of the same spot at pretty similar zoom
+  levels. it just is quite jarring." Passed to T-6900's step-4 run (Astra t6900), which names the cause from the code first.
 
 ## Waypoint placement silently does nothing and plays success pop sound
 
