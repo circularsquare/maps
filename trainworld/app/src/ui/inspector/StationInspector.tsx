@@ -49,7 +49,7 @@ import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
 import { PlatformPicture, pictureHeld, pictureStations, usePicture, type Picture } from "./PlatformPicture";
 import { scheduleShown } from "./SchedulePanel";
-import { DeparturesToday, timetableNodes } from "./StationTimetable";
+import { DeparturesToday, hasRunningAt, linesAt as timetableLinesAt, timetableNodes } from "./StationTimetable";
 import { FareZoneRow } from "../FareZoneParts";
 import { fareAreas } from "../../game/fareZonePaint";
 import { movePlanRootForNodes } from "../../map/movePlan";
@@ -148,7 +148,7 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
   const w = world.value;
   if (!w) return null;
   const inside = new Set(members);
-  const lines = w.save.lines.filter((l) => runsOf(l.stops, w.lineStats[l.id]).some((st) => inside.has(st)));
+  const lines = [...timetableLinesAt(w, inside)];
   const byId = stationsById(w);
   const shown = lines;
   const now = useComplexNow(members);
@@ -307,7 +307,7 @@ export function StationInspector({ id }: { id: string }) {
   };
   // T-3780: timetable button shown whenever at least one running line stops here (or in the complex)
   const scopeIds = new Set((asComplex ? members : [id]).flatMap((m) => stationNodes(m)));
-  const hasRunning = w.save.lines.some((l) => l.stops.some((stId) => scopeIds.has(stId)) && w.lineStats[l.id]?.status === "running");
+  const hasRunning = hasRunningAt(w, scopeIds);
   const shift = shiftAt(s.lng, s.lat);
   // T-4864: pending geometry move touching this station (or any of its stop nodes)
   const nodeNums = nodes.map((m) => byId.get(m)?.num).filter((n): n is number => n !== undefined);

@@ -8,6 +8,7 @@
 import { signal } from "@preact/signals";
 import { stopKey } from "../../game/complexView";
 import { groupRows, pathPlaces } from "../../game/groupLayout";
+import { run0Stop, runStops } from "../../game/lineRuns";
 import type { LineInput, WorldView } from "../../game/types";
 
 export type GroupLook = "a" | "b" | "c";
@@ -22,7 +23,7 @@ export interface TtRow { station: string | null; lane: number; first: boolean }
 /** The table's rows in each direction (0: the axis line's run 0 way down), and where each line's trains go in them. */
 export interface TtLayout {
   rows: [TtRow[], TtRow[]];
-  /** per line, per direction, each of its stops' row (-1 none), in the line's own stop order */
+  /** Per line and run, rows in travel order (-1 off the table). A flipped line's run 0 uses direction 1. */
   rowOf: [number[], number[]][];
   /** per line, per direction, the rows its trains run through without stopping ("|"); none: every row between
    * a train's first and last */
@@ -34,11 +35,15 @@ export interface TtLayout {
 }
 
 /** A line's table: its stops down the side. */
-export function lineRows(l: LineInput): TtLayout {
-  const n = l.stops.length;
-  const down = l.stops.map((s): TtRow => ({ station: s, lane: -1, first: true }));
-  const idx = l.stops.map((_, i) => i);
-  return { rows: [down, [...down].reverse()], rowOf: [[idx, idx.map((i) => n - 1 - i)]], fill: [null], flipped: [false], lanes: false };
+export function lineRows(l: LineInput, back?: string[]): TtLayout {
+  const rows = [0, 1].map(run => runStops(l.stops, back, run).map(station => ({ station, lane: -1, first: true }))) as TtLayout["rows"];
+  const indices = (row: TtRow[]) => row.map((_, i) => i);
+  return { rows, rowOf: [[indices(rows[0]), indices(rows[1])]], fill: [null], flipped: [false], lanes: false };
+}
+
+export function backIndices(stops: string[], back?: string[]) {
+  const index = back && new Map(stops.map((id, i) => [id, i]));
+  return (back ?? stops).map((_, m) => run0Stop(stops, back, m, index));
 }
 
 /** A group's table: `lines` (the axis line first, whose run 0 way is down) in `look`. */
@@ -79,7 +84,11 @@ export function groupTable(w: WorldView, lines: readonly LineInput[], look: Grou
   // each [place, lane]'s row in each direction
   const at = orders.map((ord) => { const m = new Map<number, number>(); ord.forEach((i, r) => m.set(ids[i][0] * (L + 1) + ids[i][1] + 1, r)); return m; });
   const rowAt = (d: number, p: number, k: number) => (p < 0 ? -1 : at[d].get(p * (L + 1) + (lanes ? k : -1) + 1) ?? -1);
-  const rowOf = placeOf.map((ps, k) => [0, 1].map((d) => ps.map((p) => rowAt(d, p, k))) as [number[], number[]]);
+  const rowOf = placeOf.map((ps, k): [number[], number[]] => {
+    const l = lines[k], dir = flipped[k] ? 1 : 0;
+    const back = backIndices(l.stops, w.lineStats[l.id]?.backRun);
+    return [ps.map(p => rowAt(dir, p, k)), back.map(i => rowAt(1 - dir, ps[i] ?? -1, k))];
+  });
   // where a line runs through without stopping: a station it passes, or one between two of its stops where another
   // line stopping at both stops too (a local beside an express); never another branch's stations
   const fill = lines.map((_, k): [Uint8Array, Uint8Array] => {

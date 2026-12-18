@@ -25,6 +25,8 @@ import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
 import { lineTrips, type LineTrip } from "./lineTrips";
 import { profileRun } from "../../map/profiles";
+import { runStops } from "../../game/lineRuns";
+import { backIndices } from "./ttRows";
 
 const TOP = 8, AXIS = 22;
 export const GUTTER = 92, PAD_R = 18;
@@ -33,21 +35,30 @@ const DEBUG = typeof location !== "undefined" && new URLSearchParams(location.se
 /** Tick spacing in minutes: the smallest giving at most 8 ticks over the span. */
 const tickMinutes = (span: number) => [5, 10, 15, 30, 60, 120, 180, 240].find((m) => span / 60 / m <= 8) ?? 240;
 
-/** Run `r`'s offset `s` (on `stopS`, or a share's `from` mapped onto `stopS[0]`, T-3335) as a distance
- * along run 0, through the stops both runs share, straight between them. */
-function toRun0(stopS: [number[], number[]], r: number, s: number, from?: [number[], number[]]): number {
-  const a = stopS[0], b = (from ?? stopS)[r];
-  if ((!from && r === 0) || b.length !== a.length || a.length < 2) return r === 0 ? s : (a[a.length - 1] ?? 0) - s;
-  const n = b.length;
-  const at = (k: number) => (r === 0 ? a[k] : a[n - 1 - k]);
-  if (s <= b[0]) return at(0);
-  for (let k = 1; k < n; k++) {
-    if (s <= b[k]) {
-      const f = b[k] > b[k - 1] ? (s - b[k - 1]) / (b[k] - b[k - 1]) : 1;
-      return at(k - 1) + (at(k) - at(k - 1)) * f;
+function chartAxis(stops: string[], back: string[] | undefined, [out, ret]: LineStats["stopS"]) {
+  const knots: { from: number; to: number }[] = [];
+  const axis = stops.map((id, i) => ({ id, s: out[i] ?? 0 }));
+  const indices = backIndices(stops, back);
+  indices.forEach((i, m) => {
+    if (i >= 0 && ret[m] !== undefined && out[i] !== undefined) knots.push({ from: ret[m], to: out[i] });
+  });
+  // The two tracks can have different lengths between shared stations.
+  function toRun0(run: number, s: number) {
+    if (!run) return s;
+    if (knots.length < 2) return (out[out.length - 1] ?? 0) - s;
+    if (s <= knots[0].from) return knots[0].to;
+    for (let i = 1; i < knots.length; i++) {
+      const a = knots[i - 1], b = knots[i];
+      if (s > b.from) continue;
+      const f = b.from > a.from ? (s - a.from) / (b.from - a.from) : 1;
+      return a.to + (b.to - a.to) * f;
     }
+    return knots[knots.length - 1].to;
   }
-  return at(n - 1);
+  back?.forEach((id, m) => {
+    if (indices[m] < 0) axis.push({ id, s: toRun0(1, ret[m]) });
+  });
+  return { axis, toRun0 };
 }
 
 /** A profile's curve as (trip seconds, offset) points: each phase's start, a few points inside a
@@ -200,27 +211,29 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const shift = st.shift ?? 0;
   const local = (t: number) => clockTime(Math.floor((t + shift) / 60));
 
+  const { axis, toRun0 } = useMemo(() => chartAxis(l.stops, st.backRun, st.stopS), [l.stops, st.backRun, st.stopS]);
   // the line's own trips, built once per answer: each profile's path from its departure, x in trip seconds
   const drawn = useMemo(() => {
     const t0 = performance.now();
     if (!answer || answer.line !== l.num || !net) return null;
-    const paths = new Map<number, { path: Path2D; coarse: Path2D; pts: number[]; run: number; stopS: [number[], number[]] }>();
-    const pathFrom = (pts: number[], run: number, from?: [number[], number[]]) => {
+    const paths = new Map<number, { path: Path2D; coarse: Path2D; pts: number[]; run: number }>();
+    const back = runStops(l.stops, st.backRun, 1);
+    const pathFrom = (pts: number[], run: number) => {
       let d = "";
-      for (let i = 0; i < pts.length; i += 2) d += `${i ? "L" : "M"}${pts[i].toFixed(1)} ${yOf(toRun0(st.stopS, run, pts[i + 1], from)).toFixed(1)}`;
+      for (let i = 0; i < pts.length; i += 2) d += `${i ? "L" : "M"}${pts[i].toFixed(1)} ${yOf(toRun0(run, pts[i + 1])).toFixed(1)}`;
       return new Path2D(d);
     };
     for (const t of answer.trips) {
       if (paths.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
       const run = profileRun(t.p), pts = profilePoints(net, t.p);
-      paths.set(t.p, { path: pathFrom(pts, run), coarse: pathFrom(profilePoints(net, t.p, false), run), pts, run, stopS: st.stopS });
+      paths.set(t.p, { path: pathFrom(pts, run), coarse: pathFrom(profilePoints(net, t.p, false), run), pts, run });
     }
     const stands: number[][] = [];
     const runs: Run[] = answer.trips.filter((t) => paths.has(t.p)).map((t) => {
-      const pr = paths.get(t.p)!, tripS = net.meta[t.p * 4 + 2], stops = pr.stopS[pr.run];
-      const first = pr.run === 0 ? l.stops[0] : l.stops[n - 1], last = pr.run === 0 ? l.stops[n - 1] : l.stops[0];
+      const pr = paths.get(t.p)!, tripS = net.meta[t.p * 4 + 2], stops = st.stopS[pr.run];
+      const ids = pr.run ? back : l.stops, first = ids[0], last = ids[ids.length - 1];
       const arrive = t.dep + reachTau(pr.pts, stops[stops.length - 1] ?? 0);
-      if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(st.stopS, pr.run, pr.pts[pr.pts.length - 1] ?? 0, pr.stopS === st.stopS ? undefined : pr.stopS))]);
+      if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(pr.run, pr.pts[pr.pts.length - 1] ?? 0))]);
       return {
         key: `${l.num}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse, x: t.dep - answer.base, len: tripS, back: dir !== undefined && pr.run !== dir,
         run: pr.run, dep: t.dep, at: t.at,
@@ -230,7 +243,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     });
     if (DEBUG) (window as unknown as { __mareyMs?: number }).__mareyMs = performance.now() - t0;
     return { stands, runs };
-  }, [answer, net, w.version, flip, H, dir, exact]);
+  }, [answer, net, w.version, flip, H, dir, exact, toRun0]);
 
   // the other lines' trains on the stretches they share, and their passes over at-grade conflicts
   const otherDrawn = useMemo(() => {
@@ -254,7 +267,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         const path = shared.length ? clipped(raw) : null;
         pts.set(t.p, { pts: raw, path, coarse: path && clipped(profilePoints(net, t.p, false)), run, len });
       }
-      const m = ol.stops.length;
+      const back = runStops(ol.stops, ost.backRun, 1);
       // the run of `l` that this line's run 0 goes the way of, by most of the track they share
       const way = shared.reduce((s, x) => s + x.sg * (x.b - x.a), 0) < 0 ? 1 : 0;
       trips.forEach((t) => {
@@ -262,7 +275,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         if (!pr) return;
         if (pr.path) {
           const stops = ost.stopS[pr.run];
-          const first = pr.run === 0 ? ol.stops[0] : ol.stops[m - 1], last = pr.run === 0 ? ol.stops[m - 1] : ol.stops[0];
+          const ids = pr.run ? back : ol.stops, first = ids[0], last = ids[ids.length - 1];
           const arrive = t.dep + reachTau(pr.pts, stops[stops.length - 1] ?? 0);
           runs.push({
             key: `${o}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse ?? pr.path, x: t.dep - answer.base, len: net.meta[t.p * 4 + 2], colour: ol.colour, own: group?.has(o), back: dir !== undefined && (pr.run ^ way) !== dir,
@@ -476,10 +489,10 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const ticks: number[] = [];
   for (let t = Math.ceil((view0 + shift) / step) * step - shift; t <= view0 + span; t += step) ticks.push(t);
   // labels down the side, each kept only where it clears the last one shown (the ends always)
-  const byY = l.stops.map((_, i) => i).sort((a, b) => yOf(st.stopS[0][a] ?? 0) - yOf(st.stopS[0][b] ?? 0));
+  const byY = axis.map((_, i) => i).sort((a, b) => yOf(axis[a].s) - yOf(axis[b].s));
   const labels: { i: number; y: number }[] = [];
   for (const i of byY) {
-    const y = yOf(st.stopS[0][i] ?? 0);
+    const y = yOf(axis[i].s);
     const end = i === 0 || i === n - 1;
     if (labels.length && y - labels[labels.length - 1].y < 12) {
       if (!end) continue;
@@ -497,9 +510,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     <div class="marey-chart" style={{ width: width + "px", height: height + "px" }}>
       <svg class="marey-base" width={width} height={height}>
         {labels.map(({ i, y }) => (
-          <text class="marey-stop" x={GUTTER - 8} y={y + 4}>{fit(names.get(l.stops[i]) ?? "")}</text>
+          <text class="marey-stop" x={GUTTER - 8} y={y + 4}>{fit(names.get(axis[i].id) ?? "")}</text>
         ))}
-        {l.stops.map((_, i) => <line class="marey-grid" x1={GUTTER} x2={GUTTER + PLOT_W} y1={yOf(st.stopS[0][i] ?? 0)} y2={yOf(st.stopS[0][i] ?? 0)} />)}
+        {axis.map(({ s }) => <line class="marey-grid" x1={GUTTER} x2={GUTTER + PLOT_W} y1={yOf(s)} y2={yOf(s)} />)}
         {flats.map((f) => <line class="marey-flat" x1={GUTTER} x2={GUTTER + PLOT_W} y1={yOf(f.s)} y2={yOf(f.s)} />)}
         {flats.map((f) => {
           const x = GUTTER + PLOT_W + 9, y = yOf(f.s);

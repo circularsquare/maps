@@ -32,7 +32,8 @@ import { moveKey, pendingMove } from "../../game/trainMove";
 import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 import { dayKind, pickedOf, pickedTrain } from "./trainPick";
-import { groupLook, groupTable, lineRows, type TtLayout } from "./ttRows";
+import { backIndices, groupLook, groupTable, lineRows, type TtLayout } from "./ttRows";
+import { depDirection } from "./StationTimetable";
 
 const DAY = 86400, HOUR = 3600;
 /** a column's width, a row's height and the head's height, px */
@@ -99,7 +100,7 @@ function stopTimes(net: NetworkBuffers, p: number, offs: number[]): Float64Array
 }
 
 /** A line whose trains get columns: its bullet's line (a T-3333 twin shows its parent's), each of
- * its stops' row in each direction's table (-1 off it), whether its run 0 goes up the table, its rank (0:
+ * its runs' rows in travel order (-1 off the table), whether its run 0 goes up the table, its rank (0:
  * the axis line and its group's; 1: a related line, T-3818) and its lane (looks b and c: its own rows,
  * whose columns are picked apart from the others'). `fill`: per direction, the rows its trains may run
  * through without stopping; every row between a train's first and last without it. */
@@ -188,15 +189,21 @@ function sourcesOf(lay: TtLayout, lines: readonly LineInput[], related: readonly
     out.push({ line: l, bullet: l, st, rowOf, flipped, rank, lane, fill });
   };
   lines.forEach((l, k) => add(l, lay.rowOf[k], lay.flipped[k], 0, lay.lanes ? k : 0, lay.fill[k]));
+  if (!related.length) return out;
   const have = new Set(out.map((s) => s.line.num));
   // a related line's stops and stretch beside it are counted on the axis line's stops
-  const ax = lay.rowOf[0];
+  const axis = lines[0], ax = [lay.rowOf[0][0], axis.stops.map(() => -1)];
+  backIndices(axis.stops, w.lineStats[axis.id]?.backRun).forEach((i, m) => {
+    if (i >= 0) ax[1][i] = lay.rowOf[0][1][m];
+  });
   for (const r of related) {
     if (have.has(r.line.num)) continue;
-    const rowOf = [0, 1].map((d) => r.rowOf.map((i) => (i < 0 ? -1 : ax[d][i]))) as [number[], number[]];
-    const fill = [0, 1].map((d) => { const m = new Uint8Array(lay.rows[d].length); r.fill.forEach((v, i) => { if (v && ax[d][i] >= 0) m[ax[d][i]] = 1; }); return m; }) as [Uint8Array, Uint8Array];
     const on = r.rowOf.filter((x) => x >= 0);
-    add(r.line, rowOf, on[on.length - 1] < on[0], 1, 0, fill);
+    const dir = on[on.length - 1] < on[0] ? 1 : 0;
+    const back = backIndices(r.line.stops, w.lineStats[r.line.id]?.backRun);
+    const rowOf: Src["rowOf"] = [r.rowOf.map(i => ax[dir][i] ?? -1), back.map(i => ax[1 - dir][r.rowOf[i]] ?? -1)];
+    const fill = [0, 1].map((d) => { const m = new Uint8Array(lay.rows[d].length); r.fill.forEach((v, i) => { if (v && ax[d][i] >= 0) m[ax[d][i]] = 1; }); return m; }) as [Uint8Array, Uint8Array];
+    add(r.line, rowOf, dir === 1, 1, 0, fill);
   }
   return out;
 }
@@ -216,7 +223,7 @@ const windowOf = (day0: number) => ({ t0: day0 - 2 * HOUR, t1: day0 + DAY });
 
 /** The day's trains of `srcs` from `day0`, as columns per direction (0 the axis's run 0 way, rows
  * in that order), each sorted by time, and the world version their trips were read at. */
-function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Col[]]; version: number } | null {
+function useColumns(srcs: Src[], rows0: number, rows1: number, day0: number): { dirs: [Col[], Col[]]; version: number } | null {
   const w = world.value!;
   const net = live.overlay?.renderer.net ?? null;
   const key = srcs.map((s) => s.line.num).join(",");
@@ -248,7 +255,6 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
     srcs.forEach((src) => {
       const d = answer.trips.get(src.line.num);
       if (!d) return;
-      const n = src.line.stops.length;
       const times = new Map<number, Float64Array>();
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
@@ -259,11 +265,11 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
           times.set(p, (tt = stopTimes(net, p, src.st.stopS[run] ?? [])));
         }
         const dir = (run === 1) !== src.flipped ? 1 : 0;
-        const rowOf = src.rowOf[dir];
+        const rowOf = src.rowOf[run], rows = dir === 0 ? rows0 : rows1;
         const cells = new Float64Array(rows).fill(NaN);
         let lo = rows, hi = -1;
         for (let k = 0; k < tt.length; k++) {
-          const row = rowOf[run === 0 ? k : n - 1 - k];
+          const row = rowOf[k];
           if (row === undefined || row < 0 || !Number.isFinite(tt[k])) continue;
           if (Number.isFinite(cells[row])) continue;
           cells[row] = dep + tt[k];
@@ -279,7 +285,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);
     return { dirs: out, version: answer.version };
-  }, [answer, net, rows, srcs]);
+  }, [answer, net, rows0, rows1, srcs]);
 }
 
 /** First index with `ts[i] >= x`, for times sorted. */
@@ -491,10 +497,10 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const rel = display.value.chartOtherLines ? related : [];
   const relKey = rel.map((r) => r.line.num).join(",");
   const look = groupLook.value;
-  const lay = useMemo(() => (others.length ? groupTable(w, [axis, ...others], look) : lineRows(axis)), [axis.num, otherKey, look, w.version]);
+  const lay = useMemo(() => (others.length ? groupTable(w, [axis, ...others], look) : lineRows(axis, st.backRun)), [axis.num, otherKey, look, w.version]);
   const lanes = lay.lanes;
   const srcs = useMemo(() => sourcesOf(lay, [axis, ...others], rel), [lay, relKey]);
-  const read = useColumns(srcs, lay.rows[0].length, day0);
+  const read = useColumns(srcs, lay.rows[0].length, lay.rows[1].length, day0);
   const both = read?.dirs ?? null;
   // the chart's top-to-bottom way first, so the rows read in its order
   const down = drawnReversed(byId.get(axis.stops[0]), byId.get(axis.stops[n - 1]), !!st.loop) ? 1 : 0;
@@ -796,9 +802,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   });
   // a rule between bands (b) or stations (c, fainter); a merged table's every 5 rows (its background)
   const rules = lanes ? rowsNow.flatMap((r, j) => (j && r.first ? [{ y: j * ROW - 1, faint: r.station !== null }] : [])) : [];
-  const label = (d: number) => st.loop
-    ? t("schedulePanel.via", { station: names.get(axis.stops[d === 0 ? 1 : n - 2]) ?? "" })
-    : t("schedulePanel.to", { station: names.get(axis.stops[d === 0 ? n - 1 : 0]) ?? "" });
+  const label = (d: number) => depDirection(w, axis, st, d, 0);
   // time marks from the day's start, as far apart as a label needs
   const h0 = (((Math.round((day0 + shift) / HOUR)) % 24) + 24) % 24;
   const step = (MARK_MIN.find((m) => m * 60 * scale >= 52) ?? 240) * 60;

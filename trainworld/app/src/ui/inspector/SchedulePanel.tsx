@@ -33,7 +33,8 @@ import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
-import { StationTimetableBody } from "./StationTimetable";
+import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
+import { runsOf } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
@@ -107,7 +108,7 @@ function boardRows(deps: Departure[], shift: number): { hour: number; mins: stri
 function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const w = world.value!;
   // the stations in the line's order, each once; a loop's first stop again at its end left out
-  const stops = [...new Set(l.stops)];
+  const stops = [...new Set(runsOf(l.stops, st))];
   const [station, setStation] = useState(stops[0]);
   const at = stops.includes(station) ? station : stops[0];
   // T-4013, T-4333: trains still leave a disembarking-only stop, so its departures stay, marked per direction
@@ -125,15 +126,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
     (live) => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }, false, live, firstGap(at)).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
     [l.num, at, w.version, q],
   );
-  const n = l.stops.length;
-  // a run's heading: where its trains go, or on a loop the next stop
-  const label = (run: number, k: number) => {
-    if (st.loop) {
-      const next = run === 0 ? l.stops[k + 1] : l.stops[n - 2 - k];
-      return t("schedulePanel.via", { station: stopLabel(w, next ?? "") });
-    }
-    return t("schedulePanel.to", { station: stopLabel(w, run === 0 ? l.stops[n - 1] : l.stops[0]) });
-  };
+  const label = (run: number, k: number) => depDirection(w, l, st, run, k);
   const runs = [0, 1].filter((r) => shown?.some((d) => d.run === r));
   const heads = runs.map((r) => label(r, shown!.find((d) => d.run === r)!.k));
   const rows = shown ? boardRows(shown, shift) : [];
@@ -473,8 +466,7 @@ export function SchedulePanel() {
     if (st) {
       const members = s.complex ? complexOf(s.station) : [s.station];
       const inside = new Set(members.flatMap((m) => stationNodes(m)));
-      const hasRunning = w.save.lines.some((l) => l.stops.some((stopId) => inside.has(stopId)) && w.lineStats[l.id]?.status === "running");
-      if (hasRunning) {
+      if (hasRunningAt(w, inside)) {
         const name = s.complex ? complexTitle(st) : st.name;
         body = (
           <Frame

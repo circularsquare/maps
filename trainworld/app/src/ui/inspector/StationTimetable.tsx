@@ -11,6 +11,7 @@ import { complexOf } from "../../game/complexView";
 import { stationDemand } from "../../game/demand";
 import { countryAt, rowIn } from "../../game/holidays";
 import { shapeOf } from "../../game/lineShapeState";
+import { runsOf, runStops } from "../../game/lineRuns";
 import { stationNodes } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
@@ -145,13 +146,21 @@ function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
 }
 
 /** Direction text for a single departure: "to <Terminus>" or "via <Next stop>" for loops. */
-function depDirection(w: WorldView, l: LineInput, st: LineStats, run: number, k: number): string {
-  const n = l.stops.length;
-  if (st.loop) {
-    const next = run === 0 ? l.stops[k + 1] : l.stops[n - 2 - k];
-    return t("schedulePanel.via", { station: stopLabel(w, next ?? "") });
+export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: number, k: number): string {
+  const stops = runStops(l.stops, st.backRun, run);
+  const station = stopLabel(w, stops[st.loop ? k + 1 : stops.length - 1] ?? "");
+  return st.loop ? t("schedulePanel.via", { station }) : t("schedulePanel.to", { station });
+}
+
+export function* linesAt(w: WorldView, ids: ReadonlySet<string>) {
+  for (const l of w.save.lines) {
+    if (runsOf(l.stops, w.lineStats[l.id]).some(id => ids.has(id))) yield l;
   }
-  return t("schedulePanel.to", { station: stopLabel(w, run === 0 ? l.stops[n - 1] : l.stops[0]) });
+}
+
+export function hasRunningAt(w: WorldView, ids: ReadonlySet<string>) {
+  for (const l of linesAt(w, ids)) if (w.lineStats[l.id]?.status === "running") return true;
+  return false;
 }
 
 /** Station or complex timetable modal body, rendered inside SchedulePanel's Frame. */
@@ -180,7 +189,8 @@ export function StationTimetableBody({
   const members = useMemo(() => (complex ? complexOf(stationId) : [stationId]), [w, stationId, complex]);
   const anyWeekend = useMemo(() => {
     const inside = new Set(members.flatMap((m) => stationNodes(m)));
-    return w.save.lines.some((l) => l.stops.some((stId) => inside.has(stId)) && hasWeekendDiff(w.lineStats[l.id]));
+    for (const l of linesAt(w, inside)) if (hasWeekendDiff(w.lineStats[l.id])) return true;
+    return false;
   }, [w, members]);
 
   const otherDay = useMemo(() => {
