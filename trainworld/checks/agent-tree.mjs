@@ -39,7 +39,7 @@
 // A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
 // holds the other. Track rules merge by id. For conflicts left over, decide in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
-// app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
+// app/src/game/*.json except freeze.GAME. A landing puts back the copies the agent did not edit.
 // remove and finish name the processes that may hold a tree (never kill them) and refuse when this shell's cwd is inside it.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
@@ -324,10 +324,7 @@ function changes(dir, into = 'master') {
   return { tw, other: files.filter((f) => !f.startsWith('trainworld/')) };
 }
 
-// T-2631: the tree's data/ is the main tree's, and it is built from master's app/src/game/*.json (registry,
-// market rows, realms ...); a tree whose copies differ runs with packs its json does not match, and a refused
-// market pack is only a console warning. Warns, never stops: the tree may have changed one on purpose.
-// T-5898 (S3): compare only with the main tree's working copy (master lags behind the live scratch during a run).
+// A world run can leave the main registry missing cities that saves need. Keep the new checkout's freeze intact.
 const GAME_JSON = 'trainworld/app/src/game';
 let _worldGameSet = null;
 function worldGameFiles() {
@@ -337,8 +334,9 @@ function worldGameFiles() {
   _worldGameSet = new Set(JSON.parse(r));
   return _worldGameSet;
 }
+const sharedGameJson = (f) => f.endsWith('.json') && !worldGameFiles().has(f);
 function warnGameJson(dir, when, copied = [], ref = 'master') {
-  const rels = git(maps, 'ls-tree', '--name-only', ref, `${GAME_JSON}/`).split('\n').filter((f) => f.endsWith('.json'));
+  const rels = git(maps, 'ls-tree', '--name-only', ref, `${GAME_JSON}/`).split('\n').filter(sharedGameJson);
   const behind = [];
   for (const rel of rels) {
     const mine = path.join(dir, rel);
@@ -358,7 +356,7 @@ function warnGameJson(dir, when, copied = [], ref = 'master') {
 // The main tree's uncommitted game json, copied into a new tree; the record of the copies is overlap.mjs's copiedFile.
 export function copyGameJson(dir, root = maps) {
   const dirty = git(root, 'status', '--porcelain', '--', GAME_JSON).split('\n').filter(Boolean)
-    .map((l) => l.replace(/^\s*[A-Z?]+\s+/, '')).filter((f) => f.endsWith('.json') && fs.existsSync(path.join(root, f)));
+    .map((l) => l.replace(/^\s*[A-Z?]+\s+/, '')).filter(sharedGameJson).filter((f) => fs.existsSync(path.join(root, f)));
   const record = {};
   for (const rel of dirty) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });

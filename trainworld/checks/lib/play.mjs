@@ -170,16 +170,15 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
   const d = playwrightDriver(page, touch ? 'touch' : 'mouse');
   const g = actions(d);
   if (save) {
-    const bytes = await readFile(save);
+    let started;
     if (saveVia === 'post') {
-      await importSave(page, bytes);
-      await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: READY_MS });
+      started = await importSave(page, await readFile(save));
     } else {
-      // the player's way: Saved games, Open a file; the page reloads into the file's game
       await g.act.tab('saves');
-      await Promise.all([page.waitForNavigation({ timeout: READY_MS }), d.control({ name: 'Open a file' }, { file: save })]);
-      await page.waitForFunction(() => window.tw?.client?.lastLoad?.from === 'file' && window.tw.world.value?.save.lines.length > 0 && window.tw.tools, undefined, { timeout: READY_MS });
+      started = await page.evaluate(() => performance.now());
+      await d.control({ name: 'Open a file' }, { file: save });
     }
+    await page.waitForFunction(STATE.fileReady, { started, post: saveVia === 'post' }, { timeout: READY_MS });
   }
   // T-6096: watch shown red invariant banners through SEE.invariants, printing each once when it appears and failing at close
   const seenInvariants = [];

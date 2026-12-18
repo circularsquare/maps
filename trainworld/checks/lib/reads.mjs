@@ -250,6 +250,16 @@ export function formatInvariant(b) {
 }
 
 export const STATE = {
+  // A panel refusal can precede navigation or return to the menu. A posted refusal also sets lastLoad to file.
+  fileReady: ({ started, post }) => {
+    const tw = window.tw;
+    const file = tw?.client?.lastLoad?.from === 'file';
+    if (file && tw.world.value?.save.lines.length > 0 && tw.tools) return true;
+    const refused = (!post && document.querySelector('.start-menu .start-refused')?.textContent)
+      || ((!post || file) && tw?.noticeLog?.findLast(n => n.bad && n.at >= started)?.text);
+    if (refused) throw new Error(`Save refused: ${refused}`);
+    return false;
+  },
   /** the page is up: the world, the tools and the demand client exist (`?nodemand=1` starts no client) */
   ready: () => !!(window.tw?.world?.value && window.tw.tools && (window.twDemand?.client || /[?&]nodemand=1/.test(location.search))),
   /** the camera */

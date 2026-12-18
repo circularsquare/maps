@@ -11,9 +11,9 @@ import { treeFiles } from './overlap.mjs';
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 // board/watch.py's question: which named trees hold work a landing would take
 const work = (main, ...names) => JSON.parse(execFileSync('node', [path.join(import.meta.dirname, 'overlap.mjs'), 'work', ...names, '--maps', main], { encoding: 'utf8', windowsHide: true }));
-const REG = 'trainworld/app/src/game/registry.json', ROWS = 'trainworld/app/src/game/market-rows.json', NOTE = 'trainworld/notes/T-1.md';
+const FLAGS = 'trainworld/app/src/game/flags.json', FARES = 'trainworld/app/src/game/fareBits.json', NOTE = 'trainworld/notes/T-1.md';
 
-// A main tree with both game json files uncommitted, and a tree made from it by agent-tree.mjs new's own copy step.
+const REG = 'trainworld/app/src/game/registry.json';
 function fake(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'remove-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -21,15 +21,18 @@ function fake(t) {
   const put = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
   fs.mkdirSync(main);
   git(main, 'init', '-q', '-b', 'master');
-  put(main, REG, '{"a":1}\n');
-  put(main, ROWS, '[]\n');
+  put(main, FLAGS, '{"a":1}\n');
+  put(main, FARES, '[]\n');
+  put(main, REG, 'committed');
   put(main, NOTE, 'base\n');
   git(main, 'add', '.');
   git(main, 'commit', '-q', '-m', 'base');
   git(main, 'worktree', 'add', '-q', '-b', 'tw/tree', tree);
-  put(main, REG, '{"a":2}\n');
-  put(main, ROWS, '[1]\n');
-  assert.deepEqual(copyGameJson(tree, main), [ROWS, REG]);
+  put(main, FLAGS, '{"a":2}\n');
+  put(main, FARES, '[1]\n');
+  put(main, REG, 'world run');
+  assert.deepEqual(copyGameJson(tree, main), [FARES, FLAGS]);
+  assert.equal(fs.readFileSync(path.join(tree, REG), 'utf8'), 'committed');
   const refusal = () => removeRefusal('tree', tree, main);
   return { main, tree, put, refusal };
 }
@@ -49,11 +52,11 @@ test('busyRefusal refuses when a worker runs in the tree or the run folders cann
 
 test('a copy edited in the tree, or one the main tree changed since, is refused', (t) => {
   const { main, tree, put, refusal } = fake(t);
-  put(tree, REG, '{"a":3}\n');
-  assert.match(refusal(), new RegExp(`1 changed files[^]*${REG}`));
-  put(tree, REG, '{"a":2}\n');
-  put(main, ROWS, '[2]\n');
-  assert.match(refusal(), new RegExp(`1 changed files[^]*${ROWS}`));
+  put(tree, FLAGS, '{"a":3}\n');
+  assert.match(refusal(), new RegExp(`1 changed files[^]*${FLAGS}`));
+  put(tree, FLAGS, '{"a":2}\n');
+  put(main, FARES, '[2]\n');
+  assert.match(refusal(), new RegExp(`1 changed files[^]*${FARES}`));
 });
 
 test('an untracked file, a tracked edit, a staged file and a branch commit are each refused', (t) => {

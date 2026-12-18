@@ -19,9 +19,7 @@ notes/T-4088.md.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
 - Never clear `trainworld/data/work/pre-T5548`: Anita wants it kept indefinitely (her 12-14). The queue's disk limit is 40 GB.
 - A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
-- A new tree copies the main tree's uncommitted game json (market-rows, registry, local-splits, zone-aliases): they are never a
-  worker's change. `git -C .tw-trees/<t> checkout -- <those files>` (to the tree's HEAD, never master) before a review diff or a
-  landing. A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
+- A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
 
 ## Builds and shells
 
