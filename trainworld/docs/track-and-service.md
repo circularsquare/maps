@@ -584,10 +584,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Routes beside track, crossovers and junctions
 
-- **A route beside track** (T-1685, T-1721, `TrackApi::set_route_beside(_, to_edge)`, used by the
+- **A route beside track** (T-1685, T-1721, `TrackApi::set_route_beside(from_edge, to_edge)`, used by the
   next `preview_route` or `add_route` only): a route with no PIs whose end is open ground beside the
-  run of track through `to_edge` (walked through plain joints and stations as doubling up walks, any
-  track count, at most 400 pieces) ends on the line `beside_spacing` from that run (T-1895, T-4776: 8 m between their
+  run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
+  stations as doubling up walks, joined across branch nodes between them when they differ — fewest
+  pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
+  `beside_spacing` from that run (T-1895, T-4776: 8 m between their
   nearest tracks, never under 12 m: 12 for doubles and single track, 16 for 4 tracks beside a double, 20 for two of 4; the
   run's widest piece decides)
   and runs along it, sharing a bundle with the run's pieces between where it starts and ends for any track kind and any track count (T-3949, T-6318, "Quad

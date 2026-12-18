@@ -18,7 +18,7 @@ fn beside_start_stays_put() {
         a.set_track_spacing(pitch);
         assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
         let e = live(&a)[0];
-        let gap = a.beside_gap(e, 2);
+        let gap = a.beside_gap(e, e, 0.0, 2);
         let mut at = None;
         for end in [(3000.0, 20.0), (3000.0, -20.0), (1500.0, 5.0), (1504.0, 30.0), (700.0, 14.0), (100.0, 25.0)] {
             a.set_route_beside(e, e);
@@ -64,4 +64,118 @@ fn beside_ends_inside_a_curve() {
         let end = pv[p0..].chunks(3).last().unwrap();
         assert!((end[0] - ptr.0).hypot(end[1] - ptr.1) < 30.0, "ends level with the pointer");
     }
+}
+
+/// T-6904: drawing with Snap beside past a branch keeps the start's side and spacing all the way and crosses nothing:
+/// (1) north of a station on a gentle arc to the outside of a right-hand curve past a 3-port branch node;
+/// (2) north of a trunk splitting at J1 into two parallel doubles (south laid first) rejoining at J2, ending past J2.
+#[test]
+fn t6904_beside_past_a_branch_keeps_the_start_side() {
+    use crate::track::wasm::test_util::{node_near, scenes::{piece_near, TEMPLATE_SIDE}};
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_route_tangent(true);
+    // Double track: gentle arc bulging north, then a right-hand curve heading southeast
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, -1000.0, 0.0], &[900.0, 260.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0], 2, false),
+        0,
+        "main: {}",
+        a.issues()
+    );
+    // 120 m station on the north-bulging arc
+    let e_main = piece_near(&a, 900.0, 200.0);
+    let (st_s, _) = a.w.net.project(e_main, 900.0, 200.0);
+    let (st_x, st_y, _) = geom::pos_at(a.w.net.edge_pieces(e_main), st_s);
+    assert_eq!(a.add_station_as(3, e_main, st_x, st_y, 120, "Arc".into(), TEMPLATE_SIDE, 2, st_x, st_y), 0, "station: {}", a.issues());
+    // Double branch leaving south between the station and the right-hand curve (laid as y_junction does)
+    let e_junc = piece_near(&a, 1500.0, 100.0);
+    let (js, _) = a.w.net.project(e_junc, 1500.0, 100.0);
+    let (jx, jy, _) = geom::pos_at(a.w.net.edge_pieces(e_junc), js);
+    assert_eq!(a.add_route(&[2.0, e_junc as f64, jx, jy, 0.0, 0.0, 0.0, 2200.0, -1400.0, 0.0], &[], 2, false), 0, "branch: {}", a.issues());
+
+    let from = piece_near(&a, st_x, st_y);
+    let east = piece_near(&a, 2400.0, -400.0);
+    assert_ne!(from, east, "branch splits station piece from east curve");
+    assert!(a.beside_run(from, from, 0.0, false).unwrap().1.iter().all(|&e| e != east), "runs are split by the branch node");
+
+    let start = (st_x, st_y + 20.0);
+    let (es, _) = a.w.net.project(east, 2200.0, -200.0);
+    let (ex, ey, th) = geom::pos_at(a.w.net.edge_pieces(east), es);
+    let (nx, ny) = if th.cos() >= 0.0 { (-th.sin(), th.cos()) } else { (th.sin(), -th.cos()) };
+    let end = (ex + nx * 20.0, ey + ny * 20.0);
+    let req = [0.0, 0.0, start.0, start.1, 0.0, 0.0, 0.0, end.0, end.1, 0.0];
+
+    a.set_route_beside(from, u32::MAX);
+    let pv_start = a.preview_route(&req, &[], 2, false);
+    assert_eq!(pv_start[0], 1.0, "start-only: {}", a.issues());
+    let start_at = first(&pv_start);
+
+    a.set_route_beside(from, east);
+    let pv = a.preview_route(&req, &[], 2, false);
+    assert_eq!(pv[0], 1.0, "beside preview: {}", a.issues());
+    assert_eq!(first(&pv), start_at, "start moved from start-only preview");
+
+    let scaled = a.w.net.frame().scaled();
+    let (v_west, west_run) = a.beside_run(from, from, 0.0, scaled).unwrap();
+    let f_west = geom::fit_in(&v_west, scaled);
+    let (v_east, east_run) = a.beside_run(east, east, 0.0, scaled).unwrap();
+    let f_east = geom::fit_in(&v_east, scaled);
+    let nv = pv[3] as usize;
+    let p0 = 5 + nv * 4;
+    let poly_pis: Vec<Pi> = pv[p0..].chunks(3).map(|q| Pi::new(q[0], q[1], 0.0, Lv::of_levels(0.0))).collect();
+    for &e in west_run.iter().chain(&east_run) {
+        assert!(!beside::route_crosses(&poly_pis, a.w.net.edge_pieces(e), scaled, 0.0), "preview crosses piece {e}");
+    }
+    assert!(!beside::route_crosses(&poly_pis, &f_west.pieces, scaled, 0.0), "preview crosses west run");
+    assert!(!beside::route_crosses(&poly_pis, &f_east.pieces, scaled, 0.0), "preview crosses east run");
+
+    let gap = beside::BESIDE_SPACING;
+    for q in pv[p0..].chunks(3) {
+        let (sw, dw) = geom::project(&f_west.pieces, q[0], q[1]);
+        let (se, de) = geom::project(&f_east.pieces, q[0], q[1]);
+        let (f, s, d) = if dw <= de { (&f_west, sw, dw) } else { (&f_east, se, de) };
+        let (px, py, pth) = geom::pos_at(&f.pieces, s);
+        let signed = if pth.cos() * (q[1] - py) - pth.sin() * (q[0] - px) >= 0.0 { d } else { -d };
+        assert!(signed > 0.0, "point ({:.1},{:.1}) landed on inside ({signed:.2})", q[0], q[1]);
+        assert!((d - gap).abs() < 0.05, "point ({:.1},{:.1}) is {d:.3} m from track, expected {gap}", q[0], q[1]);
+    }
+
+    // Shape 2: double splitting at J1 into two parallel doubles (south laid first) that rejoin at J2;
+    // starting north of the west trunk and ending past J2 follows the north leg and crosses nothing.
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    b.set_route_tangent(true);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "west: {}", b.issues());
+    assert_eq!(b.add_route(&[0.0, 0.0, 2500.0, 0.0, 0.0, 0.0, 0.0, 3500.0, 0.0, 0.0], &[], 2, false), 0, "east: {}", b.issues());
+    let j1 = node_near(&b, 1000.0, 0.0);
+    let j2 = node_near(&b, 2500.0, 0.0);
+    let j_ends = [1.0, j1 as f64, 1000.0, 0.0, 0.0, 1.0, j2 as f64, 2500.0, 0.0, 0.0];
+    assert_eq!(b.add_route(&j_ends, &[1400.0, -150.0, 0.0, 0.0, 2100.0, -150.0, 0.0, 0.0], 2, false), 0, "south: {}", b.issues());
+    assert_eq!(b.add_route(&j_ends, &[1400.0, 150.0, 0.0, 0.0, 2100.0, 150.0, 0.0, 0.0], 2, false), 0, "north: {}", b.issues());
+
+    let west = piece_near(&b, 500.0, 0.0);
+    let east = piece_near(&b, 3000.0, 0.0);
+    let south = piece_near(&b, 1750.0, -150.0);
+    let north = piece_near(&b, 1750.0, 150.0);
+
+    let req = [0.0, 0.0, 500.0, 20.0, 0.0, 0.0, 0.0, 3000.0, 20.0, 0.0];
+    b.set_route_beside(west, u32::MAX);
+    let pv_start = b.preview_route(&req, &[], 2, false);
+    assert_eq!(pv_start[0], 1.0, "start-only: {}", b.issues());
+    let start_at = first(&pv_start);
+
+    b.set_route_beside(west, east);
+    let pv = b.preview_route(&req, &[], 2, false);
+    assert_eq!(pv[0], 1.0, "beside preview: {}", b.issues());
+    assert_eq!(first(&pv), start_at, "start moved from start-only preview");
+
+    let scaled = b.w.net.frame().scaled();
+    let nv = pv[3] as usize;
+    let p0 = 5 + nv * 4;
+    let poly_pis: Vec<Pi> = pv[p0..].chunks(3).map(|q| Pi::new(q[0], q[1], 0.0, Lv::of_levels(0.0))).collect();
+    for &e in &[west, south, north, east] {
+        assert!(!beside::route_crosses(&poly_pis, b.w.net.edge_pieces(e), scaled, 0.0), "preview crosses piece {e}");
+    }
+    let mid = pv[p0..].chunks(3).min_by(|p, q| (p[0] - 1750.0).abs().total_cmp(&(q[0] - 1750.0).abs())).unwrap();
+    assert!(mid[1] > 100.0, "midpoint ({:.1}, {:.1}) did not follow the north leg", mid[0], mid[1]);
+    let d_north = b.w.net.project(north, mid[0], mid[1]).1;
+    assert!((d_north - gap).abs() < 0.05, "midpoint is {d_north:.3} m from north leg, expected {gap}");
 }

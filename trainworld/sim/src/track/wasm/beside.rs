@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{push_at, Push};
 
-/// Pieces walked from the start's piece, all told, looking for the end's.
+/// Pieces walked from the start's piece, all told, finding the run holding both pieces.
 const BESIDE_WALK: usize = 400;
 /// Centre line to centre line between track and a route drawn beside it, m (T-1685; T-1895), the least: wider pieces
 /// keep `BESIDE_CLEAR_M` between their nearest tracks (`beside_gap`).
@@ -13,8 +13,9 @@ pub const BESIDE_SPACING: f64 = 12.0;
 const BESIDE_CLEAR_M: f64 = 8.0;
 
 impl TrackApi {
-    /// `route_op`'s ends and PIs for a route beside the run of track through piece `eb` (the one
-    /// the end is beside), whether its start is on that run's line already, and the run's pieces.
+    /// `route_op`'s ends and PIs for a route beside the run of track holding both the start's piece
+    /// (`beside_from`) and `eb` (or through `eb` alone when they don't connect), whether its start is on that run's
+    /// line already, and the run's pieces.
     /// That line is `BESIDE_SPACING` from the track, its corners concentric with the track's, jogging out round
     /// station spreads (`beside_jogs`), on the start's side (T-1895: never across the track), or the pointer's where
     /// the start is on the track. A start on the line (within half the spacing of it) runs along it to the end, an
@@ -36,7 +37,9 @@ impl TrackApi {
         };
         let (a, b) = (at(&ends[0..5])?, at(&ends[5..10])?);
         let scaled = net.frame().scaled();
-        let (mut v, run) = self.beside_run(eb, eb, scaled)?;
+        let from = self.beside_from.unwrap_or(eb);
+        let side_in = self.start_side_on(from, ends);
+        let (mut v, run) = self.beside_run(from, eb, side_in, scaled).or_else(|| self.beside_run(eb, eb, 0.0, scaled))?;
         let mut f = geom::fit_in(&v, scaled);
         if f.pieces.is_empty() {
             return None;
@@ -143,22 +146,27 @@ impl TrackApi {
     /// first, so every way the route is then laid starts from that one spot. `beside_from` stays set while `route_op`
     /// runs only if it placed one, for `beside_ends` to keep it there.
     pub(super) fn route_op_placed(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let placed = self.beside_from.and_then(|from| self.beside_start(ends, from, self.beside_gap(from, tracks)));
+        let to = self.route_beside.filter(|_| pis.is_empty());
+        let placed = self.beside_from.and_then(|from| {
+            let side = self.start_side_on(from, ends);
+            let to = to.filter(|&eb| self.beside_pieces(from, eb, side).is_some()).unwrap_or(from);
+            self.beside_start(ends, from, to, side, self.beside_gap(from, to, side, tracks))
+        });
         self.beside_from = self.beside_from.filter(|_| placed.is_some());
         let r = self.route_op(placed.as_deref().unwrap_or(ends), pis, tracks, flying);
         self.beside_from = None;
         r
     }
 
-    /// T-5437: `ends` with its start on open ground moved onto the line beside the run of track through piece `from`
-    /// (`spacing` m out, `beside_gap`'s), level with where it was and on its side. None if the start is not on open
-    /// ground or there is no such run.
-    pub(super) fn beside_start(&self, ends: &[f64], from: u32, spacing: f64) -> Option<Vec<f64>> {
+    /// T-5437: `ends` with its start on open ground moved onto the line beside the run of track holding both `from`
+    /// and `to` (or through `from` alone when they don't connect), `spacing` m out (`beside_gap`'s), level with where
+    /// it was and on its side. None if the start is not on open ground or there is no such run.
+    pub(super) fn beside_start(&self, ends: &[f64], from: u32, to: u32, side_in: f64, spacing: f64) -> Option<Vec<f64>> {
         if ends.len() < 10 || ends[0] as i32 != 0 {
             return None;
         }
         let scaled = self.w.net.frame().scaled();
-        let (v, run) = self.beside_run(from, from, scaled)?;
+        let (v, run) = self.beside_run(from, to, side_in, scaled).or_else(|| self.beside_run(from, from, 0.0, scaled))?;
         let f = geom::fit_in(&v, scaled);
         if f.pieces.is_empty() {
             return None;
@@ -172,18 +180,12 @@ impl TrackApi {
         Some(e)
     }
 
-    /// The run of track through piece `ea`, through plain joints and stations, as one vertex list
-    /// with every curve's radius as fitted (so a cut leg keeps its curves' size), and its pieces.
-    /// None if `eb` is not on it.
-    pub(super) fn beside_run(&self, ea: u32, eb: u32, scaled: bool) -> Option<(Vec<Pi>, Vec<u32>)> {
+    /// The run of track holding both `ea` and `eb`, through plain joints and stations (or joined across branch nodes
+    /// between them when they lie on different runs), as one vertex list with every curve's radius as fitted (so a cut
+    /// leg keeps its curves' size), and its pieces. None if `eb` is unreachable from `ea`.
+    pub(super) fn beside_run(&self, ea: u32, eb: u32, side: f64, scaled: bool) -> Option<(Vec<Pi>, Vec<u32>)> {
         let net = &self.w.net;
-        if !net.edge_ok(ea) || !net.edge_ok(eb) {
-            return None;
-        }
-        let run = self.run_through(ea);
-        if !run.iter().any(|r| r.0 == eb) {
-            return None;
-        }
+        let run = self.beside_pieces(ea, eb, side)?;
         let mut v: Vec<Pi> = vec![];
         for &(e, rev) in &run {
             let mut d = self.editable(e)?;
@@ -206,12 +208,43 @@ impl TrackApi {
         Some((v, run.iter().map(|r| r.0).collect()))
     }
 
-    /// T-4776, T-4865: how far from the run of track through piece `eb` a route of `tracks` is drawn beside it, m
-    /// (at least `BESIDE_SPACING`, keeping `BESIDE_CLEAR_M` or `route_pitch` between their nearest tracks).
-    pub(super) fn beside_gap(&self, eb: u32, tracks: u8) -> f64 {
-        let near_outer = if self.w.net.edge_ok(eb) { self.run_outer(&self.run_through(eb).iter().map(|r| r.0).collect::<Vec<_>>()) } else { 0.0 };
+    /// T-4776, T-4865: how far from the run of track holding `ea` and `eb` (or through `eb` when they don't connect)
+    /// a route of `tracks` is drawn beside it, m (at least `BESIDE_SPACING`, keeping `BESIDE_CLEAR_M` or `route_pitch`
+    /// between their nearest tracks).
+    pub(super) fn beside_gap(&self, ea: u32, eb: u32, side: f64, tracks: u8) -> f64 {
+        let run = self.beside_pieces(ea, eb, side).or_else(|| self.beside_pieces(eb, eb, 0.0));
+        let near_outer = run.map_or(0.0, |r| self.run_outer(&r.iter().map(|x| x.0).collect::<Vec<_>>()));
         let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
         BESIDE_SPACING.max(BESIDE_CLEAR_M.max(self.route_pitch) + near_outer + new_outer)
+    }
+
+    /// Start's side of piece `ea` (+1 left of a->b, -1 right, 0 if undetermined), falling back to the end point when
+    /// the start lies on `ea` itself.
+    pub(super) fn start_side_on(&self, ea: u32, ends: &[f64]) -> f64 {
+        let net = &self.w.net;
+        if ends.len() < 5 || !net.edge_ok(ea) {
+            return 0.0;
+        }
+        let pcs = net.edge_pieces(ea);
+        if pcs.is_empty() {
+            return 0.0;
+        }
+        let side_of = |x: f64, y: f64| {
+            let (s, _) = geom::project(pcs, x, y);
+            let (px, py, th) = geom::pos_at(pcs, s);
+            let o = th.cos() * (y - py) - th.sin() * (x - px);
+            if o > 1e-6 { 1.0 } else if o < -1e-6 { -1.0 } else { 0.0 }
+        };
+        let s = match ends[0] as i32 {
+            0 => side_of(ends[2], ends[3]),
+            1 if net.node_ok(ends[1] as u32) => side_of(net.node_x[ends[1] as usize], net.node_y[ends[1] as usize]),
+            _ => 0.0,
+        };
+        if s != 0.0 || ends.len() < 10 || ends[5] as i32 != 0 {
+            s
+        } else {
+            side_of(ends[7], ends[8])
+        }
     }
 
     /// The outermost track of pieces `run` from their centre lines, m.
@@ -259,15 +292,86 @@ impl TrackApi {
         kept
     }
 
-    /// The run of track through piece `ea`, through plain joints and stations (at most `BESIDE_WALK` pieces): its pieces in
-    /// order, and whether each runs b to a.
-    fn run_through(&self, ea: u32) -> Vec<(u32, bool)> {
+    /// The pieces of the run holding both `ea` and `eb`: `run_through(ea)` when it holds `eb`, else the fewest-piece
+    /// train path joining `ea` to `eb` across branch nodes (preferring more tracks, then the leg toward `side` — left
+    /// of `ea`'s a->b when positive — so parallel legs keep the line on the outer side, at most `BESIDE_WALK` pieces
+    /// visited), extended outward at both ends through plain joints. None if `eb` is unreachable from `ea`.
+    fn beside_pieces(&self, ea: u32, eb: u32, side: f64) -> Option<Vec<(u32, bool)>> {
         let net = &self.w.net;
-        let mut run = vec![(ea, false)];
-        let mut nodes = vec![net.edge_a[ea as usize], net.edge_b[ea as usize]];
+        if !net.edge_ok(ea) || !net.edge_ok(eb) {
+            return None;
+        }
+        let run = self.run_through(ea);
+        if run.iter().any(|r| r.0 == eb) {
+            return Some(run);
+        }
+        // Each queue item is ((piece, rev), start's side left-of-travel, parent index).
+        let mut queue: Vec<((u32, bool), f64, Option<usize>)> = vec![((ea, false), side, None), ((ea, true), -side, None)];
+        let mut seen = std::collections::HashSet::from([ea]);
+        let mut head = 0;
+        let mut found = None;
+        while head < queue.len() && found.is_none() && seen.len() < BESIDE_WALK {
+            let cur = head;
+            head += 1;
+            let ((e, rev), travel_left, _) = queue[cur];
+            let w = if rev { 0 } else { 1 };
+            let node = net.end_node(e, w);
+            let p = &net.node_ports[node as usize];
+            let Some(j) = p.find(e, w) else { continue };
+            let mut next: Vec<usize> = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j]).collect();
+            // More tracks first, then rank toward the start's side (side 1 leaves along +node_heading where rank grows left).
+            let want_high = (travel_left > 0.0) == (p.side[j] == 0);
+            next.sort_by(|&a, &b| {
+                net.edge_recs[(p.end[b] >> 1) as usize]
+                    .n()
+                    .cmp(&net.edge_recs[(p.end[a] >> 1) as usize].n())
+                    .then_with(|| {
+                        if travel_left == 0.0 {
+                            std::cmp::Ordering::Equal
+                        } else if want_high {
+                            p.rank[b].cmp(&p.rank[a])
+                        } else {
+                            p.rank[a].cmp(&p.rank[b])
+                        }
+                    })
+            });
+            for q in next {
+                let c = p.end[q];
+                let oe = c >> 1;
+                if !net.edge_ok(oe) || !seen.insert(oe) {
+                    continue;
+                }
+                queue.push(((oe, c & 1 == 1), travel_left, Some(cur)));
+                if oe == eb {
+                    found = Some(queue.len() - 1);
+                    break;
+                }
+                if seen.len() >= BESIDE_WALK {
+                    break;
+                }
+            }
+        }
+        let mut idx = found?;
+        let mut chain = vec![];
+        loop {
+            chain.push(queue[idx].0);
+            match queue[idx].2 {
+                Some(p) => idx = p,
+                None => break,
+            }
+        }
+        chain.reverse();
+        self.extend_plain(&mut chain);
+        Some(chain)
+    }
+
+    /// Extend `run` outward at both ends through plain joints and stations (at most `BESIDE_WALK` pieces).
+    fn extend_plain(&self, run: &mut Vec<(u32, bool)>) {
+        let net = &self.w.net;
         for back in [false, true] {
             while run.len() < BESIDE_WALK {
-                let (node, from) = if back { (nodes[0], run[0].0) } else { (*nodes.last().unwrap(), run.last().unwrap().0) };
+                let (from, rev) = if back { run[0] } else { *run.last().unwrap() };
+                let node = net.end_node(from, if back == rev { 1 } else { 0 });
                 let p = &net.node_ports[node as usize];
                 if net.port_count(node) != 2 || p.side[0] == p.side[1] {
                     break;
@@ -277,16 +381,20 @@ impl TrackApi {
                 if run.iter().any(|r| r.0 == e) {
                     break;
                 }
-                let far = net.end_node(e, 1 - (c & 1));
                 if back {
                     run.insert(0, (e, c & 1 == 0));
-                    nodes.insert(0, far);
                 } else {
                     run.push((e, c & 1 == 1));
-                    nodes.push(far);
                 }
             }
         }
+    }
+
+    /// The run of track through piece `ea`, through plain joints and stations (at most `BESIDE_WALK` pieces): its pieces in
+    /// order, and whether each runs b to a.
+    fn run_through(&self, ea: u32) -> Vec<(u32, bool)> {
+        let mut run = vec![(ea, false)];
+        self.extend_plain(&mut run);
         run
     }
 }

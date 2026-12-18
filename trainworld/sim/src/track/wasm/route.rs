@@ -206,7 +206,8 @@ impl TrackApi {
         }
         if let Some(eb) = self.route_beside.take().filter(|_| pis.is_empty()) {
             let scaled = self.w.net.frame().scaled();
-            let gap = self.beside_gap(eb, tracks);
+            let from = self.beside_from.unwrap_or(eb);
+            let gap = self.beside_gap(from, eb, self.start_side_on(from, ends), tracks);
             // T-1895: never across the track followed, lead-ins included (a start on that track
             // meets it there)
             let crossed = |s: &Self, run: &[u32], verts: &[Pi]| {
@@ -214,7 +215,6 @@ impl TrackApi {
                 let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
                 run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
             };
-            let mut followed = None;
             if let Some((b_ends, b_pis, on_line, run, along)) = self.beside_ends(ends, eb, gap) {
                 // a start on the line leaves along it; one coming in keeps its lead-in
                 self.beside_on = on_line;
@@ -228,11 +228,10 @@ impl TrackApi {
                     _ if tracks > 2 && self.two_pair_quads() => return r,
                     _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
-                followed = Some(run);
             }
             // no clean line beside the track (the concentric line crosses it, as on the inside of
             // a curve tighter than the spacing): the plain route, unless that crosses the track too
-            let run = followed.or_else(|| self.beside_run(eb, eb, scaled).map(|r| r.1));
+            let run = self.beside_run(eb, eb, 0.0, scaled).map(|r| r.1);
             let r = self.route_op_ramped(ends, pis, tracks);
             return match (&r, run) {
                 (Ok((_, verts, nn, ne)), Some(run)) if crossed(self, &run, verts) => {
