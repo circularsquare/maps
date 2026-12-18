@@ -36,13 +36,14 @@ assert(markFrom > to && markTo > markFrom, "STROKE_VS missing stripe/wire block"
 const marks = STROKE_VS.slice(markFrom, markTo)
   .replace(/^\s*(const float|bool|float|int|vec3|vec4)\s+/gm, "let ")
   .replace(/v_stripe = vec4\([^,]+,\s*hs\);/g, "v_stripe_hs = hs;")
-  .replace(/v_stripe\.xy = [^;]+;/g, "");
-type Drawn = { core: number; w: number; cw: number; lane_off: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number } | null;
+  .replace(/v_stripe\.xy = [^;]+;/g, "")
+  .replace(/v_stripe\.w = /g, "v_stripe_w = ");
+type Drawn = { core: number; w: number; cw: number; lane_off: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number } | null;
 const drawnOf = new Function("env", `with (env) {
-let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0;
+let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_w = 0;
 ${body}
 ${marks}
-return { core, w, cw, lane_off, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash };
+return { core, w, cw, lane_off, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -56,7 +57,7 @@ const glsl = { abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.mi
 // everything the slice reads that this test does not vary: no selection, band, cap, crowding or overlay
 const quiet = {
   smoothstep, u_wire: 0, u_casing_rgb: 0, u_bp_off_rail: 0, u_bp_rail: 0, u_sel: 0, v_color: 0, swOff: false,
-  LINE_GAP: 128, STRIPE_ONLY: 32, ROAD: 64,
+  LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
   u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
@@ -177,11 +178,14 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
     const what = [kind.name, zoom, mute, cap, lane].join(" ");
     const pair = stroke(lane);
     const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + gap) : 0;
-    const clear = Math.max(0, pair.innerGap * 2), white = Math.max(clear, kind.hsr ? 2 * pair.wire : 0), ink = (pair.w - white) / 2;
+    const isMid = (pair.flags & 256) !== 0;
+    assert(isMid === (!!kind.hsr && cap === 0), what + ": MIDDLE flag");
+    const clear = isMid ? 0 : Math.max(0, pair.innerGap * 2);
+    const white = Math.max(isMid ? Math.max(0, pair.innerGap * 2) : clear, kind.hsr ? 2 * pair.wire : 0), ink = (pair.w - white) / 2;
     assert(near(stroke(0).w, Math.max(1, width)), what + ": single width");
     assert(near(pair.w, Math.max(1, width + gap)), what + ": double width");
-    assert(near(clear, Math.max(0, gap - width)), what + ": transparent centre");
-    assert(near(white, Math.max(stripe, gap - width)), what + ": centre white");
+    assert(near(clear, isMid ? 0 : Math.max(0, gap - width)), what + ": transparent centre");
+    assert(near(white, Math.max(stripe, gap - width)), what + ": centre middle");
     assert(near(Math.max(0, 2 * stroke(lane, 2).innerGap), Math.max(0, gap - width - 2)), what + ": casing");
     const expectedWhite = Math.max(stripe, gap - width), expectedInk = (Math.max(1, width + gap) - expectedWhite) / 2;
     assert(Math.abs(ink - expectedInk) <= 0.25, what + ": colour span");
@@ -268,6 +272,78 @@ for (let hi = 5; hi <= 600; hi += 5) {
   }
   assert(peakMax - peakMin < 1e-6, `HSR white peak beats across subpixel offsets for hw=${hw}: ${peakMin} vs ${peakMax}`);
 }
+// T-7004 invariant: built double-track high-speed Line view strokes outside station boxes stay flagged MIDDLE,
+// keep a filled middle of half width max(cw / 6, innerGap) (never see-through), fade from white to pale with a
+// centre line a third of the middle over t, and match T-7003's white third at t = 0.
+const midMhExpr = /float mh = (max\(v_wire_hw, v_stripe\.x\));/.exec(STROKE_FS)?.[1];
+const midChExpr = /float ch = ([^;]+);/.exec(STROKE_FS)?.[1];
+const midCovExpr = /float mid = ([^;]+);/.exec(STROKE_FS)?.[1];
+const cenCovExpr = /float cen = ([^;]+);/.exec(STROKE_FS)?.[1];
+const underAlphaExpr = /a = (mid > 0\.0 \? [^;]+);/.exec(STROKE_FS)?.[1];
+assert(midMhExpr && midChExpr && midCovExpr && cenCovExpr && underAlphaExpr && STROKE_FS.includes("else if (!mid && gap > 0.0)"), "STROKE_FS missing MIDDLE block");
+// Verify under/over compositing gives exact opacity `a` at every coverage `mid` for both opaque (1.0) and faded (0.55) lines.
+const underAlphaFn = new Function("a", "mid", "max", `return ${underAlphaExpr};`) as (a: number, mid: number, max: typeof Math.max) => number;
+for (const alpha of [1.0, 0.55]) for (const m of [0, 0.25, 0.5, 0.75, 1]) {
+  const aOver = alpha * (1 - m), aUnder = underAlphaFn(alpha, m, Math.max);
+  const comp = aOver + (1 - aOver) * aUnder;
+  assert(Math.abs(comp - alpha) < 1e-6, `MIDDLE under/over composite ${comp} != ${alpha} at mid=${m}`);
+}
+const midFs = new Function("x", "v_wire_hw", "innerGap", "t", "clamp", "max", `
+  const v_cap = { z: x }, v_stripe = { x: innerGap, w: t };
+  const abs = Math.abs;
+  const mh = ${midMhExpr};
+  const rMid = max(mh, 1.0);
+  const mid = ${midCovExpr};
+  const ch = ${midChExpr};
+  const rCen = max(ch, 1.0);
+  const cen = ${cenCovExpr};
+  return { mh, ch, mid, cen, cenWeight: cen * t };
+`) as (x: number, hw: number, innerGap: number, t: number, cl: typeof clamp, max: typeof Math.max) => { mh: number; ch: number; mid: number; cen: number; cenWeight: number };
+let midCases = 0;
+for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon of [0, 2]) {
+  let last: { w: number; expected: number } | undefined;
+  for (let i = 180; i <= 400; i++) {
+    const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
+    const ramp = lineRampPx(zoom, 1, 1), apart = t > 0;
+    const pitch = bandPitch(ramp), gap = bandGapPx(pitch);
+    const shared = ribbon > 0 && !apart;
+    const bx = shared ? (ribbon - 1) * BAND_SHARE / 2 : 0, az = shared ? ribbon / COUNT_RANGE : 0;
+    const baseMid = {
+      ...env({ kind: 1, traffic: 0, z, flags: 0, lane, mode: 0, t, lt: share * G, G, width: ramp, hsr: 1 }),
+      u_mute: { x: mute }, u_cap: 0,
+      u_band: shared ? 1 : 0, u_band_gap: shared ? gap : 0, a_across: { x: 0, y: 0, z: az, w: az },
+      bandEnd: () => (shared ? { x: bx, z: 1 - BAND_SHARE, w: 0 } : { x: 0, z: 0, w: 0 }),
+    };
+    const d = drawnOf(baseMid)!;
+    const what = `MIDDLE lane=${lane} mute=${mute} ribbon=${ribbon} z=${zoom}`;
+    assert((d.flags & 256) !== 0 && (d.flags & 128) !== 0 && (d.flags & 32) === 0, `${what}: mode 0 must set MIDDLE and LINE_GAP only`);
+    assert(near(d.midT, t), `${what}: midT ${d.midT} != t ${t}`);
+    // Mode 1 under-pass draws the pale middle before track/line crossovers when t > 0, and is skipped at t = 0.
+    const u = drawnOf({ ...baseMid, u_lane_mode: 1 });
+    if (t > 0) {
+      assert(u && (u.flags & 256) !== 0 && (u.flags & 32) !== 0 && near(u.w, d.w) && near(u.cw, d.cw) && near(u.innerGap, d.innerGap) && near(u.wire, d.wire),
+        `${what}: mode 1 under-pass must match mode 0 geometry with MIDDLE|STRIPE_ONLY`);
+    } else {
+      assert(u === null, `${what}: mode 1 under-pass must skip when t == 0`);
+    }
+    const fs0 = midFs(0, d.wire, d.innerGap, d.midT, clamp, Math.max);
+    const expectedMh = Math.max(d.cw / 6, d.innerGap);
+    assert(near(fs0.mh, expectedMh), `${what}: mh ${fs0.mh} != ${expectedMh}`);
+    assert(near(fs0.ch, expectedMh / 3), `${what}: ch ${fs0.ch} != ${expectedMh / 3}`);
+    if (t === 0 && d.innerGap <= d.cw / 6) {
+      const wire0 = covFn(0, d.wire, { w: 0 }, clamp, Math.max);
+      assert(near(fs0.mid, wire0) && fs0.cenWeight === 0, `${what}: t=0 differs from T-7003 white third`);
+    }
+    const mw = 2 * fs0.mh, expectedW = 2 * expectedMh;
+    if (last) assert(Math.abs(mw - last.w - (expectedW - last.expected)) <= 0.5, `${what}: middle width jump`);
+    last = { w: mw, expected: expectedW };
+    // Traffic strokes stay unflagged.
+    const tr = drawnOf({ ...env({ kind: 1, traffic: 1, z, flags: 0, lane, mode: t > 0 ? 1 : 0, t, lt: share * G, G, width: ramp, hsr: 1 }), u_cap: 0 });
+    assert(!tr || (tr.flags & 256) === 0, `${what}: Traffic stroke must not set MIDDLE`);
+    midCases++;
+  }
+}
+console.log(`strokeWidth: ${midCases} high-speed double MIDDLE invariant cases; ok`);
 assert(laneModes(true, "rails").join() === "2,3,1" && laneModes(true, "band").join() === "1,2,3", "laneModes' order");
 assert(laneModes(true, "line").join() === "0", "one Line stroke at every zoom");
 const partedStripe = (opts: { traffic?: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; kind?: number }, t = 1) => {

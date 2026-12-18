@@ -17,8 +17,9 @@ export const TRACK_PX: [number, number][] = [[9, 0.4], [12, 1.8], [15, 3]];
 /** Each built track as a share of its ramp (Anita 12-02: "the thinner variant"), and each Line view line as a share of
  * its (12-07: "as thick as live", live's double-track width) */
 export const TRACK_K = 0.71, LINE_K = 1.24;
-/** High-speed lines' white centre as a share of their drawn stroke width: a third of the stroke on two tracks, and on
- * one track until a double's tracks part (Anita 12-18, T-6967, T-7003). */
+/** High-speed lines' middle third as a share of their drawn stroke width: white far out, pale with a thin centre line
+ * close in on built two-track Line view strokes outside boxes, and white on one track until a double's tracks part
+ * (Anita 12-18, T-6967, T-7003, T-7004). */
 export const HSR_WHITE_SHARE = 1 / 3;
 
 /** The ramp a built track's stroke is scaled from, device px: Level/Speed/Profit (`overlay`) draw track on the line's */

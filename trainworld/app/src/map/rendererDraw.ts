@@ -268,7 +268,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
     const look = kind === 0 ? "rails" : kind === 1 && !blueprint && !rnd.trafficWidths ? "line" : "band";
     const apart = look === "rails" ? bareApart : lanes.t > 0;
-    const strokeModes = laneModes(apart, look);
+    const strokeModes = look === "line" && apart ? [1, 0] : laneModes(apart, look);
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -277,6 +277,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
         if (look === "band" && mode > 1 && (cas > 0 || full)) continue;
+        if (look === "line" && cas > 0 && mode === 1) continue;
         if (phase === "under" && cas === 0 && mode !== 1) continue;
         if (phase === "over" && mode === 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);

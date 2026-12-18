@@ -146,7 +146,7 @@ export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebG
 }
 /** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
 const TOUCHED_GLSL = `
-const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128;
+const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128, MIDDLE = 256;
 bool strokeFlag(int bit) { return (v_stroke_flags & bit) != 0; }
 vec3 touchedRgb(vec3 c) {
   if (strokeFlag(LIGHTER)) c = bpFadeRgb(c, strokeFlag(SWITCHED_OFF));
@@ -161,6 +161,8 @@ export const FULL_FLOOR = 0.5, CROWD_LOAD_FROM = 1, CROWD_LOAD_STRONG = 1.5;
 /** T-1663: the red band is this share of the line's own width on top of the zoom-scaled base, so it reads on thin and thick lines alike. */
 const FULL_WIDTH_SHARE = "0.15";
 const HOT_RIM_MIX = "0.6";
+/** Share toward the casing colour for pale fills (high-speed double middle and Traffic band). */
+const PALE_SHARE = "0.6";
 export const HOT_STATIONS = 16;
 /** T-1812: lines a selected group can draw selected */
 export const SEL_SET_MAX = 16;
@@ -451,11 +453,13 @@ void main() {
     lane_off = bareOpen ? u_lane_off : 0.5 * G;
     bool casing = u_casing > 0.0;
     if (lm == 1) {
-      // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath.
+      // Only bare rails own a stripe between parted tracks. Traffic keeps its riders' band underneath;
+      // Line-view high-speed doubles draw their pale middle here so crossovers (track and line) draw over it.
+      bool hsrFill = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0 && !casing && !full && t > 0.0;
       bool keep = bareOpen ? !casing && striped && (!ghost || u_ghost_layer == 2)
-        : casing || (trafficLine && !blueprint);
+        : casing || (trafficLine && !blueprint) || hsrFill;
       if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-      w = max(core * (bareOpen ? 1.0 : wmul), lfm * G + wl) + extra + look;
+      w = hsrFill ? lineWidth + pairW + cas : max(core * (bareOpen ? 1.0 : wmul), lfm * G + wl) + extra + look;
     } else {
       if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       w = bpLine ? max(0.0, wl - 2.0 * u_bp.y)
@@ -601,9 +605,15 @@ void main() {
   // High-speed lines paint their white centre as part of the stroke itself (HSR_WHITE_SHARE of cw, no fade or floor).
   // Parted double-track rails (lm > 1, lfm > 0) keep their gap as the white rather than painting a stripe per rail.
   // One track (lfm <= 0) has no white once a double's tracks part (Anita 12-18, T-7003).
+  // Built double-track in Line view outside boxes keeps a filled middle third: white far out, pale with a thin centre line close in (T-7004).
   if (u_kind == 1 && hsr && !placement && u_casing <= 0.0 && !full && (lm < 2 || lfm <= 0.0)) {
-    v_wire = vec4(u_wire, 0.0);
+    bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
+    v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), t) : u_wire, 0.0);
     v_wire_hw = ${HSR_WHITE_SHARE / 2} * cw * (lfm > 0.0 ? 1.0 : 1.0 - t);
+    if (hsrMid) {
+      v_stroke_flags |= MIDDLE | (lm == 1 ? STRIPE_ONLY : 0);
+      v_stripe.w = t;
+    }
   } else if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
     float wireWidth = builtLine ? lineWidth : w;
     float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * wireWidth) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, wireWidth));
@@ -620,7 +630,7 @@ void main() {
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
   // the band behind a line's two tracks, pale so they stand out on it
-  if (trafficLine && lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, 0.6 * t);
+  if (trafficLine && lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, ${PALE_SHARE} * t);
 }`;
 
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a
@@ -687,12 +697,22 @@ void main() {
   if (strokeFlag(LINE_GAP)) {
     float x = abs(v_cap.z);
     float gap = v_stripe.x;
-    // Round the two track ends separately so a wide island cannot extend their caps.
+    bool mid = strokeFlag(MIDDLE);
+    // Round the two track ends separately so a wide island cannot extend their caps;
+    // a MIDDLE fill keeps a stadium cap across its middle, while its over-pass rounds the two outer tracks at mh.
     if (past > 0.0 && v_aa <= 0.0) {
-      float radius = v_stripe.y;
-      float d = length(vec2(past, x - gap - radius));
-      a = v_alpha * clamp(radius + 0.5 - d, 0.0, 1.0);
-    } else if (gap > 0.0) {
+      if (mid && !strokeFlag(STRIPE_ONLY) && v_stripe.w > 0.0) {
+        float mh = max(v_wire_hw, gap);
+        float trackR = 0.5 * (v_cap.w - mh);
+        float d = length(vec2(past, x - mh - trackR));
+        a = v_alpha * clamp(trackR + 0.5 - d, 0.0, 1.0);
+      } else {
+        float radius = v_stripe.y;
+        float dx = mid ? max(0.0, x - gap - radius) : x - gap - radius;
+        float d = length(vec2(past, dx));
+        a = v_alpha * clamp(radius + 0.5 - d, 0.0, 1.0);
+      }
+    } else if (!mid && gap > 0.0) {
       a *= 1.0 - clamp(min(2.0 * gap, gap + 0.5 - x), 0.0, 1.0);
     }
   } else if (v_stripe.w > 0.0) {
@@ -701,16 +721,38 @@ void main() {
     if (strokeFlag(STRIPE_ONLY)) { c = parted ? c : v_stripe.rgb; a *= s; }
     else c = mix(c, v_stripe.rgb, s);
   }
-  float dWire = abs(abs(v_cap.z) - v_wire.w);
-  float rWire = max(v_wire_hw, v_wire.w > 0.0 ? 0.5 : 1.0);
-  float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash)
-    ? clamp(rWire + 0.5 - dWire, 0.0, 1.0) * (v_wire_hw / rWire) : 0.0;
-  // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur
-  // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
-  // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:
-  // the neighbour's own wire, which a straight joint needs kept
-  if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
-  c = mix(c, v_wire.rgb, wire);
+  float wire = 0.0;
+  if (strokeFlag(MIDDLE)) {
+    float mh = max(v_wire_hw, v_stripe.x);
+    float rMid = max(mh, 1.0);
+    float mid = clamp(rMid + 0.5 - abs(v_cap.z), 0.0, 1.0) * (mh / rMid);
+    if (strokeFlag(STRIPE_ONLY)) {
+      if (past > mh) discard;
+      // Match over-pass's (1 - mid) cut so over + (1 - a_over) * under == a at every opacity (opaque and 55% faded).
+      a = mid > 0.0 ? (a * mid) / max(1.0 - a * (1.0 - mid), 1e-4) : 0.0;
+      float ch = mh / 3.0;
+      float rCen = max(ch, 1.0);
+      float cen = clamp(rCen + 0.5 - abs(v_cap.z), 0.0, 1.0) * (ch / rCen);
+      c = mix(v_wire.rgb, c, cen * v_stripe.w);
+    } else if (v_stripe.w > 0.0) {
+      // Leave the middle open for the under-pass pale fill and any crossover (track or line) over it.
+      if (past <= 0.0) a *= 1.0 - mid;
+    } else {
+      if (mid > 0.0 && past > mh) discard;
+      c = mix(c, v_wire.rgb, mid);
+    }
+  } else {
+    float dWire = abs(abs(v_cap.z) - v_wire.w);
+    float rWire = max(v_wire_hw, v_wire.w > 0.0 ? 0.5 : 1.0);
+    wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash)
+      ? clamp(rWire + 0.5 - dWire, 0.0, 1.0) * (v_wire_hw / rWire) : 0.0;
+    // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur
+    // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
+    // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:
+    // the neighbour's own wire, which a straight joint needs kept
+    if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
+    c = mix(c, v_wire.rgb, wire);
+  }
   // T-3378: a built busway's road: its kerbs solid, between them see-through, so a bus line under it shows; its dashes solid
   if (strokeFlag(ROAD)) {
     float kerb = max(1.0, 0.15 * v_cap.w);
