@@ -1,0 +1,26 @@
+VERDICT: simplest
+The active-list + shared `tripsByLine` CSR index + derived `steady` history is the simplest model that preserves exact `guard.lag` and tie-break order without scanning all trips per frame. Pausing skips newly panned-in trains ([T-6953-review.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6953-review.md#L1-L5)), lazy lag decay breaks the 5 external `guard.lag` readers ([rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L992), [rendererTrains.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererTrains.ts#L75-L84)), and reusing `TrainIndex.query` drops hidden lines and caps at 2,048 trips ([trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L72), [trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L281)).
+
+2. edit time ok
+`TrainGuard` runs only on rendered frames ([rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L988), [rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L1124-L1158)), never on edits, trials, or previews. `tripsByLine` replaces `TrainIndex.syncTrips` ([trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L184-L203)), built once per trips array (once the `lines` mismatch in gap 3 below is fixed).
+
+3. derived state: active list, per-trip visit stamp, and last steady time on `TrainGuard` ([trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L120-L150)), plus WeakMap-cached `tripsByLine` in [profiles.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/profiles.ts)
+`tripsByLine` is keyed on the `trips` `Float32Array` identity so it cannot go stale across edits; the active list and visit stamp are maintained inside `TrainGuard` (`draw`, `remap`, clock-jump reset).
+
+4. visible: as asked
+No visual, behaviour, or player-text change; lags and drawn train positions stay identical to master.
+
+4b. limits: ok
+Both stop rules compare the tree against master in the same run ([T-6953-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6953-plan.md#L113-L117)); no fixed speed/memory threshold, and no penalty, rule, or test limit is removed.
+
+5. gaps: 4 fixes needed in the plan (readers table verified; no off-by-default setting; no edit pricing touched)
+- **NYC save offline:** The equivalence check ([T-6953-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6953-plan.md#L104-L109), [T-6953-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6953-plan.md#L118)) depends on `T-007-real-nyc.save`, which cannot load while US packs are offline. Switch it to `artifacts/trainworld/perfbench/saves/asianita-day633.save`.
+- **`clampHolds` reads `lastTau`/`shownAt` before `steady`:** [trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L992-L993) reads `lastTau[i]` and `this.shownAt[i]` inside `clampHolds` (called at `:973`, before `steady` at `:721`). For a trip not visited last frame that enters view and gets held near `tau ≈ duration`, those arrays hold `NaN` or stale values from an earlier visit unless `clampHolds` uses the same derived-history helper as `steady`.
+- **`tripsByLine(trips, lines)` will thrash every frame if callers pass different `lines`:** `TrainIndex` uses `lineCount = backBase > 0 ? backBase : rows` ([trainCull.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainCull.ts#L139-L141)), whereas `TrainGuard` sizes `this.guarded` to `rows = (n.lineTable.length / 4) | 0` ([trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L264), [trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L384-L385), which is `2 * base` when return-run rows exist; indices `>= base` are always 0). Rebuilding whenever `lines` differs ([T-6953-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6953-plan.md#L41)) would rebuild the index twice per frame (`guardTrains` at [rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L988), then `trainIndex.query` at `:994`). Size `tripsByLine` from `maxLine` in `trips` (no `lines` arg; callers check `l < off.length - 1`) or pass `lineCount` from both.
+- **Clock-jump reset must clear `gapped` and the active list:** In master, [trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L742-L751) omits `gapped.fill(0)` only because the whole-buffer loop at `:770` clears `gapped[i]` for every trip when `li === 0`. With selective visits, add `this.gapped.fill(0)` and clear the active list in the clock-jump branch (and in `trainCull.ts`, `this.trips`/`this.tripCount` at `:119-120`, `:180-181` can also be deleted with `syncTrips`).
+
+6. goal P1 still untrue: T-6953 removes per-frame whole-buffer guard scans on panning (not edit waits, and dense-view candidate work remains); held by T-6959, T-6963, and other open P1 tasks
+goals: none further away
+Display-only optimization; adds no refusal, rollback, or rule change.
+
+CHECK: PASS WITH FIXES
