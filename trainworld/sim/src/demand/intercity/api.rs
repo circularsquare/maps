@@ -414,6 +414,7 @@ pub struct IntercityApi {
     pub(super) epairs: Vec<EPairOn>,
     pub(super) want: Vec<bool>,
     pub(super) per: Vec<Option<Period>>,
+    pub(super) shown: Option<selection::Shown>,
     pub(super) fare_km: Vec<f32>,
     /// T-1626: `DemandApi::set_fare_mul`'s multipliers
     pub(super) fare_mul: Vec<f32>,

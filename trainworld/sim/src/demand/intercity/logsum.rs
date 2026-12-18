@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 /// T-718: rail between two zones as the local layers choose it (T-710): the station pairs from
 /// access list `a` to `b` (weights exp(-`beta` x access), `add_access`) at the station choice's
@@ -349,7 +350,7 @@ pub(super) struct Period {
     pub(super) trips: f64,
     pub(super) c_rail: f64,
     pub(super) c_trips: f64,
-    pub(super) c_frac: Vec<f32>,
+    pub(super) c_frac: Arc<Vec<f32>>,
     pub(super) corridors: Sparse,
     pub(super) c_corridors: Sparse,
     /// T-1373: the longer trips' loads each times its pair's lean (`Market::zone_lean`), then (T-5958)
@@ -357,7 +358,7 @@ pub(super) struct Period {
     /// lean's table would be too large (`LEAN_OD_BYTES`)
     pub(super) r_avg: [Option<Loads>; 2],
     /// Rail trips of each directed pair in this period (T-118), averaged over rounds like the loads.
-    pub(super) pair_rail: Vec<f32>,
+    pub(super) pair_rail: Arc<Vec<f32>>,
     /// Per station, rail trips starting here by destination zone and ending here by origin zone
     /// (T-118, T-120), the entries of `IntercityApi::st_pat` (T-761).
     pub(super) st: Vec<f32>,
@@ -377,7 +378,7 @@ pub(super) struct Period {
     pub(super) e_rail: f64,
     pub(super) e_walk: f64,
     pub(super) e_walk_base: f64,
-    pub(super) e_frac: Vec<f32>,
+    pub(super) e_frac: Arc<Vec<f32>>,
 }
 /// A period's figures by open corridor, its nonzero entries only (T-1611): a cluster's pairs touch
 /// few of the world's corridors, and a dense table a period and part was most of a market part's

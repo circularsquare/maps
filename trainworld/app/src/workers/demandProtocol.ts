@@ -205,7 +205,8 @@ export interface SelSquares { xy: Float32Array; share: Float32Array; air?: Float
 export const ALL_PERIODS = (1 << PERIODS.length) - 1;
 
 const LOCAL_SELECTION = ["flowRail", "flows", "purposes"] as const;
-export const isLocalSelection = <T extends { kind: QueryKind }>(m: T): m is Extract<T, { kind: typeof LOCAL_SELECTION[number] }> => LOCAL_SELECTION.some(k => k === m.kind);
+const KEPT_SELECTION = [...LOCAL_SELECTION, "icSel", "bareSquares"] as const;
+export const isKeptSelection = <T extends { kind: QueryKind }>(m: T): m is Extract<T, { kind: typeof KEPT_SELECTION[number] }> => KEPT_SELECTION.some(k => k === m.kind);
 /** The questions for the demand views, `ToDemand`'s and `FromDemand`'s kinds alike */
 const QUERY_KIND_LIST = ["cells", "subSums", "cellModes", "station", ...LOCAL_SELECTION, "icSel", "icStation", "purposeModes", "transfers", "trip", "icTrip", "bare", "bareFlows", "bareSquares", "tripLengths", "airLegs", "zoneSquares", "regLegs", "icEveryday", "icZone"] as const;
 export type QueryKind = (typeof QUERY_KIND_LIST)[number];

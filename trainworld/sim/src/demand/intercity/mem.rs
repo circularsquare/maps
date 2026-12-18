@@ -57,6 +57,22 @@ impl IntercityApi {
     pub(crate) fn mem_into(&self, r: &mut Report, at: &str) {
         self.m.mem_into(r, &format!("{at}market: "));
         r.add(format!("{at}served zone pairs (Pair)"), vb(&self.pairs));
+        if let Some(h) = &self.shown {
+            let mut bytes = h.sig.capacity();
+            if let Some(t) = &h.tables {
+                bytes += std::mem::size_of_val(t.as_ref()) + vb(&t.pairs) + vb(&t.served) + vb(&t.served_at) + nested(&t.served_comp) + vb(&t.cpairs) + vb(&t.epairs);
+            }
+            for (q, kept) in h.periods.iter().enumerate() {
+                let Some(p) = kept else { continue };
+                let live = self.per(q);
+                for (v, other) in [(&p.pair_rail, live.map(|l| &l.pair_rail)), (&p.c_frac, live.map(|l| &l.c_frac)), (&p.e_frac, live.map(|l| &l.e_frac))] {
+                    if !other.is_some_and(|u| std::sync::Arc::ptr_eq(v, u)) {
+                        bytes += vb(v);
+                    }
+                }
+            }
+            r.add(format!("{at}kept final's selection figures"), bytes);
+        }
         r.add(format!("{at}served zones, served_comp, want, win"), vb(&self.served) + vb(&self.served_at) + nested(&self.served_comp) + vb(&self.want) + vb(&self.win));
         r.add(format!("{at}access lists (access, _work, _c, _cw, _c_walk, _ew)"), nested(&self.access) + nested(&self.access_work) + nested(&self.access_c) + nested(&self.access_cw) + nested(&self.access_c_walk) + nested(&self.access_ew));
         r.add(format!("{at}commute pairs served (CPair)"), vb(&self.cpairs));

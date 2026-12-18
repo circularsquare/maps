@@ -101,12 +101,14 @@ fn cutoff_removes_all_modes_without_replacement_and_keeps_boundary() {
 /// docs/demand-runtime.md "Warm-up and the worker pool" (T-6924). A click must still match the final on screen.
 #[test]
 fn shown_selection_survives_a_new_network() {
-    let (h, b) = fixture(4000.0);
+    let (h, b) = facility_fixture(&[0.0, 4000.0], Some(&[0.0, 50.0]), None);
     let mut a = EverydayApi::new(&h, &b).unwrap();
     network(&mut a, 4000.0, [12.0; 3]);
     assert!(a.solve(0));
     let day = WEEKDAY as u32;
     let before = a.selection_sparse_day(1, &[1], day);
+    let terminals = a.cell_modes_of_day_terminals(AIRPORT as u32, day);
+    assert!(terminals.iter().any(|&v| v > 0.));
     assert!(!before.is_empty());
     a.keep_shown("first".into());
     let mut xy = vec![0.0, 0.0, 4000.0, 0.0];
@@ -121,11 +123,13 @@ fn shown_selection_survives_a_new_network() {
         assert_eq!(a.shown_sig(), "first");
         assert_eq!(a.shown_mask(), 1);
         assert_eq!(bits(&a.shown_selection_sparse_day(1, &[1], day)), bits(&before));
+        assert_eq!(bits(&a.shown_cell_modes_of_day_terminals(AIRPORT as u32, day)), bits(&terminals));
     }
     a.drop_shown();
     assert!(a.shown_sig().is_empty());
     assert_eq!(a.shown_mask(), 0);
     assert!(a.shown_selection_sparse_day(1, &[1], day).is_empty());
+    assert!(a.shown_cell_modes_of_day_terminals(AIRPORT as u32, day).is_empty());
 }
 
 #[test]

@@ -7,6 +7,7 @@ impl IntercityApi {
     pub(super) fn on(m: Rc<Market>) -> Self {
         IntercityApi {
             m,
+            shown: None,
             pairs: vec![],
             served: vec![],
             served_at: vec![],

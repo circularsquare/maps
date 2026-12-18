@@ -1,6 +1,14 @@
 use super::*;
 use crate::demand::api::per_period;
 
+pub(super) fn cpair_of(pairs: &[CPair], c: usize) -> u32 {
+    pairs.binary_search_by_key(&(c as u32), |p| p.c).map_or(u32::MAX, |i| i as u32)
+}
+
+pub(super) fn epair_of(pairs: &[EPairOn], e: usize) -> u32 {
+    pairs.binary_search_by_key(&(e as u32), |p| p.e).map_or(u32::MAX, |i| i as u32)
+}
+
 /// T-1175: an everyday pair's home zone and activity zone (open zones).
 fn ep_zone(m: &Market, ep: &EPairOn) -> (u32, u32) {
     let pair = &m.everyday[ep.e as usize];
@@ -154,6 +162,7 @@ impl IntercityApi {
     /// The pairs between the `served` zones (ascending) joined by track, in the whole market's order
     /// (T-174, T-409, T-377). `comp` is `served_comp`.
     pub(super) fn set_served(&mut self, served: Vec<usize>, comp: Vec<Vec<u32>>) {
+        self.displace_pairs();
         let m = self.m.clone();
         // T-1735: with a window, only the pairs with an end in it
         let win = std::mem::take(&mut self.win);
@@ -246,6 +255,7 @@ impl IntercityApi {
     /// T-2878: `set_served` from the tables of `part` (`same_pairs_as`): `part`'s pairs with an end
     /// in the window, in their order.
     fn set_served_from(&mut self, part: &IntercityApi, served: Vec<usize>, comp: Vec<Vec<u32>>) {
+        self.displace_pairs();
         let win = std::mem::take(&mut self.win);
         let inw = |z: u32| win.is_empty() || win[z as usize];
         let keeps = |p: &&[Pair]| inw(p[0].a) || inw(p[0].b);
@@ -372,11 +382,11 @@ impl IntercityApi {
     /// The index in `cpairs` of the market's commute `c`, `u32::MAX` if none (`cpairs` are in
     /// commute order: a search, not a table the size of every commute a cluster's part would hold).
     pub(crate) fn cpair_of(&self, c: usize) -> u32 {
-        self.cpairs.binary_search_by_key(&(c as u32), |p| p.c).map_or(u32::MAX, |i| i as u32)
+        cpair_of(&self.cpairs, c)
     }
     /// The same for the market's everyday pairs in `epairs`.
     pub(crate) fn epair_of(&self, e: usize) -> u32 {
-        self.epairs.binary_search_by_key(&(e as u32), |p| p.e).map_or(u32::MAX, |i| i as u32)
+        epair_of(&self.epairs, e)
     }
     /// Every pair of the market, as the served pairs would be with every zone served.
     #[cfg(test)]

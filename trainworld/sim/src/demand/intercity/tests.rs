@@ -994,14 +994,18 @@ fn legacy_registry_rule_without_open_area_keeps_eu_floor() {
 /// Lines in place 0 and place 1 (joined) and in place 2 (apart); stations as longitude and
 /// latitude, each place in its own frame.
 fn world_lines(a: &mut IntercityApi, with_far: bool, across_sea: bool) {
+    world_lines_timed(a, with_far, across_sea, 2400.);
+}
+
+fn world_lines_timed(a: &mut IntercityApi, with_far: bool, across_sea: bool, time: f32) {
     let mut ll = vec![0., 50., 0.15, 50., 1.4, 50., 1.5, 50.04];
     let mut n = vec![4u32];
     let mut stops = vec![0u32, 1, 2, 3];
     let mut times = vec![0f32; 24];
     for lev in 0..3 {
         for k in 0..3 {
-            times[lev * 4 + k] = if k == 1 { 2400. } else { 300. };
-            times[(3 + lev) * 4 + k + 1] = if k == 1 { 2400. } else { 300. };
+            times[lev * 4 + k] = if k == 1 { time } else { 300. };
+            times[(3 + lev) * 4 + k + 1] = if k == 1 { time } else { 300. };
         }
     }
     let mut tph = vec![6f32, 6., 6.];
@@ -3085,6 +3089,34 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     let uw = p.mode_beta(c.car) * (c.car - km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w) + p.asc_walk();
     assert!((c.walk_e - uw.exp()).abs() < 1e-3 * uw.exp() && c.tiered, "walk weight {} against {}", c.walk_e, uw.exp());
     assert_eq!(walk_odds(&p, WALK_REACH_KM + 0.1, c.car), (0., false));
+}
+
+/// docs/demand-runtime.md "Warm-up and the worker pool" — a rebuild must preserve the final on screen.
+#[test]
+fn shown_rail_selection_survives_a_new_network() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    for chunk in [0., MARKET_CHUNK] {
+        let mut a = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+        a.set_chunk(chunk);
+        world_lines(&mut a, false, true);
+        solve_all(&mut a);
+        let before = a.selection_rail_day(0, &[0., 0.], &[1.], &[], 0);
+        assert!(a.unpack_rail(&before).iter().any(|&v| v > 0.));
+        a.keep_shown("first".into());
+        for (far, sampling) in [(false, chunk), (true, chunk), (true, MARKET_CHUNK - chunk)] {
+            a.set_chunk(sampling);
+            world_lines_timed(&mut a, far, true, 1800.);
+            assert!(a.solve(0));
+            assert_eq!(a.shown_sig(), "first");
+            assert_eq!(a.shown_mask(), 31);
+            let shown = a.shown_selection_rail_day(0, &[0., 0.], &[1.], &[], 0);
+            assert!(shown.iter().map(|v| v.to_bits()).eq(before.iter().map(|v| v.to_bits())));
+        }
+        a.drop_shown();
+        assert_eq!(a.shown_mask(), 0);
+        assert!(a.shown_selection_rail_day(0, &[0., 0.], &[1.], &[], 0).is_empty());
+    }
 }
 
 /// T-2762: `selection_all_day` + `selection_rail_day` match `selection_flows_day` across exact and chunked

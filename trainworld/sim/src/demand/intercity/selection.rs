@@ -1,5 +1,42 @@
 use super::*;
 use super::market::end_shares;
+use std::sync::Arc;
+
+pub(super) struct Shown {
+    pub(super) sig: String,
+    mask: u32,
+    pub(super) periods: [Option<RailFigures>; PERIODS],
+    pub(super) tables: Option<Box<PairTables>>,
+}
+
+pub(super) struct RailFigures {
+    pub(super) pair_rail: Arc<Vec<f32>>,
+    pub(super) c_frac: Arc<Vec<f32>>,
+    pub(super) e_frac: Arc<Vec<f32>>,
+}
+
+pub(super) struct PairTables {
+    pub(super) pairs: Vec<Pair>,
+    pub(super) served: Vec<usize>,
+    pub(super) served_at: Vec<u32>,
+    pub(super) served_comp: Vec<Vec<u32>>,
+    pub(super) cpairs: Vec<CPair>,
+    pub(super) epairs: Vec<EPairOn>,
+    chunk: f64,
+}
+
+impl IntercityApi {
+    // The kept figures use the live indices until the first rebuild.
+    pub(super) fn displace_pairs(&mut self) {
+        use std::mem::take;
+        let Some(h) = self.shown.as_mut().filter(|h| h.tables.is_none()) else { return };
+        h.tables = Some(Box::new(PairTables {
+            pairs: take(&mut self.pairs), served: take(&mut self.served), served_at: take(&mut self.served_at),
+            served_comp: take(&mut self.served_comp), cpairs: take(&mut self.cpairs), epairs: take(&mut self.epairs),
+            chunk: self.chunk,
+        }));
+    }
+}
 
 /// A longer trip's legs, there and back (the app's `LONG_LEGS`): `zone_legs` is in legs, a selection's
 /// answer in trips.
@@ -737,13 +774,21 @@ impl IntercityApi {
     }
     /// T-2762: rail-only pass for `selection_rail_day`: skips `zone_row`, closed places, non-rail zones and
     /// unserved selected zones, matching `selection` + `rail_only` to the bit.
-    pub(super) fn selection_rail(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Selection {
+    fn selection_rail(&self, shown: Option<&Shown>, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Selection {
         let m = &self.m;
         let day = day as usize;
         let np = m.places.len();
         let mut sel = Selection::empty(np);
-        let mask = self.solved_mask();
-        if xy.len() != 2 * share.len() || market as usize >= np || mask == 0 || (self.pairs.is_empty() && self.cpairs.is_empty() && self.epairs.is_empty()) {
+        let mask = shown.map_or_else(|| self.solved_mask(), |h| h.mask);
+        let (pairs, served, served_at, served_comp, cpairs, epairs, chunk) = match shown.and_then(|h| h.tables.as_deref()) {
+            Some(t) => (&t.pairs, &t.served, &t.served_at, &t.served_comp, &t.cpairs, &t.epairs, t.chunk),
+            None => (&self.pairs, &self.served, &self.served_at, &self.served_comp, &self.cpairs, &self.epairs, self.chunk),
+        };
+        let period = |q: usize| match shown {
+            Some(h) => h.periods[q].as_ref().map(|p| (&p.pair_rail, &p.c_frac, &p.e_frac)),
+            None => self.per(q).map(|p| (&p.pair_rail, &p.c_frac, &p.e_frac)),
+        };
+        if xy.len() != 2 * share.len() || market as usize >= np || mask == 0 || (pairs.is_empty() && cpairs.is_empty() && epairs.is_empty()) {
             return sel;
         }
         let (head, zones) = (&mut sel.head, &mut sel.zones);
@@ -753,10 +798,10 @@ impl IntercityApi {
         // the part of a pair's longer trips at the selection's end `dir`, as `selection_all` splits them
         let at_end = |dir: usize, here: &Zone, b: usize| end_shares(m.residents(here, &m.zones[b]))[dir];
         // longer trips rail: only selected zones that are served in this market part
-        if !self.pairs.is_empty() {
+        if !pairs.is_empty() {
             let served_sel: Vec<(usize, [f64; 2])> = sel_z
                 .iter()
-                .filter(|&&(z, w)| (w[0] > 0. || w[1] > 0.) && self.served_at.get(z).copied().unwrap_or(u32::MAX) != u32::MAX)
+                .filter(|&&(z, w)| (w[0] > 0. || w[1] > 0.) && served_at.get(z).copied().unwrap_or(u32::MAX) != u32::MAX)
                 .map(|&(z, w)| (z, [w[0], w[1]]))
                 .collect();
             if !served_sel.is_empty() {
@@ -770,8 +815,8 @@ impl IntercityApi {
                 let slot_of = |x: usize| if x >= z_lo && x < z_hi { sel_slot[x - z_lo] } else { u32::MAX };
                 // `pairs` is sorted by `(a, b)` with `a < b`, so pushing partners in pair order keeps `adj[s]` ascending in partner
                 let mut adj: Vec<Vec<(u32, u32, u32)>> = vec![vec![]; served_sel.len()];
-                for k in 0..self.pairs.len() / 2 {
-                    let (a, b) = (self.pairs[2 * k].a as usize, self.pairs[2 * k].b as usize);
+                for k in 0..pairs.len() / 2 {
+                    let (a, b) = (pairs[2 * k].a as usize, pairs[2 * k].b as usize);
                     let (out_i, in_i) = ((2 * k) as u32, (2 * k + 1) as u32);
                     let sa = slot_of(a);
                     if sa != u32::MAX {
@@ -782,9 +827,9 @@ impl IntercityApi {
                         adj[sb as usize].push((a as u32, in_i, out_i));
                     }
                 }
-                if self.chunk <= 0. {
+                if chunk <= 0. {
                     for q in 0..PERIODS {
-                        let Some(per) = self.per(q) else { continue };
+                        let Some((pair_rail, _, _)) = period(q) else { continue };
                         let f = load_factor(day, LONGER, q) as f64;
                         for dir in 0..2usize {
                             for (slot, &(z, w_arr)) in served_sel.iter().enumerate() {
@@ -794,7 +839,7 @@ impl IntercityApi {
                                 }
                                 let za = &m.zones[z];
                                 for &(b, out_i, in_i) in &adj[slot] {
-                                    let pair_r = per.pair_rail[if dir == 0 { out_i } else { in_i } as usize];
+                                    let pair_r = pair_rail[if dir == 0 { out_i } else { in_i } as usize];
                                     if pair_r == 0. {
                                         continue;
                                     }
@@ -812,10 +857,10 @@ impl IntercityApi {
                     // solvable zones and their trip sum do not depend on period or direction, so cache per (slot, place)
                     let mut served_spans = vec![(0usize, 0usize); np];
                     let mut i = 0;
-                    while i < self.served.len() {
-                        let p = m.zones[self.served[i]].place;
+                    while i < served.len() {
+                        let p = m.zones[served[i]].place;
                         let lo = i;
-                        while i < self.served.len() && m.zones[self.served[i]].place == p {
+                        while i < served.len() && m.zones[served[i]].place == p {
                             i += 1;
                         }
                         served_spans[p] = (lo, i);
@@ -823,7 +868,7 @@ impl IntercityApi {
                     let mut solvable_cache: HashMap<(usize, usize), (f64, Vec<(usize, f64)>)> = HashMap::new();
                     let mut spread_r: Vec<(usize, f64)> = vec![];
                     for q in 0..PERIODS {
-                        let Some(per) = self.per(q) else { continue };
+                        let Some((pair_rail, _, _)) = period(q) else { continue };
                         let f = load_factor(day, LONGER, q) as f64;
                         for dir in 0..2usize {
                             for (slot, &(z, w_arr)) in served_sel.iter().enumerate() {
@@ -833,7 +878,7 @@ impl IntercityApi {
                                 }
                                 spread_r.clear();
                                 for &(b, out_i, in_i) in &adj[slot] {
-                                    let pr = per.pair_rail[if dir == 0 { out_i } else { in_i } as usize] as f64;
+                                    let pr = pair_rail[if dir == 0 { out_i } else { in_i } as usize] as f64;
                                     if pr == 0. {
                                         continue;
                                     }
@@ -844,7 +889,7 @@ impl IntercityApi {
                                     }
                                 }
                                 let za = &m.zones[z];
-                                let zi = self.served_at[z] as usize;
+                                let zi = served_at[z] as usize;
                                 for &(p, r_sum) in &spread_r {
                                     if r_sum == 0. {
                                         continue;
@@ -855,13 +900,13 @@ impl IntercityApi {
                                             return (0., vec![]);
                                         }
                                         let r = m.pr(za.place, p);
-                                        let curves = if r.near { None } else { Some(m.curves(za, &m.zones[self.served[lo]])) };
+                                        let curves = if r.near { None } else { Some(m.curves(za, &m.zones[served[lo]])) };
                                         let mut ts = 0.;
                                         let mut v = vec![];
                                         let min = m.rule.min_trips;
                                         for k in lo..hi {
-                                            let b = self.served[k];
-                                            if b == z || !self.served_comp[zi].iter().any(|c| self.served_comp[k].binary_search(c).is_ok()) {
+                                            let b = served[k];
+                                            if b == z || !served_comp[zi].iter().any(|c| served_comp[k].binary_search(c).is_ok()) {
                                                 continue;
                                             }
                                             let zb = &m.zones[b];
@@ -896,7 +941,7 @@ impl IntercityApi {
             }
         }
         // commutes rail: resolve `cpair_of` once outside the period loop
-        if !self.cpairs.is_empty() {
+        if !cpairs.is_empty() {
             let mut cm: [Vec<(u32, usize, f64)>; 2] = [vec![], vec![]];
             for (end, w_idx) in [(0usize, 0usize), (1, 2)] {
                 let (off, items) = if end == 0 { &m.c_home } else { &m.c_work };
@@ -906,7 +951,7 @@ impl IntercityApi {
                         continue;
                     }
                     for &c in &items[off[z] as usize..off[z + 1] as usize] {
-                        let ci = self.cpair_of(c as usize);
+                        let ci = setup::cpair_of(cpairs, c as usize);
                         if ci == u32::MAX {
                             continue;
                         }
@@ -918,11 +963,11 @@ impl IntercityApi {
             }
             if !cm[0].is_empty() || !cm[1].is_empty() {
                 for q in 0..PERIODS {
-                    let Some(per) = self.per(q) else { continue };
+                    let Some((_, c_frac, _)) = period(q) else { continue };
                     let rail_legs = (TO_WORK[q] + TO_HOME[q]) as f64 * load_factor(day, WORK, q) as f64;
                     for (end, list) in cm.iter().enumerate() {
                         for &(ci, far, wn) in list {
-                            let frac = per.c_frac.get(ci as usize).copied().unwrap_or(0.) as f64;
+                            let frac = c_frac.get(ci as usize).copied().unwrap_or(0.) as f64;
                             if frac == 0. {
                                 continue;
                             }
@@ -937,7 +982,7 @@ impl IntercityApi {
             }
         }
         // everyday rail: resolve `epair_of` once outside the period loop
-        if !self.epairs.is_empty() {
+        if !epairs.is_empty() {
             let mut em: [Vec<(u32, u32, usize, usize, f64)>; 2] = [vec![], vec![]];
             for end in 0..2usize {
                 let (off, items) = if end == 0 { &m.e_home } else { &m.e_act };
@@ -953,7 +998,7 @@ impl IntercityApi {
                         if end == 1 && k == E_AIRPORT {
                             continue;
                         }
-                        let ei = self.epair_of(i as usize);
+                        let ei = setup::epair_of(epairs, i as usize);
                         if ei == u32::MAX {
                             continue;
                         }
@@ -972,7 +1017,7 @@ impl IntercityApi {
                         if pair.kind as usize != E_AIRPORT {
                             continue;
                         }
-                        let ei = self.epair_of(i as usize);
+                        let ei = setup::epair_of(epairs, i as usize);
                         if ei == u32::MAX {
                             continue;
                         }
@@ -982,10 +1027,10 @@ impl IntercityApi {
             }
             if !em[0].is_empty() || !em[1].is_empty() || !am.is_empty() {
                 for q in 0..PERIODS {
-                    let Some(per) = self.per(q) else { continue };
+                    let Some((_, _, e_frac)) = period(q) else { continue };
                     for (end, list) in em.iter().enumerate() {
                         for &(ei, i, ki, far, w) in list {
-                            let frac = per.e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
+                            let frac = e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
                             if frac == 0. {
                                 continue;
                             }
@@ -999,7 +1044,7 @@ impl IntercityApi {
                         }
                     }
                     for &(ei, i, far, w) in &am {
-                        let frac = per.e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
+                        let frac = e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
                         if frac == 0. {
                             continue;
                         }
@@ -1402,7 +1447,33 @@ impl IntercityApi {
     /// T-409: `selection_flows_day` with only its rail numbers, the rest zero: what a market beside
     /// another adds to that one's answer. Packed as `selection_all_day`.
     pub fn selection_rail_day(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Vec<f64> {
-        self.selection_rail(market, xy, share, air, day).pack(&self.m)
+        self.selection_rail(None, market, xy, share, air, day).pack(&self.m)
+    }
+
+    pub fn keep_shown(&mut self, sig: String) {
+        self.shown = Some(Shown {
+            sig, mask: self.solved_mask(), tables: None,
+            periods: std::array::from_fn(|q| self.per(q).map(|p| RailFigures {
+                pair_rail: p.pair_rail.clone(), c_frac: p.c_frac.clone(), e_frac: p.e_frac.clone(),
+            })),
+        });
+    }
+
+    pub fn drop_shown(&mut self) {
+        self.shown = None;
+    }
+
+    pub fn shown_sig(&self) -> String {
+        self.shown.as_ref().map_or_else(String::new, |h| h.sig.clone())
+    }
+
+    pub fn shown_mask(&self) -> u32 {
+        self.shown.as_ref().map_or(0, |h| h.mask)
+    }
+
+    pub fn shown_selection_rail_day(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Vec<f64> {
+        let Some(h) = &self.shown else { return vec![] };
+        self.selection_rail(Some(h), market, xy, share, air, day).pack(&self.m)
     }
     /// T-3500: `airport_legs` (the airport trips across zone lines at points of a place, one end).
     pub fn airport_legs_day(&self, market: u32, end: u32, xy: &[f32], w: &[f32], day: u32, mask: u32, rail: bool) -> Vec<f64> {

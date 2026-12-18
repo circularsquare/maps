@@ -302,7 +302,7 @@ export const held = new Map<Population, string>();
 
 export function holdFinal(p: Population, sig: string) {
   held.set(p, sig);
-  if (!(p instanceof IntercityApi)) p.drop_shown();
+  p.drop_shown();
 }
 
 /** T-124: per population and period, the cluster's `psig` it holds that period solved for, to the

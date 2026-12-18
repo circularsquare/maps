@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 /// A share as the page holds it (game/corridorShares.ts `shareCode`, then `shareOf`): in steps of
 /// 1 / 65534, NaN kept.
@@ -84,6 +85,7 @@ impl IntercityApi {
     /// dealt over both places' zones; the next network sets its pairs up again.
     pub fn set_far_chunks(&mut self, on: bool) {
         if on != self.far_chunks {
+            self.displace_pairs();
             self.far_chunks = on;
             self.svc = None;
             self.served.clear();
@@ -188,7 +190,7 @@ impl IntercityApi {
             e_rail: pass.e_rail,
             e_walk: (e_walk_base - pass.e_walk_lost).max(0.),
             e_walk_base,
-            e_frac: pass.e_frac,
+            e_frac: Arc::new(pass.e_frac),
             net,
             p,
             g,
@@ -200,10 +202,10 @@ impl IntercityApi {
             trips,
             c_rail: pass.c_rail,
             c_trips,
-            c_frac: pass.c_frac,
+            c_frac: Arc::new(pass.c_frac),
             corridors: Sparse::of(&pass.cor),
             c_corridors: Sparse::of(&pass.c_cor),
-            pair_rail: pass.pair_rail,
+            pair_rail: Arc::new(pass.pair_rail),
             st: pass.st,
             round: 0,
             ms: now_ms() - t,
@@ -226,6 +228,7 @@ impl IntercityApi {
     }
     pub(super) fn set_chunk(&mut self, chunk: f64) {
         if chunk != self.chunk {
+            self.displace_pairs();
             self.chunk = chunk;
             self.svc = None;
             self.served.clear();
@@ -445,11 +448,11 @@ impl IntercityApi {
             }
         }
         msa_w(&mut st.xfer, &xfer, wf);
-        msa_w(&mut st.pair_rail, &pair_rail, wf);
-        msa_w(&mut st.c_frac, &c_frac, wf);
+        msa_w(Arc::make_mut(&mut st.pair_rail).as_mut_slice(), &pair_rail, wf);
+        msa_w(Arc::make_mut(&mut st.c_frac).as_mut_slice(), &c_frac, wf);
         st.c_avg.msa_lines(&c_loads, st.round);
         st.c_rail += (c_rail - st.c_rail) / d;
-        msa_w(&mut st.e_frac, &e_frac, wf);
+        msa_w(Arc::make_mut(&mut st.e_frac).as_mut_slice(), &e_frac, wf);
         for (a, b) in st.e_avg.iter_mut().zip(e_loads) {
             if let (Some(a), Some(b)) = (a.as_mut(), b) {
                 a.msa_lines(&b, st.round);
@@ -495,7 +498,7 @@ impl IntercityApi {
         st.e_rail *= all;
         st.rail_d.scale(all);
         let f = all as f32;
-        for v in st.pair_rail.iter_mut().chain(st.c_frac.iter_mut()).chain(st.e_frac.iter_mut()).chain(st.st.iter_mut()) {
+        for v in Arc::make_mut(&mut st.pair_rail).iter_mut().chain(Arc::make_mut(&mut st.c_frac).iter_mut()).chain(Arc::make_mut(&mut st.e_frac).iter_mut()).chain(st.st.iter_mut()) {
             *v *= f;
         }
         st.corridors.scale(all);

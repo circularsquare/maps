@@ -291,14 +291,15 @@ that final (every network it was set on since its layout last changed, `demandLa
 `layout_kept`; a span stretches over skipped versions only from the network of its newest, so a zone the aux worker
 set up for an older version, T-5382, is set up again; else the bubbles wait as before). Their trips with other places, the airports' across the zone line
 included, are the last answered for the zone and day (`lastReg`, `lastAir`, T-4277), none for a zone not drawn
-since the game loaded, since the workers' market no longer holds that final either (the solving workers are not
-asked: an answer would wait behind a pass and come back empty).
-For a bubble selection (T-6924), each population keeps the last final's local trips and layout until its next final.
+since the game loaded. The map does not ask the solving workers for those layers during a calculation.
+For a bubble selection (T-6924, T-6925), each population keeps its last final's selection figures until its next final.
 At a pass's yield the worker answers from them when both the commute and any everyday layer match the final on
 screen. An untouched city can still answer directly from its own final during another city's local edit in
-the same cluster. This covers the local far end and purposes (`flowRail`, `purposes`, `flows`). Split solves use
+the same cluster. This covers the local far end and purposes (`flowRail`, `purposes`, `flows`). Longer trips (`icSel`)
+use each market part's rail figures and pair tables for that final. Airport squares come from the matching everyday
+layer, on the zone's holder (`bareSquares`) for a split solve. A missing part or zone causes a retry. Split solves use
 the shown version's holders and require coverage of all periods as for a live answer.
-A station's riders, a selection's longer trips, a zone's trips by length and one purpose's bubbles still wait.
+A station's riders, a zone's trips by length and one purpose's bubbles still wait.
 
 ## Clusters
 

@@ -900,7 +900,7 @@ struct Period {
 struct Shown {
     sig: String,
     mask: u32,
-    probability: [Option<Arc<Vec<[f32; 2]>>>; PERIODS],
+    periods: [Option<selection::SelectionPeriod<Arc<Vec<[f32; 2]>>>>; PERIODS],
     edge_pair: Arc<Vec<u32>>,
 }
 
@@ -1682,7 +1682,7 @@ impl EverydayApi {
             if !Arc::ptr_eq(&h.edge_pair, &self.edge_pair) {
                 bytes += vb(&h.edge_pair);
             }
-            for p in h.probability.iter().flatten().filter(|p| Arc::strong_count(p) == 1) {
+            for p in h.periods.iter().flatten().map(|p| &p.probability).filter(|p| Arc::strong_count(p) == 1) {
                 bytes += vb(p);
             }
             r.add(format!("{at}kept final's views"), bytes);
@@ -2708,15 +2708,6 @@ impl EverydayApi {
     pub fn cell_modes_of_mask_day(&self, kind: u32, mask: u32, day: u32) -> Vec<f32> {
         self.modes_in(Some(kind as usize), day as usize, Some(mask))
     }
-    /// `cell_modes_of_day` with the none blocks after (as `cell_unreach_day`'s), the airport's terminals alone at
-    /// the activity end (T-4658): what finds them, with no visitor ends counted the other way round.
-    pub fn cell_modes_of_day_terminals(&self, kind: u32, day: u32) -> Vec<f32> {
-        self.modes_flow(Some(kind as usize), day as usize, None, false)
-    }
-    /// `cell_modes_of_day_terminals` over the periods in `mask`, as `cell_modes_of_mask_day`.
-    pub fn cell_modes_of_mask_day_terminals(&self, kind: u32, mask: u32, day: u32) -> Vec<f32> {
-        self.modes_flow(Some(kind as usize), day as usize, Some(mask), false)
-    }
 }
 
 impl EverydayApi {
@@ -2764,12 +2755,13 @@ impl EverydayApi {
     /// `modes_in`'s six blocks, then (T-2214) the trips no way serves at the home end and at the
     /// activity end.
     pub(crate) fn modes_all(&self, only: Option<usize>, day: usize, mask: Option<u32>) -> Vec<f32> {
-        self.modes_flow(only, day, mask, true)
+        self.modes_flow(None, only, day, mask, true)
     }
     /// `modes_all`; with `visitors` (T-4658) an airport trip's visitor share counts the other way round: the
     /// terminal at the home end and the visitor's cell (a hotel) at the destination end. The totals do not move.
     /// Without, the terminals alone are at the activity end (what finds them).
-    pub(crate) fn modes_flow(&self, only: Option<usize>, day: usize, mask: Option<u32>, visitors: bool) -> Vec<f32> {
+    fn modes_flow(&self, shown: Option<&Shown>, only: Option<usize>, day: usize, mask: Option<u32>, visitors: bool) -> Vec<f32> {
+        let (edge_pair, periods) = self.selection_figures(shown);
         let n = self.engine.city.len();
         let mut out = vec![0.0; 8 * n];
         // edges are stored purpose by purpose (`edge`)
@@ -2782,24 +2774,24 @@ impl EverydayApi {
             let Some((kind, c, d, w, pw)) = self.edge(k) else {
                 continue;
             };
-            let pi = self.edge_pair.get(k).copied().unwrap_or(NONE);
+            let pi = edge_pair.get(k).copied().unwrap_or(NONE);
             let mut total = 0.0;
             let mut rail = 0.0;
             let p = everyday(kind);
             for q in 0..5 {
                 let held = match mask {
                     Some(m) => m >> q & 1 == 1,
-                    None => self.per[q].is_some(),
+                    None => periods[q].is_some(),
                 };
                 // T-1543: a part of the pairs counts its pairs' samples, the first part those of none
-                let own = match &self.per[q] {
+                let own = match &periods[q] {
                     Some(st) if st.part.1 > 1 => if pi == NONE { st.part.0 == 0 } else { pi % st.part.1 == st.part.0 },
                     _ => true,
                 };
                 if held && own {
                     let (o, r) = (share_out(day, p, q), share_ret(day, p, q));
                     total += w * (o + r);
-                    if let (true, Some(st)) = (pi != NONE, &self.per[q]) {
+                    if let (true, Some(st)) = (pi != NONE, &periods[q]) {
                         let pr = st.probability[pi as usize];
                         rail += w * (o * pr[0] + r * pr[1]);
                     }

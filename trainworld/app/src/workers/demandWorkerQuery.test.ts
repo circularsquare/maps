@@ -1,5 +1,5 @@
 // docs/demand-runtime.md "Warm-up and the worker pool" (T-6924). A local edit only displaces the touched city.
-import type { DemandApi, EverydayApi } from "../wasm/demand/sim";
+import type { DemandApi, EverydayApi, IntercityApi } from "../wasm/demand/sim";
 import type { JobCluster, Query } from "./demandWorkerState";
 
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
@@ -58,4 +58,44 @@ for (const split of [undefined, { market: false }]) {
     if (split && [rail, purposes, flows].some(r => !Array.isArray(r.pops) || r.pops.length !== 1 || r.pops[0] !== city))
       throw new Error("Split answers must identify the city they cover");
   }
+}
+
+const { REGISTRY } = await import("../game/cities");
+const { intercityHead } = await import("./demandSums");
+const { MARKET_POP } = await import("./demandProtocol");
+const packed = (rail: number) => {
+  const v = new Float64Array(intercityHead("icSel", REGISTRY.market.places.length) + 1);
+  v[1] = rail;
+  return v;
+};
+const part = {
+  ...pop(), selection_rail_day: () => packed(1), shown_selection_rail_day: () => packed(2),
+} as unknown as IntercityApi;
+state.intercity = { selection_all_day: () => packed(0) } as unknown as IntercityApi;
+const sq = { xy: new Float32Array([0, 0]), share: values() };
+const market = { ...cluster, market: true, cities: [], pops: [part, other], part } as JobCluster;
+const version = versions.get(1)!;
+version.clusters.push(market);
+e.drop_shown();
+for (const split of [undefined, { market: true }]) {
+  version.split = split;
+  market.part = part;
+  holdFinal(part, sig);
+  for (const mask of [1, 2]) {
+    if (mask === 2) {
+      held.delete(part);
+      part.keep_shown(sig);
+    }
+    const r = ask({ ...pick, kind: "icSel", sq });
+    if (r.stale || r.mask !== mask || !(r.packed instanceof Float64Array) || r.packed[1] !== mask)
+      throw new Error("Longer trips and their mask must come from the same final");
+    if (split && (!Array.isArray(r.pops) || r.pops.length !== 1 || r.pops[0] !== MARKET_POP))
+      throw new Error("Split longer trips must cover the market");
+    if (!ask({ ...pick, end: 1, kind: split ? "bareSquares" : "icSel" }).stale)
+      throw new Error("Missing zone figures must retry before using airport squares");
+  }
+  market.part = null;
+  const missing = ask({ ...pick, kind: "icSel", sq });
+  if (!missing.stale || missing.mask !== 0 || missing.packed !== null)
+    throw new Error("A forgotten market part must leave the selection stale");
 }
