@@ -1,5 +1,7 @@
 # T-6517 plan: a line that can't turn back names the place
 
+**Call made mid-build, 12-18 18:10 (orchestrator, to t6517):** From the orchestrator: the same two gap_tests (sikora_branch_between_platform_and_crossover_marks_turn_place, t6139_one_way_single_refusal_marks_track) failed twice. Before another run, read each failing assertion against the plan (notes/T-6517-plan.md: first named fault along the stops wins; gap, then one-way, then can't turn back) and say in your Before rerun section which is right, the test or the code. If the test's expected place or reason is what changed, stop and report it with your reading (that's an expected result: ask, don't change it). If the next run still fails the same two, stop and report rather than retry.
+
 Landing 3 of `notes/loose-ends-design-2026-12-14.md` (table C), with T-6139 taken in. Written against master 626b70e34 by the
 T-6517 planner, read only (nothing run). Sim paths are under `trainworld/sim/src/track/`. Builder **Gemini Neon**.
 **Goals: none made less true.** No refusal, rollback or undone edit is added; nothing about what track does changes.
