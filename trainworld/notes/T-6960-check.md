@@ -1,0 +1,25 @@
+VERDICT: simplest
+Reuses T-6956's `lineRuns.ts#run0Cover` and `runStops` with one small `run0Stretch` helper, keeping run-0 stretch numbering on strokes and `trip_loads` so the shader (`rendererShaders.ts:1649-1664`) and ~15 stroke-stretch readers stay untouched. With Step S folded into T-6957, this is app-only.
+
+2. edit time ok
+`planOf` ([networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L1070-L1117)) runs only for lines not `lineKept(l)` (`:978-981`), and building the run-1 stretch map once per line is O(n0 + n1), not per row. `TrainInspector.tsx`, `TrainStops.tsx`, `OneRider.tsx`, `networkTips.ts`, and `stationLife.ts` are single-line or visible-lines-only reads with no whole-world scan in a loop.
+
+3. derived state: none
+Reads `l.stops` and `l.backRun` / `st.backRun` from the existing clock/world snapshot ([protocolState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/protocolState.ts#L350), [types.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/types.ts#L345)). `lineKept` checks row identity (`networkLines.ts:980`), and `c.rails !== lr?.key` (`networkLines.ts:1219`, raw `line_rails` buffer bytes at [clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L475)) invalidates cached strokes when way-back stops/stretches change.
+
+4. visible: as asked
+Way-back trains on asymmetric exact lines show their riders, next stop, terminus, stops ahead, sample rider, and station faces/sounds; symmetric lines are unchanged. (The plan's "Not asked for" note about Traffic-view width on a separate skipped-through way-back stroke is already misaligned under `lastStretch - q.stretch` today.)
+
+4b. limits: ok
+No fixed speed or memory stop rules; no penalty, rule, or test limit removed.
+
+5. gaps: two bugs if `run0Stretch` returns `-1` or `stationLife.ts` drops `backStops`, plus two small caller notes
+- **`run0Stretch` returning `-1`:** `tripLoad` ([boarding.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/boarding.ts#L338-L342)) returns `h.loads[o + s] ?? null` without checking `s < 0`, so passing `-1` when `o > 0` silently reads the previous trip's last stretch load. Guard `s < 0` in `tripLoad` (or at all four callers: [TrainInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainInspector.tsx#L88), `:102-106`; [TrainStops.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainStops.tsx#L97); [networkTips.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkTips.ts#L85); [stationLife.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationLife.ts#L243-L245)) and treat an uncovered stretch on a trip that has an account (`offs[i * 2] >= 0`) as `0`, not `null` (which shows "calculating" in `TrainInspector.tsx:89` and `networkTips.ts:90-93`). Similarly, [networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L1097) clamps `Math.max(0, Math.min(lastStretch, s))`, which would map `-1` to stretch `0`; keep `-1` when `s < 0` (`stroke` at `:1078` and `rendererShaders.ts:1650` already handle `-1`).
+- **Keep `backStops` (T-3348) in `stationLife.ts`:** [snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L454-L459) populates `backStops` only for non-asymmetric lines and `backRun` only for asymmetric ones ([stateRowsParts.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/stateRowsParts.ts#L671-L672)). Replacing `backStops` and deleting the mirrored `run1` index in [stationLife.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationLife.ts#L202-L210) would break T-3348 symmetric lines with alternate return platforms; use `backRun` with its own index when present, else keep `backStops` / reversed `l.stops`, and add `backRun` alongside `backStops` in the `:202` in-view check.
+- **Small caller notes:** [OneRider.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/OneRider.tsx#L45-L46) also calls `runCarry` and `alightShares` and must match their updated signatures; [TrainInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainInspector.tsx#L89) `figuresFit([loads], n, ...)` must keep run 0's `n`, not run `r`'s count; [networkTips.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkTips.ts#L133) (`crowdLines`) also assumes `l.stops[0]` is run 1's terminus.
+- Readers, done command, fixture: all readers of `paired`, `tripLoad`, `u_loads`, `.stretch`, and `[...stops].reverse()` in the plan's table match master; the app-only done command and Berlin fixture are sound. No off-by-default mode or edit-pricing step added.
+
+6. goals: none further away
+T-6960 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L391-L394)) carries no `{goal:...}` tag. No goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md) (Track, Lines/trains L1–L4, Performance P1–P3, Demand D1–D5) is made less true, and no refusal or rollback is added.
+
+CHECK: PASS WITH FIXES
