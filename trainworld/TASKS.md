@@ -167,10 +167,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
   - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
   - Other: notes/city-load-scale-2026-12-14.md
-- T-6925 [P2] {L:loading} {goal:P3} A bubble's trips to other cities from last finished figures (taking, 2026-12-18, agent t6925)
-  - Context: Second landing of T-6924's plan: the same kept final for the longer trips (market parts), so a clicked bubble's trips to other cities also answer during a trip calculation instead of waiting for the round. About 50 min, Astra.
-  - Goal: A clicked bubble's trips to other cities show at once from the last finished figures during a trip calculation.
-  - Other: notes/T-6924-plan.md
 - T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job
   - Context: From T-6924's planner, T-5698's unfiled edge case: a waiting question about a newer version is parked while any job is pending, so if that job is dropped the question is left behind. Fix: check the pending job is of the version asked. One line.
   - Goal: Every waiting demand question gets its answer once its version is solved.
@@ -263,10 +259,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
-- T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s (taking, 2026-12-18, agent t6934)
-  - Context: Breakdown on the player's Seoul save (notes/T-6934.md "Seoul"): 18-26 s per click, 78-90% in Add-a-track clash rounds on Yongsan's 12-track piece, where the proposer's room gate passes crossovers the placer refuses, one pair per round (22-32 rounds); repeated existing-track searches next (12%). New plan from it.
+- T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save still take 3-6 s
+  - Context: Stop clicks on the Seoul save still take 3-6 s native: turn and into crossover candidates keep the old room guess (10-11 rounds on Yongsan), and searches that never close run to the 200,000-state cap. Through candidates done (notes/T-6934.md).
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
-  - Plan: notes/T-6934-plan2.md
   - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-6938 [P2] {L:edit-speed} {goal:P1} Build tool marks rebuilt on every camera frame
   - Context: the fps_bench timing on her Asia save, station and track tools, master vs tree in one hold
@@ -707,9 +702,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6955 [P3] {L:map-look} High speed four-track approaches meet the double without a step
-  - Context: After T-6900 a high speed double is one wide stroke with a centre wire, but at her Leeds curve (zoom 16-17) the four-track approach is still separate thin wired strokes that step up to the band where it becomes a double; same smaller step at Berlin's Bunsenstrasse terminal. Screens: artifacts/trainworld/review/t6900-wire-joins.png. Astra, about 60 min; needs a plan.
+- T-6955 [P2] {L:map-look} {goal:L1} A line on two tracks of a four-track piece is one stroke
+  - Context: Landing 1 of notes/T-6592-plan.md: neighbouring tracks of any built piece pair into one stroke (stroke_groups, shares_line_stroke), so her Leeds four-track approach stops being two thin wired strokes. Widths unchanged; T-6592 follows. Astra, about 45 min.
   - Goal: Panning along her Leeds high speed line shows no jump in width where four tracks become two.
+  - Plan: notes/T-6592-plan.md
   - Other: notes/T-6900.md
 
 ## Track and trains
