@@ -45270,6 +45270,10 @@
       {
         "name": "Amman",
         "regionName": "Amman region"
+      },
+      {
+        "name": "Kyiv",
+        "regionName": "Kyiv region"
       }
     ],
     "rule": {
@@ -87243,31 +87247,6 @@
       "realm": "java"
     },
     {
-      "id": "kyi",
-      "name": "Kyiv",
-      "origin": {
-        "lon": 30.6343,
-        "lat": 50.4115
-      },
-      "center": [
-        30.53125,
-        50.40203
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        29.612,
-        49.861,
-        31.533,
-        51.306
-      ],
-      "place": 5975,
-      "country": "UA",
-      "localTrips": 9768421.0,
-      "realm": "ukraine"
-    },
-    {
       "id": "kha",
       "name": "Kharkiv",
       "origin": {
@@ -87289,7 +87268,7 @@
       ],
       "place": 5976,
       "country": "UA",
-      "localTrips": 5171803.0,
+      "localTrips": 5173114.0,
       "realm": "ukraine"
     },
     {
@@ -87314,7 +87293,7 @@
       ],
       "place": 5977,
       "country": "UA",
-      "localTrips": 3586614.0,
+      "localTrips": 3585526.0,
       "realm": "ukraine"
     },
     {
@@ -87340,7 +87319,7 @@
       ],
       "place": 5978,
       "country": "UA",
-      "localTrips": 4360054.0,
+      "localTrips": 4343594.0,
       "realm": "ukraine"
     },
     {
@@ -87366,7 +87345,7 @@
       ],
       "place": 5979,
       "country": "UA",
-      "localTrips": 4152417.0,
+      "localTrips": 4138577.0,
       "realm": "ukraine"
     },
     {
@@ -87392,7 +87371,7 @@
       ],
       "place": 5980,
       "country": "UA",
-      "localTrips": 3844542.0,
+      "localTrips": 3829139.0,
       "realm": "ukraine"
     },
     {
@@ -87418,7 +87397,7 @@
       ],
       "place": 5981,
       "country": "UA",
-      "localTrips": 3657526.0,
+      "localTrips": 3654560.0,
       "realm": "ukraine"
     },
     {
@@ -87444,7 +87423,7 @@
       ],
       "place": 5982,
       "country": "UA",
-      "localTrips": 3275753.0,
+      "localTrips": 3279620.0,
       "realm": "ukraine"
     },
     {
@@ -87470,7 +87449,7 @@
       ],
       "place": 5983,
       "country": "UA",
-      "localTrips": 2871800.0,
+      "localTrips": 2866439.0,
       "realm": "ukraine"
     },
     {
@@ -87496,7 +87475,7 @@
       ],
       "place": 5984,
       "country": "UA",
-      "localTrips": 3063212.0,
+      "localTrips": 3051386.0,
       "realm": "ukraine"
     },
     {
@@ -87522,7 +87501,7 @@
       ],
       "place": 5988,
       "country": "UA",
-      "localTrips": 3199348.0,
+      "localTrips": 3193468.0,
       "realm": "ukraine"
     },
     {
@@ -87548,7 +87527,7 @@
       ],
       "place": 5989,
       "country": "UA",
-      "localTrips": 3110774.0,
+      "localTrips": 3106162.0,
       "realm": "ukraine"
     },
     {
@@ -87574,7 +87553,7 @@
       ],
       "place": 5990,
       "country": "UA",
-      "localTrips": 2922657.0,
+      "localTrips": 2917130.0,
       "realm": "ukraine"
     },
     {
@@ -87600,7 +87579,7 @@
       ],
       "place": 5991,
       "country": "UA",
-      "localTrips": 2898610.0,
+      "localTrips": 2900919.0,
       "realm": "ukraine"
     },
     {
@@ -87626,7 +87605,7 @@
       ],
       "place": 5992,
       "country": "UA",
-      "localTrips": 2590757.0,
+      "localTrips": 2578832.0,
       "realm": "ukraine"
     },
     {
@@ -87652,7 +87631,7 @@
       ],
       "place": 5993,
       "country": "UA",
-      "localTrips": 2346521.0,
+      "localTrips": 2342847.0,
       "realm": "ukraine"
     },
     {
@@ -87678,7 +87657,7 @@
       ],
       "place": 5994,
       "country": "UA",
-      "localTrips": 2367796.0,
+      "localTrips": 2362383.0,
       "realm": "ukraine"
     },
     {
@@ -87704,7 +87683,7 @@
       ],
       "place": 5995,
       "country": "UA",
-      "localTrips": 2123835.0,
+      "localTrips": 2121174.0,
       "realm": "ukraine"
     },
     {
@@ -87730,7 +87709,7 @@
       ],
       "place": 5996,
       "country": "UA",
-      "localTrips": 2261515.0,
+      "localTrips": 2254318.0,
       "realm": "ukraine"
     },
     {
@@ -87756,7 +87735,7 @@
       ],
       "place": 5997,
       "country": "UA",
-      "localTrips": 1982198.0,
+      "localTrips": 1979133.0,
       "realm": "ukraine"
     },
     {
@@ -87782,7 +87761,7 @@
       ],
       "place": 5998,
       "country": "UA",
-      "localTrips": 1878293.0,
+      "localTrips": 1874640.0,
       "realm": "ukraine"
     },
     {
@@ -87808,7 +87787,7 @@
       ],
       "place": 5999,
       "country": "UA",
-      "localTrips": 1868611.0,
+      "localTrips": 1870429.0,
       "realm": "ukraine"
     },
     {
@@ -87834,7 +87813,7 @@
       ],
       "place": 6000,
       "country": "UA",
-      "localTrips": 1626229.0,
+      "localTrips": 1622008.0,
       "realm": "ukraine"
     },
     {
@@ -87860,7 +87839,7 @@
       ],
       "place": 6001,
       "country": "UA",
-      "localTrips": 1625404.0,
+      "localTrips": 1639396.0,
       "realm": "ukraine"
     },
     {
@@ -87886,7 +87865,7 @@
       ],
       "place": 6002,
       "country": "UA",
-      "localTrips": 1480966.0,
+      "localTrips": 1490243.0,
       "realm": "ukraine"
     },
     {
@@ -87912,7 +87891,7 @@
       ],
       "place": 6003,
       "country": "UA",
-      "localTrips": 1451998.0,
+      "localTrips": 1447317.0,
       "realm": "ukraine"
     },
     {
@@ -87938,7 +87917,7 @@
       ],
       "place": 6004,
       "country": "UA",
-      "localTrips": 1508813.0,
+      "localTrips": 1510326.0,
       "realm": "ukraine"
     },
     {
@@ -87964,7 +87943,7 @@
       ],
       "place": 6005,
       "country": "UA",
-      "localTrips": 1290141.0,
+      "localTrips": 1289690.0,
       "realm": "ukraine"
     },
     {
@@ -87990,7 +87969,7 @@
       ],
       "place": 6006,
       "country": "UA",
-      "localTrips": 1101931.0,
+      "localTrips": 1097198.0,
       "realm": "ukraine"
     },
     {
@@ -88016,7 +87995,7 @@
       ],
       "place": 6007,
       "country": "UA",
-      "localTrips": 979136.0,
+      "localTrips": 983619.0,
       "realm": "ukraine"
     },
     {
@@ -173271,6 +173250,31 @@
       "country": "JO",
       "localTrips": 16990054.0,
       "realm": "levant"
+    },
+    {
+      "id": "kyi",
+      "name": "Kyiv",
+      "origin": {
+        "lon": 30.6343,
+        "lat": 50.4115
+      },
+      "center": [
+        30.6343,
+        50.4115
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        29.612,
+        49.861,
+        31.533,
+        51.276
+      ],
+      "place": 11313,
+      "country": "UA",
+      "localTrips": 9747934.0,
+      "realm": "ukraine"
     }
   ]
 }

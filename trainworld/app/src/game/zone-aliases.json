@@ -1211,7 +1211,6 @@
 "sum": ["Kota Sukabumi", "Cianjur"],
 "krw": ["Purwakarta", "Kecamatan Purwakarta"],
 "sra": ["Kota Serang", "Cilegon", "Kota Cilegon"],
-"kyi": ["Київ", "Brovary", "Бровари", "Boryspil", "Бориспіль", "Irpin", "Ірпінь", "Vyshneve", "Вишневе"],
 "kha": ["Харків", "Chuhuiv", "Чугуїв", "Berestyn", "Берестин", "Красноград", "Костянтиноград", "Бельовська фортеця", "Liubotyn", "Люботин", "Merefa", "Мерефа"],
 "ode": ["Одеса", "Chornomorsk", "Чорноморськ", "Іллічівськ", "Bilhorod-Dnistrovskyi", "Білгород-Дністровський", "Аккерман", "Тіра, Аккерман", "Pivdenne", "Південне", "Южне"],
 "hod": ["Lviv", "Львів", "Sheptytskyi", "Шептицький", "Червоноград", "Кристинопіль", "Novoiavorivsk", "Новояворівськ", "Novyi Rozdil", "Новий Розділ", "Sokal", "Сокаль", "Zolochiv", "Золочів"],
@@ -4083,5 +4082,6 @@
 "skb": ["Tyre", "صور", "Barja", "برجا"],
 "tpl": ["طرابلس", "Al Qoubaiyat", "القبيات"],
 "beq": ["Joub Jannine", "جب جنين", "Joubb Jannine", "Jeb Jennine", "Jeb Jannine", "بعلبك"],
-"amm": ["عمان", "Zarqa", "الزرقاء"]
+"amm": ["عمان", "Zarqa", "الزرقاء"],
+"kyi": ["Київ", "Brovary", "Бровари", "Boryspil", "Бориспіль", "Irpin", "Ірпінь", "Vyshneve", "Вишневе", "Vasylkiv", "Васильків"]
 }
