@@ -1,19 +1,22 @@
 # Plan: beta 0.5.0.4, track rework and edit speed
 
-Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-18 09:55 (orchestrator 9).
+Kept by the trainworld orchestrator; rewritten in place as things land. Last updated 2026-12-18 17:52 (orchestrator 17).
 0.5.0.3 shipped to the beta 12-15 ~09:30 (notes/plan-0.5.0.3.md). The live game is still 0.4.7.4.
 
-## Today (her 12-18 ~09:50: "i'd like to try to get a beta release at some point today")
+## The cut (her 12-18 ~17:50: "would lke to try to get these visual changes in"; ~18:00: "prob tomorrow i guess")
 
-Every must task of 12-17 below has landed except T-6891 (survey) and T-6311 (parent; her feel test on 8800 decides).
-The cut: what is landing now, plus her two P1s from this morning's playtest.
-- Land: T-6905 (landing), T-6955 (review PASS), T-6945 (fix round), T-6934 (running).
-- P1 from her playtest: T-6967 + T-6968 (high speed white third, bare track alike), T-6973 (A at Regent St, diagnosis running).
-  T-6966 (hover ghost) and T-6974 (train off track 2 frames) go in if ready, else next beta.
-- Release prep alongside (helper rel0504prep): area review since 70fdbab1d into notes/release-findings.md, one fix round;
-  changelog passes 1-3, then her board read; T-6310 (changelog on the landing page) at publish.
-- Then: freeze (20261218-093247 is publishable now), 8800 rebuild at the cut, smoke, perf_bench on three saves, her
-  playtest list, her OK on new strings, her yes.
+Aim: publish 12-19 morning with all of the drawing tasks below in.
+
+The morning's must tasks have landed. The cut now waits on her drawing complaints, which all edit the same shader code
+(STROKE_VS), so they land one after another:
+- Building now: T-7021 (crossovers beside a station as one pair), T-6998 L2 (Traffic close-in on the Line stroke).
+- Then T-7027 + T-7028 in one Neon run (no step at segment joints; one-width high speed middle), about 100 min with landing.
+- Then T-7025 L2 (lines on one track of a double stay inside it), about 120 min with landing; plan being revised for the
+  readers its check found.
+- Speed: T-7019 landed (c71106cbd). T-7011 held: its bench showed no gain and one Asia pan run 2.9x master's; out unless a
+  diagnosis and re-bench clear it.
+- Then: changelog pass for items since c791, freeze, 8800 rebuild, smoke, perf_bench on three saves, her playtest, her OK on
+  new strings, her yes.
 
 ## The aim for 0.5.0.4
 
