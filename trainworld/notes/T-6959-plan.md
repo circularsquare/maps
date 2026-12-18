@@ -1,5 +1,7 @@
 # T-6959 plan: the Rebuild quote tries the rest on top of what was accepted
 
+**Call made mid-build, 12-18 02:44 (orchestrator, to t6959):** Review findings: artifacts/trainworld/claude-reviews/t6959.md (FIX, 1 finding). Call on its PLAN CHANGE: accepted. Pass 2 retries a piece only if something was accepted since its last try, and a skipped piece keeps its pass-1 issues, so the issues list matches master's. Fix it, rerun the Asia timing once more (temporary test, then delete it again) to confirm issues now match master, then run the full Rust suite (agent_cargo.py test --full) and the gates, and report. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 Written 12-18 against master 04856a18f (T-6954 landed as fa40d50c8); revised the same day with the two `plan_edges`
 fixes from the Neon check (notes/T-6959-check.md section 5: step 4's fallback, and solo ops for failed groups). Paths
 are under `trainworld/sim/src/track/` unless they start with `app/`. Read-only: nothing here was run or measured.
