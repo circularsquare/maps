@@ -1,5 +1,7 @@
 # T-6592 plan: a line keeps one width along its whole way
 
+**Call made mid-build, 12-18 09:05 (orchestrator, to t6955):** Orchestrator: thanks for stopping. Fixture setup is yours to fix (trainworld/CLAUDE.md: changing a test's setup so it lays track the way the game does is fine). Make the line in four_track() run its two directions on two neighbouring tracks over the same window, by the game's own calls (for example exact stops with the out stop on one track's platform and the back stop on the neighbour's, or two-way running as her Leeds approach does), so the test checks what the plan says: one LINE_PAIR stroke for that window, no third track joining. If four_track() can't give that without changing what other tests expect, add a small scene beside it instead. Keep the assertion as the plan wrote it. Then the ignored real-saves diagnostic (on the saves that load; US packs are offline, so say which ran), the WASM build, the typecheck, one screenshot of her Leeds save's four-track approach at zoom 16-17 (C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save) on your own Vite, gates, report. boot-smoke.mjs isn't needed.
+
 Written 12-18 against master 08d22e784 (T-6900/T-6908 landed as 33dbd4463). Read only; nothing run. Paths under
 `trainworld/app/src/map/` unless they say `sim/`. Her words: 12-14 "a tram line's visual thickness juts changes a lot when
 i would want it to be uniform. seems like it gets thinner whenever nearish an island platform"; DECISIONS 12-14 "a line's
