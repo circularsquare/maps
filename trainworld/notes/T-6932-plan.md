@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-18 03:39 (orchestrator, to t6932):** Swap the two side-0 arms as your report says (one-way key -> (A, B), two-way key -> (C, C)), keeping the comment true to which button is the turnback. Then the full Rust suite once, wasm, the Berlin game run and the gates, and report. If anything fails, stop and report; no further reruns.
 
+**Call made mid-build, 12-18 03:58 (orchestrator, to t6932):** Opus review findings: artifacts/trainworld/claude-reviews/t6932.md (FIX, 5 findings). Call on its 'PLAN CHANGE alternative' (pricing short candidates behind every strict cycle so one search answers both): not taken; keep the plan's model. Fix the five findings, then run the full Rust suite once, npm run check, wasm, the Berlin game run and the gates, and report. A failing test: fix your own code and carry on; ask (question.py) before changing a test's expected result, loosening a check or changing a rule.
+
 Written 12-17 against master 6ddeb4219, {after:T-6933} (uses its `crossing_at` and `stops_beside`). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run. Diagnosis:
 notes/discord-seoul-refusals-2026-12-17.md, fault 1.
