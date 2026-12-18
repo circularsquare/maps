@@ -502,29 +502,6 @@
       ]
     },
     {
-      "id": "t4366-mso-plan",
-      "task": "T-6990",
-      "what": "Move the centre across the Moei into Mae Sot.",
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "hold": {
-        "until": [
-          "T-6990"
-        ],
-        "why": "prepared; waits for her answer on Cambodia's 4.94 against 0.8 at 5 km, since Thailand at 5 km may show the same (asked 12-18)"
-      },
-      "after": [],
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-4366/mso.json",
-        "--go"
-      ]
-    },
-    {
       "id": "t4366-origins",
       "task": "T-6990",
       "what": "Mae Sot (mso) built again with its centre on its own town, then Thailand and Myanmar joined with no cut at 5 km (T-6990) and a freeze",
@@ -549,12 +526,6 @@
       "backup": false,
       "est_min": 120,
       "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
-      "hold": {
-        "until": [
-          "T-6990"
-        ],
-        "why": "prepared; waits for her answer on Cambodia's 4.94 against 0.8 at 5 km, since Thailand at 5 km may show the same (asked 12-18)"
-      },
       "after": [
         "t4366-mso-plan"
       ]
@@ -677,7 +648,7 @@
     },
     {
       "id": "t4876-ank-tr",
-      "task": "T-4876",
+      "task": "T-6991",
       "what": "Bodrum, Tarsus, Gaziantep built again on today's code so DLM, BJV, COV, GZT get their staff figure in jobs, then the solve unit's join and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -700,18 +671,12 @@
       "est_min": 150,
       "need_gb": 1.5,
       "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
-      "folded_into": "t4562-ankara",
-      "hold": {
-        "until": [
-          "T-6991"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
+      "folded_into": "t4562-ankara"
     },
     {
       "id": "t4562-ankara",
       "task": "T-4562",
-      "what": "Ankara takes in Sincan (PR 46) and Turkey's rows move to the turkey module (PR 45) in today's zones: plan edit, retire sic, rebuild 72 rows, one TR join",
+      "what": "Ankara takes in Sincan and Turkey rows move to the turkey module: plan edit, retire sic, rebuild 72 rows (Bodrum, Tarsus, Gaziantep airport staff folded in), then Turkey joined with no cut at 5 km (T-6991)",
       "kind": "country",
       "cmd": [
         "powershell",
@@ -722,7 +687,7 @@
         "trainworld/notes/T-4562/kit/ankara.ps1",
         "-All",
         "-SimDir",
-        "<sim copy folder>"
+        "C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t4562sim"
       ],
       "cores": 6,
       "min": 3,
@@ -735,12 +700,6 @@
       "backup": false,
       "est_min": 240,
       "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it; Anita approved 11-30",
-      "hold": {
-        "until": [
-          "T-4562"
-        ],
-        "why": "orchestrator: fill -SimDir with a sim copy (setup_sim.py <folder> make) before lifting (Anita approved Turkey 11-30); notes/T-4562.md"
-      },
       "rows": [
         "aay",
         "adm",

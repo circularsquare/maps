@@ -57,7 +57,9 @@ function FreeGB() { return [math]::Round((Get-PSDrive C).Free / 1GB, 1) }
 function Floor($what) { $f = FreeGB; if ($f -lt $FloorGB) { Quit 8 "stopped before $what : $f GB free, under $FloorGB" }; Say "disk $f GB free before $what" }
 function Stopped() { if (Test-Path $StopFile) { Quit 9 "STOP file ($StopFile)" } }
 function Claim() {
-  $o = & $Py -I "$Maps\cores.py" claim $Want $Name --pid $PID "T-4562 Ankara takes in Sincan" 2>&1
+  # under rebuildq the runner has already claimed for this job and passes the grant in TW_CORES
+  if ($env:TW_CORES) { $script:J = [Math]::Min([int]$env:TW_CORES, $Want); $env:NQ_JOBS = "$script:J"; Say "queue grant $env:TW_CORES, jobs $script:J"; return }
+  $o =& $Py -I "$Maps\cores.py" claim $Want $Name --pid $PID "T-4562 Ankara takes in Sincan" 2>&1
   $g = [int](($o | Select-Object -Last 1).ToString().Trim())
   if ($g -lt $Min) { Quit 3 "cores granted $g, want $Min or more" }
   $script:J = [Math]::Min($g, $Want)
@@ -92,7 +94,7 @@ if ($Dry) {
 Say "ankara.ps1 started, pid $PID, from $From, spec $SpecName, rows $Rows"
 Stopped
 $s = & $Py -I $WR status 2>&1 | Out-String
-$locks = ($s -split "\r?\n") | Where-Object { $_ -match "^lock " }
+$locks = ($s -split "\r?\n") | Where-Object { $_ -match "^lock " -and $_ -notmatch "^lock rebuildq-runner:" }
 if ($locks) { Quit 3 "locks held: $($locks -join ' | ')" }
 if (-not $SimDir) { Quit 3 "-SimDir <folder> is required (setup_sim.py <folder> make)" }
 if ((Run "sim check" "-I $TW\tools\country\setup_sim.py $SimDir check" "$Art\$Pre-sim-check.log") -ne 0) { Quit 3 "sim copy does not check" }
