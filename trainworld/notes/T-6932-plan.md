@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 02:57 (orchestrator, to t6932):** The watch flags t6932_short_crossover_room_refusal_names_stations: 3 runs without a pass. One more try at most: if it still fails, stop editing, and report the exact failure, the fixture shape you built, and what shape you think the test needs (or whether the code is wrong). Don't change the test's expected result to make it pass.
 
+**Call made mid-build, 12-18 03:16 (orchestrator, to t6932):** The Opus diagnosis says your test fixture is wrong, not the code: read trainworld/notes/T-6932-diagnosis.md in your tree and change the test only as its last section says (build the line as t6080 does, never click a platform a stop already stands at; assert room under s_len(TRACK_PITCH_M, curve_speed(MIN_RADIUS)), about 19.6 m, and drop least/S_LEAST_V; A and C about 270 m from B, reading node x after placing). If it still fails after 2 runs, stop and report the shape you need. Then finish the plan's remaining steps: full Rust suite (agent_cargo.py test --full), npm run check, wasm if needed, the game run, the gates, and report with every in-game string old -> new.
+
 Written 12-17 against master 6ddeb4219, {after:T-6933} (uses its `crossing_at` and `stops_beside`). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/`. Nothing here was run. Diagnosis:
 notes/discord-seoul-refusals-2026-12-17.md, fault 1.
