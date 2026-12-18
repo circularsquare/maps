@@ -1,5 +1,7 @@
 # T-6925 plan: a bubble's trips to other cities from the last finished figures (T-6924's second landing)
 
+**Call made mid-build, 12-18 07:48 (orchestrator, answering t6925's question 1):** Yes: probe setup only. Move the camera to Tokyo before waiting for the first final, wait for Tokyo focus, and use the loading timeout for bubble setup as T-6924 did; keep every click assertion and the same-run comparison of click to longer trips against click to final. Question: "Berlin passed. In Asia the 280-line save opened and reached v2 final but my probe timed out waiting 90 s for Homes after moving to Tokyo, before any click. May I move the camera before waiting for the first final, wait for Tokyo focus and use the loading timeout for bubble setup as in T-6924, keeping every click assertion? I recommend yes since this is probe setup only. Alternative stop and resume for Asia. The rerun may need another 25 minutes."
+
 Written 12-18 against master 51e03f553 (T-6924 landed as da477e8c5) by a read-only planner. Nothing here was run.
 Paths are under `trainworld/`. Goals: no goal is made less true; this serves Performance 3 with T-6924 (P3 stays
 open for city loading, T-6594). Memory is no goal; the added peak goes to her as a figure. Track rules: none touched,
