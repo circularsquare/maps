@@ -17,7 +17,7 @@ Updated: 2026-12-18 04:19 (handing over at 500k)
 **Unproven or owed:** gemini_agent.py resume after a stop (T-6194). Publish skill lacks the release-branch step (settings changer).
 **Trees kept, no agent:** t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t6837, d6838 parked. t6846 is world data's (T-6846, visitors from OSM hotels): leave it to them. t6305/t6431/t6438 and artifacts/trainworld/scratch/figdiff-t5668/A, B: data junctions inside, never delete recursively. d-seoul's scratchpad app/ copy: folder links, rmdir only.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json (world data's run, Toronto first), pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** B (local_34632259) takes over from orchestrator 1 at 04:2x; A was used at 01:09. Both need replacing on her next turn (next_orchestrator.py trainworld --standby). **Task ids:** next free T-6964 (world data shares the range).
+**Standbys:** none left: A was used at 01:09 and B (local_34632259) is gone from list_sessions (04:20). Orchestrator 1 passed 500k at 04:18 but can't start a successor from an automatic turn: on her next turn, start one with next_orchestrator.py trainworld --advisor fable, then two standbys with --standby. **Task ids:** next free T-6964 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
