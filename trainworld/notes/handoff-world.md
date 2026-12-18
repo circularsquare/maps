@@ -7,20 +7,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 
 ## Next (12-18 00:45, times local)
 
-1. **Levant (T-6853, Syria/Lebanon/Jordan).** Zones live on T-6927's rule (SY 13, LB 3 Saida/Tripoli/Baalbek, JO 3
-   Irbid/Jerash/Aqaba, plus city rows); desk rows applied (desk.py --go: names, Wadi Araba -> aqa, Arwad -> ttu,
-   Tripoli origin, jobs relax, beu admin_totals/C). Uncommitted on purpose: world_plan.json, zone-names.json, and
-   realms.json (syria own realm; LB, JO in levant; rides the build's freeze). Test build passed. Full build job
-   Build done 00:51, all 23 gated (commit 4eb8886b7). Backup pre-T6853/prejoin made (163 packs, 1.6 GB). Solve job
-   Solve done 02:24 (commit 3c800af9c), all 23 shipped. Fit held on Europe's default far range (12% vs 22-28%); her
-   12-18 "ok yes ship at 5km reach": SY, LB, JO approved 09:33 (freeze 20261218-093247, publishable; ask answered).
-   Filed T-6975 (no hold on a borrowed range). JO|PS stays 0.05 (her: no thoughts). Running: queue job t6853-tiers.
-   No-game after-checks all pass (scratch/t6853after: stale 0, market_check 0, origins tpl 11 km, gaps 0, build_inputs
-   0, admin_totals LB 18/18 median 1.00x; admin_totals needs no -I). Tiers done
-   (8132daf86: daa, amm easy; beu, alp, hms, ird medium). country_table run (shonei-server's three tables changed,
-   uncommitted; redeploy waits for her). Changelog c792. pre-T6853 backup deleted. Post-solve game checks skipped: the
-   gate loaded all 23 before the solve, market_check passed after; main runs smoke before publish. Docs builder t6853d
-   (Sonnet, agent a129009bd96f22a55) on data-register + DECISIONS; then finish (closes T-6853).
+1. **Levant (T-6853) DONE, archived 7c731da43** (23 zones, approved 12-18 at 5 km, freeze 20261218-093247). Left
+   outside it: shonei-server's three leaderboard tables updated, uncommitted; redeploy waits for her (asked 12-18).
+   Her open question (asked 12-18): file country docs as their own task so stages don't hit the retry limit? TR, IQ,
+   IL, PS, SA re-measure on their new market files (fit board) when next measured.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
    Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
