@@ -17,7 +17,7 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
-import { LINE_K, TRACK_K } from "./strokeWidth";
+import { HSR_WHITE_SHARE, LINE_K, TRACK_K } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -226,7 +226,7 @@ uniform int u_ghost;         // T-1038: 1 for the preview pass, whose placement 
 uniform int u_ghost_layer;   // T-1054: -1 the other strokes; 0 a ghost's outline, 1 its rails, 2 its middle
 uniform vec3 u_ghost_rgb;    // the outline
 uniform vec2 u_ghost_min;    // the ghost's least width across its rails (px), and its outline's both sides together
-uniform vec4 u_hsr;          // width multiple, track stripe and wire thresholds (device px), line stripe fade
+uniform vec3 u_hsr;          // width multiple, track stripe and wire thresholds (device px)
 uniform vec3 u_wire;         // T-2927: a tram's wires on built track and lines (T-3006: white)
 uniform float u_band;        // T-1799: how far lines sharing track are drawn side by side (0-1)
 uniform int u_band_traffic;  // 1: the Traffic view's bands, each its riders' width (a_wmul.yz)
@@ -420,9 +420,7 @@ void main() {
   float lineWidth = u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra;
   if (builtLine) lineWidth = mix(lineWidth, lt * muteW, t);
   if (u_cap > 0.0) lineWidth = min(lineWidth, u_cap);
-  // The one-device-pixel minimum is a half-width and fades with the stripe.
   const float STRIPE_SHARE = 0.18;
-  float trafficStripe = trafficLine && !shared ? max(0.5, STRIPE_SHARE * lineWidth) * u_hsr.w : 0.0;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -583,17 +581,16 @@ void main() {
   v_stroke_flags |= (lighter ? LIGHTER : 0) | (swOff ? SWITCHED_OFF : 0) | (hot && u_casing <= 0.0 ? HOT : 0) | (mutedNow ? MUTED : 0);
   v_color = touchedRgb(v_color);
   if (strokeFlag(SPLIT)) v_color_l = touchedRgb(v_color_l);
-  // high-speed track (T-817): a thin centre line along the stroke, light on built track (dark in
-  // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
-  // between them
+  // high-speed track (T-817): a thin centre line along bare track and the ghost, light on built
+  // track (dark in the dark theme), the rail colour on blueprint; once its tracks part, the
+  // stroke's own colour between them
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
   float hs = lm == 0 ? (bpShape || placement ? max(0.3, STRIPE_SHARE * w)
-    : u_kind == 1 ? trafficStripe : STRIPE_SHARE * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
+    : STRIPE_SHARE * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
     : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * w, 0.08 * G, t) : 0.08 * G);
-  // A full-width grey stripe can read as a third track in the open Line view gap.
-  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0 && u_band_traffic == 0) hs *= 0.5;
-  // (a band has none: the gap between bands is the stripe, and its own would thin the band to two light strokes, T-6176)
-  if (striped && !builtLine && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && (u_kind == 1 || hs >= 0.1)) {
+  // A full-width grey stripe can read as a third track in the open gap (Line and Traffic views).
+  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) hs *= 0.5;
+  if (striped && u_kind != 1 && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
   }
@@ -601,12 +598,16 @@ void main() {
     v_stroke_flags |= LINE_GAP;
     v_stripe.xy = vec2(innerGap, 0.5 * (lineWidth + cas));
   }
-  // A zero offset merges the two wires. The opening between the rails clips the centre wire naturally.
-  if ((tram || (builtLine && hsr)) && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
+  // High-speed lines paint their white centre as part of the stroke itself (HSR_WHITE_SHARE of cw, no fade or floor).
+  // Parted double-track rails (lm > 1, lfm > 0) keep their gap as the white rather than painting a stripe per rail.
+  if (u_kind == 1 && hsr && !placement && u_casing <= 0.0 && !full && (lm < 2 || lfm <= 0.0)) {
+    v_wire = vec4(u_wire, 0.0);
+    v_wire_hw = ${HSR_WHITE_SHARE / 2} * cw;
+  } else if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
     float wireWidth = builtLine ? lineWidth : w;
     float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * wireWidth) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, wireWidth));
     if (hw >= 0.1) {
-      v_wire = vec4(bpShape || placement ? rail : u_wire, tram && lm == 0 ? max(${WIRE_OFF.toFixed(3)} * w, builtLine ? 0.5 * pairW : 0.0) : 0.0);
+      v_wire = vec4(bpShape || placement ? rail : u_wire, lm == 0 ? max(${WIRE_OFF.toFixed(3)} * w, builtLine ? 0.5 * pairW : 0.0) : 0.0);
       v_wire_hw = hw;
     }
     if (busway) {
@@ -699,7 +700,10 @@ void main() {
     if (strokeFlag(STRIPE_ONLY)) { c = parted ? c : v_stripe.rgb; a *= s; }
     else c = mix(c, v_stripe.rgb, s);
   }
-  float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash) ? clamp(v_wire_hw + 0.5 - abs(abs(v_cap.z) - v_wire.w), 0.0, 1.0) : 0.0;
+  float dWire = abs(abs(v_cap.z) - v_wire.w);
+  float rWire = max(v_wire_hw, v_wire.w > 0.0 ? 0.5 : 1.0);
+  float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash)
+    ? clamp(rWire + 0.5 - dWire, 0.0, 1.0) * (v_wire_hw / rWire) : 0.0;
   // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur
   // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
   // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:

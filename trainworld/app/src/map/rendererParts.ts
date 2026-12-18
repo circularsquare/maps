@@ -83,9 +83,6 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Even the quietest Traffic line needs its stripe when the width ramp rises.
-export const lineStripeFade = (linePx: number) => smoothstep(...HSR_STRIPE_PX, linePx);
-
 // Slot offsets must be gone by the first possible split, including a muted tram.
 export function bandFold(linePx: number, narrowest = TRAM_WIDTH * linePx) {
   const end = Math.min(LANE_PART_PX, narrowest);

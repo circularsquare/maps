@@ -1,7 +1,7 @@
-// T-6066, T-6112: how wide track (built, blueprint, the ghost) and the lines on it are drawn, the one owner of the rule
-// (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the view) and the
-// zoom, never by how many tracks its piece has. STROKE_VS takes the scales from here; every CPU reader of a drawn width
-// calls the helpers.
+// T-6066, T-6112: how wide track (built, blueprint, the ghost) and the lines on it are drawn, and high-speed lines'
+// white centre share (T-6967), the one owner of the rule (docs/track-rules.md R38): a stroke's width is decided by its
+// kind (bare track or line, its look, the view) and the zoom, never by how many tracks its piece has. STROKE_VS takes
+// the scales from here; every CPU reader of a drawn width calls the helpers.
 
 import { interp } from "./gl";
 
@@ -17,6 +17,8 @@ export const TRACK_PX: [number, number][] = [[9, 0.4], [12, 1.8], [15, 3]];
 /** Each built track as a share of its ramp (Anita 12-02: "the thinner variant"), and each Line view line as a share of
  * its (12-07: "as thick as live", live's double-track width) */
 export const TRACK_K = 0.71, LINE_K = 1.24;
+/** High-speed lines' white centre as a share of their drawn stroke width in every view and form (Anita 12-18, T-6967). */
+export const HSR_WHITE_SHARE = 1 / 3;
 
 /** The ramp a built track's stroke is scaled from, device px: Level/Speed/Profit (`overlay`) draw track on the line's */
 export const trackRampPx = (zoom: number, dpr: number, k: number, overlay: boolean) => interp(zoom, overlay ? LINE_PX : TRACK_PX) * dpr * k;

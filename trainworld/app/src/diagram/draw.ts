@@ -9,6 +9,7 @@ import { atan2, DIRS8, hyp } from "./fmath";
 import type { DiagramBorders } from "./borders";
 import type { DiagramWater } from "./water";
 import type { ThinDrawn } from "./thin";
+import { HSR_WHITE_SHARE } from "../map/strokeWidth";
 
 /** a stroke is this share of a pitch wide; the rest is the gap between neighbours */
 export const STROKE_SHARE = 5 / 6.4;
@@ -20,8 +21,6 @@ const RADIUS_STATION_W = 3;
 export const PILL_R = 0.95, PILL_OUTLINE = 0.32;
 /** a local stop's (`small`, T-2272) */
 export const SMALL_R = 0.5, SMALL_OUTLINE = 0.24;
-/** a high-speed line's centre stripe, in the background colour, this share of its stroke (T-2272) */
-const FAST_CORE = 0.34;
 /** a tram line's width, in layout strokes (the map's tram track is thinner too) */
 const TRAM_W = 0.675;
 /** every other line's width, in layout strokes; above 1 neighbours in a bundle touch, since the layout keeps their
@@ -778,7 +777,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
     // a high-speed line: two strokes of its colour either side of a stripe of the background
     if (l.fast && !thin) {
       ctx.strokeStyle = theme.bg;
-      ctx.lineWidth = sw * FAST_CORE;
+      ctx.lineWidth = sw * HSR_WHITE_SHARE;
       ctx.stroke(l.path);
     }
   };

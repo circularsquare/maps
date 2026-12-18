@@ -240,16 +240,18 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 ### High-speed track and lines sharing track
 
 - **High-speed track** [T-817, `F_HSR` in `map/network.ts`, the stroke shaders in
-  `map/rendererShaders.ts`]: the centre stripe takes the casing colour on built track and the rail
-  colour on blueprints and the drawing ghost. Ordinary trains keep their ordinary line [T-1494]. Only built high-speed track gets
-  extra width as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11 and 1 from 13 (`HSR_WIDTH`)
-  [T-1097]. High-speed lines use ordinary rail widths. In Line view each built stroke has one
-  centred tram wire. It fades in as the individual line width rises from 3 to 5 CSS px
-  (`HSR_STRIPE_PX`). The space between the tracks replaces the wire as the gap widens.
-  Traffic width follows riders. Its stripe spans 36% of one track's line width, at least
-  one device pixel before fading with the Line view width ramp. Bare track
-  uses its own width for the fade. Once the lanes part in Line view, the grey centre stripe
-  on built high-speed track is half as wide, including on track without a line [T-6900].
+  `map/rendererShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
+  on built track, rail colour on blueprints and the ghost), fading in from 3 to 5 CSS px
+  (`HSR_STRIPE_PX`). Ordinary trains keep their ordinary line [T-1494]. Only built high-speed track
+  gets extra width as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11 and 1 from 13
+  (`HSR_WIDTH`) [T-1097]. Once the lanes part in Line and Traffic view, the grey centre stripe on
+  built high-speed track is half as wide, so bare track looks the same in both views [T-6900,
+  T-6968]. High-speed lines (built and planned) use ordinary rail widths and paint their white
+  centre inside each stroke as one unit, always a third of the stroke's drawn colour width
+  (`HSR_WHITE_SHARE` in `strokeWidth.ts`) with no fade or floor, in every view and form (Line and
+  Traffic, ribbons, station boxes, muted, selected and crowded); where another line's stroke is
+  drawn on top, it covers that line's colour and white together, and where the see-through gap
+  between a double's two tracks is wider, the gap takes over [T-6967].
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
