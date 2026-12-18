@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-17 22:30 (orchestrator, to t6900):** Sheet change (her rule, 12-17): show a zoom sweep, every 0.2 zoom from 14.0 to 18.0, for the single, the ordinary double and the high speed double (master vs after), plus the island stretch at 15.0, 16.0, 16.5, 17.0. A compact strip per line kind is fine.
 
+**Call made mid-build, 12-17 22:42 (orchestrator, answering t6900's question 1):** Yes. The aim is no visible jump between frames, and track spacing growing smoothly with zoom is expected. Check each sample's spans against the analytic geometry, and allow at most 0.5 px of change between neighbouring samples beyond what that smooth rail and width motion explains. Name the bound and how it is computed in your report. The sheet she sees stays the 14-18 sweep every 0.2, plus the island stretch. Question: "T-6900: At zoom 18 to 20 the real island spacing grows several pixels per 0.05 zoom step. A literal 0.5 px bound on white width is incompatible with g - W. I recommend checking exact spans against the analytic geometry at each sample and bounding discontinuities beyond continuous rail and width motion by 0.5 px. OK?"
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
