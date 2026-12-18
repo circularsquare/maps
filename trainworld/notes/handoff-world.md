@@ -14,8 +14,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Build done 00:51, all 23 gated (commit 4eb8886b7). Backup pre-T6853/prejoin made (163 packs, 1.6 GB). Solve job
    Solve done 02:24 (commit 3c800af9c), all 23 shipped. Fit held on Europe's default far range (12% vs 22-28%); her
    12-18 "ok yes ship at 5km reach": SY, LB, JO approved 09:33 (freeze 20261218-093247, publishable; ask answered).
-   Filed T-6975 (no hold on a borrowed range). JO|PS stays 0.05 (her: no thoughts). Running: queue job t6853-tiers;
-   no-game after-checks (scratch/orchestrator/t6853-after.ps1, logs scratch/t6853after/summary.txt). Left: load check,
+   Filed T-6975 (no hold on a borrowed range). JO|PS stays 0.05 (her: no thoughts). Running: queue job t6853-tiers.
+   No-game after-checks all pass (scratch/t6853after: stale 0, market_check 0, origins tpl 11 km, gaps 0, build_inputs
+   0, admin_totals LB 18/18 median 1.00x; admin_totals needs no -I). Left: load check,
    smoke, real save (a Sonnet builder after tiers), country_table, data-register, DECISIONS, changelog "added syria,
    lebanon and jordan", backups pre-T6853 deleted, ARCHIVE.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
