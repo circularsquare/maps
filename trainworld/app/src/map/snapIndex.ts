@@ -50,7 +50,7 @@ const nodeGrids: Record<NodeSet, WeakMap<Map<number, Node>, NodeGrid>> = { track
  * state (a click world, map/clickMap.ts, is laid on its state's); held weakly, so no older world stays for it */
 const lastMain: Record<NodeSet, WeakRef<WorldView> | null> = { track: null, junction: null, pick: null };
 
-function nodeLayer(nodes: Node[], now: boolean): NodeLayer {
+function nodeLayer(nodes: Node[]): NodeLayer {
   const a = anchor();
   const box = () => {
     const b = new Float64Array(nodes.length * 4);
@@ -61,7 +61,7 @@ function nodeLayer(nodes: Node[], now: boolean): NodeLayer {
     });
     return b;
   };
-  return { nodes, levels: new CellLevels(box, nodes.length, now) };
+  return { nodes, levels: new CellLevels(box, nodes.length, true) };
 }
 
 /** `w`'s grid of `set`: laid on the grid of the world it was built from when the diff says which nodes changed */
@@ -76,7 +76,7 @@ function nodeGridOf(w: WorldView, set: NodeSet): NodeGrid {
     const fg = from && from !== w && from.nodes !== w.nodes && (side || grids.get(from.nodes)?.anchor === av) ? nodeGridOf(from, set) : null;
     const d = fg ? worldDiff(from, w) : null;
     if (fg && d) g = layNodes(fg, d.nodes, set);
-    g ??= { anchor: av, base: nodeLayer([...w.nodes.values()].filter(KEEP[set]), false), gone: NONE, top: null };
+    g ??= { anchor: av, base: nodeLayer([...w.nodes.values()].filter(KEEP[set])), gone: NONE, top: null };
     grids.set(w.nodes, g);
     if (!side) lastMain[set] = new WeakRef(w);
     if (checkPatches()) timed("dev.check.nodeGrid", () => checkNodeGrid(w, set, g));
@@ -93,7 +93,7 @@ function layNodes(g: NodeGrid, changed: WorldDiff["nodes"], set: NodeSet): NodeG
   for (const n of g.top?.nodes ?? []) if (!changed.has(n.id)) top.push(n);
   for (const [, [, now]] of changed) if (now && keep(now)) top.push(now);
   top.sort((a, b) => a.id - b.id);
-  return { anchor: g.anchor, base: g.base, gone, top: top.length ? nodeLayer(top, true) : null };
+  return { anchor: g.anchor, base: g.base, gone, top: top.length ? nodeLayer(top) : null };
 }
 
 /** the nodes of `g` near a point, ascending by id; null to scan them all */
@@ -149,7 +149,7 @@ function checkNodeGrid(w: WorldView, set: NodeSet, g: NodeGrid) {
   if (g.gone === NONE && !g.top) return;
   const ids = [...w.nodes.keys()];
   if (ids.some((id, i) => i > 0 && !(ids[i - 1] < id))) console.error("T-4284 check: the world's nodes are not in ascending ids, which the node grids' order takes");
-  const whole: NodeGrid = { anchor: g.anchor, base: nodeLayer([...w.nodes.values()].filter(KEEP[set]), true), gone: NONE, top: null };
+  const whole: NodeGrid = { anchor: g.anchor, base: nodeLayer([...w.nodes.values()].filter(KEEP[set])), gone: NONE, top: null };
   const at = [...(g.top?.nodes ?? []), ...whole.base.nodes.filter((_, i) => i % Math.max(1, Math.floor(whole.base.nodes.length / 32)) === 0)];
   for (const n of at) {
     const [x, y] = toLocal(n.lng, n.lat);
@@ -233,7 +233,7 @@ function wholePad(n: NetworkBuffers): number {
   return m;
 }
 
-function segsOf(edges: [number, Float32Array][], now: boolean): Segs {
+function segsOf(edges: [number, Float32Array][]): Segs {
   let count = 0;
   for (const [, pts] of edges) count += Math.max(0, Math.floor(pts.length / 3) - 1);
   const seg = new Int32Array(count * 2);
@@ -247,7 +247,7 @@ function segsOf(edges: [number, Float32Array][], now: boolean): Segs {
     }
     return b;
   };
-  return { edges, seg, levels: new CellLevels(box, count, now) };
+  return { edges, seg, levels: new CellLevels(box, count, true) };
 }
 
 const edgeGrids = new WeakMap<NetworkBuffers, EdgeGrid>();
@@ -276,7 +276,7 @@ function edgeGridOf(n: NetworkBuffers): EdgeGrid {
   return timed("grid.edges", () => {
     const p = pendingCarry.get(n);
     pendingCarry.delete(n);
-    const g = (p && layEdges(p.from, n, p.touched)) ?? { base: segsOf([...n.edgePts], false), gone: NONE, top: null, pad: wholePad(n) };
+    const g = (p && layEdges(p.from, n, p.touched)) ?? { base: segsOf([...n.edgePts]), gone: NONE, top: null, pad: wholePad(n) };
     edgeGrids.set(n, g);
     return g;
   });
@@ -298,7 +298,7 @@ function layEdges(g: EdgeGrid, n: NetworkBuffers, touched: ReadonlySet<number>):
     }
   }
   top.sort((a, b) => a[0] - b[0]);
-  const t = top.length ? segsOf(top, true) : null;
+  const t = top.length ? segsOf(top) : null;
   if (t && t.levels.count > LAID_MAX) return null;
   return { base: g.base, gone, top: t, pad };
 }
@@ -344,7 +344,7 @@ function checkEdgeGrid(n: NetworkBuffers) {
   if (g.gone === NONE && !g.top) return;
   const all = [...n.edgePts];
   if (all.some(([id], i) => i > 0 && !(all[i - 1][0] < id))) console.error("T-4284 check: the network's edges are not in ascending ids, which the edge grid's order takes");
-  const whole: EdgeGrid = { base: segsOf(all, true), gone: NONE, top: null, pad: wholePad(n) };
+  const whole: EdgeGrid = { base: segsOf(all), gone: NONE, top: null, pad: wholePad(n) };
   if (g.pad < whole.pad) console.error("T-5856 check: the laid edge grid's pad is below a whole build's");
   const at: [number, number][] = [];
   for (const [, pts] of g.top?.edges ?? []) for (let k = 0; k + 2 < pts.length; k += 3 * Math.max(1, Math.floor(pts.length / 24))) at.push([pts[k], pts[k + 1]]);

@@ -104,7 +104,11 @@ Web first, so it can be shared as a link.
   Other network textures are kept, written only in the rows whose data changed (T-4262); the pick grids are
   carried over through the same runs instead of built again (T-1030), their old items renumbered by the runs
   themselves and each edit's new segments put in a small grid of their own (the small grids merged into one past
-  eight, T-4284), so a carry costs the runs and that edit's segments, never a pass over every segment. The snap grids (`map/snapIndex.ts`) are the
+  eight, T-4284), so a carry costs the runs and that edit's segments, never a pass over every segment.
+  Whole pick levels build in timer slices sharing about 4 ms per task. After a load or re-anchor the previous
+  levels warm first, or the coarsest on a fresh load. Until the requested level is ready, picks use the nearest
+  completed coarser level or scan the segments. Snap grids build synchronously because some readers need
+  immediate candidates for every mark. The snap grids (`map/snapIndex.ts`) are the
   last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole [T-4284].
   Anything that cannot be taken as changes (a load, a new draw anchor, a mismatch) goes whole;

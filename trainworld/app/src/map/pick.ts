@@ -68,8 +68,7 @@ export function pointerLocal(ov: Overlay, px: number, py: number): [number, numb
 }
 
 
-/** A stroke set's grid (T-724); until it is built in idle time, queries scan every segment. */
-const grids = new WeakMap<Float32Array, { count: number; levels: CellLevels }>();
+const grids = new WeakMap<Float32Array, CellLevels>();
 /** the candidate indices of the last `segsNear`, highest first */
 let NEAR = new Int32Array(1024);
 /** per stroke set, its last query and answer: a pointer move asks the same set at the same point
@@ -83,15 +82,16 @@ const widest = new WeakMap<Float32Array, number>();
 /** T-1030: the grids built for the network drawn before an edit, carried over to the one after it
  * (posted as changes to it, `NetPatch`) instead of built again. */
 export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check = false) {
-  const p = n.patch;
-  if (!was || !p || was.serial !== p.base) return;
-  for (const [name, a, b, runs] of [["track", was.track, n.track, p.track], ["lines", was.lines, n.lines, p.lines]] as const) timed("net.grids." + name, () => {
-    const g = grids.get(a.seg);
-    if (!g || g.count !== a.count || grids.has(b.seg)) return;
-    const seg = b.seg;
-    const levels = CellLevels.carried(g.levels, runs, () => seg, b.count);
-    grids.set(seg, { count: b.count, levels });
-    const bad = check ? levels.verify() : [];
+  const patch = was && was.serial === n.patch?.base ? n.patch : null;
+  for (const name of ["track", "lines"] as const) timed("net.grids." + name, () => {
+    const a = was?.[name], { seg, count } = n[name];
+    if (grids.has(seg)) return;
+    const old = a && grids.get(a.seg);
+    const levels = patch && old && old.count === a?.count
+      ? CellLevels.carried(old, patch[name], () => seg, count)
+      : CellLevels.after(old, () => seg, count);
+    grids.set(seg, levels);
+    const bad = check && patch ? levels.verify() : [];
     if (bad.length) console.error(`T-1030 check: the ${name} pick grid carried over differs from one built anew at ${bad.join(", ")}`);
   });
 }
@@ -105,9 +105,8 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
     NEAR.set(was.idx.subarray(0, was.m));
     return was.m;
   }
-  let g = grids.get(seg);
-  if (!g || g.count !== count) grids.set(seg, (g = { count, levels: new CellLevels(() => seg, count) }));
-  const lv = g.levels;
+  let lv = grids.get(seg);
+  if (!lv || lv.count !== count) grids.set(seg, (lv = new CellLevels(() => seg, count)));
   const grid = timed("pick.level", () => lv.for(reach));
   if (!grid) return -1;
   let n = 0;

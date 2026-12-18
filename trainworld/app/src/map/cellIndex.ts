@@ -1,14 +1,11 @@
-// A grid over boxes for pointer queries (T-724): picking, the build tools' snap. Every edit makes a
-// new network, so it is built in two passes over typed arrays (a hash of the occupied cells, then
-// each cell's items), in idle time for small sets and at once for big ones: 5-10 ms for the real
-// New York network's 100,000 segments.
+// A grid over boxes for pointer queries (T-724): picking and the build tools' snap.
 
 /** cell sides, local units: a query uses the smallest whose side covers its width */
 const CELL_SIDES = [256, 2048, 16384, 131072];
 /** an item covering more cells than this is kept apart and handed to every query */
 const BIG_CELLS = 16;
-/** items from which a level wanted is built at once rather than in idle time (`CellLevels.for`) */
-const BUILD_NOW = 4096;
+const SLICE_MS = 4;
+const BATCH = 1024;
 
 const hash = (cx: number, cy: number) => Math.imul(cx, 0x9e3779b1) ^ Math.imul(cy, 0x85ebca77);
 
@@ -22,12 +19,29 @@ class CellIndex {
   private big: Int32Array;
   private mask: number;
 
-  constructor(box: ArrayLike<number>, count: number, readonly side: number) {
-    // pass one: occupied cells and how many items each holds
+  private constructor(readonly side: number, size: number, entries: number, bigs: number) {
+    this.mask = size - 1;
+    this.cx = new Int32Array(size);
+    this.cy = new Int32Array(size);
+    this.used = new Uint8Array(size);
+    this.start = new Int32Array(size + 1);
+    this.items = new Int32Array(entries);
+    this.big = new Int32Array(bigs);
+  }
+
+  static whole(box: ArrayLike<number>, count: number, side: number): CellIndex {
+    const build = CellIndex.build(box, count, side);
+    let step = build.next();
+    while (!step.done) step = build.next();
+    return step.value;
+  }
+
+  static *build(box: ArrayLike<number>, count: number, side: number): Generator<void, CellIndex> {
     let entries = 0;
     const range = new Int32Array(count * 4), isBig = new Uint8Array(count);
     let bigs = 0;
     for (let i = 0; i < count; i++) {
+      if (i % BATCH === 0) yield;
       const ax = box[i * 4], ay = box[i * 4 + 1], bx = box[i * 4 + 2], by = box[i * 4 + 3];
       const x0 = Math.floor(Math.min(ax, bx) / side), x1 = Math.floor(Math.max(ax, bx) / side);
       const y0 = Math.floor(Math.min(ay, by) / side), y1 = Math.floor(Math.max(ay, by) / side);
@@ -42,35 +56,34 @@ class CellIndex {
     }
     let size = 16;
     while (size < entries * 1.5) size *= 2;
-    this.mask = size - 1;
-    this.cx = new Int32Array(size);
-    this.cy = new Int32Array(size);
-    this.used = new Uint8Array(size);
-    const counts = new Int32Array(size + 1);
+    const grid = new CellIndex(side, size, entries, bigs);
+    const counts = grid.start;
     const slotOf = new Int32Array(entries);
     let e = 0;
-    for (let i = 0; i < count; i++) {
-      if (isBig[i]) continue;
+    for (let i = 0, k = 0; i < count; i++) {
+      if (i % BATCH === 0) yield;
+      if (isBig[i]) { grid.big[k++] = i; continue; }
       for (let x = range[i * 4]; x <= range[i * 4 + 2]; x++)
         for (let y = range[i * 4 + 1]; y <= range[i * 4 + 3]; y++) {
-          const s = this.insert(x, y);
+          const s = grid.insert(x, y);
           counts[s + 1]++;
           slotOf[e++] = s;
         }
     }
-    // pass two: each cell's items, in index order
-    for (let s = 0; s < size; s++) counts[s + 1] += counts[s];
-    this.start = counts;
-    const fill = counts.slice(0, size);
-    this.items = new Int32Array(entries);
+    const fill = new Int32Array(size);
+    for (let s = 0; s < size; s++) {
+      if (s % BATCH === 0) yield;
+      fill[s] = counts[s];
+      counts[s + 1] += counts[s];
+    }
     e = 0;
     for (let i = 0; i < count; i++) {
+      if (i % BATCH === 0) yield;
       if (isBig[i]) continue;
       const cells = (range[i * 4 + 2] - range[i * 4] + 1) * (range[i * 4 + 3] - range[i * 4 + 1] + 1);
-      for (let c = 0; c < cells; c++) this.items[fill[slotOf[e++]]++] = i;
+      for (let c = 0; c < cells; c++) grid.items[fill[slotOf[e++]]++] = i;
     }
-    this.big = new Int32Array(bigs);
-    for (let i = 0, k = 0; i < count; i++) if (isBig[i]) this.big[k++] = i;
+    return grid;
   }
 
   private insert(x: number, y: number): number {
@@ -219,7 +232,7 @@ const RUNS_MAX = 4096;
 const EXTRAS_MAX = 8;
 type Grid = CellIndex | PatchedIndex;
 
-/** Runs `job` when the main thread is idle: a build takes 5-20 ms, which a pointer move never waits for. */
+/** Runs `job` when the main thread is idle. */
 export function whenIdle(job: () => void) {
   if (typeof requestIdleCallback === "function") requestIdleCallback(job, { timeout: 1000 });
   else setTimeout(job, 50);
@@ -236,27 +249,66 @@ interface CarriedFrom {
   tooMany?: boolean;
 }
 
-/** The CellIndex levels of one set of boxes (`box()` gives them), each built in idle time once a
- * query has wanted it, or carried over from the set before an edit (`carried`). */
+/** Only complete levels can answer a query or be carried over an edit. */
 export class CellLevels {
+  private static jobs: { owner: CellLevels; level: number; build: Generator<void, CellIndex> }[] = [];
+  private static timer: ReturnType<typeof setTimeout> | undefined;
   private levels: (Grid | "asked" | undefined)[] = [];
   private boxes: ArrayLike<number> | null = null;
   private from: CarriedFrom | null = null;
-  /** `now`: each level wanted is built at once, whatever the count (a small set laid over a big one, map/snapIndex.ts) */
+  /** Snap readers need exact cells immediately, including batches like hidden track marks. */
   constructor(private box: () => ArrayLike<number>, readonly count: number, private now = false) {}
-  /** The level for a query of this reach, or null to scan everything: when the reach is too wide
-   * for any level, or the level is not built yet (it is then built when the thread is idle). */
+
+  // Scans on repeated moves can starve idle callbacks (T-1861), so all levels share one timer budget.
+  private static slice() {
+    const end = performance.now() + SLICE_MS;
+    const jobs = CellLevels.jobs;
+    while (jobs.length && performance.now() < end) {
+      const job = jobs[0], step = job.build.next();
+      if (step.done) {
+        job.owner.levels[job.level] = step.value;
+        jobs.shift();
+      }
+    }
+    CellLevels.timer = jobs.length ? setTimeout(CellLevels.slice, 0) : undefined;
+  }
+
+  private queue(L: number) {
+    if (this.levels[L]) return;
+    this.levels[L] = "asked";
+    const build = CellIndex.build(this.boxes ??= this.box(), this.count, CELL_SIDES[L]);
+    CellLevels.timer ??= setTimeout(CellLevels.slice, 0);
+    CellLevels.jobs.push({ owner: this, level: L, build });
+  }
+
+  /** A patch can reuse the buffers behind an old view. No suspended build may read them again. */
+  private retire() {
+    CellLevels.jobs = CellLevels.jobs.filter(job => job.owner !== this);
+  }
+
+  static after(old: CellLevels | undefined, box: () => ArrayLike<number>, count: number): CellLevels {
+    const out = new CellLevels(box, count);
+    old?.retire();
+    if (!count) return out;
+    for (let L = CELL_SIDES.length - 1; L >= 0; L--) {
+      const g = old?.levels[L] ?? old?.from?.old.levels[L];
+      if (g && g !== "asked") out.queue(L);
+    }
+    if (!out.levels.length) out.queue(CELL_SIDES.length - 1);
+    return out;
+  }
+
+  /** A finer level could probe quadratically many cells on zoom-out. Without a coarser one, scan. */
   for(reach: number): Grid | null {
     const L = CELL_SIDES.findIndex((side) => 2 * reach <= side);
     if (L < 0 || !(reach >= 0)) return null;
     const had = this.level(L);
     if (had) return had;
-    // T-2404: a big set's scan costs about what building its grid does, and a pointer move scanning
-    // it each time leaves the thread no idle time to build in (T-1861): built now
-    if (this.count >= BUILD_NOW || this.now) return (this.levels[L] = new CellIndex((this.boxes ??= this.box()), this.count, CELL_SIDES[L]));
-    if (!this.levels[L]) {
-      this.levels[L] = "asked";
-      whenIdle(() => (this.levels[L] = new CellIndex((this.boxes ??= this.box()), this.count, CELL_SIDES[L])));
+    if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes ??= this.box(), this.count, CELL_SIDES[L]));
+    this.queue(L);
+    for (let k = L + 1; k < CELL_SIDES.length; k++) {
+      const coarser = this.level(k);
+      if (coarser) return coarser;
     }
     return null;
   }
@@ -287,6 +339,7 @@ export class CellLevels {
    * when a query first asks for it; one whose added items pass a share of the whole is built anew.
    */
   static carried(old: CellLevels, runs: Int32Array, box: () => ArrayLike<number>, count: number, itemBox?: (i: number, out: Float64Array, at: number) => void): CellLevels {
+    old.retire();
     const out = new CellLevels(box, count);
     // edits with no query between: the older set's levels are carried now, so only one older set
     // (and its boxes) is ever held
@@ -365,7 +418,7 @@ export class CellLevels {
           f.itemBox!(ids[k], b as Float64Array, k * 4);
         }
       }
-      return { grid: new CellIndex(b, ids.length, CELL_SIDES[L]), ids, live: ids.length };
+      return { grid: CellIndex.whole(b, ids.length, CELL_SIDES[L]), ids, live: ids.length };
     };
     if (extras.length + (fresh.length ? 1 : 0) > EXTRAS_MAX) {
       let totalLive = fresh.length;
@@ -397,7 +450,7 @@ export class CellLevels {
       const g = this.level(L);
       if (!(g instanceof PatchedIndex)) continue;
       const all = (this.boxes ??= this.box());
-      const fresh = new CellIndex(all, this.count, CELL_SIDES[L]);
+      const fresh = CellIndex.whole(all, this.count, CELL_SIDES[L]);
       for (let s = 0; s < samples && this.count; s++) {
         const i = Math.floor((s * this.count) / samples);
         const x = (all[i * 4] + all[i * 4 + 2]) / 2, y = (all[i * 4 + 1] + all[i * 4 + 3]) / 2, reach = CELL_SIDES[L] / 4;
