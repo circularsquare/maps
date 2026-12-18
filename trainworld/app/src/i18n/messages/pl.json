@@ -1385,7 +1385,6 @@
   "issues.stopNotStation": "Jeden z przystanków linii nie jest już stacją.",
   "issues.stopTwice": "Linia nie może zatrzymać się na tej samej stacji dwa razy z rzędu.",
   "issues.terrainMissing": "Teren w tym miejscu się nie załadował. Spróbuj ponownie.",
-  "issues.tooManyPorts": "Zbyt wiele torów spotyka się w tym miejscu.",
   "issues.tracks": "Taki układ torów jest tu nieprawidłowy.",
   "issues.tramTrack": "Pociągi nie mogą jeździć po torze tramwajowym.",
   "issues.viaRoute": "Żadna trasa nie przechodzi przez ten tor.",

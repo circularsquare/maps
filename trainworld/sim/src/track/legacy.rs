@@ -313,7 +313,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if !net.node_ok(n) || net.platform_len(n) == 0 || net.trackless(n) || net.anchor_of(n).is_some() || (net.by_track(n) && net.home_end(n).is_none()) {
         return Err(Unmerged::NotTrack);
     }
-    let p = net.node_ports[i];
+    let p = &net.node_ports[i];
     if p.n != 2 {
         return Err(Unmerged::EndOrJunction);
     }

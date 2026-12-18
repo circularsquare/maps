@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "One of the line's stops is not a station any more.",
   "issues.stopTwice": "A line cannot stop at the same station twice in a row.",
   "issues.terrainMissing": "The terrain here did not load. Try again.",
-  "issues.tooManyPorts": "Too many tracks meet here.",
   "issues.tracks": "That track layout isn't valid here.",
   "issues.tramTrack": "Trains can't run on tram track.",
   "issues.waterTooLong": "Viaducts and cut and cover tunnels cannot cross more than {distance} of open water. Use a bored tunnel.",

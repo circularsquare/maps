@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "この路線の停車駅のひとつが、もう駅ではありません。",
   "issues.stopTwice": "路線は同じ駅に2回続けて停車できません。",
   "issues.terrainMissing": "ここの地形データを読み込めませんでした。もう一度試してください。",
-  "issues.tooManyPorts": "ここに集まる線路が多すぎます。",
   "issues.tracks": "この線路配置はここでは無効です。",
   "issues.tramTrack": "列車はトラムの線路を走れません。",
   "issues.waterTooLong": "高架と開削トンネルは{distance}を超える水面を渡れません。シールドトンネルを使ってください。",

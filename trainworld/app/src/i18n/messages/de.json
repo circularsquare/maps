@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Einer der Halte der Linie ist keine Station mehr.",
   "issues.stopTwice": "Eine Linie kann nicht zweimal hintereinander an derselben Station halten.",
   "issues.terrainMissing": "Das Gelände hier wurde nicht geladen. Versuch es nochmal.",
-  "issues.tooManyPorts": "Hier treffen zu viele Gleise zusammen.",
   "issues.tracks": "Diese Gleisanordnung ist hier nicht gültig.",
   "issues.tramTrack": "Züge können nicht auf Straßenbahngleis fahren.",
   "issues.waterTooLong": "Viadukte und Tunnel in offener Bauweise können nicht mehr als {distance} offenes Wasser queren. Nimm einen Bohrtunnel.",

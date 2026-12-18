@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "이 노선의 정차역 하나가 이제 역이 아니에요.",
   "issues.stopTwice": "노선은 같은 역에 두 번 연속 정차할 수 없어요.",
   "issues.terrainMissing": "여기 지형 정보를 불러오지 못했어요. 다시 시도해 보세요.",
-  "issues.tooManyPorts": "여기서 만나는 선로가 너무 많아요.",
   "issues.tracks": "이곳에서는 올바른 선로 배치가 아니에요.",
   "issues.tramTrack": "열차는 트램 선로를 달릴 수 없어요.",
   "issues.waterTooLong": "고가와 개착 터널은 {distance} 넘는 수면을 건널 수 없어요. 굴착 터널을 쓰세요.",

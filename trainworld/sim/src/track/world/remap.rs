@@ -440,7 +440,7 @@ pub(crate) fn home_saved(net: &mut Network) {
         if !net.node_ok(n) {
             continue;
         }
-        let p = net.node_ports[n as usize];
+        let p = &net.node_ports[n as usize];
         if p.n == 0 {
             continue;
         }

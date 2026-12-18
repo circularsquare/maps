@@ -1228,7 +1228,6 @@
   "issues.besideNoRoom": "There is no room to draw beside the track here.",
   "issues.nodeHeading": "Track alignment error",
   "issues.nodeOneSided": "Track has to run through a station.",
-  "issues.tooManyPorts": "Too many tracks meet here.",
   "issues.stationHere": "There is already a station here.",
   "issues.islandHere": "An island platform goes between two tracks.",
   "issues.noRoomForCrossover": "No room for a crossover here.",

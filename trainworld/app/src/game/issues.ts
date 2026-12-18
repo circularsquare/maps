@@ -33,7 +33,6 @@ const TEXT: Record<string, () => string> = {
   BesideNoRoom: () => t("issues.besideNoRoom"), // T-1916
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
-  TooManyPorts: () => t("issues.tooManyPorts"),
   StationPorts: () => t("issues.stationHere"),
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),

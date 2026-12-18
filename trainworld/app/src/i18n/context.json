@@ -1226,7 +1226,6 @@
   "issues.besideNoRoom": "Refusal of a track edit while drawing beside existing track: the line beside it would have to cross it, as on the inside of a tight curve.",
   "issues.nodeHeading": "Refusal of a track edit.",
   "issues.nodeOneSided": "Refusal of a track edit.",
-  "issues.tooManyPorts": "Refusal of a track edit.",
   "issues.stationHere": "Refusal of placing a station or platform.",
   "issues.islandHere": "Refusal of placing a station with the Island platform choice on single track.",
   "issues.noRoomForCrossover": "Refusal of drawing a crossover (single track between two tracks of a bundle) where it would be too short for the minimum curve radius.",

@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "這條路線的一個停靠站已經不是車站了。",
   "issues.stopTwice": "路線不能連續兩次停靠同一座車站。",
   "issues.terrainMissing": "這裡的地形資料沒有載入。請再試一次。",
-  "issues.tooManyPorts": "這裡交會的軌道太多了。",
   "issues.tracks": "這裡的軌道配置無效。",
   "issues.tramTrack": "列車不能在路面電車軌道上行駛。",
   "issues.waterTooLong": "高架和明挖隧道跨越開闊水面不能超過{distance}。請改用潛盾隧道。",

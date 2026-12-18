@@ -1383,7 +1383,6 @@
   "issues.stopNotStation": "Una delle fermate della linea non è più una stazione.",
   "issues.stopTwice": "Una linea non può fermare nella stessa stazione due volte di seguito.",
   "issues.terrainMissing": "Il terreno qui non è stato caricato. Riprova.",
-  "issues.tooManyPorts": "Troppi binari si incontrano qui.",
   "issues.tracks": "Questa configurazione dei binari non è valida qui.",
   "issues.tramTrack": "I treni non possono circolare su binari tram.",
   "issues.viaRoute": "Nessun percorso passa su questo binario.",

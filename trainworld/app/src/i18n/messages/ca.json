@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Una de les parades de la línia ja no és una estació.",
   "issues.stopTwice": "Una línia no pot parar dues vegades seguides a la mateixa estació.",
   "issues.terrainMissing": "El terreny d’aquí no s’ha carregat. Torna-ho a provar.",
-  "issues.tooManyPorts": "Aquí hi conflueixen massa vies.",
   "issues.tracks": "Aquesta configuració de via no és vàlida aquí.",
   "issues.tramTrack": "Els trens no poden circular per via de tramvia.",
   "issues.waterTooLong": "Els viaductes i els túnels a cel obert només poden travessar fins a {distance} d’aigua oberta. Fes servir un túnel perforat.",

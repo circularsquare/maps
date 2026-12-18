@@ -45,21 +45,22 @@ impl LineData {
 }
 
 impl Network {
-    pub(crate) fn port_count(&self, n: u32) -> u8 {
-        self.node_ports[n as usize].n + 2 * self.dedges.bp_hosts.contains_key(&n) as u8
+    pub(crate) fn port_count(&self, n: u32) -> u16 {
+        self.node_ports[n as usize].n + 2 * self.dedges.bp_hosts.contains_key(&n) as u16
     }
 
     /// Host sides follow physical ends so their indices stay stable for the compiled table.
-    pub(crate) fn ports_at(&self, n: u32) -> Ports {
-        let mut p = self.node_ports[n as usize];
+    pub(crate) fn ports_at(&self, n: u32) -> std::borrow::Cow<'_, Ports> {
         if let Some(&e) = self.dedges.bp_hosts.get(&n) {
+            let mut p = self.node_ports[n as usize].clone();
             let real = p.n as usize;
-            assert!(real <= MAX_PORTS - 2);
             p.end[real] = e << 1 | 1;
             p.end[real + 1] = e << 1;
             p.n = self.port_count(n);
+            std::borrow::Cow::Owned(p)
+        } else {
+            std::borrow::Cow::Borrowed(&self.node_ports[n as usize])
         }
-        p
     }
 
     pub(crate) fn host_at(&self, n: u32, e: u32) -> Option<&crate::track::tracks::BlueprintNode> {
@@ -299,16 +300,10 @@ impl Network {
             if !d.tracks.valid() {
                 return Err(Issue::Tracks { edge: id });
             }
-            for (node, which) in [(d.a, 0u32), (d.b, 1u32)] {
-                let mine = old.as_ref().map_or(false, |o| (if which == 0 { o.a } else { o.b }) == node);
-                if self.port_count(node) as usize >= MAX_PORTS && !mine {
-                    return Err(Issue::TooManyPorts { node });
-                }
-            }
         }
         for n in old.iter().chain(data.iter()).flat_map(|d| [d.a, d.b].into_iter().chain(d.tracks.blueprint_nodes().iter().map(|b| b.node))) {
             if !self.touch.ports_before.contains_key(&n) {
-                let seen = (self.ports_at(n), self.built_ports(n));
+                let seen = (self.ports_at(n).into_owned(), self.built_ports(n));
                 self.touch.ports_before.insert(n, seen);
             }
         }

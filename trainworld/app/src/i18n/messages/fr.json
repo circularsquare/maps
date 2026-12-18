@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Un des arrêts de la ligne n’est plus une station.",
   "issues.stopTwice": "Une ligne ne peut pas s’arrêter deux fois de suite à la même station.",
   "issues.terrainMissing": "Le relief d’ici n’a pas chargé. Réessayez.",
-  "issues.tooManyPorts": "Trop de voies se rejoignent ici.",
   "issues.tracks": "Cette configuration de voie n’est pas valide ici.",
   "issues.tramTrack": "Les trains ne peuvent pas rouler sur une voie de tramway.",
   "issues.waterTooLong": "Largeur d’eau libre maximale pour un viaduc ou une tranchée couverte : {distance}. Utilisez un tunnel foré.",

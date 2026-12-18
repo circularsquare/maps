@@ -32,7 +32,7 @@ fn crossover(from: (f64, f64), to: (f64, f64)) -> (TrackApi, u32) {
 fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
     let net = &a.w.net;
     let (nt, p) = (net.node_compiled(n), &net.node_ports[n as usize]);
-    let at = |x: u8| {
+    let at = |x: u16| {
         let y = &nt.ends[x as usize];
         let e = p.end[y.port.real(p).unwrap()] >> 1;
         let key = net.track(y.track).key;

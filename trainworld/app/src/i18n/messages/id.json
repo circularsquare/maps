@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Salah satu pemberhentian lini ini sudah bukan stasiun lagi.",
   "issues.stopTwice": "Lini tidak bisa berhenti dua kali berturut-turut di stasiun yang sama.",
   "issues.terrainMissing": "Data medan di sini gagal dimuat. Coba lagi.",
-  "issues.tooManyPorts": "Terlalu banyak rel bertemu di sini.",
   "issues.tracks": "Susunan rel tersebut tidak valid di sini.",
   "issues.tramTrack": "Kereta tidak bisa berjalan di rel trem.",
   "issues.waterTooLong": "Viaduk dan terowongan galian terbuka tidak bisa menyeberangi lebih dari {distance} perairan terbuka. Pakai terowongan bor.",

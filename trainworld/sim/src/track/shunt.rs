@@ -155,11 +155,7 @@ impl Network {
             return None;
         }
         let (n1, n2) = (self.edge_a[mid_e as usize], self.edge_b[mid_e as usize]);
-        if !self.node_ok(n1)
-            || !self.node_ok(n2)
-            || self.port_count(n1) as usize >= crate::track::net::MAX_PORTS
-            || self.port_count(n2) as usize >= crate::track::net::MAX_PORTS
-        {
+        if !self.node_ok(n1) || !self.node_ok(n2) {
             return None;
         }
         let len_mid = self.edge_len[mid_e as usize];

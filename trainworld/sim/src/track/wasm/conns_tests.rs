@@ -57,6 +57,53 @@ fn t4826_a_pair_decides_the_move() {
     assert!(a.w.net.next_end > 9001, "and its ids are never handed out");
 }
 
+/// T-6881 (R9, goal T4): connecting an 8-track station's 8 inlet singles to its end node (9 piece ends) is never
+/// refused, every inlet compiles a move with its station track, and a line from the 8th inlet's far end to S runs.
+#[test]
+fn t6881_an_eight_track_station_takes_an_inlet_on_every_track() {
+    use crate::track::net::{entry, path_dir, path_edge, path_key};
+    use crate::track::wasm::test_util::scenes::{straight, Straight};
+
+    let Straight { mut a, stations } = straight(8, 2000.0, &[(1500.0, "S")]);
+    let st = stations[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let end = node_near(&a, 0.0, 0.0);
+    let st_piece = a.w.net.node_ports[end as usize].ends()[0] >> 1;
+
+    let mut inlets = Vec::new();
+    for slot in 0..8usize {
+        let fy = (3.5 - slot as f64) * 40.0;
+        a.set_route_pick(&[-1.0, -1.0, -1.0, st_piece as f64, slot as f64, 0.0]);
+        assert_eq!(a.add_route(&ends(free(-1200.0, fy), at_node(&a, end)), &[], 1, false), 0, "slot {slot}: {}", a.issues());
+        let e = a.route_pieces[0];
+        inlets.push((slot, e));
+    }
+
+    assert_eq!(a.w.net.port_count(end), 9, "station piece + 8 inlets");
+    assert_eq!(a.w.net.node_ports[end as usize].n, 9);
+
+    let st_ways = a.w.net.slot_ways(st_piece);
+    for &(slot, e) in &inlets {
+        let st_rec = a.w.net.edge_recs[st_piece as usize].recs()[slot];
+        let in_key = a.w.net.edge_recs[e as usize].recs()[0].key;
+        let ok = if st_ways[slot] & WAY_AB != 0 {
+            a.w.net.moves_from(entry(e, in_key, 0)).any(|(q, _)| (path_edge(q), path_key(q), path_dir(q)) == (st_piece, st_rec.key, 0))
+        } else {
+            a.w.net.moves_from(entry(st_piece, st_rec.key, 1)).any(|(q, _)| (path_edge(q), path_key(q), path_dir(q)) == (e, in_key, 1))
+        };
+        assert!(ok, "slot {slot}: expected compiled move with station track");
+    }
+
+    assert_eq!(a.set_tracks_way(&[st_piece], &[7], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
+    let (_, eighth) = inlets[7];
+    let far = a.w.net.edge_a[eighth as usize];
+    let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
+    assert_eq!(a.add_station(1, far, fx, fy, 120, "Inlet8".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &[far, st], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(a.line_running(1), "line from 8th inlet to S should run");
+}
+
 /// The live piece from node `m` to the node nearest (x, y).
 fn piece_to(a: &TrackApi, m: u32, x: f64, y: f64) -> u32 {
     piece(a, m, node_near(a, x, y))
@@ -71,7 +118,7 @@ fn mates(a: &TrackApi, p: u32, slot: usize, n: u32) -> Vec<u32> {
 /// Whether any two moves at node `n` cross each other (same check `capacity::move_conflicts` runs).
 fn has_crossing_move(a: &TrackApi, n: u32) -> bool {
     let nt = a.w.net.node_compiled(n);
-    let pos_pair = |(i, j): (u8, u8)| {
+    let pos_pair = |(i, j): (u16, u16)| {
         let (x, y) = (&nt.ends[i as usize], &nt.ends[j as usize]);
         if a.w.net.compiled_port_side(n, x.port) == 0 { (x.pos, y.pos) } else { (y.pos, x.pos) }
     };
@@ -384,15 +431,15 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
                 let net = &a.w.net;
                 let nt = net.node_compiled(j);
                 let places = net.node_move_places(j);
-                let end_ps = |ei: u8| -> (u32, usize) {
+                let end_ps = |ei: u16| -> (u32, usize) {
                     let tr = net.track(nt.ends[ei as usize].track);
                     (tr.piece, net.edge_recs[tr.piece as usize].slot_of(tr.key).unwrap() as usize)
                 };
-                let is_branch = |&(ea, eb): &(u8, u8)| {
+                let is_branch = |&(ea, eb): &(u16, u16)| {
                     let (pa, pb) = (end_ps(ea).0, end_ps(eb).0);
                     pa == br || pb == br
                 };
-                let through_slot = |&(ea, eb): &(u8, u8)| -> Option<usize> {
+                let through_slot = |&(ea, eb): &(u16, u16)| -> Option<usize> {
                     let ((pa, sa), (pb, sb)) = (end_ps(ea), end_ps(eb));
                     ((pa == q_behind && pb == q_ahead) || (pa == q_ahead && pb == q_behind)).then_some(sa.min(sb))
                 };

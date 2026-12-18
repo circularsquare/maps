@@ -64,7 +64,7 @@ pub(crate) fn fan_pairs(wide: &[f64], narrow: &[f64], prefer: f64) -> Vec<(usize
 #[derive(Clone, Copy, Debug)]
 pub struct EndAt {
     /// Its piece end's index in the node's `Ports`.
-    pub port: u8,
+    pub port: u16,
     /// Where it lies across its side of the node: only the order within one port counts.
     pub pos: f32,
     /// Its id (`TrackRec::end`), 0 none.
@@ -89,7 +89,7 @@ pub struct NodeEnd {
 #[derive(Clone, Copy, Debug)]
 pub struct MeetEnd {
     pub id: u32,
-    pub port: u8,
+    pub port: u16,
     pub side: u8,
     pub pos: f64,
     pub arrive: bool,
@@ -157,16 +157,16 @@ struct NodeRanks {
     all: Vec<usize>,
     /// Within-port `pos` rank of non-loose track ends (linked included), `usize::MAX` for loose.
     non_loose: Vec<usize>,
-    port_count: [usize; MAX_PORTS],
-    non_loose_count: [usize; MAX_PORTS],
+    port_count: Vec<usize>,
+    non_loose_count: Vec<usize>,
 }
 
 /// R13 (T-4757, T-6111, T-6146, T-6150): within-port `pos` ranks (all tracks and non-loose tracks) for `Auto` and I6.
 fn auto_rank(p: &Ports, ends: &[EndAt]) -> NodeRanks {
     let mut all = vec![usize::MAX; ends.len()];
     let mut non_loose = vec![usize::MAX; ends.len()];
-    let mut port_count = [0usize; MAX_PORTS];
-    let mut non_loose_count = [0usize; MAX_PORTS];
+    let mut port_count = vec![0usize; p.n as usize];
+    let mut non_loose_count = vec![0usize; p.n as usize];
     for port in 0..p.n as usize {
         let on: Vec<usize> = (0..ends.len()).filter(|&a| ends[a].port as usize == port).collect();
         port_count[port] = on.len();
@@ -276,7 +276,7 @@ impl Network {
                 let len = ids.len();
                 for (slot, &id) in ids.iter().enumerate() {
                     let off = (len - 1 - slot) as f32 - (len - 1) as f32 / 2.0;
-                    let at = EndAt { port: j as u8, pos: sign * off, id, loose: false, linked: false };
+                    let at = EndAt { port: j as u16, pos: sign * off, id, loose: false, linked: false };
                     out.push(NodeEnd { at, edge: e, slot, w });
                 }
                 continue;
@@ -286,7 +286,7 @@ impl Network {
                 let off = (recs.len() - 1 - slot) as f32 - (recs.len() - 1) as f32 / 2.0;
                 let id = host.map_or(t.end[w], |b| b.end_id(t.key, w));
                 let join = t.port_join(host, w);
-                let at = EndAt { port: j as u8, pos: sign * off, id, loose: join == Join::Loose, linked: join == Join::Link };
+                let at = EndAt { port: j as u16, pos: sign * off, id, loose: join == Join::Loose, linked: join == Join::Link };
                 out.push(NodeEnd { at, edge: e, slot, w });
             }
         }
@@ -402,22 +402,21 @@ impl Network {
         !win.matches(rw, rm, win.auto_w0)
     }
 
-    fn connector_with<'a>(&'a self, p: &Ports, ends: &'a [EndAt], pairs: &'a [(u32, u32)], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
+    fn connector_with<'a>(&'a self, p: &'a Ports, ends: &'a [EndAt], pairs: &'a [(u32, u32)], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
         let ranks = auto_rank(p, ends);
-        // Stored port-pair bitmask read unconditionally so Auto defers to stored pairs even when `explicit == false` (`way_conns`, `convert_node`).
-        let mut stored = [0u8; MAX_PORTS];
+        // Stored port pairs read unconditionally so Auto defers to stored pairs even when `explicit == false` (`way_conns`, `convert_node`).
+        let mut stored: Vec<(u16, u16)> = Vec::new();
         if !pairs.is_empty() {
             for &(u, v) in pairs {
                 if let (Some(a), Some(b)) = (ends.iter().find(|e| e.id == u), ends.iter().find(|e| e.id == v)) {
-                    let (pa, pb) = (a.port as usize, b.port as usize);
-                    if pa != pb && pa < MAX_PORTS && pb < MAX_PORTS {
-                        stored[pa] |= 1 << pb;
-                        stored[pb] |= 1 << pa;
+                    if a.port != b.port {
+                        stored.push((a.port.min(b.port), a.port.max(b.port)));
                     }
                 }
             }
+            stored.sort_unstable();
+            stored.dedup();
         }
-        let p = *p;
         move |a, b| {
             let (x, y) = (&ends[a], &ends[b]);
             let (pa, pb) = (x.port as usize, y.port as usize);
@@ -435,10 +434,10 @@ impl Network {
                 return false;
             }
             let (na, nb) = (ranks.port_count[pa], ranks.port_count[pb]);
-            if na >= 2 && nb >= 2 && na != nb && (stored[pa] & (1 << pb)) != 0 {
+            if na >= 2 && nb >= 2 && na != nb && stored.binary_search(&(x.port.min(y.port), x.port.max(y.port))).is_ok() {
                 return false;
             }
-            !self.off_track(&p, ends, &ranks, a, b)
+            !self.off_track(p, ends, &ranks, a, b)
         }
     }
 
@@ -446,7 +445,7 @@ impl Network {
     /// and where both have ids as the node's pairs say (`explicit`; else, and where either has none and neither is linked,
     /// by `Auto`'s rule). `compile_node` takes the moves from it; `convert_node` calls it with `explicit` off to
     /// find what `Auto` connects.
-    pub(crate) fn connector<'a>(&'a self, n: u32, p: &Ports, ends: &'a [EndAt], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
+    pub(crate) fn connector<'a>(&'a self, n: u32, p: &'a Ports, ends: &'a [EndAt], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
         self.connector_with(p, ends, self.conns_at(n), explicit)
     }
 
@@ -687,8 +686,8 @@ impl Network {
             let ranks = auto_rank(p, &at);
             let auto = self.connector(n, p, &at, false);
             let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
-            let mut all_fresh = [true; MAX_PORTS];
-            let mut any_fresh = [false; MAX_PORTS];
+            let mut all_fresh = vec![true; p.n as usize];
+            let mut any_fresh = vec![false; p.n as usize];
             for (i, x) in at.iter().enumerate() {
                 let q = x.port as usize;
                 all_fresh[q] &= fresh[i];
@@ -864,7 +863,7 @@ impl Network {
             let mut conns = self.conns_at(n).to_vec();
             let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
             let laid_pos_m: Vec<f64> = ends.iter().map(|x| self.end_laid_pos_m(n, x)).collect();
-            let mut port_count = [0usize; MAX_PORTS];
+            let mut port_count = vec![0usize; p.n as usize];
             for e in &ends {
                 port_count[e.at.port as usize] += 1;
             }
@@ -979,8 +978,9 @@ impl Network {
         if ends.iter().all(|x| x.at.id != 0) {
             return None;
         }
+        let p = self.ports_at(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let auto = self.connector(n, &self.ports_at(n), &at, false);
+        let auto = self.connector(n, &p, &at, false);
         let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
         let mut fresh = vec![false; ids.len()];
         for (i, id) in ids.iter_mut().enumerate() {
@@ -1481,8 +1481,9 @@ impl Network {
         let Some(mine) = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot) else {
             return T::default();
         };
+        let p = self.ports_at(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
-        let connect = self.connector(n, &self.ports_at(n), &at, true);
+        let connect = self.connector(n, &p, &at, true);
         read(&ends, mine, &|a, b| {
             !(skip_xo && ends[b].edge != e && self.is_crossover_single(ends[b].edge)) && connect(a, b)
         })
@@ -1666,7 +1667,7 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
         // (`pos` grows to the left of the node's heading, along which side 1 leaves)
         let out_sign = if side == 1 { 1.0 } else { -1.0 };
         let prefer = out_sign * preferred_side(lean, right_hand);
-        let mut ports: Vec<u8> = across.iter().map(|y| y.port).collect();
+        let mut ports: Vec<u16> = across.iter().map(|y| y.port).collect();
         ports.sort_unstable();
         ports.dedup();
         // T-5186: merging multiple pieces side by side into a bundle of equal total tracks (e.g. two doubles into a
@@ -1675,7 +1676,7 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
             pair_by_pos(&mut out, &mine, &across);
             continue;
         }
-        let mut mine_ports: Vec<u8> = mine.iter().map(|x| x.port).collect();
+        let mut mine_ports: Vec<u16> = mine.iter().map(|x| x.port).collect();
         mine_ports.sort_unstable();
         mine_ports.dedup();
         for mport in mine_ports {

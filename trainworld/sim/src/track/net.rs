@@ -20,9 +20,6 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::f64::consts::PI;
 
-/// Most edge ends one node can have.
-pub const MAX_PORTS: usize = 8;
-
 /// The least track a split leaves on each side of its node, m (`split_plan`), so no sliver piece
 /// or PI a hair from a node is made.
 pub const SPLIT_ROOM: f64 = 5.0;
@@ -96,13 +93,21 @@ impl<T: Clone> Pool<T> {
 
 /// The edge ends at a node. `side` 1 (B) leaves along the node's heading, 0 (A) against it;
 /// `rank` orders ports on one side from right to left looking along the heading.
-#[derive(Clone, Copy, Debug, Default)]
+/// The three vectors always hold `n as usize + 2` slots: the two tail slots keep a blueprint
+/// host's virtual ends' side and rank.
+#[derive(Clone, Debug)]
 pub struct Ports {
-    pub n: u8,
+    pub n: u16,
     /// `edge << 1 | end` (end 0 = the edge's a, 1 = its b), ascending.
-    pub end: [u32; MAX_PORTS],
-    pub side: [u8; MAX_PORTS],
-    pub rank: [u8; MAX_PORTS],
+    pub end: Vec<u32>,
+    pub side: Vec<u8>,
+    pub rank: Vec<u16>,
+}
+
+impl Default for Ports {
+    fn default() -> Self {
+        Ports { n: 0, end: vec![0; 2], side: vec![0; 2], rank: vec![0; 2] }
+    }
 }
 
 impl Ports {
@@ -115,27 +120,18 @@ impl Ports {
     /// T-5592: `code` added with the side and rank it takes until the next derive (an end back at its node takes its
     /// touch-window start from `ports_before`, T-6253); the other ends keep theirs, so an op later in the same batch
     /// (`axis_swap`, `slot_on`, the split's mirror) reads each end's own.
-    fn add(&mut self, code: u32, (side, rank): (u8, u8)) -> bool {
-        if self.n as usize >= MAX_PORTS {
-            return false;
-        }
+    fn add(&mut self, code: u32, (side, rank): (u8, u16)) {
         let i = self.ends().partition_point(|&e| e < code);
-        let n = self.n as usize;
-        self.end.copy_within(i..n, i + 1);
-        self.side.copy_within(i..n, i + 1);
-        self.rank.copy_within(i..n, i + 1);
-        (self.end[i], self.side[i], self.rank[i]) = (code, side, rank);
+        self.end.insert(i, code);
+        self.side.insert(i, side);
+        self.rank.insert(i, rank);
         self.n += 1;
-        true
     }
     /// `code` removed, giving its side and rank.
-    fn remove(&mut self, code: u32) -> Option<(u8, u8)> {
+    fn remove(&mut self, code: u32) -> Option<(u8, u16)> {
         let i = self.ends().iter().position(|&e| e == code)?;
-        let n = self.n as usize;
-        let was = (self.side[i], self.rank[i]);
-        self.end.copy_within(i + 1..n, i);
-        self.side.copy_within(i + 1..n, i);
-        self.rank.copy_within(i + 1..n, i);
+        self.end.remove(i);
+        let was = (self.side.remove(i), self.rank.remove(i));
         self.n -= 1;
         Some(was)
     }
@@ -915,7 +911,6 @@ pub enum Issue {
     TrackFull { line: u32, kind: u8, node: u32, x: f64, y: f64 },
     EdgeLoop { edge: u32 },
     Tracks { edge: u32 },
-    TooManyPorts { node: u32 },
     /// An edge end does not leave along the node's heading.
     NodeHeading { node: u32, edge: u32 },
     /// A station's two ends leave on one side (its track does not run through).

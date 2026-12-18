@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Hattın duraklarından biri artık bir istasyon değil.",
   "issues.stopTwice": "Bir hat aynı istasyonda art arda iki kez duramaz.",
   "issues.terrainMissing": "Buradaki arazi yüklenmedi. Tekrar dene.",
-  "issues.tooManyPorts": "Burada çok fazla ray birleşiyor.",
   "issues.tracks": "Bu ray düzeni burada geçerli değil.",
   "issues.tramTrack": "Trenler tramvay rayında gidemez.",
   "issues.waterTooLong": "Viyadükler ve aç-kapa tüneller {distance} üzerinde açık suyu geçemez. Delme tünel kullan.",

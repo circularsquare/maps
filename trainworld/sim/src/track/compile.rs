@@ -17,7 +17,7 @@
 //! other id.
 
 use super::net::conns::EndAt;
-use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports, MAX_PORTS};
+use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
 /// T-3972: how many nodes `Network::passes_beside` carries two tracks through plain joints each way looking for where they
@@ -88,7 +88,7 @@ impl Track {
 const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PortIx(u8);
+pub struct PortIx(u16);
 
 impl PortIx {
     pub(crate) fn real(self, p: &Ports) -> Option<usize> {
@@ -126,7 +126,7 @@ impl Network {
     }
 
     pub(super) fn path_side(&self, n: u32, e: u32, w: u32) -> Option<u8> {
-        self.path_port(n, e, w).map(|j| self.compiled_port_side(n, PortIx(j as u8)))
+        self.path_port(n, e, w).map(|j| self.compiled_port_side(n, PortIx(j as u16)))
     }
 
     pub(crate) fn compiled_port_side(&self, n: u32, ix: PortIx) -> u8 {
@@ -152,12 +152,12 @@ pub struct TrackEnd {
 pub struct NodeTracks {
     pub ends: Vec<TrackEnd>,
     /// (arriving track end, leaving track end), indices into `ends`: a move a train may make without turning back.
-    pub moves: Vec<(u8, u8)>,
+    pub moves: Vec<(u16, u16)>,
     /// Turn moves (01-model "Node" 4, 05-sim section 3), apart from `moves` so crossing tests, badges and the
     /// search's through moves never see them: (arriving track end, leaving track end) on the same side of the node.
     /// At a station, every arriving end to every leaving end on its side (a line may reverse there onto another
     /// branch, as it always could); at a bare end, each track to its partner. Nowhere else.
-    pub turns: Vec<(u8, u8)>,
+    pub turns: Vec<(u16, u16)>,
 }
 
 /// The derived graph (`Network::dg`).
@@ -225,11 +225,6 @@ pub fn span_slot(tracks: u8, right_hand: bool, dir: u8) -> Option<u8> {
         2 => Some(((dir == 0) == right_hand) as u8),
         _ => None,
     }
-}
-
-/// The ends set in a bit mask of `Ports` indices, ascending.
-pub fn ends_in(mask: u8) -> impl Iterator<Item = usize> {
-    (0..MAX_PORTS).filter(move |&k| mask >> k & 1 != 0)
 }
 
 impl Network {
@@ -606,18 +601,18 @@ impl Network {
         let real = self.node_ports[i].n as usize;
         let host = self.blueprint_host(n);
         let k = if self.node_ok(n) { p.n as usize } else { 0 };
-        let mut onto = [None; MAX_PORTS];
+        let mut onto = vec![None; k];
         let mut count = [0; 2];
-        for (j, target) in onto.iter_mut().enumerate().take(k) {
+        for (j, target) in onto.iter_mut().enumerate() {
             if j < real { *target = self.linked_onto(n, &p, j); }
             if target.is_none() {
                 count[p.side[j] as usize] += 1;
             }
         }
-        let mut start = [0; MAX_PORTS + 1];
+        let mut start = vec![0; k + 1];
         let mut layout = Vec::new();
-        let mut drawn: [Vec<f64>; MAX_PORTS] = Default::default();
-        let mut chords: [Vec<_>; MAX_PORTS] = Default::default();
+        let mut drawn: Vec<Vec<f64>> = vec![Vec::new(); k];
+        let mut chords: Vec<Vec<_>> = vec![Vec::new(); k];
         for j in 0..k {
             let c = p.end[j];
             let compare = onto[j].is_none() && count[p.side[j] as usize] > 1 && !self.edge_pieces(c >> 1).is_empty();
@@ -643,7 +638,7 @@ impl Network {
                 && drawn[a].iter().all(|x| drawn[b].iter().all(|y| (x - y).abs() >= TRACK_PITCH_M / 2.0))
                 && Self::chord_hits(&chords[a], &chords[b], false).is_empty()
         };
-        let mut place = [0.0; MAX_PORTS];
+        let mut place = vec![0.0; k];
         for side in 0..2u8 {
             let mut idx: Vec<_> = (0..k).filter(|&j| p.side[j] == side && onto[j].is_none()).collect();
             idx.sort_by_key(|&j| p.rank[j]);
@@ -683,7 +678,7 @@ impl Network {
                     Some((q, target)) => place[q] + layout[range(q)].iter().find(|r| r.0 == target).unwrap().1,
                     None => place[j] + off,
                 };
-                nt.ends.push(TrackEnd { track: t, port: PortIx(j as u8), arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: pos as f32 });
+                nt.ends.push(TrackEnd { track: t, port: PortIx(j as u16), arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: pos as f32 });
             }
         }
         let station = k > 0 && self.platform_len(i as u32) > 0;
@@ -707,11 +702,11 @@ impl Network {
                     }
                     if self.compiled_port_side(n, x.port) != self.compiled_port_side(n, y.port) {
                         if connect(a, b) {
-                            nt.moves.push((a as u8, b as u8));
+                            nt.moves.push((a as u16, b as u16));
                         }
                     } else if (station || bare) && x.track == y.track {
                         // T-5049: real loops only — same-track reversal (`x.arrive && y.leave`, i.e., `way == 3`), no invisible cross-track teleports
-                        nt.turns.push((a as u8, b as u8));
+                        nt.turns.push((a as u16, b as u16));
                     }
                 }
                 // T-4858: straightest leaving track first within each leaving port (preserving port order
@@ -978,7 +973,7 @@ impl Network {
     pub(crate) fn drop_moves(&mut self, n: u32, i: usize, j: usize) {
         let nt = &mut self.dg.nodes[n as usize];
         let ends = nt.ends.clone();
-        let between = |a: u8, b: u8| {
+        let between = |a: u16, b: u16| {
             let (x, y) = (ends[a as usize].port.0 as usize, ends[b as usize].port.0 as usize);
             (x, y) == (i, j) || (x, y) == (j, i)
         };
@@ -1296,9 +1291,10 @@ impl Network {
     }
 
     /// The ends of node `n` on the other side from end `i`: those its tracks connect to, whichever way they run.
-    pub fn port_links(&self, n: u32, i: usize) -> u8 {
+    pub fn port_links(&self, n: u32, i: usize) -> impl Iterator<Item = usize> + '_ {
         let p = &self.node_ports[n as usize];
-        (0..self.port_count(n) as usize).filter(|&j| p.side[j] != p.side[i]).fold(0, |m, j| m | 1 << j)
+        let side = p.side[i];
+        (0..self.port_count(n) as usize).filter(move |&j| p.side[j] != side)
     }
 
     /// Every port of node `n` lies on one side (true for 0 or 1 port: a bare or loose end).

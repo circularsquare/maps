@@ -164,7 +164,10 @@ impl Network {
         let mut seen: std::collections::HashMap<u32, (Vec<EndSeen>, usize, Vec<EndSeen>)> = Default::default();
         let mut see = |net: &Self, n: u32| {
             if net.node_ok(n) && !seen.contains_key(&n) {
-                let (p, built) = t.ports_before.get(&n).copied().unwrap_or_else(|| (net.ports_at(n), net.built_ports(n)));
+                let (p, built) = match t.ports_before.get(&n) {
+                    Some((p, built)) => (std::borrow::Cow::Borrowed(p), *built),
+                    None => (net.ports_at(n), net.built_ports(n)),
+                };
                 let ends = ends_seen(&p, net.node_compiled(n));
                 let laid = built_ends(net, n, &ends);
                 seen.insert(n, (ends, built, laid));
@@ -410,11 +413,7 @@ impl Network {
 
     pub(super) fn derive_node(&mut self, n: u32) {
         let i = n as usize;
-        let ports = self.ports_at(n);
-        // Only the suffix samples the host at its interior chainage.
-        let real = self.node_ports[i].n;
-        let host = self.blueprint_host(n);
-        if ports.n == 0 {
+        if self.port_count(n) == 0 {
             // T-3378: a BRT station's platform lies along its road; T-4035: an anchor's along its piece a to b
             self.node_heading[i] = match self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
                 Some((e, mid)) => geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2,
@@ -422,11 +421,16 @@ impl Network {
             };
             return;
         }
+        let mut p = self.ports_at(n).into_owned();
+        // Only the suffix samples the host at its interior chainage.
+        let real = self.node_ports[i].n;
+        let host = self.blueprint_host(n);
+        let pn = p.n as usize;
         let (nx, ny) = (self.node_x[i], self.node_y[i]);
-        let mut out = [None; MAX_PORTS];
-        for (k, &c) in ports.ends().iter().enumerate() {
+        let mut out = vec![None; pn];
+        for k in 0..pn {
             let mid = host.filter(|_| k >= real as usize).map(|(_, _, b)| b.chainage());
-            out[k] = self.port_bearing(c, mid);
+            out[k] = self.port_bearing(p.end[k], mid);
         }
         let mut h = node_axis(out.iter().flatten().copied());
         if let Some(d) = self.home_end_heading(n) {
@@ -434,10 +438,10 @@ impl Network {
                 h = geom::wrap(h + PI);
             }
         }
-        let mut lat = [0.0f64; MAX_PORTS];
+        let mut lat = vec![0.0f64; pn];
         let (hc, hs) = (h.cos(), h.sin());
-        let mut p = ports;
-        for (k, &c) in ports.ends().iter().enumerate() {
+        for k in 0..pn {
+            let c = p.end[k];
             let (e, which) = (c >> 1, c & 1);
             let pcs = self.edge_pieces(e);
             let len = self.edge_len[e as usize];
@@ -456,10 +460,10 @@ impl Network {
             lat[k] = hc * (py - ny) - hs * frame::wrap_dx(px - nx);
         }
         for side in 0..2u8 {
-            let mut idx: Vec<usize> = (0..ports.n as usize).filter(|&k| p.side[k] == side).collect();
-            idx.sort_by(|&a, &b| lat[a].total_cmp(&lat[b]).then(ports.end[a].cmp(&ports.end[b])));
+            let mut idx: Vec<usize> = (0..pn).filter(|&k| p.side[k] == side).collect();
+            idx.sort_by(|&a, &b| lat[a].total_cmp(&lat[b]).then(p.end[a].cmp(&p.end[b])));
             for (r, &k) in idx.iter().enumerate() {
-                p.rank[k] = r as u8;
+                p.rank[k] = r as u16;
             }
         }
         // Edits insert and remove only physical ends.
@@ -663,11 +667,11 @@ type TrackSeen = (u32, bool, bool, f32, Vec<MoveSeen>, Vec<MoveSeen>);
 
 /// T-4249: what a line through a node reads of one piece end there (the compile's `NodeTracks`): its end code, side
 /// and rank, and its track ends.
-type EndSeen = (u32, u8, u8, Vec<TrackSeen>);
+type EndSeen = (u32, u8, u16, Vec<TrackSeen>);
 
 /// `p` the ports `nt` was compiled with.
 fn ends_seen(p: &Ports, nt: &NodeTracks) -> Vec<EndSeen> {
-    let to = |list: &[(u8, u8)], a: usize| -> Vec<MoveSeen> {
+    let to = |list: &[(u16, u16)], a: usize| -> Vec<MoveSeen> {
         list.iter().filter(|m| m.0 as usize == a).filter_map(|m| nt.ends.get(m.1 as usize)).filter_map(|y| Some((p.end[y.port.real(p)?], y.track.0))).collect()
     };
     (0..p.n as usize)
@@ -700,7 +704,7 @@ fn built_ends(net: &Network, n: u32, ends: &[EndSeen]) -> Vec<EndSeen> {
             x.5.retain(|&(c, t)| laid(c, t));
             x
         }).collect();
-        (a.0, a.1, rank as u8, tracks)
+        (a.0, a.1, rank as u16, tracks)
     }).collect()
 }
 

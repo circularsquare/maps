@@ -1298,7 +1298,6 @@
   "issues.stopNotStation": "Uma das paradas da linha não é mais uma estação.",
   "issues.stopTwice": "Uma linha não pode parar duas vezes seguidas na mesma estação.",
   "issues.terrainMissing": "O terreno daqui não carregou. Tente de novo.",
-  "issues.tooManyPorts": "Vias demais se encontram aqui.",
   "issues.tracks": "Esse layout de via não é válido aqui.",
   "issues.tramTrack": "Trens não podem andar em via de bonde.",
   "issues.waterTooLong": "Viadutos e túneis em vala a céu aberto não podem cruzar mais de {distance} de água aberta. Use um túnel escavado.",

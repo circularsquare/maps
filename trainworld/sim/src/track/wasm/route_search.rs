@@ -378,9 +378,9 @@ pub(super) fn reach_from_ends(net: &Network, seeds: &[(u32, u32)], turn_ends: bo
             seen_node[node as usize] = true;
             let p = net.ports_at(node);
             let arr = p.find(e, 1 - (st & 1));
-            let on = arr.map_or(0, |i| net.port_links(node, i));
-            let link = if turn_ends && net.turn_end(node) { on | 1 << arr.unwrap_or(0) } else { on };
-            for k in crate::track::compile::ends_in(link) {
+            let turn = (turn_ends && net.turn_end(node)).then_some(arr.unwrap_or(0));
+            let links = arr.into_iter().flat_map(|i| net.port_links(node, i));
+            for k in links.chain(turn) {
                 let c = p.end[k];
                 if net.host_at(node, c >> 1).is_some() {
                     if c != st && from_cut.insert((node, c)) {

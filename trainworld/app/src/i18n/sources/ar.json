@@ -1451,7 +1451,6 @@
   "issues.stopTwice": "A line cannot stop at the same station twice in a row.",
   "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.terrainMissing": "The terrain here did not load. Try again.",
-  "issues.tooManyPorts": "Too many tracks meet here.",
   "issues.tracks": "That track layout isn't valid here.",
   "issues.tramTrack": "Trains can't run on tram track.",
   "issues.viaRoute": "No route passes this track.",

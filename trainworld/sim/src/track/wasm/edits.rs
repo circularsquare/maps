@@ -982,7 +982,7 @@ impl TrackApi {
         let mut done: Vec<u32> = vec![];
         for &(node, x, y) in &moves {
             let i = node as usize;
-            let ports = net.node_ports[i];
+            let ports = &net.node_ports[i];
             let h = net.node_heading[i];
             // A node where two or more edge ends meet keeps its heading; a track end's follows.
             let keep = net.port_count(node) >= 2;
