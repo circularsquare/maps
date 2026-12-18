@@ -28,6 +28,8 @@
 
 **Call made mid-build, 12-18 00:14 (orchestrator, to t6900):** Opus visual review of round C (notes/T-6900-visual-c.md, main tree): PASS for doubles, Leeds join, Bunsenstrasse 16.5/17, singles and Friedrichstrasse. Two checks, each needing one close shot (map size, not a thumbnail), master beside tree: (1) Bunsenstrasse terminal at zoom 16.0 around the join: thin wired strands step up to a heavier band with a round knob where master merges evenly; if real, fix the knob/step at the join (no new visible feature, keep E19). (2) Leeds platform at zoom 16.5-17: train carriages look hatched in round C; make sure the wire is drawn under trains, never over them; fix if it is over. Then rerun only those two shots plus your tests and gates, and report with the close-shot paths. Neon code review is running in parallel; I'll pass findings if any.
 
+**Call made mid-build, 12-18 00:17 (orchestrator, to t6900):** Neon code review finding too (notes/T-6900-review.md, main tree): pick.ts (around 249-261 and 447-536) and trackHover.ts (231-242) pass laneReachPx as best when testing n.lines after topSeg already offsets lines to their drawn rails, double-counting the half-pitch and hitting lines far outside their rails and inside islands at zoom 18-20. Use SLOP_PX plus the drawn rail half-width for n.lines, and add an off-centre-inside-the-island check to crossoverPick.test.ts. Fold it into this round with the two close shots.
+
 ## Step 4, one band (design round 2, 12-17)
 Read only: master plus the tree's diff. Her ask (12-17): "i thought it was already like a wide thing with a white stroke
 on top of it. can we do that?" Replaces the Step 4 redo's parting (`parted`, modes 2/3 for Line-view lines), the
