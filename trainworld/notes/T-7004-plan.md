@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 13:34 (orchestrator, to t7004):** Opus visual review: artifacts/trainworld/claude-reviews/t7004-visual.md (FIX - 3). Finding 1 is a real fault: the pale middle covers the crossover just outside the New York Road box (nyroad-line z17.6, z17.8); crossovers must draw over the middle, as they do over a regular line's gap. Fix finding 2 as it says, and for finding 3 reshoot with the camera on the line from z17 to z18 so the close-in look can be compared with her picture (artifacts/trainworld/review/t7003-her-pale-middle-zoomed-in.png). Master beside after, view toggle checked. Rerun tests and report.
 
+**Call made mid-build, 12-18 13:53 (orchestrator, to t7004):** Opus second look: artifacts/trainworld/claude-reviews/t7004-review2.md (FIX - 2; its first three findings closed). Finding 1: find why the stretches past the New York Road crossovers and on the curve between stations 34 and 14 draw track by track (two separate singles, or crossover-piece length). If those are two single tracks side by side, leave them (out of this task) and say so with the reason; if they are one double drawn in pieces, cover them. Finding 2: shoot one frame of a high speed double with no trains (faded, 55%) at z17.6, master beside after; if a seam shows at each track's inner edge, fix it. Also make docs/ui-map.md match what the pale now does (bare track and lines under it show through, as with a regular double's gap). Rerun tests and report.
+
 Written 12-18 against master 449307059 plus T-7003 as planned and building (tree t7003: a one-track high speed stroke's
 white times `1 - t`). Read only; nothing run. Paths under `trainworld/app/src/` unless they say otherwise.
 
