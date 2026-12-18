@@ -1,5 +1,7 @@
 # T-6963 plan: far panning hitches in demandQueries
 
+**Call made mid-build, 12-18 04:29 (orchestrator, to t6963):** Neon review findings: artifacts/trainworld/gemini/t6963-review.md (FIX, 1 finding). Fix it, rerun typecheck and the gates, and report. Ask before changing a test's expected result or loosening a check.
+
 Written 12-18 against master 1315ea02d, from notes/T-6963-diagnosis.md. Paths are under `trainworld/app/src/` unless
 they start with `trainworld/` or `artifacts/`. Nothing here was run.
 
