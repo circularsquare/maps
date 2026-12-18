@@ -352,10 +352,11 @@ impl TrackApi {
     }
 
     /// One button per pointer read so an edit waits for at most one dry click. Empty if the button is gone.
-    pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32) -> Vec<f64> {
+    /// With `path`, appends the dry click's `[n, edges(n), rows...]` tail when the click succeeds.
+    pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32, path: bool) -> Vec<f64> {
         let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
         let Some(row) = rows.chunks_exact(7).find(|r| r[1] == side as f64 && r[4] == place as f64) else { return vec![] };
-        self.reach_row(line, station, &d, row).to_vec()
+        self.reach_row(line, station, &d, row, path)
     }
 
     /// T-5140: other rail lines occupying each platform direction `[node, side, place, other_line]` for an exact line
@@ -581,9 +582,9 @@ pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, station: u32,
 }
 
 /// The platform reach a refused stop edit reports.
-fn reach_of(why: Issue) -> PlatReach {
+fn reach_of(why: &Issue) -> PlatReach {
     match why {
-        Issue::NoRoomForCrossovers { from, to, .. } => PlatReach::NoRoom(from, to),
+        Issue::NoRoomForCrossovers { from, to, .. } => PlatReach::NoRoom(*from, *to),
         Issue::TramTrack { .. } => PlatReach::Tram,
         _ => PlatReach::NoRoute,
     }
@@ -941,18 +942,29 @@ impl TrackApi {
         Some((d, rows))
     }
 
-    fn reach_row(&mut self, line: u32, station: u32, d: &LineData, row: &[f64]) -> [f64; REACH_STRIDE] {
+    fn reach_row(&mut self, line: u32, station: u32, d: &LineData, row: &[f64], path: bool) -> Vec<f64> {
         let (side, on, place) = (row[1] as u8, row[3] == 1.0, row[4] as u32);
-        let reach = if on || place == ANY_PLACE { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place) };
+        let (reach, click) = if on || place == ANY_PLACE {
+            let click = path.then(|| self.dry_platform_stop(line, station, side, place, true).1);
+            (PlatReach::Ok, click)
+        } else {
+            let (reach, click) = self.dry_platform_stop(line, station, side, place, path);
+            (reach, path.then_some(click))
+        };
         let [why, from, to] = reach.row();
         let moves = !on && (place == ANY_PLACE || move_target(&self.w.net, line, d, station, side, place, &ComplexesOnce::new()).is_some());
-        [row[1], row[4], why, from, to, moves as u8 as f64]
+        let head: [f64; REACH_STRIDE] = [row[1], row[4], why, from, to, moves as u8 as f64];
+        let mut out = head.to_vec();
+        if let Some(click) = click {
+            super::lines::put_tail(&mut out, &click);
+        }
+        out
     }
 
     #[cfg(test)]
     pub(crate) fn platform_reach(&mut self, line: u32, station: u32) -> Vec<f64> {
         let Some((d, rows)) = self.reach_buttons(line, station) else { return vec![] };
-        rows.chunks_exact(7).flat_map(|row| self.reach_row(line, station, &d, row)).collect()
+        rows.chunks_exact(7).flat_map(|row| self.reach_row(line, station, &d, row, false)).collect()
     }
 
     pub(super) fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
@@ -1107,14 +1119,20 @@ impl TrackApi {
         }
     }
 
-    /// T-5416 §2.2 / T-5475: a dry run of `platform_stop`.
-    pub(crate) fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
-        let out = self.dry(false, |a| a.platform_stop(id, station, side as u32, place));
-        if out.value == 0 || out.offer {
+    fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, super::lines::DryClick) {
+        let click = self.dry_click(id, with_rows, |a| a.platform_stop(id, station, side as u32, place), |_, _| (-1.0, -1.0));
+        let reach = if click.code == 0 || click.offer {
             PlatReach::Ok
         } else {
-            out.issues.into_iter().next().map_or(PlatReach::NoRoute, reach_of)
-        }
+            click.issues.first().map_or(PlatReach::NoRoute, reach_of)
+        };
+        (reach, click)
+    }
+
+    /// T-5416 §2.2 / T-5475: a dry run of `platform_stop`.
+    #[cfg(test)]
+    pub(crate) fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
+        self.dry_platform_stop(id, station, side, place, false).0
     }
 
     /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`, returning `(runs, EditKind)`.

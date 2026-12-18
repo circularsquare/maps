@@ -1,4 +1,5 @@
-import { pieceStrokes } from "./trackStrokes";
+import { strokesFromDrawn } from "./trackStrokes";
+import { worldToLocal } from "./geo";
 import type { NetworkBuffers } from "./networkTypes";
 import { stopsQueued, world } from "../game/world";
 import { rgb } from "../game/palette";
@@ -6,27 +7,37 @@ import { editsSentCount, type Show } from "../game/pending";
 import type { EditOp } from "../workers/protocol";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import { pointerRead } from "../workers/oneRead";
+import { drawnRows, lineRailsOf, pathTail } from "../workers/railPolylines";
 import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead";
 import { live } from "./live";
 
-export type PathTarget = Extract<Parameters<typeof queryClock>[0], { what: "clickPath" | "viaPath" }>;
+export type PathTarget =
+  | Extract<Parameters<typeof queryClock>[0], { what: "clickPath" | "viaPath" }>
+  | (Extract<Parameters<typeof queryClock>[0], { what: "platformReach" }> & { path: true });
 type PathRead = { game: number; after: number; target: PathTarget; data: Float64Array | null };
 let read: PathRead | null = null;
 let current: PathTarget | null = null;
 let drawn: { data: Float64Array; net: NetworkBuffers } | null = null;
+
+const identity = (p: Float64Array) => p;
+const prefixOf = (target: PathTarget) => (target.what === "platformReach" ? 6 : 3);
 
 // The worker reads in message order. Within a track slot, keep the first spot so movement along it costs one read.
 function readFor(target: PathTarget) {
   if (!read || read.game !== gameStamp.peek() || read.after !== editsSentCount()) return null;
   const t = read.target;
   if (t.line !== target.line) return null;
-  const same = t.what === "clickPath"
-    ? target.what === t.what && t.station === target.station
-    : target.what === t.what && t.edge === target.edge && t.slot === target.slot;
+  const same = t.what === "clickPath" && target.what === "clickPath"
+    ? t.station === target.station
+    : t.what === "viaPath" && target.what === "viaPath"
+      ? t.edge === target.edge && t.slot === target.slot
+      : t.what === "platformReach" && target.what === "platformReach"
+        ? t.station === target.station && t.side === target.side && t.place === target.place
+        : false;
   return same ? read : null;
 }
 
-function askPath(target: PathTarget, landed?: () => void) {
+function askPath(target: PathTarget, landed?: (data: Float64Array | null) => void) {
   if (readFor(target)) return target;
   pointerRead.ask(() => {
     if (readFor(target)) return;
@@ -36,33 +47,48 @@ function askPath(target: PathTarget, landed?: () => void) {
       if (readFor(target) !== request) return;
       request.data = data;
       hoverPath();
-      landed?.();
+      landed?.(data);
     });
   }, "map");
   return target;
 }
 
 export function hoverStop(line: number, station: number, landed?: () => void) {
-  return askPath({ what: "clickPath", line, station }, landed);
+  return askPath({ what: "clickPath", line, station }, landed ? () => landed() : undefined);
 }
 
 export function hoverVia(line: number, spot: { edge: number; slot: number; at: number }) {
   return askPath({ what: "viaPath", line, ...spot });
 }
 
+export function hoverPlatform(line: number, station: number, side: number, place: number, landed?: (data: Float64Array | null) => void) {
+  return askPath({ what: "platformReach", line, station, side, place, path: true }, landed);
+}
+
+export function hasHoverPlatform(line: number, station: number, side: number, place: number): boolean {
+  return readFor({ what: "platformReach", line, station, side, place, path: true }) !== null;
+}
+
 export function hoverPath(target: PathTarget | null = current) {
   current = target;
   const overlay = live.overlay, net = overlay?.renderer.net;
   const data = target && readFor(target)?.data;
-  if (overlay && net && data && data.length > 3) {
+  const tail = target && data ? pathTail(data, prefixOf(target)) : null;
+  if (overlay && net && data && tail && tail.rows.length > 1) {
     if (drawn?.data === data && drawn.net === net) return;
-    drawn = { data, net };
-    overlay.renderer.setPreview(pieceStrokes(net, data.subarray(3), false, true));
-  } else {
-    if (!drawn) return;
-    drawn = null;
-    overlay?.renderer.setPreview(null);
+    const parts = drawnRows(lineRailsOf(tail.rows, identity))
+      .filter((r) => r.pts.length >= 6)
+      .map((r) => ({ pts: worldToLocal(r.pts), lane: r.lane }));
+    if (parts.length) {
+      drawn = { data, net };
+      overlay.renderer.setPreview(strokesFromDrawn(parts, false, true));
+      overlay.invalidate();
+      return;
+    }
   }
+  if (!drawn) return;
+  drawn = null;
+  overlay?.renderer.setPreview(null);
   overlay?.invalidate();
 }
 
@@ -77,7 +103,8 @@ export function hoverTier(line: number, station: number): [number, number, numbe
  * with no other click out and the network drawn from the world's stops */
 function stopPath(lineNum: number, station: number): Iterable<number> | null {
   const data = readFor({ what: "clickPath", line: lineNum, station })?.data;
-  if (data && data.length > 3) return data.subarray(3);
+  const edges = data ? pathTail(data, 3)?.edges : null;
+  if (edges && edges.length) return edges;
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
   // (a network older than the world has an earlier click's stops: its stretches are not these stops')

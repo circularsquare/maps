@@ -448,7 +448,22 @@ fn stroke_lead(rows: &[LineRow], g: &[usize]) -> usize {
 /// stretch of track two or more of those rows run over (`stroke_groups`), one stroke row the map draws them with, which
 /// each of them names in `drawn_by`.
 pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
-    let net = &api.w.net;
+    line_polylines_by(&api.w.net, ids, |l| api.svc_geom(l))
+}
+
+/// `line_polylines` of one line against the service `build_line` produces on the current network (used inside dry runs
+/// where settled `svc_geom` still holds the old service).
+pub(super) fn rows_after(api: &TrackApi, line: u32) -> Vec<f64> {
+    let ls = crate::track::service::build_line(&api.w.net, line);
+    let svc = ls.ok.then_some(&ls);
+    line_polylines_by(&api.w.net, &[line], |_| svc)
+}
+
+pub(super) fn line_polylines_by<'a>(
+    net: &Network,
+    ids: &[u32],
+    svc_of: impl Fn(u32) -> Option<&'a crate::track::service::LineSvc>,
+) -> Vec<f64> {
     let ids = live_unique(ids, |l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && !net.line_broken[l as usize] && !net.line_path(l).is_empty());
     let spines: Vec<(u32, [Option<DrawnSpine>; 2])> = ids
         .into_iter()
@@ -459,7 +474,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         .collect();
     let mut pieces: Vec<u32> = spines.iter().flat_map(|(_, sp)| sp.iter().flatten().flat_map(|s| s.path.iter().map(|&p| path_edge(p)))).collect();
     for &(l, _) in &spines {
-        if let Some(ls) = api.svc_geom(l) {
+        if let Some(ls) = svc_of(l) {
             pieces.extend(ls.runs.iter().take(ls.live_runs()).flat_map(|r| r.segs.iter().map(|x| net.d_piece(x.edge()))));
         }
     }
@@ -469,7 +484,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let (mut rows, mut pts) = (vec![], vec![]);
     for (l, sp) in &spines {
         let l = *l;
-        let svc = api.svc_geom(l);
+        let svc = svc_of(l);
         let line_running = svc.is_some_and(|ls| ls.ok && ls.running);
         let mut live_segs: Vec<DEntry> = svc
             .filter(|ls| ls.ok && ls.running)
@@ -627,7 +642,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         }
         // (c) Alt rows: alternate platform and opposing crossover leg at 2-platform TERMINAL ends.
         let alt_faded = if line_running { 0 } else { LINE_FADED };
-        for alt in api.terminal_alt_ends(l) {
+        for alt in svc.map_or_else(Vec::new, |ls| super::crossovers::alt_ends_in(net, l, ls)) {
             for row in alt.rows {
                 let (e, track_idx, w0, w1, dir, stretch) = (row[0] as u32, row[1] as usize, row[2], row[3], row[4] as u32, row[5] as u32);
                 let Some(t) = net.piece_tracks(e).nth(track_idx) else { continue };

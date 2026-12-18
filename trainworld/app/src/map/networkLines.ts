@@ -7,7 +7,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { consecutiveRows, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
+import { consecutiveRows, drawnRows, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
 import { mixAxis, writeAcross, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
 import { kAtY, WORLD_ANCHOR } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
@@ -1165,7 +1165,7 @@ export function buildLines(
         if (!tracks.includes(t)) tracks.push(t);
         pairs.set(pair, tracks);
       }
-      const drawn = [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
+      const drawn = drawnRows(lr);
       const lineFaded = drawn.length > 0 && drawn.every((q) => q.flags & LINE_FADED);
       const back = l.backRun && backStretches(l.stops, l.backRun);
       const lastBack = back ? back.length - 1 : lastStretch;

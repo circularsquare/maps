@@ -136,7 +136,7 @@ fn t5685_click_path_is_the_commit() {
         let hover = a.click_path(id, s);
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         let code = super::order_table::with_order(false, || a.toggle_stop(id, s));
-        let hover_edges = if hover.len() > 3 { &hover[3..] } else { &[] };
+        let hover_edges = super::lines::tail_edges(&hover, 3);
         if hover_edges.is_empty() {
             assert!(
                 code != 0 || a.crossover_offer.is_some() || a.w.net.line_path(id).is_empty(),
@@ -387,5 +387,81 @@ fn t6094_removing_a_stop_takes_it_out_of_both_runs() {
         }
         assert!(s.a.line_stop_runs(l).is_empty(), "exact={exact}: no one-way stops after positional end_line_at");
         assert!(!s.a.line_exact_asymmetric(l), "exact={exact}: line stays symmetric after positional end_line_at");
+    }
+}
+
+/// T-6966 (R36): hover ghosts (`click_path`, `platform_reach_at(..., true)`) carry the click's own `line_polylines`
+/// rows track by track, and leave game state untouched.
+#[test]
+fn t6966_ghost_rows_are_the_clicks_rows() {
+    let mut s = crate::track::wasm::test_util::scenes::four_track();
+    let a = &mut s.a;
+    let snap = |a: &mut TrackApi| {
+        (a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.crossover_offer.is_some(), a.removal_done(), a.kept_gen(), a.w.net.line_broken.clone())
+    };
+    let row_keys_on = |buf: &[f64], piece: u32| -> std::collections::BTreeSet<u32> {
+        let n = buf.first().copied().unwrap_or(0.0) as usize;
+        (0..n)
+            .filter_map(|k| {
+                let r = 1 + k * super::polylines::LINE_STRIDE;
+                (buf[r + 3] as u32 == piece).then_some(buf[r + 4] as u32)
+            })
+            .collect()
+    };
+
+    // 1. Express (A, C) hovered at B: tail rows equal line_polylines after the click, on fewer than 4 tracks of `main`.
+    let before = snap(a);
+    let hover = a.click_path(s.express, s.st_b);
+    assert_eq!(snap(a), before, "click_path on express must not mutate game state");
+    assert_eq!(super::order_table::with_order(false, || a.toggle_stop(s.express, s.st_b)), 0, "{}", a.issues());
+    a.settle_owed();
+    let after = a.line_polylines_of(&[s.express]);
+    let ghost_rows = super::lines::tail_rows(&hover, 3);
+    assert_eq!(ghost_rows, after.as_slice(), "express hover rows must equal post-click rows");
+    let keys = row_keys_on(ghost_rows, s.main);
+    assert_eq!(keys, row_keys_on(&after, s.main), "express hover tracks on main must equal post-click tracks");
+    assert!(!keys.is_empty() && keys.len() < 4, "express must use fewer than all 4 tracks on main, got {keys:?}");
+    assert_eq!(a.undo(), 0);
+    a.settle_owed();
+
+    // 2. Local hovered at B (a removal): tail rows equal line_polylines after the click.
+    let before = snap(a);
+    let hover = a.click_path(s.local, s.st_b);
+    assert_eq!(snap(a), before, "click_path removal on local must not mutate game state");
+    assert_eq!(super::order_table::with_order(false, || a.toggle_stop(s.local, s.st_b)), 0, "{}", a.issues());
+    a.settle_owed();
+    let after = a.line_polylines_of(&[s.local]);
+    assert_eq!(super::lines::tail_rows(&hover, 3), after.as_slice(), "local removal hover rows must equal post-click rows");
+    assert_eq!(a.undo(), 0);
+    a.settle_owed();
+
+    // 3. Local in exact mode: off and on platform circles at B match post-click rows and path=false reach numbers.
+    assert_eq!(a.set_line_exact(s.local, true), 0, "{}", a.issues());
+    a.settle_owed();
+    let plats: Vec<(u8, u32, bool)> = a
+        .line_platforms(s.local)
+        .chunks_exact(7)
+        .filter(|r| r[0] as u32 == s.st_b && r[4] as u32 != super::platforms::ANY_PLACE)
+        .map(|r| (r[1] as u8, r[4] as u32, r[3] == 1.0))
+        .collect();
+    let off = plats
+        .iter()
+        .copied()
+        .find(|&(side, place, on)| !on && a.platform_reach_at(s.local, s.st_b, side, place, false).get(2) == Some(&1.0))
+        .expect("expected a reachable off platform circle at B");
+    let on = plats.iter().copied().find(|&(_, _, on)| on).expect("expected an on platform circle at B");
+    for (label, (side, place, _)) in [("off", off), ("on", on)] {
+        let before = snap(a);
+        let plain = a.platform_reach_at(s.local, s.st_b, side, place, false);
+        assert_eq!(snap(a), before, "platform_reach_at(false) ({label}) must not mutate game state");
+        let with_path = a.platform_reach_at(s.local, s.st_b, side, place, true);
+        assert_eq!(snap(a), before, "platform_reach_at(true) ({label}) must not mutate game state");
+        assert_eq!(&with_path[..6], plain.as_slice(), "reach numbers ({label}) must match path=false");
+        assert_eq!(a.platform_stop(s.local, s.st_b, side as u32, place), 0, "{label}: {}", a.issues());
+        a.settle_owed();
+        let after = a.line_polylines_of(&[s.local]);
+        assert_eq!(super::lines::tail_rows(&with_path, 6), after.as_slice(), "platform ({label}) hover rows must equal post-click rows");
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
     }
 }

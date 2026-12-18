@@ -363,21 +363,23 @@ impl TrackApi {
         self.money_short = None;
         STOP_SPLIT
     }
-    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, a, b, edges...]`.
-    /// `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal node, `b` is `-1`) when the dry click added
-    /// `station` (or its sister node) as a stop, or a refusal tier (3 `LinePath`, 9 `TramTrack`,
-    /// 11 `OneWayReach`/`NoWayBack`, 12 `NoRoomForCrossovers` with `a`, `b` its stations), else `-1` so the
-    /// bulk tier stands. `edges` are the existing edges the click leaves drawn.
+    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, a, b]` on refusal or no
+    /// line, else `[tier, a, b, n, edges(n), rows...]`. `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal node,
+    /// `b` is `-1`) when the dry click added `station` (or its sister node) as a stop, or a refusal tier (3 `LinePath`,
+    /// 9 `TramTrack`, 11 `OneWayReach`/`NoWayBack`, 12 `NoRoomForCrossovers` with `a`, `b` its stations), else `-1` so
+    /// the bulk tier stands. `edges` are the existing edges the click leaves drawn; `rows` are `line_polylines` of the
+    /// line in the dry state.
     pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
         let Some(before) = self.preview_rail_line(line) else { return vec![] };
         let was_stop = crate::track::runs::stops_at(&before.runs, station);
         let prev_stops = before.stops;
         let prev_app = crate::track::net::app_path(&before.path);
         let prev_turns = turn_nodes(&self.w.net, &prev_stops, &before.path);
-        self.dry_path(line, |a| a.toggle_stop(line, station), |net, ld| {
+        let click = self.dry_click(line, true, |a| a.toggle_stop(line, station), |net, ld| {
             let adds = !was_stop && (crate::track::runs::stops_at(&ld.runs, station) || ld.stops.len() > prev_stops.len());
             if adds { insert_tier(net, &prev_app, &prev_turns, &ld.stops, &ld.path) } else { (-1.0, -1.0) }
-        })
+        });
+        pack_path(&click)
     }
     /// T-4097 / T-5416 §2.3: the line tool's plain click on a stop: every visit of `station` out, never refusing.
     pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
@@ -1048,41 +1050,94 @@ impl TrackApi {
     }
 }
 
+pub(super) struct DryClick {
+    pub code: u32,
+    pub offer: bool,
+    pub issues: Vec<Issue>,
+    pub taken: (f64, f64),
+    pub edges: Vec<u32>,
+    pub rows: Vec<f64>,
+}
+
+pub(super) fn refusal_tier(issues: &[Issue]) -> (f64, f64, f64) {
+    issues.iter().find_map(|i| match i {
+        Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
+        Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
+        Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
+        Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
+        _ => None,
+    }).unwrap_or((-1.0, -1.0, -1.0))
+}
+
+pub(super) fn put_tail(out: &mut Vec<f64>, click: &DryClick) {
+    if click.code != 0 || click.rows.is_empty() {
+        return;
+    }
+    out.reserve(1 + click.edges.len() + click.rows.len());
+    out.push(click.edges.len() as f64);
+    out.extend(click.edges.iter().map(|&e| e as f64));
+    out.extend_from_slice(&click.rows);
+}
+
+pub(super) fn pack_path(click: &DryClick) -> Vec<f64> {
+    if click.code != 0 {
+        let (tier, a, b) = refusal_tier(&click.issues);
+        return vec![tier, a, b];
+    }
+    let mut out = vec![click.taken.0, click.taken.1, -1.0];
+    put_tail(&mut out, click);
+    out
+}
+
+#[cfg(test)]
+pub(super) fn tail_edges(v: &[f64], prefix: usize) -> &[f64] {
+    if v.len() <= prefix {
+        return &[];
+    }
+    let n = v[prefix] as usize;
+    &v[prefix + 1..prefix + 1 + n]
+}
+
+#[cfg(test)]
+pub(super) fn tail_rows(v: &[f64], prefix: usize) -> &[f64] {
+    if v.len() <= prefix {
+        return &[];
+    }
+    let n = v[prefix] as usize;
+    &v[prefix + 1 + n..]
+}
+
 impl TrackApi {
     pub(super) fn preview_rail_line(&self, line: u32) -> Option<LineData> {
         self.w.net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none())
     }
 
-    pub(super) fn dry_path(&mut self, line: u32, edit: impl FnOnce(&mut Self) -> u32, taken: impl FnOnce(&Network, &LineData) -> (f64, f64)) -> Vec<f64> {
-        let (tier, a_node, b_node, edges) = self.dry(false, |a| {
-            let r = edit(a);
-            if r != 0 {
-                let (refused, a_node, b_node) = a.issues.iter().find_map(|i| match i {
-                    Issue::LinePath { .. } => Some((3.0, -1.0, -1.0)),
-                    Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
-                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
-                    Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
-                    _ => None,
-                }).unwrap_or((-1.0, -1.0, -1.0));
-                return (refused, a_node, b_node, vec![]);
+    pub(super) fn dry_click(
+        &mut self,
+        line: u32,
+        with_rows: bool,
+        edit: impl FnOnce(&mut Self) -> u32,
+        taken: impl FnOnce(&Network, &LineData) -> (f64, f64),
+    ) -> DryClick {
+        let out = self.dry(false, |a| {
+            let code = edit(a);
+            if code != 0 {
+                return (code, (-1.0, -1.0), vec![], vec![]);
             }
             let Some(ld) = a.w.net.line_data(line) else {
-                return (-1.0, -1.0, -1.0, vec![]);
+                return (0, (-1.0, -1.0), vec![], vec![]);
             };
-            let (tier, at) = taken(&a.w.net, &ld);
-            let edges = drawn_edges(&a.w.net, line, &ld);
-            (tier, at, -1.0, edges)
-        }).value;
-        let mut out = Vec::with_capacity(3 + edges.len());
-        out.push(tier);
-        out.push(a_node);
-        out.push(b_node);
-        for e in edges {
-            if self.w.net.edge_ok(e) {
-                out.push(e as f64);
+            let pair = taken(&a.w.net, &ld);
+            if !with_rows {
+                return (0, pair, vec![], vec![]);
             }
-        }
-        out
+            let edges = drawn_edges(&a.w.net, line, &ld);
+            let rows = super::polylines::rows_after(a, line);
+            (0, pair, edges, rows)
+        });
+        let (code, taken, edges, rows) = out.value;
+        let edges = edges.into_iter().filter(|&e| self.w.net.edge_ok(e)).collect();
+        DryClick { code, offer: out.offer, issues: out.issues, taken, edges, rows }
     }
 
     /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router;

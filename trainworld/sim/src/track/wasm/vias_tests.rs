@@ -40,12 +40,14 @@ fn t6910_via_path_is_the_click() {
     let before = a.w.net.line_path(l).to_vec();
     assert_eq!(a.via_path(l, apart, 0, 0.5), [3.0, -1.0, -1.0]);
     let hover = a.via_path(l, far, 0, 0.5);
-    assert!(hover[3..].contains(&(far as f64)));
+    assert!(lines::tail_edges(&hover, 3).contains(&(far as f64)));
     assert!(a.line_vias(l).is_empty());
     assert_eq!(a.w.net.line_path(l), before);
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
     let edges = lines::drawn_edges(&a.w.net, l, &a.w.net.line_data(l).unwrap());
-    assert_eq!(hover[3..], edges.into_iter().map(f64::from).collect::<Vec<_>>());
+    assert_eq!(lines::tail_edges(&hover, 3), edges.into_iter().map(f64::from).collect::<Vec<_>>().as_slice());
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]).as_slice());
     assert_ne!(a.add_line_via(l, apart, 0, 0.5), 0);
 }
 

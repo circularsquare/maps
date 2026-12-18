@@ -1,7 +1,7 @@
 // The clock worker's shared state (`cs`) and its small helpers: the model, the frame, the ledgers, the clock, the mode (T-2374).
 
 import type { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, toLocal } from "../map/geo";
+import { anchor, toLocal, WORLD_ANCHOR } from "../map/geo";
 import { CITIES, cityById, cityWithin, HOME_CITY, NEW_GAME_FRAME, setWorldFrame, zoneCountry } from "../game/cities";
 import { frameKindName, makeFrame, type Frame, type FrameSpec } from "../game/frame";
 import { PERIODS } from "../game/periods";
@@ -344,6 +344,10 @@ export function send(msg: FromClock, transfer: Transferable[] = []) {
 /** world metres -> lng/lat in the loaded game's frame (game/frame.ts) */
 export function packLngLat(x: number, y: number): [number, number] {
   return cs.frame.toLonLat(x, y);
+}
+/** world metres -> world units (`WORLD_ANCHOR`) */
+export function worldXY(x: number, y: number): [number, number] {
+  return toLocal(...packLngLat(x, y), WORLD_ANCHOR);
 }
 /** world metres -> local units, relative to the draw anchor the main thread last sent (T-307) */
 export function packLocal(x: number, y: number): [number, number] {

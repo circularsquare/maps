@@ -25,7 +25,7 @@ import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, DiagramIn, localLoads, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
-import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow } from "./clockState";
+import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow, worldXY } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
@@ -420,7 +420,7 @@ function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): DrawnLists {
 function worldOf(p: Float64Array): Float64Array {
   const m = new Float64Array(p.length);
   for (let k = 0; k + 2 < p.length; k += 3) {
-    const [x, y] = toLocal(...packLngLat(p[k], p[k + 1]), WORLD_ANCHOR);
+    const [x, y] = worldXY(p[k], p[k + 1]);
     m[k] = x;
     m[k + 1] = y;
     m[k + 2] = p[k + 2];

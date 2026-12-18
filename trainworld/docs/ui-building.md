@@ -1221,10 +1221,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 the line panel (Edit stops). Map clicks price every insertion slot on the one cycle router (`choose_runs`,
 `route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays (`propose_cycle`)),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). Hovering over a station marker runs
-the plain click in dry mode (`click_path`). When the answer arrives, a ghost band shows the path and return
-on existing track only, across the whole piece even on multi-track segments. A refusal draws nothing. The band
-clears on leaving the marker or clicking it and stays off until the pointer leaves a clicked marker. Holding
-Shift over a station hides the band. Pressing or releasing Shift updates the preview on the next pointer move.
+the plain click in dry mode (`click_path`). When the answer arrives, a ghost band follows the tracks the line will use
+after that click — both ways, turn legs, terminal alt platforms, and any track the click would lay — drawn on each
+track's middle. A refusal draws nothing. The band clears on leaving the marker or clicking it and stays off until the
+pointer leaves a clicked marker or circle. Holding Shift over a station hides the band (in exact mode, Shift over a
+circle or marker previews the waypoint click). Pressing or releasing Shift updates the preview on the next pointer move.
 For edits covered by R77, the game
 then puts the whole list in the quickest order found in that same undo step. Hover skips this step (E25).
 End the line here keeps the selected station at the end.
@@ -1247,7 +1248,7 @@ loop passes), and its list is a plain numbered list in running order (`line_visi
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
 goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, or times.
 While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `addExactStopAfter`); Escape or clicking the active button again cancels. While editing an exact line's stops (open or loop), the map shows a circle per
-stop point automatically (clicking one on a loop adds the stop inside the lap arriving that way, or grows a balloon's stem past its end) — on `by_track` multi-track stations, a circle per platform shows for each way its track runs, plus at the line's end any platform trains can turn into (one per direction on two-way track, paired outward `< >` along the track; clicking a stop never changes a track's direction; a Spanish station's two platform edges on one track share one pair). At through stations, a one-way track running against the arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or clicking it shows "One-way track runs the wrong way". Clicking it leaves the line and track unchanged. Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
+stop point automatically (clicking one on a loop adds the stop inside the lap arriving that way, or grows a balloon's stem past its end) — on `by_track` multi-track stations, a circle per platform shows for each way its track runs, plus at the line's end any platform trains can turn into (one per direction on two-way track, paired outward `< >` along the track; clicking a stop never changes a track's direction; a Spanish station's two platform edges on one track share one pair). At through stations, a one-way track running against the arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or clicking it shows "One-way track runs the wrong way". Clicking it leaves the line and track unchanged. Hovering any other platform circle (on or off) runs its click in dry mode (`platform_reach_at` with `path`) and draws the same track-by-track ghost band; a refused circle draws nothing. Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
 on their tracks and appear from zoom 14.5 at every station, regardless of platform length or track count.
 Below that zoom they merge into a numbered station circle. A single circle stays visible at every zoom.
 Each track's pair alternates between two columns along the platform. The first pair sits toward the end
@@ -1305,7 +1306,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
-  Shift over track previews the same band from a dry `add_line_via` (`via_path`), using the first spot hovered
+  Shift over track (or over a circle or marker in exact mode) previews the same track-by-track band from a dry `add_line_via` (`via_path`), using the first spot hovered
   on that track of the piece. On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;

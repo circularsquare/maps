@@ -38,7 +38,7 @@ import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
 import { stopClick } from "../game/routeFaults";
-import { hoverStop, hoverTier, hoverVia, type PathTarget } from "./lineToolAhead";
+import { hasHoverPlatform, hoverPlatform, hoverStop, hoverTier, hoverVia, type PathTarget } from "./lineToolAhead";
 import { pointerRead } from "../workers/oneRead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
@@ -243,7 +243,7 @@ export class StopMarkers {
   private platReach = new Map<string, [number, number, number, number]>();
   private platReachAsked = new Set<string>();
   private platReachStamp = "";
-  private hoverPlat: { id: string; side: number; place: number; px: number; py: number } | null = null;
+  private hoverPlat: { id: string; side: number; place: number; px: number; py: number; ghost: boolean } | null = null;
   /** T-5237: where the pointer last was on the map (CSS px), for a refused waypoint's reason */
   private pointer: { px: number; py: number } | null = null;
 
@@ -265,7 +265,7 @@ export class StopMarkers {
   private swallow = false;
   /** T-4984: mouse or touch press/drag on a waypoint dot, and active touch pointers */
   private viaPress: { via: LineVia; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
-  private clickedStation: string | null = null;
+  private clicked: string | null = null;
   private viaDrag: { via: LineVia; k: number; px: number; py: number; target: ViaHit | null } | null = null;
   private swallowVia = false;
   private fingers = new Set<number>();
@@ -307,7 +307,7 @@ export class StopMarkers {
       this.box.style.display = on ? "" : "none";
       if (!on || id === null || !w) {
         this.cancelViaDrag();
-        this.clickedStation = null;
+        this.clicked = null;
         this.line = null;
         this.exact = false;
         this.visits = [];
@@ -328,7 +328,7 @@ export class StopMarkers {
       // lineDraft is set again after every stop edit with the same line: nothing to do then
       if (w === this.seenWorld && id === this.seenLine && this.line) return;
       const sameLine = id === this.seenLine && this.line !== null;
-      if (!sameLine) this.clickedStation = null;
+      if (!sameLine) this.clicked = null;
       this.seenWorld = w;
       this.seenLine = id;
       this.line = w.save.lines.find((l) => l.num === id) ?? null;
@@ -532,41 +532,64 @@ export class StopMarkers {
     return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
   }
 
-  /** Give the hovered button priority and let edits through between the other buttons' dry clicks. */
+  private recordPlatReach(id: string, side: number, place: number, key: string, line: number, stamp: string, d: Float64Array | null | undefined) {
+    if (!d || this.line?.num !== line || this.syncPlatReach() !== stamp) return;
+    this.platReachAsked.add(key);
+    if (d.length >= 6) {
+      this.platReach.set(key, [d[2], d[3], d[4], d[5]]);
+      if (d[2] !== 1) this.place();
+      const hp = this.hoverPlat;
+      if (hp?.id === id && hp.side === side && hp.place === place && this.reasonFor === null) {
+        this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
+      }
+    }
+    this.askPlatReach(id);
+  }
+
+  /** One owner for platform circle reads: hovered button first (with `path` when it can show a ghost), then the rest. */
   private askPlatReach(id: string) {
     if (!this.line || this.hoverPlat?.id !== id) return;
-    this.syncPlatReach();
+    const stamp = this.syncPlatReach();
+    const line = this.line.num;
     const keyOf = (p: Pick<Plat, "side" | "place">) => `${id}/${p.side}/${p.place}`;
+    const h = this.hoverPlat;
+    const rows = this.plats.get(id);
+    const hovered = rows?.find((p) => p.side === h.side && p.place === h.place);
+    if (!hovered || hovered.against) return;
+    if (h.ghost && !hasHoverPlatform(line, Number(id), h.side, h.place)) {
+      const key = keyOf(hovered);
+      hoverPlatform(line, Number(id), h.side, h.place, (d) =>
+        this.recordPlatReach(id, h.side, h.place, key, line, stamp, d),
+      );
+      return;
+    }
     const nextButton = () => {
-      const h = this.hoverPlat;
-      const rows = this.plats.get(id);
-      const hovered = rows?.find(p => p.side === h?.side && p.place === h.place);
-      if (!hovered || hovered.against) return;
+      const hp = this.hoverPlat;
+      if (!hp || hp.id !== id) return;
+      const rs = this.plats.get(id);
+      const cur = rs?.find((p) => p.side === hp.side && p.place === hp.place);
+      if (!cur || cur.against) return;
       const unasked = (p: Plat) => !p.against && !this.platReachAsked.has(keyOf(p));
-      return unasked(hovered) ? hovered : rows?.find(unasked);
+      return unasked(cur) ? cur : rs?.find(unasked);
     };
     if (!nextButton()) return;
     pointerRead.ask(() => {
       if (!this.line || this.hoverPlat?.id !== id) return;
-      const stamp = this.syncPlatReach();
+      const curStamp = this.syncPlatReach();
+      const curLine = this.line.num;
+      const hp = this.hoverPlat;
+      if (hp.ghost && !hasHoverPlatform(curLine, Number(id), hp.side, hp.place)) {
+        this.askPlatReach(id);
+        return;
+      }
       // An edit can clear the answers while we wait for the pointer slot.
       const next = nextButton();
       if (!next) return;
       const { side, place } = next;
       const key = keyOf(next);
       this.platReachAsked.add(key);
-      const line = this.line.num;
-      return queryClock({ what: "platformReach", line, station: Number(id), side, place }).then((d) => {
-        if (!d || this.line?.num !== line || this.syncPlatReach() !== stamp) return;
-        if (d.length === 6) {
-          this.platReach.set(key, [d[2], d[3], d[4], d[5]]);
-          if (d[2] !== 1) this.place();
-          const hp = this.hoverPlat;
-          if (hp?.id === id && hp.side === side && hp.place === place && this.reasonFor === null) {
-            this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
-          }
-        }
-        this.askPlatReach(id);
+      return queryClock({ what: "platformReach", line: curLine, station: Number(id), side, place }).then((d) => {
+        this.recordPlatReach(id, side, place, key, curLine, curStamp, d);
       });
     }, "map");
   }
@@ -1194,7 +1217,7 @@ export class StopMarkers {
   }
 
   leaveMap() {
-    this.clickedStation = null;
+    this.clicked = null;
     this.pointer = null;
     pointerRead.drop("map");
   }
@@ -1205,7 +1228,8 @@ export class StopMarkers {
     this.hoverPlat = null;
     this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
-    if (id !== this.clickedStation) this.clickedStation = null;
+    const hitKey = h ? (h.side !== null ? `${h.id}/${h.side}/${h.place}` : h.id) : null;
+    if (hitKey !== this.clicked) this.clicked = null;
     let target: PathTarget | null = null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
     const refusedHere = id !== null && this.reasonFor === id;
@@ -1250,7 +1274,8 @@ export class StopMarkers {
     if (shiftVia && this.exact) {
       if (this.reasonFor !== null) this.hideTag();
       this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
-      return true;
+      const viaSpot = this.viaTrack(px, py);
+      return viaSpot && this.line && !rowAdd ? hoverVia(this.line.num, viaSpot) : true;
     }
     if (rowAdd?.kind === "stop" && !NO_CLICK_TIERS.has(this.tierOf(id))) {
       if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
@@ -1267,11 +1292,18 @@ export class StopMarkers {
         const cur = this.hit(p.px, p.py);
         if (cur?.id === id && cur.side === null) this.showTag(this.words(id, null, 0), p.px, p.py);
       });
-      if (!shift && !touchInput.peek() && this.clickedStation !== id) target = stop;
+      if (!shift && !touchInput.peek() && this.clicked !== id) target = stop;
     }
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
-    this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py } : null;
-    if (this.line && h && h.side !== null) this.askPlatReach(id);
+    const platGhost = !shift && !touchInput.peek() && !refusedHere && this.clicked !== hitKey;
+    this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py, ghost: platGhost } : null;
+    if (this.line && h && h.side !== null) {
+      const platRow = this.plats.get(id)?.find((p) => p.side === h.side && p.place === h.place);
+      if (platGhost && platRow && !platRow.against) {
+        target = { what: "platformReach", line: this.line.num, station: Number(id), side: h.side, place: h.place, path: true };
+      }
+      this.askPlatReach(id);
+    }
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
     return target ?? true;
   }
@@ -1280,16 +1312,16 @@ export class StopMarkers {
    * served one way, or a stop made one way or both ways again. */
   activate(id: string, px: number, py: number, shift = false) {
     if (this.swallow) return void (this.swallow = false);
+    const h = this.hit(px, py);
+    const platHit = h?.id === id && h.side !== null;
     // The read behind this click describes the next click, not the one the player is waiting for.
-    this.clickedStation = id;
+    this.clicked = platHit ? `${id}/${h.side}/${h.place}` : id;
     const refusedAt = stopClick();
     // T-3118: the touch Loop button was on
     if (loopTap.peek()) {
       loopTap.value = false;
       return this.loopAt(id, px, py);
     }
-    const h = this.hit(px, py);
-    const platHit = h?.id === id && h.side !== null;
     const hv = !platHit && this.line ? hoverTier(this.line.num, Number(id)) : null;
     const hvTier = hv?.[0];
     const bulk = this.tierOf(id);

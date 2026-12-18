@@ -7,7 +7,8 @@ import { busQuoteLL, complexOfNodes } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
-import { cs, editWaitsBehind, packLngLat, send } from "./clockState";
+import { cs, editWaitsBehind, packLngLat, send, worldXY } from "./clockState";
+import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
 type SyncQuery = Exclude<QueryMsg["q"], { what: "lineProfile" }>;
@@ -15,9 +16,21 @@ type QueryHandlers = {
   [W in SyncQuery["what"]]: (a: TrackApi, q: Extract<SyncQuery, { what: W }>) => Float64Array;
 };
 
+function tailToWorld(data: Float64Array, prefix: number): Float64Array {
+  const tail = pathTail(data, prefix);
+  if (!tail || !tail.rows.length) return data;
+  const rows = tail.rows, p = packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
+  for (let i = p.pt(0); i + 1 < rows.length; i += LINE_PT_STRIDE) {
+    const [x, y] = worldXY(rows[i], rows[i + 1]);
+    rows[i] = x;
+    rows[i + 1] = y;
+  }
+  return data;
+}
+
 const QUERY_HANDLERS: QueryHandlers = {
-  viaPath: (a, q) => a.via_path(q.line, q.edge, q.slot, q.at),
-  clickPath: (a, q) => a.click_path(q.line, q.station),
+  viaPath: (a, q) => tailToWorld(a.via_path(q.line, q.edge, q.slot, q.at), 3),
+  clickPath: (a, q) => tailToWorld(a.click_path(q.line, q.station), 3),
   stopTiers: (a, q) => a.stop_tiers(q.line),
   markerTiers: (a, q) => a.marker_tiers(q.line),
   loopTiers: (a, q) => a.loop_tiers(q.line),
@@ -25,7 +38,10 @@ const QUERY_HANDLERS: QueryHandlers = {
   linePlatforms: (a, q) => a.line_platforms(q.line),
   linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
   linePlatformVisits: (a, q) => new Float64Array(a.line_platform_visits(q.line)),
-  platformReach: (a, q) => a.platform_reach_at(q.line, q.station, q.side, q.place),
+  platformReach: (a, q) => {
+    const d = a.platform_reach_at(q.line, q.station, q.side, q.place, !!q.path);
+    return q.path ? tailToWorld(d, 6) : d;
+  },
   routeFaults: (a, q) => a.route_faults(new Uint32Array(q.lines), new Uint32Array(q.stations)),
   passedStations: (a, q) => a.passed_stations(q.line),
   droppableCrossovers: (a, q) => new Float64Array(a.droppable_crossovers(q.line)),

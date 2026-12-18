@@ -136,6 +136,10 @@ fn t5475_previews_leave_the_game_as_it_was() {
                 any_off_line_reachable = true;
             }
             check(&mut t, "platform_reach");
+            for c in reach.chunks_exact(REACH_STRIDE) {
+                let _ = t.platform_reach_at(l, s, c[0] as u8, c[1] as u32, true);
+                check(&mut t, "platform_reach_at(path)");
+            }
             let _ = t.click_path(l, s);
             check(&mut t, "click_path");
         }

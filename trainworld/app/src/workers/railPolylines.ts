@@ -29,6 +29,19 @@ export function packed(buf: Float64Array, stride: number, pointStride = PT_STRID
   return { n, row: (k: number) => 1 + k * stride, pt: (i: number) => p0 + i * pointStride };
 }
 
+/** T-6966: `[n, edges(n), rows...]` tail appended by `dry_click` (`put_tail`) after `prefix` numbers, or null. */
+export function pathTail(data: Float64Array, prefix: number): { edges: Float64Array; rows: Float64Array } | null {
+  if (data.length <= prefix) return null;
+  const n = data[prefix], rowStart = prefix + 1 + n;
+  if (rowStart > data.length) return null;
+  return { edges: data.subarray(prefix + 1, rowStart), rows: data.subarray(rowStart) };
+}
+
+/** The rows a line is drawn with: ungrouped routed rows (`drawnBy < 0`), then its E19 stroke rows. */
+export function drawnRows(lr: LineRails): DrawnLineRow[] {
+  return [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
+}
+
 /** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order)
  * and their keys, `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its
  * single-lead links, each with whether it is built (both its pieces are). */
