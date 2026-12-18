@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-17 21:32 (orchestrator, answering t6899's question 2):** Correction to my last answer: your run's rules allow your own browser check at the probe path it names (checks/t6899-probe.mjs), so yes: use it with lib/play.mjs against your hosted Vite (its registry.json is reset now), load Berlin then the United Korea held save, take the one screenshot, and delete the probe before you report. Question: "T-6899: my launch explicitly forbids play.mjs stop, start and serve because processes end with the call. Please restart my failed hosted game on Berlin from your side for :6150 so I can run play.mjs reload on United Korea. If you cannot restart it please advise an allowed way to get the screenshot."
 
+**Call made mid-build, 12-17 21:44 (orchestrator, to t6899):** Neon code and text review: VERDICT PASS, TEXT ok (trainworld/notes/T-6899-review.md; fix any real non-blocking finding after checking it against the code). The Helsinki day-75/77 held-saves failure is a fault already on master (T-6930, being fixed separately), not yours: don't chase it. Left for you: the one screenshot of the update card on the United Korea held save (day 1737), using your temporary probe at the path your run names (your tree's registry.json is reset now; restart your Vite first), then delete the probe and report Fate: done with the screenshot path in artifacts/trainworld/review/t6899/.
+
 Written against master 106373aba. Read only; nothing run. Findings behind it: notes/discord-passing-tracks-2026-12-17.md.
 Builder: Astra (sim and app). One landing, about 45 min.
 
