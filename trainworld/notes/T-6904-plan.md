@@ -1,5 +1,7 @@
 # T-6904 plan: snap beside near station boxes keeps the start's side
 
+**Call made mid-build, 12-18 07:45 (orchestrator, to t6904):** Opus review (notes/T-6904-review.md on master): FIX, 1 finding, PLAN CHANGE accepted: in beside_pieces, at each node order the far-side legs by track count as now, then break ties by rank toward the start's side (beside_pieces takes the start's side, which beside_start and beside_ends already compute from along), so of two parallel legs the walk follows the one nearest the start and the line never sits on the far side of another leg. Add one test: a double splitting at J1 into two parallel doubles that rejoin at J2, start beside the trunk west of J1 on the north side, end past J2: the route is beside the north leg and crosses nothing. Do not weight the walk by metres (the fewer-pieces bypass case stays as it is; say so in your report). Then remove any debug prints from the tests, run the full suite (agent_cargo.py test --full) and the gates (gates.mjs --change fix), and report. General rule: ask before an expected result, a loosened check or a rule changes; everything else you fix and carry on.
+
 Written 12-18 against master 51e03f553. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or
 `docs/`. Read only; nothing was built or run except `diag_report.mjs`.
 
