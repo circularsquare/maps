@@ -1,5 +1,13 @@
 # T-6967 plan: a high speed line always shows its white centre, a third of its drawn width
 
+**Call made mid-build, 12-18 10:14 (orchestrator, to t6967):** Anita clarified the model (12-18 ~10:20, now at the top of notes/T-6967-plan.md): 'my intentoin is that like we basically treat the line and its white center stroke as a unit and theyer just drawn as if theyre like one stroke'. So drop the separate post-colour white pass (u_white_pass, WHITE_ONLY, strokePasses/whiteLaneMode as a pass): each high speed stroke paints its white third inside its own fragment, in the same draw as its colour, at HSR_WHITE_SHARE (1/3) of that stroke's drawn colour width, with no fade and no floor, in every form (Line, Traffic, ribbons, station boxes, muted, selected, crowded, planned). Where another line's stroke is drawn on top, it covers that line's colour and white together; the white never shows over another line. Keep everything else you did: HSR_WHITE_SHARE as the one owner, trafficStripe, lineStripeFade and u_hsr.w deleted, FAST_CORE replaced, T-6968's bare track parity (grey middle half width in both views). Keep the invariant test, rewritten for the in-stroke white. Redo both zoom sweep sheets (Line and Traffic, 14 to 18 every 0.2, Leeds Swan St and Edward St, Berlin ribbon and planned line), and add one frame where two different lines overlap on a wide piece to show the top line covering the other's white. Then typecheck, the tests, shader-varyings, gates, and report.
+
+**Her call, 12-18 ~10:20, overrides the white pass below:** "my intentoin is that like we basically treat the line and
+its white center stroke as a unit and theyer just drawn as if theyre like one stroke". So each high speed stroke paints
+its white third in the same draw as its colour (inside the stroke, as today's wire does), at 1/3 of that stroke's drawn
+width, with no fade and no floor. Where another line's stroke is drawn on top, it covers colour and white together;
+the white never shows over another line. No separate post-colour white pass.
+
 Written 12-18 against master dd8390892 (8800 serves 34d2ef4fa, which has T-6900's 33dbd4463). Read only; nothing run.
 Paths under `trainworld/app/src/` unless they say otherwise. T-6968 (bare track's grey middle in Traffic view) is folded
 into this landing: notes/T-6968-plan.md.
