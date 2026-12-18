@@ -293,7 +293,8 @@ One world file, `app/src/game/attractions.json` from `pipeline/attractions_json.
 through QLever: those classes and their subclasses, with coordinates; squares, streets, bridges,
 settlements, districts, parks and nature, stadiums and arenas, stations, airports, universities,
 libraries, hospitals, hotels, shops and offices left out; a tower or skyscraper only with a visitor
-figure; a lake, hill or island that Wikidata also tags a tourist attraction, as West Lake is, counts).
+figure; a lake, hill or island that Wikidata also tags a tourist attraction, as West Lake is, counts, and so
+does a park or protected area that is also one of the kinds above, as Park Güell, a museum, and Jurong Bird Park are).
 A place is a candidate with a visitor figure or 5 or more Wikipedia editions (sitelinks; T-6922: Leeds's Royal
 Armouries has 8).Each has its visitors a year: its latest Wikidata figure (P1174; a 2020 or 2021 figure only
 when there is no other, and none above 25M, which is an institution's or a slip), else its share of
@@ -310,7 +311,8 @@ a larger one is left to the larger, and a few the build names (passers-by, a res
 parks) are left out. About 13,300 from Wikidata worldwide.
 Plus places OpenStreetMap has and Wikidata lacks (T-2667, `pipeline/attractions_osm.py`, rows with a negative id and source 2):
 each shipped pack's Geofabrik extract is read once for a named `tourism` attraction, museum, theme park, zoo or aquarium,
-or a named `historic` castle, fort or archaeological site (not a settlement, street, station, park, stadium, hotel, shop or office)
+or a named `historic` castle, fort or archaeological site (not a settlement, street, station, park, stadium, hotel, shop or office;
+a park or protected-area tag drops only a `tourism` attraction, which is then the park itself)
 within 2 km of a pack cell, with no Wikidata place within 300 m and not a Wikidata candidate by its `wikidata` tag;
 two within 100 m keep the one named in more languages. It has no article to count, so it stands for 4,000 views
 a year for each language it is named in (`name:xx` tags, 1 to 4), then shares the same residents' pool as above. It has no share of the

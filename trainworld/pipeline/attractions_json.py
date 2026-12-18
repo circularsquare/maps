@@ -34,6 +34,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import attractions_osm as aosm  # noqa: E402
 import built_dirs  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -100,6 +101,9 @@ NOT_UNLESS_FIGURE = {"Q1021645"}
 NOT_UNLESS_RUIN = {"Q483110", "Q641226", "Q1076486"}
 RUIN = "Q839954"
 NOT_UNLESS_CASINO = {"Q27686"}
+# and a park or protected land that is also one of the kinds (Park Güell's museum, Jurong Bird Park, Carlsbad
+# Caverns): people go there for the museum, zoo or cave (T-6922)
+NOT_UNLESS_KIND = {"Q22698", "Q22746", "Q46169", "Q473972"}
 # Found by reading the largest: figures that count passers-by, and places whose visitors another
 # row counts already (the resort beside its parks, a statue inside its monument). Left out.
 LEFT_OUT = {
@@ -400,8 +404,7 @@ def name_of(labels):
 
 
 def metres(a, b):
-    kx = 111_320 * math.cos(math.radians((a["lat"] + b["lat"]) / 2))
-    return math.hypot((a["lon"] - b["lon"]) * kx, (a["lat"] - b["lat"]) * 110_540)
+    return aosm.metres(a["lon"], a["lat"], b["lon"], b["lat"])
 
 
 def people_within(points):
@@ -498,14 +501,13 @@ def budget(todo):
     for cc, (a, p) in NOT_IN_WB.items():
         arrivals.setdefault(cc, a)
         people.setdefault(cc, p)
-    # residents: the views of the places within POP_KM, by a grid of POP_KM cells
+    # residents: the views of the places within POP_KM
     cell = POP_KM * 1000.0
-    grid = {}
+    grid = aosm.Grid(cell)
     for it in todo:
-        it["gx"], it["gy"] = int(it["lon"] * 111_320 * math.cos(math.radians(it["lat"])) // cell), int(it["lat"] * 110_540 // cell)
-        grid.setdefault((it["gx"], it["gy"]), []).append(it)
+        grid.add(it["lon"], it["lat"], it)
     for it in todo:
-        near = sum(o["pv"] ** LOCAL_POWER for dx in (-1, 0, 1) for dy in (-1, 0, 1) for o in grid.get((it["gx"] + dx, it["gy"] + dy), []) if metres(it, o) < cell)
+        near = sum(o["pv"] ** LOCAL_POWER for o in grid.near(it["lon"], it["lat"], cell))
         share = it["pv"] ** LOCAL_POWER / (near + (UNLISTED * it["pop"]) ** LOCAL_POWER)
         it["local"] = OUTINGS * it["pop"] * share / (1 + share / SHARE_HALF)
     # tourists: the world's, by views to TOURIST_POWER
@@ -547,15 +549,12 @@ def osm_views(p):
 def osm_dedupe(places):
     """Of two OSM places within SAME_OSM_M (a museum drawn as a building and as a point), the one with more
     languages, a Wikidata tag, an English name; then the first by id."""
-    import attractions_osm as osm
-
     rank = lambda p: (-osm_names(p), "wikidata" not in p["tags"], "name:en" not in p["tags"], p["t"] != "w", p["id"])
-    grid, out = {}, []
+    grid, out = aosm.Grid(SAME_M), []
     for p in sorted(places, key=rank):
-        gx, gy = int(p["lon"] * 111_320 * math.cos(math.radians(p["lat"])) // SAME_M), int(p["lat"] * 110_540 // SAME_M)
-        if any(osm.metres(p["lon"], p["lat"], o["lon"], o["lat"]) < SAME_M for dx in (-1, 0, 1) for dy in (-1, 0, 1) for o in grid.get((gx + dx, gy + dy), [])):
+        if any(True for _ in grid.near(p["lon"], p["lat"], SAME_M)):
             continue
-        grid.setdefault((gx, gy), []).append(p)
+        grid.add(p["lon"], p["lat"], p)
         out.append(p)
     return out
 
@@ -570,16 +569,21 @@ def osm_budget(places, todo):
     lat = np.array([p["lat"] for p in places] + [it["lat"] for it in todo])
     w = np.array([osm_views(p) ** LOCAL_POWER for p in places] + [it["pv"] ** LOCAL_POWER for it in todo])
     cell = OSM_GRID_KM * 1000.0
-    gx = np.floor(lon * 111_320 * np.cos(np.radians(lat)) // cell).astype(np.int64)
-    gy = np.floor(lat * 110_540 // cell).astype(np.int64)
-    key = (gx + 100000) * 1_000_000 + (gy + 100000)
-    sums = pd.Series(w).groupby(key).sum()
+    gx, gy = aosm.cell_of(lon, lat, cell)
+    n = aosm.columns(cell)
+    key = lambda x, y: (x % n) * 1_000_000 + (y + 100000)
+    sums = pd.Series(w).groupby(key(gx, gy)).sum()
     r = POP_KM // OSM_GRID_KM
-    near = np.zeros(len(key))
-    for dx in range(-r, r + 1):
+    # a column's width in rows' heights at each point's latitude: the disc is r rows tall and wider in columns
+    wide = aosm.column_m(lat, cell) / cell
+    rx = int(aosm.reach(lat, cell, POP_KM * 1000.0).max())
+    near = np.zeros(len(gx))
+    for dx in range(-rx, rx + 1):
+        col = np.flatnonzero(np.abs(dx) * wide <= r)
         for dy in range(-r, r + 1):
-            if dx * dx + dy * dy <= r * r:
-                near += sums.reindex(key + dx * 1_000_000 + dy).fillna(0).to_numpy()
+            at = col[(dx * wide[col]) ** 2 + dy * dy <= r * r]
+            if len(at):
+                near[at] += sums.reindex(key(gx[at] + dx, gy[at] + dy)).fillna(0).to_numpy()
     snap = [(round(p["lon"] / OSM_SNAP) * OSM_SNAP, round(p["lat"] / OSM_SNAP) * OSM_SNAP) for p in places]
     pops = people_within(snap)
     for i, p in enumerate(places):
@@ -591,10 +595,8 @@ def osm_budget(places, todo):
 def osm_rows(by, todo, final):
     """The OSM-only rows [id, name, lon, lat, visitors, 2] kept at MIN_VISITORS: ids are negative, 2 x the node's
     number or 2 x the way's and one more."""
-    import attractions_osm as osm
-
     ids = set(by)
-    places, dropped = osm.osm_places(ids, [(it["lon"], it["lat"]) for it in by.values()])
+    places, dropped = aosm.osm_places(ids, [(it["lon"], it["lat"]) for it in by.values()])
     places = osm_dedupe(places)
     osm_budget(places, todo)
     rows = [p for p in places if p["est"] >= MIN_VISITORS]
@@ -642,6 +644,8 @@ def build(raw):
             bad -= NOT_UNLESS_RUIN
         if it["kinds"] & CASINO.keys():
             bad -= NOT_UNLESS_CASINO
+        if it["kinds"] & KINDS.keys():
+            bad -= NOT_UNLESS_KIND
         # an open place Wikidata also gives a tourist-attraction class is one in spite of its own
         it["open"] = not it["kinds"] & (KINDS.keys() | DIRECT.keys() | CASINO.keys())
         if it["open"]:
@@ -688,17 +692,15 @@ def build(raw):
     for it in kept:
         if any(o in ids and rank(ids[o]) < rank(it) and metres(it, ids[o]) < LINK_M for o in it["links"]):
             gone.add(it["id"])
-    # nearby pairs by a grid of SAME_M, the larger (earlier) placed first
-    grid = {}
+    # nearby pairs, the larger (earlier) placed first
+    grid = aosm.Grid(SAME_M)
     for it in kept:
         if it["id"] in gone:
             continue
-        gx, gy = int(it["lon"] * 111_320 * math.cos(math.radians(it["lat"])) // SAME_M), int(it["lat"] * 110_540 // SAME_M)
-        near = [o for dx in (-1, 0, 1) for dy in (-1, 0, 1) for o in grid.get((gx + dx, gy + dy), []) if metres(it, o) < SAME_M]
-        if near:
+        if any(True for _ in grid.near(it["lon"], it["lat"], SAME_M)):
             gone.add(it["id"])
             continue
-        grid.setdefault((gx, gy), []).append(it)
+        grid.add(it["lon"], it["lat"], it)
     merged = [it for it in kept if it["id"] in gone]
     final = [it for it in kept if it["id"] not in gone]
     dropped["osm"] = osm_rows(by, todo, final) if "--no-osm" not in sys.argv else ([], {}, 0)
@@ -764,13 +766,16 @@ def check(rows):
         by.setdefault(it["cc"], []).append(math.log(it["est"] / it["fig"]))
     print("  by country (figures, median budget/figure): " + ", ".join(f"{c or '--'} {len(v)} x{math.exp(sorted(v)[len(v) // 2]):.2f}" for c, v in sorted(by.items(), key=lambda kv: -len(kv[1]))[:16]))
     print(f"  visits in the file: {sum(it['v'] for it in rows) / 1e9:.2f} billion a year ({sum(it['v'] for it in rows if it['src']) / 1e9:.2f} estimated)")
-    names = ["Kiyomizu-dera", "West Lake", "Lingyin Temple", "Kinkaku-ji", "Fushimi Inari-taisha", "Tōdai-ji", "Sensō-ji", "Meiji Shrine", "Louvre", "Eiffel Tower",
-             "Notre-Dame de Paris", "Forbidden City", "Metropolitan Museum of Art", "Grand Palace", "Wat Arun", "Taj Mahal", "Colosseum",
-             "Okazaki Castle", "Nagoya Castle", "Christ the Redeemer"]
-    at = {it["name"]: it for it in rows}
-    for n in names:
-        if n in at:
-            it = at[n]
+    # by Q-id: Wikidata's English labels change (Kinkaku-ji is now "Kinkaku-ji Temple")
+    places = {"Q221716": "Kiyomizu-dera", "Q502371": "West Lake", "Q1070228": "Lingyin Temple", "Q270983": "Kinkaku-ji",
+              "Q714828": "Fushimi Inari-taisha", "Q460367": "Tōdai-ji", "Q615183": "Sensō-ji", "Q287165": "Meiji Shrine",
+              "Q19675": "Louvre", "Q243": "Eiffel Tower", "Q2981": "Notre-Dame de Paris", "Q80290": "Forbidden City",
+              "Q160236": "Metropolitan Museum of Art", "Q873769": "Grand Palace", "Q9141": "Taj Mahal", "Q10285": "Colosseum",
+              "Q1013445": "Okazaki Castle", "Q648629": "Nagoya Castle", "Q79961": "Christ the Redeemer"}
+    at = {it["id"]: it for it in rows}
+    for q, n in places.items():
+        if q in at:
+            it = at[q]
             fig = "-" if it["fig"] is None else f"{it['fig'] / 1e6:.1f}M"
             print(f"  {n}: {it['v'] / 1e6:.1f}M in the file, budget {it['est'] / 1e6:.1f}M (residents {it['local'] / 1e6:.1f}M, tourists {it['tourist'] / 1e6:.1f}M), figure {fig}, views {it['pv'] / 1e3:.0f}k")
         else:

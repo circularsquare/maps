@@ -1045,7 +1045,8 @@ notes/T-420.md has the tables.
   every 10 km. An attraction's staff draw no social outings: within 1 km of it, a cell's leisure jobs
   above 2,000, up to one per 1,000 visitors a year, leave social's weight (T-1932; a theme park's own
   jobs otherwise drew a city's social outings as if they were restaurants). A lake, hill or island that Wikidata also tags a tourist attraction counts (West Lake;
-  in practice China's AAAAA class); a presidential palace or headquarters counts only with a figure.
+  in practice China's AAAAA class), and so does a park that is also a museum, zoo, cave or other counted kind
+  (Park Güell, Jurong Bird Park; T-6922); a presidential palace or headquarters counts only with a figure.
   Waterfalls, caves, hot springs, opera houses, Ferris wheels and casinos (also hotels) count too
   (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 18,500
   OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language

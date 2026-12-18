@@ -45,7 +45,8 @@ UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-reque
 
 # tourism=* kinds that are places people go to see (a gallery or viewpoint is mostly a shopfront or a bench),
 # and the historic=* kinds that are sights. A monument is mostly a war memorial or a wayside cross.
-TOURISM = ("attraction", "museum", "theme_park", "zoo", "aquarium")
+TOURISM_KINDS = ("museum", "theme_park", "zoo", "aquarium")
+TOURISM = ("attraction", *TOURISM_KINDS)
 HISTORIC = ("castle", "fort", "archaeological_site")
 # the tags kept for each place, so the rules below can change without reading an extract again
 KEEP = ("tourism", "historic", "name", "name:en", "wikidata", "wikipedia", "place", "highway", "railway", "public_transport",
@@ -231,6 +232,10 @@ NOT_TAG = {
                 "restaurant", "cafe", "bar", "pub", "fast_food", "marketplace", "parking"},
     "landuse": {"cemetery", "residential", "commercial", "retail", "industrial"},
 }
+# Of those, a park tag drops no place of a counted kind (a zoo or museum in a park, a fort in a national park), as
+# attractions_json.NOT_UNLESS_KIND does for Wikidata (T-6922). tourism=attraction is not a kind: on a park it is the park.
+PARK_TAG = {("leisure", "park"), ("leisure", "garden"), ("leisure", "nature_reserve"), ("leisure", "common"),
+            ("boundary", "national_park"), ("boundary", "protected_area")}
 # A ruined or reconstructed castle is a sight; a "ruins=yes" hotel is not (kept: nothing to do).
 CELL_BUCKET = 0.01  # degrees; a place is near a pack when a bucket within BUCKET_REACH of its own holds a cell
 BUCKET_REACH = 2  # 2 buckets, 2.2 km: the demand layer's own reach (trip.rs ATTRACTION_REACH_M) is 2 km
@@ -240,36 +245,93 @@ SAME_OSM_M = 100.0
 
 
 def counts(p):
-    """Whether a place's tags allow it: none of NOT_TAG."""
+    """Whether a place's tags allow it: none of NOT_TAG, but for PARK_TAG on a counted kind."""
     t = p["tags"]
+    kind = t.get("tourism") in TOURISM_KINDS or t.get("historic") in HISTORIC
     for k, bad in NOT_TAG.items():
         v = t.get(k)
-        if v is not None and (bad is None or v in bad):
+        if v is not None and (bad is None or v in bad) and not (kind and (k, v) in PARK_TAG):
             return False
     return True
 
 
+M_LON, M_LAT = 111_320, 110_540  # metres a degree of longitude at the equator, and of latitude
+
+
 def metres(lon1, lat1, lon2, lat2):
-    kx = 111_320 * math.cos(math.radians((lat1 + lat2) / 2))
-    return math.hypot((lon1 - lon2) * kx, (lat1 - lat2) * 110_540)
+    kx = M_LON * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(((lon1 - lon2 + 180) % 360 - 180) * kx, (lat1 - lat2) * M_LAT)
+
+
+# The neighbour grid of every attractions pass: rows `cell` metres tall, columns about as many degrees of longitude
+# wide (a whole number of them around the world, so column numbers wrap at 180 degrees), so a column is one band of
+# longitude at every latitude. (Columns of lon x cos(lat) metres used each point's own latitude, so the cells
+# sheared: at large |lon| two places under `cell` apart landed two columns apart and a 3 x 3 scan missed them.) A
+# column narrows in metres away from the equator, so a scan reaches `reach` columns.
+def columns(cell):
+    """How many columns go around the world."""
+    return max(1, round(360 * M_LAT / cell))
+
+
+def column_m(lat, cell):
+    """A column's width in metres at a latitude."""
+    return 360 / columns(cell) * M_LON * np.cos(np.radians(lat))
+
+
+def cell_of(lon, lat, cell):
+    """The (column, row) of a point; numpy arrays give arrays."""
+    n = columns(cell)
+    gx = np.floor((np.asarray(lon) + 180) * n / 360).astype(np.int64) % n
+    return gx, np.floor(np.asarray(lat) * M_LAT / cell).astype(np.int64)
+
+
+def reach(lat, cell, dist):
+    """Columns either side of a point's own that hold every place within dist metres of it (at most half the
+    columns, so no column is scanned twice)."""
+    far = np.minimum(np.abs(lat) + dist / M_LAT, 89.0)
+    return np.minimum(np.ceil(dist / column_m(far, cell)), (columns(cell) - 1) // 2).astype(np.int64)
+
+
+class Grid:
+    """Items filed by their point's cell, to find those within a distance of at most `cell` of a point."""
+
+    def __init__(self, cell):
+        self.cell, self.n, self.cells = cell, columns(cell), {}
+
+    def add(self, lon, lat, item):
+        gx, gy = cell_of(lon, lat, self.cell)
+        self.cells.setdefault((int(gx), int(gy)), []).append((lon, lat, item))
+
+    def near(self, lon, lat, dist):
+        assert dist <= self.cell, "a scan of one row either side"
+        gx, gy = (int(v) for v in cell_of(lon, lat, self.cell))
+        rx = int(reach(lat, self.cell, dist))
+        for dy in (-1, 0, 1):
+            for dx in range(-rx, rx + 1):
+                for x, y, item in self.cells.get(((gx + dx) % self.n, gy + dy), ()):
+                    if metres(lon, lat, x, y) < dist:
+                        yield item
+
+
+BUCKET_M = CELL_BUCKET * M_LAT
+BUCKETS = columns(BUCKET_M)
+bucket = lambda lon, lat: cell_of(lon, lat, BUCKET_M)
 
 
 def near_cells(cells, points):
     """For each (lon, lat) in points, the index of the pack whose cell is nearest within about 2 km, else -1."""
-    bx = np.floor(cells["lon"] / CELL_BUCKET).astype(np.int64)
-    by = np.floor(cells["lat"] / CELL_BUCKET).astype(np.int64)
+    bx, by = bucket(cells["lon"], cells["lat"])
     key = (bx + 20000) * 100000 + (by + 10000)
     order = np.argsort(key, kind="stable")
     skey, spack = key[order], cells["pack"][order]
-    px = np.floor(points[:, 0] / CELL_BUCKET).astype(np.int64)
-    py = np.floor(points[:, 1] / CELL_BUCKET).astype(np.int64)
+    px, py = bucket(points[:, 0], points[:, 1])
     best = np.full(len(points), -1, np.int64)
     bestd = np.full(len(points), 1e9)
     for dx in range(-BUCKET_REACH, BUCKET_REACH + 1):
         for dy in range(-BUCKET_REACH, BUCKET_REACH + 1):
             if dx * dx + dy * dy > BUCKET_REACH * BUCKET_REACH + 1:
                 continue
-            k = (px + dx + 20000) * 100000 + (py + dy + 10000)
+            k = ((px + dx) % BUCKETS + 20000) * 100000 + (py + dy + 10000)
             at = np.searchsorted(skey, k)
             ok = (at < len(skey)) & (skey[np.minimum(at, len(skey) - 1)] == k)
             d = dx * dx + dy * dy
@@ -285,7 +347,8 @@ _index = {}
 
 def _cell_index(cells):
     if "k" not in _index:
-        key = (np.floor(cells["lon"] / CELL_BUCKET).astype(np.int64) + 20000) * 100000 + np.floor(cells["lat"] / CELL_BUCKET).astype(np.int64) + 10000
+        bx, by = bucket(cells["lon"], cells["lat"])
+        key = (bx + 20000) * 100000 + by + 10000
         order = np.argsort(key, kind="stable")
         _index.update(k=key[order], lon=cells["lon"][order], lat=cells["lat"][order], pack=cells["pack"][order])
     return _index
@@ -294,15 +357,15 @@ def _cell_index(cells):
 def nearest(cells, lon, lat):
     """(pack index, metres) of the cell nearest a point within about 2.2 km (the buckets round it), else (-1, inf)."""
     ix = _cell_index(cells)
-    bx, by = int(math.floor(lon / CELL_BUCKET)), int(math.floor(lat / CELL_BUCKET))
-    kx = 111_320 * math.cos(math.radians(lat))
+    bx, by = (int(v) for v in bucket(lon, lat))
+    kx = M_LON * math.cos(math.radians(lat))
     best, bestd = -1, math.inf
     for dx in range(-BUCKET_REACH, BUCKET_REACH + 1):
         for dy in range(-BUCKET_REACH, BUCKET_REACH + 1):
-            k = (bx + dx + 20000) * 100000 + by + dy + 10000
+            k = ((bx + dx) % BUCKETS + 20000) * 100000 + by + dy + 10000
             lo, hi = np.searchsorted(ix["k"], k, "left"), np.searchsorted(ix["k"], k, "right")
             if hi > lo:
-                d = np.hypot((ix["lon"][lo:hi] - lon) * kx, (ix["lat"][lo:hi] - lat) * 110_540)
+                d = np.hypot(((ix["lon"][lo:hi] - lon + 180) % 360 - 180) * kx, (ix["lat"][lo:hi] - lat) * M_LAT)
                 j = int(np.argmin(d))
                 if d[j] < bestd:
                     best, bestd = int(ix["pack"][lo + j]), float(d[j])
@@ -360,15 +423,12 @@ def osm_places(wikidata_ids, wikidata_points):
         p["pack"] = int(pk)
         kept.append(p)
     # Wikidata's places, kept or not, and the parts of them
-    grid = {}
-    cell = SAME_WIKIDATA_M
-    gk = lambda lon, lat: (int(lon * 111_320 * math.cos(math.radians(lat)) // cell), int(lat * 110_540 // cell))
+    grid = Grid(SAME_WIKIDATA_M)
     for lon, lat in wikidata_points:
-        grid.setdefault(gk(lon, lat), []).append((lon, lat))
+        grid.add(lon, lat, None)
     out = []
     for p in kept:
-        gx, gy = gk(p["lon"], p["lat"])
-        if any(metres(p["lon"], p["lat"], lo, la) < SAME_WIKIDATA_M for dx in (-1, 0, 1) for dy in (-1, 0, 1) for lo, la in grid.get((gx + dx, gy + dy), [])):
+        if any(True for _ in grid.near(p["lon"], p["lat"], SAME_WIKIDATA_M)):
             dropped["wd_near"] += 1
             continue
         t = p["tags"]
