@@ -2,13 +2,7 @@
 
 **Call made mid-build, 12-18 09:38 (orchestrator, to t6945):** Review findings: artifacts/trainworld/claude-reviews/t6945.md (FIX - 2 findings, plus minor finding 3). Fix all three. 1: emit a separate issue from the track-side loop and map it to issues.trackPlatformBlock; keep PlatformCrossing and its original text for the station side (no station branch in describeIssue); add the new issue to same_issue (reroute.rs), recheck_issues (history.rs), copy.rs and rebuild.rs. 2: drop the tram variant; the string is 'A platform blocks this track.' alone, her sentence. 3: one small helper for the node-station platform span shared with check_station. Then run your full tests (agent_cargo.py test --full) and report. General rule: fix your own code and carry on; ask before you change a test's expected result, loosen or skip a check, or change a rule.
 
-## Mid-build calls (orch 9, 12-18 09:50; these override the plan below)
-- Resume note after the Opus review (artifacts/trainworld/claude-reviews/t6945.md, FIX - 2 findings + 1 minor): fix all three.
-  Finding 1: the track-side loop emits its own issue (mapped to issues.trackPlatformBlock); PlatformCrossing keeps its
-  original text for the station side, so describeIssue needs no `station` branch; add it to same_issue, recheck_issues,
-  copy.rs and rebuild.rs. Finding 2: no tram variant: "A platform blocks this track." alone (her sentence; the tram line
-  was the worker's addition and followed the drawn track, not the stop). Finding 3: one helper for the node-station span.
-  Then the full suite (`agent_cargo.py test --full`). Ask before changing an expected result, loosening a check or a rule.
+**Call made mid-build, 12-18 09:52 (orchestrator, to t6945):** Heads-up from the orchestrator: T-6905 is landing now and also changes sim/src/track/wasm/beside_tests.rs (t6904_beside_past_a_branch_keeps_the_start_side). Leave that test as master has it unless your fix needs it; if it does, say so in your report. I will rebase your tree onto master after T-6905 lands, before your landing.
 
 ## What the player will see
 Drawing, moving or reshaping track so it crosses an existing platform on the same level is refused while the ghost is
