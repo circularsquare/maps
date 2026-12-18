@@ -1,5 +1,7 @@
 # T-7001 plan: tram lines take high speed's zoom rules, with their two thin wires as the mark
 
+**Call made mid-build, 12-18 15:20 (orchestrator, to t7001):** Opus visual review: artifacts/trainworld/claude-reviews/t7001-visual.md, verdict FIX on evidence: the shots don't show the wires. No code change is asked for yet; re-shoot so the look can be judged. (1) A master baseline from your tree's own Vite on master (git stash is shared, so build master's look another way: a second Vite on a clean copy, or check out master's rendererShaders.ts/strokeWidth.ts/draw.ts into a scratch copy, never stash). Cores were all claimed by builds a moment ago; if the ledger wait times out again, wait and retry rather than skip. (2) Pick spots on served tram lines with trains running: one single track, one double track, one single-to-double join, found from the save, not the station of a line with 0 trains. (3) Shoot at devicePixelRatio 2 and add 3x crops of the tram stroke, so a 1 px wire is visible; also crop a high speed line at the same zooms to show the switch zoom matches. (4) Sheets: master beside after, z14-18 every 0.2, per spot, Line and Traffic. (5) Say whether review finding 6 (green strokes on the inner edge of each track at Line 4's station, z17.4-18) is on master too. Then judge your own sheets against her words and report.
+
 Written 12-18 against master 052421083 (STROKE_VS last changed by 50f29acb6, T-7004). Read only; nothing run. Paths
 under `trainworld/app/src/` unless they say otherwise.
 
