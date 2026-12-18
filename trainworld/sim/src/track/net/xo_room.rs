@@ -3,7 +3,7 @@
 //! call.
 
 use super::*;
-use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
+use crate::track::pair_walk::placement::{any_steps, pair_on, pair_through_joint, split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, PLAT_TURNOUT_CLEAR, THROAT_MAX_M};
 
@@ -356,7 +356,7 @@ impl Network {
             if let Some((single, mid_e, mid_other_w, mid_slots, _)) = self.crossover_at_node_info(edge, w, slots, facing) {
                 return Some((single, mid_e, mid_other_w, mid_slots));
             }
-            let (oe, ow, nslots) = pair_on(self, edge, w, slots)?;
+            let (oe, ow, nslots) = pair_through_joint(self, edge, w, slots)?;
             if seen.contains(&oe) {
                 return None;
             }

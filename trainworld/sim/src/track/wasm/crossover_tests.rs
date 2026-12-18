@@ -567,3 +567,90 @@ fn t5830_deleting_turnback_crossover_breaks_or_reroutes_instead_of_refusing() {
     assert!(!sp_unused.is_empty(), "unused crossover must allow removal_spans: {}", a.issues());
     assert!(a.removal_lines(&[unused_xo], &[]).is_empty(), "unused crossover must affect no lines");
 }
+
+/// T-6973: arrival-side scissors past a 2-to-4 widening fan are found by the shared scissors finder, so a Terminal
+/// turns on both platforms (`terminal_alt_ends`, `throat_crossover`, station picture) and toggling Terminal lays no
+/// duplicate crossover.
+#[test]
+fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::test_util::at_node;
+
+    let mut a = api();
+    a.set_cash(1e9);
+    // 2-track stub (0..250), then 4-track trunk (250..1250) drawn onto it so each stub track splits into two.
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(250.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = node_near(&a, 250.0);
+    assert_eq!(a.add_route(&[at_node(&a, joint), free(1250.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+
+    let stub = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .expect("2-track stub");
+    let trunk = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4)
+        .expect("4-track trunk");
+    let stub_w = usize::from(a.w.net.edge_b[stub as usize] == joint);
+    for slot in [0usize, 1] {
+        let targets = a.w.net.tracks_into(stub, stub_w, slot);
+        assert_eq!(targets.len(), 2, "stub slot {slot} must fan into 2 targets at joint {joint}: {targets:?}");
+    }
+
+    // Terminal station on the 2-track stub (~30 m west of the fan) and a far station on the 4-track trunk.
+    assert_eq!(a.add_station(3, stub, 140.0, 0.0, 160, "E".into()), 0, "{}", a.issues());
+    let es = node_near(&a, 140.0);
+    assert_eq!(a.add_station(3, trunk, 1100.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    let w = node_near(&a, 1100.0);
+
+    // Scissors joining slots 1 and 2 of the 4-track trunk, 50-110 m east of E's platform (platform ends at x=220).
+    let before_xo1 = a.w.net.edge_count() as u32;
+    a.set_route_join(&[270.0, 2.0, 330.0, -2.0]);
+    assert_eq!(a.add_route(&[on(trunk, 270.0, 0.0), on(trunk, 330.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let xo1 = (before_xo1..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+        .expect("first scissors leg");
+    let (n1, n2) = (a.w.net.edge_a[xo1 as usize], a.w.net.edge_b[xo1 as usize]);
+    let before_xo2 = a.w.net.edge_count() as u32;
+    a.set_route_join(&[270.0, -2.0, 330.0, 2.0]);
+    assert_eq!(a.add_route(&[at_node(&a, n1), at_node(&a, n2)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let xo2 = (before_xo2..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+        .expect("second scissors leg");
+
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+
+    let alts = a.terminal_alt_ends(l);
+    let alt = alts.iter().find(|x| x.station == es).expect("E must be in terminal_alt_ends");
+    let used_edges: Vec<u32> = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten())
+        .map(|&p| path_edge(p))
+        .collect();
+    let unused_leg = [xo1, xo2].into_iter().find(|e| !used_edges.contains(e)).expect("one scissors leg not traversed by route");
+    assert!(alt.rows.iter().any(|row| row[0] as u32 == unused_leg), "alt rows must include unused leg {unused_leg}: {:?}", alt.rows);
+    let alt_stub_slot = a.w.net.edge_recs[stub as usize]
+        .slot_of(a.w.net.track(alt.alt_track).key)
+        .expect("alt_track slot on stub") as usize;
+    let expected_4_slot = if alt_stub_slot == 0 { 1 } else { 2 };
+    let has_4track_alt = alt.rows.iter().any(|row| {
+        let pe = row[0] as u32;
+        if !a.w.net.edge_ok(pe) || a.w.net.edge_tracks[pe as usize] != 4 {
+            return false;
+        }
+        let tracks: Vec<_> = a.w.net.piece_tracks(pe).collect();
+        let row_key = a.w.net.track(tracks[row[1] as usize]).key;
+        row_key == a.w.net.edge_recs[pe as usize].recs()[expected_4_slot].key
+    });
+    assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
+
+    let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
+    let found = [a.throat_crossover(&need, Some(false)), a.throat_crossover(&need, Some(true))];
+    assert!(found.contains(&Some(xo1)) && found.contains(&Some(xo2)), "throat_crossover must find both legs ({xo1}, {xo2}): {found:?}");
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+
+    let singles_before = singles(&a).len();
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), singles_before, "toggling Terminal off and on must lay no new crossover");
+}

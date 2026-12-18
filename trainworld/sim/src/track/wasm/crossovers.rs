@@ -8,7 +8,7 @@
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
-use crate::track::pair_walk::placement::{pair_on, split_pair, Walk};
+use crate::track::pair_walk::placement::{pair_through_joint, split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, SNAP_SLACK_M, THROAT_MAX_M};
 pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
@@ -1414,7 +1414,7 @@ impl TrackApi {
                 if seen_trail && seen_face {
                     break;
                 }
-                let Some((oe, ow, nslots)) = pair_on(net, cur_e, cur_fwd as u32, cur_slots) else { break };
+                let Some((oe, ow, nslots)) = pair_through_joint(net, cur_e, cur_fwd as u32, cur_slots) else { break };
                 if seen_walk.contains(&oe) {
                     break;
                 }

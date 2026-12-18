@@ -1152,3 +1152,50 @@ fn t6551_her_berlin_save_node1() {
     assert_eq!(b.w.net.conns_at(1), net.conns_at(1), "node 1 conns unchanged on reload");
     assert!(b.load_mended().is_empty(), "reload mends nothing: {:?}", b.load_mended());
 }
+
+/// T-6973: Anita's Leeds day-2 save: after re-picking Line 3's Regent St end (platform, then A), Line 3 turns back on
+/// both Regent St platforms via her west double crossover (legs 29 and 46) across the 2-to-4 fan at node 20.
+/// `python trainworld/tools/agent_cargo.py test t6973_her_leeds_regent_st_on_both_tracks --ignored --nocapture`
+#[test]
+#[ignore = "requires the Leeds day 2 save"]
+fn t6973_her_leeds_regent_st_on_both_tracks() {
+    let default_path = || {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save").to_string()
+        }
+    };
+    let path = std::env::var("T6973_SAVE").unwrap_or_else(|_| default_path());
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6973: no save at {path}"));
+    let converted = TrackApi::convert_save_frame(&raw, 2);
+    let mut a = TrackApi::new(-1.55, 53.8, true);
+    a.set_load_level(level);
+    assert!(a.load(if converted.is_empty() { &raw } else { &converted }), "{path} loads");
+    let line = 2u32;
+    let regent = 15u32;
+    assert_eq!(a.platform_stop(line, regent, 0, 0), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let rt_pinned = a.w.svc.lines[line as usize].round_trip[0];
+    assert_eq!(a.platform_stop(line, regent, 0, super::platforms::ANY_PLACE), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let rt_any = a.w.svc.lines[line as usize].round_trip[0];
+    assert!((rt_any - rt_pinned).abs() < 1e-6, "round trip on A ({rt_any:.3}) must match forced west turn ({rt_pinned:.3})");
+    assert!((rt_any - 587.65).abs() < 0.05, "expected ~587.65 s round trip, got {rt_any:.3}");
+
+    let alts = a.terminal_alt_ends(line);
+    let alt = alts.iter().find(|x| x.station == regent).expect("Regent St in terminal_alt_ends");
+    let alt_t = a.w.net.track(alt.alt_track);
+    assert_eq!((alt_t.piece, alt_t.key), (32, 1), "alt track must be key 1 on edge 32");
+    assert!(alt.rows.iter().any(|row| row[0] as u32 == 46), "alt rows must include leg 46: {:?}", alt.rows);
+
+    let buttons = a.line_platforms(line);
+    let faded = buttons.chunks_exact(7).any(|row| {
+        row[0] as u32 == regent && row[1] as u32 == 0 && row[4] as u32 == 1 && row[6] as i32 == 2
+    });
+    assert!(faded, "Regent St side 0 place 1 must have pin=2 (used by A)");
+
+    let xos = a.line_crossovers(line);
+    assert!(xos.contains(&29) && xos.contains(&46), "line_crossovers must hold 29 and 46: {xos:?}");
+}

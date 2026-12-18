@@ -68,6 +68,17 @@ pub(super) mod placement {
         connected_pair(net, e, w, slots, |_, _, _| true)
     }
 
+    /// Step a pair across a plain joint where the track count changes; at a fan, onto the neighbouring pair.
+    pub(in crate::track) fn pair_through_joint(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
+        pair_past_merge(net, e, w, slots).or_else(|| {
+            let (o, _) = net.plain_joint_other(net.end_node(e, w), e)?;
+            if net.edge_tracks[o as usize] <= net.edge_tracks[e as usize] {
+                return None;
+            }
+            connected_pair(net, e, w, slots, |oe, s, other| other.iter().any(|t| t.0 == oe && t.2.abs_diff(s) == 1))
+        })
+    }
+
     fn pair_past_junction(net: &Network, e: u32, w: u32, slots: [usize; 2], line: Option<&[PathEntry]>) -> Option<(u32, u32, [usize; 2])> {
         pair_past_merge(net, e, w, slots).or_else(|| {
             let n = net.end_node(e, w);
