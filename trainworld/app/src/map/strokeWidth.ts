@@ -24,6 +24,8 @@ export const TRACK_K = 0.71, LINE_K = 1.24;
 export const HSR_WHITE_SHARE = 1 / 3;
 /** Tram cables (T-2927, T-7001): each wire's offset from centre and width as shares of the stroke width. */
 export const WIRE_OFF = 0.17, WIRE_SHARE = 0.11;
+/** Tram lines' width in Line view (and the diagram) as a share of a train line's width at every zoom (Anita 12-18, T-7024). */
+export const TRAM_WIDTH = 0.75;
 
 /** The ramp a built track's stroke is scaled from, device px: Level/Speed/Profit (`overlay`) draw track on the line's */
 export const trackRampPx = (zoom: number, dpr: number, k: number, overlay: boolean) => interp(zoom, overlay ? LINE_PX : TRACK_PX) * dpr * k;
@@ -34,9 +36,9 @@ export const trackPx = (zoom: number, dpr: number, k: number, overlay: boolean) 
 /** A Line view line's width alone on its track, device px, on any piece */
 export const linePx = (zoom: number, dpr: number, k: number) => LINE_K * lineRampPx(zoom, dpr, k);
 /** One Line-view track in device pixels. The centre spacing sets the lane width once the ramp ends. */
-export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: number; share: number; t: number }) {
-  const ramp = linePx(zoom, dpr, k);
-  const lane = lanes.share * lanes.gap * dpr;
+export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: number; share: number; t: number }, tramWidth = 1) {
+  const ramp = linePx(zoom, dpr, k) * tramWidth;
+  const lane = lanes.share * lanes.gap * dpr * tramWidth;
   return ramp + (lane - ramp) * lanes.t;
 }
 /** A piece of `n` tracks `track` wide drawn as one stroke: what its tracks cover at their true spacing `G` (same units) */

@@ -130,7 +130,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   faded"; solid, so overlapping muted lines do not build up), and their trains at 55% (30%
   while stops are edited or the pointer is on a column of the group view; `?perfOff=muteThin` draws
   the lines at those strengths instead, as before T-2058), all of a selected
-  group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke thinner than a device pixel is drawn a pixel wide and that much fainter. Line and
+  group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke (or a line's white centre or tram wire) thinner than a device pixel is drawn a pixel wide and that much fainter, never hidden by a minimum-width cut-off. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - **Double track as its two tracks, close in** [T-658, `laneState` in `map/renderer.ts`, design
   notes/T-658.md]: drawing only; the track stays one piece. Every track, line, train and pick point sits at the track's

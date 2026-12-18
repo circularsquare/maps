@@ -526,8 +526,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   rounds the corner of a street on its bridge (T-3130). A pointer with no street
   within 100 m draws ordinary tram track; no street path is refused as the bus tool's are; no fit says "The streets
   are too tight here. Add a point on the way." Street track reshaped by hand becomes tram track. Both kinds look
-  alike on the map: rail's widths, lines over them too, with two thin wires along the middle, white in light
-  and near white in dark (`tramWire`, T-3006), once a stroke is wide enough. Wires on a line move onto its tracks as a
+  alike on the map: bare track takes rail's widths, Line-view tram lines (and the diagram's) are 0.75 of a train line's
+  width at every zoom (T-7024), and Traffic-view tram lines keep rider widths as rail. Tram strokes carry two thin wires
+  along the middle, white in light and near white in dark (`tramWire`, T-3006), at their true width with no cut-off
+  (drawn fainter when under a pixel, as high speed's white is). Wires on a line move onto its tracks as a
   double's tracks part (4 m from 7 to 10 px on screen), so on single track the two meet as one down its middle; bare
   track keeps one along each track once drawn apart; blueprint's only then.
 - **Snap to roads** (T-3129, rail with Regular or High speed; notes/T-3129.md): a switch in the track bar beside the

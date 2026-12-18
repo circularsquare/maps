@@ -14,6 +14,7 @@ import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHE
 import { trackIsSet, trackWay } from "../game/trackShare";
 import { backPathOf } from "./runRows";
 import { HALF_GAP_M } from "./trackStrokes";
+import { TRAM_WIDTH } from "./strokeWidth";
 
 export interface OneWayEdgeCache {
   /** Exact float64 chevron data (stride CHEVRON_STRIDE) with final peerM. */
@@ -427,7 +428,7 @@ export function buildMarks(
     const uses = new Map<number, number>();
     for (const p of l.path) uses.set(p >> 1, (uses.get(p >> 1) ?? 0) + 1);
     const at = l.stops.map((id) => nodeWorld.get(id)).filter((p) => p !== undefined);
-    trainChevrons(c.strokes, l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay, lb.sampleStrokeBase[l.id]);
+    trainChevrons(c.strokes, l.id, uses, at, l.tram ? TRAM_WIDTH : 1, F_BLUEPRINT, oneWay, lb.sampleStrokeBase[l.id]);
   }
   lap("rest.oneWayLoops");
   const jn = nodesSame && cache.nodes!.jn ? cache.nodes!.jn : s.nodes.filter((n) => n.ports >= 3 && n.platform === 0);

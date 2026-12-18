@@ -17,13 +17,11 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
-import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, TRACK_K, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: a tram stop's dot as a share of a station's */
 const TRAM_DOT = 0.7;
-/** Minimum drawn width of a tram wire, px (shares WIRE_OFF / WIRE_SHARE live in strokeWidth.ts). */
-export const WIRE_MIN_PX = 0.7;
 
 export const TEX_W = 2048;
 export const LINES_W = 1024;
@@ -360,9 +358,10 @@ void main() {
   // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
   // track crossing between two) keep the lines' shapes
   bool bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
-  float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
+  bool builtLine = u_kind == 1 && !trafficLine && !bpLine;
+  float tw = builtLine && tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // T-6066, T-6112 (track-rules R38): a stroke's scale is its kind's and look's (strokeWidth.ts), never its piece's track
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
@@ -370,8 +369,9 @@ void main() {
   float tk = turnback || trafficLine ? 1.0
     : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
-  float lineK = trafficLine ? 1.0 : tk;
-  float core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tk;
+  float lineK = trafficLine ? 1.0 : tw * tk;
+  float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * tw;
+  float core = bpShape ? u_bp.x * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);
   // lines sharing track side by side (T-1799): each a band narrower than a line, shifted across;
@@ -391,7 +391,6 @@ void main() {
   float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
   float bandW = (1.0 - bandOut) * muteW;
   float bandShare = bandOn * clamp(mix(band0.z, band1.z, along) / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
-  bool builtLine = u_kind == 1 && !trafficLine && !bpLine;
   float lv = mix(lane0, lane1, along);
   float extra = sel ? u_width.y : 0.0;
   bool full = u_full_pass == 1 || u_full_pass == 2;
@@ -612,16 +611,15 @@ void main() {
       v_stripe.w = t;
     }
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
+  // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
   } else if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
     float wireWidth = builtLine ? lineWidth : cw;
-    float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * wireWidth) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, wireWidth));
-    if (hw >= 0.1) {
-      float wireOff = u_kind == 1 && !bpLine
-        ? (lm == 0 || (lm == 2 && lfm <= 0.0) ? max(mix(${WIRE_OFF.toFixed(3)} * cw, 0.5 * pairW, t), builtLine ? innerGap + hw : 0.0) : 0.0)
-        : (lm == 0 ? ${WIRE_OFF.toFixed(3)} * cw : 0.0);
-      v_wire = vec4(bpShape || placement ? rail : u_wire, wireOff);
-      v_wire_hw = hw;
-    }
+    float hw = ${(WIRE_SHARE / 2).toFixed(3)} * wireWidth;
+    float wireOff = u_kind == 1 && !bpLine
+      ? (lm == 0 || (lm == 2 && lfm <= 0.0) ? max(mix(${WIRE_OFF.toFixed(3)} * cw, 0.5 * pairW, t), builtLine ? innerGap + hw : 0.0) : 0.0)
+      : (lm == 0 ? ${WIRE_OFF.toFixed(3)} * cw : 0.0);
+    v_wire = vec4(bpShape || placement ? rail : u_wire, wireOff);
+    v_wire_hw = hw;
     if (busway) {
       if (!bpShape && !placement) v_stroke_flags |= ROAD;
       v_wire.w = 0.0;

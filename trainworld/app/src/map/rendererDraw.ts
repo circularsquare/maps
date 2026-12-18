@@ -19,7 +19,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, bandStrength, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
@@ -171,7 +171,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
   // thin out zoomed out and as double track opens into its two tracks close in
   // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
-  const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes) * (mute?.[0] ?? 1);
+  const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes, TRAM_WIDTH) * (mute?.[0] ?? 1);
   const foldWidth = c.through && !rnd.trafficWidths ? Math.min(narrowest, c.trackCap) : narrowest;
   const bandOn = !rnd.lineBands || opt.paint || (rnd.trafficWidths && !rnd.trafficBands) ? 0 : bandStrength(wLine / dpr, lanes.gap, foldWidth / dpr);
   rnd.bandPx = bandOn * wLine / dpr;

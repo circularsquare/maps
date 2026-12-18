@@ -4,7 +4,7 @@ import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BA
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS } from "./rendererShaders";
-import { LINE_K, lineRampPx, TRACK_K } from "./strokeWidth";
+import { LINE_K, lineRampPx, TRACK_K, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -116,7 +116,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   }
 }
 
-const kinds = [TRACK_K, LINE_K, 1];
+const kinds = [LINE_K * TRAM_WIDTH, TRACK_K, LINE_K, 1];
 const full = 1 - BAND_SHARE;
 let cases = 0;
 for (const kind of kinds) {
@@ -187,9 +187,9 @@ assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)
 const lineKOf = new Function("env", `with (env) {\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
 for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   // (no `lfd` here: a built line's scale never reads its piece's track count, T-6066)
-  const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, bpShape: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
+  const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, bpShape: false, bpLine: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
   assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr})`);
-  assert(lineKOf(env(0)) === LINE_K, `all rail, tram and high-speed lines share LINE_K (tram ${tram}, high speed ${hsr})`);
+  assert(lineKOf(env(0)) === (tram ? LINE_K * TRAM_WIDTH : LINE_K), `Line view lineK is LINE_K * TRAM_WIDTH for tram, LINE_K for rail/HSR (tram ${tram}, high speed ${hsr})`);
 }
 // T-6164: two bands side by side carry about one lone line's ink at every zoom
 for (let z = 9.5; z <= 16; z += 0.5) {
