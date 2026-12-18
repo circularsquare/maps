@@ -277,7 +277,7 @@ impl TrackApi {
                     if self.write_cycle_runs(l, false, None, None) {
                         keep = self.w.net.check_line(l).is_ok();
                         if !keep {
-                            self.w.unsketch(Op::Line { id: l, data });
+                            self.w.unsketch(Op::RestoreLine { id: l, data });
                         }
                     }
                 }

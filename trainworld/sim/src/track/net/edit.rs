@@ -442,8 +442,37 @@ impl Network {
         self.set_line_with_service(id, data, false)
     }
 
-    pub(crate) fn set_line_with_service(&mut self, id: u32, data: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+    pub(crate) fn set_line_with_service(&mut self, id: u32, mut data: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
         let old = self.line_data(id);
+        if let Some(d) = &mut data {
+            if d.bus.is_none() && d.ferry.is_none() {
+                // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
+                if old.is_none() && !d.stops.is_empty() {
+                    let empty = d.runs[0].is_empty() && d.runs[1].is_empty();
+                    let stale_clone = !d.exact
+                        && !crate::track::runs::any_pinned(&d.runs)
+                        && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
+                    if empty || stale_clone {
+                        d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, None);
+                    }
+                } else if let Some(o) = &old {
+                    if d.runs == o.runs && d.stops != o.stops {
+                        d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, None);
+                    }
+                }
+                d.sync_stops(self);
+            }
+        }
+        self.write_line_with_service(id, data, old, running)
+    }
+
+    /// Put a stored line back verbatim without re-deriving `runs` or `stops` (R102).
+    pub(crate) fn put_line_with_service(&mut self, id: u32, data: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+        let old = self.line_data(id);
+        self.write_line_with_service(id, data, old, running)
+    }
+
+    fn write_line_with_service(&mut self, id: u32, data: Option<LineData>, old: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
         let before = old.clone().and_then(|d| d.built_view(self, id, running));
         // T-4249: a bus route as other bus lines' stops read it (`bus::plan_by`'s crossings), as it was and as it is
         let (was, now) = (old.as_ref().and_then(|o| o.bus.as_ref()), data.as_ref().and_then(|d| d.bus.as_ref()));
@@ -451,23 +480,6 @@ impl Network {
         match data {
             Some(mut d) => {
                 let is_rail = d.bus.is_none() && d.ferry.is_none();
-                if is_rail {
-                    // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
-                    if old.is_none() && !d.stops.is_empty() {
-                        let empty = d.runs[0].is_empty() && d.runs[1].is_empty();
-                        let stale_clone = !d.exact
-                            && !crate::track::runs::any_pinned(&d.runs)
-                            && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
-                        if empty || stale_clone {
-                            d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, None);
-                        }
-                    } else if let Some(o) = &old {
-                        if d.runs == o.runs && d.stops != o.stops {
-                            d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, None);
-                        }
-                    }
-                    d.sync_stops(self);
-                }
                 let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
                 if is_rail && super::line_runs_once(&d) {
                     d.runs[1].clear();

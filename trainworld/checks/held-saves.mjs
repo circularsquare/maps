@@ -15,7 +15,7 @@ import { maps } from './twpaths.mjs';
 
 const script = fileURLToPath(import.meta.url);
 const loadPath = /^trainworld\/sim\/src\/track\/(?:save\/|(?:save|legacy|wasm\/(?:saves|mend)|world\/load)\.rs$)/;
-const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level)\b/;
+const loadName = /\b(?:settle_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level|lay_turn|lay_line|lay_input|lay_past_split|spot_past_split|try_turns|mend_one|set_line_with_service|put_line_with_service|write_line_with_service|RestoreLine|sync_stops)\b/;
 
 export function saveLoadReason(dir, base, head) {
   const scope = ['--', 'trainworld/sim/', ':!*tests.rs', ':!**/tests/**'];

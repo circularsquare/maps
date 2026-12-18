@@ -101,7 +101,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
         // A later split can cut a piece created by an earlier split in this batch.
         let was_single = |e: u32| (net.edge_ok(e) && net.edge_recs[e as usize].n() == 1) || singles.contains(&e);
         match op {
-            Op::Line { id, data } => sets.push((*id, data.as_ref())),
+            Op::Line { id, data } | Op::RestoreLine { id, data } => sets.push((*id, data.as_ref())),
             Op::Edge { id, data } => {
                 info.track_or_station = true;
                 pieces.push(*id);

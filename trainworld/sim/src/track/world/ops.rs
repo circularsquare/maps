@@ -137,7 +137,7 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
-        Op::Line { id, data } => {
+        Op::Line { id, data } | Op::RestoreLine { id, data } => {
             match (data, net.line_data(*id)) {
                 (Some(was), Some(now)) => !was.same_service(&now),
                 (None, None) => false,
@@ -680,7 +680,9 @@ impl TrackWorld {
                 }
                 Op::Conns { node, conns: n.set_conns(node, conns) }
             }
-            Op::Line { id, data } => {
+            op @ (Op::Line { .. } | Op::RestoreLine { .. }) => {
+                let restore = matches!(op, Op::RestoreLine { .. });
+                let (Op::Line { id, data } | Op::RestoreLine { id, data }) = op else { unreachable!() };
                 let gone = data.is_none();
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
                 // keeps each in the other direction; the undo gives them back
@@ -713,8 +715,12 @@ impl TrackWorld {
                     None
                 };
                 let running = self.svc.lines.get(id as usize).is_some_and(|s| s.running);
-                let old = self.net.set_line_with_service(id, data, running)?;
-                let inv = Op::Line { id, data: old };
+                let old = if restore {
+                    self.net.put_line_with_service(id, data, running)?
+                } else {
+                    self.net.set_line_with_service(id, data, running)?
+                };
+                let inv = Op::RestoreLine { id, data: old };
                 // T-3742: a line removed holds none of its rows; its undo holds them again
                 let held = if gone { super::nudge::release(&mut self.net, id) } else { vec![] };
                 let mut back = vec![inv];
