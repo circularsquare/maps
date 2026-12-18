@@ -34,6 +34,26 @@ export const ROW_SLOT = [0, 3, 4] as const;
 
 export const profileOf = (line: number, run: number, slot: number, v = 0): number => ((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + v;
 export const profileLine = (p: number): number => Math.floor(p / PROFILES_PER_LINE);
+
+const byLine = new WeakMap<Float32Array, { offsets: Int32Array; indices: Int32Array }>();
+
+/** Guard and culling count return rows differently, so only the trip buffer defines this index. */
+export function tripsByLine(trips: Float32Array) {
+  const cached = byLine.get(trips);
+  if (cached) return cached;
+  const count = trips.length / 2;
+  let lines = 0;
+  for (let i = 0; i < count; i++) lines = Math.max(lines, profileLine(trips[i * 2]) + 1);
+  const offsets = new Int32Array(lines + 1), indices = new Int32Array(count);
+  for (let i = 0; i < count; i++) offsets[profileLine(trips[i * 2]) + 1]++;
+  for (let l = 1; l <= lines; l++) offsets[l] += offsets[l - 1];
+  const cursor = offsets.slice(0, lines);
+  for (let i = 0; i < count; i++) indices[cursor[profileLine(trips[i * 2])]++] = i;
+  const index = { offsets, indices };
+  byLine.set(trips, index);
+  return index;
+}
+
 export const profileRun = (p: number): number => Math.floor(p / PROFILES_PER_RUN) % 2;
 export const profileSlot = (p: number): number => Math.floor(p / PROFILE_VARS) % SLOTS;
 export const profileVar = (p: number): number => p % PROFILE_VARS;

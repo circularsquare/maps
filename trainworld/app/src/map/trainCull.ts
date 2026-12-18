@@ -4,7 +4,7 @@
 
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carsOf, type NetworkBuffers } from "./networkTypes";
-import { profileLine, tripDrawn } from "./profiles";
+import { tripDrawn, tripsByLine } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { EARTH_C, kAtY, type Anchor } from "./geo";
 import { CameraKey, clipToCss, InstanceGather, mercToCss, type Camera, type FloatAttr, type LocalCamera } from "./gl";
@@ -115,12 +115,6 @@ export class TrainIndex {
   /** Per block of `lb`: 1 if visible for the cached camera, 0 otherwise. */
   private blockVis = new Uint8Array(0);
 
-  /** Per-epoch CSR mapping `line -> trip indices` in `0 .. tripCount - 1`. */
-  private trips: Float32Array | null = null;
-  private tripCount = -1;
-  private lineOff = new Int32Array(0);
-  private lineTrips = new Int32Array(0);
-
   /** Camera cache for `visLines` and `blockVis`. */
   private cam = new CameraKey();
   private visLines = new Int32Array(0);
@@ -177,29 +171,6 @@ export class TrainIndex {
     this.blockVis = new Uint8Array(lb.box.length / 4);
     if (this.visLines.length < lineCount) this.visLines = new Int32Array(lineCount);
     this.cam.reset();
-    this.trips = null;
-    this.tripCount = -1;
-  }
-
-  private syncTrips(trips: Float32Array, tripCount: number) {
-    this.trips = trips;
-    this.tripCount = tripCount;
-    const lc = this.lineCount;
-    const off = new Int32Array(lc + 1);
-    for (let i = 0; i < tripCount; i++) {
-      const l = profileLine(Math.round(trips[i * 2]));
-      if (l >= 0 && l < lc) off[l + 1]++;
-    }
-    for (let l = 1; l <= lc; l++) off[l] += off[l - 1];
-    const total = off[lc];
-    const lt = new Int32Array(total);
-    const cur = off.slice(0, lc);
-    for (let i = 0; i < tripCount; i++) {
-      const l = profileLine(Math.round(trips[i * 2]));
-      if (l >= 0 && l < lc) lt[cur[l]++] = i;
-    }
-    this.lineOff = off;
-    this.lineTrips = lt;
   }
 
   private boxVisible(x0: number, y0: number, x1: number, y1: number, cam: Camera, a: Anchor, lc: LocalCamera, w: number, h: number, margin: number): boolean {
@@ -266,19 +237,18 @@ export class TrainIndex {
     isSnap: boolean,
   ): TrainQuery {
     if (this.net !== n) this.syncNetwork(n, a);
-    if (this.trips !== trips || this.tripCount !== tripCount) this.syncTrips(trips, tripCount);
     this.updateCamera(cam, a, lc, w, h, margin, isSnap);
 
     const maxGather = Math.min(TRAIN_GATHER_MAX, Math.floor(tripCount * 0.75));
     const lb = this.lb!, first = lb.first, bVis = this.blockVis;
-    const lineOff = this.lineOff, lineTrips = this.lineTrips;
+    const { offsets: lineOff, indices: lineTrips } = tripsByLine(trips);
     const meta = n.meta, T = n.lineTable, lineCars = n.lineCars;
     const frame = this.frame;
     let visCount = 0, maxCars = 1;
 
     for (let vi = 0; vi < this.visLineCount; vi++) {
       const l = this.visLines[vi];
-      if (hiddenLines.has(l)) continue;
+      if (hiddenLines.has(l) || l >= lineOff.length - 1) continue;
       const start = lineOff[l], endOff = lineOff[l + 1];
       if (start === endOff) continue;
       const rawCars = lineCars?.[l] ?? 8;
