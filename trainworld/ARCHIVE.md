@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7040 [P3] {L:borders} Why Cambodia commutes between zones 6x its census (2026-12-18): Commute length drives it, not Phnom Penh's zone: at the 5 km floor 22 per 100 work in another district against 1.86 in the census; 97% of the dense city is in phn; jobs placement about 15-20%. Fix proposed as T-7041 (needs her yes)
 - T-7024 [P2] {L:map-look} Tram lines at 0.75 width in Line view (2026-12-18): TRAM_WIDTH 0.75 back as one owner for Line view; WIRE_MIN_PX cut-off removed so thin wires draw faint. Close check (Neon): done.
 - T-6989 [P2] {L:borders} Cambodia no-cut fit prepared, its held fixes riding along (2026-12-18): Solved with no cut at 5 km in one job with its airport and census fixes (t5571-kh-build); between 5.50 to 4.94 against census 0.8, accepted by her 12-18 ('prob fine to just keep going'); the gap is T-7040.
 - T-7006 [P2] {L:track-rework} Placement past a fan pairs tracks like the finder (2026-12-18): Plan 2: one throat_walk shared by finder, scissors legs and map rows; placement unchanged from master; full suite 1064 passed. Close check (Claude Opus): done.

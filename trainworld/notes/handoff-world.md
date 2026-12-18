@@ -22,8 +22,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine DONE 12-18
    (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia solved and shipped 12-18
    (one job, t5571-kh-build; T-2107 closed): between 5.50 -> 4.94 against census about 0.8, flows mostly phn out to
-   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed; T-7040 (why)
-   running as agent t7040-diag (read-only, scratch/t7040). Thailand with Myanmar running (t4366-origins,
+   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed; T-7040 done (commute length, not phn's zone), fix T-7041 asked of her 12-18
+   (scratch/t7040/findings.md). Thailand with Myanmar running (t4366-origins,
    runner b55s4hus7 from 17:26): approve on the fit board when it ends. Turkey queued after it (t4562-ankara,
    about 4 h, 6 cores; table row). Then prepare India, Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
