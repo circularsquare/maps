@@ -14637,7 +14637,7 @@
    "order": 147,
    "id": "amm",
    "name": "Amman",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "JOR"
@@ -14696,10 +14696,42 @@
       "86222999B75802458029993",
       "86222999B81424774794690"
      ]
-    }
+    },
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
-    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+    "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)",
+    "pop_vs_fua": "GHS-FUA 567 is a 2015 count: GHS-POP 2025 inside its own outline is 6.85M (1.66x), Zarqa included; growth, not extra units (T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 45.6,
+     "stations": 3.4,
+     "places": 3.8,
+     "routes": 171.0,
+     "merge": 1.9,
+     "everyday": 2.1
+    },
+    "built": "2026-12-18T00:32:36",
+    "built_sha": {
+     "json_sha256": "14d6c35ad9c0ee83ffa4067843d1524d9f22c3035b692007e904657bd38d4e24",
+     "bin_sha256": "e317812c6e0cd72e09b92866215392fdc7f5a78a61e4f50f8cc2b105f28ad626"
+    },
+    "built_on": "bdc7723ed0c4c2b4",
+    "reason": "gate: pop_vs_fua 1.6620409710313435 4,123,100 in Amman",
+    "gate": {
+     "fail": [
+      "pop_vs_fua 1.6620409710313435 4,123,100 in Amman"
+     ],
+     "warn": [
+      "jobs_per_resident 0.23335408686331105",
+      "top_school_cell_pupils 6942.03564453125"
+     ]
+    },
+    "parked": "2026-12-18T00:37:17",
+    "ran_on": "3ad83fec10657ed3"
    }
   },
   {
@@ -17401,7 +17433,7 @@
    "order": 178,
    "id": "daa",
    "name": "Damascus",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -17474,10 +17506,43 @@
       "7960031B44318198331688",
       "7960031B79445034646547"
      ]
-    }
+    },
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 35.2,
+     "stations": 1.7,
+     "places": 2.7,
+     "routes": 39.8,
+     "merge": 2.0,
+     "everyday": 1.6
+    },
+    "built": "2026-12-18T00:30:12",
+    "built_sha": {
+     "json_sha256": "c1b8fa990086b919bd947e8ee5dfff2cc189f554ae5266b1da749c23c7a43632",
+     "bin_sha256": "b7fc9a64d5c9052f71c9b1a0a1b895fc7a53392f6a4c86ed1785c3dd0a4f4033"
+    },
+    "built_on": "bca14357ff034f96",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.8190632556092456",
+      "pop_vs_fua 1.3056669832411405",
+      "pop_vs_ghsl 0.8187559310703936",
+      "jobs_per_resident 0.2282096474011029",
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c1b8fa990086b919bd947e8ee5dfff2cc189f554ae5266b1da749c23c7a43632",
+     "bin_sha256": "b7fc9a64d5c9052f71c9b1a0a1b895fc7a53392f6a4c86ed1785c3dd0a4f4033"
+    }
    }
   },
   {
@@ -23406,7 +23471,7 @@
    "order": 249,
    "id": "alp",
    "name": "Aleppo",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -23457,10 +23522,42 @@
       "7960031B12353284369973",
       "7960031B5289602215073"
      ]
-    }
+    },
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 32.7,
+     "stations": 1.6,
+     "places": 2.7,
+     "routes": 42.3,
+     "merge": 1.6,
+     "everyday": 1.8
+    },
+    "built": "2026-12-18T00:30:13",
+    "built_sha": {
+     "json_sha256": "bb1da986b2d47f6ec4266245c9689bbfe27863646f2ec68d40e27cc471af43c0",
+     "bin_sha256": "03fae552d7bcf7ce39027f34bbaa78981dd4a85ad641c4db840aee26f081d868"
+    },
+    "built_on": "5a6cdce97375649c",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7826788312372904",
+      "pop_vs_ghsl 0.7837189782582036",
+      "jobs_per_resident 0.22820964751407924",
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "bb1da986b2d47f6ec4266245c9689bbfe27863646f2ec68d40e27cc471af43c0",
+     "bin_sha256": "03fae552d7bcf7ce39027f34bbaa78981dd4a85ad641c4db840aee26f081d868"
+    }
    }
   },
   {
@@ -33093,7 +33190,8 @@
     "gate_sha": {
      "json_sha256": "c84a0d4f80e918a4ea372c06168feaa18b8fcd74e2965ab2749dbc3f8968dba4",
      "bin_sha256": "82b5be743964d7efc82206db98b96ffe0e7f3bf1e8f5ff3eef1b6e3df3dcad2c"
-    }
+    },
+    "claim": "20261218-002506"
    }
   },
   {
@@ -453291,7 +453389,7 @@
    "id": "idl",
    "name": "Idlib",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453402,10 +453500,42 @@
      "Bulbul",
      "Ma'btali",
      "Qourqeena"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 37.1,
+     "stations": 7.2,
+     "places": 3.6,
+     "routes": 101.3,
+     "merge": 3.1,
+     "everyday": 2.0
+    },
+    "built": "2026-12-18T00:31:26",
+    "built_sha": {
+     "json_sha256": "b477946c0c059d2986cb591a29bc98b66e944d0c93a81553ae8b1e01b9612c48",
+     "bin_sha256": "b5c5e59ed97051e4cbc2e6f774f4e8a8844cdc8ea82d4006e81cb2ca501861eb"
+    },
+    "built_on": "fa5f602660020411",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7953361978240955",
+      "pop_vs_ghsl 0.7913048420628631",
+      "jobs_per_resident 0.22820964687753853",
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "b477946c0c059d2986cb591a29bc98b66e944d0c93a81553ae8b1e01b9612c48",
+     "bin_sha256": "b5c5e59ed97051e4cbc2e6f774f4e8a8844cdc8ea82d4006e81cb2ca501861eb"
+    }
    }
   },
   {
@@ -453413,7 +453543,7 @@
    "id": "auw",
    "name": "As Suwayda",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453508,10 +453638,42 @@
      "Thibeen",
      "Gharyeh",
      "Quneitra"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 31.9,
+     "stations": 3.1,
+     "places": 3.1,
+     "routes": 41.7,
+     "merge": 1.7,
+     "everyday": 1.8
+    },
+    "built": "2026-12-18T00:31:41",
+    "built_sha": {
+     "json_sha256": "4727d855f16868ec47abccc2516e9251095c561208718d64d820f06ad65b75a7",
+     "bin_sha256": "5123697b2e7a14b35167f54de1877df18be37288482b19c395045901161ef74c"
+    },
+    "built_on": "df76ee0a1cd5d2d9",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7843132365244854",
+      "pop_vs_ghsl 0.7848203152694081",
+      "jobs_per_resident 0.22820964795428977",
+      "top_school_cell_pupils 6013.021484375"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "4727d855f16868ec47abccc2516e9251095c561208718d64d820f06ad65b75a7",
+     "bin_sha256": "5123697b2e7a14b35167f54de1877df18be37288482b19c395045901161ef74c"
+    }
    }
   },
   {
@@ -453680,7 +453842,8 @@
     "gate_sha": {
      "json_sha256": "207f485fe0fed10d8166c40a61dfdf4cd5e21c7fba3003017652187af40fc0bf",
      "bin_sha256": "2e00f553729c38edf1ca024145e048327f6433e0c8a7fdd1e456a440ab1a79af"
-    }
+    },
+    "claim": "20261218-002506"
    }
   },
   {
@@ -453688,7 +453851,7 @@
    "id": "qam",
    "name": "Qamishli",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453751,10 +453914,40 @@
      "Ya'robiyah",
      "Areesheh",
      "Hole"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 50.1,
+     "stations": 24.7,
+     "places": 2.8,
+     "routes": 43.7,
+     "merge": 2.5,
+     "everyday": 2.2
+    },
+    "built": "2026-12-18T00:32:22",
+    "built_sha": {
+     "json_sha256": "a4b34cb339a4b58260c0e2362d992f71a00cbbcec28fac36df021f9227c5c31f",
+     "bin_sha256": "d32ef8d512557d96a7828cdffed5e6392882295535787c4cf7081422dddfb301"
+    },
+    "built_on": "0c714cd2a8f0fdf4",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_ghsl 0.8466140798948383",
+      "jobs_per_resident 0.22820964704955465"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "a4b34cb339a4b58260c0e2362d992f71a00cbbcec28fac36df021f9227c5c31f",
+     "bin_sha256": "d32ef8d512557d96a7828cdffed5e6392882295535787c4cf7081422dddfb301"
+    }
    }
   },
   {
@@ -453762,7 +453955,7 @@
    "id": "mjx",
    "name": "Manbij",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453831,10 +454024,42 @@
      "Banan",
      "Ar-Ra'ee",
      "Hajeb"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 35.3,
+     "stations": 8.1,
+     "places": 2.4,
+     "routes": 46.8,
+     "merge": 2.4,
+     "everyday": 2.7
+    },
+    "built": "2026-12-18T00:33:06",
+    "built_sha": {
+     "json_sha256": "e27f54e5b66357d75c274902d6fb10266d508b063c88f2d77a32b67abfa5bfde",
+     "bin_sha256": "2102ffbb736e13a60c24a92bb035a5fcc0dd9aa61cd12a004abeb79879e2949c"
+    },
+    "built_on": "32e79a6515f447b5",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7901709693683938",
+      "pop_vs_ghsl 0.7908068959317669",
+      "jobs_per_resident 0.22820964689057763",
+      "top_school_cell_pupils 5999.99951171875"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "e27f54e5b66357d75c274902d6fb10266d508b063c88f2d77a32b67abfa5bfde",
+     "bin_sha256": "2102ffbb736e13a60c24a92bb035a5fcc0dd9aa61cd12a004abeb79879e2949c"
+    }
    }
   },
   {
@@ -453842,7 +454067,7 @@
    "id": "hms",
    "name": "Homs",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453897,10 +454122,41 @@
      "Mahin",
      "Farqalas",
      "Sadad"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 37.5,
+     "stations": 2.8,
+     "places": 2.5,
+     "routes": 50.0,
+     "merge": 1.7,
+     "everyday": 2.4
+    },
+    "built": "2026-12-18T00:33:20",
+    "built_sha": {
+     "json_sha256": "f3cc68a26d3c0316e1d95b7f6a0d6803a76490acbcfc179fea1c5a0814b8f474",
+     "bin_sha256": "78a7dd3e98f38e9345b4721765dbc79c1a7861de0d7504719bd43bd301846dce"
+    },
+    "built_on": "2f1c5692c727b3be",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "area_km2 41524.752261995854",
+      "jobs_per_resident 0.22820964675648112",
+      "top_school_cell_pupils 5011.0986328125"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "f3cc68a26d3c0316e1d95b7f6a0d6803a76490acbcfc179fea1c5a0814b8f474",
+     "bin_sha256": "78a7dd3e98f38e9345b4721765dbc79c1a7861de0d7504719bd43bd301846dce"
+    }
    }
   },
   {
@@ -453908,7 +454164,7 @@
    "id": "ltk",
    "name": "Latakia",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -453983,10 +454239,40 @@
      "Harf Elmseitra",
      "Jobet Berghal",
      "Kasab"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 30.5,
+     "stations": 3.3,
+     "places": 3.8,
+     "routes": 20.8,
+     "merge": 1.8,
+     "everyday": 2.2
+    },
+    "built": "2026-12-18T00:33:27",
+    "built_sha": {
+     "json_sha256": "b5e35699abb1e41c98491741bb10e887f8bdd91f29274b7479177fc870c57705",
+     "bin_sha256": "07eeaf1ac8f05e7e311a434b6a9f4fd31f3b1cf0776366b3d70f0f02e70997dc"
+    },
+    "built_on": "2676a41e081e9a41",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.2282096471673145",
+      "top_school_cell_pupils 5999.99951171875"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "b5e35699abb1e41c98491741bb10e887f8bdd91f29274b7479177fc870c57705",
+     "bin_sha256": "07eeaf1ac8f05e7e311a434b6a9f4fd31f3b1cf0776366b3d70f0f02e70997dc"
+    }
    }
   },
   {
@@ -453994,7 +454280,7 @@
    "id": "aaq",
    "name": "Ar-Raqqa",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454045,10 +454331,41 @@
      "Ein Issa",
      "Maadan",
      "Jurneyyeh"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 45.1,
+     "stations": 17.3,
+     "places": 2.6,
+     "routes": 29.4,
+     "merge": 1.7,
+     "everyday": 2.1
+    },
+    "built": "2026-12-18T00:34:17",
+    "built_sha": {
+     "json_sha256": "0f8df544afaf907266bfb0a34d4cb77f8a6bf98806ffefbbf00d5c759d2e97ee",
+     "bin_sha256": "81a1a9d9f3326de72623d9caa132db7be62a054f1b9cbccee0d5e1ad583ec4a4"
+    },
+    "built_on": "6b86274b4884de10",
+    "gated": "2026-12-18T00:37:01",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22820964744259034",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "0f8df544afaf907266bfb0a34d4cb77f8a6bf98806ffefbbf00d5c759d2e97ee",
+     "bin_sha256": "81a1a9d9f3326de72623d9caa132db7be62a054f1b9cbccee0d5e1ad583ec4a4"
+    }
    }
   },
   {
@@ -454056,7 +454373,7 @@
    "id": "hmx",
    "name": "Hama",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454105,10 +454422,39 @@
      "Oqeirbat",
      "As-Saan",
      "Eastern Bari"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 30.3,
+     "stations": 2.2,
+     "places": 2.4,
+     "routes": 35.4,
+     "merge": 1.7,
+     "everyday": 1.7
+    },
+    "built": "2026-12-18T00:34:22",
+    "built_sha": {
+     "json_sha256": "25259e4cba75870fb369b0e73ab97e86fa05c763940727f22d174514df9643ee",
+     "bin_sha256": "ccdb3101ad572f3cfd9fcb22f65b0248d6acc159950843712d064c954d948e97"
+    },
+    "built_on": "494355d146ac1e2a",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.2282096468021323"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "25259e4cba75870fb369b0e73ab97e86fa05c763940727f22d174514df9643ee",
+     "bin_sha256": "ccdb3101ad572f3cfd9fcb22f65b0248d6acc159950843712d064c954d948e97"
+    }
    }
   },
   {
@@ -454116,7 +454462,7 @@
    "id": "hjn",
    "name": "Hajin",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454161,10 +454507,43 @@
      "Thiban",
      "Susat",
      "Jalaa"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 30.5,
+     "stations": 9.0,
+     "places": 3.2,
+     "routes": 13.2,
+     "merge": 1.4,
+     "everyday": 1.6
+    },
+    "built": "2026-12-18T00:34:23",
+    "built_sha": {
+     "json_sha256": "fa929ed95acefcb58c822b1bbeb09f27e5d1f4533352aad8d151b936272f2c75",
+     "bin_sha256": "2a3555d2c9f94a08163e1effeb806bc24f5b331e8404e70beddc82c7bcf57649"
+    },
+    "built_on": "f893c42f94467e17",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "pop_vs_plan 0.7777113764260668",
+      "pop_vs_ghsl 0.7773112998789237",
+      "jobs_per_resident 0.22820964644084288",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "fa929ed95acefcb58c822b1bbeb09f27e5d1f4533352aad8d151b936272f2c75",
+     "bin_sha256": "2a3555d2c9f94a08163e1effeb806bc24f5b331e8404e70beddc82c7bcf57649"
+    }
    }
   },
   {
@@ -454172,7 +454551,7 @@
    "id": "drz",
    "name": "Deir-ez-Zor",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454217,10 +454596,41 @@
      "Sur",
      "Muhasan",
      "Khasham"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 38.4,
+     "stations": 22.0,
+     "places": 2.5,
+     "routes": 18.8,
+     "merge": 2.4,
+     "everyday": 2.1
+    },
+    "built": "2026-12-18T00:34:57",
+    "built_sha": {
+     "json_sha256": "cf3c3408f341519d3e322dcf6e5d7e3bcc464cc4f9eb74b8634fc4efb82352a7",
+     "bin_sha256": "0b9b38a9ccc0e1f6f0f399b7fb44de50a4eca51ae9bb9e76d4a34e49ccba3980"
+    },
+    "built_on": "bab6de5af109dbe5",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.8218181595047408",
+      "pop_vs_ghsl 0.8222736485656269",
+      "jobs_per_resident 0.22820964752315473"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "cf3c3408f341519d3e322dcf6e5d7e3bcc464cc4f9eb74b8634fc4efb82352a7",
+     "bin_sha256": "0b9b38a9ccc0e1f6f0f399b7fb44de50a4eca51ae9bb9e76d4a34e49ccba3980"
+    }
    }
   },
   {
@@ -454228,7 +454638,7 @@
    "id": "nsa",
    "name": "Nashabiyeh",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454281,10 +454691,42 @@
      "Ma'loula",
      "Esal El-Ward",
      "Sabe Byar"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 37.6,
+     "stations": 1.7,
+     "places": 2.2,
+     "routes": 22.8,
+     "merge": 1.6,
+     "everyday": 2.0
+    },
+    "built": "2026-12-18T00:35:27",
+    "built_sha": {
+     "json_sha256": "30b8d2ab2ea4b8d6f69df6bce138e379ecba8822f645a0ba90818e483c1390cc",
+     "bin_sha256": "a5dcc11812953452deff715a10c454a8d236a0bc62f4353cb91f1fb7defc11f5"
+    },
+    "built_on": "f0d62225ebad9848",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7701408042643105",
+      "pop_vs_ghsl 0.7728932617336519",
+      "jobs_per_resident 0.2282096454937275",
+      "top_school_cell_pupils 6000.0"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "30b8d2ab2ea4b8d6f69df6bce138e379ecba8822f645a0ba90818e483c1390cc",
+     "bin_sha256": "a5dcc11812953452deff715a10c454a8d236a0bc62f4353cb91f1fb7defc11f5"
+    }
    }
   },
   {
@@ -454292,7 +454734,7 @@
    "id": "aae",
    "name": "Ar-Rastan",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SYR"
@@ -454329,10 +454771,44 @@
      "Ar-Rastan",
      "Talbiseh",
      "Ein Elniser"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 24.5,
+     "stations": 1.9,
+     "places": 2.3,
+     "routes": 9.2,
+     "merge": 1.2,
+     "everyday": 1.7
+    },
+    "built": "2026-12-18T00:37:28",
+    "built_sha": {
+     "json_sha256": "7f67b2fa1abeb06902e39972b97fa1cc9c9478543895ca5d159d547c80bcec39",
+     "bin_sha256": "30bef81fcc78c28ac3c43764b6b238aca8f48cfb1f3c9624a85def6401175d26"
+    },
+    "built_on": "eda578c4a3c8325a",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "pop_vs_plan 0.8318315696857673",
+      "pop_vs_ghsl 0.8190377706356723",
+      "jobs_per_resident 0.2282096465340968",
+      "top_school_cell_pupils 6060.17626953125",
+      "fleet_range 4"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "7f67b2fa1abeb06902e39972b97fa1cc9c9478543895ca5d159d547c80bcec39",
+     "bin_sha256": "30bef81fcc78c28ac3c43764b6b238aca8f48cfb1f3c9624a85def6401175d26"
+    }
    }
   },
   {
@@ -454340,7 +454816,7 @@
    "id": "skb",
    "name": "Saida",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "LBN"
@@ -454387,7 +454863,37 @@
      "Marjaayoun",
      "Jezzine",
      "Hasbaya"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 18.2,
+     "stations": 3.8,
+     "places": 4.6,
+     "routes": 38.3,
+     "merge": 2.0,
+     "everyday": 2.4
+    },
+    "built": "2026-12-18T00:39:13",
+    "built_sha": {
+     "json_sha256": "0f05b6fce1cd65ade457d8d706c5ca5dfccb28d1ab778ca7ebe63586c5a0f5f8",
+     "bin_sha256": "0a34a501e7344a6785c7107699aac70fb48eba29147145c21d72d27f57994d8b"
+    },
+    "built_on": "ff70b690073a20b8",
+    "gated": "2026-12-18T00:43:35",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6152.6162109375",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "0f05b6fce1cd65ade457d8d706c5ca5dfccb28d1ab778ca7ebe63586c5a0f5f8",
+     "bin_sha256": "0a34a501e7344a6785c7107699aac70fb48eba29147145c21d72d27f57994d8b"
+    }
    }
   },
   {
@@ -454395,7 +454901,7 @@
    "id": "tpl",
    "name": "Tripoli",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "LBN"
@@ -454442,7 +454948,38 @@
     "origin_was": [
      35.9625,
      34.5144
-    ]
+    ],
+    "rebuilt_for": "T-6853"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 14.6,
+     "stations": 3.3,
+     "places": 3.0,
+     "routes": 19.6,
+     "merge": 1.5,
+     "everyday": 1.8
+    },
+    "built": "2026-12-18T00:38:49",
+    "built_sha": {
+     "json_sha256": "c0d033f7d1cc94512f466e25d43cb010b324a8bb59c4f670369267ca98b2294f",
+     "bin_sha256": "69ba9d6c9b6e9983b03ed20c07ca6c3a5a459a08103498da89650d5b969009ca"
+    },
+    "built_on": "5e10115e11b1a28a",
+    "gated": "2026-12-18T00:43:35",
+    "gate": {
+     "warn": [
+      "pop_vs_ghsl_other 1.4487156740294076",
+      "top_school_cell_pupils 6428.51123046875",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c0d033f7d1cc94512f466e25d43cb010b324a8bb59c4f670369267ca98b2294f",
+     "bin_sha256": "69ba9d6c9b6e9983b03ed20c07ca6c3a5a459a08103498da89650d5b969009ca"
+    }
    }
   },
   {
@@ -454450,7 +454987,7 @@
    "id": "beq",
    "name": "Baalbek",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "LBN"
@@ -454491,7 +455028,37 @@
      "West Bekaa",
      "Hermel",
      "Rachaya"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 22.4,
+     "stations": 3.1,
+     "places": 2.5,
+     "routes": 36.5,
+     "merge": 1.4,
+     "everyday": 1.9
+    },
+    "built": "2026-12-18T00:40:00",
+    "built_sha": {
+     "json_sha256": "5053c90675c3e64d22a68ef1b2df7c0354fb73e6bc3e04fc5fec8e5256599e4f",
+     "bin_sha256": "382df7ee8c7ef510afbc8673a193b5acf1452037bb408661fa81d612f548363e"
+    },
+    "built_on": "1b4afc004783b8ac",
+    "gated": "2026-12-18T00:43:35",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6018.72021484375",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "5053c90675c3e64d22a68ef1b2df7c0354fb73e6bc3e04fc5fec8e5256599e4f",
+     "bin_sha256": "382df7ee8c7ef510afbc8673a193b5acf1452037bb408661fa81d612f548363e"
+    }
    }
   },
   {
@@ -454499,7 +455066,7 @@
    "id": "ird",
    "name": "Irbid",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "JOR"
@@ -454548,10 +455115,41 @@
      "Irbid",
      "Hariema",
      "Kora"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 21.8,
+     "stations": 1.5,
+     "places": 2.4,
+     "routes": 20.5,
+     "merge": 1.2,
+     "everyday": 1.5
+    },
+    "built": "2026-12-18T00:38:01",
+    "built_sha": {
+     "json_sha256": "9beba96b159ba049ee1b6bb415c984b7be30bbb775a68d1c5ac5c83514d3e068",
+     "bin_sha256": "710a72805652d1e696e1830f90ccc247e3ead48e0c1b2c28711e7a25f5f61076"
+    },
+    "built_on": "8f83fad422c5fce1",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.23335408723475926",
+      "top_school_cell_pupils 6109.64453125",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "9beba96b159ba049ee1b6bb415c984b7be30bbb775a68d1c5ac5c83514d3e068",
+     "bin_sha256": "710a72805652d1e696e1830f90ccc247e3ead48e0c1b2c28711e7a25f5f61076"
+    }
    }
   },
   {
@@ -454559,7 +455157,7 @@
    "id": "mdv",
    "name": "Madaba",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "JOR"
@@ -454612,10 +455210,40 @@
      "Dair Alla",
      "Dhiban",
      "Kofranjah"
-    ]
+    ],
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 31.5,
+     "stations": 2.6,
+     "places": 3.8,
+     "routes": 89.6,
+     "merge": 1.5,
+     "everyday": 1.6
+    },
+    "built": "2026-12-18T00:37:09",
+    "built_sha": {
+     "json_sha256": "d853056ba2d4d3cc6325ca6f9b73d169a6874a9b5584d80d8ba7e0bebb06a103",
+     "bin_sha256": "dc82724ab5f84cd1ef9a3eaab777e5fa66b4abebfc3c16a455357da7fcfdf1c8"
+    },
+    "built_on": "1f04db4bffb6376a",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.23335408717663486",
+      "top_school_cell_pupils 6172.90966796875"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "d853056ba2d4d3cc6325ca6f9b73d169a6874a9b5584d80d8ba7e0bebb06a103",
+     "bin_sha256": "dc82724ab5f84cd1ef9a3eaab777e5fa66b4abebfc3c16a455357da7fcfdf1c8"
+    }
    }
   },
   {
@@ -454623,7 +455251,7 @@
    "id": "aqa",
    "name": "Al-Aqaba",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "JOR"
@@ -454693,10 +455321,42 @@
     "hand_edit": {
      "task": "T-6853",
      "why": "Wadi Araba in no row (82% of its GHSL people in bse's pack); Aqaba governorate"
-    }
+    },
+    "rebuilt_for": "T-6853"
    },
    "gate_relax": {
     "jobs_per_resident": "World Bank jobs a resident SY 0.228, JO 0.233, under the gate's 0.25 (as Iraq, Afghanistan; T-6853)"
+   },
+   "run": {
+    "claim": "20261218-002506",
+    "run_batch": "20261218-002506",
+    "steps": {
+     "build": 36.6,
+     "stations": 2.3,
+     "places": 2.3,
+     "routes": 30.7,
+     "merge": 1.5,
+     "everyday": 2.1
+    },
+    "built": "2026-12-18T00:36:45",
+    "built_sha": {
+     "json_sha256": "27deb75fa637e6ce05b21505bd8c20e8848c5cb4c3040e46651939a83f0cac39",
+     "bin_sha256": "19b61637a282e71ab2f302639b3422015aa226ca5ed20da5d85a9c11ec233d01"
+    },
+    "built_on": "ec055b2a874d075d",
+    "gated": "2026-12-18T00:41:19",
+    "gate": {
+     "warn": [
+      "area_km2 45877.53671508513",
+      "jobs_per_resident 0.2333540874331942",
+      "top_school_cell_pupils 6115.14599609375",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "27deb75fa637e6ce05b21505bd8c20e8848c5cb4c3040e46651939a83f0cac39",
+     "bin_sha256": "19b61637a282e71ab2f302639b3422015aa226ca5ed20da5d85a9c11ec233d01"
+    }
    }
   }
  ],
