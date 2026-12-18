@@ -480,7 +480,7 @@
     },
     {
       "id": "t4366-mwh-plan",
-      "task": "T-4366",
+      "task": "T-6993",
       "what": "Move the centre out of Mehrabpur and into Thari Mirwah.",
       "cores": 1,
       "writes": [
@@ -488,9 +488,9 @@
       ],
       "hold": {
         "until": [
-          "T-6646"
+          "T-6993"
         ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "why": "rides with Pakistan's no-cut solve; its mwh rebuild is to be added to Pakistan's combined job (notes/no-cut-plan.md)"
       },
       "after": [],
       "cmd": [
@@ -503,7 +503,7 @@
     },
     {
       "id": "t4366-mso-plan",
-      "task": "T-4366",
+      "task": "T-6990",
       "what": "Move the centre across the Moei into Mae Sot.",
       "cores": 1,
       "writes": [
@@ -511,13 +511,11 @@
       ],
       "hold": {
         "until": [
-          "T-6646"
+          "T-6990"
         ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "why": "prepared; waits for her answer on Cambodia's 4.94 against 0.8 at 5 km, since Thailand at 5 km may show the same (asked 12-18)"
       },
-      "after": [
-        "t4366-mwh-plan"
-      ],
+      "after": [],
       "cmd": [
         "{py}",
         "-I",
@@ -528,8 +526,8 @@
     },
     {
       "id": "t4366-origins",
-      "task": "T-4366",
-      "what": "Mirwah and Mae Sot built again with their centres on their own town (Thari Mirwah, Mae Sot), then the joins for Pakistan and for Thailand with Myanmar, and a freeze",
+      "task": "T-6990",
+      "what": "Mae Sot (mso) built again with its centre on its own town, then Thailand and Myanmar joined with no cut at 5 km (T-6990) and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -537,7 +535,7 @@
         "trainworld/pipeline/world_run.py",
         "rebuild",
         "T-4366",
-        "mwh,mso",
+        "mso",
         "--jobs",
         "{cores}"
       ],
@@ -553,9 +551,9 @@
       "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
       "hold": {
         "until": [
-          "T-6646"
+          "T-6990"
         ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
+        "why": "prepared; waits for her answer on Cambodia's 4.94 against 0.8 at 5 km, since Thailand at 5 km may show the same (asked 12-18)"
       },
       "after": [
         "t4366-mso-plan"
