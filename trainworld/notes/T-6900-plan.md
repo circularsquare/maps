@@ -1,5 +1,73 @@
 # T-6900 plan: high speed lines look the same in every view
 
+## Step 4 redo (design round, 12-17)
+Read only, master 88047da42 plus the tree's diff. Replaces step 4's "fully parted lane width once 4 m is 4 CSS px"
+(notes/T-6900-visual-s4.md: a 4x jump at zoom 15.5). Cause: master parts lines at `t > 0` (4 m = 7 px) while a line is
+still 10.6 px, so from 7 to 8.3 px two overlapping strokes draw her solid band, and pushed per-track rows each draw a
+stripe (three slivers); the tree moved the switch to 4 px and dropped the ease, so the width jumps there instead.
+
+**Invariant (I-W).** A Line-view line has one width W by zoom, the same on single track, on each track of a double and
+on a double's middle stroke: the line ramp (`linePx`, 10.6 px from zoom 15) easing to the 2.4 m lane as 4 m goes 7 to
+10 px (`mix(core, lt, t)`, then `LANE_NARROW`). These are master's numbers for a single line and each parted track
+today; only the middle stroke and the parting change. A double is one stroke W + G (G = 4 m on screen) until its two
+tracks' strokes would leave at least as much white as the one stroke shows, G - W >= S (S the centre line: 36% of W on
+a high speed line, faded as now; 0 on others), then two strokes W at +-G/2. At that moment both forms paint the same
+pixels (blue (W+G-S)/2 a side, white S), so nothing jumps and no two strokes overlap. With S = 0 this is bare track's
+rule, `rendererDraw.ts#strokeUniforms` `bareApart = G > singlePx`, with the line's W for the track's width. Lines keep
+no high speed multiplier (tree, her 12-17).
+
+| Zoom (Berlin) | 4 m | Single | Double | High speed double |
+|---|---|---|---|---|
+| 12 / 13 / 14 | 0.3 / 0.7 / 1.4 px | 6.3 / 7.7 / 9.2 | one band 6.6 / 8.4 / 10.6 | same band, white 2.3 / 2.8 / 3.3 (master: 1.125x wider at 12) |
+| 15 to 16.35 | 2.8 to 7 | 10.6 | band 13.4 to 17.6 | same band, white 3.8 |
+| 16.35 to 16.59 | 7 to 8.3 | thins 10.6 to 8.3 | band 17.6 to 16.5 | band, white 3.8 to 3.0 |
+| 16.59 to 16.75 | 8.3 to 9.3 | 8.3 to 6.8 | two lines, white opens 0 to 2.5 | still one band, blue 6.8 a side of 2.5 white |
+| 16.75 to 17 | 9.3 to 11 | 6.8 to 6.0 to 6.4 | white 2.5 to 4.6 | two lines from 16.75, white 2.5 to 4.6 |
+| 18 | 22 | 10.6 | white 11.4 | same |
+
+Station box (from zoom 14): every track through it is min(W, box cap) in both forms, a one-stroke double that plus G,
+parting by the same test with that width. Line thickness setting k scales W; below k = 0.66 lines part before shared
+ribbons finish folding (4 m = 7 px): the worker reads whether slot shifts reach per-track strokes and, if so, ends the
+fold at the parting test instead of 7 px (one number, no branch).
+
+**Changes against the tree's diff.** Keep: `lineK` without `u_hsr.x`; `closed` not collapsing built lines by `t`;
+`laneModes(apart, look)`; `ghostPass`; bandConstants.test.ts; the ui-map.md high speed bullet. Undo: `wl = builtLine ?
+lt : ...` (the ease is W); `linesApart = lanes.grow > 0`; Traffic lines' `apart` and the pale band's `0.6` (back to
+`lanes.t > 0` and `0.6 * t`: Traffic close in is landing 3); ui-map.md's "4 CSS px" and "as soon as this fold starts"
+sentences and notes/T-6900.md's Leeds paragraph (rewritten to this). Add:
+- strokeWidth.ts: `lineWidthPx` (W from zoom, dpr, k and laneState), the one owner; strokeDraws and tests read it.
+- rendererShaders.ts#STROKE_VS `main`: W once per line stroke (kind, wmul, mute, ease), used by mode 0 (W + lfm G and
+  the band terms as now) and modes 2, 3; per stroke `parted = G - W >= S`, mode 0 drawn only unparted, 2 and 3 only
+  parted. Centre line half width STRIPE_SHARE x W, the line's width, not the stroke's W + G. Box cap: each track
+  min(W, `u_cap`) in every form, `u_cap` applied before G is added; drop modes 2, 3's `0.5 * u_cap` (master halves a
+  single through a box at 16.35). Grey stripe half width (her 12-17): key on lm == 1 on built track in Line view,
+  dropping the `t` / `u_lanes.z` condition.
+- rendererDraw.ts#strokeDraws: Line-view lines `[0]` while G <= W, else `[0, 2, 3]`, the shader picking per stroke;
+  T-5198's under/over order keys on G > W.
+
+**Tests.** strokeWidth.test.ts: the middle-vs-two-tracks loop runs every zoom 9-20 (the tree's dropped `t > 0` skip
+stays), per-track width expected `lineWidthPx` (10.64 to 4 m = 7 px, 9.09 at 16.5, 6.0 at 10 px), not the tree's
+`share * G` (2.4 at 4 px); new: at each kind's parting zoom (ordinary, high speed, tram, muted) one and two strokes give
+the same blue and white to 0.5 px, and parted strokes never overlap (W < G); the centre line is the same on a single and
+a middle stroke (was 18% of each stroke); laneModes samplers pass G > W for Line view (tree: `z > 0 || t > 0`,
+`lanes.grow > 0`), `t > 0` for Traffic; box: min(W, cap), one stroke plus G. bandConstants.test.ts: as in the tree.
+
+**Sheet.** scratch/t6900/comparison.save, the spot east of Bunsenstrasse, Line view, zooms 15.0, 15.4, 15.6, 16.0,
+16.5, 17.0 and 16.7 (between the two partings), master vs after; rows single, double, high speed double, plus the
+station box. One sheet, scratch/t6900/sheet.png; name any cell with three slivers or a band with no white.
+
+**Not asked for**
+- Station boxes: each track of a parted double is drawn up to the box's cap, twice today's width there, and singles no
+  longer halve at zoom 16.35. OK?
+- A high speed double's white centre line is 36% of a line's width (3.8 px from zoom 15), not of the whole band (5.8 px
+  at zoom 16 today): a little thinner. OK?
+- Left for T-6908: high speed per-track rows beside island platforms still show two stripes (three slivers) from about
+  15.5 to 16.75; T-6908 must drop those rows' own stripes as well as add the middle row.
+
+Weighed: W flat at 10.6 (no ease) deletes one mix but makes her picture-3 zoom a 20 px band until 16.95; a stripe
+fading to nothing at G = W gives one parting zoom for all lines but a band with no white at 16.59 (her picture 2).
+VERDICT: simplest
+
 **Call made mid-build, 12-17 18:59 (orchestrator, answering t6900's question 1):** Yes: keep the sheet in scratch/t6900/sheet.png and name it in your report; I'll copy it to review at landing. Carry on. Question: "T-6900: review/t6900 is outside the writable roots and worker_copy only accepts tree/scratch/temp. Can the orchestrator copy scratch/t6900/sheet.png to review/t6900/sheet.png at landing? I recommend that handoff to respect the shared artifacts rule."
 
 **Call made mid-build, 12-17 19:12 (orchestrator, to t6900):** Review findings: trainworld/notes/T-6900-review.md on master (Neon, FAIL). Its PLAN CHANGE is settled by her 12-15 call (no light fill between a line's two tracks): in Line view, the bare high speed track's grey stripe must not show in the parted gap under a line on plain doubles either; fix that. Also remove the dead lm==1 shader conditions. Rerun the strokeWidth/bandConstants tests, typecheck and gates, refresh the sheet in scratch/t6900/sheet.png, and report.
