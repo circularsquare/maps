@@ -264,7 +264,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
 - T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s
-  - Context: 12-18 plan (notes/T-6934-plan.md) stopped at its stop rule: on her Asia save the platform-aim and repeated route work is 3.2% of the slowest click (notes/T-6934.md); the 45-123 s clicks happen only on the player's Seoul save (scratch/discord-seoul/fetched/trainsworld-seoul-day-113.save, home city nyc: load it as the Discord note says), in searches that never close. Breakdown there, then a new plan.
+  - Context: Breakdown on the player's Seoul save (notes/T-6934.md "Seoul"): 18-26 s per click, 78-90% in Add-a-track clash rounds on Yongsan's 12-track piece, where the proposer's room gate passes crossovers the placer refuses, one pair per round (22-32 rounds); repeated existing-track searches next (12%). New plan from it.
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-6938 [P2] {L:edit-speed} {goal:P1} Build tool marks rebuilt on every camera frame
