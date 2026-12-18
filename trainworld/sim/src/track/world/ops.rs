@@ -181,6 +181,32 @@ pub(crate) fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes
     ops
 }
 
+/// Collects inverses of sequential `apply_raw` steps, rolling back LIFO on error and emitting LIFO on success.
+#[derive(Default)]
+struct UndoLog(Vec<Op>);
+
+impl UndoLog {
+    fn apply(&mut self, world: &mut TrackWorld, op: Op) -> Result<(), Issue> {
+        match world.apply_raw(op) {
+            Ok(inv) => {
+                self.0.push(inv);
+                Ok(())
+            }
+            Err(e) => {
+                for inv in self.0.drain(..).rev() {
+                    let _ = world.apply_raw(inv);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    fn into_op(mut self) -> Op {
+        self.0.reverse();
+        if self.0.len() == 1 { self.0.pop().unwrap() } else { Op::Batch(self.0) }
+    }
+}
+
 impl TrackWorld {
     /// T-5170: recompute and store station spreads for platform edits in `plan` (refreshing affected already-spread
     /// neighbors' S lengths on their existing pieces only, never re-spreading them against newly drawn track). Returns
@@ -557,18 +583,13 @@ impl TrackWorld {
         if !self.net.dedges.bp_hosts.is_empty() {
             visit(&self.net, &op, &mut nodes);
         }
-        let inv = self.apply_raw(op)?;
+        let mut undo = UndoLog::default();
+        undo.apply(self, op)?;
         let splits = self.net.planned_splits(nodes);
-        if splits.is_empty() {
-            return Ok(inv);
+        if !splits.is_empty() {
+            undo.apply(self, Op::Batch(splits))?;
         }
-        match self.apply_raw(Op::Batch(splits)) {
-            Ok(back) => Ok(Op::Batch(vec![back, inv])),
-            Err(issue) => {
-                let _ = self.apply_raw(inv);
-                Err(issue)
-            }
-        }
+        Ok(undo.into_op())
     }
 
     /// Apply without deriving or validating; returns the inverse. A failing batch is rolled back.
@@ -912,7 +933,8 @@ impl TrackWorld {
                 first_eases.apply(&mut first.tracks);
                 second_eases.apply(&mut second.tracks);
                 junction.extend([Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]);
-                let inv = self.apply_raw(Op::Batch(junction))?;
+                let mut undo = UndoLog::default();
+                undo.apply(self, Op::Batch(junction))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
                 // follow: the c-th part, cut by the split, is the first half's last and the second's first
@@ -922,54 +944,28 @@ impl TrackWorld {
                 let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0).chain(ends));
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
-                match self.apply_raw(Op::Batch(ops)) {
-                    Ok(inv2) => Op::Batch(vec![inv2, inv]),
-                    Err(e) => {
-                        let _ = self.apply_raw(inv);
-                        return Err(e);
-                    }
-                }
+                undo.apply(self, Op::Batch(ops))?;
+                undo.into_op()
             }
             Op::DeleteEdge { id } => {
                 if !n.edge_ok(id) {
                     return Err(Issue::NoSuchEdge { edge: id });
                 }
                 let mut hands: Vec<TrackRemap> = n.homed_ends(id).map(|m| TrackRemap::hand(n, m, id)).collect();
-                let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = n
-                    .stations
-                    .iter()
-                    .flatten()
-                    .filter_map(|st| {
-                        if !st.spread.iter().any(|p| p.piece == id) {
-                            return None;
-                        }
-                        let &leader = st.nodes.first()?;
-                        let next: Vec<_> = st.spread.iter().copied().filter(|p| p.piece != id).collect();
-                        Some((leader, st.spread.clone(), next))
-                    })
-                    .collect();
-                // T-5417: DeleteEdge deletes the piece and prunes spreads; lines are re-derived in the single pass.
                 let ends = [n.edge_a[id as usize], n.edge_b[id as usize]];
-                let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
+                let mut undo = UndoLog::default();
+                // T-5417: Op::Edge(None) deletes the piece and prunes spreads; lines are re-derived in the single pass.
+                undo.apply(self, Op::Edge { id, data: None })?;
                 for node in ends {
                     // Only real branches keep a blueprint node alive.
-                    if n.node_ports[node as usize].n != 0 { continue; }
-                    let Some((host, i, _)) = n.blueprint_host(node) else { continue };
+                    if self.net.node_ports[node as usize].n != 0 { continue; }
+                    let Some((host, i, _)) = self.net.blueprint_host(node) else { continue };
                     hands.push(TrackRemap::Unplan { edge: host, i });
-                    let mut data = n.edge_data(host).unwrap();
+                    let mut data = self.net.edge_data(host).unwrap();
                     data.tracks.set_blueprint_nodes(data.tracks.blueprint_nodes().iter().filter(|b| b.node != node).cloned().collect());
-                    inv.push(Op::Edge { id: host, data: n.set_edge(host, Some(data))? });
+                    undo.apply(self, Op::Edge { id: host, data: Some(data) })?;
                 }
-                for (leader, _, next) in &pruned {
-                    self.net.set_station_spread(*leader, next.clone());
-                }
-                for (leader, was, _) in pruned {
-                    inv.push(Op::Spread { node: leader, pushes: was });
-                }
-                let inv = Op::Batch(inv);
-                if hands.is_empty() {
-                    inv
-                } else {
+                if !hands.is_empty() {
                     let n = &self.net;
                     let mut ops = Vec::new();
                     for hand in &hands {
@@ -980,30 +976,16 @@ impl TrackWorld {
                         }
                     }
                     carry_lines(n, &mut ops, &[], &hands);
-                    match self.apply_raw(Op::Batch(ops)) {
-                        Ok(inv2) => Op::Batch(vec![inv2, inv]),
-                        Err(e) => {
-                            let _ = self.apply_raw(inv);
-                            return Err(e);
-                        }
-                    }
+                    undo.apply(self, Op::Batch(ops))?;
                 }
+                undo.into_op()
             }
             Op::Batch(ops) => {
-                let mut inv = Vec::with_capacity(ops.len());
+                let mut undo = UndoLog(Vec::with_capacity(ops.len()));
                 for o in ops {
-                    match self.apply_raw(o) {
-                        Ok(i) => inv.push(i),
-                        Err(e) => {
-                            for i in inv.into_iter().rev() {
-                                let _ = self.apply_raw(i);
-                            }
-                            return Err(e);
-                        }
-                    }
+                    undo.apply(self, o)?;
                 }
-                inv.reverse();
-                Op::Batch(inv)
+                undo.into_op()
             }
         })
     }
