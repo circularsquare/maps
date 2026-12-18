@@ -26,7 +26,7 @@
 
 1. A line's width depends only on how many lines run beside it.
 2. A line's drawn path has no gaps at joins, on any save.
-3. Lines sit as close to their own tracks as they can, spreading out only where they would overlap.
+3. Lines get as close to covering their own track as they can, spreading out only where they would overlap.
 4. Trains are always drawn on the track they run on.
 
 ## Performance
