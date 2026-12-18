@@ -15,7 +15,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Solve done 02:24 (commit 3c800af9c), all 23 shipped, FIT HELD: trips over 10 km 12% in each against Europe's
    default 22-28% (other two numbers in range; ID/MX/PH 14% at the same 5 km). Ask a-2026-12-18-4 (my read:
    plausible, ship). On her yes: `fit_board.py yes SY` (LB, JO), then tiers and after-checks (plan "After").
-   Backups pre-T6853 kept until then. JO|PS left at the default 0.05 (plan's open call). Then tiers,
+   Backups pre-T6853 kept until then. JO|PS stays at the default 0.05 (her 12-18: no thoughts; mine, no re-solve for it). Her 12-18 "should we do a
+   wider reach? why 5km?": answered (5 km by analogy with MX/BR/KR, fit to census between-zone commuters; notes/T-6293-asia.md). Then tiers,
    after-checks (notes/T-6853-plan.md "After"); tell her.
 2. **Core cap** back to 14 (08:32), after her night-only 16.
 3. **Attractions (T-6922).** Code landed (5 sitelinks every kind, no cap: her "drop the cap and see how it goes").
@@ -42,7 +43,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Queue:** the rest held, folding into each country's no-cut rebuild; jobs under closed tasks: fold or drop.
 - **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
-- **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b. Start A's replacement on her next turn.
+- **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b. Starting A's replacement (12-18 09:15, her turn) was blocked by the auto mode check; asked her to approve.
 
 ## From trainworld
 
