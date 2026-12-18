@@ -1,5 +1,7 @@
 # T-6972 plan: one existing-track search per stop edit, and a refused click answered from its hover
 
+**Call made mid-build, 12-18 14:50 (orchestrator, to t6972):** Review findings: artifacts/trainworld/claude-reviews/t6972-review.md. Orchestrator call on finding 1 (PLAN CHANGE, accepted, simpler): StopMemo stores a refusal only when it was reached in a dry run (self.dry.is_some()) and fresh; drop the money_short guard it replaces, and add the small test that a money refusal is never stored. Finding 3: accepted, return (strict input, None) as the seed when no_partway's strict search fails, so the lay's strict search hits. Finding 2: make the Bound::Check asserts compare only state the hover stored, or skip when real mode carries a stale offer or issues; your call, say which. Then run your full tests (agent_cargo.py test, and check) and report. A failing test: fix your own code and carry on; ask before changing a test's expected result, loosening a check, or changing a rule.
+
 Written 12-18 against master 47844fd47, with T-6934 plan 3 not yet landed (read from `git -C .tw-trees/t6934 diff
 master`; build after it lands). Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 Read-only: nothing here was run. Figures are notes/T-6934.md "Plan 3 before vs after" (native `agent` profile, her
