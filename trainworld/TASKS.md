@@ -259,7 +259,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
-- T-6934 [P2] {L:edit-speed} {goal:P1} Seoul save stop clicks still take 3-6 s
+- T-6934 [P2] {L:edit-speed} {goal:P1} Seoul save stop clicks still take 3-6 s (taking, 2026-12-18, agent t6934)
   - Context: Stop clicks on the Seoul save still take 3-6 s native: turn and into crossover candidates keep the old room guess (10-11 rounds on Yongsan), and searches that never close run to the 200,000-state cap. Through candidates done (notes/T-6934.md).
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Plan: notes/T-6934-plan3.md
@@ -287,6 +287,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute
   - Context: an in-game timing, and the per-try whole-save work still left (Frozen::capture and the flat-crossing sort per try): 5.9 s native is about 20 s in the game, the goal is a few seconds
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
+  - Plan: notes/T-6959-plan2.md
   - Other: notes/T-6954-plan.md
 - T-6963 [P2] {L:edit-speed} {goal:P1} Far panning hitches in demandQueries
   - Context: the far-z9 timing on her Asia save against master, naming which half is heavy; the camera wait waits for her (a-2026-12-18-6)
