@@ -266,6 +266,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6934 [P2] {L:edit-speed} {goal:P1} Stop clicks on a big Seoul save take 45-123 s
   - Context: Breakdown on the player's Seoul save (notes/T-6934.md "Seoul"): 18-26 s per click, 78-90% in Add-a-track clash rounds on Yongsan's 12-track piece, where the proposer's room gate passes crossovers the placer refuses, one pair per round (22-32 rounds); repeated existing-track searches next (12%). New plan from it.
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
+  - Plan: notes/T-6934-plan2.md
   - Other: notes/discord-seoul-refusals-2026-12-17.md
 - T-6938 [P2] {L:edit-speed} {goal:P1} Build tool marks rebuilt on every camera frame
   - Context: the fps_bench timing on her Asia save, station and track tools, master vs tree in one hold
@@ -349,7 +350,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-saves.md), clockClient.ts: a failed start while leaving from the loading screen skips the navigation, so the button needs a second click; deleting the open game while Save and quit is in flight skips the delete. Both rare.
   - Goal: Leave works on the first click after a failed start, and a delete during Save and quit still deletes
   - Other: artifacts/trainworld/review/release-0.5.0.3-saves.md
-- T-6901 [P2] {L:small-fixes} Show which platforms 'A' picks
+- T-6901 [P2] {L:small-fixes} Show which platforms 'A' picks (taking, 2026-12-18, agent t6901)
   - Context: Her 12-17: on 'A' (any platform) 'its pretty confusing cuz it doesnt show which platforms its actually using'. Nothing marks the platforms 'A' resolves to.
   - Goal: Platforms that 'A' resolves to look selected, a little faded, with their stop numbers.
   - Other: notes/her-playtest-2026-12-17-evening.md
