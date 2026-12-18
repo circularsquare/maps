@@ -16,9 +16,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Harvest done 08:29 (391/391, rc 0). Fetch failed 08:52: SY/LB/JO extracts had no places file (shipped after the
    harvest's list). fetch.cmd now runs the harvest first (skips done); re-run done 09:02: scratch/t6922/attractions.json + report.txt (24,873 Wikidata + 16,772 OSM). Builder t6922
    (Opus, agent a89b4afd4a1b7a199, brief scratch/orchestrator/t6922-brief2.md) code landed 54ee3fc17 (--left;
-   wrapped grid, park rule on both sides: 336 Wikidata, 1,692 OSM; Neon fixes in). Queue job t6922-fill2 running
-   (~35 min; the first t6922-fill faulted on a .cmd without cmd /c). Then resume the builder (agent a89b4afd4a1b7a199)
-   in a new tree for the retune (plan as written: SEEN 1.08 then lower UNLISTED; ~34k Wikidata rows, visits +46%) and
+   wrapped grid, park rule on both sides: 336 Wikidata, 1,692 OSM; Neon fixes in). Fill t6922-fill2 done 10:19
+   (a queue .cmd needs ["cmd","/c",path]). Builder t6922b (Opus, agent a4d17aabe5cab3852, brief
+   scratch/orchestrator/t6922-brief3.md) since 10:21 on the retune (plan as written: SEEN 1.08 then lower UNLISTED; ~34k Wikidata rows, visits +46%) and
    the build. Wat Arun etc. need a Wikidata class look (follow-up).
    (notes/T-6922.md: build, report, same-run master comparison, Leeds/London/Kyoto added lists, lon*cos(lat) shear
    fix in budget/osm_dedupe/osm_budget, keep the 163 counted kinds dropped for a park tag). Tell her the added count.
