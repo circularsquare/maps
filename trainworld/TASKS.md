@@ -94,7 +94,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6921 [P3] {L:world-tooling} Car ferry ways and campus outlines read from extracts
   - Context: Her 12-17 yes ('we can move them off overpass whenever'). market_drives.py's car ferry ways and campus_outlines.py still ask Overpass; move them to osm_elements.py. Whatever still asks it (realnet.py) waits for a free slot on /api/status, one query at a time (her 12-17: 'we should rate limit ourselves').
   - Goal: No world pipeline step needs an Overpass server.
-- T-6922 [P2] {L:world-tooling} Build the new attractions list from the lower sitelink floor
+- T-6922 [P2] {L:world-tooling} Build the new attractions list from the lower sitelink floor (taking, 2026-12-18, agent t6922)
   - Context: Code landed (floor 5 for every kind, no cap, caches in data/built/attractions, --out, hard stop). Left: the queue's harvest and fetch, the build from those caches, the report, the same-run master comparison, done-when checks, attractions.json, its changelog item; fix the lon*cos(lat) grid shear in budget(), osm_dedupe, osm_budget; keep the 163 counted kinds dropped for a park tag.
   - Goal: Well-known museums like these are in the attractions list wherever the same cause dropped them.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
@@ -348,6 +348,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
+- T-6965 [P2] {L:small-fixes} Leeds line on A uses one Regent St platform
+  - Context: Her 12-18 on 8800: Line 3 ends on 'A' at Regent St but uses one platform and runs on past the station; she expects both platforms used. T-6901 found terminal_alt_ends skips Regent St because runs_on is true there. Save: scratch/t6904/trainsworld-leeds-day-2.save.
+  - Goal: Line 3 on 'A' at Regent St turns back on both platforms, like other A ends.
+  - Other: notes/T-6901.md
+- T-6966 [P2] {L:small-fixes} Hover path in exact mode, on the click's own tracks
+  - Context: Her 12-18: no ghost in exact mode, and hovering a station lit all four approach tracks where the click then used two: the ghost must come from the click's own dry run, track by track, never derived separately. T-6910 drew whole pieces and left exact mode out.
+  - Goal: In every stop mode, the hover ghost lights exactly the tracks the click then uses.
+  - Other: notes/T-6910-plan.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -702,10 +710,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6955 [P2] {L:map-look} {goal:L1} Two tracks of a four-track piece draw as one stroke
+- T-6955 [P2] {L:map-look} {goal:L1} Two tracks of a four-track piece draw as one stroke (taking, 2026-12-18, agent t6955)
   - Context: Landing 1 of notes/T-6592-plan.md: neighbouring tracks of any built piece pair into one stroke (stroke_groups, shares_line_stroke), so her Leeds four-track approach stops being two thin wired strokes. Widths unchanged; T-6592 follows. Astra, about 45 min.
   - Goal: Panning along her Leeds high speed line shows no jump in width where four tracks become two.
   - Plan: notes/T-6592-plan.md
+  - Other: notes/T-6900.md
+- T-6968 [P2] {L:map-look} High speed track's middle line drawn half as thick
+  - Context: Her 12-18: she asked for the middle line of high speed track to be drawn half as thick; it still looks as thick as the outer rails, which is confusing (her Leeds save, east of Regent St). Not found filed before.
+  - Goal: High speed track's middle line is half the thickness of its outer rails.
+- T-6967 [P1] {L:map-look} {goal:L1} High speed white centre, a fixed share of width
+  - Context: Her 12-18, fifth report: a high speed line still draws fully filled with no white centre in some places (Edward St approach in her Leeds save, near Swan St). The white centre must be a constant fraction of the drawn line width in every form and zoom, with one owner and a test.
+  - Goal: A high speed line always shows its white centre, a fixed share of its drawn width.
   - Other: notes/T-6900.md
 
 ## Track and trains
@@ -794,7 +809,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: PR 57, fix 2: the station tool was rewritten since; check by hand (10 min) whether warnings still flash while placing on a ramp, then port if so (about 30-45 min, Astra).
   - Goal: Placing a station on a ramp shows no flashing warnings.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6945 [P2] {L:open-source} {goal:T4} Drawing track across a platform is refused (PR 57)
+- T-6945 [P2] {L:open-source} {goal:T4} Drawing track across a platform is refused (PR 57) (taking, 2026-12-18, agent t6945)
   - Context: Track 4 lists 'it intersects with a platform' as a refusal, and placing a station across track is refused, but drawing new track across an existing platform at grade is allowed: validate checks only non-flat crossings. Vulpes1agopus's PR 57 fix 3 checks flat crossings against platforms. Port the idea, about 35 min, Astra; contributor as co-author.
   - Goal: Drawing track that crosses a platform at grade is refused, as Track 4 says; old saves' crossings don't block other edits.
   - Other: notes/pr-survey-2026-12-17.md
