@@ -20,7 +20,7 @@ import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
 import { boxVisibility } from "./strokeLod";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
-import { placeAt, shiftPlaced } from "./screenPlace";
+import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
@@ -207,7 +207,7 @@ export function placeMarks(tk: Tools) {
       m.dataset.slot = String(s.slot);
       if (s.match) m.dataset.match = s.match;
       else delete m.dataset.match;
-      m.append(wayArrow(s.deg, s.flow === "both", ""));
+      keepKids(m, [wayArrow(s.deg, s.flow === "both", "")]);
       placeAt(m, s.sx, s.sy, 0, 0);
     }
   }
@@ -376,8 +376,15 @@ const KIND_COLOUR = { rail: MODE_ICON_COLOURS.rail, tram: MODE_ICON_COLOURS.tram
 export function showTag(tk: Tools, content: string | (string | Node)[], bad: boolean, x: number, y: number) {
   tk.tag.style.display = "";
   tk.tag.className = "tool-tag build-tag" + (bad ? " bad" : "");
-  if (typeof content === "string") tk.tag.textContent = content;
-  else tk.tag.replaceChildren(...content);
+  const nodes = (typeof content === "string" ? [content] : content).map(
+    (item) => typeof item === "string" ? document.createTextNode(item) : item);
+  if (clickWaiting(tk) && !nodes.some((n) => n instanceof Element && (n.matches(".spin") || n.querySelector(".spin")))) {
+    const spin = Object.assign(document.createElement("i"), { className: "spin row-dot" });
+    const row = nodes.find((n): n is Element => n instanceof Element);
+    if (row) row.prepend(spin);
+    else nodes.unshift(spin);
+  }
+  keepKids(tk.tag, nodes);
   placeAt(tk.tag, x, y, 14, 12);
 }
 

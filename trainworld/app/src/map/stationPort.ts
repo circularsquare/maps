@@ -1,6 +1,7 @@
 // T-3999: the station tool's port kind: a port placed on the shore with no ferry line yet, found as the ferry tool
 // finds one (`FerryWater.port`), drawn in its ghost colour. A ferry line later stops there as at any port.
 
+import { keepHtml } from "./screenPlace";
 import type { MapMouseEvent } from "maplibre-gl";
 import { t as tr } from "../i18n";
 import { lngLatToPack } from "../game/coords";
@@ -100,8 +101,8 @@ export function portMarks(tk: Tools, showTag: (content: string | (string | Node)
   }
   const sa = tk.map.project([s.landing[0], s.landing[1]]), sb = tk.map.project([s.berth[0], s.berth[1]]);
   svg.style.display = "";
-  svg.innerHTML = `<path d="M${sa.x.toFixed(1)} ${sa.y.toFixed(1)}L${sb.x.toFixed(1)} ${sb.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`
-    + `<circle cx="${sa.x.toFixed(1)}" cy="${sa.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`;
+  keepHtml(svg, `<path d="M${sa.x.toFixed(1)} ${sa.y.toFixed(1)}L${sb.x.toFixed(1)} ${sb.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`
+    + `<circle cx="${sa.x.toFixed(1)}" cy="${sa.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
   showTag(tr("ferryDraw.placePort"), false, p.px, p.py);
 }
 

@@ -1,4 +1,5 @@
 // Shared visibility and breathing room for network annotations, and the pieces their tags share.
+import { keepKids } from "./screenPlace";
 import type { Map as MlMap } from "maplibre-gl";
 
 export const MIN_LABEL_ZOOM = 12;
@@ -68,7 +69,7 @@ export function placeMapTag(tag: HTMLElement, box: HTMLElement, px: number, py: 
 
 /** A tag's lines: one div each for a string, an element as it is. */
 export function tagLines(el: HTMLElement, lines: readonly (string | HTMLElement)[]) {
-  el.replaceChildren(...lines.map((s) => (typeof s === "string" ? Object.assign(document.createElement("div"), { textContent: s }) : s)));
+  keepKids(el, lines.map((s) => (typeof s === "string" ? Object.assign(document.createElement("div"), { textContent: s }) : s)));
 }
 
 /** Show `tip` (filled with `lines`) 4 px below `el`, or to its right, in `container`'s px. */

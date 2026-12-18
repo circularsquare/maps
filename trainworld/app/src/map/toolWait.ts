@@ -154,17 +154,11 @@ export function dropClicks(tk: Tools) {
 /** Whether the first waiting click has waited more than WAIT_MS (the track tag's spinner). */
 export const clickWaiting = (tk: Tools) => !!tk.waitingClicks.length && performance.now() - tk.waitingClicks[0].made > WAIT_MS;
 
-/** While a click has waited more than WAIT_MS, the tool's tag shows the spinner: in its first row, or alone by the click.
- * (The bus, ferry and building tools draw their own tags.) */
+/** When there is no row for showTag to put the spinner in, anchor it to the waiting click. */
 export function waitSpin(tk: Tools) {
   const t = tool.peek(), h = tk.waitingClicks[0];
-  if (!clickWaiting(tk) || t === "bus" || t === "ferry" || t === "building" || tk.tag.querySelector(".spin")) return;
+  if (!clickWaiting(tk) || t === "bus" || t === "ferry" || t === "building" || tk.tag.style.display !== "none" || !h.at) return;
+  const p = tk.map.project([h.at.lng, h.at.lat]);
   const spin = Object.assign(document.createElement("i"), { className: "spin" });
-  if (tk.tag.style.display !== "none") {
-    spin.classList.add("row-dot");
-    (tk.tag.firstElementChild ?? tk.tag).prepend(spin);
-  } else if (h.at) {
-    const p = tk.map.project([h.at.lng, h.at.lat]);
-    showTag(tk, [spin], false, p.x, p.y);
-  }
+  showTag(tk, [spin], false, p.x, p.y);
 }

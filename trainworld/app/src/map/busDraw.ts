@@ -29,6 +29,7 @@
 // The tool owns no map layer: the route and stops are an SVG over the map in screen pixels, like
 // the station ghost (map/tools.ts, which holds the tool's pointer events and the shared tag).
 
+import { keepHtml, keepKids } from "./screenPlace";
 import { hiddenOnGlobe } from "./live";
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
@@ -1296,7 +1297,7 @@ export class BusDraw implements DrawTool {
     this.svg.style.display = "";
     this.svg.setAttribute("width", String(this.overlay.cssW));
     this.svg.setAttribute("height", String(this.overlay.cssH));
-    this.svg.innerHTML = parts.join("");
+    keepHtml(this.svg, parts.join(""));
     this.placeTag(q, n, b);
     this.speedTags(hover && !this.drag && q?.ok && !b.hoverRefused ? q : null);
   }
@@ -1347,7 +1348,7 @@ export class BusDraw implements DrawTool {
     const at = touchInput.peek() ? this.touchAt : this.at;
     const show = (rows: HTMLElement[], bad = false) => {
       tag.className = "tool-tag build-tag" + (bad ? " bad" : "");
-      tag.replaceChildren(...(this.overPath && !this.drag ? [row(t("busDraw.dragAdd")), ...rows] : rows));
+      keepKids(tag, this.overPath && !this.drag ? [row(t("busDraw.dragAdd")), ...rows] : rows);
       tag.style.display = hiddenOnGlobe(at!.lng, at!.lat) ? "none" : "";
       const s = this.map.project([at!.lng, at!.lat]);
       tag.style.transform = `translate(${Math.round(s.x + 14)}px, ${Math.round(s.y + 12)}px)`;

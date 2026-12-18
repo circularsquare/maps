@@ -1,6 +1,7 @@
 // Moving what is drawn over the map in screen space (tool marks, ghosts, rings, tags at a place,
 // markers and names) to where its place is on the screen (T-1777). Every placer that projects a
-// map point goes through `placeAt`.
+// map point goes through `placeAt`. Mark content goes through `keepKids` or `keepHtml` so camera
+// frames can change geometry and text without replacing live rows or restarting animations.
 //
 // A point with no place on the screen projects to NaN (the far side of the globe, `mercToCss`). The
 // browser refuses a NaN transform and keeps the element where it last was, so it stays put on the
@@ -9,6 +10,34 @@
 // its point is on the globe's near side again.
 
 import type { Map as MlMap } from "maplibre-gl";
+
+export function keepKids(parent: Element, next: readonly Node[]) {
+  const kids = parent.childNodes;
+  for (const [i, node] of next.entries()) {
+    const old = kids[i];
+    if (!old) parent.appendChild(node);
+    else if (old.isEqualNode(node)) continue;
+    else if (old instanceof Text && node instanceof Text) old.data = node.data;
+    else if (old instanceof Element && node instanceof Element &&
+        old.nodeName === node.nodeName && old.namespaceURI === node.namespaceURI) {
+      for (const name of old.getAttributeNames()) {
+        if (!node.hasAttribute(name)) old.removeAttribute(name);
+      }
+      for (const { name, value } of node.attributes) {
+        if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      }
+      keepKids(old, Array.from(node.childNodes));
+    } else old.replaceWith(node);
+  }
+  while (kids.length > next.length) parent.lastChild!.remove();
+}
+
+let template: HTMLTemplateElement | undefined;
+export function keepHtml(svg: SVGElement, html: string) {
+  template ??= document.createElement("template");
+  template.innerHTML = `<svg>${html}</svg>`;
+  keepKids(svg, Array.from(template.content.firstElementChild!.childNodes));
+}
 
 type Placed = HTMLElement | SVGElement;
 // Repeated pans must round from the full position, never from the last CSS pixel.

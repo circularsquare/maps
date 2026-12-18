@@ -769,6 +769,7 @@ export class Tools {
   named: { key: string; name: Promise<string> } | null = null;
   namedTimer = 0;
   nearKept: { legs: object; lng: number; lat: number; r: number; out: { text: string; legs: number } | null } | null = null;
+  lastKept: { at: [number, number]; world: ReturnType<typeof clickWorld>; out: { name: string; lng: number; lat: number } | null } | null = null;
 
   // ---------------------------------------------------------------- delete (T-096)
 

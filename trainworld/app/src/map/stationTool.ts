@@ -28,7 +28,7 @@ import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
 import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
-import { placeAt } from "./screenPlace";
+import { keepKids, placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
 import { playBuild } from "./buildSound";
@@ -336,11 +336,14 @@ export function sumTripsNear(_tk: Tools, L: CellLegs, lng: number, lat: number, 
 export function lastPlacedName(tk: Tools): { name: string; lng: number; lat: number } | null {
   const p = tk.lastPlaced;
   if (!p) return null;
+  const world = clickWorld(), kept = tk.lastKept;
+  if (kept?.at === p && kept.world === world) return kept.out;
   let best: { name: string; lng: number; lat: number } | null = null, bestD = 30;
-  for (const s of clickWorld()?.save.stations ?? []) {
+  for (const s of world?.save.stations ?? []) {
     const d = metresBetween(p[0], p[1], s.lng, s.lat);
     if (d < bestD) (bestD = d), (best = s);
   }
+  tk.lastKept = { at: p, world, out: best };
   if (!best) tk.lastPlaced = null; // taken out again
   return best;
 }
@@ -361,8 +364,10 @@ export function el(tk: Tools, i: number, cls: string): HTMLDivElement {
     m = tk.marks[i] = document.createElement("div");
     tk.box.appendChild(m);
   }
-  m.className = cls;
-  m.textContent = "";
+  if (m.className !== cls) {
+    m.className = cls;
+    m.textContent = "";
+  }
   m.style.display = "";
   return m;
 }
@@ -543,7 +548,7 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
     if (have) p.setAttribute("class", "box-have");
     kids.push(p);
   }
-  g.replaceChildren(...kids);
+  keepKids(g, kids);
 }
 
 /** T-5253: faint gray platform strips inside the station ghost box(es), driven by the sim's laid faces (`pick`) and
@@ -615,7 +620,7 @@ function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNul
       kids.push(p);
     }
   }
-  g.replaceChildren(...kids);
+  keepKids(g, kids);
 }
 
 /** T-3963, T-5126: the station's preview under its ghost: each track of the piece along the platform at its actual drawn
@@ -657,7 +662,7 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
     p.setAttribute("class",st===1?"pv-on":st===2?"pv-have":"pv-off");
     kids.push(p);
   }
-  g.replaceChildren(...kids);
+  keepKids(g, kids);
 }
 
 /** T-3963: the tag's words for what the preview can't show: the station a platform placed here joins, and the way
@@ -830,7 +835,8 @@ export function stationRings(tk: Tools, h: Snap) {
     (c as SVGElement).style.display=(t as SVGElement).style.display=bus&&i?"none":"";
     c.setAttribute("r",String(r));
     t.setAttribute("y",String(-r-3));
-    t.textContent=bus?length(CORRIDOR_M):`${tNumber(step*(i+1))} ${unitShort()}`;
+    const label=bus?length(CORRIDOR_M):`${tNumber(step*(i+1))} ${unitShort()}`;
+    if (t.textContent !== label) t.textContent = label;
   }
 }
 

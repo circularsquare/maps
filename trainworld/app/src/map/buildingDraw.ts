@@ -18,6 +18,7 @@
 // Corners are pack units (the track model's plane); the price, members and refusal come from the track
 // model's quote (`buildingQuote`). The tool owns no map layer: the outline is an SVG over the map.
 
+import { keepHtml, keepKids } from "./screenPlace";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { meet, ontoLine, snapCorner, snapLine, SNAP_RAD } from "../game/buildings";
 import { buildingById, buildingDraft } from "../game/buildingView";
@@ -590,7 +591,7 @@ export class BuildingDraw implements DrawTool {
     this.svg.style.display = "";
     this.svg.setAttribute("width", String(this.overlay.cssW));
     this.svg.setAttribute("height", String(this.overlay.cssH));
-    this.svg.innerHTML = parts.join("");
+    keepHtml(this.svg, parts.join(""));
     this.placeTag();
   }
 
@@ -620,7 +621,7 @@ export class BuildingDraw implements DrawTool {
       return;
     }
     tag.className = "tool-tag build-tag" + (rows.every((r) => r.className === "bad") ? " bad" : "");
-    tag.replaceChildren(...rows);
+    keepKids(tag, rows);
     tag.style.display = "";
     tag.style.transform = `translate(${Math.round(at[0] + 14)}px, ${Math.round(at[1] + 12)}px)`;
   }

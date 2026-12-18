@@ -28,6 +28,7 @@
 // The tool owns no map layer: the route and ports are an SVG over the map in screen pixels, like the bus
 // tool's.
 
+import { keepHtml, keepKids } from "./screenPlace";
 import { hiddenOnGlobe } from "./live";
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
@@ -1265,7 +1266,7 @@ export class FerryDraw implements DrawTool {
     this.svg.style.display = "";
     this.svg.setAttribute("width", String(this.overlay.cssW));
     this.svg.setAttribute("height", String(this.overlay.cssH));
-    this.svg.innerHTML = parts.join("");
+    keepHtml(this.svg, parts.join(""));
     this.placeTag(r, portCheck);
   }
 
@@ -1319,7 +1320,7 @@ export class FerryDraw implements DrawTool {
     }
     // the whole tag is red only when all it says is a refusal; else the refusal's row is
     tag.className = "tool-tag build-tag" + (bad && rows.every((r) => r.className === "bad") ? " bad" : "");
-    tag.replaceChildren(...rows);
+    keepKids(tag, rows);
     tag.style.display = hiddenOnGlobe(at.lng, at.lat) ? "none" : "";
     const s = this.map.project([at.lng, at.lat]);
     tag.style.transform = `translate(${Math.round(s.x + 14)}px, ${Math.round(s.y + 12)}px)`;
