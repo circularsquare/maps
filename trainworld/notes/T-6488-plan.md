@@ -6,6 +6,26 @@
 
 **Call made mid-build, 12-18 21:58 (orchestrator, to t6488):** The landing's close check (Opus) refused T-6488: artifacts/trainworld/review/close-check-T-6488-2026-12-18.md. trackplat_tests.rs set_line got a 3-stop set_stops branch the plan didn't have, which works around the plan's stop rule for the t4035 tests. Take that branch out. The plan allows exactly one setup change for t4035: add a run-1 waypoint as setup. If that doesn't make them pass, stop and report what they expect and get, and your read of which is right; don't change the helper or the expected result. Then agent_cargo.py test --full, held-saves.mjs, gates.mjs --change fix, and report.
 
+## Mid-build call 12-18 (t4035)
+**The new route follows the rules and is not a regression. The old expectation rested on the removed return copy.**
+- On master, one click on the two-way track (slot 0) bent both runs, through `hop_vias`'s copy. Neither run could then
+  reach a platform at M, so the line was refused (`OneTrackStop`). Now each waypoint is on one run only. The second
+  waypoint (run 1, hop after M) is a set stop, and M is a set stop. The router meets both with partway reversals: it
+  stops at M on a platform track, then goes back to slot 0. A normal line may take a partway reversal when it is the
+  quickest way (track-rules "What the player set stays" and its first bullet). The `no_partway` retry in
+  `route_via_cand` is master's code. T-6488's only part is that the copy no longer pins run 1.
+- What T-4035 tests is that a track with no platform has no stop at M, and that still holds: the accepted line stops
+  at M only on slots 1 and 2. So the expectation changes to match the rule, by her 12-18 call (one waypoint, one run).
+- **Setup:** `set_line` keeps the plan's one setup change, a run-1 waypoint on slot 0 when `slot == 0`. Don't add the
+  three-stop `set_stops` branch.
+- **New expectation, `t4035_station_on_home_piece_on_three_tracks`:** the second `set_line(&mut a, &[ns[0], m, ns[4]],
+  ps[0], 0)` returns 0, and `platforms_at(&a, m, id).1 == vec![true, true]`. Each run stops at M at a stop point, which
+  only slots 1 and 2 have there. The message becomes "a stop at M is made on a platform track, never the two-way one".
+- **New expectation, `t4035_anchor_on_three_tracks`:** the same, with `s` for `m`.
+- Every other assert in both tests stays, `past`'s `(0, vec![false, false])` included.
+- Not reopened: whether a double-reversal detour is a route a player wants is the router's general question, not this
+  task's. File it as a follow-up only if she asks.
+
 ## Design round 12-18 (after the code review, artifacts/trainworld/claude-reviews/t6488-code-written.md)
 The built code in tree t6488 stays except for the three points below. These override the sections further down
 wherever they disagree. R25 and R53 keep the wording she approved: nothing below changes what they say.
