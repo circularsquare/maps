@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 06:30 (orchestrator, to t7101):** t6972 has landed (d6746acd8). Before you report, run node trainworld/checks/agent-tree.mjs rebase t7101 and resolve any conflict in order_table.rs keeping both changes (agent-tree.mjs continue t7101 for resolved files), then rerun your tests.
 
+**Call made mid-build, 12-19 06:46 (orchestrator, to t7101):** Review: artifacts/trainworld/claude-reviews/t7101-code.md, VERDICT PASS; fix any non-blocking findings it lists. Remove the temporary Seoul probe test (t7101_seoul_order_check) as the plan says. Then run agent_cargo.py test --full and gates.mjs --change feature, add one changelog item if a player would notice the first stop click on a big save being faster, and report with Fate. Ask before you change any existing test's expected result or loosen a check.
+
 Written 12-19 against master 5b58fdd81. Paths are under `trainworld/sim/src/track/wasm/` unless they start with
 `trainworld/`. Read only: nothing here was run. Figures: notes/T-6972.md, notes/T-6934.md (native `agent` profile,
 `Bound::On`, her Seoul save `artifacts/trainworld/scratch/discord-seoul/fetched/trainsworld-seoul-day-113.save`).
