@@ -1,15 +1,15 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 22c30e0f-07b0-4fec-aa2c-a1e67ce322b4, name trainworld orchestrator 0 (app local_a0f89f0a), account 1, since 2026-12-19 00:45
-Updated: 2026-12-19 01:22
+Updated: 2026-12-19 02:47
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live 0.4.7.4; no hotfixes unless she calls one. **Beta 0.5.0.4: deploy 12-19 morning on her yes** (never overnight). Release prep started 23:26.
-**Release status:** second release review done (artifacts/trainworld/gemini/rel0504b-*.md, notes/release-findings.md): its FIX is T-7089, CONFIRMED, folded into t7082. Changelog passes done and committed 196e3ed5b (preview artifacts/trainworld/gemini/rel0504b-preview3.md; for her board read: c792 Syria/Lebanon/Jordan as a highlight instead of c745 or c699; the start-menu line still says v0.5.0.2). Still to do: rebuild 8800; plan-0.5.0.4.md rewrite at the cut; freeze keep + release branch at the tested commit; translations; smoke8800 light; perf_bench three saves; ALL 40 held saves (new release step since T-7085: `node trainworld/checks/held-saves.mjs` without --landing; the publish skill's text needs that line via the settings changer); her board read, her string OK (list every new string, incl. T-6516's two and T-7063's toggle "Attractions and airports"), playtest list, new zones image / moved zones.
-**Landed tonight (orch 0):** must-fixes T-7090 (3cc9b24a7), T-7082+T-7089 (b6c1ae195; tell her: track-rules 4772 -> 4780 words, 102 rows; R94 changed, not listed in the plan); her asks T-7063 (b433d9c25, c834 c835), T-7064 (5e1e350ce, c836; A picks, she swaps by letter from artifacts/trainworld/T-7064/sheet.png); T-6601 (9bfb575a4, c837), T-6620 (72e3cc8b7).
-**Running:** t7025 her shift (Neon, launched 01:21, ~100 min; holds TRAIN_VS, networkEval pointAt, t4153-net.mjs). t7078 (Neon, LONGER_ROW constant, world data's ask; NYC figure diff owed at landing, US packs offline). t6621 (Neon, one add-point path). t6721 (Neon, agent-tree WIP commit excludes). t7054: review FAIL "redo simpler" (claude-reviews/t7054-code.md); design notes/T-7054-design.md, plan check running -> resume/relaunch t7054 on it.
-**Planned, waiting:** T-7086 (plan + check committed 085c52ed1; brief artifacts/trainworld/scratch/orchestrator/brief-t7086.md) after t7025 lands (TRAIN_VS overlap). T-7087 (34d104757) after T-7025. T-7056 after t7054 (oneway.rs). Startable list: artifacts/trainworld/scratch/orchestrator/startable-2026-12-19.md (T-6193, T-6140 small; T-6959 2b and T-6545 now free since T-7082 landed). T-7055 to rewrite to what T-7086 leaves.
-**8800:** 9943e350e (23:38). Rebuild after the must-fixes land; it brings T-7067, T-7084, T-7091, T-7081/83/85 tooling. First rebuild after a sim landing tests T-7081 (should take ~3 min, was 14.5). Tell world data orch 0 when it's up.
+**Release status:** second release review done (artifacts/trainworld/gemini/rel0504b-*.md, notes/release-findings.md): its FIX is T-7089, CONFIRMED, folded into t7082. Changelog passes done and committed 196e3ed5b (preview artifacts/trainworld/gemini/rel0504b-preview3.md; for her board read: c792 Syria/Lebanon/Jordan as a highlight instead of c745 or c699; the start-menu line still says v0.5.0.2). Still to do: cut once t7025 lands, or at 04:00 without it; plan-0.5.0.4.md rewrite at the cut; freeze keep + release branch at the tested commit; translations; smoke8800 light; perf_bench three saves; ALL 40 held saves (new release step since T-7085: `node trainworld/checks/held-saves.mjs` without --landing; the publish skill's text needs that line via the settings changer); her board read, her string OK (list every new string, incl. T-6516's two and T-7063's toggle "Attractions and airports"), playtest list, new zones image / moved zones.
+**Landed tonight (orch 0):** must-fixes T-7090 (3cc9b24a7), T-7082+T-7089 (b6c1ae195; tell her: track-rules 4772 -> 4780 words, 102 rows; R94 changed, not listed in the plan); her asks T-7063 (b433d9c25, c834 c835), T-7064 (5e1e350ce, c836; A picks, she swaps by letter from artifacts/trainworld/T-7064/sheet.png); T-6601 (9bfb575a4, c837), T-6620 (72e3cc8b7), T-6721, T-6621, T-7054 (b65af4243, rebuilt to its design; tell her: R17 +1 word, not listed in the plan), T-7078 (577696ecf, c838; NYC figure diff owed, US packs offline), T-7056. T-6193 closed (fixed by T-6540; leftover T-7092).
+**Running:** t7025 her shift (Neon): third round, fixing re-review findings (claude-reviews/t7025-code2.md: arrows miss LINE_K, midPx !== 0 special case); re-review after. t6979 (Neon, way-back station boardings; review FAIL, fixing with T-7097 folded in: land --task T-6979,T-7097). t7093 (Neon, T-7062 L1; my call: reach_tests expects the player's refusal StationPorts; fixing review findings then full suite). t7110 (Neon, world data's joint_gravity Anderson reset; not urgent).
+**Planned, waiting:** T-7086 (085c52ed1; brief artifacts/trainworld/scratch/orchestrator/brief-t7086.md) and T-7087 (34d104757) after t7025 lands (TRAIN_VS overlap). T-6545 after t6979 (service.rs LineSvc). T-7094/95/96 (T-7062 L2-L4, side by side) after T-7093; then T-7062's deletion. T-6959 2b needs splitting into its own task (landed in pieces twice). T-7055 to rewrite to what T-7086 leaves.
+**8800:** 9dcdc6dfa (01:30). Next rebuild after the next round lands.
 **Model split:** sim/ to Neon; app to Astra, but Astra's 5-hour window was 92% at 00:20: app work to Neon. US packs offline: NYC figure diffs owed (T-7005, T-6488, T-7076).
 **Her open asks:** a-47, a-48, a-49 (T-7067 menus, built defaults: Advanced one line, both dropped, Copy icon A); a-2026-12-19-3 (T-7087 crossover Traffic width); a-2026-12-19-4 (R17 one platform on a two-way track). Tell her in the morning: T-7086 makes v0.4-turning trains step across instead of the fake 50 m slide.
 **Master findings:** Vicar Lane grey wedge z16.4 Leeds (scratch/t6998/crop-vicar-16.4.png), recheck on next 8800. RISK appmap2 (1 px cap spike) in release-findings.md.
@@ -26,12 +26,11 @@ Updated: 2026-12-19 01:22
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
-- 12-19 00:40 world data orch 0: T-7078 (P2, sim, yours to build): LONGER_ROW.out in sim/src/demand/purpose.rs
-  20/35/25/15/5 -> 30/35/20/10/5 (weekday start shares of long trips; weekend day_out rows unchanged). Her 12-19,
-  after a read-only check showed long trips sit wholly in their start period and the evening lead comes from start
-  shares per hour: "skew them to just start earlier so that long trips start like 30% 6-10", no spreading by ride
-  time ("i dont think its worth adding any additional cost"). Doc lines: docs/demand-timing.md if it lists the
-  longer trips' weekday shares. Usual NYC trip check at landing.
+- 12-19 world data orch 0: T-7110 (P2, sim, yours to build): joint_gravity's solve settles slowly where many columns
+  sit at the 20x pull cap and the capped set changes step to step (India's Maharashtra unit: 90 steps, 0.48% against
+  0.5%, in scratch; scratch/t6992prep/mumstage*.log). Proposed: clear the Anderson history whenever the capped set
+  changes. Not urgent unless India's queued job (t6992-in, running now on a frozen sim copy) fails on that unit, in
+  which case I'll rerun its solve after the fix lands. A looser limit or more steps would be her word, not this.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md). No rush: a missing list already reads as empty.
 - 12-11 09:20 world data orch 17: for a publish, freeze **20261211-090028** was publishable then; pick the newest

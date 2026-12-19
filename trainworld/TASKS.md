@@ -98,6 +98,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6987 [P3] {L:world-tooling} Bangkok's big temples join the attractions list
   - Context: Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missing from the Wikidata answers: their classes don't reach a counted kind (found by T-6922). One look at their P31 on Wikidata, then a class rule if the gap is general.
   - Goal: Wat Arun and the other big Bangkok temples draw visits like Senso-ji does.
+- T-7110 [P2] {L:world-tooling} Solver settles units with many capped columns (taking, 2026-12-19, agent t7110)
+  - Context: India's Maharashtra unit settles only just: 90 steps, 0.48% against the 0.5% limit (scratch, 12-19); a first scratch try did not settle by step 110. Many columns sit at the 20x pull cap (jan 51% of jobs) and the capped set changes step to step, so joint_gravity's Anderson history keeps undoing itself. Proposed: clear it when the capped set changes.
+  - Goal: Units like Maharashtra settle well inside the limit and step cap, so India's and later solves don't fail on them.
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -354,9 +357,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-6979 [P2] {L:small-fixes} Exact-stops way-back station shows 0 boardings
+- T-6979 [P2] {L:small-fixes} Exact-stops way-back station shows 0 boardings (taking, 2026-12-19, agent t6979)
   - Context: 0.5.0.4 release review (artifacts/trainworld/gemini/rel0504-appui*.md, notes/release-findings.md): on an exact-stops line whose way back stops at a station the outbound run skips, the station panel and Stations tab show 0 boardings and no line bullet, and the stop list count is blank. Display only. Files: app/src/game/today.ts, sim/src/track/boarding/day.rs, StationsTab.tsx, ExactStops.tsx.
   - Goal: A station served only on the way back shows its boardings and line like any other.
+- T-7097 [P3] {L:small-fixes} Line panel, group and city views list way-back-only lines
+  - Context: After T-6979 the station panel lists a line stopping at a station only on its way back, but the line panel's transfer bullets, the group panel and the city panel's top lines still read outbound stops only, so it is missing there. Share the one lines-at-a-station index (stops.ts linesAtMap). About 40 min, Neon.
+  - Goal: Every view that lists the lines at a station includes lines that stop there only on the way back.
+  - Other: notes/T-6979-plan.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -842,13 +849,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-6621 [P3] {L:track-simplify} Delete the old add-point functions (taking, 2026-12-19, agent t6621)
-  - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
-  - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
-  - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
-- T-7062 [P2] {L:track-simplify} The old node station builder is deleted
-  - Context: Her 12-18: 'we need to be actually removing these old things so that they never get built'. After T-6485 nothing a player does builds a node station, but about 100 sim tests and 3 tools (edit_fuzz, frontier, lanes_parity) still set up stations through the old builder (add_station on a node). Estimate after T-6485 lands from its list of callers.
+- T-7062 [P2] {L:track-simplify} {after:T-7094 and T-7095 and T-7096} The old node station builder is deleted
+  - Context: Her 12-18: 'we need to be actually removing these old things so that they never get built'. After T-7093 to T-7096 move every test, tool and check to the player's station call, this deletes the builder itself and its docs. About 35-45 min, Neon.
   - Goal: Tests and tools build stations the player's way, and the old node station builder is gone; node stations in old saves still load.
+  - Plan: notes/T-7062-plan.md
+- T-7093 [P2] {L:track-simplify} Test scenes place stations the player's way (taking, 2026-12-19, agent t7093)
+  - Context: Landing L1 of notes/T-7062-plan.md: the test helper and scenes place stations through the station tool, plus the first group of wasm tests. About 85-90 min, Neon.
+  - Goal: Test scenes and their first tests place stations the way a player does.
+  - Other: notes/T-7062-plan.md
+- T-7094 [P2] {L:track-simplify} {after:T-7093} Wasm tests a-k place stations the player's way
+  - Context: Landing L2 of notes/T-7062-plan.md: 36 station calls in 13 test files (a to k) move to the station tool. About 80-90 min, Neon.
+  - Goal: Wasm tests a to k place stations the way a player does.
+  - Other: notes/T-7062-plan.md
+- T-7095 [P2] {L:track-simplify} {after:T-7093} Wasm tests l-z place stations the player's way
+  - Context: Landing L3 of notes/T-7062-plan.md: 33 station calls in 23 test files (l to z) move to the station tool. About 85-90 min, Neon.
+  - Goal: Wasm tests l to z place stations the way a player does.
+  - Other: notes/T-7062-plan.md
+- T-7096 [P2] {L:track-simplify} {after:T-7093} Track tests, tools and checks place stations the player's way
+  - Context: Landing L4 of notes/T-7062-plan.md: the track tests outside wasm, 3 tools and 4 standing checks move to the station tool. About 75 min, Neon.
+  - Goal: Track tests, tools and checks place stations the way a player does.
+  - Other: notes/T-7062-plan.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -971,9 +991,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6140 [P2] {L:checks} Save check waits for the imported slot
   - Context: t1826-saves.mjs importInto stops waiting at the worker's loaded message, but the slot switches after its autosave, so the old-save step can read the slot too early and the next three asserts fail (seen on t6119 and t6070; master passed 10/10 once). Fix per artifacts/trainworld/scratch/orchestrator/t6070-t1826-diagnosis.md: wait for the active slot to change; the old step asserts it moved. About 15 min.
   - Goal: The save check passes or fails on the game, never on its own timing
-- T-6193 [P2] {L:checks} Load gap check catches Save and quit while opening
-  - Context: From T-6180: checks/t3734-load-gap.mjs part 2 (Save and quit while a game opens) fails on master too: its stall on /wasm/track/sim.js no longer holds the load, so a regression in saving during an open would go uncaught. Players see nothing. Fix: hold the load on world.water as part 3 does. About 20-30 min.
-  - Goal: Part 2 of the load gap check holds the load and passes on master
 - T-6232 [P3] {L:checks} Trial Astra beside Opus and Neon, then ask her
   - Context: Astra reviews diffs Opus or Neon review anyway, then 2-3 builds outside track, over a few days on her 20 dollar ChatGPT plan.
   - Goal: A short write-up for her: what Astra found or built, minutes, how far the allowance went; she places it in the model split.
@@ -1022,18 +1039,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Vehicle length from lineCars is worked out in five places: pick.ts, trainGuard.ts, trainCull.ts, networkEval.ts and TRAIN_VS. pick.ts and trainGuard.ts drop the sign on ferries, so a 90 m ferry counts as 20 m and clicks near its ends can miss. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: One vehicleLengthM in networkTypes.ts beside carsOf, so picking, culling and guard agree on every boat, bus and tram length.
   - Other: notes/code-health-sweep-2026-12-18.md finding 4
-- T-7054 [P2] {L:code-health} Station direction on big track bundles is right (taking, 2026-12-19, agent t7054)
-  - Context: compile::default_way sets default directions on a bundle. net/stations.rs platform_one_way, Tracks::new and trackShare.ts defaultWayFor each repeat the rule. platform_one_way is wrong on even bundles of 6 or more and odd bundles of 3 or more. About 30 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: compile::default_way is the one owner, Tracks::new takes partners through Tracks::pairs, and a parity check covers defaultWayFor.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 5
 - T-7055 [P3] {L:code-health} {after:T-7025} Train drawing and train clicking cannot drift apart
   - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
   - Other: notes/code-health-sweep-2026-12-18.md finding 6
-- T-7056 [P3] {L:code-health} Incremental edge and station flags cannot drift from the getters
-  - Context: wasm/kept.rs edge_flags and node_flags repeat the join code in wasm/oneway.rs and the one-track code in wasm/onetrack.rs. kept_check compares Kept only with itself, so a change to one copy would pass. In sync today. About 20 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: Kept and the WASM getters call the same helpers on Network, and kept_check compares against the real list outputs.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 7
 - T-7057 [P3] {L:code-health} {after:T-7025} Train crowding bar cannot differ from forecast
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
@@ -1111,9 +1120,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-- T-6721 [P2] {L:checks} Landing never commits a tree's build output (taking, 2026-12-19, agent t6721)
-  - Context: 12-16: finish's work-in-progress step committed t6564's sim/target-demand (7,500 build files) and t4442's (360) into their branches, because trees made before fdfc7dfb2 lack that ignore line. The round was stopped before master moved and the files were untracked by hand. About 20 min.
-  - Goal: agent-tree.mjs finish and its WIP commit never stage sim/target-demand or other build output, whatever the tree's own .gitignore says
 - T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo
   - Context: agent_cargo.py's core wait, run inside a Codex (Astra) sandbox, can't create cores.json.lock, so Astra workers can't claim cores through it. Tooling.
   - Goal: Astra workers' agent_cargo runs claim cores like other workers' do.
@@ -1129,6 +1135,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
+- T-7092 [P3] {L:checks} Load gap check's retry part passes on slow machines
+  - Context: Part 3 (retry, file) of checks/t3734-load-gap.mjs failed once on 3 cores (T-6193's run, 12-19): the failure screen came at 36 s, so patientFetch's 45 s timeout ran out and the worker gave up on world.water before Try again finished. A check timing fault, not a game bug. About 20 min.
+  - Goal: Part 3 of the load gap check passes on 3 cores as on a free machine, without loosening what it checks.
+  - Other: notes/agent-reports/r-cca78cd5.json
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1342,9 +1352,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7077 [P3] {L:world-rebuild} {after:T-6846} Far visitors reach remote attractions
   - Context: Her 12-18: attraction trips are all local (drawn from people near each place). T-7070's 10% area limit cut 1.1B visits a year, mostly at remote places whose visitors travel far (Mount Rushmore 2.4M to 0.3M, Jiuzhaigou, Chichen Itza). Those visits could arrive as long trips to the place's zone, beside T-6846's hotel visitors, counted once.
   - Goal: Remote attractions like Mount Rushmore and Jiuzhaigou draw long trips from far away, near their real visitor numbers.
-- T-7078 [P2] {L:world-rebuild} Long trips start earlier in the day (taking, 2026-12-19, agent t7078)
-  - Context: Her 12-19 (skew them to just start earlier so that long trips start like 30% 6-10): LONGER_ROW.out in purpose.rs, the weekday start shares of long trips, goes 20/35/25/15/5% to 30/35/20/10/5% over 6-10, 10-16, 16-20, 20-24, 0-6. No spreading by ride time (her: not worth any added cost). Weekend rows unchanged.
-  - Goal: Long trips start more in the morning, so long lines are less evening-heavy, at no added cost.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
