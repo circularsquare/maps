@@ -20,7 +20,7 @@ each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its own
 Looks and cadences:
 - disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
 - busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
-- quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
+- quiet: board agent whose run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
 - clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
 - land together: 2+ ready trees and no landing.lock, once per new unread report (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
@@ -191,7 +191,7 @@ def quiet_lines(told):
         m = tasks.quiet_minutes(r, ag)
         if m is not None and m > tasks.STALE_MIN:
             quiet[ag["name"]] = (ag.get("task"), int(m))
-    out = [(f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no log for {m} min; "
+    out = [(f"quiet: {n} ({t or 'no task'}) wrote nothing to its run log for {m} min; "
             f"stuck or finished? (tasks.py release {n} if finished)", _task_ids(t))
            for n, (t, m) in quiet.items() if n not in told]
     told.intersection_update(quiet)

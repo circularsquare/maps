@@ -94,7 +94,7 @@ DECISIONS_SOURCE_FROM = "2026-12-11"
 DECISION_DATED = re.compile(r"^- (\d{4}-\d{2}-\d{2})\b(?:\s*\(([^)]*)\))?")
 DECISION_SOURCE = re.compile(r"\b(?:a-\d{4}-\d{2}-\d{2}-\d+|her|anita)\b", re.I)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
-STALE_MIN = 45  # a board agent whose tree files and run log both stay unchanged this many minutes is quiet (check, the board watch)
+STALE_MIN = 45  # a board agent whose run log stays unchanged this many minutes is quiet (check, the board watch)
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent count (her 12-06, "1-7"): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
@@ -1413,8 +1413,8 @@ def agent_keys(desc, prompt=""):
     return keys
 
 
-# The run logs that show an agent at work: a Gemini or Codex run's, and a builder's guard.log (builder.py).
-RUN_LOGS = ((("gemini", "agents"), ("agy.log", "agy-cli.log", "runner.txt")),
+# The session's and runner's own logs that show an agent at work (not agy-cli.log, which is agy's own service log).
+RUN_LOGS = ((("gemini", "agents"), ("agy.log", "runner.txt")),
             (("codex", "agents"), ("codex.jsonl", "runner.txt")),
             (("claude", "builders"), ("guard.log",)))
 
@@ -1468,41 +1468,13 @@ def _runs_mtime(r, ag, where, logs):
     return newest
 
 
-def tree_mtime(r, ag):
-    """Newest write time (epoch s) of the files the agent has changed or added in its worktree, or None (no worktree,
-    nothing changed yet). Asks git, since the tree links node_modules and data from the shared copy."""
-    tree = os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or ag["name"])
-    if not os.path.isdir(tree):
-        return None
-    try:
-        out = subprocess.run(["git", "-C", tree, "ls-files", "-m", "-o", "--exclude-standard"], capture_output=True,
-                             text=True, encoding="utf-8", timeout=60,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    newest = None
-    for rel in out.splitlines():
-        try:
-            m = os.path.getmtime(os.path.join(tree, rel))
-        except OSError:
-            continue   # a deleted file
-        if newest is None or m > newest:
-            newest = m
-    return newest
-
-
 def quiet_minutes(r, ag):
-    """Minutes since a board agent last showed life: its start, its run log (a Gemini run's, a builder's guard.log), or a
-    file changed in its tree. None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked
-    only when the start and log are already older than STALE_MIN; an agent that is not quiet gets their age, an upper
-    bound of the true one."""
+    """Minutes since the newer of a board agent's board start and its own run log (RUN_LOGS), or None when neither reads."""
     try:
         started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         started = None
     seen = [x for x in (started, run_log_mtime(r, ag)) if x is not None]
-    if not seen or (time.time() - max(seen)) / 60 > STALE_MIN:
-        seen += [x for x in (tree_mtime(r, ag),) if x is not None]
     return (time.time() - max(seen)) / 60 if seen else None
 
 
@@ -1632,7 +1604,7 @@ def cmd_check(r, a):
     for name, ag in agents.items():
         quiet = quiet_minutes(r, ag)
         if quiet is not None and quiet > STALE_MIN:
-            problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no log for {int(quiet)} min; if it has finished, tasks.py release {name}")
+            problems.append(f"board-live.json: agent '{name}' wrote nothing to its run log for {int(quiet)} min; if it has finished, tasks.py release {name}")
     for name, path, cap in (
         ("notes/handoff.md", r.handoff, HANDOFF_LINES),
         ("notes/handoff-world.md", r.handoff_world, HANDOFF_WORLD_LINES),

@@ -5,8 +5,10 @@ Run from the maps root:
 """
 import io
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -74,6 +76,21 @@ class QuietMinutesTests(unittest.TestCase):
             (d_live / "agy.log").write_text("active\n", encoding="utf-8")
             self.assertLess(tasks.quiet_minutes(r, live), 5)
             self.assertGreater(tasks.quiet_minutes(r, dead), tasks.STALE_MIN)
+
+    def test_agy_cli_log_does_not_mask_quiet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hung = {"name": "t7121", "task": "T-7121", "tree": "t7121", "started": _iso_ago(60)}
+            r, _ = _make_root(tmp, [hung])
+            run = Path(tmp) / "artifacts" / "trainworld" / "gemini" / "agents" / "t7121-20261219-110000"
+            run.mkdir(parents=True)
+            (run / "state.json").write_text(json.dumps({"name": "t7121", "tree": "t7121"}), encoding="utf-8")
+            old = time.time() - 50 * 60
+            for fn in ("agy.log", "runner.txt"):
+                p = run / fn
+                p.write_text("old\n", encoding="utf-8")
+                os.utime(p, (old, old))
+            (run / "agy-cli.log").write_text("poll\n", encoding="utf-8")
+            self.assertGreater(tasks.quiet_minutes(r, hung), tasks.STALE_MIN)
 
     def test_builder_guard_log_keeps_live(self):
         """A tw-builder's sign of life is its guard.log (builder.py writes a line per tool call)."""
