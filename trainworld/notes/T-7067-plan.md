@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 22:44 (orchestrator, to t7067):** Opus review: artifacts/trainworld/claude-reviews/t7067-review.md, VERDICT FAIL on one line only: style-main.css:489 caps the phone track bar at 300 px whenever the saved Advanced setting is on. Fix it (the cap applies to desktop widths, the phone keeps its single scrolling row), recheck the track bar screenshot on a phone width and desktop, npm run check, gates.mjs --change feature, and report Fate: done.
 
+**Call made mid-build, 12-18 23:29 (orchestrator, to t7067):** Opus review (artifacts/trainworld/claude-reviews/t7067-review.md) FAIL on one line only: style-main.css:489 caps the phone track bar at 300 px when the saved Advanced setting is on. Fix that (the call is at the top of notes/T-7067-plan.md), rerun typecheck and the phone track-bar probe with Advanced saved on, and report.
+
 **Calls before build (orchestrator 19, 12-18 22:40):** fold in every fix in notes/T-7067-check.md (PASS WITH FIXES); where one conflicts with the plan below, the check wins. With Advanced open, keep its settings on one line for now (her note asked for narrower without more lines; the two-per-line grid waits on her answer, a-2026-12-18-47); tighten the spacing within that line. The red/blue + on single track builds (her 'we can just add it on the red/blue lines thing'). Dropping the box-pick track count and the doubling's second platform builds as planned; her answer a-2026-12-18-48 may bring one back as its own task.
 
 Her list is in notes/T-7067.md, and every bullet in it is built. Written against master 1539abdeb. Paths are under `trainworld/app/src/` unless they start with `checks/`, `tools/`, `docs/` or `wiki/`. Nothing here was run.
