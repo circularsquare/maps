@@ -46,7 +46,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    AREA_MAX stays 21. T-7076
    (attractions halve every 5 km) landed 2acbc500a by trainworld; its NYC figure check owed (US packs offline).
    Trainworld orch 22 messages me when 8800 is up (about 23:45). India prep: Opus helper (scratch/t6992prep).
-   T-7077 (P3, after T-6846): far visitors to remote attractions. T-7075 (P3, after T-6846):
+   T-7077 (P3, after T-6846): far visitors to remote attractions. T-7078 (long trips start 30/35/20/10/5, sim)
+   handed to trainworld orch 0. Long trips measured 12-19 (scratch/attrpanel): median 100-150 km about 2.1 h, 43%
+   over 3 h; over-1,000 km bands look high (Tokyo 665k a day, Istanbul 403k): told her, no task yet. T-7075 (P3, after T-6846):
    tourists from hotels.
 8. **Demand docs (T-6852, T-6870)** when slots allow. Plan ahead: the rest of East and Southeast Asia, Brazil 5.
 - **Landed 12-17 evening:** T-6920 (extracts, not Overpass), T-6853 stages (nearest split 284d6e1a6, runbook),
