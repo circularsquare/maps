@@ -312,7 +312,7 @@ purpose filter the purpose drawn is ringed in the bar.
 - **The line editor** [T-670, T-672]: a double click on the badge, a click on it, a double click on the
   name or the pencil open one editor under the title: the name box (focused), a Symbol box, a Shape row
   (the four shapes in the line's colour, "Line shapes" below) and the
-  colour picker (`ui/ColourPicker.tsx`: a saturation and brightness area, a hue strip, a hex box with the colour beside it, the palette swatches). Leaving the name box
+  colour picker (`ui/ColourPicker.tsx`: a saturation and brightness area, a hue strip, a hex box with the colour beside it, and the palette swatches with `+` and `×` squares at the end to add the current colour or arm one-click removal of any swatch, defaults included; stored per browser in `game/ui.ts` `linePalette`, `null` until edited). Leaving the name box
   keeps the name and leaves the editor open; Enter in it, the check button (hover "Done") that
   replaces the pencil, a click anywhere outside the title and editor, or Esc closes it (Esc in the name box
   drops the typed name). A symbol with several characters widens the rounded badge; a blank symbol

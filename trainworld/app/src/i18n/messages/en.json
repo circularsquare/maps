@@ -623,6 +623,8 @@
   "colourPicker.area": "Saturation and brightness",
   "colourPicker.hue": "Hue",
   "colourPicker.hex": "Color as hex",
+  "colourPicker.add": "Add color to palette",
+  "colourPicker.remove": "Remove color from palette\nThen click a color",
   "common.aboutGame": "About this game",
   "common.shiftSkip": "Shift+click to skip confirmation",
   "common.upkeepDay": "Upkeep {amount} per day",

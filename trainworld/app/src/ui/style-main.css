@@ -730,6 +730,16 @@ html.no-blueprints .stn-label.plan { display: none; }
 .cpick-hex:focus { border-color: var(--accent); outline: 0; }
 .cpick-presets { display: grid; grid-template-columns: repeat(auto-fill, 24px); gap: 4px; }
 .cpick-presets .swatch { width: 24px; height: 24px; }
+.cpick-presets .swatch.add, .cpick-presets .swatch.rm {
+  display: grid; place-items: center; background: var(--bg); box-shadow: none;
+  color: var(--muted); font-size: 15px; line-height: 1;
+}
+.cpick-presets .swatch.add:hover:not(:disabled), .cpick-presets .swatch.rm:hover:not(:disabled) {
+  color: var(--text); border-color: var(--text);
+}
+.cpick-presets .swatch.rm.on { border-color: var(--accent); color: var(--accent); }
+.cpick-presets .swatch:disabled { opacity: 0.35; cursor: default; }
+.cpick-presets.removing .swatch:not(.add):not(.rm) { border-style: dashed; border-color: var(--accent); cursor: crosshair; }
 .callout { margin-top: 10px; padding: 8px 10px; background: var(--tint); border: 1px solid var(--accent);
            display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .callout.bad { background: var(--shade); border-color: var(--rule); }

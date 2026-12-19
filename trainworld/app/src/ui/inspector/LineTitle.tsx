@@ -3,7 +3,6 @@
 // group row.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LINE_PALETTE } from "../../game/palette";
 import type { LineInput } from "../../game/types";
 import { renameLinePrompt } from "../../game/ui";
 import { edit, renameLine } from "../../game/world";
@@ -133,7 +132,7 @@ export function LineTitle({ l, t }: { l: LineInput; t: LineTitleState }) {
             <ShapePicker value={shapeOf(l.id)} colour={t.shown} onChange={(s) => setLineShape(l.id, s)}
               tips={(s) => (s === modeShape(lineMode(l.id)) ? tr("lineTitle.shapeDefault", { mode: lineMode(l.id) }) : undefined)} />
           </div>
-          <ColourPicker value={l.colour} presets={LINE_PALETTE} onPreview={t.dragColour} onCommit={t.commitColour} />
+          <ColourPicker value={l.colour} onPreview={t.dragColour} onCommit={t.commitColour} />
         </div>
       )}
       <LineGroup l={l} />

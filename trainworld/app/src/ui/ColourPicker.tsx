@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../i18n";
 import { composing } from "../game/keys";
+import { addPaletteColor, paletteColours, removePaletteColor } from "../game/ui";
 
 type Hsv = [number, number, number];
 
@@ -56,9 +57,8 @@ function useDrag(at: (x: number, y: number) => void, done: () => void) {
   };
 }
 
-export function ColourPicker({ value, presets = [], onPreview, onCommit }: {
+export function ColourPicker({ value, onPreview, onCommit }: {
   value: string;
-  presets?: readonly string[];
   /** every move of a drag, at most once a frame */
   onPreview?: (hex: string) => void;
   /** the colour chosen: once per drag, click or typed colour */
@@ -66,6 +66,7 @@ export function ColourPicker({ value, presets = [], onPreview, onCommit }: {
 }) {
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value));
   const [draft, setDraft] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const cur = useRef(hsv);
   const frame = useRef(0);
   const sent = useRef(value);
@@ -117,6 +118,8 @@ export function ColourPicker({ value, presets = [], onPreview, onCommit }: {
     else setDraft(null);
   };
   const [h, s, v] = hsv;
+  const presets = paletteColours.value;
+  const armed = removing && presets.length > 0;
   return (
     <div class="cpick">
       <div class="cpick-area" data-picker-area role="slider" tabIndex={0} aria-label={t("colourPicker.area")} aria-valuetext={hex}
@@ -134,13 +137,15 @@ export function ColourPicker({ value, presets = [], onPreview, onCommit }: {
           onBlur={(e) => { if (draft !== null) typed(e.currentTarget.value.trim()); }}
           onKeyDown={(e) => { if (!composing(e) && e.key === "Enter") { typed(e.currentTarget.value.trim()); e.currentTarget.blur(); } }} />
       </div>
-      {presets.length > 0 && (
-        <div class="cpick-presets">
-          {presets.map((c) => (
-            <button class={"swatch" + (c.toLowerCase() === hex ? " on" : "")} style={{ "--c": c }} data-tip={c} aria-label={c} onClick={() => commit(hexToHsv(c))} />
-          ))}
-        </div>
-      )}
+      <div class={"cpick-presets" + (armed ? " removing" : "")}>
+        {presets.map((c) => (
+          <button type="button" class={"swatch" + (c.toLowerCase() === hex ? " on" : "")} style={{ "--c": c }} data-tip={c} aria-label={c}
+            onClick={() => { if (armed) { removePaletteColor(c); setRemoving(false); } else commit(hexToHsv(c)); }} />
+        ))}
+        <button type="button" class="swatch add" aria-label={t("colourPicker.add")} onClick={() => { setRemoving(false); addPaletteColor(hex); }}>+</button>
+        <button type="button" class={"swatch rm" + (armed ? " on" : "")} aria-label={t("colourPicker.remove")} aria-pressed={armed}
+          disabled={presets.length === 0} onClick={() => setRemoving((r) => !r)}>×</button>
+      </div>
     </div>
   );
 }
