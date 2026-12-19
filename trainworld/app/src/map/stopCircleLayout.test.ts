@@ -1,4 +1,4 @@
-import { ANY_PLACE, stationCircles, trackNumber, type CirclePlat } from "./stopCircleLayout";
+import { ANY_PLACE, platsFit, stationCircles, trackNumber, type CirclePlat } from "./stopCircleLayout";
 
 const pairs = [0, 1].flatMap(across => [0, 1].map(side => ({ across, side, place: across, heading: side * Math.PI, on: false })));
 const buttons = [{ ...pairs[0], place: ANY_PLACE, on: true }, ...pairs];
@@ -10,3 +10,5 @@ if (after.length !== 5 || after[4].acrossPx !== after[3].acrossPx + 28) throw ne
 for (const p of pairs) {
   if (trackNumber(p, buttons) !== trackNumber(p, pairs)) throw new Error("A changed a track number");
 }
+if (platsFit(pairs, true, 12.4) || !platsFit(pairs, true, 12.5)) throw new Error("exact stops should show platform circles from zoom 12.5");
+if (platsFit(pairs, false, 14.4) || !platsFit(pairs, false, 14.5)) throw new Error("pick platforms should keep zoom 14.5");

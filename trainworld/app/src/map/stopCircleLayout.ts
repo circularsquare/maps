@@ -7,8 +7,9 @@ import type { Visit } from "../game/exactRows";
 /** Fallback centre-to-centre track spacing in metres (`2 * HALF_GAP_M`) when an anchor piece's drawn slot lines are unavailable. */
 const TRACK_PITCH_M = 4;
 const GAP_PX = 4;
-// Match the old threshold for four exact buttons on a 200 m station in Niigata.
+// Pick platforms matches the old threshold for a 200 m station; exact stops shows 2 zoom levels (4x) further out.
 const PLAT_BUTTON_ZOOM = 14.5;
+const EXACT_PLAT_BUTTON_ZOOM = 12.5;
 const PASSES = 8;
 export const ANY_PLACE = 254;
 
@@ -54,7 +55,7 @@ export interface CircleItem {
 
 export function platsFit(plats: readonly CirclePlat[], exact: boolean, zoom: number): boolean {
   const count = plats.reduce((n, p) => n + Number(p.place !== ANY_PLACE), 0);
-  return count <= (exact ? 1 : 2) || zoom >= PLAT_BUTTON_ZOOM;
+  return count <= (exact ? 1 : 2) || zoom >= (exact ? EXACT_PLAT_BUTTON_ZOOM : PLAT_BUTTON_ZOOM);
 }
 
 export function stationCircles(
