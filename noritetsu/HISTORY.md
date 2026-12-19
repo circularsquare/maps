@@ -1187,6 +1187,34 @@ Anita said the page used a lot of memory. Audit, with where it goes and what is 
   (GPU process private 488 -> 397, renderer 948 -> 744); after a search 332.6 / 166.4 ->
   290.6 / 111.4; a rider with 330 rides at the world view 246.9 / 121.9 -> 222.5 / 121.9.
 
+## 2026-12-17: Malaysia's East Coast Rail Link, and a fresh Malaysian extract
+
+A rider asked for the ECRL, which opened Gombak - Kota Bharu on 2026-12-12 (16 stations,
+Bernama 523 km; operator ECRL Operation Sdn Bhd, not KTMB). Sources and decisions:
+my_sources.md, "The East Coast Rail Link" and "The 2026-12-16 extract".
+
+- **New extract** (Geofabrik `malaysia-singapore-brunei-261216`; the October one had the track
+  as construction). my only: sg would change from the same file too (Jurong Region Line, a
+  third North East Line route) and was left for its own refresh.
+- **The ECRL is a register line**, "Laluan Rel Pantai Timur" / "East Coast Rail Link", 518.6 km,
+  15 sections, colour #1864B7 (OSM's), type intercity. Its stations are a hand list in the
+  operator's order (a new `("names", [...])` kind in my_register.py), since OSM's one route
+  relation leaves out Paya Besar; that relation is in SKIP_ROUTES, as the twin test matches on
+  the Malay name only and would have listed it twice. Gombak is one interchange with the
+  Kelana Jaya Line. KTM's track graph now leaves out standard-gauge track.
+- **Moved by the new extract**: the Shah Alam Line built as 0 km (OSM renamed its ways "LRT 3"
+  -> "Laluan Shah Alam"; the name added, 37.49 km); KTM Komuter's OSM lines took KTM's route
+  names (Tanjung Malim–Port Klang, Batu Caves–Pulau Sebang) and Segambut Utara; ETS is "KTM
+  ETS" to JB Sentral (921.6 km); four station ids moved (aliases carry them); Ampang Line
+  14.74 -> 14.72 km.
+- **Padang Rengas kept as an ETS stop** (Anita's call): ETS stopped there until 2024-08-01 and
+  OSM dropped it from the ETS routes in this extract, which left 33 possible ETS rides
+  unplaceable. `rules/my.py` PAST_STOPS gives it back through `extra_route_stops`.
+- Rebuilt my (model and tiles), compare_lines (17 -> 18 register lines; Shah Alam and Ampang
+  as above), build_regions, line_types my. ride_check against the live data: 0 of 8,835 pairs
+  lost, no line id gone. Traced Gombak - Kota Bharu in the page: 518.6 of 518.6 km, 100%
+  (artifacts/noritetsu/ecrl-2026-12-17/ecrl-gombak-kota-bharu.png). Not deployed.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

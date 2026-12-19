@@ -31,7 +31,9 @@ the timetables:
   (`my_prasarana_rail.gtfs.zip`), matched to OSM by the station code OSM writes in the name
   ("KJ15 KL Sentral") or by name; each section is the shortest path between two neighbouring
   stations over that line's named track. KLIA Transit and the Penang Hill Railway take their
-  stations from OSM's own route relation (neither is in an open feed).
+  stations from OSM's own route relation (neither is in an open feed). The East Coast Rail
+  Link (standard gauge, open Gombak - Kota Bharu since 2026-12-12) takes its stations from a
+  hand list of the operator's 16, as OSM's relation misses one.
 
 Sections are measured along the track from station to station: on a KTM line, the distance
 between the two stations' projections onto the line's path; on the others, the shortest path
@@ -101,6 +103,10 @@ MY_BORDER = {
 #                               (resolved as a stop is) or a border id from MY_BORDER.
 #   ("gtfs", route_id)          Prasarana's feed: its longest trip, in order
 #   ("osm", relation id)        an OSM route relation's stops, in order
+#   ("names", [name, ...])      these stations in this order, each the OSM stop of that name
+#                               nearest the line's track (the ECRL)
+# `rel`: a route relation whose unnamed ways are also the line's track, where rel_ref is None
+# and the stops are not ("osm", ...).
 LINES = [
     dict(key="wcl", name="Laluan Pantai Barat", name_en="West Coast Line", ref="",
          op=KTM, kind="rail", track="ktm", stops="ktm",
@@ -154,8 +160,11 @@ LINES = [
          kind="subway", track={"Laluan Kajang"}, rel_ref="9", stops=("gtfs", "KGL")),
     dict(key="py", name="Laluan Putrajaya", name_en="Putrajaya Line", ref="PY", op=RAPID,
          kind="subway", track={"Laluan Putrajaya"}, rel_ref="12", stops=("gtfs", "PYL")),
+    # OSM renamed the long ways from "LRT 3" to "Laluan Shah Alam" (between the 2026-10-03
+    # and 2026-12-16 extracts); without the new name the line built as 0 km.
     dict(key="sa", name="Laluan Shah Alam", name_en="Shah Alam Line", ref="SA", op=RAPID,
-         kind="light_rail", track={"LRT 3", "LRT3"}, rel_ref="11", stops=("gtfs", "SA")),
+         kind="light_rail", track={"LRT 3", "LRT3", "Laluan Shah Alam", "Shah Alam Line"},
+         rel_ref="11", stops=("gtfs", "SA")),
     dict(key="mr", name="Laluan Monorel KL", name_en="KL Monorail", ref="MR", op=RAPID,
          kind="monorail", track={"Monorel KL", "KL Monorail"}, rel_ref="MR",
          stops=("gtfs", "MR")),
@@ -166,6 +175,19 @@ LINES = [
          op=("Perbadanan Bukit Bendera", "Penang Hill Corporation"), kind="funicular",
          track={"Penang Hill Railway", "Kereta Api Bukit Bendera"}, rel_ref=None,
          stops=("osm", 14425095)),
+    # The East Coast Rail Link, phase 1 (Gombak - Kota Bharu), open since 2026-12-12. Its
+    # stations are the operator's 16, in order (The Star, 2026-12-03; my_sources.md): OSM's
+    # route relation 12852777 leaves out Paya Besar, so they are listed here and each is the
+    # OSM stop of that name nearest the ECRL track. Gombak is the LRT's KJ1 Gombak record, so
+    # the Gombak Integrated Terminal is one interchange. Phase 2 (Gombak - Jalan Kastam) is
+    # not open; add it to this list when it is.
+    dict(key="ecrl", name="Laluan Rel Pantai Timur", name_en="East Coast Rail Link", ref="",
+         op=("ECRL Operation Sdn Bhd", "ECRL Operation Sdn Bhd"), kind="rail",
+         track={"East Coast Rail Link", "Terowong Kuantan"}, rel_ref=None, rel=12852777,
+         stops=("names", ["Gombak", "Bentong", "Temerloh", "Maran", "Paya Besar", "KotaSAS",
+                          "Kuantan Port City", "Cherating", "Chukai", "Kemasik", "Dungun",
+                          "Kuala Terengganu", "Bandar Permaisuri", "Jerteh", "Pasir Puteh",
+                          "Kota Bharu"])),
 ]
 for _l in LINES:
     _l["path"] = _l.get("path", [])
@@ -299,8 +321,10 @@ def track_ways(ways, spec, rels):
     out = []
     if tr == "ktm":
         for wid, (t, nodes) in ways.items():
+            # KTM is metre gauge: standard-gauge track (the ECRL, the ERL) is never KTM's
             if (t.get("railway") == "rail" and t.get("service") not in NOT_TRACK_SERVICE
                     and t.get("usage") not in NOT_PASSENGER
+                    and "1435" not in (t.get("gauge") or "")
                     and (t.get("name") or "") not in NOT_KTM):
                 out.append(wid)
         return out
@@ -318,7 +342,7 @@ def track_ways(ways, spec, rels):
             continue
         if ref is not None and (t.get("ref") or "").strip() != ref:
             continue
-        if ref is None and _rid != spec["stops"][1]:
+        if ref is None and _rid != spec.get("rel", spec["stops"][1]):
             continue
         for ty, r, _role in members:
             if ty == "w" and r in ways and not ways[r][0].get("name") \
@@ -769,6 +793,17 @@ def build(path, log):
                 else:
                     sid = osm_station(nid)
                 recs.append(sid)
+        elif kind == "names":
+            for nm in src:
+                best = None
+                for nid in idx.by_name.get(name_key(nm), ()):
+                    v, d = tr.anchor(st[nid]["lon"], st[nid]["lat"])
+                    if v is not None and (best is None or (st[nid]["rank"], d) < best[0]):
+                        best = ((st[nid]["rank"], d), nid)
+                if best is None:
+                    problems.append(("no OSM station", f"{spec['name_en']}: {nm}"))
+                    continue
+                recs.append(osm_station(best[1]))
         else:
             t, members = rels[src]
             for ty, ref, role in members:

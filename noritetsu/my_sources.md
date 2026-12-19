@@ -7,8 +7,9 @@ needed a login, key or account.
 ## Run
 
 ```powershell
-# Geofabrik's malaysia-singapore-brunei extract (the same file Singapore is cut from)
-python tools/slot.py -- python extract.py --region my --pbf data/raw/malaysia-singapore-brunei-latest.osm.pbf --station-areas   # 40 s
+# Geofabrik's malaysia-singapore-brunei extract (the same file Singapore is cut from); the
+# dated file, from https://download.geofabrik.de/asia/malaysia-singapore-brunei/ (255 MB)
+python tools/slot.py 2 -- python extract.py --region my --pbf data/raw/malaysia-singapore-brunei-261216.osm.pbf --station-areas   # 45 s
 python my_register.py --clip           # drops Singapore (built as sg) and the Thai stubs; 2 s
 python tools/slot.py -- python build_model.py --region my --register my_register:data/raw/my   # 35 s
 python tools/slot.py -- python build_tiles.py --region my                                     # 4 s
@@ -18,8 +19,9 @@ python check_model.py --region my
 `--station-areas` matters: Malaysia maps many stations only as areas, and without it most KTM
 stations had no named OSM record (Ipoh, Taiping, Kampar, Seremban...); it adds 211.
 
-The `.pbf` can go once Malaysia and Singapore are both built from it; `data/proc/my/` holds what
-a rebuild needs (clipped, with the station areas).
+The `.pbf` is deleted after extracting (the 2026-12-16 one on 2026-12-17; Singapore was not
+re-extracted from it, so sg's refresh needs the download again); `data/proc/my/` holds what a
+rebuild needs (clipped, with the station areas).
 
 ## The short answer
 
@@ -36,6 +38,9 @@ a rebuild needs (clipped, with the station areas).
 - **KLIA Transit and the Penang Hill Railway**: stations from OSM's own route relation (no
   open feed has them), put in the order the track passes them.
 - **Sabah**: OSM's named stations on the Tanjung Aru - Tenom track.
+- **The East Coast Rail Link** (open Gombak - Kota Bharu since 2026-12-12): its 16 stations
+  from a hand list in the operator's order, each the OSM stop of that name nearest the ECRL's
+  own named track; sections the shortest path between them. Below, "The East Coast Rail Link".
 - **Line lengths**: en.wikipedia, mostly; KTM's chainage from en.wikipedia's route diagram.
 
 ## Sources
@@ -81,7 +86,9 @@ border near the crossings is OSM's own admin_level=2 boundary,
 `data/raw/my/borders_osm.geojson` (Overpass, 2026-10-03, boxes round the causeway, Padang Besar
 and Rantau Panjang); elsewhere Singapore is `sg_register.SG_POLY`. The clip took 1,762 ways
 (Singapore's metro, 3 KTM ways in Woodlands, 1 Thai way at Rantau Panjang) and 60 of 113
-relations.
+relations. Extract of 2026-12-16 (`malaysia-singapore-brunei-261216.osm.pbf`, data to
+2026-12-16; the first build used the 2026-10-03 file): the clip took 1,653 of 6,711 ways and
+61 of 128 relations.
 
 `data/raw/my/skypark_disused.json`: the Skypark branch's 20 ways, which OSM tags
 railway=disused (extract.py keeps no disused track), from Overpass, 2026-10-03.
@@ -101,6 +108,8 @@ railway=disused (extract.py keeps no disused track), from Overpass, 2026-10-03.
   169.8, Butterworth - Ipoh 162 (the chainage says 181.0).
 - East Coast Line 526 km (Gemas - Tumpat), en.wikipedia and Wikivoyage ("Jungle Railway");
   527.75 is also quoted.
+- East Coast Rail Link, phase 1 (Gombak - Kota Bharu) 523 km, Bernama 2026-12-12
+  ("523-kilometre alignment comprises 16 stations").
 
 ## The build (2026-10-03)
 
@@ -165,13 +174,118 @@ Every KTM timetable stop in Malaysia is on a line (154); the Ampang and Sri Peta
   railway.sabah.gov.my, lists daily timetables; its timetable pages did not load here, and the
   "twice a day Beaufort - Tenom" figure is from a journey planner). The North Borneo heritage
   train runs over the same track. Stations are OSM's named stations along the track; its unnamed halts are left out.
-- **Left out**: the East Coast Rail Link (passenger service from mid-December 2026 or
-  January 2027; add when open), the Melaka Monorail (closed since 2020), the Sunway BRT (a
+- **Left out**: the East Coast Rail Link's phase 2, Gombak - Jalan Kastam (Port Klang),
+  planned for January 2028 (en.wikipedia; Malay Mail 2026-10-01): not built, add its stations to
+  the line's list when it opens (phase 1 is built, below); the Johor Bahru - Singapore RTS Link
+  (Bukit Chagar - Woodlands North), whose passenger service was put back from December 2026
+  to February 2027 (LTA and Malaysia's Ministry of Transport, 2026-10-02; Malay Mail
+  2026-12-05); the Melaka Monorail (closed since 2020), the Sunway BRT (a
   bus), the KLIA Aerotrain (an airport people mover; OSM keeps it as an OSM line, like
   Changi's Skytrain), the Pasir Mas - Rantau Panjang branch to Sungai Kolok (railway=disused
   at the bridge, no trains), Kerteh - Kuantan Port (Petronas freight), the Tanjung Pelepas and
   West Port freight lines, the Kek Lok Si and Skyglide inclined lifts, the Bukit Malawati tram
   (1.2 km of tourist track at Kuala Selangor) and the Jejak Warisan heritage track at Kluang.
+
+## The East Coast Rail Link (2026-12-17)
+
+**What is open.** Phase 1, Gombak (the Gombak Integrated Terminal, Terminal Bersepadu Gombak)
+to Kota Bharu, opened to passengers on 2026-12-12: the Prime Minister launched it at Gombak
+that day and the first train left for Kota Bharu at 7.45 pm (Bernama, 2026-12-12,
+bernama.com/en/news.php?id=2647373 and id=2647168). Tickets went on sale on 2026-12-05. All 16
+stations are open: the Transit service stops at every one, the Express only at Gombak, KotaSAS,
+Kuala Terengganu and Kota Bharu; 12 trains a day Monday - Thursday, up to 16 Friday - Sunday
+(The Star, 2026-12-03, "ECRL tickets between Gombak and Kota Baru go on sale Dec 5"). In order:
+Gombak, Bentong, Temerloh, Maran, Paya Besar, KotaSAS (for Kuantan), Kuantan Port City,
+Cherating, Chukai, Kemasik, Dungun, Kuala Terengganu, Bandar Permaisuri, Jerteh, Pasir Puteh,
+Kota Bharu (The Star, same article; en.wikipedia "MRL East Coast Rail Link" gives the same
+order). Bernama gives 523 km for phase 1. Not open: Pengkalan Berangan (between Kuala
+Terengganu and Dungun, proposed), and phase 2 (see "Left out").
+
+**Operator.** ECRL Operation Sdn Bhd, licensed by APAD (The Star, 2026-12-03); OSM's route has
+the same. Not KTMB. The line is owned by Malaysia Rail Link (MRL) and run by its joint venture
+with China Communications Construction Company (en.wikipedia).
+
+**Name and colour.** "Laluan Rel Pantai Timur" (the Malay name, en.wikipedia and MRL's own
+"Projek Laluan Rel Pantai Timur"), English "East Coast Rail Link". Kept apart from KTM's
+"Laluan Pantai Timur" (East Coast Line), a different railway. Colour #1864B7, OSM's route
+colour (colours/my.csv): no colour from MRL or the operator was found.
+
+**OSM** (2026-12-16 extract). 456 ways named "East Coast Rail Link" (railway=rail, gauge 1435,
+usage=main), the Kuantan tunnel ("Terowong Kuantan") and the Kuantan Port spur. One route
+relation, 12852777 (Kota Bharu - Terminal Bersepadu Gombak, operator ECRL Operation Sdn Bhd,
+colour #1864B7, Q24896324), with 15 stops: it leaves out Paya Besar, whose stop (14469193730)
+is mapped. No route_master and no other direction.
+
+**How it is built.** A register line in my_register.py (`ecrl`), its track the ways named
+"East Coast Rail Link" or "Terowong Kuantan" plus the relation's unnamed ways, its stations
+the 16 above as a list (`("names", [...])`), each the OSM stop of that name nearest the track
+(within 400 m). Gombak is the LRT's KJ1 Gombak station record, about 180 m from the ECRL
+platforms, so the integrated terminal is one interchange with the Kelana Jaya Line, as KL
+Sentral is. Temerloh is OSM's station area "Temerloh" (the stop is "Stesen ECRL Temerloh").
+OSM's own route is left out (rules/my.py SKIP_ROUTES): it is the register line again (518.9
+km, 15 of the 16 stations), but the twin test matches the register's Malay name only, so it
+would have been listed twice. KTM's track (`track="ktm"`) now leaves out standard-gauge track,
+so the ECRL is never in KTM's graph (no KTM way in the extract is 1435 mm; KTM's lines did not
+move).
+
+Built (2026-12-17): 518.6 km against 523 (0.99), 15 sections, 16 stations; line type
+intercity (tools/line_types.py's "Pantai Timur" rule):
+
+| section | km |
+|---|---|
+| Gombak - Bentong | 39.5 |
+| Bentong - Temerloh | 46.0 |
+| Temerloh - Maran | 42.0 |
+| Maran - Paya Besar | 58.6 |
+| Paya Besar - KotaSAS | 23.3 |
+| KotaSAS - Kuantan Port City | 13.3 |
+| Kuantan Port City - Cherating | 22.9 |
+| Cherating - Chukai | 10.8 |
+| Chukai - Kemasik | 28.8 |
+| Kemasik - Dungun | 26.7 |
+| Dungun - Kuala Terengganu | 61.4 |
+| Kuala Terengganu - Bandar Permaisuri | 57.8 |
+| Bandar Permaisuri - Jerteh | 36.8 |
+| Jerteh - Pasir Puteh | 17.7 |
+| Pasir Puteh - Kota Bharu | 33.1 |
+
+## The 2026-12-16 extract: what else moved
+
+The ECRL needed a new extract (the 2026-10-03 one had its track as construction). Against the
+shipped build (2026-12-03), trialled with tools/ab.py, then rebuilt (tools/rebuild.py my,
+build_regions, line_types); ride_check against the live data: 0 of 8,835 pairs lost, no line
+id gone:
+
+- **Shah Alam Line**: OSM renamed its six long ways "LRT 3" -> "Laluan Shah Alam", and the
+  register line built as 0 km until the new name was added to its track names. Now 37.49 km
+  (was 37.48), same 20 stations.
+- **KTM Komuter's OSM lines took KTM's route names**: "Port Klang Line" -> "Laluan Tanjung
+  Malim–Pelabuhan Klang" (English "Tanjung Malim–Port Klang Line"), "Seremban Line" ->
+  "Laluan Batu Caves–Pulau Sebang" ("Batu Caves–Pulau Sebang Line"), as KTM's GTFS and
+  timetables name them. The Port Klang one gained Segambut Utara (KA05A, opened 2026-05-11:
+  KTMB; Bernama 2026-05-15) between Segambut and Kepong. The register's West Coast Line does
+  not have Segambut Utara: KTM's GTFS (data.gov.my, fetched 2026-10-03 and again 2026-12-17)
+  still lacks it.
+- **ETS** (a named train, counted through the West Coast Line): OSM's route_master is now
+  "KTM ETS" with 22 routes (ETS Gold, Platinum and Express), 728.9 -> 921.6 km as it reaches JB
+  Sentral (Gemas - JB electrified 2025). Batang Kali is now one of its stops.
+- **Padang Rengas, a past ETS stop kept for riders.** ETS stopped there until 2024-08-01, when
+  KTM brought back ETS Express (en.wikipedia "Padang Rengas railway station": "Prior to 1
+  August 2024, the station was also served by KTM ETS trains"; train36.com's Padang Rengas
+  page: "ETS ... no longer stops here"). KTM's GTFS (2026-08-18 to 2026-12-25) has only Komuter
+  Utara's Butterworth - Ipoh trains there. OSM's ETS Gold routes still listed it (stop members
+  in 2893526, 14979747, 15094258, 15094259) up to the 2026-10-03 extract and dropped it by
+  2026-12-16, which left 33 station pairs riders may have saved on the ETS line unplaceable.
+  Anita's call (2026-12-17): a real past stop stays, so those rides still place.
+  `rules/my.py` PAST_STOPS gives it back to those four routes through `extra_route_stops`.
+- Station ids that moved (aliases.json carries them): Chicha Tinggi and To' Uban (East Coast
+  Line), Kampung Baru (Kelana Jaya Line), Teluk Gadong (Port Klang branch). Ampang Line
+  14.74 -> 14.72 km.
+- OSM deleted the two Skypark Link routes (SKIP_ROUTES keeps the ids).
+
+Singapore (sg) is cut from the same Geofabrik file but was not re-extracted: in the new file
+its Jurong Region Line has 18 subway ways and four routes (two new), and the North East Line's
+route_master a third route, so sg's build would change. Left for sg's own refresh.
 
 ## Borders
 

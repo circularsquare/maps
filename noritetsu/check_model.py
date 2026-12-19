@@ -384,6 +384,8 @@ REGISTER = {
                                   "build's own 2.5 km on to KLIA T2: ~0.99"),
         ("Keretapi Bukit Bendera", "", 1.996, "WP, along the slope; it climbs about 700 m, so "
                                              "about 1.87 on the map: ~0.94"),
+        ("Laluan Rel Pantai Timur", "", 523.0, "Bernama 2026-12-12: phase 1, Gombak - Kota "
+                                              "Bharu, '523-kilometre alignment', 16 stations"),
     ],
     # Israel (il_register.py; il_sources.md "Build (2026-10-08)"). en.wikipedia (WP) gives few
     # lengths, mostly rounded; a branch is built from where it leaves the line before it, so

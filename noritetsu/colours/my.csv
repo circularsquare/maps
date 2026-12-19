@@ -6,6 +6,7 @@ Laluan Kajang,,#047940,prasarana-gtfs,https://api.data.gov.my/gtfs-static/prasar
 Laluan Putrajaya,,#FFCD00,prasarana-gtfs,https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl,route_color of route PYL
 Laluan Shah Alam,,#00A9E0,prasarana-gtfs,https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl,route_color of route SA
 Laluan Monorel KL,,#84BD00,prasarana-gtfs,https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl,route_color of route MR
+Laluan Rel Pantai Timur,,#1864B7,osm,https://www.openstreetmap.org/relation/12852777,OSM route colour of the ECRL's Kota Bharu - Gombak relation (2026-12-16 extract); no colour found from MRL or the operator
 KLIA Transit,,#139593,osm,https://www.openstreetmap.org/relation/8119877,OSM route_master colour; in no open feed
 Laluan Pantai Barat,,#FFC72C,ktm-gtfs,https://api.data.gov.my/gtfs-static/ktmb,picked: route_color of KTM's ETS (the service that runs the whole line) in KTM's GTFS
 Laluan Pantai Timur,,#2E8B57,picked,,picked: KTM's GTFS gives its Intercity trains grey (6E6E6E) which reads as not running here
