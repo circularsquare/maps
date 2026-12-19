@@ -1037,6 +1037,54 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One flat purpose-by-mode layout for summaries, market tallies and trip_bands; weekend figures scaled per purpose.
   - Other: notes/demand-simplification.md
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
+- T-7050 [P2] {L:code-health} {after:T-7025} Line hover and click widths match the drawn lines
+  - Context: pick.ts works out band shift and line half-width by hand, beside bandConstants.ts and strokeWidth.ts. It leaves out the rail and tram width factors, the pair extra and the station-box cap, so Line view hover is 24% narrower than drawn. About 35 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: Picking takes band shift and half-width from bandConstants.ts and strokeWidth.ts, so hover and clicks hit the drawn line.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 1
+- T-7051 [P2] {L:code-health} {after:T-7025} Click on a selected station's extra boxes hits the station
+  - Context: selectedStationAt in rendererSelect.ts rewrites the check stationAt makes, and tests only main boxes and wedges. Extra platform boxes and waiting rooms are cut out of demand bubbles but clicking them hits the bubble. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: One selected-station hit helper serves stationAt and selectedStationAt, so clicks on extra boxes and waiting rooms select the station.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 2
+- T-7052 [P2] {L:code-health} {after:T-7025} Tram stop selection ring matches the dot
+  - Context: stationGeometry.ts and STATION_VS in rendererShaders.ts each work out dot size, platform centre and waiting room placement. stationShape leaves out TRAM_DOT, so a zoomed-out tram stop ring is 43% too wide. waysFrom repeats waysThrough. About 55 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: stationGeometry.ts owns TRAM_DOT, the centre lookup and annex placement, with a parity test, so selection rings fit the drawn stop.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 3
+- T-7053 [P2] {L:code-health} {after:T-7025} Ferry clicks reach the whole boat
+  - Context: Vehicle length from lineCars is worked out in five places: pick.ts, trainGuard.ts, trainCull.ts, networkEval.ts and TRAIN_VS. pick.ts and trainGuard.ts drop the sign on ferries, so a 90 m ferry counts as 20 m and clicks near its ends can miss. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: One vehicleLengthM in networkTypes.ts beside carsOf, so picking, culling and guard agree on every boat, bus and tram length.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 4
+- T-7054 [P2] {L:code-health} Station direction on big track bundles is right
+  - Context: compile::default_way sets default directions on a bundle. net/stations.rs platform_one_way, Tracks::new and trackShare.ts defaultWayFor each repeat the rule. platform_one_way is wrong on even bundles of 6 or more and odd bundles of 3 or more. About 30 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: compile::default_way is the one owner, Tracks::new takes partners through Tracks::pairs, and a parity check covers defaultWayFor.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 5
+- T-7055 [P3] {L:code-health} {after:T-7025} Train drawing and train clicking cannot drift apart
+  - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 6
+- T-7056 [P3] {L:code-health} Incremental edge and station flags cannot drift from the getters
+  - Context: wasm/kept.rs edge_flags and node_flags repeat the join code in wasm/oneway.rs and the one-track code in wasm/onetrack.rs. kept_check compares Kept only with itself, so a change to one copy would pass. In sync today. About 20 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: Kept and the WASM getters call the same helpers on Network, and kept_check compares against the real list outputs.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 7
+- T-7057 [P3] {L:code-health} {after:T-7025} Train crowding bar cannot differ from forecast
+  - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 8
+- T-7058 [P3] {L:code-health} Build tab station prices use station_price
+  - Context: blueprint_piece_costs in net/costs.rs writes out the unbuilt station price (base, spread, upgrades) that every other cost path takes from station_price and upgrades_cost. In sync today. About 10 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: blueprint_piece_costs calls station_price and upgrades_cost, so the Build tab breakdown cannot differ from the Construct quote.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 9
+- T-7059 [P3] {L:code-health} {after:T-7025} Grade badges drawn and clicked by one rule
+  - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 10
+- T-7060 [P3] {L:code-health} {after:T-7025} Every view difference is listed in VIEW_DIFFERENCES
+  - Context: The strokeWidth.test.ts source check skips renderer.ts (pickBand, bandReach, fullTraffic). Paint overlay branches sit outside VIEW_DIFFERENCES, and rendererDraw.ts has separate linesApart and apart rules. In sync today. About 25 lines. Not covered by T-6456. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: The check covers renderer.ts, one apart rule is shared, and the remaining view branches are registered.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 11
+- T-7061 [P3] {L:code-health} {after:T-7025} Blueprint blue is set in one place
+  - Context: rendererParts.ts owns BP_MID_RGB and BP_RAIL_RGB. Station wedges in rendererDraw.ts, busLayer.ts and STATION_FS in rendererShaders.ts repeat the same colours as decimals. In sync today. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
+  - Goal: Station wedges, STATION_FS and busLayer.ts take their blueprint colours from rendererParts.ts, so one edit recolours all.
+  - Other: notes/code-health-sweep-2026-12-18.md finding 12
   - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
   - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
   - Other: notes/demand-simplification.md
