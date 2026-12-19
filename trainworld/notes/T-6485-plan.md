@@ -1,5 +1,7 @@
 # T-6485 plan: a station at a loose end keeps the platforms picked (goal Track 6)
 
+**Call made mid-build, 12-18 20:30 (orchestrator, to t6485):** wasm/vias_tests.rs is held by t6488 (T-6488, rewriting waypoint tests). Change only the two helpers your plan names there (single_bypass_line, stop_twice_line_binds_waypoint_to_exact_hop_occurrence), as small as you can; a rebase onto T-6488 may follow.
+
 **Calls before build (orchestrator 19, 12-18 20:20), from notes/T-6485-check.md (PASS WITH FIXES); these override the plan below:**
 1. Parallel pieces ending together: in `across.rs` `resolve_edge_pick`, when `bare_end_at` hits, resolve `lanes_at` at the
    slid end-station middle (walking across joints if the end piece is shorter than `end_mid`), so hover
