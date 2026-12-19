@@ -1,5 +1,7 @@
 # T-7086 plan: trains on the other platform follow the real track (landing 2 of T-7082-plan.md)
 
+**Call made mid-build, 12-19 06:22 (orchestrator, answering t7086's question 1):** (A). Fix the fault in runrows.rs: MIRROR only when the two runs are on different tracks of the piece, add the Rust test, run agent_cargo.py test --full and agent_cargo.py wasm, then rerun t4075-on-track.mjs on Leeds. Check every other reader of MIRROR (grep) still gets the right side, and name them in your report. Question: "On Leeds save, t4075-on-track.mjs passes alt (1239 other-platform points, max 0.075 m) and GPU/CPU (max 0.005 m), but fails rail.max = 4.06 m on line 1 run 1. Cause: pre-existing bug in sim/src/track/wasm/runrows.rs:177 where MIRROR is set when run 0 and run 1 share the same track (path_key(a) == path_key(b)) on a 2-track piece (not drawn_by_track), so the app negates sampleSide (-2 m -> +2 m) and puts run 1 on the wrong track. Previously changesTrack + acrossAt + result.slide masked it at the end of line 1. Options: (A) fix runrows.rs:177 so a 2-track non-drawn_by_track piece requires path_ke"
+
 Opus planner, 12-19, read only, nothing run. Written against master d2a7e8f00 plus T-7082 as it stands in tree t7082
 (uncommitted there). Paths are under `trainworld/` unless they start otherwise.
 
