@@ -1,5 +1,7 @@
 # T-7067 plan: select and track placement menus tidied
 
+**Calls before build (orchestrator 19, 12-18 22:40):** fold in every fix in notes/T-7067-check.md (PASS WITH FIXES); where one conflicts with the plan below, the check wins. With Advanced open, keep its settings on one line for now (her note asked for narrower without more lines; the two-per-line grid waits on her answer, a-2026-12-18-47); tighten the spacing within that line. The red/blue + on single track builds (her 'we can just add it on the red/blue lines thing'). Dropping the box-pick track count and the doubling's second platform builds as planned; her answer a-2026-12-18-48 may bring one back as its own task.
+
 Her list is in notes/T-7067.md, and every bullet in it is built. Written against master 1539abdeb. Paths are under `trainworld/app/src/` unless they start with `checks/`, `tools/`, `docs/` or `wiki/`. Nothing here was run.
 
 ## Simplest model and invariant
