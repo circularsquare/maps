@@ -147,6 +147,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   change predicts) ships without her: `fit_board.py yes <cc>` and carry on (her 12-15: "please dont wait for my approval
   if something is as expected. you can just keep going"). Only a surprise waits for her look, and a held result never
   holds up work in other places ("theres no reason for run results to block future work in other places").
+- **A major world change gets a changelog item** (her 12-19: "in general we should be adding changelog items for major
+  things like this", after the no-cut switch shipped in 0.5.0.4 without one): when a rule change or a country's re-solve
+  that players would notice first ships, add the raw item (`tools/changelog.py add`) then, never during release prep
+  ("dont want to hold up release juts for the future"); one missed before a cut goes in the next release.
 
 ## Cycling
 When the hook's note says context passed 500k (never an estimate: the `handoff` skill), bring notes/handoff-world.md current and SendMessage a
