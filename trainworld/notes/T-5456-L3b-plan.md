@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 03:23 (orchestrator, to t6545):** Orchestrator 0: the watch saw 3 runs of your t6545_ tests without a pass. Stop rerunning. Read the code path the failing test drives and write in notes/T-6545.md which is wrong, the test's setup, your change, or the plan's assumption (it is 5 days old), with the line that proves it. Fix that one thing and run once more. If it still fails, report Fate: left with that reasoning instead of trying again.
 
+**Call made mid-build, 12-19 03:47 (orchestrator, to t6545):** Orchestrator 0: review PASS (artifacts/trainworld/claude-reviews/t6545-code.md). Fix the failing test's expected value to first_two(2.0, 9.0, 10.0).0 as the review says (old -> new in your report). My call on its question: keep the one even-spacing rule for every train count, 1 or 2 a day included; no special case. Then run agent_cargo.py test --full --demand and gates, add the changelog item, and report Fate: done.
+
 Read only, 2026-12-14, against master 694901340; nothing run. Sim paths are under `trainworld/sim/src/track/` unless they start with `sim/`. After notes/T-5456-L3-plan.md.
 
 ## The fault
