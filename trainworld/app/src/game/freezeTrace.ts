@@ -86,6 +86,7 @@ function start() {
   download.disabled = true;
   // T-4206: the save as it is now goes into the same file; T-5466: none, and why, when the clock worker is dead or slow
   let extras: Awaited<ReturnType<typeof clockSection>> | null = null;
+  let inv: { on: boolean; rows: ReturnType<typeof import("./runtimeInvariants").invariantRows> } | null = null;
   let waiting = false;
   let late: ReturnType<typeof setTimeout> | undefined;
   const deliver = (report: Record<string, unknown>) => {
@@ -96,14 +97,21 @@ function start() {
     try { report.demandNow = demandSnapshot?.() ?? null; } catch { report.demandNow = null; }
     if (extras?.save) report.save = extras.save;
     report.clock = extras?.clock ?? null;
+    if (inv) report.invariants = inv;
     extras = null;
+    inv = null;
     const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = "trainsworld-diagnostics.json"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
   download.onclick = async () => {
     download.disabled = true;
-    const [cc, dg] = await Promise.all([import("../workers/clockClient").catch(() => null), import("./diagnostics").catch(() => null)]);
+    const [cc, dg, ri] = await Promise.all([
+      import("../workers/clockClient").catch(() => null),
+      import("./diagnostics").catch(() => null),
+      import("./runtimeInvariants").catch(() => null),
+    ]);
+    inv = ri ? { on: ri.INVARIANTS_ON, rows: ri.invariantRows() } : null;
     extras = await clockSection({
       dead: () => !cc ? "clock client did not load" : modelStopped.peek() ? "track model down after a panic" // i18n-ignore
         : cc.clockWorkerStatus.peek().startsWith("failed") ? cc.clockWorkerStatus.peek() : null,

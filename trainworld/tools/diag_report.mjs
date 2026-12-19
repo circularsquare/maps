@@ -25,6 +25,20 @@ const find = (re, from = 0, pred = () => true) => events.find((e) => e.at >= fro
 const m = session.metadata ?? {};
 console.log(`session ${session.id.slice(0, 8)}  version ${m.version ?? '?'} ${m.channel ?? 'channel ?'}  build ${m.build}  cores ${m.cores}  memory ${m.memoryGB} GB  recorded ${sec(session.updated - session.started)} (${events.length} events)`);
 console.log(`save in file: ${report.save ? Math.round(report.save.bytes / 1024) + ' KB (--extract-save)' : 'none'}   exported ${new Date(report.exported).toISOString()}`);
+if (report.invariants) {
+  if (!report.invariants.on) console.log('banners: banner check off');
+  else if (!report.invariants.rows?.length) console.log('banners: no banners');
+  else {
+    console.log('banners:');
+    for (const r of report.invariants.rows) {
+      const w = r.worst;
+      const sz = w?.size ? `${Number(w.size.value).toFixed(2)} ${w.size.unit}` : '';
+      const when = r.opening ? 'since opening' : 'found later';
+      const where = [w?.line != null ? `line ${w.line}${w.name ? ` "${w.name}"` : ''}` : '', w?.node != null ? `node ${w.node}` : ''].filter(Boolean).join(', ');
+      console.log(`  ${r.inv}${r.cause ? ' ' + r.cause : ''} (${when}, x${r.count}): ${[sz, where, w?.detail].filter(Boolean).join(', ')}`);
+    }
+  }
+}
 const counts = Object.entries(session.counts ?? {});
 if (counts.length) console.log('counted, not logged: ' + counts.map(([k, v]) =>
   `${k} x${v.n}` + (v.maxMs ? ` (slowest ${v.maxMs} ms)` : '')).join(', '));

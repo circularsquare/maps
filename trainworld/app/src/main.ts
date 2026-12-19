@@ -122,7 +122,7 @@ import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
 import { InvariantPill } from "./ui/InvariantPill";
-import { INVARIANTS_ON, invariantBreaks } from "./game/runtimeInvariants";
+import { INVARIANTS_ON, invariantRows } from "./game/runtimeInvariants";
 import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
 import { RetryNote } from "./ui/RetryNote";
 import { BasemapNote } from "./ui/BasemapNote";
@@ -1151,7 +1151,7 @@ if (DEBUG) {
     tool, slotLines, pointAlong, trackAt, SLOP_PX, trackUnder,
     edit, pendingVersion, bpPicked, clearBpPicked,
     startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
-    invariants: () => invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] })),
+    invariants: invariantRows,
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
     figures: { peaks: figuresPeaks, stopped: figuresStopped, why: figuresWhy }, // T-3314, T-7172: the longest quiet seen, and the notice's signals
     soundLog, noticeLog, map, overlay, renderer, labels, capacity, clock, world, selection, singleStation, complexOf, display, shade, tools, client, checkPrecision, moneyState, incomeByDay, lastSaved, pick, tripAt, lineRunFactor,

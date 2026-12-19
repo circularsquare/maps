@@ -1,4 +1,4 @@
-import { clearInvariants, dismissInvariants, invariantBreaks, noteInvariants } from "./runtimeInvariants";
+import { clearInvariants, dismissInvariants, invariantBreaks, invariantRows, noteInvariants } from "./runtimeInvariants";
 import type { InvariantBreak } from "../workers/protocolState";
 
 function check(ok: boolean, message: string) {
@@ -29,4 +29,8 @@ clearInvariants();
 check(!rows().length, "clean load");
 noteInvariants([gap(1)]);
 check(rows().length === 1, "places reset");
+clearInvariants();
+noteInvariants([gap(2), gap(5)]);
+const summary = invariantRows();
+check(summary.length === 1 && summary[0].count === 2 && summary[0].worst?.size?.value === 5 && !("examples" in summary[0]), "invariantRows count and worst");
 console.log("runtimeInvariants.test: ok");

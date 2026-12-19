@@ -63,6 +63,10 @@ export function clearInvariants() {
   dismissInvariants();
 }
 
+export function invariantRows() {
+  return invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] }));
+}
+
 /** what Copy puts on the clipboard: the breaks with the build they came from and the worker's last troubles */
 export function invariantsReport(): string {
   return JSON.stringify({
