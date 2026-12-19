@@ -1,5 +1,7 @@
 # T-7155 plan: removing an exact line's turn stop keeps its runs joined
 
+**Call made mid-build, 12-19 13:09 (orchestrator, to t7155):** review findings: artifacts/trainworld/claude-reviews/t7155-code.md (PASS). Orchestrator calls on its two PLAN CHANGEs: (1) the load step routes with the same call an edit uses for these runs, not a second router, so a loaded line and an edited line can't differ; first find why her Tashkent Line 2 loads broken (stops [5, 8], no path) and report the cause; if routing the edit's way joins it, good, else broken with its reason is the accepted end state. (2) The load re-route runs only for exact lines whose stored path is empty; lines that already have a path keep it (existing routes stay put). Close findings 2 and 3 (test gaps). Then run the full agent_cargo.py test, agent_cargo.py wasm and held-saves.mjs, gates.mjs, and report. Ask before changing any expected result, loosening or skipping a check, or changing a rule; fix everything else and carry on.
+
 Planner, 12-19, read-only against master 95dddd32e. Diagnosis: notes/exact-stops-add-2026-12-19.md "Line 2, 11 stops". Paths
 under `trainworld/sim/src/track/` unless they start with `app/`. Nothing was run.
 
