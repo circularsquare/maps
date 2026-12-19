@@ -87,8 +87,7 @@ impl TrackApi {
     /// T-3332: the station's platforms are on one track: 0 both, 1 one track on double track
     /// (`station_one_heading` gives its trains' way), 2 a stop with no passing loop on single track.
     pub fn station_one(&self, node: u32) -> u8 {
-        let net = &self.w.net;
-        if !net.one_track(node) { 0 } else if net.one_side(node).is_some() { 1 } else { 2 }
+        self.w.net.station_one_code(node)
     }
 
     /// T-3332: the heading (radians, world frame) of the trains a one-track station on double track
@@ -111,10 +110,24 @@ impl TrackApi {
         (0..net.node_count() as u32).filter(|&n| net.one_platform(n)).collect()
     }
 
-    /// T-3332: the one-track stations, `[node, one]` each (`StationData::one`), for the map's drawing.
+    /// T-3332: the one-track stations, `[node, one]` each (`Network::station_one_code`), for the map's drawing.
     pub fn one_track_stations(&self) -> Vec<f64> {
         let net = &self.w.net;
-        (0..net.node_count() as u32).filter(|&n| net.one_track(n)).flat_map(|n| [n as f64, self.station_one(n) as f64]).collect()
+        (0..net.node_count() as u32)
+            .filter_map(|n| match net.station_one_code(n) {
+                0 => None,
+                c => Some([n as f64, c as f64]),
+            })
+            .flatten()
+            .collect()
+    }
+}
+
+impl Network {
+    /// One-track station code for WASM getters and `kept`: 0 both/none, 1 one track on double track,
+    /// 2 a stop with no passing loop on single track.
+    pub(super) fn station_one_code(&self, node: u32) -> u8 {
+        if !self.one_track(node) { 0 } else if self.one_side(node).is_some() { 1 } else { 2 }
     }
 }
 

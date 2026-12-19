@@ -39,21 +39,11 @@ impl TrackApi {
         (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_way(e) != 0).flat_map(|e| [e, n.edge_way(e) as u32]).collect()
     }
 
-    /// T-3137 / T-5172: single track's joins that count (`Network::join_away`, or `Join::Link` meeting 2+ tracks),
+    /// T-3137 / T-5172: single track's joins that count (`Network::edge_join_code`),
     /// as pairs: edge, its end a's code plus 4 x its end b's (1 left, 2 right, 3 linked).
     pub fn join_edges(&self) -> Vec<u32> {
         let n = &self.w.net;
-        let counted = |e: u32, which: u32| {
-            let c = e << 1 | which;
-            if n.side_join_applies(c) {
-                n.end_join(c).code() as u32
-            } else if n.end_join(c) == Join::Link && n.join_applies(c) {
-                3
-            } else {
-                0
-            }
-        };
-        (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1).map(|e| (e, counted(e, 0) | counted(e, 1) << 2)).filter(|x| x.1 != 0).flat_map(|(e, j)| [e, j]).collect()
+        (0..n.edge_count() as u32).map(|e| (e, n.edge_join_code(e))).filter(|x| x.1 != 0).flat_map(|(e, j)| [e, j]).collect()
     }
 
     /// Set single track to run one way (`dir` 1 a to b, 2 b to a), both ways (3), or the way its run
@@ -466,6 +456,27 @@ pub(super) fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeD
                 d.tracks.set_join(end as usize, net.join_for_end(edge << 1 | end, away));
             }
         }
+    }
+}
+
+impl Network {
+    /// Packed counted single-track join code for edge `e`: end `a` + 4 * end `b` (1 left, 2 right, 3 linked),
+    /// or 0 when `e` is gone or not single track.
+    pub(super) fn edge_join_code(&self, e: u32) -> u32 {
+        if !self.edge_ok(e) || self.edge_tracks[e as usize] != 1 {
+            return 0;
+        }
+        let counted = |which: u32| {
+            let c = e << 1 | which;
+            if self.side_join_applies(c) {
+                self.end_join(c).code() as u32
+            } else if self.end_join(c) == Join::Link && self.join_applies(c) {
+                3
+            } else {
+                0
+            }
+        };
+        counted(0) | counted(1) << 2
     }
 }
 

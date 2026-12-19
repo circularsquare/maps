@@ -252,6 +252,26 @@ impl TrackApi {
         if !flags.is_empty() {
             out.push(flags);
         }
+        let list_pairs: [(&str, Vec<u32>, Vec<u32>); 13] = [
+            ("off_edges", self.kept.edge_flag_list(0, false), self.off_edges()),
+            ("hsr_edges", self.kept.edge_flag_list(1, false), self.hsr_edges()),
+            ("oneway_edges", self.kept.edge_flag_list(2, true), self.oneway_edges()),
+            ("join_edges", self.kept.edge_flag_list(3, true), self.join_edges()),
+            ("edge_limits", self.kept.edge_flag_list(4, true), self.edge_limits()),
+            ("edge_ramps", self.kept.edge_flag_list(5, true), self.edge_ramps()),
+            ("off_stations", self.kept.node_flag_list(0, false), self.off_stations()),
+            ("named_stations", self.kept.node_flag_list(1, false), self.named_stations()),
+            ("unbound_stations", self.kept.node_flag_list(2, false), self.unbound_stations()),
+            ("one_track_stations", self.kept.node_flag_list(3, true), self.one_track_stations().into_iter().map(|x| x as u32).collect()),
+            ("one_platform_stations", self.kept.node_flag_list(4, false), self.one_platform_stations()),
+            ("station_fares", self.kept.node_flag_list(5, true), self.station_fares()),
+            ("station_upgrades", self.kept.node_flag_list(6, true), self.station_upgrades()),
+        ];
+        for (what, kept, live) in list_pairs {
+            if kept != live {
+                out.push(format!("{what} kept {kept:?} against getter {live:?}"));
+            }
+        }
         for (what, kept, fresh) in pairs {
             if !same(&kept, &fresh) {
                 out.push(format!("{what} kept {kept:?} against {fresh:?} from nothing"));
