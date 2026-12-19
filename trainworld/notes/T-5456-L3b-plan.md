@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 03:47 (orchestrator, to t6545):** Orchestrator 0: review PASS (artifacts/trainworld/claude-reviews/t6545-code.md). Fix the failing test's expected value to first_two(2.0, 9.0, 10.0).0 as the review says (old -> new in your report). My call on its question: keep the one even-spacing rule for every train count, 1 or 2 a day included; no special case. Then run agent_cargo.py test --full --demand and gates, add the changelog item, and report Fate: done.
 
+**Call made mid-build, 12-19 04:07 (orchestrator, answering t6545's question 1):** Orchestrator 0: (A). The new wait is exactly what T-6545 sets out to do (evenly spaced directions, so the stem wait is half the headway plus the ride). Write the expected as that rule (2.0 ride + half of the 5.0 headway), not a bare number, keep every other assert, and list it old -> new in your report. Question: "Old test demand::kernel::tests::a_lollipop_line_changes_onto_itself_at_its_junction failed at line 1766 on T1->T0 stem wait of a 5-min-headway balloon: expected first_two(2.0, 0.0, 5.0).0 (3.6667 min, old independent-runs wait), got 3.25 min (2.0 ride + 1.25 half-headway evenly-spaced wait under T-6545). All 1123 track tests and 1405 other demand tests passed. Options: (A) update line 1766 expected value from first_two(2.0, 0.0, 5.0).0 to 1.25 + 2.0 (keep all other asserts in the test), or (B) remove line 1766 assert. I would pick (A) because the test checks balloon junction transfers and the "
+
 Read only, 2026-12-14, against master 694901340; nothing run. Sim paths are under `trainworld/sim/src/track/` unless they start with `sim/`. After notes/T-5456-L3-plan.md.
 
 ## The fault
