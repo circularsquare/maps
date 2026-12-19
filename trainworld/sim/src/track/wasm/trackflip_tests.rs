@@ -93,7 +93,7 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 }
 
 /// T-5861 (her 12-09 rule, in place of T-4877's move onto the wider piece): single track laid on west from W (it carries
-/// on as double a little way, so J is where the double meets the single). A station placed on J stays on J, on its home
+/// on as double a little way, so J is where the double meets the single). An old-save station on J stays on J, on its home
 /// piece the double; with a line from a station west of J through J to E, W - X given a track that runs both ways, and
 /// a track added on W - X up to J, each leave J on the joint on its home piece with both platforms, the line still
 /// stopping there and running; undo gives back every byte.
@@ -101,22 +101,17 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 fn t5861_a_station_where_the_count_changes_stays_on_the_joint() {
     for rh in [true, false] {
         let (Scene { mut a, .. }, j) = count_change(rh);
-        let before = a.save();
-        let (px, py) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
-        assert_eq!(a.add_station(1, j, px, py, 200, "J".into()), 0, "{}", a.issues());
-        assert_eq!(a.last_stations(), [j], "placed on the joint (rh {rh})");
+        crate::track::wasm::test_util::old_node_station(&mut a, j, 200, "J");
         let (h, _) = a.w.net.home_end(j).expect("on its home piece");
         assert_eq!(a.w.net.edge_tracks[h as usize], 2, "its home piece the double (rh {rh})");
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.save(), before, "rh {rh}");
 
         let (mut a, _, e, j, wx) = station_at_count_change(rh);
         let west_end = node_near(&a, -2000.0, 0.0);
         let (wx0, wy0) = (a.w.net.node_x[west_end as usize], a.w.net.node_y[west_end as usize]);
         a.set_station_one(&[wx0, wy0]);
-        assert_eq!(a.add_station(1, west_end, wx0, wy0, 200, "S".into()), 0, "{}", a.issues());
+        let st_west = crate::track::wasm::test_util::tool_station(&mut a, west_end, 200, "S");
         a.set_station_one(&[]);
-        let l = line(&mut a, &[west_end, j, e]);
+        let l = line(&mut a, &[st_west, j, e]);
         let before = a.save();
         let nodes = alive(&a);
         for edit in ["two-way", "add a track"] {

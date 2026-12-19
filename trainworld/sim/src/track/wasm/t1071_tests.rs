@@ -11,10 +11,9 @@ fn line_between(end: f64) -> (TrackApi, u32) {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, end, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
-    let (w, e) = (node(&a, 0.0), node(&a, end));
-    for (n, x) in [(w, 0.0), (e, end)] {
-        assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let (nw, ne) = (node(&a, 0.0), node(&a, end));
+    let w = crate::track::wasm::test_util::tool_station(&mut a, nw, 200, "S");
+    let e = crate::track::wasm::test_util::tool_station(&mut a, ne, 200, "S");
     let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).collect();
     assert_eq!(a.construct(&edges, &[w, e]), 0, "{}", a.issues());
     let id = a.new_line_id();
@@ -105,11 +104,11 @@ fn a_stop_added_at_an_end_moves_no_train() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
     assert_eq!(a.add_station(2, 0, 6000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    for x in [0.0, 12000.0] {
-        let n = node(&a, x);
-        assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    }
-    let ns: Vec<u32> = [0.0, 6000.0, 12000.0].iter().map(|&x| node(&a, x)).collect();
+    let m = a.last_stations()[0];
+    let (nw, ne) = (node(&a, 0.0), node(&a, 12000.0));
+    let w = crate::track::wasm::test_util::tool_station(&mut a, nw, 200, "S");
+    let e = crate::track::wasm::test_util::tool_station(&mut a, ne, 200, "S");
+    let ns = vec![w, m, e];
     let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).collect();
     assert_eq!(a.construct(&edges, &ns), 0, "{}", a.issues());
     let id = a.new_line_id();
@@ -468,10 +467,10 @@ fn long_line() -> (TrackApi, u32, [u32; 3]) {
     // Build Mid's turnback before extending the line so cutting it back leaves a running service.
     let (mut a, id) = line_between(1500.0);
     let short = a.line_stops(id);
-    let route = ends(at_node(&a, short[1]), free(18000.0, 0.0));
+    let route = ends(at_node(&a, node_near(&a, 1500.0, 0.0)), free(18000.0, 0.0));
     assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issues());
-    let east = node_near(&a, 18000.0, 0.0);
-    assert_eq!(a.add_station(1, east, 18000.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
+    let east_n = node_near(&a, 18000.0, 0.0);
+    let east = crate::track::wasm::test_util::tool_station(&mut a, east_n, 200, "East");
     let stops = [short[0], short[1], east];
     assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());

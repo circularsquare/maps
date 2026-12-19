@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::track::bus::KIND_CROSSING;
+use crate::track::wasm::test_util::{node_near, tool_station};
 
 fn api(full: bool) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -14,19 +15,17 @@ fn api(full: bool) -> TrackApi {
 /// A constructed rail line along y = 0 with stations every `step` m up to `km` km; its stations.
 fn rail(a: &mut TrackApi, km: usize, step: f64) -> (u32, Vec<u32>) {
     let n = (km as f64 * 1000.0 / step).round() as usize;
-    let mut st = vec![];
+    let mut nodes = vec![];
     for i in 0..n {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, nodes[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * step, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            nodes.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        nodes.push(a.route_end());
     }
-    for (i, &s) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -49,10 +48,10 @@ fn new_station(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) -> u32 {
     assert_eq!(a.add_route(&[0.0, 0.0, x0, y0, -1.0, 0.0, 0.0, x1, y1, -1.0], &[], 2, false), 0, "{}", a.issues());
     let n = a.route_end();
     a.take_service_moved();
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "New".into()), 0, "{}", a.issues());
+    let st = tool_station(a, n, 120, "New");
     // T-4272: answered from what it touches; its services after (the clock worker's next step)
     a.settle_owed();
-    n
+    st
 }
 
 fn rebuilt(a: &TrackApi) -> Vec<u32> {
@@ -149,7 +148,7 @@ fn a_station_near_a_crossing_route_moves_the_other_routes_crossing_stop() {
         let crossing = |a: &TrackApi, l: u32| stops(a, l).iter().any(|c| c[4] == KIND_CROSSING as f64 && (c[1] - 2100.0).abs() < 1.0 && (c[2] - 150.0).abs() < 1.0);
         assert!(!crossing(&a, la) && !crossing(&a, lb), "both reach station {} and change there", st[1]);
         // 40 m from B, 210 m from A, 60 m along B from the station
-        let s = new_station(&mut a, 1660.0, -60.0, 2060.0, -60.0);
+        let s = new_station(&mut a, 1660.0, -60.0, 2123.0, -60.0);
         assert!(stops(&a, lb).iter().any(|c| c[5] == s as f64) && !stops(&a, lb).iter().any(|c| c[5] == st[1] as f64), "B stops at the nearer station");
         assert!(!stops(&a, la).iter().any(|c| c[5] == s as f64), "out of A's reach");
         assert!(crossing(&a, la), "A stops where B crosses");
@@ -257,7 +256,8 @@ fn a_station_on_track_no_line_runs_rebuilds_no_line() {
         a.set_auto_crossovers(false);
         let (rl, st) = rail(&mut a, 4, 2000.0);
         // a blueprint branch north from the line's second station
-        let from = [1.0, st[1] as f64, 2000.0, 0.0, 0.0];
+        let j = node_near(&a, 2000.0, 0.0);
+        let from = [1.0, j as f64, 2000.0, 0.0, 0.0];
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, 2000.0, 1500.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         let end = a.route_end();

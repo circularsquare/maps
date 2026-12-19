@@ -124,10 +124,9 @@ mod tests {
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         let node = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
-        let (w, e) = (node(&a, 0.0), node(&a, 6000.0));
-        for (n, x) in [(w, 0.0), (e, 6000.0)] {
-            assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-        }
+        let (nw, ne) = (node(&a, 0.0), node(&a, 6000.0));
+        let w = crate::track::wasm::test_util::tool_station(&mut a, nw, 200, "S");
+        let e = crate::track::wasm::test_util::tool_station(&mut a, ne, 200, "S");
         let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).collect();
         assert_eq!(a.construct(&edges, &[w, e]), 0, "{}", a.issues());
         let mut ids = vec![];

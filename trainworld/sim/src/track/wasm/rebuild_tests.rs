@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lv::Lv;
-use crate::track::wasm::test_util::{api_bare as api, live};
+use crate::track::wasm::test_util::{api_bare as api, live, tool_station};
 
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
 fn run() -> (TrackApi, [u32; 2], u32) {
@@ -299,13 +299,13 @@ fn ramps_beyond_a_rebuilt_part() {
     route(&mut a, [1.0, n3000 as f64, 0.0, 0.0, 0.0], 3150.0);
     let joint = node_at(&a, 3150.0);
     route(&mut a, [1.0, joint as f64, 0.0, 0.0, 0.0], 6000.0);
-    assert_eq!(a.add_station(1, n3000, 0.0, 0.0, 200, "S0".into()), 0, "{}", a.issue_kinds());
+    let s0 = tool_station(&mut a, n3000, 200, "S0");
     let e0 = live(&a).into_iter().find(|&e| ends_of(&a, e).contains(&n3000) && !ends_of(&a, e).contains(&joint)).unwrap();
     assert_eq!(a.add_station(3, e0, 500.0, 0.0, 200, "S1".into()), 0, "{}", a.issue_kinds());
     let s1 = node_at(&a, 500.0);
     assert_eq!(a.set_tracks_way(&[e0, e0], &[0, 1], &[3, 3]), 0, "{}", a.issue_kinds());
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[s1, n3000], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(line, &[s1, s0], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.node_ports[joint as usize].n, 2, "a plain joint");
     // T-4518: S1 on e0, the part between it and S0 at e0's end picked
@@ -394,13 +394,13 @@ fn ramps_beyond_a_rebuilt_part() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 0.5).unwrap();
     let t = node_at(&a, 0.0);
-    assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, "T".into()), 0, "{}", a.issues());
+    let st_t = tool_station(&mut a, t, 200, "T");
     let e = live(&a)[0];
     assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, e, 3850.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     let s = node_at(&a, 3850.0);
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[t, s], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(line, &[st_t, s], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     // T-4518: S on the track, the part from T to it picked; past S, 48 m to the loose end
     let (mid, k) = between(&a, 2000.0);

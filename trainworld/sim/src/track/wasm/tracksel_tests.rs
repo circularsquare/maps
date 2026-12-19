@@ -12,8 +12,7 @@ fn station_on(a: &mut TrackApi, x: f64, y: f64) -> u32 {
 
 fn end_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = node_near(a, x, y);
-    assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issues());
-    n
+    crate::track::wasm::test_util::tool_station(a, n, 200, "T")
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {

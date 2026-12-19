@@ -144,6 +144,18 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
+/// Set an old-save node station at node `n` and load it as a save does (`home_saved`), for tests that exercise the
+/// saved node-station shape.
+pub(crate) fn old_node_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) {
+    let st = crate::track::net::StationData {
+        platform, name: name.into(), named: false, built: false, off: false, upgrades: 0,
+        berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None,
+    };
+    crate::track::tests::set_old_station(&mut a.w, n, st);
+    a.w.reload_with(false, true);
+    a.w.rebuild_service();
+}
+
 /// The live node nearest (x, y).
 pub(crate) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;

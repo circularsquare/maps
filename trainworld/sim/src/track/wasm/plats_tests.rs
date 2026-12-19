@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
-use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of};
+use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, tool_station};
 use super::platforms::ANY_PLACE;
 use crate::track::wasm::test_util::scenes;
 
@@ -159,9 +159,8 @@ fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
 }
 
-fn station(a: &mut TrackApi, n: u32) {
-    let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-    assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+fn station(a: &mut TrackApi, n: u32) -> u32 {
+    tool_station(a, n, 200, "S")
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -216,7 +215,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     TrackApi::lay_test_turnback(&mut a.w, wj, false);
     let q = piece(&a, j, end);
     assert_eq!(a.set_tracks_way(&[q; 4], &[0, 1, 2, 3], &[3; 4]), 0, "{}", a.issues());
-    station(&mut a, w);
+    let w = station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();
     (a, w, anchors)
 }
@@ -401,9 +400,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             let branch_e = (edges_before..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
             let branch_mid = a.w.net.edge_len[branch_e as usize] * 0.5;
             let nm = anchor(&mut a, branch_e, branch_mid);
-            for n in [nw, ne] {
-                station(&mut a, n);
-            }
+            let [sw, se] = [nw, ne].map(|n| station(&mut a, n));
 
             let nk = if with_loop {
                 // One-way turnaround loop past E around K, letting a train reverse direction without a switchback
@@ -427,19 +424,19 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
                         }
                     }
                 });
-                station(&mut a, k1);
+                let _ = station(&mut a, k1);
                 Some(k1)
             } else {
                 None
             };
 
-            let l = line(&mut a, &[nw, ne]);
+            let l = line(&mut a, &[sw, se]);
             if exact {
                 assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
             }
 
             // Determine M's return-direction arrival side (heading E -> Y -> M -> X -> W).
-            let ret_path = a.w.net.fixture_path(&[ne, nm, nw]).unwrap();
+            let ret_path = a.w.net.fixture_path(&[se, nm, sw]).unwrap();
             let ret_entry = *ret_path.iter().find(|&&p| a.w.net.path_nodes(p).1 == nm).unwrap();
             let ret_side = a.w.net.arrive_side(ret_entry).unwrap();
 

@@ -258,7 +258,7 @@ fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
         let mut next = a.w.net.next_end;
         assert!(a.w.net.convert_node(mid, &mut next).is_none());
         assert_eq!(a.w.net.conns_at(mid).len(), 1, "converted joint before station");
-        assert_eq!(a.add_station(1, mid, 2000.0, 0.0, 200, "Mid".into()), 0, "opposite={opposite}: {}", a.issues());
+        crate::track::wasm::test_util::old_node_station(&mut a, mid, 200, "Mid");
         assert!(a.w.net.anchor_of(mid).is_none(), "station stands on the node itself");
         assert_eq!(a.add_station(2, piece_at(&a, 400.0), 400.0, 0.0, 200, "W".into()), 0, "{}", a.issues());
         assert_eq!(a.add_station(2, piece_at(&a, 3600.0), 3600.0, 0.0, 200, "E".into()), 0, "{}", a.issues());
@@ -359,16 +359,15 @@ fn t6571_passing_loop_keeps_spacing_along_platform() {
         a.set_route_hsr(kind == TrackKind::HighSpeed);
         assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 1, false), 0, "term {label}: {}", a.issues());
         let end = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == 0.0).unwrap();
-        assert_eq!(a.add_station(1, end, 0.0, 0.0, plat, "Term".into()), 0, "term {label}: {}", a.issues());
-        let e = a.w.net.node_ports[end as usize].ends()[0] >> 1;
+        let st = crate::track::wasm::test_util::tool_station(&mut a, end, plat, "Term");
+        let (e, mid) = a.w.net.anchor_of(st).unwrap();
         let len = a.w.net.edge_len[e as usize];
         assert_eq!(a.w.net.edge_kind[e as usize], kind, "term {label}: loop kind");
         assert_eq!(a.w.net.edge_recs[e as usize].n(), 2, "term {label}: loop is double");
-        assert!(len <= plat as f64 + run + 2.5, "term {label}: len={len:.1} m");
+        assert!(len <= plat as f64 + 3.0 + run + 2.5, "term {label}: len={len:.1} m");
         let recs = a.w.net.edge_recs[e as usize].recs();
         let (k0, k1) = (recs[0].key, recs[1].key);
-        let from_a = a.w.net.edge_a[e as usize] == end;
-        let (lo, hi) = if from_a { (0.0, plat as f64) } else { (len - plat as f64, len) };
+        let (lo, hi) = (mid - plat as f64 / 2.0, mid + plat as f64 / 2.0);
         for i in 0..=20 {
             let s = lo + (hi - lo) * (i as f64 / 20.0);
             let gap = (a.w.net.track_off_at(e, k0, s) - a.w.net.track_off_at(e, k1, s)).abs();

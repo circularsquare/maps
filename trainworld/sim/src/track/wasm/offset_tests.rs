@@ -641,7 +641,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let stn_a = a.route_pieces[0];
         let na = node_near(&a, 400.0, 0.0);
-        assert_eq!(a.add_station(1, na, 400.0, 0.0, 200, "DeadEnd".into()), 0, "{}", a.issues());
+        crate::track::wasm::test_util::old_node_station(&mut a, na, 200, "DeadEnd");
         assert!(a.w.net.platform_len(na) > 0 && a.w.net.node_ports[na as usize].n == 1, "dead-end node station");
 
         assert_eq!(a.add_route(&ends(free(600.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -1133,7 +1133,7 @@ fn t6579_node_station_shortens_at_a_slope() {
     let st = a.w.net.edge_b[a.route_pieces[0] as usize];
     assert_eq!(a.add_route(&ends(at_node(&a, st), [0.0, 0.0, 2100.0, 0.0, 1.0]), &[], 2, false), 0, "{}", a.issues());
     let e = a.route_pieces[0];
-    assert_eq!(a.add_station(1, st, 1500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::old_node_station(&mut a, st, 200, "S");
     assert!(a.w.net.anchor_of(st).is_none());
     let full = 100.0 + crate::track::lateral::ramp_lens([10.0, 0.0], f64::INFINITY, |_| false)[0].ceil();
     assert!(a.w.net.split_plan(e, full).is_err());

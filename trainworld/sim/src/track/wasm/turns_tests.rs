@@ -238,7 +238,7 @@ fn t6671_node_station_turns_back_past_the_platform() {
     edge_with(&mut a.w, b_node, east, &[], 0, Tracks::new(2), false).unwrap();
     assert_eq!(a.add_station(3, e_west, 1500.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, e_west, 2860.0, 0.0, 120, "C".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(1, b_node, 3000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::old_node_station(&mut a, b_node, 120, "B");
     assert!(a.w.net.anchor_of(b_node).is_none(), "B must be a node station, not an anchor");
     let fork = on(edge_at(&a, 3500.0), 3500.0, 0.0);
     assert_eq!(a.add_route(&[fork, free(5500.0, 900.0)].concat(), &[], 2, false), 0, "{}", a.issues());

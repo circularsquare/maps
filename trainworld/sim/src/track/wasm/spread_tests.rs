@@ -1643,12 +1643,11 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
         let mut a = api();
         let q = route(&mut a, 4);
         let n = a.w.net.edge_b[q as usize];
-        let result = if node_station {
-            a.add_station(1, n, 4000.0, 0.0, 200, "End".into())
+        if node_station {
+            crate::track::wasm::test_util::old_node_station(&mut a, n, 200, "End");
         } else {
-            a.add_station_as(1, n, 4000.0, 0.0, 200, "End".into(), TEMPLATE_ISLAND, 4, 4000.0, 0.0)
-        };
-        assert_eq!(result, 0, "{}", a.issues());
+            assert_eq!(a.add_station_as(1, n, 4000.0, 0.0, 200, "End".into(), TEMPLATE_ISLAND, 4, 4000.0, 0.0), 0, "{}", a.issues());
+        }
         assert_eq!(a.w.net.platform_len(n) > 0, node_station);
         if !node_station {
             assert_eq!(a.w.net.anchor_of(a.last_stations()[0]).unwrap().0, q);
@@ -1659,7 +1658,6 @@ fn t6197_fewer_tracks_carry_on_off_a_station_end_either_way() {
     for node_station in [false, true] {
         for offsets in [&[60.0, -60.0][..], &[0.0][..], &[90.0, 30.0, -30.0, -90.0][..]] {
             let (mut a, mut q, n) = fixture(node_station);
-            let _st = a.last_stations()[0];
             let mut j = n;
             let width = if offsets.len() == 4 { 1 } else { 2 };
             let mut first = 0;

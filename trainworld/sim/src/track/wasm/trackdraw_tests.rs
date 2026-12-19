@@ -64,11 +64,10 @@ fn t4034_the_app_is_told_each_entrys_track() {
     // double track only: nothing to tell
     let mut c = api();
     assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(8000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
-    let [w, e] = [0.0, 8000.0].map(|x| node_near(&c, x, 0.0));
-    for n in [w, e] {
-        let (px, py) = (c.w.net.node_x[n as usize], c.w.net.node_y[n as usize]);
-        assert_eq!(c.add_station(1, n, px, py, 200, "S".into()), 0, "{}", c.issues());
-    }
+    let [w, e] = [0.0, 8000.0].map(|x| {
+        let n = node_near(&c, x, 0.0);
+        crate::track::wasm::test_util::tool_station(&mut c, n, 200, "S")
+    });
     assert_eq!(c.construct_all(), 0, "{}", c.issues());
     let l = c.new_line_id();
     assert_eq!(c.set_line_with_trains(l, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", c.issues());

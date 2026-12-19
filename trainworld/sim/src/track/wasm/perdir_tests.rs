@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, stand_in_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, stand_in_of, tool_station};
 
 /// A station splitting the track nearest (x, y), at its point nearest.
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
@@ -13,9 +13,9 @@ fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
 
 fn end_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = node_near(a, x, y);
-    assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issues());
+    let st = tool_station(a, n, 200, "T");
     a.settle_owed();
-    n
+    st
 }
 
 fn svc_stop(a: &TrackApi, l: u32, run: usize, k: usize) -> u32 {

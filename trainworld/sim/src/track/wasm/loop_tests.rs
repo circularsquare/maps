@@ -81,10 +81,10 @@ fn a_bus_loop_too_short_for_a_middle_stop_gets_one() {
 fn a_bus_loop_begins_at_a_station_near_its_closing_point() {
     let mut a = api();
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 500.0, 0.0, -1.0], &[], 2, false), 0, "{}", a.issues());
-    let st = a.route_end();
-    assert_eq!(a.add_station(1, st, 0.0, 0.0, 120, "S".into()), 0, "{}", a.issues());
+    let end = a.route_end();
+    let st = crate::track::wasm::test_util::tool_station(&mut a, end, 120, "S");
     let b = a.new_line_id();
-    // 80 m from the station
+    // near the station
     assert_eq!(a.set_bus_line(b, &square(500.0, 80.0, 2000.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     let s = stops(&a, b);
     assert_eq!((s[0][4], s[0][5]), (KIND_STATION as f64, st as f64), "{s:?}");

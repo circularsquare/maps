@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::net::path_edge;
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, tool_station};
 
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap()
@@ -55,11 +55,8 @@ fn bare_ends(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 1).collect()
 }
 
-fn stations_at_ends(a: &mut TrackApi) {
-    for n in bare_ends(a) {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
+fn stations_at_ends(a: &mut TrackApi) -> Vec<u32> {
+    bare_ends(a).into_iter().map(|n| tool_station(a, n, 200, "S")).collect()
 }
 
 #[derive(Debug, PartialEq)]
@@ -116,9 +113,13 @@ fn t6487_setting_a_way_keeps_the_link() {
         let slot = slot_was as u8;
         assert_eq!(a.set_tracks_way(&[d], &[slot], &[3]), 0, "{}", a.issues());
         joins_kept(&before, &a);
-        stations_at_ends(&mut a);
-        let w = node_near(&a, 0.0, 0.0);
-        let b = node_near(&a, 3500.0, 1500.0);
+        let sts = stations_at_ends(&mut a);
+        let st_near = |x: f64, y: f64| *sts.iter().min_by(|&&p, &&q| {
+            let d = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
+            d(p).total_cmp(&d(q))
+        }).unwrap();
+        let w = st_near(0.0, 0.0);
+        let b = st_near(3500.0, 1500.0);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == s));
@@ -172,9 +173,8 @@ fn t3164_one_way_pieces_no_train_can_use() {
         // the snapshot's flags column carries it
         let col = a.nodes_info().chunks_exact(10).find(|c| c[0] == b as f64).unwrap()[6] as u8;
         assert_eq!(col >> 2, UNUSABLE_OUT);
-        // a station at b says nothing (a line may end there)
-        let (x, y) = (a.w.net.node_x[b as usize], a.w.net.node_y[b as usize]);
-        assert_eq!(a.add_station(1, b, x, y, 200, "S".into()), 0, "{}", a.issues());
+        // a station at b says nothing (a line may end there; old-save node station)
+        crate::track::wasm::test_util::old_node_station(&mut a, b, 200, "S");
         assert_eq!(flag(&a), 0, "a station");
     }
     // T-6146: an unlinked branch off a through double meets only its side's track (north), so R58 flags the junction where that track can't feed its way.

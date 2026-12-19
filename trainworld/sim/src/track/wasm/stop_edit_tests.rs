@@ -358,9 +358,7 @@ fn t5685_click_path_is_the_commit() {
 
         // Moves in either direction and removal (via quad + 3-track Span3)
         let (mut a, pieces, term, k) = quad();
-        for t in term {
-            assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issues());
-        }
+        let term = term.map(|t| crate::track::wasm::test_util::tool_station(&mut a, t, 200, &format!("T{t}")));
         assert_eq!(a.add_station_as(3, pieces[0], 2000.0, 0.0, 200, "Span3".into(), super::draw::TEMPLATE_SIDE, 3, 2000.0, 2.0 * k), 0, "{}", a.issues());
         let (mut both, mut east_only) = (0, 0);
         for m in 0..a.w.net.node_count() as u32 {

@@ -83,13 +83,13 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
         assert_eq!(a.set_edges_limit(&[e[1]], 80), 0, "{}", a.issues());
         let n_west = a.w.net.edge_a[e[0] as usize];
         let n_east = a.w.net.edge_b[e[1] as usize];
-        assert_eq!(a.add_station(1, n_west, 0.0, 0.0, 200, "W".into()), 0, "{}", a.issues());
-        assert_eq!(a.add_station(1, n_east, 2000.0, 0.0, 200, "E".into()), 0, "{}", a.issues());
+        let st_west = crate::track::wasm::test_util::tool_station(&mut a, n_west, 200, "W");
+        let st_east = crate::track::wasm::test_util::tool_station(&mut a, n_east, 200, "E");
         // Single-platform anchor 1 m east of the speed-limit joint on slot 0 (north, y > 0)
         assert_eq!(a.add_station_as(3, e[1], 1001.0, 2.0, 200, "M".into(), TEMPLATE_SINGLE, 1, 1001.0, 2.0), 0, "{}", a.issues());
         let mid_st = a.last_stations()[0];
         assert!(a.w.net.anchor_of(mid_st).is_some());
-        assert_eq!(a.set_line_with_trains(0, &[n_west, mid_st, n_east], 2, 1, 1, 30.0, 120.0, 4, 0x1188ff, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(0, &[st_west, mid_st, st_east], 2, 1, 1, 30.0, 120.0, 4, 0x1188ff, "L".into()), 0, "{}", a.issues());
         // Add a crossover next to the station on e[1] (clear of the 200 m platform reaching 1101 m)
         a.set_route_join(&[1250.0, 2.0, 1310.0, -2.0]);
         assert_eq!(a.add_route(&[2.0, e[1] as f64, 1250.0, 2.0, 0.0, 2.0, e[1] as f64, 1310.0, -2.0, 0.0], &[], 1, false), 0, "{}", a.issues());

@@ -33,13 +33,10 @@ fn a_previewed_add_track_leaves_the_runs_track_ids_alone() {
     assert_eq!(a.add_route(&ends(0.0, 4000.0), &[], 2, false), 0, "{}", a.issues());
     let net = &a.w.net;
     let piece = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e)).unwrap();
-    let st = [net.edge_a[piece as usize], net.edge_b[piece as usize]];
-    for &n in &st {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let ends_n = [net.edge_a[piece as usize], net.edge_b[piece as usize]];
+    let st = ends_n.map(|n| crate::track::wasm::test_util::tool_station(&mut a, n, 200, "S"));
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
-    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
+    let m = a.last_stations()[0];
     let l = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(l, &[st[0], m, st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let runs = |a: &TrackApi| {

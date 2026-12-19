@@ -143,7 +143,7 @@ fn cases() -> Vec<(String, Result<(), String>)> {
         let (f, t) = (free(&a, 0.0, 0.0), free(&a, 2000.0, 0.0));
         route(&mut a, f, t).unwrap();
         let n = node_near(&a, 2000.0, 0.0);
-        assert_eq!(a.add_station(1, n, 0.0, 0.0, 100, "River".into()), 0, "{}", a.issue_kinds());
+        crate::track::wasm::test_util::tool_station(&mut a, n, 100, "River");
         water(&mut a, &[(2000.0 + d, 2200.0 + d)]);
         let n = node_near(&a, 2000.0, 0.0);
         let t = free(&a, 4000.0, 0.0);

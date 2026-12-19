@@ -25,8 +25,8 @@ fn rail_and_tram_track_join_and_cross_flat() {
     assert!(kinds.contains(&TrackKind::Tram) && kinds.contains(&TrackKind::Regular), "{kinds:?}");
     assert_eq!(a.w.net.node_kind(tram_end), TrackKind::Regular);
     // no station where they meet: its kind would hang on which track came last
-    assert_ne!(a.add_station(1, tram_end, 2000.0, 0.0, 80, "Joint".into()), 0);
-    assert!(a.issue_kinds().contains("StationFamily"), "{}", a.issue_kinds());
+    assert_ne!(a.add_station_as(1, tram_end, 2000.0, 0.0, 80, "Joint".into(), stations::TEMPLATE_SIDE, 2, 2000.0, 0.0), 0);
+    assert!(a.issue_kinds().starts_with("PlatformRoom:Family:"), "{}", a.issue_kinds());
     let e = edge_at(&a, 1990.0, 0.0);
     assert_ne!(a.add_station(2, e, 1990.0, 0.0, 40, "T".into()), 0);
     assert!(a.issue_kinds().starts_with("PlatformRoom:Family:"), "{}", a.issue_kinds());

@@ -324,7 +324,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
         .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
         .filter(|&n| {
             let i = n as usize;
-            let station = net.platform_len(i as u32) > 0 && !net.trackless(i as u32) && (built_ok || !net.station_built(i as u32));
+            let station = net.station_at_end(n) && !net.trackless(n) && (built_ok || !net.station_built(n));
             (station || joints.contains(&n)) && net.node_level[i] != l
         })
         .collect();
@@ -361,7 +361,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
                 break;
             }
             if !plain(m) {
-                loose = net.port_count(m) == 1 && net.platform_len(m) == 0;
+                loose = net.port_count(m) == 1 && !net.station_at_end(m);
                 break;
             }
             let next = net.ports_at(m).ends().iter().map(|&c| c >> 1).find(|&x| x != e).unwrap_or(e);
@@ -1482,6 +1482,14 @@ impl TrackApi {
             if stretches.is_empty() {
                 continue;
             }
+            for &(s0, s1, w0, w1) in &stretches {
+                if s0 == 0.0 && w0 {
+                    out.joints.push(self.w.net.edge_a[e as usize]);
+                }
+                if s1 == len && w1 {
+                    out.joints.push(self.w.net.edge_b[e as usize]);
+                }
+            }
             if stretches.len() == 1 && stretches[0].0 == 0.0 && stretches[0].1 == len {
                 out.picked.push(e);
                 continue;
@@ -1515,6 +1523,7 @@ impl TrackApi {
         }
         out.picked.sort_unstable();
         out.joints.sort_unstable();
+        out.joints.dedup();
         self.cuts.1 = out.picked.clone();
         out
     }
