@@ -10,7 +10,7 @@ hooks:
       hooks:
         - type: command
           command: "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/trainworld/tools/builder.py hook"
-          timeout: 120
+          timeout: 720
           onFailure: block
 ---
 

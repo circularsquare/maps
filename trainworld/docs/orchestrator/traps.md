@@ -35,7 +35,7 @@ notes/T-4088.md.
 
 - Run `date` before writing a time in the handoff (guesses run 1-2 h ahead).
 - Two sessions can share a name: message by id.
-- Edits under .claude go through the settings changer session (local_d759d2b7-072a-409d-a8c1-4f4b897130a9); it asks her itself.
+- Edits under .claude go through the session titled "Trainsworld settings changer" (its id from `list_sessions`; she makes a new one when it is gone); it asks her itself.
 - WebSearch is capped per session (200, subagents share it): give research helpers a search budget.
 
 ## World data
