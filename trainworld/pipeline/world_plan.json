@@ -7956,13 +7956,13 @@
    "order": 87,
    "id": "ned",
    "name": "New Delhi",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 36704928,
+   "people": 36751134,
    "origin": [
     77.2738,
     28.7101
@@ -8009,7 +8009,8 @@
      "45978901B72326148348720",
      "45978901B73787869665612",
      "45978901B77467236588559",
-     "45978901B97848528574"
+     "45978901B97848528574",
+     "45978901B40631144836208"
     ]
    },
    "bbox": [
@@ -8032,30 +8033,42 @@
       "45978901B77467236588559",
       "45978901B97848528574"
      ]
-    }
+    },
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "ncr",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:23:58",
+    "shipped": "2026-11-03T16:17:16",
+    "claim": "20261219-024914",
     "steps": {
-     "build": 163.9,
-     "stations": 1.2,
-     "places": 3.2,
-     "routes": 813.9,
-     "merge": 1.6,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 63.6,
+     "stations": 6.4,
+     "places": 4.4,
+     "routes": 496.0,
+     "merge": 1.2,
+     "everyday": 1.3
     },
-    "built": "2026-11-03T07:27:44",
+    "built_sha": {
+     "json_sha256": "ba7f3d25c61dc4f7aeea6a99e8ee1b8b982ea0fe26cf66300005b126f48b1418",
+     "bin_sha256": "764d34560f13fc0dd0eef7408713cf4ad421ce851c87c7cdde45cfed2328f2d1"
+    },
+    "built_on": "432217c65715564a",
+    "gated": "2026-12-19T03:26:26",
     "gate": {
      "warn": [
-      "top_cell_jobs 59380.89453125",
-      "top_school_cell_pupils 6922.8916015625"
+      "top_school_cell_pupils 6909.73681640625"
      ]
     },
-    "parked": "2026-11-03T07:41:54",
-    "gated": "2026-11-03T11:17:00",
-    "shipped": "2026-11-03T16:17:16"
+    "gate_sha": {
+     "json_sha256": "ba7f3d25c61dc4f7aeea6a99e8ee1b8b982ea0fe26cf66300005b126f48b1418",
+     "bin_sha256": "764d34560f13fc0dd0eef7408713cf4ad421ce851c87c7cdde45cfed2328f2d1"
+    }
    },
    "gate_relax": {
     "top_cell_jobs": "Connaught Place, New Delhi's central business district (59,000 jobs in its densest cell), real"
@@ -12176,13 +12189,13 @@
    "order": 120,
    "id": "hyd",
    "name": "Hyderabad",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 10776159,
+   "people": 10862916,
    "origin": [
     78.5254,
     17.3653
@@ -12240,13 +12253,13 @@
      "45978901B33912875544923",
      "45978901B3753967007082",
      "45978901B22469796487755",
-     "45978901B43314028875375",
      "45978901B50025884409627",
      "45978901B49743055015704",
      "45978901B13420893484857",
      "45978901B68201489836516",
      "45978901B63592509958480",
-     "45978901B42337800368961"
+     "45978901B42337800368961",
+     "45978901B1507168923637"
     ]
    },
    "bbox": [
@@ -12277,6 +12290,10 @@
       "45978901B63592509958480",
       "45978901B42337800368961"
      ]
+    },
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
     }
    },
    "solve_region": "telangana",
@@ -41663,7 +41680,7 @@
    "order": 469,
    "id": "jal",
    "name": "Jalandhar",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -41699,28 +41716,39 @@
     ],
     "fua": [
      5617
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "punjab",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:15:33",
+    "shipped": "2026-11-03T16:17:41",
+    "claim": "20261219-024914",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 10.9,
-     "stations": 1.7,
-     "places": 2.2,
-     "routes": 32.2,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 25.6,
+     "stations": 1.5,
+     "places": 2.1,
+     "routes": 34.1,
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T07:45:13",
+    "built_sha": {
+     "json_sha256": "9f41925e66fd810b936bf9b01bb46a4166265193c906e40635ac3a325856e585",
+     "bin_sha256": "23fb8842a260c0db9da2bc4c457bff9b50a68daecc66932fdc571430e81bd24c"
+    },
+    "built_on": "da207aab2c6981af",
+    "gated": "2026-12-19T03:26:26",
     "gate": {
      "warn": [
-      "fleet_range 1"
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-11-03T08:41:51",
-    "shipped": "2026-11-03T16:17:41"
+    "gate_sha": {
+     "json_sha256": "9f41925e66fd810b936bf9b01bb46a4166265193c906e40635ac3a325856e585",
+     "bin_sha256": "23fb8842a260c0db9da2bc4c457bff9b50a68daecc66932fdc571430e81bd24c"
+    }
    }
   },
   {
@@ -149312,13 +149340,13 @@
    "id": "hth",
    "name": "Hathin",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 2864577,
+   "people": 2818371,
    "origin": [
     77.1923,
     27.9799
@@ -149345,15 +149373,14 @@
      "45978901B82064826356518",
      "45978901B45508299053975",
      "45978901B61981301831537",
-     "45978901B35197239132469",
-     "45978901B40631144836208"
+     "45978901B35197239132469"
     ]
    },
    "bbox": [
     76.889,
     27.651,
     77.746,
-    28.411
+    28.287
    ],
    "source": {
     "zone": "T-723",
@@ -149370,9 +149397,12 @@
      "Nagina",
      "Pingwan",
      "Hassanpur",
-     "Indri",
-     "Tigaon"
-    ]
+     "Indri"
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
+    }
    },
    "solve_region": "ncr",
    "run": {
@@ -151852,13 +151882,13 @@
    "id": "mhb",
    "name": "Mahbubnagar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 2409078,
+   "people": 2448507,
    "origin": [
     78.0064,
     16.7482
@@ -151910,7 +151940,8 @@
      "45978901B60986208984239",
      "45978901B44068029224799",
      "45978901B32847413617069",
-     "45978901B1345086943077"
+     "45978901B1345086943077",
+     "45978901B43314028875375"
     ]
    },
    "bbox": [
@@ -151960,8 +151991,13 @@
      "Moosapet",
      "Rajapur",
      "Krishna",
-     "Maganoor"
-    ]
+     "Maganoor",
+     "Nandigama"
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
+    }
    },
    "solve_region": "telangana",
    "run": {
@@ -159442,7 +159478,7 @@
    "id": "lkh",
    "name": "Lakhimpur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -159485,29 +159521,40 @@
      "Behjam",
      "Phoolbehar",
      "Nakaha"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "uttar",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:15:36",
+    "shipped": "2026-11-03T16:18:31",
+    "claim": "20261219-024914",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 11.6,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 44.9,
-     "merge": 2.0,
-     "nocar": 2.5,
-     "everyday": 1.6
+     "build": 22.1,
+     "stations": 2.6,
+     "places": 2.2,
+     "routes": 36.0,
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T07:34:37",
+    "built_sha": {
+     "json_sha256": "1063c0fd7f603a22c65d8247565d3376228b570edb04492705c9d4607d9dcb9e",
+     "bin_sha256": "fbc9353e4b9ec7ee262deb5bffd3cb0e87ddb65983c69c68120a1f49ae675f25"
+    },
+    "built_on": "4c11924a5d18a126",
+    "gated": "2026-12-19T03:26:26",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T08:09:50",
-    "shipped": "2026-11-03T16:18:31"
+    "gate_sha": {
+     "json_sha256": "1063c0fd7f603a22c65d8247565d3376228b570edb04492705c9d4607d9dcb9e",
+     "bin_sha256": "fbc9353e4b9ec7ee262deb5bffd3cb0e87ddb65983c69c68120a1f49ae675f25"
+    }
    }
   },
   {
@@ -169173,7 +169220,7 @@
    "id": "ply",
    "name": "Palayankottal",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -169226,29 +169273,40 @@
      "Karungulam",
      "Not Under Any Cd Block",
      "Not Under Any Cd Block"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "tamil",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:30:21",
+    "shipped": "2026-11-03T16:19:17",
+    "claim": "20261219-024914",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.5,
-     "stations": 1.5,
-     "places": 2.4,
-     "routes": 38.9,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 22.7,
+     "stations": 2.1,
+     "places": 2.0,
+     "routes": 37.4,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T07:46:06",
+    "built_sha": {
+     "json_sha256": "95e98936eeda9a9317fe2ee8dc8c1fddbf239f5fd5fefa7c04ca605d3e6e4456",
+     "bin_sha256": "0a8f6ab416af8d00f8854b7f270389c954adb1db26d688751b651b8c35390ec2"
+    },
+    "built_on": "2525b8b977bd9273",
+    "gated": "2026-12-19T03:33:16",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6686.48486328125",
+      "top_school_cell_pupils 6709.78662109375",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T08:41:58",
-    "shipped": "2026-11-03T16:19:17"
+    "gate_sha": {
+     "json_sha256": "95e98936eeda9a9317fe2ee8dc8c1fddbf239f5fd5fefa7c04ca605d3e6e4456",
+     "bin_sha256": "0a8f6ab416af8d00f8854b7f270389c954adb1db26d688751b651b8c35390ec2"
+    }
    }
   },
   {
@@ -178055,7 +178113,7 @@
    "id": "kma",
    "name": "Kamareddy",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -178152,30 +178210,41 @@
      "Narsingi",
      "Havelighanapur",
      "Nasrullabad"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-081104",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:30:26",
+    "shipped": "2026-11-03T16:20:01",
+    "claim": "20261219-024914",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.9,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 34.5,
-     "merge": 2.5,
-     "nocar": 2.3,
-     "everyday": 1.8
+     "build": 29.3,
+     "stations": 2.7,
+     "places": 3.6,
+     "routes": 36.0,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T08:20:36",
+    "built_sha": {
+     "json_sha256": "11b15b35b5c9cd348c7b6b83d22fd6b6cbac116e66da47969626e1878d45d850",
+     "bin_sha256": "064f2b8310a533c7dce66f6a2079337e6643dea73452acc4ac9641be261c58a8"
+    },
+    "built_on": "1583025287f17312",
+    "gated": "2026-12-19T03:33:16",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6353.73974609375",
+      "top_school_cell_pupils 6353.2890625",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-03T08:42:45",
-    "shipped": "2026-11-03T16:20:01"
+    "gate_sha": {
+     "json_sha256": "11b15b35b5c9cd348c7b6b83d22fd6b6cbac116e66da47969626e1878d45d850",
+     "bin_sha256": "064f2b8310a533c7dce66f6a2079337e6643dea73452acc4ac9641be261c58a8"
+    }
    }
   },
   {
@@ -180797,7 +180866,7 @@
    "id": "slx",
    "name": "Salcete",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -180852,28 +180921,39 @@
      "Canacona",
      "Sanguem",
      "Dharbandora"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "maharashtra",
    "run": {
-    "run_batch": "20261103-081104",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:35:58",
+    "shipped": "2026-11-03T16:20:14",
+    "claim": "20261219-024914",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.3,
-     "stations": 1.1,
-     "places": 3.2,
-     "routes": 22.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 28.0,
+     "stations": 7.8,
+     "places": 2.5,
+     "routes": 23.9,
+     "merge": 1.4,
+     "everyday": 1.7
     },
-    "built": "2026-11-03T08:24:40",
+    "built_sha": {
+     "json_sha256": "4713f026db5c98ffcf930a7ea185ac9983da1ec933c24705ca79d642252c4e4c",
+     "bin_sha256": "fb74ee74c9b16176833bce7c4783ba0a87cf86941db3416bdd9de10dd87ca5c3"
+    },
+    "built_on": "bcc087935b58745a",
+    "gated": "2026-12-19T03:38:54",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5992.46142578125"
+      "top_school_cell_pupils 5933.2353515625"
      ]
     },
-    "gated": "2026-11-03T08:43:01",
-    "shipped": "2026-11-03T16:20:14"
+    "gate_sha": {
+     "json_sha256": "4713f026db5c98ffcf930a7ea185ac9983da1ec933c24705ca79d642252c4e4c",
+     "bin_sha256": "fb74ee74c9b16176833bce7c4783ba0a87cf86941db3416bdd9de10dd87ca5c3"
+    }
    }
   },
   {
@@ -182355,7 +182435,7 @@
    "id": "dop",
    "name": "Dodballapur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -182400,28 +182480,36 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Bengaluru airport (BLR) lies in Devanahalli taluk, 30 km north of the centre, which sat in Dodballapur's zone (dop); it borders Bengaluru North."
-    }
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "karnataka",
    "run": {
-    "run_batch": "20261103-081104",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:30:52",
+    "shipped": "2026-11-03T16:20:22",
+    "claim": "20261219-024914",
     "steps": {
-     "build": 27.1,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 100.4,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 27.6,
+     "stations": 2.8,
+     "places": 3.5,
+     "routes": 63.0,
+     "merge": 1.1,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T08:28:14",
+    "built_sha": {
+     "json_sha256": "436cf8776618b3d6f08c41fdf77bba3c3b27dd458cdca36f1f386c0d9fe3f8d4",
+     "bin_sha256": "e84553f0b8597fdc612528394e0e2e37b644cc84ac522cacdd2dee4441ecf235"
+    },
+    "built_on": "e1f1e6a04733e808",
+    "gated": "2026-12-19T03:33:16",
     "gate": {
-     "warn": [
-      "top_school_cell_pupils 6002.4697265625"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-03T10:00:23",
-    "shipped": "2026-11-03T16:20:22"
+    "gate_sha": {
+     "json_sha256": "436cf8776618b3d6f08c41fdf77bba3c3b27dd458cdca36f1f386c0d9fe3f8d4",
+     "bin_sha256": "e84553f0b8597fdc612528394e0e2e37b644cc84ac522cacdd2dee4441ecf235"
+    }
    }
   },
   {
@@ -187362,7 +187450,7 @@
    "id": "bdh",
    "name": "Bhadohi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -187405,30 +187493,40 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Varanasi airport (VNS, Babatpur) lies in Pindra tehsil, 20 km from the centre, which sat in Bhadohi's zone (bdh); Pindra is Varanasi district."
-    }
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "uttar",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:15:33",
+    "shipped": "2026-11-03T16:20:48",
+    "claim": "20261219-024914",
     "steps": {
-     "build": 21.7,
-     "stations": 1.2,
-     "places": 1.4,
-     "routes": 33.8,
-     "merge": 4.8,
-     "nocar": 3.2,
-     "everyday": 1.5
+     "build": 23.7,
+     "stations": 1.4,
+     "places": 2.1,
+     "routes": 34.5,
+     "merge": 1.3,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T08:48:37",
+    "built_sha": {
+     "json_sha256": "25b38da21af02ac5a4c98adc892416e96cf7a5a6724f98e720ad755eb0acc5fa",
+     "bin_sha256": "f0f56f0fc6e22c59e401ed19383d55087f4ae3ec99af26c724e4dea54d9a0782"
+    },
+    "built_on": "e449386ed0c8016f",
+    "gated": "2026-12-19T03:26:26",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.148171315213404",
-      "top_school_cell_pupils 6027.92578125",
-      "fleet_range 1"
+      "university_rate 0.0",
+      "top_school_cell_pupils 6029.02685546875",
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-03T10:00:50",
-    "shipped": "2026-11-03T16:20:48"
+    "gate_sha": {
+     "json_sha256": "25b38da21af02ac5a4c98adc892416e96cf7a5a6724f98e720ad755eb0acc5fa",
+     "bin_sha256": "f0f56f0fc6e22c59e401ed19383d55087f4ae3ec99af26c724e4dea54d9a0782"
+    }
    }
   },
   {
@@ -202821,18 +202919,18 @@
   {
    "order": 4174,
    "id": "smt",
-   "name": "Shamirpet",
+   "name": "Gajwel",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 575609,
+   "people": 449423,
    "origin": [
-    78.5575,
-    17.5629
+    78.6848,
+    17.8431
    ],
    "tz": "Asia/Kolkata",
    "utc_offset": 5,
@@ -202843,7 +202941,6 @@
    "module": "india",
    "units": {
     "IND": [
-     "45978901B1507168923637",
      "45978901B18864989000298",
      "45978901B14407411697615",
      "45978901B42776094651391",
@@ -202858,14 +202955,13 @@
    },
    "bbox": [
     78.158,
-    17.518,
+    17.65,
     78.876,
     18.075
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
-     "Shamirpet",
      "Gajwel",
      "Narsapur",
      "Chegunta",
@@ -202876,7 +202972,11 @@
      "Doultabad",
      "Raipole",
      "Markook"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
+    }
    },
    "solve_region": "telangana",
    "run": {
@@ -203731,7 +203831,7 @@
    "id": "bku",
    "name": "Baikunthpur, Basantpur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -203768,29 +203868,39 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Basantpur lies apart from Baikunthpur; goes to Maharajganj (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "bihar",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-024914",
+    "built": "2026-12-19T03:39:39",
+    "shipped": "2026-11-03T16:22:15",
+    "claim": "20261219-024914",
     "steps": {
-     "build": 14.2,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 11.5,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.6
+     "build": 12.2,
+     "stations": 1.1,
+     "places": 1.4,
+     "routes": 10.1,
+     "merge": 0.8,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T09:47:34",
+    "built_sha": {
+     "json_sha256": "4d8114516c89116d1f32e144b9bbaf305c840d4324251b8dddb9953bb4440ab8",
+     "bin_sha256": "ac3f6977bc4f021cc6e0d642ab81c3732cb68e9144b9a905e6f40568e8800da3"
+    },
+    "built_on": "81049cfdf6bf2ded",
+    "gated": "2026-12-19T03:41:12",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "fleet_range 4"
+      "fleet_range 5"
      ]
     },
-    "gated": "2026-11-03T10:02:26",
-    "shipped": "2026-11-03T16:22:15"
+    "gate_sha": {
+     "json_sha256": "4d8114516c89116d1f32e144b9bbaf305c840d4324251b8dddb9953bb4440ab8",
+     "bin_sha256": "ac3f6977bc4f021cc6e0d642ab81c3732cb68e9144b9a905e6f40568e8800da3"
+    }
    }
   },
   {
