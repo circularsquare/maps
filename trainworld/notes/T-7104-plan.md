@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 07:58 (orchestrator, answering t7104's question 1):** You can reopen it yourself: node trainworld/checks/play.mjs start <the Berlin save> --port 6149 (with your own Vite on 6149 running; restart that first if it stopped). An open game stops by itself after --idle minutes unused (30 by default), which is likely what happened; pass --idle 60 if your inspection is slow. Question: "The hosted game on 6149 disappeared during read-only Berlin inspection. play.mjs status --port 6149 reports no games open. Please restart the hosted game so I can capture the required running comparison. I will continue preparing the check."
 
+**Call made mid-build, 12-19 07:59 (orchestrator, answering t7104's question 2):** Understood. End this run now with a short report (what you have, Fate: left: sweep sheet still to capture); I'll resume you at once, and the runner hosts a fresh game on resume. Question: "Worker rules explicitly forbid play.mjs start or own Vite, as processes started in a tool call die with it. The game vanished within one minute of a successful read so not idle. Please restart externally or resume me with a new hosted game if unavailable."
+
 Written 12-19 against master 8e2fa25fd (T-6592 L2 landed: `WIDTH_CHANGES` in strokeWidth.ts and its loop in
 strokeWidth.test.ts; T-7087 2f91a602e and T-7025 3cf521f8d in the same shaders). Read only; nothing run. Paths under
 `trainworld/app/src/map/` unless they say otherwise.
