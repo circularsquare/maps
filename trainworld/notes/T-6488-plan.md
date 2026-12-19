@@ -2,6 +2,12 @@
 
 **Her OK 12-18 (a-2026-12-18-41):** "yup rules look fine": R25 and R53 as worded below. No direction arrow on waypoints ("dont think we need the waypoint arrows").
 
+**Calls before build (orchestrator 19, 12-18 20:35), from notes/T-6488-check.md (PASS WITH FIXES); these override the plan below:**
+1. `reload_with`: call `vias_to_passing_run` after `keep_backs` (before the writer pass), so pre-LBP1 saves and lines with no
+   stored back run are covered.
+2. `flip_right_hand`: call `vias_to_passing_run` after its `self.reload()`, outside `if rekeyed` (flipped one-way single-track
+   bypasses too), and `self.reload()` again if it changed any line, before the broken-line re-route.
+
 Replanned 12-18 on her call, which replaces the return-copy plan (and its check, notes/T-6488-check.md): "of course a
 waypoint should use the exact rtack you clicked ... the waypoint is not supposed to affet the other direction. the
 waypoint goes at a specific spot in the exact order, and only affects one run. it shouuld work just like an exact stop,
