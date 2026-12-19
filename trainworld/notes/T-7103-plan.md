@@ -1,5 +1,7 @@
 # T-7103 plan: an end-moving slot is searched only while it can still win
 
+**Call made mid-build, 12-19 06:59 (orchestrator, to t7103):** From the orchestrator: t7102 (T-7102) is editing platforms.rs commit_line_in, commit_order and commit_order_body in its own tree. Your plan says commit_order_body only passes no gate: keep any change there to that one call site, and fold the check's two gaps (LapMode::Either soundness, the missing reader; notes/T-7103-check.md) into your build.
+
 Revised 12-19 after the Neon check (notes/T-7103-check.md): the gate is now the route search's own floor (no added
 search), with the check's three soundness points folded in. Written 12-19 against master d44adc2f6. Paths are under `trainworld/sim/src/track/`
 unless they start with `trainworld/`. Read only: nothing here was run. Figures: notes/T-6972.md (native `agent`
