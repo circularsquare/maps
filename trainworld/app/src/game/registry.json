@@ -45758,6 +45758,10 @@
       {
         "name": "Medina",
         "regionName": "Medina region"
+      },
+      {
+        "name": "Anse a Galets",
+        "regionName": "Anse a Galets region"
       }
     ],
     "rule": {
@@ -108500,7 +108504,7 @@
       ],
       "place": 7630,
       "country": "HT",
-      "localTrips": 2759564.0,
+      "localTrips": 2503185.0,
       "realm": "hispaniola"
     },
     {
@@ -108526,7 +108530,7 @@
       ],
       "place": 7631,
       "country": "HT",
-      "localTrips": 2326160.0,
+      "localTrips": 2116184.0,
       "realm": "hispaniola"
     },
     {
@@ -108552,7 +108556,7 @@
       ],
       "place": 7635,
       "country": "HT",
-      "localTrips": 1399512.0,
+      "localTrips": 1286706.0,
       "realm": "hispaniola"
     },
     {
@@ -108578,7 +108582,7 @@
       ],
       "place": 7636,
       "country": "HT",
-      "localTrips": 1286719.0,
+      "localTrips": 1066930.0,
       "realm": "hispaniola"
     },
     {
@@ -108604,7 +108608,7 @@
       ],
       "place": 7637,
       "country": "HT",
-      "localTrips": 937173.0,
+      "localTrips": 829671.0,
       "realm": "hispaniola"
     },
     {
@@ -108630,7 +108634,7 @@
       ],
       "place": 7638,
       "country": "HT",
-      "localTrips": 897339.0,
+      "localTrips": 739942.0,
       "realm": "hispaniola"
     },
     {
@@ -109796,7 +109800,7 @@
       ],
       "place": 7699,
       "country": "HT",
-      "localTrips": 5365797.0,
+      "localTrips": 5303673.0,
       "realm": "hispaniola"
     },
     {
@@ -109848,7 +109852,7 @@
       ],
       "place": 7702,
       "country": "HT",
-      "localTrips": 3099222.0,
+      "localTrips": 2793627.0,
       "realm": "hispaniola"
     },
     {
@@ -109874,7 +109878,7 @@
       ],
       "place": 7703,
       "country": "HT",
-      "localTrips": 2244425.0,
+      "localTrips": 1962168.0,
       "realm": "hispaniola"
     },
     {
@@ -109900,7 +109904,7 @@
       ],
       "place": 7704,
       "country": "HT",
-      "localTrips": 1971053.0,
+      "localTrips": 1676312.0,
       "realm": "hispaniola"
     },
     {
@@ -109926,7 +109930,7 @@
       ],
       "place": 7705,
       "country": "HT",
-      "localTrips": 2038814.0,
+      "localTrips": 1678102.0,
       "realm": "hispaniola"
     },
     {
@@ -109952,7 +109956,7 @@
       ],
       "place": 7706,
       "country": "HT",
-      "localTrips": 1702551.0,
+      "localTrips": 1415925.0,
       "realm": "hispaniola"
     },
     {
@@ -109978,7 +109982,7 @@
       ],
       "place": 7707,
       "country": "HT",
-      "localTrips": 458984.0,
+      "localTrips": 380984.0,
       "realm": "hispaniola"
     },
     {
@@ -173708,6 +173712,32 @@
       "country": "SA",
       "localTrips": 6189949.0,
       "realm": "saudi-arabia"
+    },
+    {
+      "id": "ase",
+      "name": "Anse a Galets",
+      "kind": "zone",
+      "origin": {
+        "lon": -72.8737,
+        "lat": 18.8331
+      },
+      "center": [
+        -72.8737,
+        18.8331
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -73.321,
+        18.675,
+        -72.774,
+        18.989
+      ],
+      "place": 11435,
+      "country": "HT",
+      "localTrips": 258329.0,
+      "realm": "hispaniola"
     }
   ]
 }
