@@ -1,5 +1,11 @@
 # T-6488 plan: a waypoint stays on the track it was put on (goal Track 6)
 
+**Her call 12-18 (to orchestrator 19), replacing this plan's return copy; a replan follows:** "of course a waypoint should use
+the exact rtack you clicked. thats the entire point of a waypoint ... the waypoint is not supposed to affet the other direction.
+the waypoint goes at a specific spot in the exact order, and only affects one run. it shouuld work just like an exact stop,
+which also only goes on one run." So: no copy onto the other run (`hop_vias`' return copy goes), no partner hits, and R53's
+test `a_waypoint_on_double_track_stores_a_joined_return` changes its expected result by her word.
+
 No goal is made less true (checked below). One landing, Neon, 40-50 min. Separate from T-6485 (a different stored fact; no
 shared function).
 
