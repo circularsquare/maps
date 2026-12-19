@@ -971,7 +971,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   **Held until Construct** (T-4829, notes/T-4829.md; `face_plan`): on a constructed station a change of which sides a platform's
   edges are on (an edge dragged across its track in the picture, added or taken away) moves built track, so it waits for
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
-  past and the map draws, and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
+  past and the map draws (an edge going away keeps no use), and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
   setting the sides back as laid drops it. The station is in the blueprint meanwhile (Construct All, its own Construct button
   and the quote reach it), priced once per side-by-side group (`held_group`, with the first built held station carrying what
   the group adds over its partners' stored prices and never below its own laid price, whose tracks still in

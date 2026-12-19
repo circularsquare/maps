@@ -273,13 +273,13 @@ impl TrackApi {
         let hold = |laid: u16| {
             let uses = [false, true].iter().fold(laid, |f, &r| {
                 let bit = if r { FACE_RIGHT } else { FACE_LEFT };
-                with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else if laid & bit != 0 { face_use(face, r) } else { 0 })
+                with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else { 0 })
             });
             with_face_plan(uses, new & FACE_SIDES)
         };
         // T-5066: a blueprint platform on a constructed station keeps FACE_BLUEPRINT until Construct, updating its plan and uses.
         // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
-        // for (a laid edge going away keeps its own). T-5024: a platform from before faces keeps laid = 0 on a use-only change
+        // for. T-5024: a platform from before faces keeps laid = 0 on a use-only change
         // (free, moves no track, even beside another piece or on a blueprint) and while held on a built station so built track
         // never shifts before Construct; back to its drawn side drops any plan.
         let new = if face_blueprint(face) {

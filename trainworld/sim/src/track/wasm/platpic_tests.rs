@@ -179,3 +179,65 @@ fn t5860_trains_off_single_track_stop_at_their_ways_platform() {
         assert!(rows.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "picture lists L beside both platforms (flip={flip}): {rows:?}");
     }
 }
+
+/// T-7120: on a constructed station, removing a platform edge held until Construct drops its use at once so map
+/// chevrons go away immediately; undo restores the use and Construct leaves only the kept edge.
+#[test]
+fn t7120_an_edge_going_away_drops_its_use() {
+    use crate::track::net::{face_use, ALIGHT_ONLY, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+
+    // Give track 0's platform an edge on each side while still a blueprint, then Construct.
+    let (right, rows) = key_rows(&a, m);
+    let p0 = rows[0].1 as u32;
+    assert_eq!(a.set_platform_edges(m, p0, right, 1, 1), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.station_planned(m));
+
+    let down_right = a.w.net.up_is_piece_left(e, 2000.0, right);
+    let slot0_face = |a: &TrackApi| {
+        let f = a.station_faces(m);
+        assert!(f.len() >= 2 && f[0] == 0, "slot 0 present: {f:?}");
+        u16::from(f[1])
+    };
+
+    // Setting uses (both, disembarking only) applies at once and station_faces carries the disembarking use.
+    assert_eq!(a.set_platform_edges(m, p0, right, 1, 3), 0, "{}", a.issues());
+    assert!(!a.w.net.station_planned(m));
+    let f0 = slot0_face(&a);
+    assert_eq!(f0 & FACE_SIDES, FACE_SIDES);
+    assert_eq!(face_use(f0, !down_right), 0);
+    assert_eq!(face_use(f0, down_right), ALIGHT_ONLY);
+
+    // Taking the disembarking edge away holds the side change until Construct but drops its use at once.
+    assert_eq!(a.set_platform_edges(m, p0, right, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(m));
+    let (_, rows) = key_rows(&a, m);
+    assert_eq!(rows[0].2 & 15, 1, "picture shows only the kept edge: {rows:?}");
+    assert_eq!(rows[0].2 >> 4, 2, "picture marks the bottom edge held: {rows:?}");
+    let f0 = slot0_face(&a);
+    assert_eq!(f0 & FACE_SIDES, FACE_SIDES, "going-away side stays laid until Construct");
+    assert_eq!(face_use(f0, down_right), 0, "going-away edge drops its use at once");
+    assert_eq!(face_use(f0, !down_right), 0);
+
+    // Undo brings the disembarking use back.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.w.net.station_planned(m));
+    assert_eq!(face_use(slot0_face(&a), down_right), ALIGHT_ONLY);
+
+    // Removing again and Constructing leaves only the kept edge.
+    assert_eq!(a.set_platform_edges(m, p0, right, 1, 0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.station_planned(m));
+    let (_, rows) = key_rows(&a, m);
+    assert_eq!(rows[0].2, 1, "one edge left after Construct: {rows:?}");
+    assert_eq!(slot0_face(&a), if down_right { FACE_LEFT } else { FACE_RIGHT });
+}
