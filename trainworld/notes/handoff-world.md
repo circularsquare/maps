@@ -28,8 +28,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    20261218-213453: trips 2.55 -> 2.44, far 0.156 -> 0.123, between 1.89 -> 0.77; T-6991, T-4562 closed; docs
    T-7073). Myanmar DONE 22:45 (approved, freeze 20261218-224530: trips 2.21 -> 2.00, far 0.160 -> 0.119, between
    3.00 -> 1.57; T-6990 closed; TH, MM, KH docs T-7074). Backups of approved runs deleted 21:39. Queue idle, runner
-   ended. **Next: prepare India (T-6992: IN 5 + IN 0.5 in vulnerable_at_home, fit-board measure, its held jobs as one
-   job)**, then Pakistan (add mwh's rebuild), SA, BR, HT, CA.
+   ended. **India (T-6992) prepared** by Opus helper (scratch/t6992prep: t6992-in-job.json, kit india.ps1/.cmd,
+   one job replacing the 12 held India jobs, which get dropped first; IN 5 and IN 0.5 lines given, not applied;
+   scratch fit 2.48/0.191/5.94 -> 2.25/0.149/3.15, expected, will end fit held until `fit_board.py yes IN`; about
+   8 h). Maharashtra's unit didn't settle in the scratch solve: the helper is testing it alone the live way before
+   I queue. Then Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
