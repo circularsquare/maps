@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { notesOnly, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { ffMerge, notesOnly, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('landing checks survive only documentation and notes across the entire move', () => {
@@ -196,4 +196,97 @@ test('the ledger appends rows and skips a torn line', () => {
     appendLedger(file, { t: '2026-12-05T02:00:00Z', change: 'tooling' });
     assert.deepEqual(readLedger(file).map((r) => r.change), ['docs', 'tooling']);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+function ffRepo(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-merge-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+    { cwd, encoding: 'utf8', windowsHide: true }).trim();
+  git('init', '-q', '-b', 'master');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'base\n');
+  git('add', 'a.txt');
+  git('commit', '-q', '-m', 'base');
+  const base = git('rev-parse', 'master');
+  git('checkout', '-q', '-b', 'tw/feat');
+  fs.writeFileSync(path.join(cwd, 'feat.txt'), 'feat\n');
+  git('add', 'feat.txt');
+  git('commit', '-q', '-m', 'feat');
+  const tip = git('rev-parse', 'HEAD');
+  git('checkout', '-q', 'master');
+  return { cwd, git, base, tip, lock: path.join(cwd, '.git', 'index.lock') };
+}
+
+test('ffMerge retries a transient .git/index.lock and fast-forwards master', (t) => {
+  const { cwd, git, base, tip, lock } = ffRepo(t);
+  fs.writeFileSync(lock, 'held');
+  const retries = [], sleeps = [];
+  const res = ffMerge(cwd, 'tw/feat', base, {
+    attempts: 4, waitMs: 5,
+    onRetry: (m) => retries.push(m),
+    sleep: (ms) => { sleeps.push(ms); if (sleeps.length === 2) fs.rmSync(lock); },
+  });
+  assert.deepEqual(res, { ok: true });
+  assert.equal(git('rev-parse', 'master'), tip);
+  assert.equal(retries.length, 2);
+  assert.deepEqual(sleeps, [5, 5]);
+});
+
+test('ffMerge stops retrying and reports moved when master advances during an index.lock wait', (t) => {
+  const { cwd, git, base, lock } = ffRepo(t);
+  fs.writeFileSync(lock, 'held');
+  let sleeps = 0;
+  let movedTip;
+  const res = ffMerge(cwd, 'tw/feat', base, {
+    attempts: 5, waitMs: 5,
+    onRetry: () => {},
+    sleep: () => {
+      sleeps++;
+      fs.rmSync(lock);
+      fs.writeFileSync(path.join(cwd, 'other.txt'), 'other\n');
+      git('add', 'other.txt');
+      git('commit', '-q', '-m', 'other');
+      movedTip = git('rev-parse', 'master');
+    },
+  });
+  assert.deepEqual(res, { ok: false, moved: true });
+  assert.equal(sleeps, 1);
+  assert.equal(git('rev-parse', 'master'), movedTip);
+});
+
+test('ffMerge stops after bounded attempts on a persistent .git/index.lock without deleting it', (t) => {
+  const { cwd, git, base, lock } = ffRepo(t);
+  fs.writeFileSync(lock, 'still held');
+  let sleeps = 0;
+  const res = ffMerge(cwd, 'tw/feat', base, {
+    attempts: 3, waitMs: 5,
+    onRetry: () => {},
+    sleep: () => { sleeps++; },
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.moved, false);
+  assert.equal(res.locked, true);
+  assert.match(res.detail, /index\.lock/);
+  assert.equal(sleeps, 2);
+  assert.equal(fs.existsSync(lock), true);
+  assert.equal(fs.readFileSync(lock, 'utf8'), 'still held');
+  assert.equal(git('rev-parse', 'master'), base);
+});
+
+test('ffMerge fails on the first attempt with no retries for non-lock merge errors', (t) => {
+  const { cwd, git, base } = ffRepo(t);
+  fs.writeFileSync(path.join(cwd, 'feat.txt'), 'untracked conflict\n');
+  let retries = 0, sleeps = 0;
+  const res = ffMerge(cwd, 'tw/feat', base, {
+    attempts: 4, waitMs: 5,
+    onRetry: () => { retries++; },
+    sleep: () => { sleeps++; },
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.moved, false);
+  assert.equal(res.locked, false);
+  assert.ok(res.detail.length > 0);
+  assert.equal(retries, 0);
+  assert.equal(sleeps, 0);
+  assert.equal(git('rev-parse', 'master'), base);
 });

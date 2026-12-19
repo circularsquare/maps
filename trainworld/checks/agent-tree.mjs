@@ -55,6 +55,7 @@ import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './lan
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
 import { parseDeletes } from './deletes.mjs';
+import { parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 const gitRaw = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 << 20 });
@@ -1001,6 +1002,42 @@ export function trackRulesNotice(dir, base, tip, finish, main = maps) {
 }
 
 const LAND_ATTEMPTS = 4;
+// Match pipeline/run_commit.py and tools/tasks.py so a brief concurrent index.lock does not abort a landing.
+const INDEX_LOCK_ATTEMPTS = 6;
+const INDEX_LOCK_WAIT_MS = 2000;
+
+export function ffMerge(root, branch, base, { attempts = INDEX_LOCK_ATTEMPTS, waitMs = INDEX_LOCK_WAIT_MS, sleep = sleepMs, onRetry = say } = {}) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const r = spawnSync('git', ['-C', root, 'merge', '-q', '--ff-only', branch], {
+      encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 30,
+    });
+    const out = r.stdout ?? '';
+    const err = r.stderr ?? '';
+    if (LOG) fs.appendFileSync(LOG, `$ git -C ${root} merge -q --ff-only ${branch}\n${out}${err}`);
+    if (!r.error && r.status === 0) {
+      if (!LOG) {
+        if (out) process.stdout.write(out);
+        if (err) process.stderr.write(err);
+      }
+      return { ok: true };
+    }
+    if (git(root, 'rev-parse', 'master') !== base) return { ok: false, moved: true };
+    const detail = (err || out || r.error?.message || '').trim();
+    const locked = !r.error && /index\.lock/.test(detail);
+    if (locked && attempt < attempts) {
+      onRetry?.(`master merge hit .git/index.lock; waiting ${waitMs} ms (attempt ${attempt} of ${attempts})`);
+      sleep(waitMs);
+      if (git(root, 'rev-parse', 'master') !== base) return { ok: false, moved: true };
+      continue;
+    }
+    if (!LOG) {
+      if (out) process.stdout.write(out);
+      if (err) process.stderr.write(err);
+    }
+    return { ok: false, moved: false, locked, detail };
+  }
+  return { ok: false, moved: false, locked: true, detail: '' };
+}
 export function notesOnly(paths) {
   return paths.every(p => p.endsWith('.md') || /^trainworld\/(notes|docs|wiki)\//.test(p));
 }
@@ -1071,10 +1108,14 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     const landedTw = git(dir, 'diff', '--name-only', base, 'HEAD').split('\n').filter((f) => f.startsWith('trainworld/'));
     { const busy = busyRefusal(treeName, liveTreeNames(STARTED)); if (busy) fail(`${treeName}: ${busy}; the commit waits on the branch, nothing of master was changed`); }
     if (held?.publish) requireLanding();
-    try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
-      if (git(maps, 'rev-parse', 'master') !== base) {
+    const merged = ffMerge(maps, branch, base);
+    if (!merged.ok) {
+      if (merged.moved) {
         previous = base;
         continue;
+      }
+      if (merged.locked) {
+        fail(`master did not fast-forward to ${branch} (.git/index.lock stayed held after ${INDEX_LOCK_ATTEMPTS} attempts): the commit waits on the branch, nothing of master was changed; land again`);
       }
       // the main tree was clean of these at preflight: they were written while the checks ran
       const blockers = mainBlockers(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean), maps);
@@ -1736,35 +1777,7 @@ function finishRound(specs) {
   process.exit(1);
 }
 
-export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions };
-
-// Idle trees: a tree with no live board agent whose trainworld/sim/target nothing has written for PARK_HOURS loses it; the next
-// agent_cargo.py run in the tree copies the seed back. Never the main tree, _seed or seed-copies, or while a landing holds landing.lock.
-const PARK_HOURS = 6;
-
-// Bytes under dir and the newest mtime of anything in it (the folder included); stops early once something is newer than `since`.
-export function targetUse(dir, since = Infinity) {
-  let bytes = 0;
-  let newest = 0;
-  const stack = [dir];
-  try { newest = fs.statSync(dir).mtimeMs; } catch { return { bytes, newest, recent: false }; }
-  while (stack.length) {
-    const d = stack.pop();
-    let ents;
-    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
-    for (const e of ents) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) { stack.push(p); continue; }
-      try {
-        const st = fs.lstatSync(p);
-        bytes += st.size;
-        if (st.mtimeMs > newest) newest = st.mtimeMs;
-        if (newest > since) return { bytes, newest, recent: true };
-      } catch { /* gone while we looked */ }
-    }
-  }
-  return { bytes, newest, recent: newest > since };
-}
+export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions, targetUse, parkVerdict };
 
 // Trees to leave alone: Map of lower-cased tree name -> run holding it (tools/ops/live_trees.py, reading run folders).
 function liveTreeNames(since = null) {
@@ -1778,39 +1791,6 @@ function liveTreeNames(since = null) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     return new Map(Object.entries(obj));
   } catch { return null; }
-}
-
-// Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree map, `lock` liveHolder().
-export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
-  if (name === '_seed' || name === 'seed-copies') return 'seed';
-  if (live.has(name.toLowerCase())) return 'a worker runs in it';
-  if (use.recent || now - use.newest < hours * 3600e3) return `target written in the last ${hours} h`;
-  if (lock) return 'landing.lock is held, so nothing is parked now';
-  return null;
-}
-
-function parkTrees(dry) {
-  const live = liveTreeNames();
-  if (!live) fail('park: could not read the run folders (live_trees.py failed), so nothing was parked');
-  const lock = liveHolder();
-  const now = Date.now();
-  let freed = 0;
-  let n = 0;
-  for (const name of fs.existsSync(trees) ? fs.readdirSync(trees).sort() : []) {
-    const dir = path.join(trees, name);
-    const target = path.join(dir, 'trainworld', 'sim', 'target');
-    if (!fs.existsSync(path.join(dir, '.git')) || !fs.existsSync(target)) continue;
-    const use = targetUse(target, now - PARK_HOURS * 3600e3);
-    const why = parkVerdict(name, use, live, lock, now);
-    if (why) { if (why !== 'seed') console.log(`keep ${name}: ${why}`); continue; }
-    if (!dry) {
-      try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { console.log(`could not park ${name}: ${e.message}`); continue; }
-    }
-    freed += use.bytes;
-    n++;
-    console.log(`${dry ? 'would park' : 'parked'} ${name}: ${(use.bytes / 1e9).toFixed(1)} GB, last written ${((now - use.newest) / 3600e3).toFixed(1)} h ago`);
-  }
-  console.log(`${dry ? 'would park' : 'parked'} ${n} trees, ${(freed / 1e9).toFixed(1)} GB ${dry ? 'to free' : 'freed'}`);
 }
 
 // A worker run may only rebase its own tree, whatever a runner's rules allow (agy's global grants allow every form).
@@ -1973,7 +1953,7 @@ if (cmd === 'new') {
   const r = spawnSync(pythonExe(), [cargoPy, 'warm-seed', ...pass], { cwd: maps, stdio: 'inherit', windowsHide: true });
   process.exit(r.status ?? 1);
 } else if (cmd === 'park') {
-  parkTrees([name, ...rest].includes('--dry-run'));
+  parkTrees({ trees, live: liveTreeNames(), lock: liveHolder(), dry: [name, ...rest].includes('--dry-run'), fail });
 } else if (cmd === 'remove') {
   const { dir, branch } = treeOf(name);
   const force = rest.includes('--force');
