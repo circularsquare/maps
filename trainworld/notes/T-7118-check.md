@@ -1,0 +1,25 @@
+VERDICT: simplest
+One read-only owner (`Network::meet_pairs`) feeds the last step of `lay_joins` ([reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L51-L85)), the one-time load heal below `MET_PAIRS_LEVEL` ([saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L260-L263)), I6 ([invariants.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/invariants.rs#L521-L539)), and `held-saves.mjs` ([held-saves.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/held-saves.mjs#L137-L185)). Patching individual `Op::Conns` writers (~20 producers) wouldn't heal saved cuts or spread-return cuts, and deriving moves from geometry would undo T-6551.
+
+2. edit time ok
+Per edit, `meet_pairs` inspects only touched joint nodes' ends (pairwise over ends at each node); no whole-world scan, no loop over stops/lines, no cache skipped, and no whole-save work on edits/previews. The load heal runs once on saves below `MET_PAIRS_LEVEL` ([save.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save.rs#L468-L469), [saves.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L260-L263)).
+
+3. derived state: none
+No new fields on `Network` or save bytes; missing pairs are written directly into `Network::node_conns` via `Op::Conns` / `set_conns` ([conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L223-L254)).
+
+4. visible: as asked
+Matches the orchestrator calls: lines keep their saved routes on load, no badge is added for unpaired ends, and no new UI or player text is introduced.
+
+4b. limits: ok
+No fixed speed or memory stop rules; no penalty, rule, or test limit removed. Rewritten R9 is 23 words (`<= 30`, `MAX_WORDS` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L8)) and rises to 4 named tests (`<= 5`, `MAX_TESTS` at [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L9); current R9 at [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L65)).
+
+5. gaps: three fixes needed in the plan before/during build:
+- **Missed broken test:** `t4826_a_pair_decides_the_move` ([conns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/conns_tests.rs#L40-L52), listed on R9) lays two aligned doubles at `m`, removes one pair with `a.run(Op::Conns { node: m, conns: kept })`, and asserts that move is gone. Because `a.run` calls `lay_joins`, `meet_pairs` will immediately re-add the pair and fail line 49. Decide its handling (e.g., mark one end `Join::Loose` or separate the rails, or stop and ask before changing it). Note also `t6726_an_unmarked_join_gets_its_ramp` ([join_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/join_tests.rs#L33)) becomes a no-op on its first `Op::Conns`, though its second `Op::Conns` still replaces `conns` and eases away.
+- **Spread path omitted in `lay_joins`:** the plan states "The spread path (`world/ops.rs` calls `lay_joins` with no nodes) is covered by `t.edges`", which is false — `set_station_spread` -> `note_spread_change` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1033-L1055)) records spread-moved pieces in `touch.spread_edges`, not `touch.edges`. `EditProbe::after` receives `t.spread_edges` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L343)), so `lay_joins` must also include the end nodes of `t.spread_edges` or spread edits that realign rails will trip I6.
+- **Missing `derive` after load heal:** `pair_met_ends()` only specifies `set_conns`, which marks `touch_node` without recompiling ([conns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/conns.rs#L251)), and `rebuild_service()` ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L176-L210)) does not call `net.derive`. `pair_met_ends()` (like `meet_old_joins` at [ends.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ends.rs#L200-L203)) must call `take_touch()` + `derive(&touched)` so compiled moves update on load.
+- Verified OK: all non-test `conns_at(` readers match the plan's list (no hidden direct `node_conns` readers), `Op::Conns` ([ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L701-L706)) affects no pricing path, `LEVEL` is currently 100 (`BASE` 59 + 41 `.level` files), `warsaw-day-357.save` exists (75,075 B), and the done command matches the budget row (also run/update [held-saves.test.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/held-saves.test.mjs#L11-L21) for `compare`'s new check).
+
+6. goals: none further away
+`T-7118` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L956-L958)) carries no `{goal:...}` tag. No goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md) is made less true: no rail is moved (T1), no refusal or rollback is added (T4/T9), R9's rule count is unchanged (T8), and T3 gets truer.
+
+CHECK: PASS WITH FIXES
