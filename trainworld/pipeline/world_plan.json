@@ -12310,7 +12310,6 @@
     "run_batch": "20261219-043456",
     "built": "2026-12-19T04:41:49",
     "shipped": "2026-11-03T16:17:18",
-    "claim": "20261219-043456",
     "steps": {
      "build": 36.4,
      "stations": 2.4,
@@ -151925,7 +151924,7 @@
    "id": "mhb",
    "name": "Mahbubnagar",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -152040,28 +152039,38 @@
     "hand_edit": {
      "task": "T-5059",
      "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
-    }
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-044359",
+    "built": "2026-12-19T04:53:30",
+    "shipped": "2026-11-03T16:17:57",
+    "claim": "20261219-044359",
     "steps": {
-     "build": 29.7,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 120.3,
-     "merge": 1.8,
-     "nocar": 2.0,
-     "everyday": 1.2
+     "build": 30.4,
+     "stations": 2.3,
+     "places": 2.2,
+     "routes": 89.3,
+     "merge": 1.4,
+     "everyday": 1.3
     },
-    "built": "2026-11-03T07:27:23",
+    "built_sha": {
+     "json_sha256": "fe1e85f1362ba0f3e249b093b537c61a208a909ecc50aa28dde8c740dcecdb9f",
+     "bin_sha256": "8b30d92f7e233aba9ba6411fd51f634c813872baeeee4f290910abbbb91d2e12"
+    },
+    "built_on": "47e5ed352931c64c",
+    "gated": "2026-12-19T04:55:28",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6440.6513671875"
+      "top_school_cell_pupils 6434.23046875"
      ]
     },
-    "gated": "2026-11-03T08:09:16",
-    "shipped": "2026-11-03T16:17:57"
+    "gate_sha": {
+     "json_sha256": "fe1e85f1362ba0f3e249b093b537c61a208a909ecc50aa28dde8c740dcecdb9f",
+     "bin_sha256": "8b30d92f7e233aba9ba6411fd51f634c813872baeeee4f290910abbbb91d2e12"
+    }
    }
   },
   {
@@ -164282,7 +164291,7 @@
    "id": "nlg",
    "name": "Nalgonda",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -164387,29 +164396,40 @@
      "M.Turka Pally",
      "Addaguduru",
      "Motakonduru"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-055139",
+    "run_batch": "20261219-044359",
+    "built": "2026-12-19T04:53:51",
+    "shipped": "2026-11-03T16:18:54",
+    "claim": "20261219-044359",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.8,
-     "stations": 1.3,
-     "places": 3.2,
-     "routes": 153.0,
-     "merge": 2.0,
-     "nocar": 2.5,
-     "everyday": 1.3
+     "build": 27.3,
+     "stations": 3.2,
+     "places": 2.5,
+     "routes": 110.6,
+     "merge": 1.3,
+     "everyday": 1.4
     },
-    "built": "2026-11-03T07:42:17",
+    "built_sha": {
+     "json_sha256": "8175802c9fe93439bf8bfeebc1b5900307bfc12f269134ffdc5912094fdc2db6",
+     "bin_sha256": "e7ed773adc00b5ab332ef8a0ab8b350a37b6c055aaeef3f0c2fe332ab0e6c16f"
+    },
+    "built_on": "4c6e102b3099171e",
+    "gated": "2026-12-19T04:55:28",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6235.35400390625",
+      "top_school_cell_pupils 6230.51708984375",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T08:10:11",
-    "shipped": "2026-11-03T16:18:54"
+    "gate_sha": {
+     "json_sha256": "8175802c9fe93439bf8bfeebc1b5900307bfc12f269134ffdc5912094fdc2db6",
+     "bin_sha256": "e7ed773adc00b5ab332ef8a0ab8b350a37b6c055aaeef3f0c2fe332ab0e6c16f"
+    }
    }
   },
   {
