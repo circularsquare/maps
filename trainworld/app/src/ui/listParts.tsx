@@ -103,7 +103,7 @@ export const byNear = (a: number | undefined, b: number | undefined, dir: number
 
 /** T-1200, T-7019: rows drawn at first, and more each time the list's end scrolls into view.
  * Mounting hundreds of rows in one task stalls a tab open or a scope change while panning. */
-export const ROWS_FIRST = 80, ROWS_MORE = 160;
+export const ROWS_FIRST = 50, ROWS_MORE = 160;
 
 /** Current row batch limit for a scoped list tab, reset to `ROWS_FIRST` on every scope change.
  * Keyed by a generation counter rather than the scope value so an A -> B -> A pan never remounts

@@ -1,6 +1,6 @@
 // T-2810: the list of what changed in each update, a Modal; opened from the start menu's update row and
 // from Settings (T-3220). T-3466: each item has its area's icon, the list sorted by area, bug fixes lighter.
-// T-3591: an update with `highlights` lists them first, under a small heading, then the rest by area as before.
+// T-3591: an update with `highlights` lists them first, with no heading, then the rest by area.
 // T-3468: one page per x.y version (v0.3 holds v0.3, v0.3.1, ...), the newest open, links to each at the top; only
 // the page shown is rendered, and nothing while closed.
 
@@ -80,24 +80,21 @@ function AreaSection({ u, area, items }: { u: Update; area: Area; items: Change[
 }
 
 function UpdateBody({ u }: { u: Update }) {
+  const hl = u.highlights?.length ? highlighted(u) : [];
+  const rest = sorted(hl.length ? u.changes.filter(([k]) => !u.highlights!.includes(k)) : u.changes);
   if (u.sections) {
-    const hl = u.highlights?.length ? highlighted(u) : [];
-    const rest = sorted(hl.length ? u.changes.filter(([k]) => !u.highlights!.includes(k)) : u.changes);
     const groups = AREAS.map((area) => [area, rest.filter((c) => c[1] === area)] as const).filter(([, items]) => items.length > 0);
     return <>
-      {hl.length > 0 && <>
-        <h4 class="changelog-sub">{t("changelog.highlights")}</h4>
-        <ul class="changelog-list">{hl.map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>
-      </>}
+      {hl.length > 0 && <ul class="changelog-list">{hl.map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>}
       {groups.length > 0 && <div class={hl.length ? "changelog-areas changelog-rest" : "changelog-areas"}>
         {groups.map(([area, items]) => <AreaSection key={area} u={u} area={area} items={items} />)}
       </div>}
     </>;
   }
-  return u.highlights?.length ? <>
-    <ul class="changelog-list">{highlighted(u).map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>
-    <ul class="changelog-list changelog-rest">{sorted(u.changes.filter(([k]) => !u.highlights!.includes(k))).map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>
-  </> : <ul class="changelog-list">{sorted(u.changes).map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>;
+  return <>
+    {hl.length > 0 && <ul class="changelog-list">{hl.map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>}
+    <ul class={hl.length ? "changelog-list changelog-rest" : "changelog-list"}>{rest.map((c) => <Item key={c[0]} u={u} c={c} />)}</ul>
+  </>;
 }
 
 /** "v0.3" for v0.3, v0.3.1, v0.3.5 */

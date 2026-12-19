@@ -10,6 +10,9 @@
 .title .name { font-size: 18px; font-weight: 700; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* T-3416: a very long group name makes a long bullet; it shrinks (ellipsis) so the buttons stay in the panel */
 .title > .badge-edit:has(.group-pill) { flex: 0 1 auto; min-width: 0; max-width: 96px; }
+/* T-7141: a long line bullet wraps inside its cap so the name beside it keeps a readable width */
+.title > .badge-edit:has(.chip.wrap) { flex: 0 1 auto; min-width: 0; max-width: 42%; }
+.title > .chip.wrap { flex: 0 1 auto; min-width: 0; max-width: min(var(--chip-max), 42%); }
 .name-edit { flex: 1; min-width: 0; font: inherit; font-size: 18px; font-weight: 700; color: var(--text);
              background: var(--bg); border: 1px solid var(--accent); border-radius: 0; padding: 0 4px; height: 30px; }
 .sub { margin: 2px 0 0 40px; }

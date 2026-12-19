@@ -4054,7 +4054,6 @@
   "beta.copyOpen": "Button on a save card in the saves panel's Copy from 0.4 or Copy from beta section that clones the save into the current channel and opens it.",
   "beta.optInLine": "Short casual lowercase line in the start menu's opt-in banner on 0.4 announcing the 0.5 beta and noting that 0.4 saves stay separate.",
   "beta.optInButton": "Button in the start menu's opt-in banner on 0.4 that opens the 0.5 beta.",
-  "changelog.highlights": "Small heading above the highlighted changes of a long changelog update.",
   "changelog.area.track": "Collapsible section heading in a long changelog update for track and station changes.",
   "changelog.area.demand": "Collapsible section heading in a long changelog update for demand and ridership changes.",
   "changelog.area.scheduling": "Collapsible section heading in a long changelog update for scheduling and timetable changes.",

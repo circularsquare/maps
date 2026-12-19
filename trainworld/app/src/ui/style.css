@@ -835,6 +835,15 @@ body.resizing, body.resizing * { user-select: none; }
 .chips-more { position: absolute; top: 50%; transform: translateY(-50%); width: 10px; font-size: 12px; line-height: 16px; text-align: center; color: var(--muted); }
 .chip.lg { min-width: 30px; height: 30px; padding: 0 7px; font-size: 18px; }
 .chip.sm { min-width: 16px; height: 16px; padding: 0 4px; font-size: 12px; }
+/* T-7141: a long line bullet wraps onto multiple lines so a name beside it keeps a readable width */
+.chip.wrap { display: inline-flex; align-items: center; justify-content: center; width: auto; max-width: min(var(--chip-max), 100%); height: auto; min-height: 20px; padding: 3px 6px; border-radius: 10px; line-height: 1.15; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.chip.wrap > span { min-width: 0; max-width: 100%; }
+.chip.lg.wrap { min-height: 30px; padding: 5px 9px; border-radius: 15px; }
+.chip.sm.wrap { min-height: 16px; padding: 2px 5px; border-radius: 8px; }
+.chip.square.wrap { border-radius: 3px; }
+.chip.lg.square.wrap { border-radius: 5px; }
+.chip.ring.wrap { background: none; color: var(--c); box-shadow: inset 0 0 0 2.4px var(--c); }
+.chip.ring.wrap.rimmed { box-shadow: 0 0 0 1px var(--bg), inset 0 0 0 2.4px var(--c); }
 /* T-886: a train's next stops, each name followed by the bullets of the lines to change to */
 .train-stops .stop-name { display: flex; align-items: center; gap: 3px; }
 .train-stops .stop-name .name { flex: 0 1 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; margin-right: 3px; }

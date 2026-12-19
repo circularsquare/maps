@@ -205,7 +205,7 @@ purpose filter the purpose drawn is ringed in the bar.
   is used); sorted by it, each row ends with its distance from the centre of the screen (a line's is
   its nearest stop's, hover "1.4 km from the centre of the screen"), rows without one last, and the
   column's width is given back to the names under any other sort. The centre is taken at each move end (`viewCentre`, set in
-  `map/zoneFocus.ts`), so the order follows the view without moving while it is dragged. Both tabs draw the first 80 rows when opened and 160 more each time the list's end comes within 400 px of view as it scrolls; a change of scope starts again at the first 80 [T-1200, T-7019].
+  `map/zoneFocus.ts`), so the order follows the view without moving while it is dragged. Both tabs draw the first 50 rows when opened and 160 more each time the list's end comes within 400 px of view as it scrolls; a change of scope starts again at the first 50 [T-1200, T-7019, T-7142].
 - **City column** [T-670]: with the whole world listed and the lines' first stops in two or more cities, a
   City column follows Name (the first stop's city, named as the Cities list names it, `stationZone`;
   hover "The first stop is in Toronto"). It sorts like the others and takes room from the Riders and
