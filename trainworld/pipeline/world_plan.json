@@ -173688,7 +173688,6 @@
     "run_batch": "20261219-045552",
     "built": "2026-12-19T05:04:18",
     "shipped": "2026-11-03T16:19:39",
-    "claim": "20261219-045552",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -192656,7 +192655,7 @@
    "id": "dek",
    "name": "Devarakonda",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -192739,28 +192738,39 @@
      "Charakonda",
      "Neredugommu",
      "Padara"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-050605",
+    "built": "2026-12-19T05:14:21",
+    "shipped": "2026-11-03T16:21:14",
+    "claim": "20261219-050605",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.7,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 37.2,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 26.5,
+     "stations": 3.9,
+     "places": 2.5,
+     "routes": 44.3,
+     "merge": 1.4,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T09:04:52",
+    "built_sha": {
+     "json_sha256": "4455d5142704b5cb9b3f693bb149eccaa82c68cdb98d40ed1c375f16daa0b2e1",
+     "bin_sha256": "3ee6e6ad215c441d93ca90247e1688e9c852339120c6b1958d8339995c8c0798"
+    },
+    "built_on": "d4b3ab30828ed756",
+    "gated": "2026-12-19T05:16:03",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6303.01953125"
+      "top_school_cell_pupils 6312.51025390625"
      ]
     },
-    "gated": "2026-11-03T10:01:20",
-    "shipped": "2026-11-03T16:21:14"
+    "gate_sha": {
+     "json_sha256": "4455d5142704b5cb9b3f693bb149eccaa82c68cdb98d40ed1c375f16daa0b2e1",
+     "bin_sha256": "3ee6e6ad215c441d93ca90247e1688e9c852339120c6b1958d8339995c8c0798"
+    }
    }
   },
   {
