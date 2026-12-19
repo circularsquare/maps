@@ -1,5 +1,7 @@
 # T-7152 plan: a stop click always adds the stop
 
+**Call made mid-build, 12-19 18:12 (orchestrator, to t7162):** review findings: artifacts/trainworld/claude-reviews/t7162-code-written.md (Opus, VERDICT: FAIL, all fixes small, none changes the plan). Fix every finding: restore the two tests the plan said to flip (flip their expected result as the plan says, don't delete them) so one_way_stop, the move branches and the one-way-no-turnback-room commit stay covered, and fix platWhy so a platform refused for no route doesn't say 'One-way track runs the wrong way'. Then run your full tests (agent_cargo.py test --full), fix your own code if anything fails and carry on; stop and ask only before you change a test's expected result beyond what the plan says, loosen or skip a check, or change a rule. Then the gates, and report.
+
 Planner, 12-19, read-only against master 95dddd32e. Her calls: notes/T-7152.md. Diagnosis: notes/exact-stops-add-2026-12-19.md.
 Paths under `trainworld/sim/src/track/` unless they start with `app/`. Nothing was run.
 
