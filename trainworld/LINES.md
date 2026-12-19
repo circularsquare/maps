@@ -69,7 +69,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 ## Interface {area:interface}
 
 - translations | Translations | The game in more languages, and place names in the player's language. | done:2026-12-11
-- help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words.
+- help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words. | done:2026-12-19
 - map-look | Map look | How the map looks: day and night, station faces, zones not loaded yet, sounds, small drawing faults.
 - world-map | World map | The zoomed-out world map: start cameras, labels, the real rail layer at far zooms. | done:2026-12-01
 - small-fixes | Small interface fixes | Panel and hover fixes too small for a line of their own.
@@ -86,6 +86,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 ## Ops and code health {area:ops}
 
 - board | Anita's board | This board, and her answers reaching the orchestrator.
+- landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way. | done:2026-12-18
 - code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing.
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
