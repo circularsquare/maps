@@ -1,124 +1,159 @@
-# T-7157 plan: a single segment can be made double from its panel
+# T-7157 plan: the + adds a track along a picked stretch
 
-Written 12-19 against master d187f5667. Paths are under `trainworld/` unless they say otherwise. Nothing was run: the
-facts below come from reading the code and git history.
+Rewritten 12-19 against master d187f5667, after her answer: she had double-clicked the single. She approved
+a-2026-12-19-35: a + for any pick that forms one unbranched stretch. Paths are under `trainworld/` unless they say
+otherwise. Nothing was run.
 
-## Read first: what she asked for already exists for a plain click (9c)
-- **The + exists for single track.** Her "panel" is the selection bar: her crop shows its length ("6 km"), then the
-  track picture with a + above and below. T-7067 (e45406ac9, 12-18 23:40) changed the picture's
-  `whole` test in `ui/TrackPicture.tsx#TrackPicture` from "2 or more tracks" to "1 or more". So one single piece
-  picked whole already gets both + buttons. T-7067's own screenshot shows them on a blueprint single
-  (`artifacts/trainworld/scratch/t7067/select-bar.png`).
-- **Her builds had it.** Both builds she played on 12-19 contain e45406ac9: the live build 9085 (diagnostics 40) and
-  8800's 9198 (diagnostics 41). Nothing has touched TrackPicture, oneTrack.ts, trackPick.ts or `pickPlace` since.
-- **The edit already handles single.** A double's + and a single's + call the same code: `addTrackPicked([piece], side)`,
-  then the `addTrack` op, then `TrackApi::add_track`, with `useAddTrack`, then `preview_add_track`, for the hover.
-  `crossings.rs#segment_ops` has its own branch for one-track pieces (`n == 1`, `default_way(2, ..)`). Tests on singles
-  already pass: `addtrack_tests.rs` `t6612_add_track_beside_a_single_keeps_its_joins`,
-  `t4520_built_single_keeps_running_until_construct`, and the T-4628 anchor test on `anchor_on_built_single`.
-- **So this plan adds no new edit and no new button.** It finds on her save why the single she picked had no + she
-  could use, and fixes that one case. From the code there are only two ways a single and a double can differ:
-  - **(a) No picture at all on a plain click.** `oneTrack.ts#placeTracks` returns nothing when the drawn line it
-    measures across is missing or too short. That is the only path where a one-piece pick shows no picture.
-  - **(b) The + is there but greyed.** `preview_add_track` refuses that single. A greyed button is drawn in the faint
-    disabled colour (`style.css` `.btn:disabled`, 22% of the text colour), so she could read it as missing.
-  - **Not single vs double:** a pick of several pieces (Shift-click, a box, a double-click trace) gets no + on either
-    kind. A double's trace narrows the pick to one track, so it shows the picture without +. A single's trace picks
-    every piece whole, so `pickPlace` is null and there is no picture at all. That goes under "Not asked for".
+## Where things stand
+- **A plain click already works.** One piece picked whole shows the track picture with a + above and below, single
+  track included since T-7067 (`TrackPicture` `whole`).
+- **The + already calls the right edit.** It runs `addTrackPicked([piece], side)`, then the `addTrack` op, then
+  `TrackApi::add_track`, with `preview_add_track` for the hover. That edit already takes many pieces: "one more track on
+  every piece of each picked segment", one undoable edit, with segments that can't take one skipped and named (T-6954,
+  T-6962).
+- **Why a double-click shows no + today:**
+  - On single track the trace picks every piece whole. `pickPlace` is null for more than one piece, so there is no
+    picture at all.
+  - On double track the trace narrows the pick to one track. The picture shows, but `whole` needs a pick that isn't
+    narrowed, so there is no +.
+  - A Shift-click or box pick of several pieces has no picture, the same as a single's trace.
+- **So the build reuses `add_track`.** The + sends every piece of the stretch in one call. A new edit for the whole
+  stretch would repeat what `add_track_plan` already does per segment: the batch, the skips, the dry run.
+- **The one wrong piece:** `add_track_plan` gives each later segment its side by heading
+  (`same_way`: a-to-b bearings within a right angle of the first piece's). Along a stretch that bends back (a U, a
+  horseshoe) that flips the new track to the other side halfway. Today's callers send one piece, so nobody has met
+  this, but a stretch would.
 
 ## Simplest model and invariant
-- **Invariant:** if the selection bar shows the track picture for whole rail track, it has a + on each side, single or
-  double alike. The + is greyed only when `preview_add_track` refuses, and its hover then says why.
-- **This is already stored once.** There is one edit (`add_track`) and one dry run of it (`preview_add_track`, R36), and
-  one button component draws both kinds. Nothing is derived and repaired, so there is nothing simpler to move to. The fix
-  only removes whatever breaks this invariant on her save.
-- **Track rules: 0 rows added, 0 removed.** R90 (how an added track lays) and R97 (how far it reaches) already cover
-  Add a track, and nothing here changes them. If step 1 finds case (b), a reason that is wrong for a single is a bug
-  against R90 and R97, so it needs no new row.
+- **Invariant:** the + shows above and below exactly when the pick, ignoring which tracks it is narrowed to, is one
+  place or one stretch: pieces joined end to end, each node shared by at most two of them, all connected, no station
+  and no busway picked. A + on a stretch adds one track along every segment of it, on the same side of the stretch
+  all the way.
+- **Sides follow the walk, worked out per call from the picked pieces.** A segment's side passes through the node it
+  shares with a segment already sided. Only a segment that shares no node with the others (callers that send scattered
+  pieces: the checks and the fuzzer) keeps the side by heading.
+- **Nothing is stored, and nothing simpler works.**
+  - Remembering "this pick was a trace" would be derived state that the next edit has to repair.
+  - The pieces themselves already say whether they form a stretch.
+  - Leaving the heading rule in place would get the U wrong.
+- **Track rules: 0 rows added, 0 removed.** R90 (how an added track lays) and R97 (where it stops) are unchanged.
+  "The same side all along the stretch" is the only sane reading of "add a track on that side", so it is no new row.
+  It goes into the Add a track paragraph of track-and-service.md, replacing the sentence there about sides.
 
-## Goals (9b)
-- This plan adds no refusal, rollback or undo.
-- **A goal gap that already exists.** Add a track can already refuse for "Crossover", "OneWay" and "Planned"
-  (`rebuild.rs` `unfit`). Track 4 does not list any of them: "A track you draw is refused only in these cases".
-  If step 1 shows her single greyed for one of those reasons, the worker stops and reports. It does not write the reason
-  into the rules.
+## Goals
+- No new refusal, rollback or undo. Segments that can't take a track are skipped and named, as today ("Added a track
+  on {done} of {total} segments").
+- Track 4's gap is unchanged: Add a track can still refuse a segment for "Crossover", "OneWay" or "Planned", which the
+  goal's list doesn't name. This plan doesn't widen it.
 
-## Steps (one landing)
-1. **Reproduce on her save, one game run** (her 12-10 rule: reproduce on her save when the cause is still unclear).
-   - Use `C:\Users\anita\Downloads\trainsworld-warsaw-day-356.save`, saved at 11:52, 7 minutes after her 11:45 crop.
-     If it has no single track, use `trainsworld-tashkent-day-1 (1).save` (11:26).
-   - With `play.mjs start <save>` on the worker's own Vite, take three single pieces from `state` (a built one, a
-     blueprint one if the save has one, and one with a line on it), and one double piece.
-   - For each, plain-click it with `act.pickTrack` and read `see('blueprintBar')`: is the picture there (`tracks`), and
-     what does `addSide` say (disabled, tip)?
-   - **Stop rule:** if every single shows two enabled + buttons, as the double does, stop. Report the bar reads and one
-     screenshot, with `Ask Anita:` "which track did you pick when the + was missing: one click, a double-click or
-     Shift-click, or a box?".
-2. **Case (a), no picture on a plain click (app):**
-   - Fix `oneTrack.ts#placeTracks` so that a one-piece pick always gives at least its own tracks. Where the drawn line
-     can't be measured, fall back to the piece's tracks in slot order, the way the multi-track tie-break already orders
-     them.
-   - Its readers (`TrackPicture`, `TrackInspector#OneTrackPanel`, `trackHover.ts`) then get the same rows.
-3. **Case (b), the + is greyed on a single (sim):** stop and report the hover's reason and the piece.
-   - That fix is in `crossings.rs#add_track_plan` and `segment_ops`, or in `addtrack.rs#add_tracks_on`. It becomes its
-     own task by landing (Neon), with its fixture copied from `addtrack_tests.rs` `anchor_on_built_single` or
-     `test_util::scenes::single_off_double`.
-   - Per CLAUDE.md, a worker never changes an expected refusal without asking.
+## Changes
+- **sim/src/track/wasm/crossings.rs `add_track_plan`:**
+  - Build `lfts` by walking the segments from segment 0, using a map from each end node (`nodes[0]`, `nodes.last()`) to
+    its segments.
+  - A segment reached through a shared node gets the side carried through that node: the same side if the walk enters
+    it at its `nodes[0]`, the other side if it enters at `nodes.last()`.
+  - A segment that is never reached keeps today's `same_way` rule.
+  - `same_way` stays, now only for that fallback. Its second reader, `rebuild.rs` (the side for passing cuts, "as Add a
+    track picks it"), is left alone and named in the report: no player edit sends a track count to rebuild since T-7067
+    (`rebuild.ts` sends `tracks: 0`).
+- **app/src/game/blueprintPick.ts:**
+  - New `pickStretch(p)`: the picked pieces with `p.edges[0]` first, or null. Null when the pick holds stations or a
+    busway, when the pieces aren't connected through shared `a`/`b` nodes, or when a node is shared by three or more of
+    them. It reads `edgeOf` per piece and one node count map, so the work is linear in the pick.
+  - `pickPlace`: a whole pick of two or more pieces that is a stretch returns `[first piece]`, not null, so the picture
+    draws the first piece's tracks. Every other branch is unchanged.
+- **app/src/ui/TrackPicture.tsx `TrackPicture`:**
+  - `whole` becomes "one place, or `pickStretch` is not null", with no busway, whether or not the pick is narrowed.
+  - Where the pick is a stretch, each + sends the stretch, and its side is taken from `leftUp(stretch[0])` the way it is
+    for one piece today. A one-place pick of several bundled pieces (a legacy pair) still sends only `[top]` or
+    `[bottom]`.
+  - `useAddTrack` and `addTrackPicked` are unchanged: they already take a list of pieces.
+- **docs/track-and-service.md, "Add a track":** the sentence "Its side: ..." becomes: the side asked for, carried along
+  the stretch through shared nodes, by heading only for a segment that touches none, else the roomier side.
+- **docs/ui-building.md**, the selection bar's top row: the + shows for one whole place or one stretch (a double-click,
+  or Shift-click or box pieces joined end to end) and adds a track along every segment of it.
+- **Changelog** (`tools/changelog.py add`, area building): "The + beside the track picture also shows for a
+  double-clicked track, or pieces picked end to end, and adds a track along all of them."
 
 ## Readers, from a search (each has one owner)
-- **`placeTracks`** (owner `game/oneTrack.ts`): app/src/ui/TrackPicture.tsx:66; app/src/ui/inspector/TrackInspector.tsx:117;
-  app/src/map/trackHover.ts:399.
-- **`pickPlace`** (owner `game/blueprintPick.ts`, read only here): app/src/ui/TrackPicture.tsx:65; app/src/ui/inspector/TrackInspector.tsx:117.
-- **`useAddTrack`** (owner `ui/TrackPicture.tsx`, unchanged): app/src/ui/TrackPicture.tsx:73-74; app/src/ui/inspector/PlatformPicture.tsx:112.
-- **`addTrackPicked`** (owner `game/blueprintPick.ts:308`, unchanged): app/src/ui/TrackPicture.tsx:95.
-- **`add_track` / `preview_add_track`** (owner `sim/src/track/wasm/crossings.rs:53`, `:65`): app/src/workers/clockEdits.ts:254, :784;
-  sim/src/bin/edit_fuzz.rs:341; sim/src/track/wasm/tests/scenes.rs:350.
-- **The bar reads the run uses:** checks/lib/reads.mjs:110 (`addSide`); checks/lib/actions.mjs:399 (`act.addTrack`).
+- **`pickPlace`** (owner blueprintPick.ts:703): app/src/ui/TrackPicture.tsx:65; app/src/ui/inspector/TrackInspector.tsx:117.
+  The new branch only covers whole picks, and TrackInspector:117 is inside `OneTrackPanel`, which handles narrowed
+  picks only, so it doesn't change.
+- **`onePlace`** (blueprintPick.ts:692, unchanged): :707, :717, :740, :745.
+- **`useAddTrack`** (owner TrackPicture.tsx:27, unchanged): TrackPicture.tsx:73-74; inspector/PlatformPicture.tsx:112.
+- **`addTrackPicked`** (owner blueprintPick.ts:308, unchanged): TrackPicture.tsx:95.
+- **`add_track_plan`** (owner crossings.rs:118): crossings.rs:54 (`add_track`), :66 (`preview_add_track`). Both get the
+  same sides, so the preview and the edit still agree (R36).
+- **`add_track` / `preview_add_track` callers:** app/src/workers/clockEdits.ts:254, :784; sim/src/bin/edit_fuzz.rs:341;
+  sim/src/track/wasm/tests/scenes.rs:350; checks/t3166-quad.mjs:85, :89 (several pieces of one double, side 0);
+  checks/t3093-single-track.mjs:54; checks/incremental-state-rows.mjs:255; tools/edit_bench.mjs:658; tests in
+  invariants_tests.rs and addtrack_tests.rs. All of them send one piece, except t3166, which sends
+  the pieces of one straight double. Their sides come out the same under the walk as under the heading rule.
+- **`same_way`** (owner crossings.rs:315): crossings.rs:134; rebuild.rs:1173.
+- **The bar reads the game run uses:** checks/lib/reads.mjs:110 (`addSide`); checks/lib/actions.mjs:399 (`act.addTrack`),
+  :375-380 (`pressAt` with `double`).
 
 ## Deletes
-- Nothing in production. The step 1 probe stays in the worker's scratchpad.
+- The `!picked` condition in `TrackPicture`'s `whole` test. That is the only line that goes.
 
 ## What the player will see
-Picking a single track shows a + above and below its track picture in the selection bar, the same as on double track.
-Clicking one adds a second track beside it on that side, as blueprint (on built track too, paid on Construct). The price
-is in the + button's hover, and a refusal says why, just like a double's. There is no new text: the + reuses "Add a
-track on this side" and "Add a track for {price} (blueprint)". If step 1 stops the run, nothing changes until she
-answers.
+- Double-click a single or double track, or Shift-click or box-select pieces that join end to end, and the selection bar's
+  track picture shows the first piece's tracks with a + above and below.
+- Clicking a + adds one track along the whole stretch on that side, as blueprint (on built track too, paid on
+  Construct), in one undoable edit.
+- The hover gives the price and how many segments get a track ("Add a track on 3 segments for $40M (blueprint)"), and
+  "Some cannot: ..." for the ones that can't take one.
+- Scattered or branching picks show no +, as today.
+- After a second click narrows a pick to one track, the + still shows. That is the same pick as a one-piece
+  double-click, so it follows from her "any double-click".
+- No new text: every string is one already in the game.
 
 ## Not asked for
-- When you pick several pieces of track at once (Shift-click, a box, or a double-click along it), should the track
-  picture still show its +, adding a track to every picked segment? Today neither single nor double track gets one
-  there. The old Add a track button did this until 12-18. Out of the build until she says yes.
+- Should a stretch whose picked pieces stop and restart across a junction (two runs of the same line, with the bit
+  through the junction not picked) count as one stretch? With this plan it doesn't: the pieces don't join, so there is
+  no +.
 
 ## Edit time
-- **No change.** A single's pick already runs the same two `preview_add_track` dry runs as a double's: one per +, kept
-  per version (T-6792), at most one working per button (T-6880).
-- Case (a)'s fallback reads only the picked piece. No whole-world scan, no skipped cache, and no whole-save work per edit
-  or preview.
+- **The preview is the same work as the old Add a track button (removed in T-7067):** one batch dry run for the
+  stretch's segments, at most one working and one waiting per button (T-6880), kept per version (T-6792).
+- The new side walk is linear in segments, through a node map, with no whole-world scan. `pickStretch` is linear in the
+  pick. `roomier_left`'s whole-world scan runs only for side 0, which the + never sends.
 
 ## Derived state
-- None. The picture is worked out from `world.edges` and the drawn lines on each render, as it is now.
+- None. Whether the pick is a stretch, and each segment's side, are worked out from the picked pieces on each render
+  and each call.
 
-## Production files (case (a); case (b) is another task)
-- app/src/game/oneTrack.ts#placeTracks
-- changelog item (`tools/changelog.py add --fix`, area building): only if step 2 lands; "A single track's
-  selection bar shows the + to add a track beside it", note `fixes T-7067 for picks with no drawn line`.
-- Read only: app/src/ui/TrackPicture.tsx, app/src/game/blueprintPick.ts, sim/src/track/wasm/crossings.rs.
+## Production files
+- sim/src/track/wasm/crossings.rs#add_track_plan
+- sim/src/track/wasm/addtrack_tests.rs#t7157_a_bent_stretch_keeps_its_side (new)
+- app/src/game/blueprintPick.ts#pickStretch#pickPlace
+- app/src/ui/TrackPicture.tsx#TrackPicture
+- docs/track-and-service.md, docs/ui-building.md
 
-## Done command and tests
-- `npm run check --prefix trainworld/app`
-- `node trainworld/checks/gates.mjs --change fix`
-- **One game run on her save** (budget row "App logic"): pick the single from step 1 and read `addSide`. Both + must be
-  enabled. Then `act.addTrack({ side: 'top' })` must raise `edgesAfter` or the piece's track count, and the bar must now
-  show two track rows. Compare with the double from the same run, which must read the same as on master.
-- No unit test: the sim tests named above already cover adding a track to a single.
+## Done command, tests and fixture
+- **Commands:**
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
+  - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`
+  - `npm run check --prefix trainworld/app`
+  - `node trainworld/checks/gates.mjs --change feature`
+- **Rust test `t7157_a_bent_stretch_keeps_its_side`:**
+  - Fixture: build a U as `scenes.rs` `joint_station` does (`Build::chain_routes`, `piece_between`). The two arms are
+    separate segments, joined through a junction at the bend.
+  - `add_track` with every piece of the U and side 1 must add the new track on the same side of the walk on both arms,
+    where the heading rule would flip it.
+  - The preview's price must equal the edit's cost (R36).
+  - The existing one-piece tests (`t6612`, `t4520`, the `joint_station` scene) must stay green unchanged.
+- **One game run** on her save `C:\Users\anita\Downloads\trainsworld-warsaw-day-356.save`:
+  - Double-click a single: `addSide` shows two enabled + buttons.
+  - `act.addTrack({ side: 'top' })`: every traced piece goes from 1 track to 2, and the picture then shows two rows.
+  - Shift-pick two pieces that don't touch: `addSide` is empty.
+  - Stop rule: if the U can't be built from the scene helpers in 2 tries, stop and report the shape you need. Don't
+    invent another map.
 
 ## Estimate and builder
-- **Builder: Astra.** It is app-only. If step 1 lands in case (b), the sim follow-up is Neon's, as its own task.
-- **About 35-45 min:** step 1 about 15, the `placeTracks` fallback and the run about 20-30. Compare T-6969 (TrackPicture
-  hover, +86/-41, about 38 min from launch to landing, launches.jsonl:1621, landings.jsonl:1151) and T-7153 (+51/-22,
-  about 19 min). If the stop rule fires, about 15 min.
+- **Builder: Astra.** It changes both sim/ and app.
+- **About 60-70 min.** The two last changes to `add_track_plan` took about 38 min each: T-6954 (+127/-37,
+  launches.jsonl:1552, landings.jsonl:1105) and T-6962 (+163/-71, :1566, :1113). Add about 20 min for the app part and
+  the game run, as T-6969 (TrackPicture, 38 min) suggests. Expect about +150/-10 lines.
 
-VERDICT: simplest. The edit and the button already exist for single track. What is left is to find on her save which
-case broke the invariant. If nothing broke it, the simpler move is to ask her which pick she used before building
-anything.
+VERDICT: simplest
