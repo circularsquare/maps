@@ -1,5 +1,9 @@
 # T-7083 plan: workers' done reports pass the close check first
 
+Revised 12-18 after Neon's plan check (notes/T-7083-check.md), all five findings checked against the code and taken:
+the Fate test moves into `report_held` before the marker; `fake_held` gains `**_kw`; the `-after.patch` gets `-draft`;
+`fate_of` returns the line number; board/build.py is listed as a reader (no change).
+
 Written 12-18 against master 51751e0f1 by planner p7083. Nothing here was run except one allowlist query (below).
 Her yes and the points to settle: notes/T-7083.md.
 
@@ -41,20 +45,26 @@ Her yes and the points to settle: notes/T-7083.md.
 - **tools/close_check.py**
   - `main`: `--draft <file>` and `--builder gemini|claude|codex`, both or neither.
   - `check` (new `draft`, `builder` args): when the draft's Fate is not `done`, return 0 "Close check: not run (Fate is
-    not done)." without calling anyone. Otherwise file stems get `-draft` (patch, brief, and
-    `review/close-check-<id>-<date>-draft.md`), so the landing's own files are never overwritten; reviewer order is
+    not done)." without calling anyone (a guard for the CLI; the runner never gets this far, see `report_held`).
+    Otherwise every file it writes gets `-draft`: the patch, the brief, the `-after.patch` of a "Code written" commit,
+    and `review/close-check-<id>-<date>-draft.md`, so the landing's own files are never overwritten; reviewer order is
     `reviewers_for(builder, True)[:1]`; `--rest`, `--goal-ok` and `--skip` are refused with `--draft`. Exit 0 done, 1 not
     done (message: `<id>: the close check (<who>) on the draft says <line>`), 2 reviewer failed.
   - `write_brief` (new `draft`): the "Newest worker report" line names the draft file and later reports are dropped.
     The "Code written" question (the 4-of-8 cause) applies unchanged through `code_written_info`.
-- **tools/tasks.py:** `fate_of(text)` (new): the last `fate:` line, bare, or None; `open_work` uses it instead of its
-  inline loop (one owner for reading a Fate line; close_check's draft mode is the second reader).
+- **tools/tasks.py:** `fate_of(text)` (new): `(line number, bare line)` of the last `fate:` line, or None (open_work's
+  refusal quotes the report line number). `open_work` uses it instead of its inline loop; `report_held` and
+  close_check's draft guard are the other readers, so the Fate line has one owner.
 - **tools/gemini_agent.py**
   - `report_held(tree, say, state=None, text=None, run_dir=None, kind=None)`: after the existing gates pass, if `text`
-    and `run_dir` are given, not a diagnosis, and `<run_dir>/close-check-draft.txt` does not exist: write the draft, run
+    and `run_dir` are given, `tasks.fate_of(text)` says `done`, not a diagnosis, and `<run_dir>/close-check-draft.txt`
+    does not exist: write the draft, run
     close_check.py `--draft --builder kind` for each id in `state["task"]` (comma list; stop at the first not done) as
     a subprocess with an 11 min timeout, write the printed line to the marker, and return the held text above on exit 1.
     Exit 0, 2, a timeout or an OSError: no hold, `say` the line.
+  - The Fate test comes first so that a "Code written" stop or a `Fate: left` report starts no subprocess and writes no
+    marker. A resume and a builder's SendMessage reuse the run folder, so a marker written on such a report would skip
+    the later `Fate: done` report: the post-review case this task is for (plan check, notes/T-7083-check.md).
   - `turn_end`: pass `reply`, `run_dir`, `"gemini"`. `runner_report` (timeout path, diagnosis only) is unchanged.
 - **tools/claude_agent.py `run`:** pass `text`, `run_dir`, `"claude"`.
 - **tools/codex_agent.py `run`:** pass `state`, `text`, `run_dir`, `"codex"` (it passes no state today).
@@ -69,8 +79,10 @@ Her yes and the points to settle: notes/T-7083.md.
 ## Readers, from a search
 - **`report_held`:** gemini_agent.py:587 (runner_report), :685 (turn_end); claude_agent.py:488; codex_agent.py:398;
   builder.py:422. Tests: test_gemini_agent.py:78, :93, :114, :134, :168, :191, :332-343; test_claude_agent.py:158, :332,
-  :437; test_codex_agent.py:247, :292, :360; test_builder.py:253, :263, :265, :478. All mock or call it positionally with
-  (tree, say[, state]), so keyword-only additions break none. Owner: gemini_agent.py.
+  :437; test_codex_agent.py:247, :292, :360; test_builder.py:253, :263, :265, :478. Owner: gemini_agent.py. The
+  `return_value` mocks take any arguments. One side_effect stand-in does not: `fake_held(_tree, _say, _state=None)`
+  at test_gemini_agent.py:105 raises TypeError once `turn_end` passes the new keywords, so it gains `**_kw`. The other
+  side_effect at :134 is a list, which takes any arguments.
 - **`MAX_HOLDS`:** gemini_agent.py:599, :690, :848; claude_agent.py:492; codex_agent.py:402; builder.py:427. Unchanged: a
   close-check hold counts as one hold. A close-check hold then a compile hold ends the run with `held_stop_report` (the
   report still arrives, marked held). Accepted: the worker runs agent_cargo test after a sim fix anyway.
@@ -79,6 +91,9 @@ Her yes and the points to settle: notes/T-7083.md.
   test_close_check.py:218-220; test_codex_agent.py:487-490. Owner: close_check.py.
 - **The Fate line:** tasks.py:1211-1216 (`open_work`), brief.py:444 (the instruction). Owner: tasks.py.
 - **`REFUSED_SCRIPTS`:** worker_allowlist.py:80-85 and its renderers (`py_runs` callers); test_worker_allowlist.py.
+- **Live close_check.py processes:** board/build.py:333-358 `_review_items` shows each as "close check" under review
+  for its task (it finds the task from `--tree` or the id). A draft check shows there while it runs, and that is true
+  of what is happening. No change.
 
 ## Deletes
 - The inline Fate loop in `tasks.open_work`, replaced by `fate_of`. Nothing else goes.
@@ -100,9 +115,12 @@ No GOALS.md goal is touched (all are about the game). No track rule rows added o
 
 ## Tests (what each must show)
 - test_close_check.py: a draft with `Fate: left` calls no reviewer; a `Fate: done` draft is named as the newest report
-  and the stems end in `-draft`; only one reviewer is asked, Opus first for `--builder gemini`; a failing reviewer exits 2.
+  and every file written ends in `-draft`, the `-after.patch` of a "Code written" commit included (the fixture at
+  test_close_check.py:281 has one); only one reviewer is asked, Opus first for `--builder gemini`; a failing reviewer exits 2.
 - test_gemini_agent.py: `report_held` with text and run_dir holds once on a fake not-done close_check, writes the
-  marker, and returns None the second time; exit 2 and a timeout hold nothing; a diagnosis state skips it.
+  marker, and returns None the second time; exit 2 and a timeout hold nothing; a diagnosis state skips it; a
+  `Fate: left` text and then a `Fate: done` text in the same run folder: the first starts nothing and writes no
+  marker, the second is checked. `fake_held` (:105) takes `**_kw`.
 - test_worker_allowlist.py: the close_check.py command above is refused for both runners.
 - test_done_guard.py or test_close_check.py: `open_work` still reads `Fate: left` and `**Fate:** done` (the existing
   cases at test_done_guard.py:106-176 must pass unchanged).
