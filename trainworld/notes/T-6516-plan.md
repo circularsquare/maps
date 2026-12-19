@@ -1,5 +1,7 @@
 # T-6516 plan: mark the gap an automatic crossover gets around
 
+**Call made mid-build, 12-18 20:38 (orchestrator, to t6516):** Orchestrator: the watch flagged three gap_tests runs without a pass. If this run still doesn't get the game to lay automatic crossovers around the gap, stop tuning the fixture: write in notes/T-6516.md the shape you need (which tracks, ways, stops) and why each try missed, then report. Don't start a fourth fixture variant.
+
 **Calls before build (orchestrator 19, 12-18 20:15), from notes/T-6516-check.md (PASS WITH FIXES); these override the plan below:**
 1. Edit time: in `route_faults`, make `NodeJoins::new` and both `Parts::new` lazy: build them only when a line takes the
    broken/refused path or has an automatic crossover or reversal to walk. A running line with neither allocates nothing.
