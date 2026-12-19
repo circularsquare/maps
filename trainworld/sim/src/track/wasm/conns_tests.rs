@@ -2,7 +2,7 @@ use super::trackpaths_tests::{api, at_node, ends, free, lay_auto, node_near};
 use crate::track::wasm::test_util::scenes::{chain, piece_between as piece, Chain};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::wasm::test_util::{api_rich, api_rich_side};
+use crate::track::wasm::test_util::{api_rich, api_rich_side, tool_station};
 
 /// Node `n`'s moves as (piece, slot) to (piece, slot), sorted.
 fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
@@ -97,10 +97,9 @@ fn t6881_an_eight_track_station_takes_an_inlet_on_every_track() {
     assert_eq!(a.set_tracks_way(&[st_piece], &[7], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
     let (_, eighth) = inlets[7];
     let far = a.w.net.edge_a[eighth as usize];
-    let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
-    assert_eq!(a.add_station(1, far, fx, fy, 120, "Inlet8".into()), 0, "{}", a.issues());
+    let far_st = tool_station(&mut a, far, 120, "Inlet8");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(a.set_line_with_trains(1, &[far, st], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &[far_st, st], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(a.line_running(1), "line from 8th inlet to S should run");
 }
 
@@ -156,8 +155,7 @@ fn t4993_tracks_drawn_off_a_doubles_end() {
         match at {
             JOINT => assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues()),
             STATION => {
-                let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
-                assert_eq!(a.add_station(1, end, x, y, 200, "S".into()), 0, "{}", a.issues());
+                tool_station(&mut a, end, 200, "S");
             }
             _ => {}
         }

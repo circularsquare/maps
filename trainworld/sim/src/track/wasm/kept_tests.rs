@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::track::upgrades;
+use crate::track::wasm::test_util::tool_station;
 
 const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
 
@@ -14,21 +15,19 @@ fn same(a: &mut TrackApi, what: &str) {
 /// A line along y = `y` with a station every `step` m up to `km` km, constructed or not; the line and its stations.
 fn rail(a: &mut TrackApi, km: usize, step: f64, y: f64, built: bool) -> (u32, Vec<u32>) {
     let n = (km as f64 * 1000.0 / step).round() as usize;
-    let mut st: Vec<u32> = vec![];
+    let mut ns: Vec<u32> = vec![];
     for i in 0..n {
-        let from = if i == 0 { [0.0, 0.0, 0.0, y, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, y, -1.0] } else { [1.0, ns[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * step, y, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
             let ni = a.nodes_info();
             let first = ni.chunks_exact(10).find(|c| c[1].abs() < 1.0 && (c[2] - y).abs() < 1.0).unwrap()[0] as u32;
-            st.push(first);
+            ns.push(first);
         }
-        st.push(a.route_end());
+        ns.push(a.route_end());
     }
-    for (i, &s) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("S{y}-{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{y}-{i}"))).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, format!("L{y}")), 0, "{}", a.issues());
     if built {
@@ -74,6 +73,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
                 && !a.w.net.edge_built[e as usize]
                 && !a.w.net.is_station(a.w.net.edge_a[e as usize])
                 && !a.w.net.is_station(a.w.net.edge_b[e as usize])
+                && a.w.net.anchors_by_record(e).is_empty()
         })
         .unwrap();
     assert_eq!(a.delete_edge(e), 0, "{}", a.issues());

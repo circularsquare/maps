@@ -1175,6 +1175,7 @@ fn line_mode(net: &Network, ls: &crate::track::service::LineSvc, parent: u32) ->
 #[cfg(test)]
 mod station_timetable_tests {
     use super::*;
+    use crate::track::wasm::test_util::tool_station;
 
     fn mk_api() -> TrackApi {
         let mut a = TrackApi::new(-74.0, 40.7, true);
@@ -1196,9 +1197,7 @@ mod station_timetable_tests {
             }
             ew.push(a.route_end());
         }
-        for (i, &n) in ew.iter().enumerate() {
-            assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("EW{i}")), 0, "{}", a.issues());
-        }
+        let ew: Vec<u32> = ew.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 200, &format!("EW{i}"))).collect();
         // North-south line at level -2 (under EW): 3 stations at x = 2000, y = -1900, 100, 2100 (middle near EW1; spaced
         // as EW's so both run the same timetable and the complex's departures tie exactly)
         let mut ns = vec![];
@@ -1214,9 +1213,7 @@ mod station_timetable_tests {
             }
             ns.push(a.route_end());
         }
-        for (i, &n) in ns.iter().enumerate() {
-            assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("NS{i}")), 0, "{}", a.issues());
-        }
+        let ns: Vec<u32> = ns.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 200, &format!("NS{i}"))).collect();
 
         let l_ew = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 30.0, 120.0, 0, 0, "EW".into()), 0, "{}", a.issues());
@@ -1263,10 +1260,9 @@ mod station_timetable_tests {
         let mut a = mk_api();
         let ends = [0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 2000.0, 0.0, -1.0];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-        let s0 = a.nodes_info()[0] as u32;
-        let s1 = a.route_end();
-        assert_eq!(a.add_station(1, s0, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
-        assert_eq!(a.add_station(1, s1, 0.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+        let (n0, n1) = (a.nodes_info()[0] as u32, a.route_end());
+        let s0 = tool_station(&mut a, n0, 200, "A");
+        tool_station(&mut a, n1, 200, "B");
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let bus = a.new_line_id();
@@ -1330,8 +1326,8 @@ mod station_timetable_tests {
         assert_eq!(a.add_route(&ends, &[-400.0, 0.0], 2, false), 0, "{}", a.issues());
         let n_end = a.route_end();
         let n_start = n_end - 1;
-        assert_eq!(a.add_station(1, n_start, 0.0, 0.0, 100, "TramTerm".into()), 0, "{}", a.issues());
-        assert_eq!(a.add_station(1, n_end, 0.0, 0.0, 100, "TramSouth".into()), 0, "{}", a.issues());
+        let n_start = tool_station(&mut a, n_start, 100, "TramTerm");
+        let n_end = tool_station(&mut a, n_end, 100, "TramSouth");
         let tram = a.new_line_id();
         assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 15.0, 120.0, 1, 0, "T1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());

@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::geom::{height_at, pos_at};
-use crate::track::wasm::test_util::api_bare as api;
+use crate::track::wasm::test_util::{api_bare as api, tool_station};
 
 /// A world frame (Mercator) network at the same place: plane metres are not ground metres.
 fn merc() -> TrackApi {
@@ -470,7 +470,7 @@ fn water_near_a_station_leaves_no_room() {
     assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (2000.0, 0.0)), &[], 2, false), 0);
     let end = a.w.net.node_count() as u32;
     let end = (0..end).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0 - 2000.0).abs() < 1.0).unwrap();
-    assert_eq!(a.add_station(1, end, 0.0, 0.0, 100, "River".into()), 0, "{}", a.issue_kinds());
+    tool_station(&mut a, end, 100, "River");
     let e = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, base(&a).0 + 4000.0, base(&a).1, 0.0];
     assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
     assert_eq!(a.issue_kinds(), "BridgeNoRoomStation");

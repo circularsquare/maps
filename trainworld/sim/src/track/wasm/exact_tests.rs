@@ -2,7 +2,7 @@ use crate::track::wasm::test_util::lay_piece;
 use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::tests::{edge, node, station, world};
-use crate::track::wasm::test_util::{api_bare as api, ones_at};
+use crate::track::wasm::test_util::{api_bare as api, ones_at, tool_station};
 
 #[test]
 fn t6486_exact_picks_survive_stop_list_edits() {
@@ -688,9 +688,7 @@ fn t6013_circle_on_ring() {
         assert_eq!(a.add_route(&[1.0, nc as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, -1.0], &[], 2, false), 0, "{}", a.issues());
         let nd = a.route_end();
         assert_eq!(a.add_route(&[1.0, nd as f64, 0.0, 0.0, 0.0, 1.0, na as f64, 0.0, 0.0, 0.0], &[-1000.0, 1000.0], 2, false), 0, "{}", a.issues());
-        for (i, s) in [na, nb, nc, nd].into_iter().enumerate() {
-            assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("L{i}")), 0, "{}", a.issues());
-        }
+        let [na, nb, nc, nd] = [na, nb, nc, nd].map(|s| tool_station(&mut a, s, 120, &format!("L{s}")));
         let bottom = crate::track::wasm::test_util::scenes::piece_near(&a, 500.0, 0.0);
         assert_eq!(a.add_station(3, bottom, 500.0, 0.0, 120, "Mid1".into()), 0, "{}", a.issues());
         let ne = crate::track::wasm::test_util::scenes::station_named(&a, "Mid1");

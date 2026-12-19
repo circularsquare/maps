@@ -1,7 +1,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::{api_rich_side as api, ends, free, mid_of, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, ends, free, mid_of, node_near, tool_station};
 
 #[test]
 fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
@@ -101,12 +101,11 @@ fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
 }
 pub(super) use crate::track::wasm::test_util::scenes::Chain as Scene;
 
-pub(super) fn scene(right_hand: bool) -> Scene {
+pub(super) fn scene(right_hand: bool) -> (Scene, u32) {
     let mut s = crate::track::wasm::test_util::scenes::chain(api(right_hand), Some(400.0));
     let m = s.nodes[2];
-    let (x, y) = (s.a.w.net.node_x[m as usize], s.a.w.net.node_y[m as usize]);
-    assert_eq!(s.a.add_station(1, m, x, y, 200, "S".into()), 0, "{}", s.a.issues());
-    s
+    let st_m = tool_station(&mut s.a, m, 200, "S");
+    (s, st_m)
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -183,7 +182,7 @@ fn new_keys(a: &TrackApi, e: u32, old: &[u8]) -> Vec<(u8, usize)> {
 /// fitting (T-4085: no limit of the game's own to name).
 #[test]
 fn t4024_side_and_refusals() {
-    let Scene { mut a, nodes, stations: [st_w, _], xm, my } = scene(true);
+    let (Scene { mut a, nodes, stations: [st_w, _], xm, my }, _) = scene(true);
     let [w, x, ..] = nodes;
     assert_eq!(a.add_track(&[xm], -1), 0, "{}", a.issue_kinds());
     assert_eq!(new_keys(&a, xm, &[0, 1]), vec![(2, 2)], "on the right: the last slot");
@@ -224,13 +223,14 @@ fn t4520_built_single_keeps_running_until_construct() {
         let mut a = api(rh);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
         let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+        let mut stops = vec![];
         for n in [w, e] {
             let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
             a.set_station_one(&[px, py]);
-            assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+            stops.push(tool_station(&mut a, n, 200, "S"));
             a.set_station_one(&[]);
         }
-        let l = line(&mut a, &[w, e]);
+        let l = line(&mut a, &stops);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert!(a.w.svc.lines[l as usize].running);
         let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
@@ -284,15 +284,15 @@ fn anchor_on_built_single() -> (TrackApi, u32, u32, u32) {
         let n = node_near(&a, x, 0.0);
         let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
         a.set_station_one(&[px, py]);
-        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+        let st = tool_station(&mut a, n, 200, "S");
         a.set_station_one(&[]);
-        stops.push(n);
+        stops.push(st);
     }
     let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
     a.set_station_one(&[3000.0, -10.0]);
     assert_eq!(a.add_station(2, p, 3000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
     a.set_station_one(&[]);
-    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
+    let m = a.last_stations()[0];
     stops.insert(1, m);
     let l = line(&mut a, &stops);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -327,16 +327,15 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
 /// everything its runs pass.
 #[test]
 fn t4444_capacity_update_is_whole_on_four_tracks() {
-    let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(true);
-    let [_, _, m, _, _] = nodes;
-    let l = line(&mut a, &[st_w, m, st_e]);
+    let (Scene { mut a, stations: [st_w, st_e], xm, my, .. }, st_m) = scene(true);
+    let l = line(&mut a, &[st_w, st_m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.add_track(&[my], 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[xm as usize], 4);
     assert!(a.w.svc.lines[l as usize].running);
     assert!(a.w.net.piece_tracks(xm).all(|t| t.0 / 2 != xm), "no track of the piece keyed as edge * 2 + dir");
-    crate::track::capacity::update_is_whole(&mut a.w, &[l], Some((&[], &[m])));
+    crate::track::capacity::update_is_whole(&mut a.w, &[l], Some((&[xm], &[st_m])));
     crate::track::capacity::update_is_whole(&mut a.w, &[l], None);
 }
 
@@ -354,8 +353,11 @@ pub(super) fn drawn_cm(a: &TrackApi, e: u32, mid: f64) -> Vec<i16> {
 /// it was (it is from where M's ends run). M, on its home piece (T-5861), keeps each platform beside the track it was on, and the line through M keeps standing at its stops (I2). Undoes to the bit.
 #[test]
 fn t5591_split_turning_station_round_keeps_its_platforms() {
-    let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(true);
+    let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = test_util::scenes::chain(api(true), Some(400.0));
     let [_, _, m, _, _] = nodes;
+    let st = StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+    crate::track::tests::set_old_station(&mut a.w, m, st);
+    a.w.reload();
     let l = line(&mut a, &[st_w, m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     let net = &a.w.net;

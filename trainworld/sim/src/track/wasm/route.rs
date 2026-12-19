@@ -1107,7 +1107,7 @@ impl TrackApi {
         let mut new_nodes = vec![];
         let mut new_edges = vec![];
         let net = &self.w.net;
-        let station = |end: End| matches!(end, End::Node(n) if net.node_ok(n) && net.platform_len(n) > 0);
+        let station = |end: End| matches!(end, End::Node(n) if net.station_at_end(n));
         let mut at_station = [station(a), station(b)];
         let b_at = match b {
             End::Free { x, y, .. } | End::Edge { x, y, .. } => (x, y),

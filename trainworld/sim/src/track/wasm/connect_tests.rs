@@ -423,12 +423,12 @@ fn t6452_a_stroke_lays_each_track_as_a_single_would() {
 
 pub(super) use super::addtrack_tests::Scene;
 
-pub(super) fn scene(right_hand: bool) -> Scene {
-    let mut s = super::addtrack_tests::scene(right_hand);
+pub(super) fn scene(right_hand: bool) -> (Scene, u32) {
+    let (mut s, st_m) = super::addtrack_tests::scene(right_hand);
     for _ in 0..2 {
         assert_eq!(s.a.add_track(&[s.xm], 1), 0, "{}", s.a.issue_kinds());
     }
-    s
+    (s, st_m)
 }
 
 /// The key of the new track (key 2 or 3) of piece `p` running `way`.
@@ -501,9 +501,9 @@ pub(super) fn connect(a: &mut TrackApi, j: u32, lift: f64, tx: f64, ty: f64, cx:
 #[test]
 fn t4067_four_tracks_connected_by_singles() {
     for rh in [true, false] {
-        let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(rh);
-        let [w, x, m, y, _] = nodes;
-        let l = line(&mut a, &[st_w, m, st_e]);
+        let (Scene { mut a, nodes, stations: [st_w, st_e], xm, my }, st_m) = scene(rh);
+        let [w, x, _, y, _] = nodes;
+        let l = line(&mut a, &[st_w, st_m, st_e]);
         let (east, west) = (new_key(&a, xm, WAY_AB), new_key(&a, xm, WAY_BA));
         assert_eq!((new_key(&a, my, WAY_AB), new_key(&a, my, WAY_BA)), (east, west), "the segment's new tracks carry on at M");
         // (the pair's slots from the north: on the right-hand side the new eastbound one is the inner, slot 1)
@@ -612,7 +612,7 @@ fn t4067_four_tracks_connected_by_singles() {
 /// on the platform it reaches, still runs, and its pick follows.
 #[test]
 fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
-    let Scene { mut a, nodes, stations: [st_w, st_e], xm, .. } = scene(true);
+    let (Scene { mut a, nodes, stations: [st_w, st_e], xm, .. }, _) = scene(true);
     let [_, x, _, y, _] = nodes;
     let east = new_key(&a, xm, WAY_AB);
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);

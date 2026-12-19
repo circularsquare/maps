@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::capacity::{crossover_diamonds, update_is_whole, ResKind};
-use crate::track::wasm::test_util::{ends, free};
+use crate::track::wasm::test_util::{ends, free, tool_station};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -107,8 +107,8 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     let e_n = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.node_y[a.w.net.edge_b[e as usize] as usize] > 300.0)
         .unwrap();
-    let st_n = a.w.net.edge_b[e_n as usize];
-    assert_eq!(a.add_station(1, st_n, 0.0, 0.0, 200, "North".into()), 0, "{}", a.issues());
+    let n_n = a.w.net.edge_b[e_n as usize];
+    let st_n = tool_station(&mut a, n_n, 200, "North");
 
     let e_e = edge_over(&a, 1400.0);
     a.set_route_join(&[1400.0, -2.0, f64::NAN, f64::NAN]);
@@ -117,8 +117,8 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     let e_s = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.node_y[a.w.net.edge_b[e as usize] as usize] < -300.0)
         .unwrap();
-    let st_s = a.w.net.edge_b[e_s as usize];
-    assert_eq!(a.add_station(1, st_s, 0.0, 0.0, 200, "South".into()), 0, "{}", a.issues());
+    let n_s = a.w.net.edge_b[e_s as usize];
+    let st_s = tool_station(&mut a, n_s, 200, "South");
     construct_all(&mut a);
 
     // Make all 4-track pieces and crossover two-way so both lines route cleanly regardless of direction.

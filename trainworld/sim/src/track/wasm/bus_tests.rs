@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::bus::{self, KIND_CROSSING, KIND_END, KIND_MIDDLE, KIND_STATION, ROAD_FACTOR};
+use crate::track::wasm::test_util::tool_station;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -12,19 +13,17 @@ fn api() -> TrackApi {
 /// A constructed rail line along y = 0 with stations every `step` m up to `km` km; its stations.
 fn rail(a: &mut TrackApi, km: usize, step: f64) -> (u32, Vec<u32>) {
     let n = (km as f64 * 1000.0 / step).round() as usize;
-    let mut st = vec![];
+    let mut ns = vec![];
     for i in 0..n {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, ns[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * step, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            ns.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        ns.push(a.route_end());
     }
-    for (i, &s) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -124,7 +123,7 @@ fn an_automatic_bus_terminal_does_not_cover_the_road_beyond_nearby_stations() {
     assert!(s[1..].iter().all(|stop| stop[4] == KIND_STATION as f64 && stop[6].is_nan()));
     let catches = a.bus_catches(line);
     assert_eq!(catches[0], 2.0);
-    assert!((catches[3] + 250.0).abs() < 1e-6, "the terminal's corridor ends halfway to the first station: {catches:?}");
+    assert!((catches[3] + 218.5).abs() < 1e-6, "the terminal's corridor ends halfway to the first station: {catches:?}");
 }
 
 #[test]
@@ -161,17 +160,17 @@ fn stops_follow_stations_built_near_the_route_and_crossings() {
     let ends: Vec<f64> = [0.0, 0.0, 0.0, 600.0, -1.0, 0.0, 0.0, 2000.0, 600.0, -1.0].to_vec();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let n0 = a.nodes_info().chunks_exact(10).find(|c| c[1] == 0.0 && c[2] == 600.0).unwrap()[0] as u32;
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let s0 = tool_station(&mut a, n0, 120, "North");
     a.settle_owed(); // T-4272: its services after its answer
-    assert!(!stops(&a, b).iter().any(|c| c[5] == n0 as f64), "600 m away is out of reach");
+    assert!(!stops(&a, b).iter().any(|c| c[5] == s0 as f64), "600 m away is out of reach");
     let nodes_before = a.nodes_info().len();
     let ends: Vec<f64> = [0.0, 0.0, 500.0, 300.0, -1.0, 0.0, 0.0, 1500.0, 300.0, -1.0].to_vec();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     assert!(a.nodes_info().len() > nodes_before);
     let n1 = a.route_end();
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 120, "Near".into()), 0, "{}", a.issues());
+    let s1 = tool_station(&mut a, n1, 120, "Near");
     a.settle_owed();
-    assert!(stops(&a, b).iter().any(|c| c[5] == n1 as f64), "a planned bus previews planned stations");
+    assert!(stops(&a, b).iter().any(|c| c[5] == s1 as f64), "a planned bus previews planned stations");
 }
 
 /// T-2952 (found in T-2949): two bus lines crossing near a station only one of them reaches.
@@ -1196,7 +1195,8 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     let on = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3100.0, 1000.0, 0.0];
     assert_ne!(a.add_route(&on, &[], 2, false), 0);
     assert!(a.issues().contains("BuswayJoin"), "{}", a.issues());
-    assert_ne!(a.add_station(1, end, 0.0, 0.0, 60, "S".into()), 0);
+    let (ex, ey) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+    assert_ne!(a.add_station_as(1, end, ex, ey, 60, "S".into(), stations::TEMPLATE_SIDE, 2, ex, ey), 0);
     // saved at level 37 and loaded, the buses as fast
     let saved = a.save();
     assert!(a.load(&saved));
@@ -1432,11 +1432,11 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     //    but `copy_line` sets `built = false`, letting the planned station into the copy's plan and shifting indices!
     assert_eq!(a.add_route(&[0.0, 0.0, 350.0, 50.0, -1.0, 0.0, 0.0, 350.0, 500.0, -1.0], &[], 2, false), 0, "{}", a.issues());
     let n0 = a.nodes_info()[0] as u32;
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 120, "PlannedSt".into()), 0, "{}", a.issues());
+    let st = tool_station(&mut a, n0, 120, "PlannedSt");
     let c = a.new_line_id();
     assert_eq!(a.copy_line(b, c, "CopyAuto".into()), 0, "{}", a.issues());
     let st_c = stops(&a, c);
-    assert!(st_c.iter().any(|s| s[0] as u32 == n0), "copy includes planned station");
+    assert!(st_c.iter().any(|s| s[0] as u32 == st), "copy includes planned station");
     for s in &st_c {
         let want = if (s[1] - 1600.0).abs() <= 25.0 && s[5] < 0.0 { k } else { 0 };
         assert_eq!(only_of(&a, c, s[0] as u32), want, "copy stop at x={} got wrong only", s[1]);
@@ -1445,7 +1445,7 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     // 2. Construct the planned station so it enters built bus `b`'s plan and shifts later street stops
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let st1 = stops(&a, b);
-    assert!(st1.iter().any(|s| s[0] as u32 == n0), "built bus picked up newly constructed station");
+    assert!(st1.iter().any(|s| s[0] as u32 == st), "built bus picked up newly constructed station");
     for (idx, s) in st1.iter().enumerate() {
         let want = if (s[1] - 1600.0).abs() <= 25.0 && s[5] < 0.0 { k } else { 0 };
         assert_eq!(only_of(&a, b, s[0] as u32), want, "after station build, stop at x={} got wrong only", s[1]);
@@ -1612,9 +1612,7 @@ fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
     let ends: Vec<f64> = free(0.0, 0.0).into_iter().chain(free(2000.0, 0.0)).collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let ns: Vec<u32> = a.nodes_info().chunks(10).map(|c| c[0] as u32).collect();
-    let (s0, s1) = (ns[0], ns[1]);
-    assert_eq!(a.add_station(1, s0, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(1, s1, 0.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+    let (s0, s1) = (tool_station(&mut a, ns[0], 200, "A"), tool_station(&mut a, ns[1], 200, "B"));
     let rail = a.new_line_id();
     assert_eq!(a.set_line_with_trains(rail, &[s0, s1], 2, 1, 1, 30.0, 180.0, 4, 0, "R".into()), 0, "{}", a.issues());
 

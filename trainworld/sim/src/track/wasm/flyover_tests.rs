@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::capacity::junction_crosses;
-use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive};
+use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive, tool_station};
 
 /// The node nearest (x, y) with 3+ edge ends.
 fn junction_near(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -44,8 +44,7 @@ fn t3103_badge_only_where_moves_cross() {
     assert!(!junction_crosses(&a.w.net, j));
     // (the stub's track ends at the click, its centre line 2 m off it: T-4727)
     let end = *dead_ends(&a).iter().find(|&&n| (a.w.net.node_x[n as usize] - 2000.0).hypot(a.w.net.node_y[n as usize] - 2400.0) < 3.0).unwrap();
-    let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
-    assert_eq!(a.add_station(1, end, x, y, 200, "Branch".into()), 0, "{}", a.issues());
+    tool_station(&mut a, end, 200, "Branch");
     // T-5121: no automatic single-lead crossover to the far track, so no move crosses
     assert!(!junction_crosses(&a.w.net, j));
     // joined to the far track, the stub's one way crosses the near one
@@ -147,10 +146,7 @@ fn t3092_flyover_lays_two_one_way_legs() {
             d(p).total_cmp(&d(q))
         }).unwrap();
         let (w, e, b) = (at(-3000.0, 0.0), at(5000.0, 0.0), at(to.0, side * to.1));
-        for (n, name) in [(w, "W"), (e, "E"), (b, "B")] {
-            let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-            assert_eq!(a.add_station(1, n, x, y, 200, name.into()), 0, "{}", a.issues());
-        }
+        let (w, e, b) = (tool_station(&mut a, w, 200, "W"), tool_station(&mut a, e, 200, "E"), tool_station(&mut a, b, 200, "B"));
         let branch = a.new_line_id();
         assert_eq!(a.set_line_with_trains(branch, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "Branch".into()), 0, "{}", a.issues());
         let main = a.new_line_id();

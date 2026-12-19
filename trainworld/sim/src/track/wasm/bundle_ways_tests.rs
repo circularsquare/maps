@@ -36,7 +36,7 @@ fn t6108_wide_track_keeps_its_way_after_edits() {
         assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: deleting neighbouring double changes nothing");
 
         // Linking a single into an unset 4-track piece leaves its way unchanged
-        let Scene { mut a, nodes, xm, my, .. } = scene(rh);
+        let (Scene { mut a, nodes, xm, my, .. }, _) = scene(rh);
         let [_, x, ..] = nodes;
         let west = new_key(&a, xm, WAY_BA);
         let slots = [xm, my].map(|p| a.w.net.edge_recs[p as usize].slot_of(west).unwrap() as usize);

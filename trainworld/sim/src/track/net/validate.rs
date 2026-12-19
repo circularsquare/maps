@@ -431,7 +431,8 @@ impl Network {
         if busways > 0 && busways < self.port_count(n) as usize {
             out.push(Issue::BuswayJoin { node: n });
         }
-        if busways > 0 && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
+        let on_busway = busways > 0 || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
+        if on_busway && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
             out.push(Issue::BuswayStation { node: n });
         }
         // T-3889: tram track joins rail, but not at a station, whose kind (tram stop or rail station) is

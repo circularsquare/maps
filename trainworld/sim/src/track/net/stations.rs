@@ -486,6 +486,29 @@ impl Network {
         let (piece, along) = self.home_of(n)?;
         Some((piece, along.mid()?))
     }
+    /// Whether a station sits at node `n` or as an anchor within a ramp's reach of `n` on its dead-end piece
+    /// (end-anchor stations stand `END_PAD` short of the track end).
+    pub fn station_at_end(&self, n: u32) -> bool {
+        if !self.node_ok(n) {
+            return false;
+        }
+        if self.platform_len(n) > 0 {
+            return true;
+        }
+        if self.port_count(n) != 1 {
+            return false;
+        }
+        let c = self.node_ports[n as usize].ends()[0];
+        let (e, at_b) = (c >> 1, c & 1 == 1);
+        let len = self.edge_len[e as usize];
+        let k = self.k_at(self.node_y[n as usize]);
+        let reach = self.edge_ramps(e).per_level * k;
+        self.stops_cut_on(e).any(|st| {
+            let Some((_, mid)) = self.anchor_of(st) else { return false };
+            let half = self.platform_len(st) as f64 / 2.0 * k;
+            if at_b { len - (mid + half) < reach } else { mid - half < reach }
+        })
+    }
     /// T-4037: where an anchor's platforms go on piece `e`, their middle at `mid`, for `one` (`StationData::one`):
     /// one platform for trains along the fixed axis and one against it (`one` 0 both, 1 along, 2 against), each on
     /// the outer track trains run that way on (slots run from the left looking from a to b), on single track both on

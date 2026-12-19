@@ -3,7 +3,7 @@
 use super::flip::*;
 use super::*;
 use crate::track::capacity::junction_crosses;
-use crate::track::wasm::test_util::{ends, free, live as alive};
+use crate::track::wasm::test_util::{ends, free, live as alive, tool_station};
 
 fn crossing(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
@@ -41,9 +41,7 @@ fn flyover_game(right_hand: bool) -> (TrackApi, u32) {
     let mut st = vec![];
     for (k, (x, y)) in [(-3000.0, 0.0), (5000.0, 0.0), (3500.0, 1500.0)].into_iter().enumerate() {
         let n = end_near(&a, x, y);
-        let (nx, ny) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, nx, ny, 200, format!("S{k}")), 0, "{}", a.issues());
-        st.push(n);
+        st.push(tool_station(&mut a, n, 200, &format!("S{k}")));
     }
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[st[0], st[2]], 6, 4, 2, 30.0, 180.0, 0, 0, "Branch".into()), 0, "{}", a.issues());

@@ -407,7 +407,9 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(a2.add_route(&[at_n(&a2, j2), free(5000.0, -400.0)].concat(), &[], 2, false), 0, "{}", a2.issue_text());
     let (north, south) = (n_near(&a2, 5000.0, 400.0), n_near(&a2, 5000.0, -400.0));
     assert_eq!(a2.add_route(&[at_n(&a2, north), at_n(&a2, south)].concat(), &[6000.0, 800.0, 400.0, 0.0, 6000.0, -800.0, 400.0, 0.0], 2, false), 0, "{}", a2.issue_text());
-    assert_eq!(a2.add_station(1, f2, 700.0, 0.0, 120, "First".into()), 0, "{}", a2.issue_text());
+    let st = StationData { platform: 120, name: "First".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+    crate::track::tests::set_old_station(&mut a2.w, f2, st);
+    a2.w.reload();
     let stem_e = super::test_util::scenes::piece_near(&a2, 2400.0, 0.0);
     assert_eq!(a2.add_station(2, stem_e, 2400.0, 0.0, 120, "Mid".into()), 0, "{}", a2.issue_text());
     let mid2 = n_near(&a2, 2400.0, 0.0);

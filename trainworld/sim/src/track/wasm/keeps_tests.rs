@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::bus::{KIND_CROSSING, KIND_MIDDLE, KIND_STATION};
+use crate::track::wasm::test_util::tool_station;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -12,19 +13,17 @@ fn api() -> TrackApi {
 /// A constructed rail line along y = 0 with stations every `step` m up to `km` km; its stations.
 fn rail(a: &mut TrackApi, km: usize, step: f64) -> Vec<u32> {
     let n = (km as f64 * 1000.0 / step).round() as usize;
-    let mut st = vec![];
+    let mut ns = vec![];
     for i in 0..n {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, ns[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * step, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            ns.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        ns.push(a.route_end());
     }
-    for (i, &s) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -147,9 +146,9 @@ fn a_named_stop_stays_put_when_its_line_is_extended_a_station_is_built_or_a_line
         let ends = [0.0, 0.0, 5400.0, 0.0, -1.0, 0.0, 0.0, 5800.0, 0.0, -1.0];
         assert_eq!(t.add_route(&ends, &[], 2, false), 0, "{}", t.issues());
         let n = t.route_end();
-        assert_eq!(t.add_station(1, n, 0.0, 0.0, 120, "East".into()), 0, "{}", t.issues());
+        let st = tool_station(t, n, 120, "East");
         t.settle_owed(); // T-4272: its services after its answer
-        assert!(stops(t, b).iter().any(|c| c[5] == n as f64), "the new station is a stop");
+        assert!(stops(t, b).iter().any(|c| c[5] == st as f64), "the new station is a stop");
     }
     assert!(moved(&fresh), "{:?}", stops(&fresh, b));
     assert_eq!(keep_of(&a, b, x, y), k, "{:?}", stops(&a, b));
@@ -309,20 +308,20 @@ fn a_connection_to_a_removed_station_ends_and_its_unnamed_stop_goes_with_it() {
     let ends = [0.0, 0.0, 2800.0, 550.0, -1.0, 0.0, 0.0, 3200.0, 550.0, -1.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let n = a.route_end();
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let st = tool_station(&mut a, n, 120, "North");
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
-    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, n, 0.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st, 0.0, 0.0), 0, "{}", a.issues());
     let k = a.last_keep();
-    assert_eq!(a.remove_station(n), 0, "{}", a.issues());
+    assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)
     a.settle_owed();
-    assert!(a.keep_links(k).is_empty() && a.station_keeps(n).is_empty());
+    assert!(a.keep_links(k).is_empty() && a.station_keeps(st).is_empty());
     // the bare stop goes in the same edit; an undo brings it and the connection back
     assert_eq!(keep_of(&a, b, m[1], m[2]), u32::MAX);
     assert_eq!(a.undo(), 0);
     assert_eq!(keep_of(&a, b, m[1], m[2]), k);
-    assert_eq!(a.keep_links(k), vec![0, n]);
+    assert_eq!(a.keep_links(k), vec![0, st]);
     assert_eq!(a.redo(), 0);
     let mut c = api();
     assert!(c.load(&a.save()));
@@ -336,22 +335,22 @@ fn a_station_built_again_on_a_removed_ones_node_is_not_connected() {
     let ends = [0.0, 0.0, 2800.0, 550.0, -1.0, 0.0, 0.0, 3200.0, 550.0, -1.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let n = a.route_end();
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let st1 = tool_station(&mut a, n, 120, "North");
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
-    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, n, 0.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st1, 0.0, 0.0), 0, "{}", a.issues());
     let k = a.last_keep();
     assert_eq!(a.name_keep(k, 0.0, 0.0, "Oak St".into()), 0, "{}", a.issues());
-    assert_eq!(a.remove_station(n), 0, "{}", a.issues());
+    assert_eq!(a.remove_station(st1), 0, "{}", a.issues());
     a.settle_owed();
     // the named stop stays, without the connection, which a new station on that node does not bring back
     assert_eq!((a.keep_name(k), a.keep_links(k)), ("Oak St".to_string(), vec![]));
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "South".into()), 0, "{}", a.issues());
+    let st2 = tool_station(&mut a, n, 120, "South");
     a.settle_owed();
-    assert!(a.keep_links(k).is_empty() && a.station_keeps(n).is_empty());
+    assert!(a.keep_links(k).is_empty() && a.station_keeps(st2).is_empty());
     assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
-    assert_eq!(a.keep_links(k), vec![0, n], "undoing the removal gives the connection back");
+    assert_eq!(a.keep_links(k), vec![0, st1], "undoing the removal gives the connection back");
 }
 
 #[test]
@@ -428,13 +427,13 @@ fn keep_epoch_moves_when_a_connected_station_is_removed_or_restored() {
     let ends = [0.0, 0.0, 2800.0, 550.0, -1.0, 0.0, 0.0, 3200.0, 550.0, -1.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let n = a.route_end();
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let st = tool_station(&mut a, n, 120, "North");
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
-    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, n, 0.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st, 0.0, 0.0), 0, "{}", a.issues());
 
     let e0 = a.keep_epoch();
-    assert_eq!(a.remove_station(n), 0, "{}", a.issues());
+    assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     let e1 = a.keep_epoch();
     assert_ne!(e1, e0, "removing a connected station bumps keep_epoch");
     assert_eq!(a.undo(), 0);
@@ -503,14 +502,14 @@ fn a_kept_stop_its_station_left_bare_goes_in_the_same_edit_and_undo_brings_it_ba
     let ends = [0.0, 0.0, 2800.0, 550.0, -1.0, 0.0, 0.0, 3200.0, 550.0, -1.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let n = a.route_end();
-    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let st = tool_station(&mut a, n, 120, "North");
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
-    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, n, 0.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st, 0.0, 0.0), 0, "{}", a.issues());
     let k = a.last_keep();
     let before = stops(&a, b);
 
-    assert_eq!(a.remove_station(n), 0, "{}", a.issues());
+    assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     assert!(a.keeps().is_empty(), "the bare kept stop went with the station");
     // a reload agrees with the session
     let mut c = api();
@@ -519,6 +518,6 @@ fn a_kept_stop_its_station_left_bare_goes_in_the_same_edit_and_undo_brings_it_ba
 
     assert_eq!(a.undo(), 0);
     assert_eq!(a.keeps().len(), 3, "undo brings the kept stop back");
-    assert_eq!(a.keep_links(k), vec![0, n]);
+    assert_eq!(a.keep_links(k), vec![0, st]);
     assert_eq!(stops(&a, b), before);
 }

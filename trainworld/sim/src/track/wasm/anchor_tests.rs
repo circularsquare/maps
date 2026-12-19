@@ -5,7 +5,7 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::net::{path_edge, path_part, PathEntry};
-use crate::track::wasm::test_util::{api_rich as api, ends, free};
+use crate::track::wasm::test_util::{api_rich as api, ends, free, tool_station};
 
 fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
@@ -56,17 +56,14 @@ fn placed() -> Placed {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
-    for n in [w, e] {
-        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let (w, e) = (tool_station(&mut a, w, 200, "S"), tool_station(&mut a, e, 200, "S"));
     let l = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     // (the line's turnbacks split the ends off, so the piece under the middle)
     let piece = piece_at(&a, 2000.0);
     let (before, path0) = (bytes(&a), a.w.net.line_path(l).to_vec());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
-    let m = anchors(&a)[0];
+    let m = a.last_stations()[0];
     Placed { a, piece, w, e, m, l, before, path0 }
 }
 
@@ -124,8 +121,8 @@ fn t4037_anchor_lifecycle() {
     assert!((len - mid(&a) - 101.0).abs() < 0.5, "{} of {len}", mid(&a));
     // never past another station: a second anchor at 1000 stops it
     assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "N".into()), 0, "{}", a.issues());
+    let other = a.last_stations()[0];
     assert_eq!(a.move_node(m, 0.0, 0.0), 0, "{}", a.issues());
-    let other = anchors(&a).into_iter().find(|&k| k != m).unwrap();
     let gap = mid(&a) - a.w.net.anchor_of(other).unwrap().1;
     assert!((200.0..200.1).contains(&gap), "stopped beside it, {gap}");
     assert!(line_ok(&a, l));
@@ -140,31 +137,26 @@ fn t4037_anchor_lifecycle() {
         let now = &a.w.svc.lines[l as usize].round_trip;
         assert!(trip.iter().zip(now).all(|(x, y)| (x - y).abs() <= 1e-6 * x.abs().max(1.0)), "{what}: {trip:?} {now:?}");
     };
-    // a station placed at 600 the old way splits the piece: the anchor goes with the half it is on, the paths follow
-    assert_eq!(a.add_station(4, piece, 600.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    let s = node_near(&a, 600.0, 0.0);
+    // a point added at 600 splits the piece: the anchor goes with the half it is on, the paths follow
+    assert_eq!(a.add_point(piece, 600.0, 0.0), 0, "{}", a.issues());
     let (on, mid) = a.w.net.anchor_of(m).unwrap();
     assert!(on != piece && a.w.net.edge_ok(on) && (mid - 1400.0).abs() < 2.5, "on the second half, {on} {mid}");
     assert_eq!(parts_on(a.w.net.line_path(l), on), [0, 1]);
     assert!(line_ok(&a, l));
     agree(&a, "split");
-    // that station removed, the halves join again, the anchor on the joined piece where it was
-    let split = bytes(&a);
-    assert_eq!(a.remove_station(s), 0, "{}", a.issues());
+    // undoing the split joins the halves again, the anchor on the joined piece where it was
+    assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(pieces(&a).len(), n0, "joined");
     let (on, mid) = a.w.net.anchor_of(m).unwrap();
     assert!(a.w.net.edge_ok(on) && (a.w.net.node_x[m as usize] - 2000.0).abs() < 2.5, "{on} {mid}");
     assert_eq!(parts_on(a.w.net.line_path(l), on), [0, 1]);
     assert!(line_ok(&a, l));
     agree(&a, "joined");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(bytes(&a), split, "the join undone to the bit");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "the split undone to the bit");
 
     // removed: the line loses the stop, its path whole again
     assert_eq!(a.remove_station(m), 0, "{}", a.issues());
-    assert!(!a.w.net.node_ok(m) && anchors(&a).is_empty());
+    assert!(!a.w.net.node_ok(m) && !anchors(&a).contains(&m));
     assert_eq!(a.w.net.line_stops(l), &[w, e]);
     assert_eq!(a.w.net.line_path(l), &path0[..]);
     assert!(line_ok(&a, l));
@@ -204,7 +196,7 @@ fn t4037_anchor_lifecycle() {
     }
     // named with the track, the station goes too
     assert_eq!(a.delete_pieces(&[piece], &[m]), 0, "{}", a.issues());
-    assert!(a.w.net.station_data(m).is_none() && anchors(&a).is_empty());
+    assert!(a.w.net.station_data(m).is_none() && !anchors(&a).contains(&m));
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start);
 }
