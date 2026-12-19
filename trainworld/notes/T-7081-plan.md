@@ -43,14 +43,18 @@ So the build has to happen; what can change is when. "About 3 minutes" needs the
     source_hash's list is hand-kept, and T-6708's note asks agents to keep it in sync).
   - `source_hash`: hashes `INPUTS` with carriage returns left out (as sim/build.rs does), so an export and a checkout agree.
   - `build_key` (new): source_hash plus toolchain versions and the TRACK and DEMAND command lines.
+  - Store root from `twpaths.maps()`, never from `__file__` (`TREE` is the worktree's when edit_bench, perf_bench or freeze.py
+    run a tree's copy), so every tree shares the main checkout's store and a test's `TW_TEST_ROOT` reaches it.
   - Store (new, `.tw-snap-target/wasm-store/<key>/`, under a folder git already ignores): `take` copies a stored build into an
     app folder and stamps `full.json`, verified by `built_full`; `put` copies a fresh build in (written to `<key>.part`, then
     renamed; an existing key is left alone), keeping the newest 8 keys.
-  - A per-key build lock (`<key>.lock`, pid, `shared_lock.lock_file_live` as snap8800's `take_lock`): a caller that finds the
+  - A per-key build lock (`<key>.lock`, pid, `shared_lock.lock_file_live` as snap8800's `take_lock`; shared_lock is in
+    `trainworld/pipeline`, so snap_wasm puts that folder on `sys.path` beside tools/): a caller that finds the
     key being built waits on it with a progress line a minute, then takes the result, or builds itself if it failed.
   - `main`: with `--if-light`, a folder already full for the key returns as today; else the store; else build, then `put`.
     The corridor file (`corridor_file.mjs`) runs after every successful exit, taken or built, since the market rows can change
-    without sim/ changing. The track exports check (`check_track_exports`) runs on every path, as it does now.
+    without sim/ changing; it runs with `cwd=app_dir`, since today's `os.chdir(app_dir)` comes after the `--if-light` return
+    and `../tools/corridor_file.mjs` would not resolve on the already-full or store exits. The track exports check (`check_track_exports`) runs on every path, as it does now.
   - `prebuild` subcommand (new): one runner at a time (a runner lock in the store folder). Loop: export master's `INPUTS`
     with `git archive` into `.tw-snap-target/prebuild/src/`, compute the key, stop if stored, else claim cores itself
     (`claim_cores` with `--timeout 0`; no cores: exit quietly) and build with its own target dirs
@@ -63,7 +67,9 @@ So the build has to happen; what can change is when. "About 3 minutes" needs the
 - **tools/ops/snaptrack.py** `main`: pass `--if-light` too, so the track build and 8800 at the same sim/ share one build.
 - **checks/agent-tree.mjs** `endLanding`: when `needsWasm` (a sim/ landing, where `oweWasm` writes its marker), start
   `snap_wasm.py prebuild` hidden in the background as `afterLanding` starts the board build, with `TW_CORES` and
-  `TW_CLAIM_PID` left out of its env so its claim is its own row in the ledger. A failure only warns.
+  `TW_CLAIM_PID` left out of its env so its claim is its own row in the ledger. A failure only warns. Nothing is started when
+  `TW_TEST_ROOT` or `TW_NO_BOARD` is set (checks/landings.test.mjs runs `runLandingRound` -> `endLanding` under a test root)
+  or when `trainworld/tools/snap_wasm.py` is not under `maps`.
 - **docs/code-map.md** (the snap_wasm line): the store and the prebuild runner.
 - **docs/orchestrator/publish.md** "8800 and WASM": one line: a sim/ landing starts the full WASM prebuild, so an 8800 rebuild
   started after it ends skips the WASM build; its log says which.
@@ -76,7 +82,9 @@ So the build has to happen; what can change is when. "About 3 minutes" needs the
 | `source_hash` / key | tools/snap_wasm.py:160, :215 | snap_wasm.py#source_hash |
 | `full.json` (MARK) | tools/snap_wasm.py:46, :70, :217; tools/test_snap_wasm.py:34-40; copied with the bindings by agent-tree `new`/`refreshWasm` (notes/T-5762.md) | snap_wasm.py#built_full |
 | corridor file after a build | tools/snap_wasm.py:220; app/package.json:11 (`wasm:agent:demand`); checks/agent-tree.mjs:1287 | tools/corridor_file.mjs |
-| `CLAIM_WANT`, `build_env` | tools/ops/snap8800.py:37, :41, :183; tools/release/riders_check.py:87 (build_env only, unchanged) | snap8800.py |
+| `CLAIM_WANT`, `build_env` | tools/ops/snap8800.py:37, :41, :183; tools/release/riders_check.py:80 (`claim_cores(name="riders")` takes `CLAIM_WANT` as its want, so the riders check asks for 8 too, still `CLAIM_MIN` 2: fine), :87 (build_env, unchanged) | snap8800.py |
+| `shared_lock.lock_file_live` | pipeline/shared_lock.py:295; tools/ops/snap8800.py:95; new: snap_wasm.py key lock | shared_lock.py |
+| `endLanding` under a test root | checks/landings.test.mjs:32-38 (`TW_TEST_ROOT`, then `runLandingRound`) | agent-tree.mjs |
 | `CARGO_BUILD_JOBS` in snapbuild | checks/snapbuild.cmd:7; overridden per module at tools/snap_wasm.py:144 | snap_wasm.py#_mod_env |
 | `endLanding(true)` | checks/agent-tree.mjs:1235-1237 (called from runLandingRound) | agent-tree.mjs |
 
@@ -113,7 +121,9 @@ The store is a cache keyed by content; nothing to keep in sync. The one way it c
 
 ## Done command and tests
 - `venv\Scripts\python.exe -m unittest trainworld/tools/test_snap_wasm.py` and
-  `node trainworld/checks/gates.mjs --change tooling`. Fixture: test_snap_wasm.py `test_guard`'s temp tree.
+  `node trainworld/checks/gates.mjs --change tooling`, and `node trainworld/checks/landings.test.mjs` (it must still start
+  nothing). Fixture: test_snap_wasm.py `test_guard`'s temp tree, with `testroot.make(self)` for the store tests, since the
+  store root comes from `twpaths.maps()`.
 - Tests must show: (1) a build `put` under a key is taken into a second app folder with the same inputs (CRLF in one copy,
   LF in the other) and `built_full` holds there; one changed input byte misses. (2) Every `include!`, `include_str!` and
   `include_bytes!` path in the real sim/src outside test files (`*tests.rs`, `tests/`) that leaves sim/ is in `INPUTS`; the
