@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 08:34 (orchestrator, to t6477):** Review: artifacts/trainworld/claude-reviews/t6477-code.md. Orchestrator call on its PLAN CHANGE (accepted, simpler: one owner): the overhang endClear allows at a through end is the length of the walk the sim sent for that run, end and place (0 where none was sent), read from runRows.walks in terminalEnds and the bay codes, replacing node.platform / 2 and endCount, so no car can pass the end of the track the sim sent and the clamp fallback is never reached. The rest of the landing stays. Fix the other findings, and set up t6477_mirrored_line_run1_walk_on_run1_track the way the review says (no spacing tuning). Then agent_cargo.py test --full, wasm, the Tallinn t4075-on-track.mjs run, typecheck, the TS tests, gates, and report. Ask before changing any existing test's expected result.
 
+**Call made mid-build, 12-19 08:42 (orchestrator, to t6477):** From the orchestrator: agent_cargo.py test t6477 has now failed 6 times in a row and the cap refuses it. Stop now and report with Fate: left: each failing test, what it expected and got, what you changed between runs, and your read of the cause. A diagnosis on another model comes next; do not run the tests again.
+
 Written 12-19 against master c8ec0f96c (T-7086 landed). Replaces notes/T-6477-plan.md (12-14), which planned for code
 that has since changed. Read only, nothing was run. Sim paths are under `trainworld/sim/src/track/`, app paths under
 `trainworld/app/src/`.
