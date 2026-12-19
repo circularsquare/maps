@@ -1,5 +1,7 @@
 # T-7176 plan: one track of a double keeps its set way past a crossover
 
+**Call made mid-build, 12-19 15:57 (orchestrator, to t7176):** Review passed: trainworld/notes/T-7176-review.md (on master); fix any nit in it that is a real fault. Then run your full tests (agent_cargo.py test), agent_cargo.py check and gates.mjs --change fix, and report. Ask before changing any other test's expected result, loosening a check or changing a rule.
+
 Planner p7176, 12-19, read-only, against master 552d3d711 (T-7117 landed as 5e6fed496; ways.rs, wasm/oneway.rs and
 wasm/oneway_tests.rs unchanged since). Paths are under `trainworld/sim/src/track/` unless they start otherwise. One
 landing.
