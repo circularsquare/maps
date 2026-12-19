@@ -1,0 +1,4 @@
+# T-7051 plan
+
+**Call made mid-build, 12-19 18:57 (orchestrator, answering t7051's question 1):** (1): your budget row needs one game run, not a unit test. Cores will stay busy for a while (a figure diff, two perf builds and Rust test runs), so start play.mjs once and let it wait in the core queue as long as it takes: no short timeouts and no repeated starts. Then show the click on an extra box selecting the station, and report. Question: "play.mjs has timed out 3 times (8+ min) waiting for 3 free cores from the ledger while other agents run. Code edit in rendererSelect.ts, npm run check, and gates.mjs --change refactor are all green. Options: (1) wait and retry play.mjs after cores free up, (2) verify via a focused TS unit test on rendererSelect.ts without the game probe, or (3) both. I would pick (1) once cores clear, or (2) if cores will stay busy for a while."
+
