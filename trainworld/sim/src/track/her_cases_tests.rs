@@ -262,7 +262,17 @@ fn her_t5348_turn_past_crossover() {
         if two_way {
             let wt = scenes::piece_near(&a, 1000.0, 0.0);
             let et = scenes::piece_near(&a, 5000.0, 0.0);
-            assert_eq!(a.set_tracks_way(&[wt, wt, et, et], &[0, 1, 0, 1], &[3, 3, 3, 3]), 0, "{label} two-way tails: {}", a.issue_text());
+            let mut edges = vec![wt, wt, et, et];
+            let mut slots = vec![0, 1, 0, 1];
+            let mut ways = vec![3, 3, 3, 3];
+            // Keep W..E and the crossover host pieces one-way (set_tracks_way carries past crossovers).
+            for x in [1885.0, 3000.0, 4115.0] {
+                let e = scenes::piece_near(&a, x, 0.0);
+                edges.extend([e, e]);
+                slots.extend([0, 1]);
+                ways.extend([0, 0]);
+            }
+            assert_eq!(a.set_tracks_way(&edges, &slots, &ways), 0, "{label} two-way tails: {}", a.issue_text());
         }
         if branch {
             let eb = scenes::piece_near(&a, 4700.0, 0.0);

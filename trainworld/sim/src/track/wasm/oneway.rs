@@ -224,7 +224,7 @@ impl TrackApi {
     }
 
     /// T-3957: the track in slot `slot` of piece `edge` (from the left looking a to b) traced out to the nearest
-    /// branch points both ways, past crossover ends on single track (`Network::track_trace`), as triples: piece, slot,
+    /// branch points both ways, past crossover ends (`Network::track_trace`), as triples: piece, slot,
     /// 1 if walked a to b as `edge` is.
     pub fn trace_track(&self, edge: u32, slot: u8) -> Vec<u32> {
         self.w.net.track_trace(edge, slot).into_iter().flat_map(|(p, s, f)| [p, s as u32, f as u32]).collect()
@@ -415,12 +415,12 @@ impl TrackApi {
 }
 
 /// T-3957 (her decision 10, the T-3662 fix): the ways `set` asks for (piece, `TrackRec::way`), each spread along
-/// its track to the nearest branch points, past crossover ends on single track (`Network::track_trace`), so a one-way
+/// its track to the nearest branch points, past crossover ends (`Network::track_trace`), so a one-way
 /// leg never ends up one way part of
 /// the way: turned for each piece walked b to a. A piece asked for keeps its own; of two spreading onto a piece, the
 /// first asked wins. `set` and the result are (piece, slot, way). Without `tracks`, refused (`Tracks`) for a way on
 /// anything but single track, as before; with it (T-4038), any track of a piece but a crossover, a bundle's traced
-/// by its slot (`track_trace` carries slot i on as slot i).
+/// by its slot (`track_trace` follows stored joins).
 pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)], tracks: bool) -> Result<Vec<(u32, u8, u8)>, Issue> {
     let mut out: Vec<(u32, u8, u8)> = vec![];
     let mut have = std::collections::HashSet::new();

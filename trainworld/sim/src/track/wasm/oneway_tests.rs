@@ -404,3 +404,80 @@ fn t7117_set_way_stops_at_a_fork() {
     assert_eq!(a.edge_oneway(bot), 0, "bottom passing-loop leg untouched");
     assert_eq!(a.edge_oneway(trunk_e), 0, "east trunk untouched");
 }
+
+#[test]
+fn t7176_double_track_way_carries_past_a_crossover_to_a_fork() {
+    use crate::track::wasm::test_util::{draw_xo, edge_at, ends, free, mid_of};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let xo = draw_xo(&mut a, 1000.0, 2.0, 1110.0, -2.0);
+    let host = edge_at(&a, 2000.0);
+    a.set_route_join(&[2000.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(
+        a.add_route(&ends([2.0, host as f64, 2000.0, -2.0, 0.0], free(2300.0, -200.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issues()
+    );
+
+    assert!(a.w.net.is_crossover_single(xo), "premise: crossover is_crossover_single");
+    let doubles: Vec<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .collect();
+    let mut west: Vec<u32> = doubles.iter().copied().filter(|&e| mid_of(&a, e).0 < 2000.0).collect();
+    west.sort_by(|&x, &y| mid_of(&a, x).0.total_cmp(&mid_of(&a, y).0));
+    let east: Vec<u32> = doubles.iter().copied().filter(|&e| mid_of(&a, e).0 > 2000.0).collect();
+    assert_eq!(west.len(), 3, "premise: double is in three pieces west of the branch: {west:?}");
+    assert!(!east.is_empty(), "premise: double continues east of the branch");
+
+    let north_slot = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 0 } else { 1 }
+    };
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+
+    let west_first = west[0];
+    let mut reach = a.track_way_reach(&[west_first], &[north_slot(&a, west_first)]);
+    reach.sort_unstable();
+    let mut want_reach = west.clone();
+    want_reach.sort_unstable();
+    assert_eq!(reach, want_reach, "track_way_reach covers all three double pieces west of the branch");
+
+    let west_before: Vec<(u32, Vec<u8>)> = west.iter().map(|&e| (e, a.w.net.slot_ways(e))).collect();
+    let east_before: Vec<(u32, Vec<u8>)> = east.iter().map(|&e| (e, a.w.net.slot_ways(e))).collect();
+    let xo_before = (a.edge_oneway(xo), a.w.net.edge_way(xo));
+
+    // Set the north track eastbound (reversing its default westbound way).
+    assert_eq!(
+        a.set_tracks_way(&[west_first], &[north_slot(&a, west_first)], &[east_way(&a, west_first)]),
+        0,
+        "{}",
+        a.issues()
+    );
+    for &(e, ref before) in &west_before {
+        let ns = north_slot(&a, e) as usize;
+        let ss = 1 - ns;
+        let after = a.w.net.slot_ways(e);
+        assert_eq!(after[ns], east_way(&a, e), "west double piece {e} north track set eastbound");
+        assert_eq!(after[ss], before[ss], "west double piece {e} south track unchanged");
+    }
+    assert_eq!(a.edge_oneway(xo), xo_before.0, "crossover keeps its stored way");
+    for &(e, ref before) in &east_before {
+        assert_eq!(a.w.net.slot_ways(e), *before, "east double piece {e} untouched");
+    }
+
+    // Use automatic way (0) puts the whole stretch back on every piece.
+    assert_eq!(a.set_tracks_way(&[west_first], &[north_slot(&a, west_first)], &[0]), 0, "{}", a.issues());
+    for &(e, ref before) in &west_before {
+        assert_eq!(a.w.net.slot_ways(e), *before, "west double piece {e} restored to automatic");
+    }
+    assert_eq!((a.edge_oneway(xo), a.w.net.edge_way(xo)), xo_before, "crossover still keeps its way");
+    for &(e, ref before) in &east_before {
+        assert_eq!(a.w.net.slot_ways(e), *before, "east double piece {e} still untouched");
+    }
+}

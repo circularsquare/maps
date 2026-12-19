@@ -157,7 +157,18 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     // run on slot 1 outbound and an uncrossed slot on return!
     let (ea, eb) = (a.w.net.edge_a[d.e2 as usize] as usize, a.w.net.edge_b[d.e2 as usize] as usize);
     let (east_way, west_way) = if a.w.net.node_x[ea] < a.w.net.node_x[eb] { (1u8, 2u8) } else { (2u8, 1u8) };
-    assert_eq!(a.set_tracks_way(&[d.e2, d.e2, d.e2, d.e2], &[0, 1, 2, 3], &[west_way, east_way, west_way, west_way]), 0, "{}", a.issues());
+    // Keep xo's approach (600..900 slot 0) and exit (1100..1400 slot 2) two-way so l_xo stays intact.
+    let (e_app, e_exit) = (edge_over(&a, 750.0), edge_over(&a, 1250.0));
+    assert_eq!(
+        a.set_tracks_way(
+            &[d.e2, d.e2, d.e2, d.e2, e_app, e_exit],
+            &[0, 1, 2, 3, 0, 2],
+            &[west_way, east_way, west_way, west_way, 3, 3],
+        ),
+        0,
+        "{}",
+        a.issues()
+    );
     let e_west_stub = edge_over(&a, 250.0);
     let (wa, wb) = (a.w.net.edge_a[e_west_stub as usize] as usize, a.w.net.edge_b[e_west_stub as usize] as usize);
     let stub_west = if a.w.net.node_x[wa] < a.w.net.node_x[wb] { 2u8 } else { 1u8 };

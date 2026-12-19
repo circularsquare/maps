@@ -99,7 +99,8 @@ fn one_way_marks_against_track() {
     assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 2, sa, sb));
     assert_eq!(fs[0].metres, 0.0);
     assert!(near(fs[0].a, fs[0].b, 1e-3), "{:?}", fs[0]);
-    assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
+    let ea = edge_at(&a, 1000.0);
+    assert!(near(fs[0].a, [0.5 * a.w.net.edge_len[ea as usize], 0.0], 15.0), "{:?}", fs[0]);
 }
 
 #[test]
