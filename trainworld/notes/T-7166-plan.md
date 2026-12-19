@@ -1,5 +1,7 @@
 # T-7166 plan: players add and remove line palette colors
 
+**Call made mid-build, 12-19 14:41 (orchestrator, to t7166):** Text pass done (artifacts/trainworld/gemini/t7166-text.md). Change only colourPicker.remove in en.json to two lines: 'Remove color from palette' then 'Then click a color' (exact text, newline between them, as topBar.speedPick does; update context.json's note if it describes the string). colourPicker.add stays 'Add color to palette'. Leave the changelog item; I'll reword it at landing. Then typecheck, run node trainworld/checks/i18n.mjs and gates.mjs --change feature, and report. No new screenshot needed.
+
 Orchestrator calls (recorded): (1) auto-pick for new lines keeps the built-in `LINE_PALETTE`; (2) no "Reset to defaults" control. "Not asked for" 1 and 2 below are answered by these.
 
 Does what she asked (12-19): a + square and an x square in the picker's swatch grid, same shape as the swatches. No goal is touched (no refusal, rollback or undone edit). No track-rule rows added or removed.
