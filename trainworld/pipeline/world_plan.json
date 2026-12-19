@@ -374900,7 +374900,7 @@
    "id": "ase",
    "name": "Anse a Galets",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "HTI"
@@ -374935,33 +374935,44 @@
     "unit_names": [
      "Anse a Galets",
      "Pointe a Raquette"
-    ]
+    ],
+    "rebuilt_for": "T-6997"
    },
    "run": {
-    "run_batch": "20261119-003349",
+    "run_batch": "20261219-180839",
+    "built": "2026-12-19T18:18:18",
+    "claim": "20261219-180839",
+    "rebuilt_from": "parked",
     "steps": {
-     "build": 16.7,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 5.9,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 28.9,
+     "stations": 1.9,
+     "places": 2.1,
+     "routes": 21.5,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-11-19T00:45:54",
-    "reason": "gate: top_zone_jobs_share 0.4285367880928563 at [-72.8713, 18.8357]",
+    "built_sha": {
+     "json_sha256": "740f827871e37c8c6be0947cd8d99f2552e88343f6cefdd8fc86b512341fff97",
+     "bin_sha256": "4c44351407a5702dbb4f05dbc555b07c24b8770398d2b2f040a1ae1043242b06"
+    },
+    "built_on": "cf1ff3935a4e420e",
+    "gated": "2026-12-19T18:28:42",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.4285367880928563 at [-72.8713, 18.8357]"
-     ],
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6009.5751953125",
-      "road_snap_median_m 377.4",
-      "fleet_range 4"
+      "top_zone_jobs_share 0.42026349363822074",
+      "top_school_cell_pupils 6009.9599609375",
+      "road_snap_median_m 377.9",
+      "fleet_range 5"
      ]
     },
-    "parked": "2026-11-19T01:02:29"
+    "gate_sha": {
+     "json_sha256": "740f827871e37c8c6be0947cd8d99f2552e88343f6cefdd8fc86b512341fff97",
+     "bin_sha256": "4c44351407a5702dbb4f05dbc555b07c24b8770398d2b2f040a1ae1043242b06"
+    }
+   },
+   "gate_relax": {
+    "top_zone_jobs_share": "island's only town: the top 2 km square is Anse-a-Galets (0.43), no zone within the 10 km water rule to merge into (T-3754)"
    }
   },
   {
