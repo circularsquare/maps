@@ -4,7 +4,12 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
 import { lineShiftPx } from "./bandConstants";
-import { joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
+import { drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
+import { kAtY, WORLD_ANCHOR } from "./geo";
+import type { LineEntry } from "./networkLines";
+import { LANE_ONE, type Strokes } from "./networkTypes";
+import { LINE_PAIR, LINE_STROKE } from "../workers/railPolylines";
+import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_K, lineGrowth, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -66,4 +71,53 @@ assert(Math.abs(g8.gap) < 1e-9, `single at S_pair / 2 from pair middle at growth
 const g9 = joinGapPx(end(0, 1, 0), end(-16, 0, 0), closeView);
 assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should be a gap, got ${g9.gap} / ${g9.threshold}`);
 
-console.log("drawnJoins: 9 joinGapPx cases; ok");
+// 10. T-7156: a crossover row folded into a 7 m host pair (piece 11) meeting its next row paired with the host (piece 13)
+// reads 0 m parted on both forward and return runs, while a non-crossover host row 0.76 m off still reports parted rails.
+{
+  const k = kAtY(0, WORLD_ANCHOR);
+  const key = new Float64Array([1]);
+  const makeRow = (run: number, entry: number, piece: number, dir: number, drawnBy: number, flags: number, pts: number[]): DrawnLineRow => ({
+    run, entry, piece, key: 0, dir, from: 0, to: 100, flags, appEntry: entry, stretch: 0, branch: -1, drawnBy,
+    lane: LANE_ONE, across: new Float32Array([0, 0]), pts: new Float64Array(pts),
+  });
+  // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,
+  // track 2 at -3.5 m and crossover at +2.74 m, middle y = -0.38 m).
+  const pair0 = makeRow(0, 0, 11, 0, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, 100 * k, 0, 0]);
+  const pair1 = makeRow(0, 1, 13, 0, -1, LINE_PAIR | LINE_STROKE, [100 * k, -0.38 * k, 0, 200 * k, -0.38 * k, 0]);
+  const xoBefore = [0, 2.74 * k, 0, 100 * k, 2.74 * k, 0];
+  const xoAfter = [100 * k, 2.74 * k, 0, 200 * k, 2.74 * k, 0];
+  // Run 0 (dir 0) and run 1 (dir 1) both traverse crossover piece 13 inside pair 0, guarding against deduplication.
+  const rows: DrawnLineRow[] = [
+    makeRow(0, 0, 13, 0, 0, 0, xoBefore),
+    makeRow(0, 1, 13, 0, 1, 0, xoAfter),
+    makeRow(1, 0, 13, 1, 1, 0, xoAfter),
+    makeRow(1, 1, 13, 1, 0, 0, xoBefore),
+  ];
+  const strokes: Strokes = {
+    count: 2,
+    seg: new Float32Array([0, 0, 100 * k, 0, 100 * k, -0.38 * k, 200 * k, -0.38 * k]),
+    colour: new Uint32Array([1, 1]),
+    edge: new Uint32Array([11, 13]),
+    level: new Float32Array([0, 0, 0, 0]),
+    flags: new Float32Array([0, 0]),
+    dist: new Float32Array([0, 100 * k]),
+    lane: new Uint8Array([
+      Math.round(LANE_ONE * 1.75), Math.round(LANE_ONE * 1.75),
+      Math.round(LANE_ONE * 1.56), Math.round(LANE_ONE * 1.56),
+    ]),
+  };
+  const lr: LineRails = { key, rows, strokes: [pair0, pair1] };
+  const entry = { rails: key, strokes, rowSegs: new Int32Array([0, 1, 1, 2, 1, 2, 0, 1]) } as unknown as LineEntry;
+  const parted = drawnJoinBreaks(new Map([[1, lr]]), new Map([[1, entry]]), new Uint32Array([1])).filter((b) => b.cause === "parted rails");
+  assert(parted.length === 0, `pair-crossover cut should not report parted rails on either run, got ${JSON.stringify(parted)}`);
+
+  // Control: if the first row is on the host piece itself (not a pair crossover), the 0.76 m rail offset IS reported.
+  const hostRows: DrawnLineRow[] = [makeRow(0, 0, 11, 0, 0, 0, xoBefore), makeRow(0, 1, 13, 0, 1, 0, xoAfter)];
+  const hostLr: LineRails = { key, rows: hostRows, strokes: [pair0, pair1] };
+  const hostEntry = { rails: key, strokes, rowSegs: new Int32Array([0, 1, 1, 2]) } as unknown as LineEntry;
+  const hostParted = drawnJoinBreaks(new Map([[1, hostLr]]), new Map([[1, hostEntry]]), new Uint32Array([1])).filter((b) => b.cause === "parted rails");
+  assert(hostParted.length === 1 && Math.abs((hostParted[0].size?.value ?? 0) - 0.76) < 0.02,
+    `host-piece 0.76 m rail offset should report parted rails, got ${JSON.stringify(hostParted)}`);
+}
+
+console.log("drawnJoins: 9 joinGapPx cases + T-7156 pair-crossover parted check; ok");

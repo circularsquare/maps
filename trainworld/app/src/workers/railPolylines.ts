@@ -44,14 +44,20 @@ export function drawnRows(lr: LineRails): DrawnLineRow[] {
 
 export interface PairCrossover { row: DrawnLineRow; flip: boolean }
 
+/** Whether routed `row` is a crossover folded into a `LINE_PAIR` stroke (drawn on its own points via `pairCrossovers`). */
+export function isPairCrossover(lr: LineRails, row: DrawnLineRow): boolean {
+  const pair = lr.strokes[row.drawnBy];
+  return !!pair && (pair.flags & LINE_PAIR) !== 0 && row.piece !== pair.piece;
+}
+
 /** Per `LINE_PAIR` stroke of `lr`, its member rows on another piece (crossovers folded into the pair),
  * one per piece (running over `LINE_FADED`), with whether the row's points run opposite to the pair's. */
 export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]> {
   const out = new Map<DrawnLineRow, PairCrossover[]>();
   const byPair = new Map<DrawnLineRow, Map<number, PairCrossover>>();
   for (const row of lr.rows) {
+    if (!isPairCrossover(lr, row)) continue;
     const pair = lr.strokes[row.drawnBy];
-    if (!pair || !(pair.flags & LINE_PAIR) || row.piece === pair.piece) continue;
     let seen = byPair.get(pair);
     if (!seen) byPair.set(pair, (seen = new Map()));
     const prev = seen.get(row.piece);
