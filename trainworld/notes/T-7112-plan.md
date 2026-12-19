@@ -1,5 +1,7 @@
 # T-7112 plan: lines turn back on a crossover between split singles (Berlin, Friesenstrasse)
 
+**Call made mid-build, 12-19 11:18 (orchestrator, to t7112):** Review findings: artifacts/trainworld/claude-reviews/t7112-code2.md (VERDICT: PASS); fix what it lists, make t7112_arrival_turn_over_a_two_way_single pass by fixing the scene's setup (not its assert) if the setup is what's wrong, run your full tests (agent_cargo.py test --full) and report. Ask before changing any test's expected result. held-saves.mjs runs at landing.
+
 Planner p7112b, 12-19, read-only, against master and tree t7112 (all its work uncommitted). Round 2: redone simpler after
 the code review FAIL (artifacts/trainworld/claude-reviews/t7112-code.md). Cause: notes/T-7112-diagnosis.md; first plan's
 check: notes/T-7112-check.md. Paths are under `trainworld/sim/src/track/` unless they start otherwise.
