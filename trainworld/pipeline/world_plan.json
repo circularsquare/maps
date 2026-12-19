@@ -45242,7 +45242,6 @@
      "json_sha256": "ced93c922e7ccc718449002ed1e5cfbf0de0d944470e5ccc35274a0144e5e84d",
      "bin_sha256": "88fa70ab400cac5f4bf19c703fd11654c9d76f16e5014e5827645ceee4719545"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:39"
    },
    "source": {
@@ -45296,7 +45295,6 @@
      "json_sha256": "fcd8fa8707135d5494208055f807ba7e9fe03de1a07eb07eb5d78d9a69d60137",
      "bin_sha256": "f7e3281d156114b64581774f44b045bc6fa0836fdf85ef9dd7597a89a539cbf5"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:40"
    },
    "source": {
@@ -45620,7 +45618,6 @@
      "json_sha256": "82095141ddde43cac1f2e96d5a0c19c8abcefa45e5797a52abca3104704dfa4e",
      "bin_sha256": "3a333446232d7ffba812d6bae3f295d5b7a9ae5ab27e281cde462d7a1218c2d9"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:41"
    },
    "source": {
@@ -45678,7 +45675,6 @@
      "json_sha256": "6f5f88f6ac461b0c2f919788c270328e7a265f9676ca06d9bdff71a57fe2c97c",
      "bin_sha256": "1e9c8279f99e902446144d2c04cefec6b42b0dd56b6b1d816751a34e2b3aa741"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:43"
    },
    "source": {
@@ -45787,7 +45783,6 @@
      "json_sha256": "aed6d8ff5aa402b398be191915917a7ceec0a336cc617cfed801f08a6330d1f8",
      "bin_sha256": "b5050909e6204094df49192940480c465d231739933b53815df9424697c8c6ed"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:44"
    },
    "source": {
@@ -45831,7 +45826,6 @@
      "json_sha256": "169dd43d14b75c258d9a3fe8f071c5688b4f61010df3b7db6ce4aee8f1f64dc4",
      "bin_sha256": "042f79510599459382db9b90adef733c91a925713538a30a4f64e4ae67b3ebd5"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:45"
    },
    "source": {
@@ -46016,7 +46010,6 @@
      "json_sha256": "dbf8e8ccf1c8a6015babc1f5355add1113e06294cd9a4b3c72af9a3d66ecc3c7",
      "bin_sha256": "4edfe2739d0699f62082c30f093fc8eaf628b8a2d052e5bb26f173e0f3b41c80"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:46"
    },
    "source": {
@@ -46151,7 +46144,6 @@
      "json_sha256": "15700b207f94994464803aeb58f3e1d1436da9ddb7927b49d9bb846655d78817",
      "bin_sha256": "2f15d2d068248006a2f0fc9becb3d07e3674781412329d4b0f307f45a92a46d1"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:47"
    },
    "source": {
@@ -46207,7 +46199,6 @@
      "json_sha256": "468c1373c5b0eae7f446aa118c621fdb7f0150c1f045cf42fd9d7a72c9631dd9",
      "bin_sha256": "8d8023023205f1f41c17d0c835293d24f127b6fa06cbe70acabda73f1db1efee"
     },
-    "claim": "20261219-092336",
     "shipped": "2026-12-19T10:46:48"
    },
    "source": {
@@ -246101,8 +246092,7 @@
     "gate_sha": {
      "json_sha256": "23988312f78e064a94e020f356cf233e20efe5e056974190b41536508f087eac",
      "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
-    },
-    "claim": "20261219-092336"
+    }
    }
   },
   {
