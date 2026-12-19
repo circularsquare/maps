@@ -32,8 +32,6 @@ pub(super) const LINE_STROKE: u32 = 256;
 /// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
-/// Along a rail from a stand point, m, to read its tangent.
-const TANGENT_M: f64 = 1.0;
 
 impl Rail<'_> {
     /// The rail from chainage `a` to `b` (`b < a` runs backward) onto `out`, `PT_STRIDE` numbers a point; how many.
@@ -47,27 +45,17 @@ impl Rail<'_> {
         if b < a {
             ss.reverse();
         }
+        let ctx = (STRIDE == LINE_PT_STRIDE).then(|| self.shared_mid_ctx());
         for &s in &ss {
-            out.extend(self.point(s));
-            if STRIDE == LINE_PT_STRIDE {
+            let p = self.point(s);
+            out.extend(p);
+            if let Some(ctx) = &ctx {
                 let [x, y] = self.tangent(s, 1.0);
-                out.extend([0.0, -y, x, self.shared_mid_at(s)]);
+                let across = [-y, x];
+                out.extend([0.0, across[0], across[1], self.shared_mid_with(ctx, s, p, across)]);
             }
         }
         ss.len()
-    }
-
-    /// Unit tangent at chainage `s` heading toward a higher chainage (`sign` 1) or a lower (-1), read along the rail
-    /// itself (its offset turning it); the centre line's where the rail is too short.
-    fn tangent(&self, s: f64, sign: f64) -> [f64; 2] {
-        let (p, q) = (self.point(s - sign * TANGENT_M / 2.0), self.point(s + sign * TANGENT_M / 2.0));
-        let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
-        let d = dx.hypot(dy);
-        if d > 1e-9 {
-            return [dx / d, dy / d];
-        }
-        let (_, _, th) = geom::pos_at(self.net.edge_pieces(self.e), s);
-        [sign * th.cos(), sign * th.sin()]
     }
 }
 
@@ -82,27 +70,16 @@ fn sample_mid(net: &Network, a: &LineRow, b: &LineRow, mut ss: Vec<f64>, backwar
     if backward {
         ss.reverse();
     }
-    let two_track = net.edge_tracks[a.frame_piece() as usize] == 2;
-    let rail_off = |r: &LineRow, s: f64| match r.frame {
-        Some(f) => f.off_in_host(net, r.rail.e, r.rail.key, s),
-        None => r.rail.off_at(s),
-    };
     for &s in &ss {
         let (p, q) = (a.point_at_frame(s), b.point_at_frame(s));
         let mid = [0, 1, 2].map(|k| (p[k] + q[k]) / 2.0);
         let (dx, dy) = (p[0] - q[0], p[1] - q[1]);
         let d = dx.hypot(dy);
         let gap = d / net.k_at(mid[1]);
-        let shared_mid = if two_track {
-            let m = -0.5 * (rail_off(a, s) + rail_off(b, s));
-            if m.abs() < 1e-9 { 0.0 } else { m }
-        } else {
-            0.0
-        };
         out.extend(mid);
         out.push(gap / TRACK_PITCH_M);
         out.extend(if d > 0.0 { [dx / d, dy / d] } else { [0.0; 2] });
-        out.push(shared_mid);
+        out.push(0.0);
     }
     ss.len()
 }
@@ -1307,7 +1284,7 @@ impl TrackApi {
     /// app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches),
     /// drawn_by (T-6004: a row drawn by a stroke row, that stroke's index among its line's stroke rows; else -1), first
     /// point, point count]`, each point in travel order `[x, y, height, lane, ax, ay, shared_mid]`. Lane is the two rails' gap as a share of
-    /// track pitch, zero for a single rail; `(ax, ay)` is the piece's left unit normal; `shared_mid` is metres left toward a shared double's middle. Stroke rows follow routed rows in their lead row's columns.
+    /// track pitch, zero for a single rail; `(ax, ay)` is the piece's left unit normal; `shared_mid` is metres left toward the middle of the double's two rails. Stroke rows follow routed rows in their lead row's columns.
     pub fn line_polylines(&self) -> Vec<f64> {
         line_polylines_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }
