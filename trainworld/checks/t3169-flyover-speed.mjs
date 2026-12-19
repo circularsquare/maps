@@ -1,7 +1,5 @@
-// T-3169, T-3168, T-3170, T-3188: the track bar's Advanced row and flyovers drawn with the track tool.
-//  A  the Advanced expander at the bottom right of the track bar opens a third row holding Target max speed and
-//     Flyover target max speed, right-aligned under it with the bar's own row gap; its open state survives a reload.
-//     Pictures closed and open, light and dark; and the phone bar's speed pop with both steppers.
+// T-3169, T-3168, T-3170, T-3188: the track bar's Advanced settings and flyovers drawn with the track tool.
+//  A  the two Advanced rows, the phone popup and the settings remembered across reload.
 //  B  a double branch drawn off a double main with the ramp switch on: the preview has a flyover leg, the map shows
 //     a curve label for the leg's slowest curve beside the route's own (T-3168), the slowest label is the tag's
 //     speed, and a higher flyover target gives a faster leg (T-3169).
@@ -48,26 +46,32 @@ try {
   await wait(500);
   const bar = page.locator('.track-bar');
   const shotBar = async (name) => { const b = await bar.boundingBox(); await page.screenshot({ path: join(ARTIFACTS, `t3169-${name}.png`), clip: { x: b.x - 30, y: b.y - 20, width: b.width + 60, height: b.height + 40 } }); };
-  check(await page.locator('.tb-adv-row').count() === 0, 'A: the Advanced row is closed at first');
+  const advanced = [['Target max speed', 'Flyover target max speed'], ['Tracks', 'Track spacing']];
+  check(await bar.locator('.tb-adv-row').count() === 0, 'A: Advanced is closed at first');
   await shotBar('bar-closed-light');
   await page.locator('.tb-advanced').click();
   await wait(300);
-  const geo = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.track-bar > .tb-row')].map((r) => r.getBoundingClientRect());
-    const adv = document.querySelector('.tb-advanced').getBoundingClientRect();
-    const speeds = [...document.querySelectorAll('.tb-adv-row .tb-speed')].map((s) => s.getBoundingClientRect());
-    const steppers = [...document.querySelectorAll('.tb-adv-row .stepper')].map((s) => s.getBoundingClientRect());
-    const labels = [...document.querySelectorAll('.tb-adv-row .tb-speed > span:first-child')].map((s) => s.textContent);
-    return { rows: rows.map((r) => [r.top, r.bottom, r.left, r.right]), adv: [adv.top, adv.bottom, adv.left, adv.right], speeds: speeds.map((r) => [r.left, r.right, r.top, r.bottom]), steppers: steppers.map((r) => [r.top, r.bottom]), labels };
+  const { rows, right } = await bar.evaluate((bar) => {
+    const rows = [...bar.querySelectorAll(':scope > .tb-row')].map((row) => {
+      const { top, bottom, left } = row.getBoundingClientRect();
+      const labels = [...row.querySelectorAll('.tb-speed > span:first-child')].map((s) => s.textContent);
+      const steppers = [...row.querySelectorAll('.stepper')].map((s) => s.getBoundingClientRect().top);
+      const inset = row.firstElementChild?.getBoundingClientRect().left - left;
+      return { top, bottom, labels, steppers, inset, right: row.lastElementChild?.getBoundingClientRect().right };
+    });
+    return { rows, right: bar.querySelector('.tb-advanced').getBoundingClientRect().right };
   });
-  check(geo.rows.length === 3, 'A: Advanced adds a third row', JSON.stringify(geo.rows));
-  check(geo.labels.join('|') === 'Target max speed|Flyover target max speed', 'A: the row holds the two target speeds', geo.labels.join('|'));
-  if (geo.rows.length === 3) {
-    const gap1 = geo.rows[1][0] - geo.rows[0][1], gap2 = geo.rows[2][0] - geo.rows[1][1];
-    check(Math.abs(gap1 - gap2) < 1.5, 'A: the third row sits the bar\'s own row gap below the second', `${gap1.toFixed(1)} vs ${gap2.toFixed(1)} px`);
-    const right = geo.speeds[geo.speeds.length - 1][1];
-    check(Math.abs(right - geo.adv[3]) < 1.5, 'A: the row is right-aligned under the Advanced button', `${right.toFixed(1)} vs ${geo.adv[3].toFixed(1)}`);
-    check(geo.steppers.length === 2 && Math.abs(geo.steppers[0][0] - geo.steppers[1][0]) < 0.5, 'A: the two steppers sit level');
+  check(rows.length === 4, 'A: Advanced opens a four-row bar', String(rows.length));
+  if (rows.length === 4) {
+    const gaps = rows.slice(1).map((row, i) => row.top - rows[i].bottom);
+    check(Math.max(...gaps) - Math.min(...gaps) < 1.5, 'A: all three row gaps match', gaps.join(', '));
+    check(Math.abs(rows[2].inset) < 1.5, 'A: the speed controls start at the left padding', `${rows[2].inset} px inset`);
+    for (const [i, expected] of advanced.entries()) {
+      const row = rows[i + 2], name = `A: row ${i + 3}`;
+      check(row.labels.join('|') === expected.join('|'), `${name} holds ${expected.join(' and ')}`, row.labels.join('|'));
+      check(Math.abs(row.right - right) < 1.5, `${name} aligns with the right edge of Advanced`);
+      check(row.steppers.length === 2 && Math.abs(row.steppers[0] - row.steppers[1]) < 0.5, `${name} has two level steppers`);
+    }
   }
   await shotBar('bar-open-light');
   await setUi({ shade: 'dark' });
@@ -84,8 +88,8 @@ try {
   await page.waitForFunction(() => window.tw?.world?.value && window.tw.tools, undefined, { timeout: 180000 });
   await setUi({ tool: 'track' });
   await wait(500);
-  const kept = await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); return { adv: ui.buildAdvanced.value, fly: ui.flyoverSpeed.value, row: document.querySelectorAll('.tb-adv-row').length }; });
-  check(kept.adv && kept.fly === 100 && kept.row === 1, 'A: after a reload the row is open and the flyover target kept', JSON.stringify(kept));
+  const kept = await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); return { adv: ui.buildAdvanced.value, fly: ui.flyoverSpeed.value, rows: document.querySelectorAll('.track-bar > .tb-adv-row').length }; });
+  check(kept.adv && kept.fly === 100 && kept.rows === advanced.length, 'A: reload keeps both Advanced rows open and the flyover target', JSON.stringify(kept));
   await setUi({ fly: 80 });
 
   // ---- B and C: flyovers drawn with the track tool
@@ -176,14 +180,13 @@ try {
   check(shallow?.ok && shallow.legs.length === 4 && !shallow.noFlyover, 'C: a branch leaving at about 4 degrees lays a flyover (T-3188)', JSON.stringify({ legs: shallow?.legs, no: shallow?.noFlyover }));
   await reset();
 
-  // phone: the speed button's pop holds both steppers
   const phone = await open([390, 844], { ...UI, build: { ...UI.build, advanced: false } });
   await phone.evaluate(async () => { (await import('/src/game/ui.ts')).tool.value = 'track'; });
   await wait(600);
   await phone.locator('.tb-speed-btn').dispatchEvent('click');
   await wait(400);
   const pop = await phone.evaluate(() => [...document.querySelectorAll('.tb-pop-speeds .tb-speed > span:first-child')].map((s) => s.textContent));
-  check(pop.length === 2, 'A: on a phone the speed button opens both steppers', pop.join('|'));
+  check(pop.join('|') === advanced.flat().join('|'), 'A: on a phone the speed button opens all Advanced settings', pop.join('|'));
   await phone.screenshot({ path: join(ARTIFACTS, 't3169-phone-pop.png') });
 
   const bad = errors.filter((e) => !/favicon|404|openfreemap|AJAXError/.test(String(e)));

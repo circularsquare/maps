@@ -329,7 +329,7 @@
   .blueprint-bar, .tool-bar { position: absolute; top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
     flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
   /* T-2282: the track bar in one row; the level, track type and target speed one button each, opening their choices above it */
-  .tool-bar .tb-row, .blueprint-bar .bp-row { display: contents; }
+  .tool-bar .tb-row, .tool-bar-pop .tb-row, .blueprint-bar .bp-row { display: contents; }
   .tool-bar .tb-row > *, .tool-bar .build-toggles { flex: none; }
   .tool-bar .tb-wide { display: none; }
   .tool-bar .btn.tb-narrow { display: inline-grid; place-items: center; }

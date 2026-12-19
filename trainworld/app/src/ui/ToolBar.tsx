@@ -140,34 +140,34 @@ function WayPicker() {
   );
 }
 
-/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: track count; T-4865: track spacing; T-6080: track directions. */
 function AdvancedSettings() {
   return (
     <>
-      <span class="tb-speed">
-        <span data-tip={speedTip()}>{t("toolBar.targetSpeed")}</span>
-        <SpeedStepper />
-      </span>
-      <span class="tb-speed">
-        <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
-        <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
-      </span>
-      <span class="tb-speed">
-        <span>{t("toolBar.trackCount")}</span>
-        <TrackCountStepper />
-        <WayPicker />
-      </span>
-      <span class="tb-speed">
-        <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
-        <SpacingStepper />
-      </span>
+      <div class="tb-row tb-wide tb-adv-row">
+        <span class="tb-speed">
+          <span data-tip={speedTip()}>{t("toolBar.targetSpeed")}</span>
+          <SpeedStepper />
+        </span>
+        <span class="tb-speed">
+          <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
+          <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
+        </span>
+      </div>
+      <div class="tb-row tb-wide tb-adv-row">
+        <span class="tb-speed">
+          <span>{t("toolBar.trackCount")}</span>
+          <TrackCountStepper />
+          <WayPicker />
+        </span>
+        <span class="tb-speed">
+          <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
+          <SpacingStepper />
+        </span>
+      </div>
     </>
   );
 }
 
-/** Two rows: the level, the ramp and keep placing switches and the price; the track type, the snaps and
- * the Advanced expander, which adds a third, the two target speeds (T-3169). On a phone one row, the
- * level, type and speeds as one button each that opens its choices above the bar. */
 function TrackBar() {
   const lv = buildLevel.value;
   const tt = trackType.value;
@@ -237,9 +237,7 @@ function TrackBar() {
           {!busway && <button class="btn tb-narrow tb-speed-btn" data-tip={`${t("toolBar.targetSpeed")}\n${speedTip()}`} aria-label={t("toolBar.targetSpeed")} aria-expanded={open === "speed"}
             onClick={() => toggle("speed")}>{speedShown(designSpeed.value).split(" ")[0]}</button>}
         </div>
-        {!busway && adv && <div class="tb-row tb-wide tb-adv-row">
-          <AdvancedSettings />
-        </div>}
+        {!busway && adv && <AdvancedSettings />}
       </div>
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
