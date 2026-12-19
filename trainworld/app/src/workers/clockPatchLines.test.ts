@@ -133,7 +133,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1] },
+    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [] },
   });
   const posted = new Map([[1, l1]]);
   const api = makeFakeApi({
@@ -265,7 +265,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1] },
+    runRows: { mirror: false, runsOn: [false, false], spreads: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], throat: [0, 0], alt: [] },
   });
   const posted = new Map([[1, l1]]);
   const patchedLines = new Set<number>();
@@ -282,7 +282,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
   const undoApi = makeFakeApi({
     noted: [1],
     owes: false,
-    live: [{ id: 1, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2], runRows: [5, 0, 0, 1, 0, 0, -1, -1, 5, 0, 0, 1, 1, 0, -1] }],
+    live: [{ id: 1, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2], runRows: [0, 1, 5, 0, 0, 1, 0, 0, -1, 1, 5, 0, 0, 1, 1, 0, -1, 0, 0, 0] }],
   });
   const undoRes = movedPaths(undoApi, posted, patchedLines);
   assert(typeof undoRes === "string" && undoRes !== NEED_SETTLE, `undo after fast breaking delete must refuse patch without NEED_SETTLE, got: ${JSON.stringify(undoRes)}`);

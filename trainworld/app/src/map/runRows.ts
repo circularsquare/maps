@@ -8,6 +8,19 @@
  */
 export const ROW = 7;
 
+/** Partner-platform way for a spreading Terminal end, in plane coordinates (as `run_samples`). */
+export interface AltWayPts {
+  /** Which run the trip is on (0 or 1). */
+  run: 0 | 1;
+  /** Which end of that run (0 start = way out, 1 end = way in). */
+  end: 0 | 1;
+  /** Distance window along `run` (m) that this way replaces. */
+  s0: number;
+  s1: number;
+  /** Flat `[x0, y0, ...]` plane coordinates, uniformly spaced over `[s0, s1]`. */
+  pts: number[];
+}
+
 export interface RunRows {
   /** run 1 is run 0 backward, each row on its track's partner (or the same two-way track) over the same window: `back` is empty */
   mirror: boolean;
@@ -18,9 +31,13 @@ export interface RunRows {
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];
   back: number[];
+  /** throat length (m) from each run's last stop back to the outermost divergence/join node; 0 where not turning */
+  throat: [number, number];
+  /** partner-platform ways for spreading ends (`line_run_rows`) */
+  alt: AltWayPts[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1]`, flags 1 mirror, 2/4 runs on and 8/16 spreads at the end of run 0/1; undefined for none */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways]`, flags 1 mirror, 2/4 runs on and 8/16 spreads at the end of run 0/1; undefined for none */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -30,7 +47,19 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     return out;
   };
   const [own, back] = [block(), block()];
-  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back };
+  const throat: [number, number] = at + 2 <= v.length ? [v[at], v[at + 1]] : [0, 0];
+  at += 2;
+  const alt: AltWayPts[] = [];
+  if (at < v.length) {
+    const nWays = v[at++];
+    for (let w = 0; w < nWays; w++) {
+      const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, s0 = v[at++], s1 = v[at++], n = v[at++];
+      const pts = Array.from({ length: n * 2 }, (_, i) => v[at + i]);
+      at += n * 2;
+      alt.push({ run, end, s0, s1, pts });
+    }
+  }
+  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back, throat, alt };
 }
 
 const NO_PATH: number[] = [];

@@ -410,6 +410,24 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     let other_track = b.w.net.piece_tracks(loop_e).find(|&t| b.w.net.track(t).key != arr_key).expect("loop's other track");
     assert_eq!(alt.alt_track, other_track);
     assert!(!alt.rows.is_empty() && alt.rows.iter().all(|r| r[0] as u32 == loop_e), "branch alt rows only on loop_e {loop_e}: {:?}", alt.rows);
+    // T-7082: branch end's way_in and way_out both join at the shared single track's branch node.
+    let end_alt = b.w.svc.lines[l as usize].ends[0].alt.expect("branch end spreads");
+    assert!(!end_alt.way_in.is_empty() && !end_alt.way_out.is_empty());
+    let join_in = b.w.net.path_nodes(end_alt.way_in.as_slice()[0]).0;
+    let join_out = b.w.net.path_nodes(*end_alt.way_out.as_slice().last().unwrap()).1;
+    assert_eq!(join_in, join_out, "branch end ways must join at the same branch node");
+    let shared_single = b.w.net.node_ports[join_in as usize]
+        .ends()
+        .iter()
+        .any(|&c| b.w.net.edge_tracks[(c >> 1) as usize] == 1);
+    assert!(shared_single, "branch join node {join_in} must meet the shared single track");
+    let sent = super::runrows_tests::sent(&b, l);
+    let w_in = sent.ways.iter().find(|w| w.run == 0 && w.end == 1).expect("branch way_in");
+    let w_out = sent.ways.iter().find(|w| w.run == 1 && w.end == 0).expect("branch way_out");
+    let r0_pt = b.run_sampler(l, 0, w_in.s0, w_in.s0).sample(w_in.s0).own;
+    let r1_pt = b.run_sampler(l, 1, w_out.s1, w_out.s1).sample(w_out.s1).own;
+    assert!((w_in.pts[0][0] - r0_pt.0).hypot(w_in.pts[0][1] - r0_pt.1) < 0.5, "branch way_in join gap");
+    assert!((w_out.pts.last().unwrap()[0] - r1_pt.0).hypot(w_out.pts.last().unwrap()[1] - r1_pt.1) < 0.5, "branch way_out join gap");
 
     // Turning Terminal off on the reloaded game drops back to 1 place, SPREADS_0 clear, no alt entry.
     assert_eq!(b.set_station_upgrade(&[st[2]], upgrades::TERMINAL, false), 0, "{}", b.issues());

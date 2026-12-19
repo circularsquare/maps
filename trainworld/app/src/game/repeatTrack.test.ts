@@ -4,7 +4,7 @@ const pass = (lo: number, hi: number, track = 3, dir = 1) => [936, track, lo, hi
 const around = [1000, 0, 0, 1, 0, 1, -1];
 function check(name: string, expected: number | null, own: number[][], back: number[][] = []) {
   const got = repeatedEdge({ runRows: {
-    mirror: false, runsOn: [false, false], spreads: [false, false], own: own.flat(), back: back.flat(),
+    mirror: false, runsOn: [false, false], spreads: [false, false], own: own.flat(), back: back.flat(), throat: [0, 0], alt: [],
   } });
   if (got !== expected) throw new Error(`${name}: got ${got}, wanted ${expected}`);
 }

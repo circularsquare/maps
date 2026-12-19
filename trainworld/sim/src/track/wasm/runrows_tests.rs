@@ -4,13 +4,26 @@ use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
 use super::*;
 use crate::track::wasm::test_util::{api_rich as api, mid_of};
 
-/// A line's rows as `line_run_rows` sends them: flags, then each block's rows.
-struct Sent {
-    flags: u32,
-    own: Vec<Vec<f64>>,
-    back: Vec<Vec<f64>>,
+/// One partner-platform way in `line_run_rows`.
+#[allow(dead_code)]
+pub(in crate::track::wasm) struct SentWay {
+    pub run: u8,
+    pub end: u8,
+    pub s0: f64,
+    pub s1: f64,
+    pub pts: Vec<[f64; 2]>,
 }
-fn sent(a: &TrackApi, l: u32) -> Sent {
+
+/// A line's rows as `line_run_rows` sends them: flags, each block's rows, throat lengths, and partner ways.
+#[allow(dead_code)]
+pub(in crate::track::wasm) struct Sent {
+    pub flags: u32,
+    pub own: Vec<Vec<f64>>,
+    pub back: Vec<Vec<f64>>,
+    pub throat: [f64; 2],
+    pub ways: Vec<SentWay>,
+}
+pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
     let v = a.line_run_rows(l);
     assert!(!v.is_empty(), "no rows");
     let mut at = 1;
@@ -22,8 +35,20 @@ fn sent(a: &TrackApi, l: u32) -> Sent {
     };
     let (own, back) = (block(), block());
     drop(block);
+    let throat = [v[at], v[at + 1]];
+    at += 2;
+    let n_ways = v[at] as usize;
+    at += 1;
+    let mut ways = Vec::with_capacity(n_ways);
+    for _ in 0..n_ways {
+        let (run, end, s0, s1, n) = (v[at] as u8, v[at + 1] as u8, v[at + 2], v[at + 3], v[at + 4] as usize);
+        at += 5;
+        let pts = v[at..at + n * 2].chunks_exact(2).map(|p| [p[0], p[1]]).collect();
+        at += n * 2;
+        ways.push(SentWay { run, end, s0, s1, pts });
+    }
     assert_eq!(at, v.len());
-    Sent { flags: v[0] as u32, own, back }
+    Sent { flags: v[0] as u32, own, back, throat, ways }
 }
 impl Sent {
     fn has(&self, flag: f64) -> bool {

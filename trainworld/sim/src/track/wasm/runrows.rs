@@ -52,9 +52,104 @@ fn stretches(r: &Run) -> Vec<u32> {
     (0..r.segs.len()).map(|i| (r.stop_idx.iter().filter(|&&k| k as usize <= i).count() as u32).saturating_sub(1)).collect()
 }
 
+/// Fine sampling step (m) for partner-platform `AltWay` polylines in `line_run_rows`.
+pub const ALT_STEP_M: f64 = 4.0;
+
 fn push(out: &mut Vec<f64>, rows: &[[f64; ROW]]) {
     out.push(rows.len() as f64);
     out.extend(rows.iter().flatten());
+}
+
+/// Where `way_in` leaves `arr` (its first entry's start node): `(join_s_in_arr, join_node, arr_track_before_join)`.
+fn way_in_join(net: &Network, arr: &Run, arr_path: &[PathEntry], way_in: &[PathEntry]) -> Option<(f64, u32, Option<TrackId>)> {
+    let &first = way_in.first()?;
+    let e0 = path_edge(first);
+    let w0 = path_dir(first);
+    let s0 = net.edge_recs.get(e0 as usize)?.slot_of(path_key(first))? as usize;
+    let join_node = net.path_nodes(first).0;
+    let links = net.linked_ends(e0 << 1 | w0, s0);
+    for k in (0..arr_path.len().saturating_sub(1)).rev() {
+        let p = arr_path[k];
+        if net.path_nodes(p).1 != join_node {
+            continue;
+        }
+        let pe = path_edge(p);
+        let pw = 1 - path_dir(p);
+        let Some(ps) = net.edge_recs.get(pe as usize).and_then(|r| r.slot_of(path_key(p))).map(|s| s as usize) else {
+            continue;
+        };
+        if links.contains(&(pe << 1 | pw, ps)) {
+            return Some((arr.seg_off[k + 1], join_node, net.entry_track(p)));
+        }
+    }
+    None
+}
+
+/// Where `way_out` joins `dep` (its last entry's end node): `(join_s_in_dep, join_node, dep_track_after_join)`.
+fn way_out_join(net: &Network, dep: &Run, dep_path: &[PathEntry], way_out: &[PathEntry]) -> Option<(f64, u32, Option<TrackId>)> {
+    let &last = way_out.last()?;
+    let el = path_edge(last);
+    let wl = 1 - path_dir(last);
+    let sl = net.edge_recs.get(el as usize)?.slot_of(path_key(last))? as usize;
+    let join_node = net.path_nodes(last).1;
+    let links = net.linked_ends(el << 1 | wl, sl);
+    for (k, &p) in dep_path.iter().enumerate().skip(1) {
+        if net.path_nodes(p).0 != join_node {
+            continue;
+        }
+        let pe = path_edge(p);
+        let pw = path_dir(p);
+        let Some(ps) = net.edge_recs.get(pe as usize).and_then(|r| r.slot_of(path_key(p))).map(|s| s as usize) else {
+            continue;
+        };
+        if links.contains(&(pe << 1 | pw, ps)) {
+            return Some((dep.seg_off[k], join_node, net.entry_track(p)));
+        }
+    }
+    None
+}
+
+/// Distance (m) from `arr`'s last stop back to where `dep`'s start leaves or rejoins `arr` within the last stretch.
+fn dep_throat_m(arr: &Run, arr_path: &[PathEntry], dep: &Run, dep_path: &[PathEntry]) -> f64 {
+    if arr_path.is_empty() || dep_path.is_empty() {
+        return 0.0;
+    }
+    let arr_lo = arr.stop_idx.len().checked_sub(2).map_or(0, |i| arr.stop_idx[i] as usize);
+    let dep_hi = dep.stop_idx.get(1).map_or(dep_path.len(), |&k| (k as usize + 1).min(dep_path.len()));
+    let dep_first = &dep_path[..dep_hi];
+    let mut first_div: Option<f64> = None;
+    for k in (arr_lo..arr_path.len()).rev() {
+        let (pe, pk) = (path_edge(arr_path[k]), path_key(arr_path[k]));
+        let mut saw_same_piece = false;
+        for &q in dep_first {
+            if path_edge(q) != pe {
+                continue;
+            }
+            saw_same_piece = true;
+            if path_key(q) != pk {
+                let off = if k + 1 < arr.seg_off.len() { arr.seg_off[k + 1] } else { arr.len };
+                return (arr.len - off).max(0.0);
+            }
+        }
+        if !saw_same_piece && first_div.is_none() {
+            let off = if k + 1 < arr.seg_off.len() { arr.seg_off[k + 1] } else { arr.len };
+            first_div = Some((arr.len - off).max(0.0));
+        }
+    }
+    first_div.unwrap_or(0.0)
+}
+
+fn way_windows(net: &Network, way: &[PathEntry], stub_win: [f64; 2], stub_idx: usize) -> Vec<[f64; 2]> {
+    way.iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            if i == stub_idx {
+                stub_win
+            } else {
+                [0.0, net.edge_len.get(path_edge(p) as usize).copied().unwrap_or(0.0)]
+            }
+        })
+        .collect()
 }
 
 #[wasm_bindgen]
@@ -97,6 +192,56 @@ impl TrackApi {
         let mut out = vec![flags];
         push(&mut out, &own);
         push(&mut out, &back);
+        let live = ls.live_runs();
+        let run_paths: [Vec<PathEntry>; 2] = [p0, if live > 1 { ls.runs[1].piece_path(net) } else { vec![] }];
+        let mut throat = [0.0f64; 2];
+        let mut ways: Vec<(u8, u8, f64, f64, Vec<f64>)> = vec![];
+        for r in 0..live {
+            if ls.ends[r].station.is_none() {
+                continue;
+            }
+            let next_r = ls.after(r);
+            let (arr, dep) = (&ls.runs[r], &ls.runs[next_r]);
+            let (arr_path, dep_path) = (&run_paths[r], &run_paths[next_r]);
+            let mut t_m = dep_throat_m(arr, arr_path, dep, dep_path);
+            if let Some(alt) = ls.ends[r].alt {
+                if !alt.way_in.is_empty() {
+                    if let Some((join_s, _node, join_track)) = way_in_join(net, arr, arr_path, alt.way_in.as_slice()) {
+                        t_m = t_m.max((arr.len - join_s).max(0.0));
+                        let (a, b, _) = arr.window(net, arr.segs.len() - 1);
+                        let wins = way_windows(net, alt.way_in.as_slice(), [a, b], alt.way_in.len as usize - 1);
+                        let pts = super::service::sample_path_points(net, alt.way_in.as_slice(), &wins, [join_track, None], ALT_STEP_M);
+                        if !pts.is_empty() {
+                            ways.push((r as u8, 1, join_s, arr.len, pts));
+                        }
+                    }
+                }
+                if !alt.way_out.is_empty() {
+                    if let Some((join_s, join_node, join_track)) = way_out_join(net, dep, dep_path, alt.way_out.as_slice()) {
+                        let arr_dist = arr_path
+                            .iter()
+                            .enumerate()
+                            .rev()
+                            .find(|&(_, &p)| net.path_nodes(p).0 == join_node)
+                            .map_or(join_s, |(k, _)| (arr.len - arr.seg_off[k]).max(0.0));
+                        t_m = t_m.max(arr_dist);
+                        let (a, b, _) = dep.window(net, 0);
+                        let wins = way_windows(net, alt.way_out.as_slice(), [a, b], 0);
+                        let pts = super::service::sample_path_points(net, alt.way_out.as_slice(), &wins, [None, join_track], ALT_STEP_M);
+                        if !pts.is_empty() {
+                            ways.push((next_r as u8, 0, 0.0, join_s, pts));
+                        }
+                    }
+                }
+            }
+            throat[r] = t_m;
+        }
+        out.extend(throat);
+        out.push(ways.len() as f64);
+        for (run, end, s0, s1, pts) in ways {
+            out.extend([run as f64, end as f64, s0, s1, (pts.len() / 2) as f64]);
+            out.extend(pts);
+        }
         out
     }
 }

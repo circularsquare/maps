@@ -831,12 +831,55 @@ impl RunSampler<'_> {
             let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
             (SamplePt { x: 0.5 * (x + ox), y: 0.5 * (y + oy), side, own: (x, y), other: Some((ox, oy)) }, travel_th)
         } else {
-            let (x, y, th) = entry.rail.centre_at(cs).at_off(entry.rail.off_at(cs));
+            let (x, y, th) = entry.pos_at(d);
             let travel_th = if entry.dir == 0 { th } else { th + std::f64::consts::PI };
             let other = (self.net.edge_tracks[entry.rail.e as usize] == 1).then_some((x, y));
             (SamplePt { x, y, side: 0.0, own: (x, y), other }, travel_th)
         }
     }
+}
+
+/// Sample a path list's own rail at uniform spacing (`<= step` m) into flat `[x0, y0, ...]` plane coordinates,
+/// reusing `EntryAt::pos_at` and `polylines::path_entries` (with `ends = [before_first, after_last]` for leads).
+pub(super) fn sample_path_points(
+    net: &Network,
+    entries: &[crate::track::net::PathEntry],
+    windows: &[[f64; 2]],
+    ends: [Option<crate::track::compile::TrackId>; 2],
+    step: f64,
+) -> Vec<f64> {
+    if entries.is_empty() || !(step > 0.0) {
+        return vec![];
+    }
+    let mut pieces: Vec<u32> = entries.iter().map(|&p| crate::track::net::path_edge(p)).collect();
+    pieces.sort_unstable();
+    pieces.dedup();
+    let leads = net.leads_at(&pieces);
+    let drawn = super::polylines::path_entries(net, entries, windows, ends, &leads);
+    if drawn.is_empty() {
+        return vec![];
+    }
+    let mut offs = Vec::with_capacity(drawn.len() + 1);
+    offs.push(0.0);
+    for e in &drawn {
+        let len = (e.window[1] - e.window[0]).max(0.0);
+        offs.push(offs.last().unwrap() + len);
+    }
+    let total = *offs.last().unwrap();
+    let n = ((total / step).ceil() as usize).max(1) + 1;
+    let mut pts = Vec::with_capacity(n * 2);
+    let mut seg = 0usize;
+    for i in 0..n {
+        let s = total * (i as f64 / (n - 1) as f64);
+        while seg + 1 < drawn.len() && offs[seg + 1] <= s {
+            seg += 1;
+        }
+        let seg_len = (offs[seg + 1] - offs[seg]).max(0.0);
+        let (x, y, _) = drawn[seg].pos_at((s - offs[seg]).clamp(0.0, seg_len));
+        pts.push(x);
+        pts.push(y);
+    }
+    pts
 }
 
 /// A trip's place in `profile_meta` (T-3346 stage 2: its variant's).

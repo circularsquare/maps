@@ -172,9 +172,39 @@ impl EntryAt<'_> {
     pub(super) fn piece_s(&self, d: f64) -> f64 {
         if self.dir == 0 { self.window[0] + d } else { self.window[1] - d }
     }
+    /// Position and piece heading `(x, y, th)` on this entry's own rail at `d` m from its start.
+    pub(super) fn pos_at(&self, d: f64) -> (f64, f64, f64) {
+        let cs = self.piece_s(d).clamp(0.0, self.rail.len());
+        self.rail.centre_at(cs).at_off(self.rail.off_at(cs))
+    }
     fn end(&self) -> f64 {
         self.piece_s(self.window[1] - self.window[0])
     }
+}
+
+/// Lead-moved `EntryAt`s for an arbitrary path list (`entries` + per-entry piece `windows`), with optional
+/// neighbouring tracks `ends = [before_first, after_last]` so join ends snap to the same leads as the run.
+pub(super) fn path_entries<'a>(
+    net: &'a Network,
+    entries: &[PathEntry],
+    windows: &[[f64; 2]],
+    ends: [Option<TrackId>; 2],
+    leads: &[Lead],
+) -> Vec<EntryAt<'a>> {
+    let tracks: Vec<Option<TrackId>> = entries.iter().map(|&p| net.entry_track(p)).collect();
+    entries
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &p)| {
+            let t = tracks[k]?;
+            let dir = path_dir(p);
+            let prev = if k > 0 { tracks[k - 1] } else { ends[0] };
+            let next = tracks.get(k + 1).copied().flatten().or(ends[1]);
+            let across = if dir == 0 { [prev, next] } else { [next, prev] };
+            let (rail, moved) = lead_ends(leads, net.track_rail(t), across);
+            Some(EntryAt { rail, window: windows[k], dir, moved })
+        })
+        .collect()
 }
 
 /// T-4750: where the track the line runs on across end `k` of a track is a lead's track and this track is the one the

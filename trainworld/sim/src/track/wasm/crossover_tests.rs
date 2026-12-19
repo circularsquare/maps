@@ -200,6 +200,86 @@ fn t5462_terminal_overlapping_x_scissors() {
     let cap = &a.w.svc.cap;
     assert!(cap.res.iter().any(|r| r.node == es && r.kind == ResKind::Terminus), "E turns as a terminus");
     assert!(cap.res.iter().all(|r| r.kind != ResKind::SingleTrack), "the X is terminal throat, not single track");
+
+    // T-7082: E's partner ways follow the real track (way_out straight on alt track over host, way_in over the
+    // unused leg), and both sampled ways join their run's point within 0.5 m.
+    let end_alt = a.w.svc.lines[l as usize].ends[0].alt.expect("E spreads");
+    let host_e = host.unwrap();
+    let used_edges: Vec<u32> = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).map(|&p| path_edge(p)).collect();
+    let x_legs: Vec<u32> = singles(&a).into_iter().filter(|&s| ends_of(&a, s) == (n1, n2)).collect();
+    let unused_leg = x_legs.into_iter().find(|e| !used_edges.contains(e)).expect("one scissors leg unused");
+    let way_out_edges: Vec<u32> = end_alt.way_out.as_slice().iter().map(|&p| path_edge(p)).collect();
+    let way_in_edges: Vec<u32> = end_alt.way_in.as_slice().iter().map(|&p| path_edge(p)).collect();
+    assert_eq!(way_out_edges, vec![end_alt.piece, host_e], "way_out must go straight on alt track over host");
+    assert_eq!(way_in_edges, vec![unused_leg, end_alt.piece], "way_in must take the unused scissors leg");
+    let s = super::runrows_tests::sent(&a, l);
+    assert!(s.throat[0] > 50.0, "throat[0] must cover platform + X: {}", s.throat[0]);
+    let w_in = s.ways.iter().find(|w| w.run == 0 && w.end == 1).expect("way_in in line_run_rows");
+    let w_out = s.ways.iter().find(|w| w.run == 1 && w.end == 0).expect("way_out in line_run_rows");
+    let r0_pt = a.run_sampler(l, 0, w_in.s0, w_in.s0).sample(w_in.s0).own;
+    let r1_pt = a.run_sampler(l, 1, w_out.s1, w_out.s1).sample(w_out.s1).own;
+    let gap_in = (w_in.pts[0][0] - r0_pt.0).hypot(w_in.pts[0][1] - r0_pt.1);
+    let gap_out = (w_out.pts.last().unwrap()[0] - r1_pt.0).hypot(w_out.pts.last().unwrap()[1] - r1_pt.1);
+    assert!(gap_in < 0.5, "way_in join gap {gap_in:.3} m >= 0.5 m");
+    assert!(gap_out < 0.5, "way_out join gap {gap_out:.3} m >= 0.5 m");
+}
+
+/// T-7089: a running line at a Terminal whose opposing scissors leg is still a blueprint turns on one platform
+/// (no spreading, no alt ways) until the blueprint leg is constructed.
+#[test]
+fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
+    use crate::track::wasm::runrows::SPREADS_0;
+    use crate::track::wasm::test_util::at_node;
+    let (mut a, _, es, l) = w_e_line(false);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running, "line must be running before Terminal upgrade");
+
+    // Lay the opposing scissors leg as a blueprint on the built host and enable Terminal without constructing it.
+    let built_leg = singles(&a)
+        .into_iter()
+        .find(|&s| (a.w.net.node_x[ends_of(&a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0)
+        .expect("built crossover leg near E");
+    let (n1, n2) = ends_of(&a, built_leg);
+    let slot_at = |node: u32, leg: u32| -> usize {
+        let w = u32::from(a.w.net.edge_b[leg as usize] == node);
+        a.w.net
+            .linked_ends(leg << 1 | w, 0)
+            .into_iter()
+            .find(|&(c, _)| a.w.net.edge_tracks[(c >> 1) as usize] == 2)
+            .expect("leg linked to 2-track")
+            .1
+    };
+    let host = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && ends_of(&a, e) == (n1, n2))
+        .expect("host piece");
+    let (s1, s2) = (1 - slot_at(n1, built_leg), 1 - slot_at(n2, built_leg));
+    let pos_at_node = |node: u32, slot: usize| {
+        let key = a.w.net.edge_recs[host as usize].recs()[slot].key;
+        let t = a.w.net.piece_tracks(host).find(|&t| a.w.net.track(t).key == key).unwrap();
+        let rail = a.w.net.track_rail(t);
+        let s = if a.w.net.edge_a[host as usize] == node { 0.0 } else { rail.len() };
+        let (x, y, _) = rail.pos_at(s);
+        (x, y)
+    };
+    let ((x1, y1), (x2, y2)) = (pos_at_node(n1, s1), pos_at_node(n2, s2));
+    a.set_route_join(&[x1, y1, x2, y2]);
+    assert_eq!(a.add_route(&[at_node(&a, n1), at_node(&a, n2)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let mut d = a.w.net.station_data(es).unwrap();
+    d.upgrades |= crate::track::upgrades::TERMINAL;
+    assert_eq!(a.run(Op::Station { node: es, data: Some(d) }), 0, "{}", a.issues());
+    a.w.settle_owed();
+
+    // Running line must stay on 1 platform while the opposing leg is blueprint.
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
+    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == es));
+
+    // Constructing the blueprint leg unlocks 2-platform turning and spreading.
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
+    assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
 }
 
 /// T-6200 (E30): a line ending at a Terminal on a picked platform runs, draws, shows badges and counts turning
@@ -592,10 +672,16 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
         assert_eq!(targets.len(), 2, "stub slot {slot} must fan into 2 targets at joint {joint}: {targets:?}");
     }
 
-    // Terminal station on the 2-track stub (~30 m west of the fan) and a far station on the 4-track trunk.
+    // Terminal station on the 2-track stub (~30 m west of the fan) and a far station on the 4-track trunk (island
+    // template so the inner tracks 1 & 2 have platforms at W).
     assert_eq!(a.add_station(3, stub, 140.0, 0.0, 160, "E".into()), 0, "{}", a.issues());
     let es = node_near(&a, 140.0);
-    assert_eq!(a.add_station(3, trunk, 1100.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    assert_eq!(
+        a.add_station_as(3, trunk, 1100.0, 0.0, 160, "W".into(), crate::track::wasm::stations::TEMPLATE_ISLAND, 4, 1100.0, 0.0),
+        0,
+        "{}",
+        a.issues()
+    );
     let w = node_near(&a, 1100.0);
 
     // Scissors joining slots 1 and 2 of the 4-track trunk, 50-110 m east of E's platform (platform ends at x=220).
@@ -613,10 +699,38 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     let xo2 = (before_xo2..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
         .expect("second scissors leg");
+    // Lay a turnback crossover near W on the same inner pair (slots 1, 2) and make the mid trunk directional
+    // so both runs use the inner scissors pair (1, 2) rather than an uncrossed outer track.
+    let trunk_w = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4)
+        .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
+        .expect("4-track piece to W");
+    let before_wx = a.w.net.edge_count() as u32;
+    a.set_route_join(&[920.0, 2.0, 980.0, -2.0]);
+    assert_eq!(a.add_route(&[on(trunk_w, 920.0, 0.0), on(trunk_w, 980.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let wx1 = (before_wx..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+        .expect("W crossover leg 1");
+    let (wn1, wn2) = (a.w.net.edge_a[wx1 as usize], a.w.net.edge_b[wx1 as usize]);
+    a.set_route_join(&[920.0, -2.0, 980.0, 2.0]);
+    assert_eq!(a.add_route(&[at_node(&a, wn1), at_node(&a, wn2)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let mid_trunk = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4 && a.w.net.edge_len[e as usize] > 400.0)
+        .expect("mid 4-track trunk");
+    assert_eq!(a.set_tracks_way(&[mid_trunk, mid_trunk, mid_trunk, mid_trunk], &[0, 1, 2, 3], &[2, 2, 1, 1]), 0, "{}", a.issues());
 
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let (w_piece, _) = a.w.net.anchor_of(w).unwrap();
+    let inner_w = a.w.net.edge_recs[w_piece as usize].recs()[1].key;
+    let last_back = *a.w.net.back_run(l).unwrap().1.last().unwrap();
+    if crate::track::net::path_key(last_back) != inner_w {
+        let side_w = a.w.net.arrive_side(last_back).unwrap() as u32;
+        assert_eq!(a.platform_stop(l, w, side_w, inner_w as u32), 0, "{}", a.issues());
+        a.w.settle_owed();
+    }
     assert!(!a.line_broken(l));
 
     let alts = a.terminal_alt_ends(l);
@@ -769,6 +883,19 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     };
     assert_eq!(leg_slots(&a, xo1), [0, 3], "xo1 must join trunk slots 0 and 3");
     assert_eq!(leg_slots(&a, xo2), [0, 3], "xo2 must join trunk slots 0 and 3");
+    // Lay a turnback crossover near W on the same outer pair (slots 0, 3) and make the mid trunk directional
+    // so both runs use opposite tracks of the outer scissors pair (0, 3).
+    let trunk_w = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4)
+        .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
+        .expect("4-track piece to W");
+    a.set_route_join(&[920.0, 6.0, 980.0, -6.0]);
+    assert_eq!(a.add_route(&[on(trunk_w, 920.0, 0.0), on(trunk_w, 980.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let mid_trunk = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4 && a.w.net.edge_len[e as usize] > 400.0)
+        .expect("mid 4-track trunk");
+    assert_eq!(a.set_tracks_way(&[mid_trunk, mid_trunk, mid_trunk, mid_trunk], &[0, 1, 2, 3], &[2, 2, 1, 1]), 0, "{}", a.issues());
 
     let check_outer = |a: &TrackApi, l: u32, legs: [u32; 2]| -> u32 {
         assert!(!a.line_broken(l));
@@ -810,6 +937,8 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, w, 0, 0), 0, "{}", a.issues());
+    a.w.settle_owed();
     let unused_leg = check_outer(&a, l, [xo1, xo2]);
     let kept_leg = if unused_leg == xo1 { xo2 } else { xo1 };
 

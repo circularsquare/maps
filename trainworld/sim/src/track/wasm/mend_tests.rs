@@ -740,6 +740,8 @@ fn t6592_real_saves_two_track_strokes() {
     });
     let mut saves: Vec<(&'static str, String)> = city_saves().into_iter().collect();
     saves.push(("Leeds", leeds));
+    let mut total_spreading = 0usize;
+    let mut total_failed_ways = 0usize;
     for (name, path) in saves {
         let Some(a) = load_real(&path) else {
             assert_ne!(name, "Leeds", "Leeds save missing at {path}");
@@ -854,7 +856,44 @@ fn t6592_real_saves_two_track_strokes() {
                 }
             }
         }
+        // T-7082: every spreading Terminal end builds both `way_in` and `way_out` and joins its run within 0.5 m.
+        let (mut spreading, mut failed_ways) = (0usize, 0usize);
+        for l in 0..a.w.net.line_count() as u32 {
+            if !a.w.net.line_ok(l) || a.w.net.is_bus(l) || a.w.net.is_ferry(l) {
+                continue;
+            }
+            let Some(ls) = a.drawn_geom(l, 0) else { continue };
+            let live = ls.live_runs();
+            let sent = super::tests::runrows_tests::sent(&a, l);
+            for r in 0..live {
+                let Some(alt) = ls.ends[r].alt else { continue };
+                spreading += 1;
+                let next_r = ls.after(r);
+                let (Some(w_in), Some(w_out)) = (
+                    sent.ways.iter().find(|w| w.run == r as u8 && w.end == 1),
+                    sent.ways.iter().find(|w| w.run == next_r as u8 && w.end == 0),
+                ) else {
+                    eprintln!("T7082 {name} line {l} run {r}: missing way in line_run_rows (in={}, out={})", alt.way_in.len, alt.way_out.len);
+                    failed_ways += 1;
+                    continue;
+                };
+                let r_in = a.run_sampler(l, r, w_in.s0, w_in.s0).sample(w_in.s0).own;
+                let r_out = a.run_sampler(l, next_r, w_out.s1, w_out.s1).sample(w_out.s1).own;
+                let gap_in = (w_in.pts[0][0] - r_in.0).hypot(w_in.pts[0][1] - r_in.1);
+                let gap_out = (w_out.pts.last().unwrap()[0] - r_out.0).hypot(w_out.pts.last().unwrap()[1] - r_out.1);
+                if gap_in >= 0.5 || gap_out >= 0.5 {
+                    eprintln!("T7082 {name} line {l} run {r}: join gap in={gap_in:.3}m out={gap_out:.3}m");
+                    failed_ways += 1;
+                }
+            }
+        }
+        eprintln!("T7082 {name}: {spreading} spreading ends, {failed_ways} failed");
+        total_spreading += spreading;
+        total_failed_ways += failed_ways;
     }
+    eprintln!("T7082 total: {total_spreading} spreading ends, {total_failed_ways} failed");
+    assert!(total_spreading > 0, "expected at least one spreading end across real saves");
+    assert_eq!(total_failed_ways, 0, "spreading ends with unjoined or gapped partner ways");
 }
 
 #[test]

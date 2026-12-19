@@ -196,7 +196,7 @@ mod trackplat_tests;
 #[path = "anchor_tests.rs"]
 mod anchor_tests;
 #[path = "runrows_tests.rs"]
-mod runrows_tests;
+pub(super) mod runrows_tests;
 /// T-4034: the app told each entry's track.
 #[path = "trackdraw_tests.rs"]
 mod trackdraw_tests;

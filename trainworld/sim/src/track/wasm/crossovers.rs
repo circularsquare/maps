@@ -1286,15 +1286,11 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
     let paths: Vec<_> = ls.runs.iter().take(count).map(|r| r.piece_path(net)).collect();
     if paths.iter().any(Vec::is_empty) { return vec![]; }
     let mut used_edge_keys = Vec::new();
-    let mut used_edges = Vec::new();
     for &p in paths.iter().flatten() {
         let e = path_edge(p);
         let k = path_key(p);
         if !used_edge_keys.contains(&(e, k)) {
             used_edge_keys.push((e, k));
-        }
-        if !used_edges.contains(&e) {
-            used_edges.push(e);
         }
     }
     let mut out = vec![];
@@ -1303,62 +1299,48 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         let Some(alt) = ls.ends[r].alt else { continue };
         let run = r as u8;
         let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
-        let (e_stub, slot_alt, alt_track, legs) = (alt.piece, alt.slot_alt, alt.alt_track, alt.legs);
+        let (e_stub, slot_alt, alt_track) = (alt.piece, alt.slot_alt, alt.alt_track);
         if !net.edge_ok(e_stub) {
             continue;
         }
         let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
-        let push_piece_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, slot: usize, w0: f64, w1: f64, dir: u32| {
-            let Some(key) = net.edge_recs.get(pe as usize).and_then(|r| r.recs().get(slot)).map(|r| r.key) else {
-                return;
-            };
+        let push_key_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, key: u8, w0: f64, w1: f64, dir: u32| {
             let tracks: Vec<crate::track::compile::TrackId> = net.piece_tracks(pe).collect();
             let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
             rows.push([pe as f64, at as f64, w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0), dir as f64, stretch as f64, -1.0]);
         };
-        // Step A: emit rows along `alt`'s arrival-side branch on its alternate track slots.
-        for &step in alt.branch() {
-            if !net.edge_ok(step.edge) {
+        // Partner ways' entries not already on either run (replaces separate branch + legs loops).
+        let stub_fwd = alt.branch().first().is_some_and(|s| s.fwd);
+        let mut emitted: Vec<(u32, u8)> = vec![];
+        for &p in alt.way_out.as_slice().iter().chain(alt.way_in.as_slice()) {
+            let (pe, key) = (path_edge(p), path_key(p));
+            if !net.edge_ok(pe) || used_edge_keys.contains(&(pe, key)) || emitted.contains(&(pe, key)) {
                 continue;
             }
-            let (w0, w1) = if step.edge == e_stub {
+            emitted.push((pe, key));
+            let (w0, w1) = if pe == e_stub {
                 if let Some(c) = net.platform_cover(station).into_iter().find(|c| c.piece == e_stub) {
                     let len = net.edge_len[e_stub as usize].max(1e-9);
-                    if step.fwd {
-                        (c.from / len, 1.0)
-                    } else {
-                        (0.0, c.to / len)
-                    }
+                    if stub_fwd { (c.from / len, 1.0) } else { (0.0, c.to / len) }
                 } else {
                     (0.0, 1.0)
                 }
             } else {
                 (0.0, 1.0)
             };
-            if let Some(key_alt) = net.edge_recs.get(step.edge as usize).and_then(|r| r.recs().get(step.alt_slot)).map(|r| r.key) {
-                if !used_edge_keys.contains(&(step.edge, key_alt)) {
-                    let dir = if step.fwd { 0 } else { 1 };
-                    push_piece_row(&mut rows, step.edge, step.alt_slot, w0, w1, dir);
-                }
-            }
+            push_key_row(&mut rows, pe, key, w0, w1, path_dir(p));
         }
         // Step B: continuing half-platform stub at a through node station (non-anchor).
         if net.anchor_of(station).is_none() && net.port_count(station) >= 2 {
             let st_w = if net.edge_a[e_stub as usize] == station { 0 } else { 1 };
             if let Some((e2, w2, s2)) = net.track_on_past_crossover(e_stub, st_w, slot_alt) {
                 if net.edge_ok(e2) {
-                    let half = net.platform_len(station) as f64 * 0.5;
-                    let f = (half / net.edge_len[e2 as usize].max(1e-9)).clamp(0.0, 1.0);
-                    let (w0, w1) = if w2 == 0 { (0.0, f) } else { (1.0 - f, 1.0) };
-                    push_piece_row(&mut rows, e2, s2, w0, w1, if w2 == 0 { 0 } else { 1 });
-                }
-            }
-        }
-        // Step C: any opposing crossover leg not already traversed by `r0` or `r1`.
-        if let Some([xo_trail, xo_face]) = legs {
-            for xo in [xo_trail.0, xo_face.0] {
-                if net.edge_ok(xo) && !used_edges.contains(&xo) {
-                    rows.push([xo as f64, 0.0, 0.0, 1.0, 0.0, stretch as f64, -1.0]);
+                    if let Some(key) = net.edge_recs.get(e2 as usize).and_then(|r| r.recs().get(s2)).map(|r| r.key) {
+                        let half = net.platform_len(station) as f64 * 0.5;
+                        let f = (half / net.edge_len[e2 as usize].max(1e-9)).clamp(0.0, 1.0);
+                        let (w0, w1) = if w2 == 0 { (0.0, f) } else { (1.0 - f, 1.0) };
+                        push_key_row(&mut rows, e2, key, w0, w1, if w2 == 0 { 0 } else { 1 });
+                    }
                 }
             }
         }
