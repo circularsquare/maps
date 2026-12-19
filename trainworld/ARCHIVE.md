@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7138 [P1] {L:checks} Red banners show only real faults (2026-12-19): Diagnosed (notes/T-7138-diagnosis.md): one real drawn gap at Mestre (T-7147), one noise (T-7148), and agents' runs never failing on banners (T-7149).
 - T-6311 [P1] {L:edit-speed} {goal:P2} Stop edits are within 20% of 0.4.7 (2026-12-19): Closed on her feel test on 8800, 12-19: 'stop edits feel good. loads are like, fine. first map is fine.' (the beta exit speed condition, judged by her).
 - T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language (2026-12-19): 0.5.0.4's interface text and changelog (61 keys) translated into 15 languages; shipped in beta 0.5.0.4 on 12-19.
 - T-6477 [P2] {L:map-look} {goal:L4} A stopped train's whole length lies on its track (2026-12-19): Sim sends each run end's walk (line_run_rows walks); app draws stopped trains and terminal overhang from them; rowTails, tailAt, continuingEdge, lineAtX and wayAt extrapolation deleted; trip distance clamped to the run; Rust full 1104 pass; Tallinn on-track rail/alt/past within 0.5 m; Opus visual review pass. Close check (Claude Opus): done. goal L4 still untrue: on converted v0.4 saves, a train still steps sideways between platforms at a v0.4 turning (no crossover). Players can no longer make one in the current build; held by nobody.

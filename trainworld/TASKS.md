@@ -744,6 +744,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7146 [P2] {L:map-look} {after:T-7144} One volume slider for every sound; the Sound toggle goes
   - Context: Her 12-19: remove the Sound toggle and 'just let volume slider drop to 0 which should do the same thing', and 'have the volume slider affect all sounds (including the ui click sounds)'. The slider sits in its own section with Volume in bold. After T-7144 (same panel).
   - Goal: Volume at 0 silences every sound, UI clicks included, and there is no separate Sound toggle.
+- T-7147 [P1] {L:map-look} Line 5 at Mestre joins at the station edge
+  - Context: From T-7138's diagnosis (notes/T-7138-diagnosis.md): T-7025's shared_mid_at pulls a station single toward its own piece's centre line, 16 m off, and T-7104 grew it: a visible jog at the station box edge, 16 px on master (scratch/d7138/venice-line224-z15.7-marked.png). Seoul line 6 likely the same. Fix: cap the pull at half the spacing of the double the single meets.
+  - Goal: No visible jog where a station single meets a double; the drawn-gap banner stays quiet at Mestre and Seoul line 6.
+- T-7148 [P1] {L:map-look} The drawn gap banner counts only gaps a player sees
+  - Context: From T-7138: Line 4 at Mestre (2 px) is noise: a single inside a pair stroke's ink, with no allowance for a pair end. Count a drawn gap only past max(1 px, a quarter line width), give pair ends their allowance, and put banner rows in the diagnostics export. She has raised banners six times since 12-13.
+  - Goal: Banners on her saves name only gaps she can see on the map, and her diagnostics download lists them.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -1186,9 +1192,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7106 [P2] {L:checks} Five-minute service holds most arrivals at the Y terminus
   - Context: checks/t2980-terminus.mjs, its scene now laid the player's way (T-7105): on five-minute service 16 of 23 arrivals are held, mean 40 s, against at most 6 and 20 s; three-train service holds 0 of 22. End stations now stand 3 m short of their track ends (END_PAD). Four older T-3231 expectations also still fail. Needs a diagnosis first.
   - Goal: Know whether placement or train regulation causes the holds, and the check passes without weaker expectations
-- T-7138 [P1] {L:checks} Red banners show only real faults
-  - Context: Her 12-19: 'are these genuinely all real issues? ... ive never erally playtested without getting these. do you guys see these while testing?' Today: I5 drawn gap, 2-5 px, Lines 4 and 5 at Adapazari. Sort each banner kind into real fault or check noise; agents' game runs must fail on any banner.
-  - Goal: Her playtests show no banner unless something is really broken, and agents' game checks see every banner she would
+- T-7149 [P1] {L:checks} {after:T-7148} Agents' game runs fail on banners no open task names
+  - Context: From T-7138: play.mjs treats banners present at start as known and never fails on them, and held-saves.mjs is WASM only, so the drawn check never runs at landing. Proposed: play.mjs fails on any banner unless --banner-task names an open task; a Node check runs the clock worker's sweep on held saves at landing for map, railPolylines and sim track changes.
+  - Goal: A banner an agent's run meets either names an open task or fails the run, and a landing that adds one on a held save is refused.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
