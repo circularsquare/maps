@@ -130,7 +130,7 @@ fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<O
             .then(|| run.len() - 1)
     });
     let at_end = arrivals.iter().any(Option::is_some);
-    let flexible = at_end && crate::track::capacity::turn_places(net, s, false) > 1;
+    let flexible = at_end && crate::track::capacity::turn_places(net, s) > 1;
     if !d.exact && !flexible {
         return (net.side_places(s, side), None);
     }

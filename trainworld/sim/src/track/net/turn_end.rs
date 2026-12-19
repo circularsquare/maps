@@ -240,21 +240,23 @@ impl Network {
     }
 
     /// Decide which platforms a turning end at `station` uses, from its arriving and departing entries, whether the
-    /// player picked a platform (`set`), and the line's paths.
+    /// player picked a platform (`set`), whether to skip blueprint tracks/platforms (`built_only`), and the line's paths.
     pub(in crate::track) fn end_turn(
         &self,
         station: u32,
         arrive: PathEntry,
         depart: PathEntry,
         set: bool,
+        built_only: bool,
         line: [&[PathEntry]; 2],
     ) -> EndTurn {
         let e_stub = path_edge(arrive);
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
         let alt = (|| {
+            let tracks = if built_only { self.built_tracks(e_stub) } else { self.edge_tracks[e_stub as usize] };
             if !self.edge_ok(e_stub)
-                || self.edge_tracks[e_stub as usize] < 2
+                || tracks < 2
                 || set
                 || !is_terminal
                 || !self.turns_back(arrive, depart)
@@ -266,7 +268,7 @@ impl Network {
             let recs = &self.edge_recs[e_stub as usize];
             let slot_used = recs.slot_of(path_key(arrive))? as usize;
             let slot_alt = other_platform_slot(self, station, e_stub, slot_used)?;
-            if !self.slot_has_platform(station, e_stub, slot_alt, false) {
+            if (built_only && recs.recs()[slot_alt].planned) || !self.slot_has_platform(station, e_stub, slot_alt, built_only) {
                 return None;
             }
             let key_alt = recs.recs()[slot_alt].key;

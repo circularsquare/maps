@@ -1135,9 +1135,7 @@ fn shared_track_splits_its_capacity() {
     let short = line(&mut w, &ns[1..4], [8.0, 3.0, 1.0]);
     // the short line's ends turn on both platforms, so the shared track is what limits
     for n in [ns[1], ns[3]] {
-        let mut d = w.net.station_data(n).unwrap();
-        d.upgrades |= super::upgrades::TERMINAL;
-        w.apply(Op::Station { node: n, data: Some(d) }).unwrap();
+        super::wasm::TrackApi::apply_terminal_with_scissors(&mut w, n, true);
     }
     set_counts(&mut w, long, [40, 4, 2]);
     set_counts(&mut w, short, [40, 4, 2]);

@@ -196,7 +196,7 @@ fn t5462_terminal_overlapping_x_scissors() {
     // built (a blueprint station's platforms are not yet track), E turns over both platforms through the X
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(x_at(&a, es), Some((n1, n2)));
-    assert_eq!(turn_places(&a.w.net, es, false), 2);
+    assert_eq!(turn_places(&a.w.net, es), 2);
     let cap = &a.w.svc.cap;
     assert!(cap.res.iter().any(|r| r.node == es && r.kind == ResKind::Terminus), "E turns as a terminus");
     assert!(cap.res.iter().all(|r| r.kind != ResKind::SingleTrack), "the X is terminal throat, not single track");
@@ -207,7 +207,7 @@ fn t5462_terminal_overlapping_x_scissors() {
 #[test]
 fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     use crate::track::capacity::ResKind;
-    use crate::track::runs::{end_platform_set, platform_set, RunStop, Runs};
+    use crate::track::runs::{end_platform_set, RunStop, Runs};
     use crate::track::wasm::runrows::SPREADS_0;
     let x_at = |a: &TrackApi, es: u32| -> Option<(u32, u32)> {
         let xs: Vec<u32> = singles(a).into_iter().filter(|&s| (a.w.net.node_x[ends_of(a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0).collect();
@@ -253,13 +253,10 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert!((term_occ(&a, es) - occ_2).abs() < 1e-9);
 
-    // One-way / balloon with empty runs[1]: run 1 reads run 0; skipped stop maps j via serves scan
+    // One-way / balloon with empty runs[1]: run 1 reads run 0
     let one_way: Runs = [vec![RunStop::pinned(1, 0, None), RunStop::pinned(3, 0, None)], vec![]];
     assert!(end_platform_set(&one_way, 1, 3));
     assert!(!end_platform_set(&one_way, 1, 1));
-    assert!(platform_set(&one_way, &[1, 2, 3], 0, 2, 3));
-    assert!(platform_set(&one_way, &[1, 2, 3], 1, 2, 3));
-    assert!(!platform_set(&one_way, &[1, 2, 3], 0, 1, 2));
 }
 
 fn node_end(n: u32, x: f64, y: f64) -> [f64; 5] {
@@ -656,15 +653,32 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     assert_eq!(singles(&a).len(), singles_before, "toggling Terminal off and on must lay no new crossover");
 }
 
-/// T-7000 (L1): deleting one scissors leg of a Terminal leaves the turning end on one platform across map, station
-/// picture, waiting trains (`end_places`), and bays (`SPREADS_0`), and undo restores both platforms.
+/// T-7000 (L1, L2): deleting one scissors leg of a Terminal leaves the turning end on one platform across map, station
+/// picture, waiting trains (`end_places`), bays (`SPREADS_0`), and capacity (`Terminus` occupancy), and undo restores
+/// both platforms.
 #[test]
 fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
+    use crate::track::capacity::ResKind;
+    use crate::track::params::TERMINUS_MARGIN_S;
+    use crate::track::upgrades;
     use crate::track::wasm::runrows::SPREADS_0;
     let (mut a, _, es, l) = w_e_line(false);
-    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
+
+    let turn_s = a.w.net.line_turn[l as usize] as f64;
+    let occ_1 = upgrades::pooled_turn_s(turn_s, TERMINUS_MARGIN_S, 1.0);
+    let occ_2 = upgrades::pooled_turn_s(turn_s, TERMINUS_MARGIN_S, 2.0);
+    let max_term_occ = |a: &TrackApi| -> f64 {
+        let cap = &a.w.svc.cap;
+        (0..cap.res.len())
+            .filter(|&r| cap.res[r].node == es && cap.res[r].kind == ResKind::Terminus)
+            .flat_map(|r| cap.users_of(r).iter())
+            .filter(|u| u.line == l)
+            .map(|u| u.occ)
+            .fold(0.0_f64, f64::max)
+    };
 
     let e_xos: Vec<u32> = singles(&a)
         .into_iter()
@@ -680,6 +694,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
     assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "before delete: got {}, want {occ_2}", max_term_occ(&a));
 
     assert_eq!(a.delete_edge(unused_leg), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -688,6 +703,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(picture_line_platforms(&a, es, l), 1);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
     assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!((max_term_occ(&a) - occ_1).abs() < 1e-9, "after delete: got {}, want {occ_1}", max_term_occ(&a));
 
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -695,6 +711,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
     assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "after undo: got {}, want {occ_2}", max_term_occ(&a));
 }
 
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the

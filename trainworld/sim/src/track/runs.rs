@@ -239,16 +239,6 @@ pub fn end_pin(runs: &Runs, r: usize, i: usize) -> Pin {
     }
 }
 
-/// Whether service stop `j` of run `r` is at `node` with a player-picked platform (`RunStop::stand().pinned`).
-/// Maps `j` into stored `runs[r]` (falling back to `runs[0]` when empty) with the same `serves` scan as `run_nodes_opt_of`.
-pub fn platform_set(runs: &Runs, stops: &[u32], r: usize, j: usize, node: u32) -> bool {
-    let (run, rev) = if r == 1 && !runs[1].is_empty() { (&runs[1], true) } else { (&runs[0], false) };
-    let idx = if rev { stops.len().checked_sub(1 + j) } else { Some(j) };
-    idx.is_some_and(|i| run_stops_opt_of(run, stops, rev).get(i).is_some_and(|row| {
-        run[row.clone()].iter().any(|s| s.node == node && s.stand().pinned.is_some())
-    }))
-}
-
 /// Whether the arriving end of run `r` is at `node` with a player-picked platform. Where stored `runs[r]` is empty
 /// (a one-way loop whose run 1 is copied from run 0), reads `runs[0]`.
 pub fn end_platform_set(runs: &Runs, r: usize, node: u32) -> bool {

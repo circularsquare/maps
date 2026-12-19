@@ -617,14 +617,15 @@ fn a_reversal_limits_its_line_only_when_tighter_than_its_ends() {
     assert!(partway_limits(&w).is_empty(), "6 an hour is far from full");
     set_rate(&mut w, l, [12.0, 6.0, 3.0]);
     set_terminal(&mut w, t, true);
-    assert!(partway_limits(&w).is_empty(), "a terminal at T: 20 an hour, as at its ends, and the stem is tighter");
+    let got = partway_limits(&w);
+    assert_eq!(got.len(), 1, "E30: partway reversal at a Terminal stays on 1 platform (10/h): {got:?}");
+    assert_eq!((got[0].0, got[0].1), (l, t));
+    assert!((got[0].2 - 10.0).abs() < 1e-9, "E30: partway reversal at a Terminal stays at 10/h: {got:?}");
 }
 
-/// Give station `n` a terminal (T-1281), or take it away.
+/// Give station `n` a terminal (T-1281), or take it away, laying its scissors as the game does.
 fn set_terminal(w: &mut TrackWorld, n: u32, on: bool) {
-    let mut d = w.net.station_data(n).unwrap();
-    d.upgrades = if on { d.upgrades | upgrades::TERMINAL } else { d.upgrades & !upgrades::TERMINAL };
-    w.apply(Op::Station { node: n, data: Some(d) }).unwrap();
+    crate::track::wasm::TrackApi::apply_terminal_with_scissors(w, n, on);
 }
 
 /// T-1281, T-3107, T-5800: a terminal at a through station pools its turns over two platforms and pays `CROSS_TURN_S`
@@ -1358,4 +1359,69 @@ fn t6542_update_scissors_diamond_run1_parity() {
     a.w.settle_owed();
     assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Crossing), "scissors diamond Crossings built incrementally");
     same_as_global(&a.w, "scissors diamond run 1 parity");
+}
+
+/// T-7005 (L2): a line ending unpicked at a non-Terminal quad station gets a 1-place turning resource while the
+/// whole-station pool stays 2; at a 4-track Terminal, an unpicked line's 2-place pair pools a picked line whose
+/// platform is a subset of that pair.
+#[test]
+fn t7000_quad_end_counts_its_own_platforms() {
+    use crate::track::wasm::test_util::scenes;
+    use crate::track::wasm::TrackApi;
+    let terms_at = |a: &TrackApi, st: u32| -> Vec<Vec<(u32, f64)>> {
+        let cap = &a.w.svc.cap;
+        let mut out: Vec<Vec<(u32, f64)>> = (0..cap.res.len())
+            .filter(|&r| cap.res[r].node == st && cap.res[r].kind == ResKind::Terminus)
+            .map(|r| {
+                let mut us: Vec<(u32, f64)> = cap.users_of(r).iter().map(|u| (u.line, u.occ)).collect();
+                us.sort_by_key(|x| x.0);
+                us
+            })
+            .collect();
+        out.sort_by(|a, b| a.len().cmp(&b.len()).then(b[0].1.total_cmp(&a[0].1)));
+        out
+    };
+    let eq_occ = |got: &[(u32, f64)], want: &[(u32, f64)]| {
+        got.len() == want.len() && got.iter().zip(want).all(|(g, w)| g.0 == w.0 && (g.1 - w.1).abs() < 1e-9)
+    };
+
+    let mut s = scenes::four_track();
+    assert_eq!(s.a.remove_line(s.express), 0, "{}", s.a.issue_text());
+    s.a.w.settle_owed();
+
+    let occ_1 = upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0);
+    let occ_2 = upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, 2.0);
+    let occ_4 = upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, 4.0);
+
+    // Non-Terminal quad: whole-station pool is 2, but the one unpicked line gets its own 1-place turning resource.
+    assert_eq!(turn_places(&s.a.w.net, s.st_c), 2);
+    let ts = terms_at(&s.a, s.st_c);
+    assert_eq!(ts.len(), 2, "1-place arrival resource + 2-place pool: {ts:?}");
+    assert!(eq_occ(&ts[0], &[(s.local, occ_1)]), "1-place resource: {:?}", ts[0]);
+    assert!(eq_occ(&ts[1], &[(s.local, occ_2)]), "2-place pool: {:?}", ts[1]);
+
+    // 4-track Terminal: unpicked Local uses its 2-place pair; a second line picked on Local's arrival platform
+    // gets its own 1-place resource and also counts toward Local's 2-place pair (subset pooling) and the 4-place pool.
+    assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
+    let picked = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(picked, &[s.st_a, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Picked".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_exact(picked, true), 0, "{}", s.a.issue_text());
+    let local_arr_key = s.a.w.svc.lines[s.local as usize].ends[0].arrival_key.expect("Local arrival key at C");
+    let end_p = *s.a.w.net.line_runs(picked)[0].last().unwrap();
+    if end_p.place != Some(local_arr_key) {
+        assert_eq!(s.a.platform_stop(picked, s.st_c, end_p.side as u32, local_arr_key as u32), 0, "{}", s.a.issue_text());
+    }
+    s.a.w.settle_owed();
+
+    assert_eq!(turn_places(&s.a.w.net, s.st_c), 4);
+    let mut pair = vec![(s.local, occ_2), (picked, occ_2)];
+    pair.sort_by_key(|x| x.0);
+    let mut pool = vec![(s.local, occ_4), (picked, occ_4)];
+    pool.sort_by_key(|x| x.0);
+    let ts = terms_at(&s.a, s.st_c);
+    assert_eq!(ts.len(), 3, "1-place picked + 2-place pair + 4-place pool: {ts:?}");
+    assert!(eq_occ(&ts[0], &[(picked, occ_1)]), "1-place picked: {:?}", ts[0]);
+    assert!(eq_occ(&ts[1], &pair), "2-place pair pools picked subset: {:?}", ts[1]);
+    assert!(eq_occ(&ts[2], &pool), "4-place whole station pool: {:?}", ts[2]);
+    same_as_global(&s.a.w, "quad terminal subset pooling");
 }

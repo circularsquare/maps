@@ -1353,16 +1353,35 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`Run::platform_span`, T-5801).
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
   the game; no player text mentions a dead end): a train turning back there or reversing partway
-  holds one place for max(turnaround + 60 s, 240 s), pooled over the places the station has
-  (`capacity::turn_places`, `upgrades::pooled_turn_s`). A one-track station has one place. Without a terminal that is one platform track
-  of each pair: 15 an hour at the default 3 minutes. With a **terminal** it is every platform track:
-  30 an hour a pair at 3 minutes and at 2 (never counted quicker than 240 s, so no turnaround
-  setting beats 30). Where the player picked the turn's platform (a clicked platform or an exact stop unless its end is open to any, `runs::platform_set` / `end_platform_set`), the turn stays on that one platform even at a terminal (E30; `capacity::turn_spreads` is false, though the terminal still lays its scissors): `build_nodes` builds one turning resource for the whole station (always, over every turning train at the station's `turn_places`) plus one 1-place turning resource per distinct picked platform whenever a single platform is tighter than the whole station, so lines ending on different picked platforms of a terminal each get that platform's full room while E7's whole-station pool still caps all turns together (T-6542; turning delay is deduplicated per `(line, run, node, position)` in `holds_with` and `line_delays_at`, and `turn_limits` collapses turning resources at one station). Each platform track on a multi-track station adds its own place (see `docs/track-rules.md` E7 for Terminal throat turn legs). Everything a turn takes at its station lives in these Turning resources, owned by the turning lines only: its short throat stub's return leg is excluded from track sections (`throat::turn_holds`), and the turn holds no platform resource of its own. **Turning on another line's platform track** (T-5800): where another line has a platform hold (stopping or passing) on a platform track a turn stands on — any platform track with a terminal, else the turn's arrival track — the turn adds `CROSS_TURN_S` (25 s) once per turn after pooling (so a terminal's second place does not halve it: 13.6 an hour plain, 24.8 with a terminal; a partway reversal pays half each way, once per round trip). Through trains do not load the turn and are never limited by it. Turning on a track of its own (a bay, pocket or stub no through line uses) pays nothing extra. A track end with
+  holds one place for max(turnaround + 60 s, 240 s), pooled over the places it can stand on
+  (`upgrades::pooled_turn_s`). E7's whole-station pool (`capacity::turn_places`) is 1 at a one-track
+  station, every platform track at a **terminal**, and half the platform tracks elsewhere (15 an hour
+  per place at the default 3 minutes, 30 an hour across a terminal's pair at 3 minutes and at 2; never
+  counted quicker than 240 s, so no turnaround setting beats 30). Each turn carries its own platform
+  set (E30, T-7000/T-7005): a run end takes its arrival platform track from `LineSvc::ends` (`Network::end_turn`),
+  plus its partner track where the line ends unpicked (`runs::end_platform_set` false) at a terminal
+  and scissors or a branch join them; a partway reversal stands on its arrival platform track alone.
+  `build_nodes` builds one turning resource for the whole station (always, over every turning train at
+  `turn_places`) plus one turning resource per distinct smaller platform set a turn uses, sized by that
+  set and pooling every turn whose set is a subset of it. Thus picked ends, terminals missing a scissors
+  leg, non-terminal quad ends, and 3+-track terminal pairs each count the platforms their trains actually
+  use, while E7's whole-station pool still caps all turns together (T-6542; turning delay is deduplicated
+  per `(line, run, node, position)` in `holds_with` and `line_delays_at`, and `turn_limits` collapses
+  turning resources at one station). Each platform track on a multi-track station adds its own place to
+  the pool (see `docs/track-rules.md` E7 for Terminal throat turn legs). Everything a turn takes at its
+  station lives in these Turning resources, owned by the turning lines only: its short throat stub's
+  return leg is excluded from track sections (`throat::turn_holds`), and the turn holds no platform
+  resource of its own. **Turning on another line's platform track** (T-5800): where another line has a
+  platform hold (stopping or passing) on a platform track in the turn's platform set, the turn adds
+  `CROSS_TURN_S` (25 s) once per turn after pooling (so a terminal's second place does not halve it:
+  13.6 an hour plain, 24.8 with a terminal; a partway reversal pays half each way, once per round trip).
+  Through trains do not load the turn and are never limited by it. Turning on a track of its own (a bay,
+  pocket or stub no through line uses) pays nothing extra. A track end with
   no station has one place. Unused blueprint extensions add no active platform capacity. All of it is wire
   kind 3, so the hint is "build a terminal" without one and "turn some trains at another station" with one.
-  **A reversal partway turns like a line's end** (T-4178, Anita 2026-11-24): a line holds a place no
-  longer a round trip than one turn, so a reversal, turned by each direction, counts half a turn each
-  way (15 an hour at 3 minutes, 30 with a terminal, as at its ends). No track section joins across the
+  **A reversal partway turns on its arrival platform track** (T-4178, Anita 2026-11-24; T-7005): a line
+  holds a place no longer a round trip than one turn, so a reversal, turned by each direction, counts
+  half a turn each way (15 an hour at 3 minutes, even at a terminal). No track section joins across the
   turn; the stretch a switchback runs out and back over carries each train twice each way, so at 160 km/h it
   takes 12.5 an hour, fewer than the turn's 15. A line's own trains at the turn and on that stretch are one
   stream (Delay, below), with no wait until it is full, as at its end. The map's reversal icon shows only where the turn limits its line (`Capacity::turn_limits`,

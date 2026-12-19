@@ -86,6 +86,19 @@ impl TrackApi {
         if built { self.commit(op, EditMode::charged()) } else { self.run(op) }
     }
 
+    #[cfg(test)]
+    pub(crate) fn apply_terminal_with_scissors(w: &mut crate::track::world::TrackWorld, n: u32, on: bool) {
+        let mut d = w.net.station_data(n).unwrap();
+        d.upgrades = if on { d.upgrades | upgrades::TERMINAL } else { d.upgrades & !upgrades::TERMINAL };
+        let base = Op::Station { node: n, data: Some(d) };
+        let mut a = TrackApi::of_world(std::mem::replace(w, crate::track::world::TrackWorld::new(crate::track::net::Network::new(0.0, 0.0, true))));
+        let (extra, _, _, _) = a.plan_terminal_scissors_ops(std::slice::from_ref(&base), &[n], on);
+        *w = a.into_world();
+        let mut all = vec![base];
+        all.extend(extra);
+        w.apply(if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) }).unwrap();
+    }
+
     fn node_upgrade_price(&self, node: u32, bit: u8) -> f64 {
         let net = &self.w.net;
         let i = node as usize;

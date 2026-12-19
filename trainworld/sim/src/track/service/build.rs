@@ -538,7 +538,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                         return crate::track::net::EndTurn::default();
                     };
                     let set = crate::track::runs::end_platform_set(line_runs, r, station);
-                    net.end_turn(station, net.d_path_entry(a), net.d_path_entry(d), set, line)
+                    net.end_turn(station, net.d_path_entry(a), net.d_path_entry(d), set, running, line)
                 });
             }
             ls.ok = detail == RailDetail::Timed;

@@ -620,22 +620,22 @@ pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
     }).max().unwrap_or(1)
 }
 
-/// E7, E30: whether a turn at `n` spreads across every platform track of a Terminal (only where left to the game).
-pub(super) fn turn_spreads(net: &Network, n: u32, set: bool) -> bool {
-    !set && net.station_upgrades(n) & upgrades::TERMINAL != 0
-}
-/// E7, E30: places a turning train can stand at `n`: every platform track where `turn_spreads`, 1 where `set` or one track, else half.
-pub(super) fn turn_places(net: &Network, n: u32, set: bool) -> u8 {
+/// E7: whole-station turning places at `n` (every platform track at a Terminal, half elsewhere, at least 1).
+pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
     let tracks = net.platform_tracks(n);
-    if tracks <= 1 || set { 1 } else if turn_spreads(net, n, set) { tracks } else { tracks.div_ceil(2) }
+    if tracks <= 1 { 1 } else if net.station_upgrades(n) & upgrades::TERMINAL != 0 { tracks } else { tracks.div_ceil(2) }
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
-type TermUse = (u32, u32, u8, f64, Option<u8>, bool, bool); // node, line, run, at, arrival track, picked, partway
-/// Record a turn of line `l`'s run `r` at `n`: arrival platform track, whether picked, and whether partway.
-fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, set: bool, partway: bool, term: &mut Vec<TermUse>) {
-    let track = arrive.and_then(|p| net.stop_point_as(n, net.d_arrive_side(p).unwrap_or(0), net.d_track(p.edge()), running)).map(|sp| sp.key);
-    term.push((n, l as u32, r, at, track, set, partway));
+type TermUse = (u32, u32, u8, f64, u32, bool); // node, line, run, at, platform key bitmask, partway
+/// Record a turn of line `l`'s run `r` at `n`: platform key bitmask (arrival track, plus `alt` where the end spreads) and whether partway.
+fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, alt: Option<TrackId>, running: bool, partway: bool, term: &mut Vec<TermUse>) {
+    let side = arrive.and_then(|p| net.d_arrive_side(p)).unwrap_or(0);
+    let arr_key = arrive.and_then(|p| net.stop_point_as(n, side, net.d_track(p.edge()), running)).map(|sp| sp.key);
+    let alt_key = alt.and_then(|t| net.stop_point_as(n, 1 - side, t, running)).map(|sp| sp.key);
+    debug_assert!(alt.is_none() || (alt_key.is_some() && alt_key != arr_key), "alt track {alt:?} at station {n} disagreed with arrival key {arr_key:?} -> {alt_key:?}");
+    let mask = arr_key.map_or(0, |k| 1u32 << k) | alt_key.map_or(0, |k| 1u32 << k);
+    term.push((n, l as u32, r, at, mask, partway));
 }
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
@@ -656,12 +656,12 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let inner = net.d_inner_to(run.segs[k - 1]);
                 if !in_n(n) || (inner && net.anchor_of(n).is_none()) { continue; }
                 if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
-                    // T-797: reversing partway turns as a line's end does, a run end's turn at the run end, a shunt on `h` (`throat::SHUNT`).
-                    let stand = run.stop_at(k).map(|(j, offset)| (offset, super::runs::platform_set(net.line_runs(l as u32), net.line_stops(l as u32), r, j, n)))
-                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| (x.1, false)));
-                    if let Some((stand, set)) = stand {
+                    // T-797: reversing partway turns on its arrival platform track; a run end's turn at the run end, a shunt on `h` (`throat::SHUNT`).
+                    let stand = run.stop_at(k).map(|(_, offset)| offset)
+                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| x.1));
+                    if let Some(stand) = stand {
                         let at = stand - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
-                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, set, true, &mut term);
+                        turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), None, ls.running, true, &mut term);
                     }
                     continue;
                 }
@@ -702,7 +702,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 }
             } else if in_n(n) {
                 let at = run.stop_s.last().unwrap() - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
-                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, super::runs::end_platform_set(net.line_runs(l as u32), r, n), false, &mut term);
+                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.ends[r].alt.map(|a| a.alt_track), ls.running, false, &mut term);
             }
         }
     }
@@ -716,33 +716,31 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         i = end;
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
-    // One turning resource per distinct platform set at a station: whole station always, plus each picked platform
-    // when it is tighter than the whole station (E7, E30); partway reversals divide by their count per line (T-4178).
+    // One turning resource per distinct platform set at a station: whole station always, plus each smaller
+    // platform set a turn uses (E7, E30); partway reversals divide by their count per line (T-4178).
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
         let (n, at) = (term[i].0, &term[i..end]);
         let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
-        let (whole, one) = (turn_places(net, n, false), turn_places(net, n, true));
-        let push_turn = |cap: &mut Capacity, sel: Option<u8>| {
+        let whole = turn_places(net, n);
+        let push_turn = |cap: &mut Capacity, sel: Option<u32>| {
             let (mut cross, mut users) = (false, vec![]);
+            let places = sel.map_or(whole, |m| m.count_ones() as u8);
             for t in at {
-                if sel.is_some() && !(t.5 && t.4 == sel) { continue; }
-                let places = if sel.is_some() || (t.5 && t.4.is_none()) { one } else { whole };
+                if sel.is_some_and(|m| t.4 == 0 || (t.4 & !m) != 0) { continue; }
                 let mut occ = upgrades::pooled_turn_s(net.line_turn[t.1 as usize] as f64, TERMINUS_MARGIN_S, places as f64);
-                if here.iter().any(|x| x.2 != t.1 && (turn_spreads(net, n, t.5) || t.4 == Some(x.1))) { occ += CROSS_TURN_S; cross = true; }
-                if t.6 { occ /= at.iter().filter(|u| u.1 == t.1 && u.6).count() as f64; }
+                if here.iter().any(|x| x.2 != t.1 && (t.4 & (1u32 << x.1)) != 0) { occ += CROSS_TURN_S; cross = true; }
+                if t.5 { occ /= at.iter().filter(|u| u.1 == t.1 && u.5).count() as f64; }
                 users.push(User { line: t.1, run: t.2, owner: true, occ, at: t.3, stop: -1 });
             }
             push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross });
         };
         push_turn(cap, None);
-        if one < whole {
-            let mut keys: Vec<u8> = at.iter().filter_map(|t| t.5.then_some(t.4).flatten()).collect();
-            keys.sort_unstable();
-            keys.dedup();
-            for k in keys { push_turn(cap, Some(k)); }
-        }
+        let mut sets: Vec<u32> = at.iter().map(|t| t.4).filter(|&m| m != 0 && (m.count_ones() as u8) < whole).collect();
+        sets.sort_unstable();
+        sets.dedup();
+        for s in sets { push_turn(cap, Some(s)); }
         i = end;
     }
     moves.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then((a.3, a.4).cmp(&(b.3, b.4))));
