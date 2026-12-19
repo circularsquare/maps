@@ -237,3 +237,13 @@ meanwhile.
   notes/T-6551-plan.md. Closes when she says so on 8800.
 - 12-15 ~09:45, after T-6551 shipped in 0.5.0.3: "still seeing fake crossovers 😕 definitely want to make sure all of these are
   gone eventually." Picture: a grey diagonal between converging single tracks at a junction badge. Save and diagnostics asked for. Her: beta, fresh 0.5.0.3 game, "i tried merging quad track into single"; not reproduced on 8800, which runs the same code (088e66b5), so it depends on the exact drawing, not the build. No save; ask for one if it shows again.
+
+## Turnback between two singles past a split (Berlin, Friesenstrasse)
+
+- Her words: 12-19 morning, playing 0.5.0.4 on 8800: "the berlin crossover still doesn't work... i gave you this exact
+  case, right? it still doesn't use my manually placed crossover. between the two singles. it also doesn't place a
+  crossover automatically if i delete it. how did we not test the case i gave?" Hover: "No room for a turnback
+  crossover at Friesenstrasse". Pictures: `artifacts/trainworld/scratch/orchestrator/berlin-1219/`
+  (`manual-crossover.png`, `no-room-friesenstrasse.png`).
+- Claimed fixes: T-6889 (12-17, "her Friesenstrasse test and the full suite pass").
+- Why it didn't hold: not yet known; T-7112's diagnosis reads it from the code and her save first.

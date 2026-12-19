@@ -706,6 +706,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
+- T-7113 [P2] {L:map-look} Track placement bar is narrower with the same rows (taking, 2026-12-19, agent t7113)
+  - Context: Her 12-19: 'still needlessly wide and could be narrower while still having the same number of rows'. Her mock artifacts/trainworld/scratch/orchestrator/berlin-1219/bar-her-mock.png (now: bar-now.png): row 3 Target max speed and Flyover target max speed, row 4 Tracks with its arrows and Track spacing. ToolBar.tsx. About 20 min, Astra.
+  - Goal: The bar with Advanced open matches her mock: four rows, about as narrow as the widest row
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -891,6 +894,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7026 [P2] {L:track-rework} Terminal button says when a missing crossover stops it
   - Context: Her 12-18 on E30: 'can explainon the terminal button tooltip that it's not actually operating since the crossover is missing.' After T-7005, a Terminal with a missing scissors leg turns trains on one platform at 15/h. Its button's hover says so. Draft: 'A crossover is missing, so trains turn back on one platform'. About 30 min.
   - Goal: A player sees from the Terminal button's hover why their Terminal turns trains on one platform.
+- T-7112 [P1] {L:track-rework} Lines turn back on a crossover between split singles
+  - Context: Repeat (notes/repeats.md 'Turnback between two singles past a split'): on 0.5.0.4 at Berlin's Friesenstrasse a line ignores her manually placed crossover between the two singles, and with it deleted says 'No room for a turnback crossover'. T-6889 claimed this fixed on 12-17. Diagnosis first, on her save, of why T-6889's test missed her case.
+  - Goal: On her Berlin save the line turns back on her crossover, and lays one itself when it's deleted
+- T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused
+  - Context: Her 12-19 on Platz der Luftbruecke (scratch/orchestrator/berlin-1219/sharp-station-split.png): 'should probably not allow this sharp of a thing in the future, we can just refuse the station. i think a little bit of extra sharp slope is fine but this is really sharp.' A new refusal (Track goals 4, 9); her words are the yes. Needs a plan naming the limit.
+  - Goal: A station whose platforms would bend this sharply where a double splits is refused with a message; mildly sharp ones still build
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
