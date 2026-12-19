@@ -104,11 +104,12 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
     if (demandView.peek() !== at) ensure();
   };
 
-  /** Which airports to badge now: Destinations or Total bubbles are on and show the airport's trips. */
+  /** Which airports to badge now: Attractions and airports is on, and Destinations or Total bubbles show the airport's trips. */
   const wanted = () => {
+    const d = display.peek();
     const sel = selection.peek()?.kind;
     const p = purposeFilter.peek();
-    return display.peek().commuters && display.peek().commuterEnd !== "home" && (p === "all" || p === "airport")
+    return d.attractionsAndAirports && d.commuters && d.commuterEnd !== "home" && (p === "all" || p === "airport")
       && !cityOverview.peek() && sel !== "commuters";
   };
 

@@ -228,8 +228,10 @@ hover and clicks. They do not enlarge the station's click target.
   airport badges too). A bubble's hover has no split by trip purpose (Anita, 2026-10-19, T-697).
 - **Airports** [T-448, T-674, `map/airportMarks.ts`]: a small black plane (14 px, a thin white
   halo) on each airport's busiest terminal cell, found from the terminals' own legs (a terminal is a
-  Homes bubble too, as the airport's visitors are counted: below); no bubble of its own. Shown with Destinations or Total under All purposes or Airport, for the focused zone and the
-  nearby zones, hidden while a bubble is selected and in the city overview. Airports are the cells
+  Homes bubble too, as the airport's visitors are counted: below); no bubble of its own. Shown while
+  Settings > Show's "Attractions and airports" is on (default on) [T-7063], with Destinations or
+  Total under All purposes or Airport, for the focused zone and the nearby zones, hidden while a
+  bubble is selected and in the city overview. Airports are the cells
   that receive the airport purpose's legs (500 a day or more), terminal cells within 2.5 km sharing
   one plane. Planes take no clicks (a click reaches the bubble under); the hover, within 8 px of
   the plane (the plane itself, so the job bubbles beside a terminal keep their own hover, T-681),
@@ -244,11 +246,12 @@ hover and clicks. They do not enlarge the station's click target.
   explorer counts them the same way. Trips, rides and totals do not move. Across the zone line
   the visitor share is a flat half of each airport leg (`AIRPORT_RESIDENTS` in `everyday.rs`, read through `airport_visitors()`);
   a selection's airport legs across the zone line keep the terminal as destination.
-- **Attractions** [T-263, `map/attractionMarks.ts`]: a small classical front (12 px, map ink with
-  a land-coloured halo) on each attraction of the world file, with or without bubbles. From zoom
-  12, or 10 with the purpose filter on Attractions (each mark follows its attraction every frame
-  while the camera moves, T-1657); the biggest first as the map zooms in (from 11
-  those of 1M visitors a year, from 12 500,000, from 13 200,000, from 14 all). Hidden in the city
+- **Attractions** [T-263, T-7063, `map/attractionMarks.ts`]: a small classical front (12 px, map ink with
+  a land-coloured halo) on each attraction of the world file, with or without bubbles, while
+  Settings > Show's "Attractions and airports" is on (default on). From zoom 12, or 10 with the
+  purpose filter on Attractions (each mark follows its attraction every frame while the camera
+  moves, T-1657); about the 15 biggest within a screen around each show, more as the map zooms in,
+  and panning never changes which. Hidden in the city
   overview. No clicks (a click reaches what is under). The hover, within 8 px: the name, "About
   17,700 visits per weekday" (the year's visitors on the day shown, the weekend's at social's
   factors), and with a result "34% by train" with the mode bar, from the attractions purpose's legs

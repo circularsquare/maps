@@ -2216,6 +2216,7 @@
   "settingsTab.lineWidth": "Settings, Map: label of the slider for how wide lines and track are drawn. Narrow label.",
   "settingsTab.map": "Settings: section heading for the map's projection, widths and base map.",
   "settingsTab.mapLabels": "Settings, Show: checkbox for the base map's own place and road names.",
+  "settingsTab.attractionsAndAirports": "Settings, Show: checkbox for showing attraction and airport icons on the map.",
   "settingsTab.cores": "Settings, Performance, and the start menu's settings: short label of a slider for how many of the processor's cores (CPU cores) the game calculates trips on, 1 to 5. Narrow.",
   "settingsTab.coresTip": "Hover on the Cores label in Settings and the start menu's settings: explains that the slider picks how many CPU cores are used to calculate trips.",
   "settingsTab.tileCache": "Settings, Performance: short label of a slider for how many map tiles (square pieces of the basemap and terrain) the browser keeps for each map layer after they leave the screen, 8 to 60. Narrow.",

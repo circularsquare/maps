@@ -160,6 +160,9 @@ export function SettingsTab() {
         <Check checked={d.hillshade} onChange={(v) => setDisplay("hillshade", v)}>
           <span data-tip={t("settingsTab.terrainTip")}>{t("settingsTab.terrain")}</span>
         </Check>
+        <Check checked={d.attractionsAndAirports} onChange={(v) => setDisplay("attractionsAndAirports", v)}>
+          {t("settingsTab.attractionsAndAirports")}
+        </Check>
       </div>
       {/* T-3420, T-4400, T-4406: every level and kind of line lit; a click hides its track, lines, stations and trains while the page is open */}
       <div class="level-show" data-search-alias="settingsSearch.aliasLevels">

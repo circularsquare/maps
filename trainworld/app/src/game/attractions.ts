@@ -8,7 +8,7 @@ import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days
 import { PURPOSE_DAYS } from "./purposeTable";
 import { patientFetch } from "../workers/patientFetch";
 
-/** Numeric columns of every attraction in the world, largest first: what the demand workers need. */
+/** Numeric columns of every attraction in the world, rows with a figure first, each part largest first: what the demand workers need. */
 export interface AttractionPoints {
   n: number;
   lng: Float64Array;
@@ -67,7 +67,7 @@ function packAttractions(rows: Row[]): Attractions {
 let data: Promise<Attractions> | null = null;
 let loaded: AttractionPoints = EMPTY_ATTRACTIONS;
 
-/** Every attraction in the world, largest first; empty if the file does not load. */
+/** Every attraction in the world, rows with a figure first, each part largest first; empty if the file does not load. */
 export function loadAttractions(): Promise<Attractions> {
   return (data ??= patientFetch(ATTRACTIONS_URL)
     .then((r) => (r.ok ? (r.json() as Promise<{ rows: Row[] }>) : Promise.reject(new Error(`attractions: ${r.status}`))))

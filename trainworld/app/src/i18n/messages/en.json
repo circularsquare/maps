@@ -2187,6 +2187,7 @@
   "search.placeKind": "{kind, select, city {City} town {Town} borough {Borough} neighborhood {Neighborhood} village {Village} other {Place}}",
   "search.station": "Station",
   "search.lineListMore": "{names} and {n} more",
+  "settingsTab.attractionsAndAirports": "Attractions and airports",
   "settingsTab.average": "Average",
   "settingsTab.basemap": "Base map",
   "settingsTab.basemapTip": "Base map contrast",

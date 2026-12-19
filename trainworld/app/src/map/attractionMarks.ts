@@ -1,11 +1,12 @@
-// A mark on each attraction (T-263, docs/ui-map.md "Attractions"), with a hover of its name, its
-// visits a day and how many come by train. The bigger ones show first as the map zooms in; with the
-// purpose filter on Attractions they show from further out. The share by train is the attractions
-// purpose's legs at the attraction's cell (the cell the demand layer gave it, the nearest within
-// 2 km), so two attractions in one cell share it.
+// A mark on each attraction (T-263, T-7063, docs/ui-demand-views.md "Attractions"), with a hover of
+// its name, its visits a day and how many come by train. Each attraction shows from the zoom where
+// fewer than ON_SCREEN (15) bigger attractions lie within a screen-sized box centred on it, so
+// panning never changes which marks show and more appear as the map zooms in; with the purpose
+// filter on Attractions they show from further out. The share by train is the attractions purpose's
+// legs at the attraction's cell (the cell the demand layer gave it, the nearest within 2 km), so
+// two attractions in one cell share it.
 
 import { effect } from "@preact/signals";
-import * as maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, widenBox, worldFrameEpoch, zoneBox, type CityId } from "../game/cities";
 import { attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
@@ -14,7 +15,7 @@ import { count } from "../game/format";
 import { t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
 import { nearbyZones } from "../game/zones";
-import { purposeFilter, shownDay, shownDayPhrase } from "../game/ui";
+import { display, purposeFilter, shownDay, shownDayPhrase } from "../game/ui";
 import { addFinder } from "./demandHover";
 import { modeBar } from "./modeBar";
 import { cityOverview } from "./intercityView";
@@ -31,8 +32,11 @@ const REACH_M = 2000;
 /** The zoom from which attractions show, and from which with the purpose filter on Attractions. */
 const MIN_ZOOM = 12;
 const MIN_ZOOM_FILTERED = 10;
-/** The smallest attraction shown at a zoom (visitors a year): the big ones first. */
-const smallestAt = (zoom: number) => (zoom >= 14 ? 0 : zoom >= 13 ? 200_000 : zoom >= 12 ? 500_000 : zoom >= 11 ? 1_000_000 : 2_000_000);
+/** Each attraction shows from the zoom where fewer than this many bigger ones lie in a screen-sized box around it (T-7063). */
+const ON_SCREEN = 15;
+const RAD = Math.PI / 180;
+/** MapLibre CSS px across the world at the floor zoom (512 px tiles). */
+const FLOOR_PX = 512 * 2 ** MIN_ZOOM_FILTERED;
 
 interface Modes { train: number; walk: number; drive: number; none: number }
 
@@ -45,7 +49,62 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   box.appendChild(plane);
   const throttle = new PlaceThrottle(() => overlay.moving);
   let all: Attractions = EMPTY_ATTRACTIONS;
-  void loadAttractions().then((a) => { all = a; place(); });
+  let mx = new Float64Array(0), my = new Float64Array(0);
+  let gridW = 0, gridH = 0, halfW = 0, halfH = 0, cellW = 0, cellH = 0;
+  let grid = new Map<string, number[]>();
+  let memo = new Float32Array(0);
+
+  /** Zoom from which attraction `i` has fewer than `ON_SCREEN` bigger attractions in a screen-sized box around it. */
+  const showsFrom = (i: number): number => {
+    const w = overlay.cssW, h = overlay.cssH;
+    if (w !== gridW || h !== gridH || memo.length !== all.n) {
+      gridW = w;
+      gridH = h;
+      halfW = Math.max(1, w) / 2 / FLOOR_PX;
+      halfH = Math.max(1, h) / 2 / FLOOR_PX;
+      cellW = 2 * halfW;
+      cellH = 2 * halfH;
+      grid = new Map<string, number[]>();
+      for (let k = 0; k < all.n; k++) {
+        const key = `${Math.floor(mx[k] / cellW)},${Math.floor(my[k] / cellH)}`;
+        (grid.get(key) ?? grid.set(key, []).get(key)!).push(k);
+      }
+      memo = new Float32Array(all.n).fill(NaN);
+    }
+    const cached = memo[i];
+    if (!Number.isNaN(cached)) return cached;
+    const xi = mx[i], yi = my[i], vi = all.visitors[i];
+    const cx = Math.floor(xi / cellW), cy = Math.floor(yi / cellH);
+    const ts: number[] = [];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const bucket = grid.get(`${cx + dx},${cy + dy}`);
+        if (!bucket) continue;
+        for (const j of bucket) {
+          const vj = all.visitors[j];
+          if (vj < vi || (vj === vi && j >= i)) continue;
+          const t = Math.max(Math.abs(mx[j] - xi) / halfW, Math.abs(my[j] - yi) / halfH);
+          if (t <= 1) ts.push(t);
+        }
+      }
+    }
+    if (ts.length < ON_SCREEN) return (memo[i] = MIN_ZOOM_FILTERED);
+    ts.sort((a, b) => a - b);
+    return (memo[i] = MIN_ZOOM_FILTERED - Math.log2(ts[ON_SCREEN - 1]));
+  };
+
+  void loadAttractions().then((a) => {
+    all = a;
+    mx = new Float64Array(a.n);
+    my = new Float64Array(a.n);
+    for (let i = 0; i < a.n; i++) {
+      mx[i] = (a.lng[i] + 180) / 360;
+      const s = Math.sin(a.lat[i] * RAD);
+      my[i] = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+    }
+    gridW = gridH = 0;
+    place();
+  });
   /** each zone's attractions (by index into `all`) with the cell the demand layer gave them */
   const cellsOf = new Map<CityId, Map<number, number>>();
   /** each zone's attractions' legs by mode on a day, and the result they were read from */
@@ -95,7 +154,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
 
   const minZoom = () => (purposeFilter.peek() === "attractions" ? MIN_ZOOM_FILTERED : MIN_ZOOM);
   const ensure = () => {
-    if (map.getZoom() < minZoom() || cityOverview.peek() || !demandView.peek()) return;
+    if (!display.peek().attractionsAndAirports || map.getZoom() < minZoom() || cityOverview.peek() || !demandView.peek()) return;
     const focus = activeCity.peek(), day = shownDay.peek();
     void load(focus, true, day);
     for (const id of nearbyZones.peek()) if (id !== focus) void load(id, false, day);
@@ -129,42 +188,40 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     throttle.done();
     shown = [];
     const z = map.getZoom();
-    if (all.n && z >= minZoom() && !cityOverview.peek()) {
-      const b = map.getBounds(), smallest = smallestAt(z);
-      const w0 = b.getWest(), e0 = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth();
-      const { n: total, lng, lat, visitors } = all;
-      for (let i = 0; i < total; i++) {
-        if (visitors[i] < smallest) break;
-        if (lng[i] >= w0 && lng[i] <= e0 && lat[i] >= s0 && lat[i] <= n0) shown.push(i);
-      }
-    }
-    if (!shown.length && !drawn) return;
     const w = overlay.cssW, h = overlay.cssH;
     let k = 0;
-    for (const i of shown) {
-      const alng = all.lng[i], alat = all.lat[i];
-      const { x, y } = map.project([alng, alat]);
-      if (x < -SIZE || y < -SIZE || x > w + SIZE || y > h + SIZE || hiddenOnGlobe(alng, alat)) continue;
-      let m = marks[k];
-      if (!m) {
-        const el = document.createElement("div");
-        el.className = "attraction-mark";
-        el.innerHTML = `<svg viewBox="0 0 16 16"><path d="${MARK_PATH}" /></svg>`;
-        plane.appendChild(el);
-        m = marks[k] = { el, mx: 0, my: 0, t: "", gone: false, lng: 0, lat: 0 };
+    if (display.peek().attractionsAndAirports && all.n && z >= minZoom() && !cityOverview.peek() && w > 0 && h > 0) {
+      const b = map.getBounds();
+      const w0 = b.getWest(), e0 = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth();
+      const { n: total, lng, lat } = all;
+      for (let i = 0; i < total; i++) {
+        const alng = lng[i], alat = lat[i];
+        if (alng < w0 || alng > e0 || alat < s0 || alat > n0) continue;
+        if (z < showsFrom(i)) continue;
+        const { x, y } = map.project([alng, alat]);
+        if (x < -SIZE || y < -SIZE || x > w + SIZE || y > h + SIZE || hiddenOnGlobe(alng, alat)) continue;
+        shown.push(i);
+        let m = marks[k];
+        if (!m) {
+          const el = document.createElement("div");
+          el.className = "attraction-mark";
+          el.innerHTML = `<svg viewBox="0 0 16 16"><path d="${MARK_PATH}" /></svg>`;
+          plane.appendChild(el);
+          m = marks[k] = { el, mx: 0, my: 0, t: "", gone: false, lng: 0, lat: 0 };
+        }
+        m.mx = mx[i];
+        m.my = my[i];
+        m.lng = alng;
+        m.lat = alat;
+        if (m.gone) m.el.style.visibility = "";
+        m.gone = false;
+        if (k >= drawn) m.el.style.display = "";
+        const t = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+        if (m.t !== t) m.el.style.transform = m.t = t;
+        k++;
       }
-      const c = maplibregl.MercatorCoordinate.fromLngLat([alng, alat]);
-      m.mx = c.x;
-      m.my = c.y;
-      m.lng = alng;
-      m.lat = alat;
-      if (m.gone) m.el.style.visibility = "";
-      m.gone = false;
-      if (k >= drawn) m.el.style.display = "";
-      const t = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      if (m.t !== t) m.el.style.transform = m.t = t;
-      k++;
     }
+    if (!k && !drawn) return;
     for (let i = k; i < drawn; i++) marks[i].el.style.display = "none";
     drawn = k;
   };
@@ -174,6 +231,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
 
   let epoch = -1;
   effect(() => {
+    display.value.attractionsAndAirports;
     purposeFilter.value;
     cityOverview.value;
     nearbyZones.value;
