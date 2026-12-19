@@ -301,7 +301,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
   - Other: notes/T-7011.md (the trace)
 - T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
-  - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Opus read-and-probe design round first; about 1.2 s off Daebang's click.
+  - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Plan: notes/T-7103-design.md (a cost-free reachability pass skips slots both searches find unroutable). About 85 min, Neon.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
 - T-7122 [P2] {L:edit-speed} Long lines and long deletes don't freeze the game
@@ -788,7 +788,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7129 [P1] {L:memory} The money history stays cheap however long a game runs
+- T-7129 [P1] {L:memory} The money history stays cheap however long a game runs (taking, 2026-12-19, agent t7129)
   - Context: Her 12-19 player report (5 game years, laggy). Diagnosis (notes/T-7129-diagnosis.md): only the per-region money ledgers grow with game time; every game hour and edit copies and diffs them whole, and once folding starts each game day re-sends a 3.2 MB patch. About 11% of the clock worker on Asia-sized saves; not that player's lag (a big network on a weak laptop). Needs a plan.
   - Goal: Hourly and edit posts send only the ledger days that changed; no whole-history patch per game day; the year-1 peak is gone
 - T-7136 [P1] {L:memory} {after:T-7129} Old money days fold into weeks right away
