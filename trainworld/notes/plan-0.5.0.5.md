@@ -18,8 +18,9 @@ and ship the changelog items that landed after 0.5.0.4's cut. Track and speed st
 | T-7118 (P1) | Track that looks joined counts as joined: no "no route" and loops that close (about 12 reports, 8+ players) | No cause found; needs a player's save first |
 | T-7121 (P1) | Two players' saves that send them back to the menu on opening open properly | Not started; saves can come from the server |
 | T-6311 (P1) | Stop edits within 20% of 0.4.7 on the three test saves | Mostly landed; her feel test on 8800 decides, T-6837 waits for NYC packs |
-| T-6477 | A stopped train's whole length lies on its track | A diagnosis is running for one failing test; then a Neon run, screenshots and landing |
-| T-7113 | Her narrower placement bar | Code done; visual review said the bar is still about 95 px too wide; sent back |
+| T-7129 (P1) | The money history stays cheap however long a game runs (about 11% of the clock on Asia-sized saves; her 12-19 made it P1) | Opus planner writing the plan |
+| T-6477 | A stopped train's whole length lies on its track | Landed 12-19 (c852) |
+| T-7113 | Her narrower placement bar | Landed 12-19 |
 | T-7117 | Setting a single track one-way carries past a crossover | After T-7112, 40 min |
 | T-7128 | A branch laid on a split single (goal T2) | After T-7112 |
 | T-7114 | A station bent too sharply where track splits is refused (her words are the yes) | Needs a plan naming the limit |
