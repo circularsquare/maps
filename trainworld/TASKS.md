@@ -738,13 +738,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
-- T-7090 [P2] {L:map-look} False drawn-gap warning on her Leeds save after T-7029
-  - Context: T-7084's worker on master (after T-7029's fix): her Leeds day-26 save (artifacts/trainworld/scratch/t7082/fetched/) opens with 'I5 drawn gap, since opening: 2 places, worst 8.12 px, line 10 Line 11' at -1.5411, 53.7889, pieces 122-128 and 126-122, run 0, pair, banded. Diagnose first: a real drawn gap or the check measuring wrong.
-  - Goal: Her Leeds save opens with no I5 warning, or the gap it names is fixed on the map.
-- T-7091 [P2] {L:map-look} High speed's middle turns solid early in the parting (taking, 2026-12-19, agent t7091)
-  - Context: Her 12-18 23:41: 'the fading from white line in the middle to solid in the middle needs to happen more before the tracks start thinning. like maybe fade the solid in the middle in the first 25% of the fade.' Landing 1 of the T-7025 top block: HSR_SOLID_BY = 0.25 on the three t fades, about 20 min, app.
-  - Goal: On high speed track the middle is solid by a quarter of the way through the parting, before the tracks thin.
-  - Other: notes/T-7025-plan.md
+- T-7090 [P1] {L:map-look} Lines sharing a ribbon don't jump sides at a station split
+  - Context: Her I5 banners 12-19 (44 places on a world save, Leeds day-26 Line 11). Real, from unreleased T-7021: a split drawn with its host pair has one drawn point, and lineSlots (ribbonSlots.ts) compares it against the other stroke's two rail ends, so the ends never join and the slot jumps 4-8 px. Fix: join stroke ends where they are drawn. notes/T-7090-diagnosis.md. About 30 min.
+  - Goal: Lines in a ribbon cross a station split without a sideways jump, and her Leeds and world saves show no I5 there.
+  - Other: notes/T-7090-diagnosis.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
