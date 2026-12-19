@@ -715,10 +715,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7025 [P2] {L:map-look} Lines on one track of a double stay inside it
-  - Context: Landing 2 of notes/T-7025-plan.md; landings 1 and 3 are T-7027 and T-7028. Check notes/T-7025-check.md failed only here: her ask a-2026-12-18-31 (lines shift toward a double's middle at mid zoom) and 10 missed Strokes.lane stride-2 readers. Starts after her answer and T-7021.
-  - Goal: Crossovers, splits and station approaches stay inside the pair's outline at every zoom, meeting at one endpoint.
-  - Other: notes/T-7025.md
+- T-7025 [P2] {L:map-look} Singles and approaches leaving a double start where the double is drawn
+  - Context: Where a double splits into two singles (her Leeds pictures 12-18 and 12-19) or tracks leave a station, the singles stick out of the double's line at z15.5-16.5, because the double is drawn narrower than its tracks there. Task 2 of the top block of notes/T-7025-plan.md (her 12-19: shift, no width change), about 100 min, Neon.
+  - Goal: Lines leaving a double start exactly where the double's tracks are drawn and ease out over 30 m, through one shift every reader uses, with no width changes.
+  - Other: notes/T-7025-plan.md; notes/T-7025-check3.md
 - T-7063 [P3] {L:map-look} Only the biggest attractions show on screen
   - Context: Her 12-18, with a Paris screenshot after world data added more attractions: 'i think theres maybe too many displayed in some cities like paris. i think it'd be nice to only show the biggest like 15 or so on screen.' Rank by visitors among those in view.
   - Goal: At most about 15 attraction icons show in view, the biggest by visitors; the rest appear as you zoom in.
@@ -741,7 +741,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7090 [P2] {L:map-look} False drawn-gap warning on her Leeds save after T-7029
   - Context: T-7084's worker on master (after T-7029's fix): her Leeds day-26 save (artifacts/trainworld/scratch/t7082/fetched/) opens with 'I5 drawn gap, since opening: 2 places, worst 8.12 px, line 10 Line 11' at -1.5411, 53.7889, pieces 122-128 and 126-122, run 0, pair, banded. Diagnose first: a real drawn gap or the check measuring wrong.
   - Goal: Her Leeds save opens with no I5 warning, or the gap it names is fixed on the map.
-- T-7091 [P2] {L:map-look} High speed's middle turns solid early in the parting
+- T-7091 [P2] {L:map-look} High speed's middle turns solid early in the parting (taking, 2026-12-19, agent t7091)
   - Context: Her 12-18 23:41: 'the fading from white line in the middle to solid in the middle needs to happen more before the tracks start thinning. like maybe fade the solid in the middle in the first 25% of the fade.' Landing 1 of the T-7025 top block: HSR_SOLID_BY = 0.25 on the three t fades, about 20 min, app.
   - Goal: On high speed track the middle is solid by a quarter of the way through the parting, before the tracks thin.
   - Other: notes/T-7025-plan.md
@@ -1157,10 +1157,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-7085 [P1] {L:checks} Landings take minutes, not half an hour (taking, 2026-12-18, agent t7085)
-  - Context: Her 12-18 23:12: 'we need to cut this down. we shouldn't need to test 40 saves.' T-6488's landing: close check ~3 min, then full Rust tests ~6 min, then 40 held saves ~15 min, one after another. Landing 1 of notes/T-7085-plan.md: 8 held saves at landing, all 40 at release prep; light WASM without wasm-opt; the close check in the background, reusing the worker's draft verdict. About 60 min, Astra.
-  - Goal: A landing that touches the load path takes about 10 minutes, not 25; one with no sim change, about 1-2.
-  - Other: notes/T-7085-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
