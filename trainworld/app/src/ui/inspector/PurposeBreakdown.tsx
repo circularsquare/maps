@@ -5,13 +5,13 @@ import { t, tList, tSeries } from "../../i18n";
 import { pctWhole } from "../../game/tripText";
 import { hourSpan, PERIODS } from "../../game/periods";
 import { shownDayPhrase } from "../../game/ui";
-import { purposeColour, shownName } from "../../game/purposes";
+import { purposeColour, purposeName, shownKey, type PurposeKey } from "../../game/purposes";
 import { Spinner } from "../Spinner";
 
 const LABELS = PERIODS.map((p) => hourSpan(p.from, p.to));
 const HOURS = PERIODS.map((p) => p.to - p.from);
 
-type Row = { name: string; outward: number[]; returning: number[]; total: number };
+type Row = { key: PurposeKey; name: string; outward: number[]; returning: number[]; total: number };
 
 function PurposePie({ rows, total, rail }: { rows: Row[]; total: number; rail: boolean }) {
   let angle = 0;
@@ -25,12 +25,12 @@ function PurposePie({ rows, total, rail }: { rows: Row[]; total: number; rail: b
         angle += sweep;
         const point = (a: number) => `${50+48*Math.sin(a)} ${50-48*Math.cos(a)}`;
         return sweep >= 2*Math.PI-1e-8
-          ? <circle key={p.name} cx="50" cy="50" r="48" fill={purposeColour(p.name)} data-tip={words(p)} />
-          : <path key={p.name} d={`M 50 50 L ${point(start)} A 48 48 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(angle)} Z`} fill={purposeColour(p.name)} data-tip={words(p)} />;
+          ? <circle key={p.key} cx="50" cy="50" r="48" fill={purposeColour(p.key)} data-tip={words(p)} />
+          : <path key={p.key} d={`M 50 50 L ${point(start)} A 48 48 0 ${sweep > Math.PI ? 1 : 0} 1 ${point(angle)} Z`} fill={purposeColour(p.key)} data-tip={words(p)} />;
       })}
     </svg>
     <ul class="purpose-legend">
-      {rows.map(p => <li key={p.name} data-tip={words(p)}><i class="sw" style={{background: purposeColour(p.name)}} /><span>{p.name}</span><b>{pct(p.total)}</b></li>)}
+      {rows.map(p => <li key={p.key} data-tip={words(p)}><i class="sw" style={{background: purposeColour(p.key)}} /><span>{p.name}</span><b>{pct(p.total)}</b></li>)}
     </ul>
   </div>;
 }
@@ -64,29 +64,29 @@ export function PurposeBreakdown({ purposes }: { purposes?: PurposeTrips[] }) {
   // T-192: the model's school and university are one row, "School"
   let rows: Row[] | undefined;
   if (purposes) {
-    const byName = new Map<string, Row>();
+    const byKey = new Map<PurposeKey, Row>();
     for (const p of purposes) {
-      const name = shownName(p.name), outward = periodCounts(p.outward), returning = periodCounts(p.returning);
-      const r = byName.get(name);
-      if (!r) byName.set(name, { name, outward, returning, total: 0 });
+      const key = shownKey(p.key), outward = periodCounts(p.outward), returning = periodCounts(p.returning);
+      const r = byKey.get(key);
+      if (!r) byKey.set(key, { key, name: purposeName(key), outward, returning, total: 0 });
       else outward.forEach((v, q) => { r.outward[q] += v; r.returning[q] += returning[q]; });
     }
-    rows = [...byName.values()];
+    rows = [...byKey.values()];
     for (const r of rows) r.total = [...r.outward, ...r.returning].reduce((a, b) => a + b, 0);
   }
   const all = rows?.reduce((a,p) => a+p.total,0) ?? 0;
   /** what a purpose covers */
-  const coverage = (name: string): string | undefined =>
-    /^(school|university)/i.test(name) ? t("purposeBreakdown.coverSchool")
-    : /^airport/i.test(name) ? t("purposeBreakdown.coverAirport")
-    : /^medical/i.test(name) ? t("purposeBreakdown.coverMedical")
-    : /^attraction/i.test(name) ? t("purposeBreakdown.coverAttraction")
+  const coverage = (key: PurposeKey): string | undefined =>
+    key === "school" ? t("purposeBreakdown.coverSchool")
+    : key === "airport" ? t("purposeBreakdown.coverAirport")
+    : key === "medical" ? t("purposeBreakdown.coverMedical")
+    : key === "attractions" ? t("purposeBreakdown.coverAttraction")
     : undefined;
-  const school = purposes?.some(p => /^school/i.test(p.name));
-  const university = purposes?.some(p => /^university/i.test(p.name));
+  const school = purposes?.some(p => p.key === "school");
+  const university = purposes?.some(p => p.key === "university");
   // T-142: a city without an airport (Springfield) still lists the purpose, at zero
-  const airport = purposes?.some(p => /^airport/i.test(p.name));
-  const medical = purposes?.some(p => /^medical/i.test(p.name));
+  const airport = purposes?.some(p => p.key === "airport");
+  const medical = purposes?.some(p => p.key === "medical");
   const missing = [!school && t("purposeBreakdown.noSchool"), !university && t("purposeBreakdown.noUniversity"), !airport && t("purposeBreakdown.noAirport"), !medical && t("purposeBreakdown.noMedical")].filter((s): s is string => !!s);
   const missingText = missing.length ? t("purposeBreakdown.notModeled", { list: tList(missing), count: missing.length }) : "";
   return <>
@@ -98,9 +98,9 @@ export function PurposeBreakdown({ purposes }: { purposes?: PurposeTrips[] }) {
     {!rows ? <p class="muted"><Spinner tip={t("purposeBreakdown.working")} /></p> : <>
       <p class="muted small" data-tip={t("purposeBreakdown.barsTip")}>{t("purposeBreakdown.legs", { count: count(all), rail: railOnly, phrase: shownDayPhrase.value })}</p>
       <PurposePie rows={rows} total={all} rail={railOnly} />
-      {rows.map(p => <div class="purpose-item" key={p.name}>
-        <div class="purpose-heading"><span data-tip={coverage(p.name)}><i class="sw" style={{background: purposeColour(p.name)}} /> {p.name}</span><span>{count(p.total)} · {all>0 ? Math.round(100*p.total/all) : 0}%</span></div>
-        <Timing row={p} colour={purposeColour(p.name)} rail={railOnly} />
+      {rows.map(p => <div class="purpose-item" key={p.key}>
+        <div class="purpose-heading"><span data-tip={coverage(p.key)}><i class="sw" style={{background: purposeColour(p.key)}} /> {p.name}</span><span>{count(p.total)} · {all>0 ? Math.round(100*p.total/all) : 0}%</span></div>
+        <Timing row={p} colour={purposeColour(p.key)} rail={railOnly} />
       </div>)}
     </>}
   </>;

@@ -2,7 +2,7 @@
 
 import { DemandApi, EverydayApi, IntercityApi, trip_length_edges } from "../wasm/demand/sim";
 import { REGISTRY, cityToMarket, cityToWorld, setWorldFrame, worldToCity, type CityId } from "../game/cities";
-import { AIRPORT_KIND, EVERYDAY_NAMES } from "../game/purposes";
+import { AIRPORT_KIND, EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import { ALL_PERIODS, isKeptSelection, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type FromDemand, type QueryKind, type SelSquares } from "./demandProtocol";
 import { addIntercity } from "./demandSums";
@@ -272,8 +272,8 @@ export function query(msg: Query) {
       // T-285: packed, only the far cells the selection's samples reach (demandProtocol `everyday`)
       const purposes = selectionApi && layer;
       const extra = purposes?.[shown ? "shown_selection_sparse_day" : "selection_sparse_day"](msg.end, msg.cells, day) ?? null;
-      const names = EVERYDAY_NAMES.slice(0, purposes?.purpose_count() ?? 0);
-      sendMessage({ kind: "purposes", id: msg.id, version: msg.version, mask: selectionMask(), work, everyday: extra, names }, [...(work ? [work.buffer] : []), ...(extra ? [extra.buffer] : [])]);
+      const keys = EVERYDAY_KEYS.slice(0, purposes?.purpose_count() ?? 0);
+      sendMessage({ kind: "purposes", id: msg.id, version: msg.version, mask: selectionMask(), work, everyday: extra, keys }, [...(work ? [work.buffer] : []), ...(extra ? [extra.buffer] : [])]);
     } else if (msg.kind === "flows") {
       // reads the network's subzones and the sums it is given, not any period's state (as cellModes)
       const packed = a && (shown || sameNet) ? a[shown ? "shown_flows_day" : "flows_day"](msg.end, msg.cells, msg.sums, day) : null;
@@ -393,9 +393,9 @@ export function query(msg: Query) {
       const work = b ? state.groupMasks.map((m) => b.a.purpose_timing_mask_day(msg.end, msg.cells, m, day)) : [];
       const e = b?.e;
       const extra = e ? state.groupMasks.map((m) => e.selection_sparse_mask_day(msg.end, msg.cells, m, day)) : [];
-      const names = EVERYDAY_NAMES.slice(0, e?.purpose_count() ?? 0);
+      const keys = EVERYDAY_KEYS.slice(0, e?.purpose_count() ?? 0);
       const out = packed && packed.length ? packed : null;
-      sendMessage({ kind: "bareFlows", id: msg.id, packed: out, masks: b ? state.groupMasks : [], work, everyday: extra, names }, [...(out ? [out.buffer] : []), ...work.map((v) => v.buffer), ...extra.map((v) => v.buffer)]);
+      sendMessage({ kind: "bareFlows", id: msg.id, packed: out, masks: b ? state.groupMasks : [], work, everyday: extra, keys }, [...(out ? [out.buffer] : []), ...work.map((v) => v.buffer), ...extra.map((v) => v.buffer)]);
     } else if (msg.kind === "bareSquares") {
       // T-336: the solving workers hold the market but not the zone: its squares come from here
       // (T-3373 B: under the split, a zone this worker solves, for the market's holder: at the round asked about, as
@@ -472,7 +472,7 @@ export function query(msg: Query) {
     if (isPanic(err)) return died(err);
     console.error("demand query:", err);
     if (msg.kind === "subSums" || msg.kind === "station") sendMessage({ kind: msg.kind, id: msg.id, version: msg.version, mask: 0, ...(msg.kind === "subSums" ? { sums: null, everyday: null } : { packed: null }) } as FromDemand);
-    else if (msg.kind === "purposes") sendMessage({kind: "purposes", id: msg.id, version: msg.version, mask: 0, work: null, everyday: null, names: []});
+    else if (msg.kind === "purposes") sendMessage({kind: "purposes", id: msg.id, version: msg.version, mask: 0, work: null, everyday: null, keys: []});
     else if (msg.kind === "cellModes") sendMessage({ kind: "cellModes", id: msg.id, version: msg.version, modes: null });
     else if (msg.kind === "flowRail") sendMessage({ kind: "flowRail", id: msg.id, version: msg.version, mask: 0, sums: null });
     else if (msg.kind === "flows") sendMessage({ kind: "flows", id: msg.id, version: msg.version, packed: null });
@@ -482,7 +482,7 @@ export function query(msg: Query) {
     else if (msg.kind === "trip") sendMessage({ kind: "trip", id: msg.id, version: msg.version, mask: 0, periods: [], answers: null });
     else if (msg.kind === "icTrip") sendMessage({ kind: "icTrip", id: msg.id, version: msg.version, mask: 0, periods: [], answers: null });
     else if (msg.kind === "bare") sendMessage({ kind: "bare", id: msg.id, commute: null, masks: [], parts: [] });
-    else if (msg.kind === "bareFlows") sendMessage({ kind: "bareFlows", id: msg.id, packed: null, masks: [], work: [], everyday: [], names: [] });
+    else if (msg.kind === "bareFlows") sendMessage({ kind: "bareFlows", id: msg.id, packed: null, masks: [], work: [], everyday: [], keys: [] });
     else if (msg.kind === "bareSquares") sendMessage({ kind: "bareSquares", id: msg.id, xy: null, share: null });
     else if (msg.kind === "airLegs") sendMessage({ kind: "airLegs", id: msg.id, version: msg.version, mask: 0, legs0: null, legs1: null });
     else if (msg.kind === "zoneSquares") sendMessage({ kind: "zoneSquares", id: msg.id, xy: null, sq: null, share: null });

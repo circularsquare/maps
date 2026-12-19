@@ -126,7 +126,7 @@ for (const [name, cells] of Object.entries(selections)) {
       order.forEach((i, j) => {
         sameBits(b.work[i], purposes[j].work, `work timing, ${what}, part ${j}`);
         sameBits(b.everyday[i], purposes[j].everyday, `everyday far end, ${what}, part ${j}`);
-        assert.deepEqual(b.names, purposes[j].names, `purpose names, ${what}`);
+        assert.deepEqual(b.keys, purposes[j].keys, `purpose keys, ${what}`);
       });
       checked.selections++;
       // longer trips and commutes between zones: the squares from the bare copy, asked of the market

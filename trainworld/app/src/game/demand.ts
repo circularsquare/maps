@@ -585,7 +585,7 @@ export interface Flows {
 export type FarEnd = Pick<Flows, "rail" | "walk" | "drive" | "none" | "cells" | "farRail" | "farWalk" | "farDrive" | "farNone" | "cutRail" | "cutWalk" | "cutDrive" | "cutNone" | "inside">;
 
 export interface PurposeTrips {
-  name: string;
+  key: PurposeKey;
   /** Five departure periods per mode: rail, walk, drive. */
   outward: number[][];
   returning: number[][];

@@ -22,30 +22,6 @@ export const LONG_LEGS = 2;
 export const EVERYDAY_KEYS: PurposeKey[] = PURPOSE_KEYS.slice(1, -1);
 /** The airport's kind (`EverydayApi`'s terminals, the regional layer's airport draw). */
 export const AIRPORT_KIND = EVERYDAY_KEYS.indexOf("airport");
-/** Each purpose's row id in the selection inspector: the demand workers send these, and `purposeLabel` shows them in
- * the current language (the inspector shows school and university as one, `shownName`). */
-export const ROW_NAMES: Record<PurposeKey, string> = {
-  work: "Work", errands: "Errands", social: "Leisure", school: "School", university: "University", // i18n-ignore: row ids
-  airport: "Airports", medical: "Medical", attractions: "Attractions", longer: "Longer", // i18n-ignore: row ids
-};
-/** The everyday kinds' row ids, in `EVERYDAY_KEYS` order. */
-export const EVERYDAY_NAMES = EVERYDAY_KEYS.map((k) => ROW_NAMES[k]);
-/** A purpose row's name from the demand worker (a `ROW_NAMES` id) in the current language; any other text as it is. */
-export function purposeLabel(name: string): string {
-  switch (name) {
-    case "Errands": return t("purposes.errands");
-    case "Leisure": return t("purposes.leisure");
-    case "School": return t("purposes.school");
-    case "University": return t("purposes.university");
-    case "Airports": return t("purposes.airports");
-    case "Medical": return t("purposes.medical");
-    case "Attractions": return t("purposes.attractions");
-    case "Work": return t("purposes.work");
-    // T-3510: a bubble selection's longer trips with other places (map/purposeRows.ts)
-    case "Longer": return t("purposes.intercity");
-    default: return name;
-  }
-}
 
 /** The model's purposes the player sees as another one (T-192, Anita: merge school and
  * university). The model keeps them apart, as their homes, places and timing differ; the filter,
@@ -55,8 +31,6 @@ const SHOWN_AS: Partial<Record<PurposeKey, PurposeKey>> = { university: "school"
 export const shownKey = (key: PurposeKey): PurposeKey => SHOWN_AS[key] ?? key;
 /** The model purposes a shown purpose counts: itself and any shown as it. */
 export const membersOf = (key: PurposeKey): PurposeKey[] => [key, ...(Object.keys(SHOWN_AS) as PurposeKey[]).filter((k) => SHOWN_AS[k] === key)];
-/** The inspector's name for a model purpose's row ("University" is shown as "School"). */
-export const shownName = (name: string): string => (/^(school|university)/i.test(name) ? t("purposes.school") : purposeLabel(name));
 
 /** Shown purposes, in the filter's order. */
 export const PURPOSES: { key: PurposeKey; name: string }[] = [
@@ -98,16 +72,5 @@ const COLOUR: Record<PurposeKey, string> = {
   longer: "#8a817b",
 };
 
-/** A purpose's colour by its key or by a name the inspector shows ("School"). */
-export function purposeColour(name: string): string {
-  if (name in COLOUR) return COLOUR[name as PurposeKey];
-  if (/^work/i.test(name)) return COLOUR.work;
-  if (/school|university/i.test(name)) return COLOUR.school;
-  if (/social|leisure/i.test(name)) return COLOUR.social;
-  if (/errands/i.test(name)) return COLOUR.errands;
-  if (/airport/i.test(name)) return COLOUR.airport;
-  if (/medical/i.test(name)) return COLOUR.medical;
-  if (/attraction/i.test(name)) return COLOUR.attractions;
-  if (/event/i.test(name)) return "#439447";
-  return "#8a817b";
-}
+/** A purpose's colour by its key. */
+export const purposeColour = (key: PurposeKey): string => COLOUR[key];

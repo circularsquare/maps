@@ -1214,7 +1214,7 @@ export class DemandQueries {
       const [r] = await this.ask((id) => ({ kind: "bareFlows", id, version, end: e, cells }), [this.h.auxAt]);
       if (r?.kind !== "bareFlows" || !r.packed) return null;
       p = r.packed;
-      purposeParts = r.masks.map((mask, i) => ({ mask, work: r.work[i], everyday: r.everyday[i] ?? null, names: r.names }));
+      purposeParts = r.masks.map((mask, i) => ({ mask, work: r.work[i], everyday: r.everyday[i] ?? null, keys: r.keys }));
     } else {
       const [parts, purposeReplies] = await Promise.all([
         this.ask((id) => ({ kind: "flowRail", id, version: t.version, end: e, cells }), undefined, [], undefined, t),

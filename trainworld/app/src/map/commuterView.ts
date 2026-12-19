@@ -1158,10 +1158,10 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   const regionalRows = async (sel: Extract<Selection, { kind: "commuters" }>, f: Flows, parts: Parts | undefined): Promise<PurposeTrips[] | null> => {
     for (let tries = 0; tries < 5; tries++) {
       if (!demandView.peek()?.final || demandUpdating.peek()) return null;
-      const [all, ...ms] = await Promise.all([cellModes("all"), ...ROW_PURPOSES.map(([k]) => cellModes(k))]);
+      const [all, ...ms] = await Promise.all([cellModes("all"), ...ROW_PURPOSES.map((k) => cellModes(k))]);
       if (selection.peek() !== sel) return f.purposes;
       if (all && ms.every((m) => m && m.version === all.version && m.day === all.day)) {
-        const by = new Map(ROW_PURPOSES.map(([k], i) => [k, ms[i]!]));
+        const by = new Map(ROW_PURPOSES.map((k, i) => [k, ms[i]!]));
         const legs = (m: CellModes, key: PurposeFilter) => rowModes(selectionLegs(m, sel, key, parts));
         return purposeRows(f.purposes, legs, all, by, all.day);
       }

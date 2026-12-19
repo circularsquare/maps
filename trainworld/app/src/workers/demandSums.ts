@@ -4,7 +4,7 @@
 // of their inputs, so the figures are the same wherever they run.
 
 import { makeFrame, type FrameSpec } from "../game/frame";
-import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, ROW_NAMES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
+import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
 import { CROSS_KINDS, PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
@@ -217,7 +217,7 @@ export function stationFlows(answers: (Float64Array | null)[], ctx: SumsCtx): Pi
 
 /** Each worker's `purposes` answer to a selection (`flowsAt`): its periods, the commutes' timing and
  * the everyday far end packed (demandProtocol `everyday`). */
-export interface PurposePart { mask: number; work: Float32Array | null; everyday: Float32Array | null; names: string[] }
+export interface PurposePart { mask: number; work: Float32Array | null; everyday: Float32Array | null; keys: PurposeKey[] }
 
 /** Where the commuters of a set of cells go (game/demand.ts `Flows`, T-098), less its version and
  * end, from the far end packed as `flows` answers (`p`) and every worker's `purposes` answer; null
@@ -251,33 +251,33 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
   const byPurpose = new Map<PurposeKey, FarEnd>([["work", { inside, rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone }]]);
   result.byPurpose = byPurpose;
   let work: Float32Array | null = null;
-  let purposeNames: string[] | null = null;
+  let purposeKeys: PurposeKey[] | null = null;
   // T-285, T-2256: each worker's everyday answer is packed (per purpose kind 30 timing values, m,
   // m far cells ascending, their rail, walk, drive and no-way legs), only the far cells reached
   const everyday: Float32Array[] = [];
   let mask = 0;
   for (const reply of purposeParts) {
     if (!reply.work) return null;
-    if (purposeNames && JSON.stringify(purposeNames) !== JSON.stringify(reply.names)) return null;
-    purposeNames = reply.names;
+    if (purposeKeys && JSON.stringify(purposeKeys) !== JSON.stringify(reply.keys)) return null;
+    purposeKeys = reply.keys;
     mask |= reply.mask;
     if (!work) work = reply.work.slice();
     else for (let k=0;k<work.length;k++) work[k] += reply.work[k];
     if (reply.everyday) everyday.push(reply.everyday);
   }
   if (mask !== (1 << PERIODS.length) - 1 || !work) return null;
-  const purpose = (name: string, values: Float32Array) => ({name,
+  const purpose = (key: PurposeKey, values: Float32Array) => ({ key,
     outward: [0,1,2].map(m => Array.from(values.subarray(m*5,m*5+5))),
     returning: [0,1,2].map(m => Array.from(values.subarray(15+m*5,20+m*5))),
   });
-  result.purposes.push(purpose(ROW_NAMES.work, work));
+  result.purposes.push(purpose("work", work));
   if (everyday.length) {
-    const kinds = purposeNames!.length;
+    const kinds = purposeKeys!.length;
     if (!kinds) return null;
     // per shown purpose (school counts university too, T-192): far-end legs by mode, and totals
     const merged = mergeEveryday(everyday, kinds, (kind) => (EVERYDAY_KEYS[kind] ? shownKey(EVERYDAY_KEYS[kind]) : null), result, [result.rail, result.walk, result.drive, result.none]);
     if (!merged) return null;
-    merged.timing.forEach((t, kind) => result.purposes.push(purpose(purposeNames![kind], t)));
+    merged.timing.forEach((t, kind) => result.purposes.push(purpose(purposeKeys![kind], t)));
     for (const [key, { far, total, inside }] of merged.shown)
       byPurpose.set(key as PurposeKey, { inside, rail: total[0], walk: total[1], drive: total[2], none: total[3], cutRail: 0, cutWalk: 0, cutDrive: 0, cutNone: 0, ...far });
     Object.assign(result, merged.far);

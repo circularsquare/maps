@@ -4,6 +4,7 @@ import type { FrameSpec } from "../game/frame";
 import type { FareArea } from "../game/fareCurve";
 import type { AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
+import type { PurposeKey } from "../game/purposes";
 import type { AsideAnswer, AsideShown, Snapshot } from "./demandShown";
 
 /** `DemandApi.trip`'s answer layout (sim/src/demand/trip.rs `HEAD`, `PAIR_LEN`, `LEG_LEN`). */
@@ -679,7 +680,7 @@ export type FromDemand =
   | { kind: "subSums"; id: number; city: CityId; version: number; mask: number; sums: Float32Array | null; everyday: Float32Array | null }
   /** `everyday`: per purpose kind 30 timing values, m, then m far cells, their rail, walk,
    * drive and no-way legs (`EverydayApi.selection_sparse_day`, T-285, T-2256) */
-  | { kind: "purposes"; id: number; city: CityId; version: number; mask: number; work: Float32Array | null; everyday: Float32Array | null; names: string[] }
+  | { kind: "purposes"; id: number; city: CityId; version: number; mask: number; work: Float32Array | null; everyday: Float32Array | null; keys: PurposeKey[] }
   /** eight blocks of one value per cell (home rail, walk, drive, work rail, walk, drive, then No route at
    * home and at work, T-2215: demand.worker.ts `withNone`) */
   | { kind: "cellModes"; id: number; city: CityId; version: number; modes: Float32Array | null }
@@ -711,7 +712,7 @@ export type FromDemand =
   /** T-336: `packed` as `flows`'s (null: not open bare here); per solving worker's periods
    * (`masks`), `work` and `everyday` as that worker's `purposes` answer would carry them
    * (`everyday` empty without an everyday layer) */
-  | { kind: "bareFlows"; id: number; city: CityId; packed: Float32Array | null; masks: number[]; work: Float32Array[]; everyday: Float32Array[]; names: string[] }
+  | { kind: "bareFlows"; id: number; city: CityId; packed: Float32Array | null; masks: number[]; work: Float32Array[]; everyday: Float32Array[]; keys: PurposeKey[] }
   /** T-336: the squares' centres in the market frame and the share of each selected; null: not
    * open bare here, or outside the regional market */
   | { kind: "bareSquares"; id: number; city: CityId; xy: Float32Array | null; share: Float32Array | null; air?: Float32Array }

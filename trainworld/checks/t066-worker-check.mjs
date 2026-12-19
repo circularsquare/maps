@@ -44,7 +44,7 @@ for(const final of results){
   assert.deepEqual(covered.filter(c=>finalCities.includes(c)),finalCities,`period ${final.period}: clusters cover the final's cities`);
 }
 assert.equal(messages.find(m=>m.kind==='done'&&m.version===1).clusters?.[1],plan.solving.length);
-// Every city has every everyday purpose (EVERYDAY_NAMES): for each, a selection's purpose/mode/period counts
+// Every city has every everyday purpose (EVERYDAY_KEYS): for each, a selection's purpose/mode/period counts
 // reconcile with its bubble cell sums. The test line is in Manhattan, so the other cities' trips walk
 // or drive.
 const everydayLegs={};let id=1;
@@ -58,11 +58,11 @@ for(const city of ZONES){
   const purpose=await next(m=>m.kind==='purposes'&&m.id===id);id++;
   assert.equal(purpose.mask,31);
   // six, airports and medical visits included (a city with no airport has that purpose at zero)
-  assert.deepEqual(purpose.names,['Errands','Leisure','School','University','Airports','Medical','Attractions'],city);
+  assert.deepEqual(purpose.keys,['errands','social','school','university','airport','medical','attractions'],city);
   assert.equal(purpose.work.length,30);
   // T-285: packed, per kind 30 timing values, m, m far cells, their rail, walk and drive legs
   const at=[];let p=0;
-  for(let kind=0;kind<purpose.names.length;kind++){at.push(p);p+=31+4*purpose.everyday[p+30];}
+  for(let kind=0;kind<purpose.keys.length;kind++){at.push(p);p+=31+4*purpose.everyday[p+30];}
   assert.equal(p,purpose.everyday.length,`${city}: packed layout`);
   for(let mode=0;mode<3;mode++){
     let total=0,far=0;

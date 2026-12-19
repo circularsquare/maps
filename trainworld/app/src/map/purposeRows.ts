@@ -10,12 +10,10 @@
 import type { CellModes, PurposeTrips } from "../game/demand";
 import { longerShare } from "../game/marketRule";
 import { PERIODS } from "../game/periods";
-import { FILTER_PURPOSES, membersOf, ROW_NAMES, type PurposeKey } from "../game/purposes";
+import { FILTER_PURPOSES, shownKey, type PurposeKey } from "../game/purposes";
 
-/** The shown purposes with their own cell legs (all but the longer trips), and the workers' row names each counts. */
-export const ROW_PURPOSES: [PurposeKey, string[]][] = FILTER_PURPOSES.map(({ key }) => [key, membersOf(key).map((m) => ROW_NAMES[m])]);
-/** The longer trips' row id (shown through `purposeLabel`). */
-export const LONGER_ROW = ROW_NAMES.longer;
+/** The shown purposes with their own cell legs (all but the longer trips). */
+export const ROW_PURPOSES: PurposeKey[] = FILTER_PURPOSES.map(({ key }) => key);
 
 const NQ = PERIODS.length;
 const zeros = () => [0, 1, 2].map(() => new Array<number>(NQ).fill(0));
@@ -42,14 +40,14 @@ function shape(rows: PurposeTrips[]): { out: number[]; back: number[] } | null {
  */
 export function purposeRows(local: PurposeTrips[], legsOf: (m: CellModes, key: PurposeKey | "all") => [number, number, number], all: CellModes,
   byPurpose: Map<PurposeKey, CellModes>, day: number): PurposeTrips[] {
-  const rows = local.map((p) => ({ name: p.name, outward: p.outward.map((v) => v.slice()), returning: p.returning.map((v) => v.slice()) }));
+  const rows = local.map((p) => ({ key: p.key, outward: p.outward.map((v) => v.slice()), returning: p.returning.map((v) => v.slice()) }));
   const whole = shape(rows);
   const counted: [number, number, number] = [0, 0, 0];
-  const known = new Set(ROW_PURPOSES.flatMap(([, names]) => names));
-  for (const p of rows) if (!known.has(p.name)) for (let k = 0; k < 3; k++) counted[k] += p.outward[k].concat(p.returning[k]).reduce((a, b) => a + b, 0);
-  for (const [key, names] of ROW_PURPOSES) {
+  const known = new Set<PurposeKey>(ROW_PURPOSES);
+  for (const p of rows) if (!known.has(shownKey(p.key))) for (let k = 0; k < 3; k++) counted[k] += p.outward[k].concat(p.returning[k]).reduce((a, b) => a + b, 0);
+  for (const key of ROW_PURPOSES) {
     const m = byPurpose.get(key);
-    let mine = rows.filter((p) => names.includes(p.name));
+    let mine = rows.filter((p) => shownKey(p.key) === key);
     if (!m) {
       for (const p of mine) for (let k = 0; k < 3; k++) counted[k] += p.outward[k].concat(p.returning[k]).reduce((a, b) => a + b, 0);
       continue;
@@ -68,7 +66,7 @@ export function purposeRows(local: PurposeTrips[], legsOf: (m: CellModes, key: P
       // none of this mode here before: the purpose's own timing, else the selection's
       const s = shape(mine) ?? whole;
       if (!s) continue;
-      if (!mine.length) rows.push(...(mine = [{ name: names[0], outward: zeros(), returning: zeros() }]));
+      if (!mine.length) rows.push(...(mine = [{ key, outward: zeros(), returning: zeros() }]));
       for (let q = 0; q < NQ; q++) (mine[0].outward[k][q] += target[k] * s.out[q]), (mine[0].returning[k][q] += target[k] * s.back[q]);
     }
   }
@@ -77,7 +75,7 @@ export function purposeRows(local: PurposeTrips[], legsOf: (m: CellModes, key: P
   const longer = total.map((v, k) => Math.max(0, v - counted[k]));
   if (longer[0] + longer[1] + longer[2] >= 0.5) {
     const sh = PERIODS.map((_, q) => longerShare(day, q)), s = sh.reduce((a, b) => a + b, 0);
-    if (s > 0) rows.push({ name: LONGER_ROW, outward: longer.map((v) => sh.map((x) => (v * x) / s)), returning: zeros() });
+    if (s > 0) rows.push({ key: "longer", outward: longer.map((v) => sh.map((x) => (v * x) / s)), returning: zeros() });
   }
   return rows;
 }

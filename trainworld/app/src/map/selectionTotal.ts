@@ -3,8 +3,8 @@
 // model counted inside it (`Flows.inside`). The regional market's trips are added as they are.
 
 import type { FarEnd, Flows, PurposeTrips } from "../game/demand";
-import type { PurposeFilter, PurposeKey } from "../game/purposes";
-import { ROW_PURPOSES, rowModes } from "./purposeRows";
+import { shownKey, type PurposeFilter } from "../game/purposes";
+import { rowModes } from "./purposeRows";
 
 const FAR = ["farRail", "farWalk", "farDrive", "farNone"] as const;
 const ALL = ["rail", "walk", "drive", "none"] as const;
@@ -56,12 +56,12 @@ function mergeFar(a: FarEnd, b: FarEnd): FarEnd {
 /** The Destinations' rows for the timing charts, each mode cut as its purpose's legs were. */
 function restRows(h: Flows, w: Flows): PurposeTrips[] {
   return w.purposes.map((p) => {
-    // a row of no purpose finds none, so nothing of it is shared
-    const key = ROW_PURPOSES.find(([, names]) => names.includes(p.name))?.[0] as PurposeKey;
+    // a row with no byPurpose entry (longer) gets EMPTY, so nothing of it is shared
+    const key = shownKey(p.key);
     const part = endOf(w, key);
     const had = rowModes(ALL.map((k) => part[k])), shared = rowModes(inBoth(endOf(h, key), part));
     const share = had.map((v, m) => (v > 0 ? 1 - shared[m] / v : 1));
-    return { name: p.name, outward: p.outward.map((v, m) => v.map((x) => x * share[m])), returning: p.returning.map((v, m) => v.map((x) => x * share[m])) };
+    return { key: p.key, outward: p.outward.map((v, m) => v.map((x) => x * share[m])), returning: p.returning.map((v, m) => v.map((x) => x * share[m])) };
   });
 }
 
@@ -77,7 +77,7 @@ export function totalFlows(h: Flows, w: Flows, cells: ArrayLike<number>): { f: F
   const total = (purpose: PurposeFilter) => mergeFar(endOf(h, purpose), rest(endOf(w, purpose), shared(purpose), chosen));
   const keys = new Set([...(h.byPurpose?.keys() ?? []), ...(w.byPurpose?.keys() ?? [])]);
   const byPurpose = new Map(Array.from(keys, (k) => [k, total(k)]));
-  // the timing charts sum rows of one name (ui/inspector/PurposeBreakdown.tsx)
+  // the timing charts sum rows of one shown key (ui/inspector/PurposeBreakdown.tsx)
   const f: Flows = { ...total("all"), version: h.version, end: h.end, purposes: [...h.purposes, ...restRows(h, w)], byPurpose };
   return { f, shared };
 }
