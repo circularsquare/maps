@@ -1,7 +1,6 @@
 // T-1792: whether a line carries trains at the demand level in force on its own clock. Every line
 // bullet reads this (ui/widgets.tsx's Chip, map/trackTagRows.ts's lineBullet) and draws dimmed
-// where a line is not running, so a line left without trains is not forgotten; the line panel reads
-// `idleWhy` too so it names the same reason.
+// where a line is not running, so a line left without trains is not forgotten.
 
 import { effect } from "@preact/signals";
 import { t } from "../i18n";
