@@ -41,9 +41,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    likely T-7062/T-6972/T-7101/T-7102). Fixed by T-7154 (a check fault, not the app); rerun `-From
    build` (job cmd set) passed wave 1's gate 13:07, told trainworld orch 12. Running waves 2-3 and the solve. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
    No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
-   **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
-   US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
-   build against the done-when at the top of notes/T-7110-plan.md. Its agent ended "left" (r-2ddd1e80): demand suite unrun.
+   **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
+   72 steps, Maharashtra 57 -> 50 on today's inputs (the 90 was older inputs), per-pack commuters within 9e-5; pairs
+   up to 3.4% (Japan). Tree t7110 is trainworld orch 12's to land (its demand suite still unrun).
 4. **US (T-6814).** 12-19: NYC riders check done by trainworld (review/riders-20261218-224530-nyc.md): rail 12.01M ->
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    Her answer 12-19 (via trainworld orch 4): "yes NYC rebuild with no cut is ifne though im confused why we didnt have the rest of us rebuilt with it", so NYC ships in 0.5.0.4. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
