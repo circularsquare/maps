@@ -638,6 +638,7 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<LineD
     Some(ld)
 }
 
+#[derive(Clone)]
 struct SlotPrice {
     #[cfg(test)]
     seconds: f64,
@@ -645,8 +646,23 @@ struct SlotPrice {
     entries: [Vec<u32>; 2],
 }
 
+#[derive(Clone)]
+pub(in crate::track) struct RouteMemo {
+    id: u32,
+    data: LineData,
+    result: Result<(LineData, SlotPrice), LineData>,
+    seed: Option<super::crossovers::CycleSeed>,
+}
+
+#[derive(Clone)]
+pub(in crate::track) struct StopPick {
+    pub(super) runs: Runs,
+    pub(super) price: f64,
+    pub(super) route: Option<RouteMemo>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate::track) struct RefusedCommitKey {
+pub(in crate::track) struct CommitKey {
     id: u32,
     data: LineData,
     kind: EditKind,
@@ -657,13 +673,46 @@ pub(in crate::track) struct RefusedCommitKey {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate::track) struct RefusedCommit {
-    res: Result<u32, PlatReach>,
-    issues: Vec<Issue>,
+pub(in crate::track) enum CommitOutcome {
+    Refused { res: Result<u32, PlatReach>, issues: Vec<Issue> },
+    Accepted { op: Op, placed: Vec<((u32, u32), super::crossovers::TurnbackRecord)> },
 }
 
 /// The same post-split line is returned unrouted when no cycle closes on existing track.
-fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+fn route_on_track(
+    net: &Network,
+    id: u32,
+    d: &LineData,
+    limit: f64,
+    known: Option<&RouteMemo>,
+) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+    if limit.is_infinite() {
+        if let Some(hit) = known.filter(|k| k.id == id && k.data == *d) {
+            #[cfg(test)]
+            let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
+            #[cfg(not(test))]
+            let check = false;
+            if !check {
+                return (hit.result.clone(), false, hit.seed.clone());
+            }
+            let fresh = route_on_track_fresh(net, id, d, limit);
+            #[cfg(test)]
+            {
+                fn line_of(r: &Result<(LineData, SlotPrice), LineData>) -> Result<&LineData, &LineData> {
+                    match r {
+                        Ok((ld, _)) => Ok(ld),
+                        Err(ld) => Err(ld),
+                    }
+                }
+                assert_eq!(line_of(&fresh.0), line_of(&hit.result), "stale route memo for line {id}");
+            }
+            return fresh;
+        }
+    }
+    route_on_track_fresh(net, id, d, limit)
+}
+
+fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
     let old = net.line_data(id);
     let split = if routes_simply(d)
         && crate::track::runs::exact_closed(&d.runs[0])
@@ -700,7 +749,7 @@ fn route_on_track(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(
 
 /// Loop offers must pass the same checks as a stop click (R36).
 pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool) -> Option<LineData> {
-    route_on_track(net, id, d, f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
+    route_on_track(net, id, d, f64::INFINITY, None).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -783,7 +832,7 @@ pub(super) fn choose_runs_in(
     cands: &[Runs],
     auto_xo: bool,
     initial: Option<f64>,
-) -> Option<(usize, f64, Option<LineData>)> {
+) -> Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)> {
     if cands.is_empty() {
         return None;
     }
@@ -795,8 +844,8 @@ pub(super) fn choose_runs_in(
             let mut cuts = vec![];
             let on = with_bound(Bound::On, || price_slots(net, id, d0, cands, auto_xo, initial, true, |i| cuts.push(i)));
             let off = with_bound(Bound::Off, || price_slots(net, id, d0, cands, auto_xo, initial, true, |_| {}));
-            let pick = |x: &Option<(usize, f64, Option<LineData>)>| x.as_ref().map(|p| p.0);
-            if pick(&on) != pick(&off) && matches!(&off, Some((i, _, None)) if cuts.contains(i)) {
+            let pick = |x: &Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)>| x.as_ref().map(|p| p.0);
+            if pick(&on) != pick(&off) && matches!(&off, Some((i, _, None, _, _)) if cuts.contains(i)) {
                 thread_local! { static EXCEPTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
                 EXCEPTIONS.with(|n| {
                     n.set(n.get() + 1);
@@ -831,7 +880,7 @@ fn price_slots(
     initial: Option<f64>,
     #[cfg(test)] check_price: bool,
     mut skipped: impl FnMut(usize),
-) -> Option<(usize, f64, Option<LineData>)> {
+) -> Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)> {
     #[cfg(test)]
     let bounded = crate::track::net::bound_mode() != crate::track::net::Bound::Off;
     #[cfg(not(test))]
@@ -844,7 +893,7 @@ fn price_slots(
         order.sort_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
     }
     let d0_ends = run_ends(&d0.runs);
-    let mut best: Option<(usize, f64, Option<f64>, Option<LineData>)> = None;
+    let mut best: Option<(usize, f64, f64, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
     for i in order {
         let cand = &cands[i];
         let mut ld = d0.clone();
@@ -858,19 +907,19 @@ fn price_slots(
         } else {
             best.as_ref().map_or(f64::INFINITY, |b| b.1).min(initial.unwrap_or(f64::INFINITY))
         };
-        let (result, cut, _) = route_on_track(net, id, &ld, limit);
-        let (cost, routed) = match result {
-            Ok((routed, _router)) if on_track_ok(net, id, &routed, false) => {
-                let Some(cost) = super::route_search::line_cycle_cost(net, id, &routed) else { continue };
+        let (result, cut, seed) = route_on_track(net, id, &ld, limit, None);
+        let (cost, routed) = match &result {
+            Ok((routed, _router)) if on_track_ok(net, id, routed, false) => {
+                let Some(cost) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
                 #[cfg(test)]
                 if check_price {
-                    let input = CycleInput::filled(net, id, &routed).unwrap();
-                    let back = super::route_search::line_back(net, &routed);
+                    let input = CycleInput::filled(net, id, routed).unwrap();
+                    let back = super::route_search::line_back(net, routed);
                     input.runs().assert_visits(net, [&routed.path, &back], &_router.entries, Some(i));
                     input.runs().assert_price(_router.seconds, cost, Some(i));
                 }
                 if auto_xo && run_ends(&routed.runs) != d0_ends {
-                    let post = unrouted(net, &routed);
+                    let post = unrouted(net, routed);
                     let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
                     if let Some(p) = CycleInput::of(net, id, &post, false)
                         .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
@@ -878,10 +927,10 @@ fn price_slots(
                     {
                         (p.cycle.cost_s, None)
                     } else {
-                        (cost, Some(routed))
+                        (cost, Some(routed.clone()))
                     }
                 } else {
-                    (cost, Some(routed))
+                    (cost, Some(routed.clone()))
                 }
             }
             Err(_) if cut => {
@@ -891,7 +940,7 @@ fn price_slots(
                 continue;
             }
             res => {
-                let target = match &res {
+                let target = match res {
                     Ok(_) => &ld,
                     Err(unrouted) => unrouted,
                 };
@@ -910,16 +959,17 @@ fn price_slots(
         if initial.is_some_and(|limit| cost > limit + 0.001) {
             continue;
         }
-        match &mut best {
-            None => best = Some((i, cost, None, routed)),
-            Some(b) => {
-                if beats_choice(net, id, d0, (b.0, b.1, &cands[b.0], b.3.as_ref()), &mut b.2, (i, cost, cand, routed.as_ref())) {
-                    *b = (i, b.1.min(cost), None, routed);
-                }
-            }
+        let wins = match &mut best {
+            None => true,
+            Some(b) => beats_choice(net, id, d0, (b.0, b.1, &cands[b.0], b.4.as_ref()), &mut b.3, (i, cost, cand, routed.as_ref())),
+        };
+        if wins {
+            let bound = best.as_ref().map_or(cost, |b| b.1.min(cost));
+            let memo = (!cut || result.is_ok()).then(|| RouteMemo { id, data: ld, result, seed });
+            best = Some((i, bound, cost, None, routed, memo));
         }
     }
-    best.map(|(i, cost, _, ld)| (i, cost, ld))
+    best.map(|(i, bound, own_cost, _, ld, memo)| (i, bound, ld, own_cost, memo))
 }
 
 /// Score candidate `Runs` in one ranking, priced as the cycle its commit builds: existing-track cycles
@@ -933,7 +983,7 @@ pub(super) fn choose_runs(
     cands: &[Runs],
     auto_xo: bool,
 ) -> Option<(usize, Option<LineData>)> {
-    choose_runs_in(net, id, d0, cands, auto_xo, None).map(|(i, _, ld)| (i, ld))
+    choose_runs_in(net, id, d0, cands, auto_xo, None).map(|(i, _, ld, _, _)| (i, ld))
 }
 
 /// `choose_runs` also returning the winning cycle's cost in seconds, priced as the cycle its commit builds.
@@ -944,7 +994,7 @@ pub(super) fn choose_runs_cost(
     cands: &[Runs],
     auto_xo: bool,
 ) -> Option<(usize, f64, Option<LineData>)> {
-    choose_runs_in(net, id, d0, cands, auto_xo, None)
+    choose_runs_in(net, id, d0, cands, auto_xo, None).map(|(i, cost, ld, _, _)| (i, cost, ld))
 }
 
 impl TrackApi {
@@ -995,7 +1045,7 @@ impl TrackApi {
     /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
     /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
     pub(super) fn plan_removal_ops(&self, id: u32, d: LineData) -> Vec<Op> {
-        let ld = route_on_track(&self.w.net, id, &d, f64::INFINITY).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+        let ld = route_on_track(&self.w.net, id, &d, f64::INFINITY, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         vec![Op::Line { id, data: Some(ld) }]
     }
 
@@ -1087,7 +1137,7 @@ impl TrackApi {
         let turnbacks = self.turnbacks_enabled();
         let auto_crossovers = self.auto_crossovers;
         let cached = fresh.then(|| {
-            self.w.stop_memo.refused.as_ref().and_then(|(k, v)| {
+            self.w.stop_memo.outcome.as_ref().and_then(|(k, v)| {
                 (k.id == id
                     && k.kind == kind
                     && k.allow_dup == allow_dup
@@ -1098,48 +1148,123 @@ impl TrackApi {
                     .then(|| v.clone())
             })
         }).flatten();
+        #[cfg(test)]
+        let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
+        #[cfg(not(test))]
+        let check = false;
         if let Some(hit) = cached.as_ref() {
-            #[cfg(test)]
-            let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
-            #[cfg(not(test))]
-            let check = false;
             if !check {
-                self.money_short = None;
-                self.impact.clear();
-                self.crossover_offer = None;
-                self.issues = hit.issues.clone();
-                return hit.res;
+                match hit {
+                    CommitOutcome::Refused { res, issues } => {
+                        self.money_short = None;
+                        self.impact.clear();
+                        self.crossover_offer = None;
+                        self.issues = issues.clone();
+                        return *res;
+                    }
+                    CommitOutcome::Accepted { op, placed } => {
+                        let r = self.with_detour_offer(id, |a| match a.commit_turnback_op(id, op.clone(), kind) {
+                            Ok(0) => {
+                                a.note_placed_turnbacks(placed.clone());
+                                0
+                            }
+                            Ok(r) => r,
+                            Err(issue) => a.refuse(issue),
+                        });
+                        if r == 0 {
+                            return Ok(0);
+                        }
+                    }
+                }
             }
         }
+        #[cfg(test)]
+        let norm_line = |mut ld: Option<LineData>| {
+            if let Some(d) = ld.as_mut() {
+                d.tph = [0.0; 3];
+                d.x.tph = [0.0; 2];
+            }
+            ld
+        };
+        #[cfg(test)]
+        let expected_line = if check {
+            if let Some(CommitOutcome::Accepted { op, .. }) = cached.as_ref() {
+                let saved_broken = self.w.net.line_broken.clone();
+                let got = self.w.dry_apply(op.clone(), false).ok().map(|(inv, _)| {
+                    let ld = norm_line(self.w.net.line_data(id));
+                    self.w.roll_back(std::iter::once(inv), &saved_broken);
+                    ld
+                });
+                Some(got)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let known_route = fresh.then(|| {
+            self.w.stop_memo.pick.as_ref()
+                .and_then(|(_, res)| res.as_ref().ok())
+                .and_then(|pick| pick.route.clone())
+        }).flatten();
         // Only dry runs populate the memo: real runs can take money-steered branches that dry runs never see.
         let memo_data = (fresh && self.dry.is_some()).then(|| d.clone());
 
-        let res = self.commit_order_body(id, d, pre_ops, kind, allow_dup);
+        let res = self.commit_order_body(id, d, pre_ops, kind, allow_dup, known_route.as_ref());
         #[cfg(test)]
-        if let Some(hit) = cached {
-            if self.money_short.is_none() {
-                assert_eq!(res, hit.res, "stale refused commit memo for line {id}");
-                if res.is_ok() {
-                    assert_eq!(self.issues.as_slice(), hit.issues.as_slice(), "stale refused commit memo issues for line {id}");
+        if check {
+            if let Some(hit) = cached {
+                if self.money_short.is_none() {
+                    match hit {
+                        CommitOutcome::Refused { res: hit_res, issues: hit_issues } => {
+                            assert_eq!(res, hit_res, "stale refused commit memo for line {id}");
+                            if res.is_ok() {
+                                assert_eq!(self.issues.as_slice(), hit_issues.as_slice(), "stale refused commit memo issues for line {id}");
+                            }
+                        }
+                        CommitOutcome::Accepted { placed: hit_placed, .. } => {
+                            assert_eq!(res, Ok(0), "stale accepted commit memo for line {id}");
+                            if let Some(exp) = expected_line {
+                                assert_eq!(norm_line(self.w.net.line_data(id)), exp.flatten(), "stale accepted commit memo line data for line {id}");
+                            }
+                            if self.dry.is_some() {
+                                assert!(self.crossover_offer.is_none(), "stale accepted commit memo offer for line {id}");
+                                let placed_edges = |v: Vec<((u32, u32), super::crossovers::TurnbackRecord)>| -> Vec<(u32, super::crossovers::TurnbackRecord)> {
+                                    v.into_iter().map(|((e, _), r)| (e, r)).collect()
+                                };
+                                assert_eq!(
+                                    self.dry_single_op().map(|(_, p)| placed_edges(p)),
+                                    Some(placed_edges(hit_placed)),
+                                    "stale accepted commit memo placed turnbacks for line {id}"
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }
         if let Some(data) = memo_data {
-            if !matches!(res, Ok(0)) && self.crossover_offer.is_none() {
-                let key = RefusedCommitKey { id, data, kind, allow_dup, keep_kind, turnbacks, auto_crossovers };
-                self.w.stop_memo.refused = Some((key, RefusedCommit { res, issues: self.issues.clone() }));
+            if self.crossover_offer.is_none() {
+                let key = CommitKey { id, data, kind, allow_dup, keep_kind, turnbacks, auto_crossovers };
+                if matches!(res, Ok(0)) {
+                    if let Some((op, placed)) = self.dry_single_op() {
+                        self.w.stop_memo.outcome = Some((key, CommitOutcome::Accepted { op, placed }));
+                    }
+                } else {
+                    self.w.stop_memo.outcome = Some((key, CommitOutcome::Refused { res, issues: self.issues.clone() }));
+                }
             }
         }
         res
     }
 
-    fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool) -> Result<u32, PlatReach> {
+    fn commit_order_body(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, known_route: Option<&RouteMemo>) -> Result<u32, PlatReach> {
         // EditKind::Add: cheapest cycle on existing track (`route_on_track`); when none closes and turnbacks are on,
         // send the unrouted line to `run_line_turnbacks_kind` so `lay_line` lays crossovers before routing; otherwise
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, f64::INFINITY);
+        let (routed, _, seed) = route_on_track(&self.w.net, id, &d, f64::INFINITY, known_route);
         let routed_existing = match routed {
             Ok((ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => Some(ld),
             Ok(_) => None,

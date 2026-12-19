@@ -83,7 +83,7 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
 
 // Each round refreshes this slot before trying one candidate. An unlay restores the earlier
 // sketch, but a split can change the vias or lap bounds when the input is rebuilt.
-pub(in crate::track::wasm) type CycleSeed = (CycleInput, Option<Cycle>);
+pub(in crate::track) type CycleSeed = (CycleInput, Option<Cycle>);
 pub(super) type Known = Option<([usize; 8], CycleInput, Option<Cycle>)>;
 
 pub(super) fn seed_known(out: &Laid, seed: Option<CycleSeed>) -> Known {

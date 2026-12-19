@@ -1172,7 +1172,10 @@ impl TrackApi {
         self.crossover_offer = None;
         if let Some(d) = self.dry.as_mut() {
             debug_assert!(!redo);
-            if let Some(inv) = d.undo.pop() { self.w.unsketch(inv); }
+            if let Some(inv) = d.undo.pop() {
+                d.ops.pop();
+                self.w.unsketch(inv);
+            }
             return 0;
         }
         self.pay_owed();
@@ -1210,8 +1213,13 @@ pub(super) fn lane_of(tracks: u8) -> u8 {
     if tracks <= 1 { 0 } else { 255 }
 }
 
-/// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse here.
-pub(super) struct DryRun { mend: bool, tried: bool, undo: Vec<Op> }
+/// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse, op, replayable mark, and placed turnbacks here.
+pub(super) struct DryRun {
+    mend: bool,
+    tried: bool,
+    undo: Vec<Op>,
+    ops: Vec<(Op, bool, Vec<((u32, u32), super::crossovers::TurnbackRecord)>)>,
+}
 
 /// What a dry run (`TrackApi::dry`) returned and observed before rolling back.
 pub(crate) struct DryOut<T> {
@@ -1235,7 +1243,7 @@ impl TrackApi {
             self.placed_turnbacks.clone(),
             self.w.net.line_broken.clone(),
         );
-        self.dry = Some(DryRun { mend, tried: false, undo: vec![] });
+        self.dry = Some(DryRun { mend, tried: false, undo: vec![], ops: vec![] });
         let value = f(self);
         let (out_issues, rows, offer) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.impact), self.crossover_offer.is_some());
         self.w.roll_back(self.dry.take().unwrap().undo.into_iter().rev(), &saved.6);
@@ -1252,12 +1260,30 @@ impl TrackApi {
         self.dry.as_ref().is_none_or(|d| !d.tried)
     }
 
+    pub(super) fn note_dry_replayable(&mut self) {
+        if let Some(last) = self.dry.as_mut().and_then(|d| d.ops.last_mut()) {
+            last.1 = true;
+        }
+    }
+
+    pub(super) fn note_dry_placed(&mut self, placed: &[((u32, u32), super::crossovers::TurnbackRecord)]) {
+        if let Some(last) = self.dry.as_mut().and_then(|d| d.ops.last_mut()) {
+            last.2.extend(placed.iter().cloned());
+        }
+    }
+
+    pub(super) fn dry_single_op(&self) -> Option<(Op, Vec<((u32, u32), super::crossovers::TurnbackRecord)>)> {
+        let d = self.dry.as_ref()?;
+        (d.ops.len() == 1 && d.ops[0].1).then(|| (d.ops[0].0.clone(), d.ops[0].2.clone()))
+    }
+
     fn dry_commit(&mut self, op: Op) -> u32 {
         let dry = self.dry.as_mut().unwrap();
         dry.tried = true;
-        match self.w.dry_apply(op, dry.mend) {
+        match self.w.dry_apply(op.clone(), dry.mend) {
             Ok((inv, rows)) => {
                 dry.undo.push(inv);
+                dry.ops.push((op, false, vec![]));
                 self.issues.clear();
                 self.impact = rows;
                 self.money_short = None;

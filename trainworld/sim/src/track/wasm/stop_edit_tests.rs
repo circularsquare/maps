@@ -169,37 +169,126 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         assert_eq!(a.issue_kinds(), want);
         assert!(Network::take_search_counts().0 > 0, "toggle_stop after an edit must search again");
 
-        // 2. Dry run directly through `commit_order` (`can_platform_stop`) then `platform_stop` hits `stop_memo.refused`.
+        // 2. Dry run directly through `commit_order` (`can_platform_stop`) then `platform_stop` hits `stop_memo.outcome`.
         let ways = a.w.net.slot_ways(e_mid);
         let recs = a.w.net.edge_recs[e_mid as usize].recs();
         let two_way_key = (0..3usize).find(|&s| s != express_slot as usize && ways[s] == 3).map(|s| recs[s].key).unwrap();
         let reach = a.can_platform_stop(l, st_a, 1, two_way_key as u32);
         assert!(matches!(reach, super::platforms::PlatReach::NoRoom(_, _)), "expected NoRoom, got {reach:?}");
-        assert!(a.w.stop_memo.refused.is_some(), "dry commit_order refusal must populate stop_memo.refused");
+        assert!(matches!(a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Refused { .. }))), "dry commit_order refusal must populate stop_memo.outcome");
 
         Network::take_search_counts();
         assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
         assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
         assert_eq!(Network::take_search_counts().0, 0, "refused platform_stop after dry run must settle no search states");
 
-        // An edit between them clears `stop_memo.refused` so `platform_stop` searches again.
+        // An edit between them clears `stop_memo.outcome` so `platform_stop` searches again.
         assert_eq!(a.set_station_props(st_b, 400, "B3".into()), 0, "{}", a.issues());
-        assert!(a.w.stop_memo.refused.is_none());
+        assert!(a.w.stop_memo.outcome.is_none());
         Network::take_search_counts();
         assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
         assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
         assert!(Network::take_search_counts().0 > 0, "platform_stop after an edit must search again");
-        assert!(a.w.stop_memo.refused.is_none(), "real clicks do not populate stop_memo.refused");
+        assert!(a.w.stop_memo.outcome.is_none(), "real clicks do not populate stop_memo.outcome");
 
-        // 3. A money refusal on a priced edit is never stored in `stop_memo.refused`, so raising cash succeeds.
+        // 3. A money refusal on a priced edit is never stored in `stop_memo.outcome`, so raising cash succeeds.
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let l2 = a.new_line_id();
         a.set_cash(0.0);
         assert_ne!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0);
         assert!(a.issue_kinds().starts_with("Money:"), "expected Money refusal, got {}", a.issue_kinds());
-        assert!(a.w.stop_memo.refused.is_none(), "money refusal must not populate stop_memo.refused");
+        assert!(a.w.stop_memo.outcome.is_none(), "money refusal must not populate stop_memo.outcome");
         a.set_cash(1e9);
         assert_eq!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", a.issues());
+    });
+}
+
+/// T-6972 (R36): an accepted stop click right after its hover replays the hover's trial op with no cycle search,
+/// lays and records its turnback crossover, and matches a click with no hover first; an edit between them clears it.
+#[test]
+fn t6972_accepted_click_after_hover_replays_its_op() {
+    let crossovers = |a: &TrackApi| -> Vec<u32> {
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).collect()
+    };
+    crate::track::net::with_bound(crate::track::net::Bound::On, || {
+        super::order_table::with_order(false, || {
+            let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
+            assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
+            let xo_before = crossovers(&s.a);
+            let placed_before = s.a.placed_turnbacks.len();
+
+            let hp = s.a.click_path(l, d);
+            assert!(hp.len() > 3 && hp[0] >= 1.0 && hp[0] <= 4.0, "expected accepted hover, got {:?}", &hp[..hp.len().min(3)]);
+            assert!(
+                matches!(s.a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Accepted { .. }))),
+                "accepted hover must store Accepted outcome"
+            );
+
+            // A second dry hover hits both pick and Accepted outcome with 0 search states.
+            Network::take_search_counts();
+            assert_eq!(s.a.click_path(l, d), hp);
+            assert_eq!(Network::take_search_counts().0, 0, "second dry hover must settle no search states");
+
+            Network::take_search_counts();
+            assert_eq!(s.a.toggle_stop(l, d), 0, "{}", s.a.issues());
+            let after_hover_states = Network::take_search_counts().0;
+            let xo_after = crossovers(&s.a);
+            assert!(xo_after.iter().any(|e| !xo_before.contains(e)), "re-adding D must lay D's turnback crossover");
+            assert!(s.a.placed_turnbacks.len() > placed_before, "replayed click must record its placed turnback");
+
+            let (mut twin, l2, [a2, b2, c2, d2]) = t5916_one_way_double_line();
+            assert_eq!(twin.a.take_stop(l2, d2), 0, "{}", twin.a.issues());
+            Network::take_search_counts();
+            assert_eq!(twin.a.toggle_stop(l2, d2), 0, "{}", twin.a.issues());
+            let no_hover_states = Network::take_search_counts().0;
+            assert!(
+                after_hover_states < no_hover_states,
+                "accepted toggle_stop after hover ({after_hover_states}) must settle strictly fewer states than without hover ({no_hover_states})"
+            );
+            assert_eq!(s.a.w.net.line_path(l), twin.a.w.net.line_path(l2), "path must match click without hover");
+            assert_eq!(s.a.w.net.line_back[l as usize], twin.a.w.net.line_back[l2 as usize], "back path must match click without hover");
+            assert_eq!(xo_after, crossovers(&twin.a), "crossovers must match click without hover");
+            assert_eq!(s.a.cash(), twin.a.cash(), "cash must match click without hover");
+
+            // An edit between hover and click clears the memo so the click searches again.
+            assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+            let _ = s.a.click_path(l, d);
+            assert!(s.a.w.stop_memo.outcome.is_some());
+            assert_eq!(s.a.set_station_props(d, 400, "D2".into()), 0, "{}", s.a.issues());
+            assert!(s.a.w.stop_memo.outcome.is_none());
+            Network::take_search_counts();
+            assert_eq!(s.a.toggle_stop(l, d), 0, "{}", s.a.issues());
+            assert!(
+                Network::take_search_counts().0 > after_hover_states,
+                "toggle_stop after an edit must search again"
+            );
+
+            // A Priced replay refused for money falls back to master's full path and charges the same cash as no-hover when affordable.
+            assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+            assert_eq!(twin.a.construct_all(), 0, "{}", twin.a.issues());
+            let l_new = s.a.new_line_id();
+            s.a.set_cash(0.0);
+            let dry_out = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()));
+            assert_eq!(dry_out.value, 0, "dry priced edit must succeed");
+            assert!(
+                matches!(s.a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Accepted { .. }))),
+                "dry priced edit must store Accepted outcome"
+            );
+            assert_ne!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0);
+            assert!(s.a.issue_kinds().starts_with("Money:"), "expected Money refusal, got {}", s.a.issue_kinds());
+            assert!(!s.a.w.net.line_ok(l_new), "money-refused replay must not commit the line");
+            assert_eq!(s.a.cash(), 0.0);
+
+            s.a.set_cash(1e9);
+            twin.a.set_cash(1e9);
+            let l_new2 = twin.a.new_line_id();
+            let dry_out2 = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()));
+            assert_eq!(dry_out2.value, 0);
+            assert_eq!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", s.a.issues());
+            assert_eq!(twin.a.set_line_with_trains(l_new2, &[a2, b2, c2, d2], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", twin.a.issues());
+            assert!(s.a.cash() < 1e9, "priced replay must charge for bought trains");
+            assert_eq!(s.a.cash(), twin.a.cash(), "cash after priced replay must match no-hover twin");
+        });
     });
 }
 

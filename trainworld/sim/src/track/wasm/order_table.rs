@@ -448,6 +448,12 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
     let auto = api.turnbacks_enabled();
     let mut base = d.clone();
     if net.line_ok(id) { base.runs = net.line_runs(id).clone(); }
+    let pick_price = api.w.stop_memo.pick.as_ref().and_then(|((pid, _, _, p_auto), res)| {
+        let pick = res.as_ref().ok()?;
+        (*pid == id && *p_auto == auto && pick.runs == d.runs && pick.price.is_finite()
+            && net.line_data(id).as_ref() == Some(&base))
+            .then_some(pick.price)
+    });
     let price = |net: &Network, runs: &Runs, initial| {
         #[cfg(test)]
         PRICED.set(PRICED.get() + 1);
@@ -455,7 +461,19 @@ pub(super) fn quickest_runs(api: &mut TrackApi, id: u32, d: &LineData) -> Option
             .map(|v| v.1).filter(|s| s.is_finite())
     };
     let current_best = |net: &Network, best: &mut Option<f64>| {
-        if best.is_none() { *best = price(net, &d.runs, None); }
+        if best.is_none() {
+            if let Some(p) = pick_price {
+                #[cfg(test)]
+                if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+                    let fresh = super::platforms::choose_runs_in(net, id, &base, std::slice::from_ref(&d.runs), auto, None)
+                        .map(|v| v.1).filter(|s| s.is_finite());
+                    assert_eq!(fresh.map(f64::to_bits), Some(p.to_bits()), "stale pick price for line {id}");
+                }
+                *best = Some(p);
+            } else {
+                *best = price(net, &d.runs, None);
+            }
+        }
         *best
     };
     // The stored path gives a search radius without routing the edit.

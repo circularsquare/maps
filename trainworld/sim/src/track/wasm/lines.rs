@@ -1162,27 +1162,33 @@ impl TrackApi {
             return Ok(runs);
         }
         let turnbacks = self.turnbacks_enabled();
-        let price = || {
+        let price = || -> Result<super::platforms::StopPick, Option<(u32, u32)>> {
             let mut cands = slot_cands(net, d, &d.runs, station, no_pick, cx);
-            match super::platforms::choose_runs(net, id, d, &cands, turnbacks) {
-                Some((i, _)) => Ok(cands.swap_remove(i)),
+            match super::platforms::choose_runs_in(net, id, d, &cands, turnbacks, None) {
+                Some((i, _, _, price, route)) => Ok(super::platforms::StopPick { runs: cands.swap_remove(i), price, route }),
                 None => Err((!self.train_kept_off(&d.stops, station)).then(|| self.short_room_for_insert(id, d, &cands)).flatten()),
             }
         };
         if !self.untried() || &d.runs != net.line_runs(id) {
-            return price();
+            return price().map(|p| p.runs);
         }
         let key = (id, station, no_pick, turnbacks);
         if let Some((_, pick)) = self.w.stop_memo.pick.as_ref().filter(|(k, _)| *k == key) {
             #[cfg(test)]
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-                assert_eq!(*pick, price(), "stale stop pick {key:?}");
+                let fresh = price();
+                assert_eq!(
+                    pick.as_ref().map(|p| (&p.runs, p.price.to_bits())),
+                    fresh.as_ref().map(|p| (&p.runs, p.price.to_bits())),
+                    "stale stop pick {key:?}"
+                );
             }
-            return pick.clone();
+            return pick.as_ref().map(|p| p.runs.clone()).map_err(|&e| e);
         }
         let pick = price();
-        self.w.stop_memo.pick = Some((key, pick.clone()));
-        pick
+        let out = pick.as_ref().map(|p| p.runs.clone()).map_err(|&e| e);
+        self.w.stop_memo.pick = Some((key, pick));
+        out
     }
 
     /// Refusal when `best_runs` found no place to insert `station` into `stops`: tram track first, then a relaxed

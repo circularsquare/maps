@@ -390,8 +390,8 @@ pub struct EditResult {
 
 #[derive(Default)]
 pub(super) struct StopMemo {
-    pub(super) pick: Option<((u32, u32, bool, bool), Result<super::runs::Runs, Option<(u32, u32)>>)>,
-    pub(super) refused: Option<(super::wasm::platforms::RefusedCommitKey, super::wasm::platforms::RefusedCommit)>,
+    pub(super) pick: Option<((u32, u32, bool, bool), Result<super::wasm::platforms::StopPick, Option<(u32, u32)>>)>,
+    pub(super) outcome: Option<(super::wasm::platforms::CommitKey, super::wasm::platforms::CommitOutcome)>,
 }
 
 pub struct TrackWorld {

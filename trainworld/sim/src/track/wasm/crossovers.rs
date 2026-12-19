@@ -63,8 +63,8 @@ pub(super) fn crossover_single_data(
 
 /// Metadata recorded for an auto-laid turnback crossover so cleanup only removes game-laid crossovers
 /// and restores any buffer-stop track ways / station pin before rejoining the split halves.
-#[derive(Clone, Debug, Default)]
-pub(super) struct TurnbackRecord {
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(in crate::track) struct TurnbackRecord {
     /// Pieces whose slot ways were changed to two-way (or frozen on 3+ tracks): `(edge, slot, old_way, old_set)`.
     pub buffer_ways: Vec<(u32, usize, u8, bool)>,
     /// By-axis stations pinned to slots when their piece gained own ways: `(station, old_at, stub_edge)`.
@@ -1143,6 +1143,24 @@ impl TrackApi {
         }
     }
 
+    pub(super) fn note_placed_turnbacks(&mut self, placed: Vec<((u32, u32), TurnbackRecord)>) {
+        if placed.is_empty() { return; }
+        self.note_dry_placed(&placed);
+        self.placed_turnbacks.extend(placed);
+    }
+
+    pub(super) fn commit_turnback_op(&mut self, id: u32, op: Op, kind: EditKind) -> Result<u32, Issue> {
+        let r = if kind == EditKind::Priced { self.commit(op, EditMode::free(false)) } else { self.run_answered(op) };
+        if r == 0 {
+            if kind != EditKind::Removal && self.w.net.line_ok(id) && self.w.net.line_broken[id as usize] {
+                self.take_back();
+                return Err(Issue::LinePath { line: id });
+            }
+            self.note_dry_replayable();
+        }
+        Ok(r)
+    }
+
     /// With turnbacks off, `commit_line_in` never sends an unrouted Add here; an unrouted removal goes through
     /// `cycle_on_track` and commits not running.
     fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, seed: Option<CycleSeed>) -> Result<u32, Issue> {
@@ -1164,22 +1182,13 @@ impl TrackApi {
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
-        let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_broken[id as usize];
-        let commit = |this: &mut Self, op: Op| -> Result<u32, Issue> {
-            let r = if kind == EditKind::Priced { this.commit(op, EditMode::free(false)) } else { this.run_answered(op) };
-            if r == 0 && broken(&this.w) {
-                this.take_back();
-                return Err(Issue::LinePath { line: id });
-            }
-            Ok(r)
-        };
         // Removals never refuse for NoRoomForCrossovers (notes/T-5416.md §2.3).
         let refuse_room = !removal && enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
         let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
-            return commit(self, base_op);
+            return self.commit_turnback_op(id, base_op, kind);
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
@@ -1202,7 +1211,7 @@ impl TrackApi {
         if sent_unrouted && still_empty {
             self.release(&laid.nodes, &laid.edges);
             return if removal {
-                finish(commit(self, base_op))
+                finish(self.commit_turnback_op(id, base_op, kind))
             } else if let Some((from, to)) = short_room {
                 Err(Issue::NoRoomForCrossovers { line: id, from, to })
             } else {
@@ -1210,19 +1219,19 @@ impl TrackApi {
             };
         }
         if laid.ops.is_empty() {
-            return finish(commit(self, base_op));
+            return finish(self.commit_turnback_op(id, base_op, kind));
         }
         let mut all = base_ops;
         all.extend(laid.ops);
-        match commit(self, Op::Batch(all)) {
+        match self.commit_turnback_op(id, Op::Batch(all), kind) {
             Ok(0) => {
-                self.placed_turnbacks.extend(laid.placed);
+                self.note_placed_turnbacks(laid.placed);
                 Ok(0)
             }
             res => {
                 self.release(&laid.nodes, &laid.edges);
                 if res.is_err() { return finish(res); }
-                finish(commit(self, base_op))
+                finish(self.commit_turnback_op(id, base_op, kind))
             }
         }
     }
@@ -1739,7 +1748,7 @@ impl TrackApi {
             self.release(&laid.nodes, &laid.edges);
             return Err(Issue::LinePath { line });
         }
-        self.placed_turnbacks.extend(laid.placed);
+        self.note_placed_turnbacks(laid.placed);
         Ok(0)
     }
 }
