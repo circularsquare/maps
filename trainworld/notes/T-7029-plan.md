@@ -1,5 +1,7 @@
 # T-7029 plan: the drawn join check measures ends where the shader draws them
 
+**Mid-build call (orchestrator 19, 12-18 22:15), from T-7025's close check (artifacts/trainworld/review/close-check-T-7025-2026-12-18.md, goal L3):** a 1-track line sits on its track's drawn centreline. The only pull is the one that keeps a one-track line inside a 2-track pair, so a 1-track piece is pulled only at an end that meets a double (`Rail::end_meets_double` in `Rail::pull_off_at`); a lone single, eased or not, is never pulled. This is the 12-18 20:40 call (2-track pieces plus end ramps) made exact, not a new case.
+
 Check fixes, 12-18 18:35 (orchestrator 17, from notes/T-7029-check.md item 5; her 12-18 "keep this drawing code simpel and
 reuse things where possible"):
 1. `lineShiftPx` and `LINE_SHIFT_GLSL` call `ribbonPull` inside, so oneWayMarks.ts and STROKE_VS stop calling it themselves;

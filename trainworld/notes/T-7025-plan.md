@@ -1,5 +1,7 @@
 # T-7025 plan: a double's crossovers and splits stay inside its outline
 
+**Mid-build call (orchestrator 19, 12-18 22:15), from T-7025's close check (artifacts/trainworld/review/close-check-T-7025-2026-12-18.md, goal L3):** a 1-track line sits on its track's drawn centreline. The only pull is the one that keeps a one-track line inside a 2-track pair, so a 1-track piece is pulled only at an end that meets a double (`Rail::end_meets_double` in `Rail::pull_off_at`); a lone single, eased or not, is never pulled. This is the 12-18 20:40 call (2-track pieces plus end ramps) made exact, not a new case.
+
 **Mid-build call (orchestrator 19, 12-18 20:40), from the Code written review (artifacts/trainworld/claude-reviews/tdraw-code-written.md finding 3):** send `off` only on 2-track pieces, plus the end ramps from lead-moved ends. A single track is in no pair, so it has no pair outline to stay inside and is never pulled. This replaces the plan's "1-2 track pieces".
 
 Call, 12-18 18:10 (orchestrator 17, for T-7027, T-7028 and T-7025): her words "lets try to keep this drawing code simpel and
