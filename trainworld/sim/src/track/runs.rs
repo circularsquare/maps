@@ -13,6 +13,50 @@ pub fn stops_closed(s: &[u32]) -> bool {
     s.len() >= 3 && s[0] == s[s.len() - 1]
 }
 
+/// Whether `run[i]` is a ring lap's departing first copy (stores where trains leave, not a platform the player set).
+pub(crate) fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
+    i == 0 && !balloon && exact_closed(run)
+}
+
+/// Whether `runs[r][i]` on an exact rail line has no side set yet (`EXACT_ONLY`),
+/// excluding ring lap leave copies and `Pin::Any` ends (reading `end_pin` so a departing copy of an Any end is skipped).
+pub(crate) fn exact_stop_blank(runs: &Runs, r: usize, i: usize, balloon: bool) -> bool {
+    !leave_copy(&runs[r], i, balloon)
+        && end_pin(runs, r, i) != Pin::Any
+        && runs[r][i].side == EXACT_ONLY
+}
+
+pub(crate) fn has_exact_blank(runs: &Runs, balloon: bool) -> bool {
+    (0..2).any(|r| (0..runs[r].len()).any(|i| exact_stop_blank(runs, r, i, balloon)))
+}
+
+/// Fill every side-blank stop of an exact rail line with `facing_stand` as `Pin::Auto`.
+pub(crate) fn fill_exact_blanks(net: &Network, runs: &mut Runs, balloon: bool) -> bool {
+    let mut changed = false;
+    for r in 0..2 {
+        let n = runs[r].len();
+        for i in 0..n {
+            if !exact_stop_blank(runs, r, i, balloon) {
+                continue;
+            }
+            let prev = i.checked_sub(1).map(|k| runs[r][k].node);
+            let next = (i + 1 < n).then(|| runs[r][i + 1].node);
+            let node = runs[r][i].node;
+            if let Some((side, place)) = net.facing_stand(node, prev, next) {
+                let s = &mut runs[r][i];
+                if s.is_pinned() && s.node != s.serves {
+                    s.serves = s.node;
+                }
+                s.side = side;
+                s.place = place;
+                s.pin = Pin::Auto;
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+
 /// Arrival side for a single-platform / non-sided station (`line_platforms`, `platform_stop`, `RunStop::side`).
 pub const EXACT_ONLY: u8 = 2;
 

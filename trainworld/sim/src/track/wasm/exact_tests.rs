@@ -899,3 +899,93 @@ fn t6827_stop_clicks_never_change_ways() {
         }
     }
 }
+
+/// T-7152: `set_line_exact(true)` on an unrouted two-stop line fills every stop as Auto with side and place; once it
+/// routes, each stop is Pinned where `settle_auto` put it. `stop_passed` on a routed exact line pins where it stands.
+#[test]
+fn t7152_exact_toggle_unrouted_and_stop_passed() {
+    use crate::track::runs::{Pin, RunStop};
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+
+    // Unrouted two-stop line toggled to exact: no blank stops remain, all are Auto until first route.
+    let l = s.a.new_line_id();
+    let mut d = s.a.w.net.line_data(s.line).expect("base line");
+    d.exact = false;
+    d.path.clear();
+    d.back = None;
+    d.stops = vec![s.west, s.east];
+    d.runs = [
+        vec![RunStop::auto(s.west), RunStop::auto(s.east)],
+        vec![RunStop::auto(s.east), RunStop::auto(s.west)],
+    ];
+    s.a.w.net.set_line(l, Some(d)).expect("store unrouted line");
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+    for (r, run) in s.a.w.net.line_runs(l).iter().enumerate() {
+        assert_eq!(run.len(), 2, "run {r} has 2 stops");
+        for rs in run {
+            assert_eq!(rs.pin, Pin::Auto, "unrouted exact stop is Auto: {rs:?}");
+            assert!(rs.side < 2 && rs.place.is_some(), "unrouted exact stop has side and place: {rs:?}");
+        }
+    }
+
+    // Once the line routes (e.g. adding Mid), each stop is Pinned where `settle_auto` put it (departing ends mirror).
+    assert_eq!(s.a.add_stop(l, s.mid), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.line_path(l).is_empty(), "line routed");
+    let runs = s.a.w.net.line_runs(l);
+    for (r, run) in runs.iter().enumerate() {
+        for (i, rs) in run.iter().enumerate() {
+            assert!(rs.side < 2 && rs.place.is_some(), "routed stop ({r},{i}) has side and place: {rs:?}");
+            if i > 0 {
+                assert_eq!(rs.pin, Pin::Pinned, "routed arriving stop ({r},{i}) is Pinned: {rs:?}");
+            }
+        }
+    }
+
+    // `stop_passed` on a routed exact line pins the passed station where the route stands.
+    let l2 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "P".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l2, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.stop_passed(l2, s.mid), 0, "{}", s.a.issues());
+    let mid_r0 = s.a.w.net.line_runs(l2)[0].iter().find(|rs| rs.node == s.mid).copied().expect("Mid in run 0");
+    assert_eq!(mid_r0.pin, Pin::Pinned, "stop_passed pins Mid: {mid_r0:?}");
+    assert!(mid_r0.side < 2 && mid_r0.place.is_some(), "stop_passed sets side and place: {mid_r0:?}");
+}
+
+/// T-7152: `facing_stand` by-axis branch picks the side matching bearing with `place: None`, and `fill_exact_blanks`
+/// never overwrites a stop whose side is already set.
+#[test]
+fn t7152_facing_stand_by_axis_and_side_set_kept() {
+    use crate::track::net::StationData;
+    use crate::track::runs::RunStop;
+    use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near};
+
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let west = node_near(&a, 0.0, 0.0);
+    let mid = node_near(&a, 1500.0, 0.0);
+    let st = StationData {
+        platform: 120, name: "Mid".into(), named: false, built: true, off: false, upgrades: 0, berth: None,
+        day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None,
+    };
+    assert_eq!(a.run(Op::Station { node: mid, data: Some(st.clone()) }), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let east = node_near(&a, 3000.0, 0.0);
+    a.construct_all();
+
+    // Test by-axis branch of `facing_stand` directly.
+    a.w.net.set_station(mid, Some(st)).expect("by-axis station");
+    assert!(!a.w.net.by_track(mid) && a.w.net.can_one_stop(mid), "premise: Mid is by-axis two-sided");
+    let from_w = a.w.net.facing_stand(mid, Some(west), None).expect("from west");
+    let from_e = a.w.net.facing_stand(mid, Some(east), None).expect("from east");
+    let lone = a.w.net.facing_stand(mid, None, None).expect("lone");
+    assert_eq!(from_w.1, None, "by-axis has no place");
+    assert_eq!(from_e.1, None, "by-axis has no place");
+    assert_ne!(from_w.0, from_e.0, "opposite bearings pick opposite sides");
+    assert_eq!(lone, (0, None), "lone stop defaults to side 0");
+
+    // A pinned stop with side already set (even without place) keeps its side and pin.
+    let kept = RunStop::pinned(mid, from_e.0, None);
+    let mut runs = [vec![RunStop::auto(west), kept], vec![]];
+    let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut runs, false);
+    assert_eq!(runs[0][1], kept, "side-set pinned stop is never overwritten");
+}

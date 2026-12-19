@@ -308,6 +308,21 @@ impl TrackWorld {
                 }
             }
             if !self.net.invariant_line(l) {
+                if self.net.line_ok(l)
+                    && !self.net.is_bus(l)
+                    && !self.net.is_ferry(l)
+                    && self.net.line_exact.get(i).copied().unwrap_or(false)
+                    && crate::track::runs::has_exact_blank(&self.net.line_runs[i], self.net.line_balloon(l))
+                {
+                    if let Some(d) = self.net.line_data(l) {
+                        let mut probe = d.runs.clone();
+                        if crate::track::runs::fill_exact_blanks(&self.net, &mut probe, d.balloon())
+                            && self.net.set_line(l, Some(d)).is_ok()
+                        {
+                            any = true;
+                        }
+                    }
+                }
                 continue;
             }
             let mut runs = self.net.line_runs[i].clone();

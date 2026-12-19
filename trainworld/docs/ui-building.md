@@ -1234,7 +1234,7 @@ Across the station, each pair sits at least half a step beyond the previous pair
 diameter plus 4 px. The same spacing rule as the track tool's extend arrows spreads pairs only as far as
 needed. Circles at stacked or crossing stations can also slide along the platform to avoid each other.
 Circles are tinted by track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first.
-Chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a stop with no side set yet numbers the first platform each way).
+Chosen circles show the visit number(s) of the stops that light them (`line_platform_visits`) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in the line's colour (a station clicked without a platform gets the one facing the way from the previous stop, chosen automatically until the line first runs).
 Hovering a circle names its canonical track number (1, 2,
 3...), direction and level ("Track 1, Eastbound, Level -1") and lights its station; Shift+click on a circle or
 track places a waypoint. Switching back keeps the order until the next stop addition or removal (`set_line_exact`).

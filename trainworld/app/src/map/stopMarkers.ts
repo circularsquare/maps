@@ -475,6 +475,7 @@ export class StopMarkers {
 
   private platOn(id: string, p: Plat): boolean {
     if (p.against) return false;
+    if (this.exact) return p.on;
     return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
   }
 

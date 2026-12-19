@@ -43,7 +43,7 @@ impl PlatReach {
 
 /// The way trains run at a one-way or one-track station (radians, world frame), as `line_stop_ways` draws it.
 fn only_heading(net: &Network, s: u32) -> Option<f64> {
-    net.leg_heading(s).or_else(|| net.one_side(s).map(|w| net.node_heading[s as usize] + if w == 0 { 0.0 } else { PI }))
+    net.side_heading(s, ONLY)
 }
 
 /// The sides of station `s` with a button each: a through station's two (`can_one_stop`; the port side its trains
@@ -95,13 +95,10 @@ fn exact_both_sides(net: &Network, s: u32) -> bool {
 
 /// The way trains run at platform `side` of station `s`: arriving by side 0 runs along the node's heading.
 fn heading(net: &Network, s: u32, side: u8) -> Option<f64> {
-    if side == ONLY { only_heading(net, s) } else { Some(net.node_heading[s as usize] + if side == 0 { 0.0 } else { PI }) }
+    net.side_heading(s, side)
 }
 
-/// Whether `run[i]` is a ring lap's departing first copy (stores where trains leave, not a platform the player set).
-pub(super) fn leave_copy(run: &[RunStop], i: usize, balloon: bool) -> bool {
-    i == 0 && !balloon && exact_closed(run)
-}
+pub(super) use crate::track::runs::leave_copy;
 
 struct OpenEnd {
     arrivals: [Option<usize>; 2],
@@ -480,7 +477,12 @@ impl TrackApi {
             }
         }
         if d.exact {
-            d.runs[r].insert(pos, RunStop::pinned(station, side_u8, place_opt));
+            let stop = if side_u8 >= 2 {
+                RunStop::auto(station)
+            } else {
+                RunStop::pinned(station, side_u8, place_opt)
+            };
+            d.runs[r].insert(pos, stop);
         } else {
             if d.stops.contains(&station) {
                 return self.refuse(Issue::StopTwice { line: id, node: station });

@@ -43,6 +43,63 @@ impl Network {
         self.track_places(n, side, self.side_arriving_tracks(n, side))
     }
 
+    /// The way trains run at platform `side` of station `s` (radians, world frame): arriving by side 0 runs along the
+    /// node's heading.
+    pub fn side_heading(&self, s: u32, side: u8) -> Option<f64> {
+        if side == super::runs::EXACT_ONLY {
+            self.leg_heading(s).or_else(|| self.one_side(s).map(|w| self.node_heading[s as usize] + if w == 0 { 0.0 } else { std::f64::consts::PI }))
+        } else {
+            Some(self.node_heading[s as usize] + if side == 0 { 0.0 } else { std::f64::consts::PI })
+        }
+    }
+
+    /// Automatic `(side, place)` for a blank exact stop at station `s`: the competing side whose heading best matches
+    /// the straight-line bearing from `prev` (or from `s` to `next` for a first stop); side 0 wins with no neighbour.
+    /// Returns `None` when no side competes (e.g. a station whose only side is `EXACT_ONLY`).
+    pub fn facing_stand(&self, s: u32, prev: Option<u32>, next: Option<u32>) -> Option<(u8, Option<u8>)> {
+        if !self.node_ok(s) {
+            return None;
+        }
+        let mut cands: Vec<(u8, Option<u8>)> = Vec::with_capacity(2);
+        if self.by_track(s) {
+            for side in 0..2u8 {
+                if let Some(&place) = self.side_places(s, side).first() {
+                    cands.push((side, Some(place)));
+                }
+            }
+        } else if self.can_one_stop(s) {
+            cands.push((0, None));
+            cands.push((1, None));
+        } else if let Some(side) = self.one_side(s) {
+            cands.push((side, None));
+        }
+        match cands.len() {
+            0 => None,
+            1 => Some(cands[0]),
+            _ => {
+                let (x, y) = (self.node_x[s as usize], self.node_y[s as usize]);
+                let bearing = prev
+                    .filter(|&p| self.node_ok(p))
+                    .and_then(|p| {
+                        let (dx, dy) = (super::frame::wrap_dx(x - self.node_x[p as usize]), y - self.node_y[p as usize]);
+                        (dx * dx + dy * dy > 1e-12).then(|| dy.atan2(dx))
+                    })
+                    .or_else(|| {
+                        next.filter(|&n| self.node_ok(n)).and_then(|n| {
+                            let (dx, dy) = (super::frame::wrap_dx(self.node_x[n as usize] - x), self.node_y[n as usize] - y);
+                            (dx * dx + dy * dy > 1e-12).then(|| dy.atan2(dx))
+                        })
+                    });
+                let Some(b) = bearing else { return Some(cands[0]) };
+                let err = |side: u8| {
+                    self.side_heading(s, side)
+                        .map_or(f64::INFINITY, |h| super::geom::wrap(h - b).abs())
+                };
+                Some(if err(cands[0].0) <= err(cands[1].0) { cands[0] } else { cands[1] })
+            }
+        }
+    }
+
     pub(crate) fn against_places(&self, n: u32, side: u8) -> Vec<u8> {
         let tracks = self.side_tracks(n, side).into_iter().filter_map(|(t, bit)| {
             (self.track(t).way == (WAY_AB | WAY_BA) ^ bit).then_some(t)

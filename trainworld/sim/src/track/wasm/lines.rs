@@ -144,10 +144,13 @@ impl TrackApi {
             let balloon = d.balloon();
             crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon, on, &d.vias);
         }
-        let pin = if on { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
         for run in &mut d.runs {
             for s in run {
-                s.pin = pin;
+                s.pin = if on && s.side < 2 {
+                    crate::track::runs::Pin::Pinned
+                } else {
+                    crate::track::runs::Pin::Auto
+                };
             }
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -225,7 +228,7 @@ impl TrackApi {
         if d.exact {
             if let Some(pos) = stops.iter().position(|&x| x == station) {
                 let idx = pos.min(d.runs[0].len());
-                d.runs[0].insert(idx, crate::track::runs::RunStop::pinned(station, crate::track::runs::EXACT_ONLY, None));
+                d.runs[0].insert(idx, crate::track::runs::RunStop::auto(station));
             }
         } else {
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &stops, d.one_way, None);
@@ -1569,8 +1572,7 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
         }
         None => station,
     };
-    let pin = if d.exact { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
-    Some(crate::track::runs::RunStop { node, side: crate::track::runs::EXACT_ONLY, place: None, pin, one: false, serves: station })
+    Some(crate::track::runs::RunStop { serves: if d.exact { node } else { station }, ..crate::track::runs::RunStop::auto(node) })
 }
 
 /// Tier 4 with the first new partway reversal node, else 1 if `app_path(new_path)` keeps `prev_app`, else 2.

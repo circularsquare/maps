@@ -795,3 +795,94 @@ fn t6207_her_ring_start_circle_has_its_number() {
     }
     eprintln!("T6207 Helsinki-113: checked {checked} exact rail lines");
 }
+
+/// T-7152: an empty exact line given its first stop by "+ after" with side 2 at a two-sided station stores it as Auto
+/// with side < 2 and a place, lights one platform, and has one entry in `line_platform_visits`.
+#[test]
+fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
+    use crate::track::runs::Pin;
+    use crate::track::wasm::platforms::PLAT_VISIT_STRIDE;
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let l = s.a.new_line_id();
+    let mut d = s.a.w.net.line_data(s.line).expect("base line");
+    d.stops.clear();
+    d.runs = [vec![], vec![]];
+    d.path.clear();
+    d.back = None;
+    d.exact = true;
+    s.a.w.net.set_line(l, Some(d)).expect("store empty exact line");
+
+    assert_eq!(s.a.add_exact_stop_after(l, 0, 0, s.mid, 2, 255, None), 0, "{}", s.a.issues());
+    let runs = s.a.w.net.line_runs(l);
+    assert_eq!(runs[0].len(), 1, "one stop stored in run 0: {runs:?}");
+    let st = runs[0][0];
+    assert_eq!(st.node, s.mid);
+    assert_eq!(st.pin, Pin::Auto, "unrouted stop is Auto: {st:?}");
+    assert!(st.side < 2 && st.place.is_some(), "exact stop has side and place: {st:?}");
+
+    let lit: Vec<(u32, u8, u32)> = s.a
+        .line_platforms(l)
+        .chunks_exact(7)
+        .filter(|c| c[3] == 1.0)
+        .map(|c| (c[0] as u32, c[1] as u8, c[4] as u32))
+        .collect();
+    assert_eq!(lit.len(), 1, "exactly one platform lit: {lit:?}");
+    assert_eq!(lit[0], (s.mid, st.side, st.place.unwrap() as u32));
+
+    let visits: Vec<(u32, u8, u32, usize, usize)> = s.a
+        .line_platform_visits(l)
+        .chunks_exact(PLAT_VISIT_STRIDE)
+        .map(|c| (c[0] as u32, c[1] as u8, c[2] as u32, c[3] as usize, c[4] as usize))
+        .collect();
+    assert_eq!(visits, vec![(s.mid, st.side, st.place.unwrap() as u32, 0, 0)]);
+}
+
+/// T-7152: her 11:26 Tashkent save (`tashkent-1126.save`, whose unrouted Line 2 had a blank Mirabad St in run 1)
+/// loads with every exact stop naming a side and every lit platform carrying a visit entry.
+/// `python trainworld/tools/agent_cargo.py test t7152_tashkent_load_fills_blank_exact_stop --ignored --nocapture`
+#[test]
+#[ignore]
+fn t7152_tashkent_load_fills_blank_exact_stop() {
+    use crate::track::runs::{exact_stop_blank, leave_copy};
+    use crate::track::wasm::platforms::PLAT_VISIT_STRIDE;
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let save = format!("{root}/../../../artifacts/trainworld/scratch/d-stops/tashkent-1126.save");
+    let a = crate::track::wasm::mend::mend_tests::load_real(&save).unwrap_or_else(|| panic!("T7152: no save at {save}"));
+
+    let mut checked = 0usize;
+    for l in a.rail_lines() {
+        let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
+        checked += 1;
+        let balloon = d.balloon();
+        for r in 0..2 {
+            for i in 0..d.runs[r].len() {
+                if exact_stop_blank(&d.runs, r, i, balloon) {
+                    assert!(
+                        a.w.net.facing_stand(d.runs[r][i].node, i.checked_sub(1).map(|k| d.runs[r][k].node), (i + 1 < d.runs[r].len()).then(|| d.runs[r][i + 1].node)).is_none(),
+                        "line {l} run {r}[{i}] still blank despite competing side: {:?}",
+                        d.runs[r][i]
+                    );
+                }
+            }
+        }
+        let made = crate::track::net::made(&d);
+        let lit: std::collections::HashSet<(u32, u8, u32)> = a
+            .line_platforms(l)
+            .chunks_exact(7)
+            .filter(|c| c[3] == 1.0)
+            .map(|c| (c[0] as u32, c[1] as u8, c[4] as u32))
+            .collect();
+        let pairs_raw = a.line_platform_visits(l);
+        let mut paired: std::collections::HashSet<(u32, u8, u32)> = Default::default();
+        for c in pairs_raw.chunks_exact(PLAT_VISIT_STRIDE) {
+            let key = (c[0] as u32, c[1] as u8, c[2] as u32);
+            let (r, i) = (c[3] as usize, c[4] as usize);
+            assert!(lit.contains(&key), "line {l}: pair {key:?} not in lit line_platforms");
+            assert!(!leave_copy(made[r], i, balloon), "line {l}: pair ({r}, {i}) is a leave copy");
+            paired.insert(key);
+        }
+        assert_eq!(paired, lit, "line {l}: lit platforms without pairs or vice versa");
+    }
+    assert!(checked > 0, "expected at least one exact rail line in tashkent-1126.save");
+    eprintln!("T7152 Tashkent-1126: checked {checked} exact rail lines");
+}

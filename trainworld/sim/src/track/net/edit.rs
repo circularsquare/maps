@@ -461,6 +461,10 @@ impl Network {
                     }
                 }
                 d.sync_stops(self);
+                let balloon = d.balloon();
+                if d.exact && crate::track::runs::fill_exact_blanks(self, &mut d.runs, balloon) {
+                    crate::track::runs::share_ends(&mut d.runs, d.loop_kind);
+                }
             }
         }
         self.write_line_with_service(id, data, old, running)
