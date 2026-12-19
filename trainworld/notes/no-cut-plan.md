@@ -112,7 +112,6 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 
 | Country | Task | Held jobs | Reach | Fit board | Combined job |
 |---|---|---|---|---|---|
-| Myanmar | T-6990 | none left (Thailand done 12-18) | 5 km by analogy: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 3.00 | MM is its own unit (yan-mm, 58 packs): t6990-mm-solve ready from 12-18 21:34 (after Turkey), MM 0.5 in vulnerable_at_home |
 | India | T-6992 | t3033-in-*, t5059-in-plan, t4876-mum-in-maharashtra, t5571-in-* | ~5 km, census 2011 B-28 (T-6293); not in borders.json | with cut 12-18, between 5.79 | no |
 | Pakistan | T-6993 | t3033-pk-*, t4366-mwh-plan, t5571-pk-* | 5 km by analogy with India: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 4.20 | no; t4366-mwh-plan now under T-6993, and mwh's rebuild (cut out of t4366-origins 12-18) must be added to Pakistan's combined job |
 | Saudi Arabia | T-6994 | t3033-sa-*, t4876-riy-sa | 10 km, written as a choice: no census figure; Riyadh's work trip ~21.6 km from phone data, high income, drives (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 1.41 | no |

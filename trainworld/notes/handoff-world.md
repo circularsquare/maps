@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 21:42
+Updated: 2026-12-18 22:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -26,9 +26,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    T-7041 LANDED f959e7cca (her yes, half share, rural by WB rural share): borders.json vulnerable_at_home has TR,
    MM; India to be listed at its solve. Thailand DONE (3.24). Turkey DONE 21:34 (approved, freeze
    20261218-213453: trips 2.55 -> 2.44, far 0.156 -> 0.123, between 1.89 -> 0.77; T-6991, T-4562 closed; docs
-   T-7073; TH and KH docs T-7074). Myanmar running (t6990-mm-solve from 21:39, runner bon5e5g2b): check its fit
-   (with cut 3.00) at the end, then close T-6990. Backups of approved runs deleted 21:39 (disk 45 GB). Then prepare
-   India, Pakistan (add mwh's rebuild), SA, BR, HT, CA.
+   T-7073). Myanmar DONE 22:45 (approved, freeze 20261218-224530: trips 2.21 -> 2.00, far 0.160 -> 0.119, between
+   3.00 -> 1.57; T-6990 closed; TH, MM, KH docs T-7074). Backups of approved runs deleted 21:39. Queue idle, runner
+   ended. **Next: prepare India (T-6992: IN 5 + IN 0.5 in vulnerable_at_home, fit-board measure, its held jobs as one
+   job)**, then Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
@@ -38,14 +39,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    T-6921 (P3): ferries and campus off Overpass, plus a free-slot wait for realnet (her "rate limit ourselves").
 7. **T-6730 per-border factors.** L2 T-6846 visitors: read scratch/t6846/visitors-dry.log, then a fresh builder
    fills the hand list (brief notes/T-6846.md); see notes/T-6730.md for L3/L4.
-7b. **Attractions T-7070** (her 12-18: each country's tourists to its own places; Mecca and Medina by the General
-   Authority's counts, halved, her word on the halving asked): plan notes/T-7070.md, Neon check passed with fixes
-   (49881fd9e). Builder t7070 (Opus, tree t7070) running from 21:04, with T-6986 (gone places) and a kind column for
-   T-7064 (answer to pass to trainworld in handoff.md "From world data"). Close T-6986 with it. Asked her where she
-   Her calls since (plan's top): tourist weight fitted for accuracy only, halving yes, Mecca and Medina exempt from
-   the 10% area limit (AREA_MAX 45 visits per resident a year), per-city report in every build; Rome's 25% is the
-   city trips panel, checked at landing. Builder waited on world cores while Turkey ran (told to wait). Offered her:
-   attraction distance fix after T-6846 (tourists from hotels, short decay).
+7b. **Attractions T-7070 LANDED d582d2f05** (with T-6986; both archived): country tourist pools, the two mosques at
+   half the prayer counts and spared, 617 gone places out, AREA_MAX 21 (Rome's box 169M -> 54M), icon column.
+   To do: read Rome's city trips panel on 8800 after its next rebuild (aim about 10%; AREA_MAX may move). Asked her
+   whether city centres under their published counts (St. Peter's 11M -> 6M) is the trade she wants. T-7076
+   (attractions halve every 5 km, sim) built by trainworld's Gemini t7076, theirs to land. T-7075 (P3, after T-6846):
+   tourists from hotels.
 8. **Demand docs (T-6852, T-6870)** when slots allow. Plan ahead: the rest of East and Southeast Asia, Brazil 5.
 - **Landed 12-17 evening:** T-6920 (extracts, not Overpass), T-6853 stages (nearest split 284d6e1a6, runbook),
   T-6922 code e1aab8bff, T-6927 zone size from land e349e57fb (new countries only; DECISIONS), US name fix.
@@ -54,7 +53,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
   retry-limit change for review-fix relaunches (asked, unanswered).
 - **Queue:** the rest held until their country's no-cut task.
-- **Trees mine:** t6846, t6732 kept; t7070 (builder running). Not mine: t5900, t6366, t6305, t6431, t6438.
+- **Trees mine:** t6846, t6732 kept. Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
 - **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b; A's replacement local_271292cf (started 12-18 on her yes).
 
