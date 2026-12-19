@@ -30,7 +30,7 @@ const SAMPLE_KEY = 65536;
  * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
  * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts; drawnOff?: boolean }
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts; drawnOff?: boolean; rowEnds?: readonly [readonly [number, number][], readonly [number, number][]] }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -86,19 +86,22 @@ const closePitch = pitchUnits(18);
 const minPitch = closePitch * LINE_SCALE_MIN;
 const thinPitches = [MAX_PITCH, FAR_PITCH, pitchUnits(14), FIT_UNITS, closePitch, minPitch];
 
+const sameRowEnds = (a?: SlotStroke["rowEnds"], b?: SlotStroke["rowEnds"]) =>
+  a === b || (!!a && !!b && [0, 1].every((i) => a[i].length === b[i].length && a[i].every((p, j) => p[0] === b[i][j][0] && p[1] === b[i][j][1])));
 const drawnKey = (x: SlotStroke) => {
-  if (!x.drawnOff) return "0";
+  const re = x.rowEnds ? `:${x.rowEnds[0].join(",")};${x.rowEnds[1].join(",")}` : "";
+  if (!x.drawnOff) return `0${re}`;
   const p = x.drawn;
-  if (!p?.length) return "1";
+  if (!p?.length) return `1${re}`;
   const m = ((p.length / 6) | 0) * 3, n = p.length - 3;
-  return `1:${p[0]},${p[1]},${p[m]},${p[m + 1]},${p[n]},${p[n + 1]}`;
+  return `1:${p[0]},${p[1]},${p[m]},${p[m + 1]},${p[n]},${p[n + 1]}${re}`;
 };
 /** a stroke as what its slots depend on: piece, window, way, key, tracks and drawn-offset pairing */
 const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}:${drawnKey(x)}`;
 /** the same strokes in the same order, their stretch numbers too with `nums` */
 const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: boolean) =>
   a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key
-    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && !!x.drawnOff === !!b[k].drawnOff && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
+    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && !!x.drawnOff === !!b[k].drawnOff && sameRowEnds(x.rowEnds, b[k].rowEnds) && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
 
 /**
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
@@ -522,7 +525,8 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const origin = c.read.pack && s.drawn ? point(s.drawn) : rails.reduce<[number, number]>((a, p) =>
       [a[0] + p[0] / rails.length, a[1] + p[1] / rails.length], [0, 0]);
     origins[x] = origin;
-    points[x] = rails.length > 1 ? rails : [origin];
+    const extra = c.read.pack ? s.rowEnds?.[w === s.w0 ? 0 : 1] : undefined;
+    points[x] = rails.length > 1 || extra?.length ? [...rails, ...(extra ?? []), origin] : [origin];
   }
   // A pair can connect two otherwise disjoint groups at the same node.
   const joints = new Map<number, number[]>(), jointAt: number[] = [];

@@ -1160,11 +1160,27 @@ export function buildLines(
       ({ e, w0, w1, rev, stretch: faded ? -1 : at, key: faded && !lineFaded ? -1 : keys[at] ?? -2 });
     const strokes: SlotStroke[] = [];
     if (lr) {
-      const pairs = new Map<DrawnLineRow, number[]>(), xoPairs = new Set<DrawnLineRow>();
+      const pairs = new Map<DrawnLineRow, number[]>(), xoEnds = new Map<DrawnLineRow, [[number, number][], [number, number][]]>();
+      const addPt = (list: [number, number][], p: [number, number]) => {
+        if (!list.some((q) => q[0] === p[0] && q[1] === p[1])) list.push(p);
+      };
       for (const row of lr.rows) {
         const pair = lr.strokes[row.drawnBy];
         if (!pair || !(pair.flags & LINE_PAIR)) continue;
-        if (row.piece !== pair.piece) { xoPairs.add(pair); continue; }
+        if (row.piece !== pair.piece) {
+          const ends = xoEnds.get(pair) ?? [[], []];
+          if (row.pts.length >= 6 && pair.pts.length >= 6) {
+            const pn = pair.pts.length - 3, rn = row.pts.length - 3;
+            const ax = pair.pts[0], ay = pair.pts[1], bx = pair.pts[pn], by = pair.pts[pn + 1];
+            const r0: [number, number] = [row.pts[0], row.pts[1]], r1: [number, number] = [row.pts[rn], row.pts[rn + 1]];
+            const flip = Math.hypot(r0[0] - ax, r0[1] - ay) + Math.hypot(r1[0] - bx, r1[1] - by)
+              > Math.hypot(r1[0] - ax, r1[1] - ay) + Math.hypot(r0[0] - bx, r0[1] - by);
+            addPt(ends[0], flip ? r1 : r0);
+            addPt(ends[1], flip ? r0 : r1);
+          }
+          xoEnds.set(pair, ends);
+          continue;
+        }
         const t = trackOf(edgesSeen, row.piece, row.key);
         if (t < 0) continue;
         const tracks = pairs.get(pair) ?? [];
@@ -1185,7 +1201,11 @@ export function buildLines(
         const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
-        if (xoPairs.has(q) && plan.tracks.length === 1) plan.drawnOff = true;
+        const ends = xoEnds.get(q);
+        if (ends) {
+          if (plan.tracks.length === 1) plan.drawnOff = true;
+          if (ends[0].length || ends[1].length) plan.rowEnds = ends;
+        }
         strokes.push(plan);
       }
     } else {
