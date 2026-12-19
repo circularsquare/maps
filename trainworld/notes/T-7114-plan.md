@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 10:32 (orchestrator, to t7114):** Orchestrator: t7114_a_station_too_near_a_branch_is_refused has failed 3 runs in a row while you reshape its track. Stop trying shapes by rerunning. Read preview_station_pick and the spread-curve check on the code path your fixture takes, and work out on paper why it returns 1.0 there. Then either fix the code if the refusal is missing, or build the fixture the way the game lays a branch (copy a scene from the library or an existing t6570 test helper) and run it once more. If that run still doesn't show the refusal, stop and report the shape you need and what the preview returns. Do not change the test's expected result.
 
+**Call made mid-build, 12-19 10:45 (orchestrator, to t7114):** Review findings: artifacts/trainworld/claude-reviews/t7114-code.md; fix them, run your full tests (agent_cargo.py test --full) and report. Mid-build call on its PLAN CHANGE (finding 1), as the only sane reading of R104 ('with less room, the station is refused'): cap the floor at the full S, least = min_radius_s_len(..).min(full), so a track already slower than its kind's minimum curve is never refused with room to spare; add a test with a station on such a track that builds. Finding 2: carry split: true when the cap came from a branch-clamped track, so the player sees the branch message, if that stays small; otherwise note it. Ask before changing any other test's expected result. held-saves.mjs runs at landing.
+
 Planner p7114, 12-19, against master abb1ccf91. Paths under `trainworld/sim/src/track/` unless they start with `app/`,
 `docs/` or `checks/`. Scratch, scripts and outputs: `artifacts/trainworld/scratch/p7114/`.
 
