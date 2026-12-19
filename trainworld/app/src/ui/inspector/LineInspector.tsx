@@ -23,6 +23,7 @@ import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/render
 import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
+import { idleWhy } from "../../game/lineRunning";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
@@ -866,21 +867,28 @@ function RailLineInspector({ id }: { id: string }) {
     </>
   );
 
-  const fault = st.status === "broken" ? routeFaults.value.get(l.num) : undefined;
+  const why = idleWhy(l.id);
+  const fault = why?.kind === "broken" ? routeFaults.value.get(l.num) : undefined;
+  const idleAlert = !why ? null
+    : why.kind === "stops" ? tr("lineInspector.idleStops")
+    : why.kind === "notBuilt" ? tr("lineInspector.idleNotBuilt", { vehicle: vehicleOf(st) })
+    : why.kind === "trains" ? tr("lineInspector.idleNoTrains", { vehicle: vehicleOf(st), kind: why.weekend ? (st.periods === 3 ? "weekendDemand" : "weekendRow") : (st.periods === 3 ? "demand" : "row"), row: rowLabel(st.periods, why.row) })
+    : fault ? <>
+        <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>
+        {faultText(w, fault)}
+      </>
+    : brokenIssueText(st.issue, st.tram);
 
   return (
     <>
       <LineTitle l={l} t={title} />
-      <LineSub flush construct={st.status === "planned" && nStops >= 2 ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
+      <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
-      {st.status === "broken" && (
+      {idleAlert && (
         <>
-          <ul class="alerts"><Alert>{fault ? <>
-            <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>
-            {faultText(w, fault)}
-          </> : brokenIssueText(st.issue, st.tram)}</Alert></ul>
-          {st.issue === "NoLapBack" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
+          <ul class="alerts"><Alert>{idleAlert}</Alert></ul>
+          {why?.kind === "broken" && st.issue === "NoLapBack" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
         </>
       )}
 

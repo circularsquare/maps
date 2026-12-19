@@ -24,6 +24,7 @@ import { ask, display, setDisplay } from "../../game/ui";
 import { useClockQuery } from "../useClockQuery";
 import { DEMANDS, loopHalves, type Demand, type LineInput, type LineStats } from "../../game/types";
 import { pendingLabel } from "../../game/lineFigures";
+import { rowRuns } from "../../game/lineRunning";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
@@ -396,7 +397,7 @@ export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = li
         </tr>
         {!weekends && f.rows.map((_, r) => {
           // T-1783: no dot on a row with no vehicles
-          const runs = st.status === "running" && !(auto && auto[r] <= 0) && (rowTrainsShown(l.id) ?? f.settled)[r] > 0;
+          const runs = st.status === "running" && rowRuns(l.id, 0, r);
           return (
             <tr class={r === now ? "now" : ""}>
               <td><LevelName v={crowd} lineId={l.id} runs={runs} n={f.n} r={r} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} hours={hoursOf(st)} onOpen={() => openCrowdFromRow(l.id, f.n, r, "current")} /></td>
@@ -463,9 +464,8 @@ function DaySections({ l, st, now, limits, restLimits, caps, restCaps, crowd, au
         <>
           {row === 0 ? <tr class="sched-day"><th colSpan={cols}>{t("schedule.weekdays")}</th></tr> : <WeekendHead l={l} cols={cols} />}
           {f.rows.map((_, lev) => {
-            const shown = row === 0 ? rowTrainsShown(l.id) ?? f.settled : rowWeekendShown(l.id)?.counts ?? f.settled;
             // T-1783: no dot on a row with no vehicles that day
-            const runs = st.status === "running" && !(row === 0 && auto && auto[lev] <= 0) && shown[lev] > 0;
+            const runs = st.status === "running" && rowRuns(l.id, row, lev);
             return (
               <>
               <tr class={lev === now && today === row ? "now" : ""}>
