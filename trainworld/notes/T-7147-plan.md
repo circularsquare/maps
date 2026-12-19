@@ -1,0 +1,162 @@
+# T-7147 plan: lines drawn on a double's own rails, not its piece's centre line
+
+Planner p7147, 12-19, against master ed585c2ae. Nothing here was run. Paths are under `trainworld/` unless they say otherwise.
+
+## For Anita first
+- **Two landings, not one** (about 130 min together, over the 90 min cap). L1 is T-7147 as filed (Mestre, Amir Timur, the
+  Mirabad banner). L2 is a new task, {after:T-7147}: "Wide doubles draw a line on each track". The Y at the Mirabad
+  junction needs L2 (piece 0 is a 12 m double), so T-7147's goal drops "no Y at the Mirabad junction" and L2 takes it.
+- **Track rules: 0 added, 0 removed, 2 rewritten, both in L2** (L1 changes none: drawing on the middle of the two rails is the
+  only reading of R38's "inside the pair's stroke").
+  - E19 (29 words): "Where a line runs on two neighbouring tracks of a built piece, close enough for one stroke to cover both, it is drawn as one stroke down their middle."
+  - R38 (30 words): "Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double shifts toward its middle, still covering its own track."
+- **What "close enough" works out to: 7 m between the rails**, not "pitch plus a line width". A pair stroke is narrowest
+  (one line width) at the zoom where doubles start to spread, where 4 m is 4/7 of a line width, so one line width is 7 m
+  there. Ordinary 4 m doubles keep their one stroke at every zoom; island stations (10-13 m) and her 12 m Tashkent double
+  draw a line per track.
+- **A look she may not have pictured (L2):** at an island station, at middle zooms, the line now widens to reach both
+  platform tracks (rail to rail) instead of one line width down the platform. Zoomed in it is a line on each track. Her
+  12-19 call asks for this ("one stroke per track if they would not cover the track visually").
+- Goals: none made less true. Goal L3 ("Lines get as close to covering their own track as they can") is the rule this
+  follows. Goal L1 ("A line's width depends only on how many lines run beside it"): the widening at island stations is the
+  parting a double already has (strokeWidth.ts WIDTH_CHANGES "parting"), now also on wide doubles, so it is no less true.
+
+## Simplest model and invariant
+- **Invariant: a line's drawn middle on a double is the mean of that double's two rails, from their own offsets.** The sim
+  sends `shared_mid` as the metres from the row's own rail to that middle, so a pair stroke (already on the middle) sends 0
+  and a row on one rail sends half the gap to its partner. Nothing measures from a piece's centre line, which is only
+  where tracks were first laid (R3 leaves rails put when tracks are deleted).
+- **L2 adds: one stroke covers a double only while it can.** The map's spread never draws a double narrower than its own
+  rails (`lineSpreadPx` floor: the gap minus one line width). That one floor caps how far a row is pulled toward the middle
+  (`lineShiftPx` already derives the pull from `lineSpreadPx`), and the sim pairs rows only where the floor never binds
+  at any zoom, which is 7 m (`PAIR_COVER_M`, 1.75 pitch).
+- **Why nothing simpler:** a cap on the pull alone at Mestre (T-7138's fix 1) leaves the two-track branch and `sample_mid`
+  measuring from the centre line, so Amir Timur stays on one track. Sending 0 past 7 m from the sim instead of the floor makes
+  a jog where a station spread ramps through 7 m. Keeping 26 m pairs and only flooring the spread draws one solid band
+  between a 12 m double's rails at z16-18, which her 12-19 call turned down.
+
+## L1 (T-7147): one middle
+- **sim/src/track/drawn.rs**
+  - New `Rail::double_mid_from(point, m)`: metres along the rail's left normal from its drawn point to world point `m`
+    (divided by `k_at`). The one way every branch measures.
+  - `shared_mid_at`, three branches, each "middle of the two rails minus my own point":
+    - 2-track piece: the middle of this piece's two rails at `s`, so `(off_other - off_self) / 2`.
+    - Crossover single whose hosts are doubles: the host double's two rails at the host chainage (`net.crossover(e)` spans),
+      not the crossover's own centre line.
+    - 1-track piece meeting a double: at the joint, the middle of the double its track continues onto (`linked_ends`; with
+      none, or several doubles, the double with the rail end nearest the single's end), faded over `SHARED_MID_FADE_M` as now.
+    - 3+ tracks: 0, as now.
+  - `end_meets_double` becomes `end_double(end)`: which double and slot it meets, so `line_chainages`' fade knots and
+    `shared_mid_at` use one answer.
+- **sim/src/track/wasm/polylines.rs**
+  - `Rail::sample_into`: work out the partner rail (2-track), host rails (crossover) or joint middles (single) once per
+    call, not per point.
+  - `sample_mid`: `shared_mid` is 0 at every point (the stroke is the middle); `two_track` and `rail_off` go.
+  - `line_polylines` doc: "`shared_mid` is metres left toward the middle of the double's two rails".
+- **Tests (sim/src/track/wasm/polylines_tests.rs)**
+  - New `t7147_off_centre_double_draws_on_its_middle`: lay a quad by `add_route`, delete two neighbouring tracks with
+    `delete_tracks` (her Tashkent path, tracks left at -6/-2), run a two-way line on it. The pair stroke's points lie on the
+    two rails' mean and send 0; a one-way line's row on one track sends half the gap toward the other track.
+  - New `t7147_station_single_pulls_to_the_double_it_meets`: a single spread far off its centre line by a station
+    (Mestre: `run(2, ...)` shape with a single end at the station), meeting a double. At the joint its `shared_mid` equals the
+    double rail's half gap toward that double's middle, never its own offset.
+  - `t7025_rows_send_shared_middle` and `t7087_crossover_row_sends_host_middle`: their expected values become "middle of
+    the two rails minus own point". On their symmetric fixtures the numbers stay; if one moves, stop and report it.
+- **docs/track-rules.md**: R38's check column adds the two new tests (rule wording unchanged in L1).
+
+## L2 (new task): wide doubles draw a line on each track
+- **sim/src/track/params.rs**: `PAIR_COVER_M = 1.75 * TRACK_PITCH_M`, the widest gap a pair stroke covers at every zoom.
+- **sim/src/track/wasm/polylines.rs**: `PAIR_LIMIT_M` goes; `pair_fits` uses `PAIR_COVER_M`.
+- **sim/src/track/wasm/snapshot.rs `draw_params`**: appends `PAIR_COVER_M` (readers below take it by index).
+- **app/src/map/strokeWidth.ts `lineSpreadPx` and `LINE_SPREAD_GLSL`**: spread is at least the gap minus one line width
+  (`W`, already passed), before the ribbon factor. CPU and GLSL twins change together.
+- **Tests**
+  - strokeWidth.test.ts, the T-5878 pair-cover proof: runs at lane 1 and at `PAIR_COVER_M` / pitch, read from
+    `TrackApi.draw_params()` with WASM loaded as ghostLocal.test.ts does; both cover in all four views, and the floor never
+    binds at either. If 1.75 misses in a view, stop and report the view and the miss.
+  - strokeWidth.test.ts, the T-7025 block: adds lanes 2.5 and 3 (an island, her 12 m). Each row's stroke covers its own rail
+    at every zoom 9-20, and two rows' outline still equals the pair's outline.
+  - polylines_tests.rs `t6004_pushed_apart_double_is_one_stroke_on_the_middle` becomes
+    `t7147_pushed_apart_double_pairs_only_where_one_stroke_covers`: same fixture (lanes 1 to 2.5); the spread piece's rows are
+    one per track, not paired, each sending half its gap; the plain double pieces still pair.
+  - mend_tests.rs `t6592_real_saves_two_track_strokes` takes `PAIR_COVER_M`; 0 unpaired stretches still holds.
+- **docs/track-rules.md**: E19 and R38 rewritten as above; E19's check column renames the t6004 test.
+
+## Readers, from a search
+| Thing | Owner | Readers |
+|---|---|---|
+| `shared_mid_at` | drawn.rs:204 | polylines.rs:54 (`sample_into`, the only caller) |
+| `end_meets_double` | drawn.rs:191 | drawn.rs:100, :104 (`line_chainages`), :219, :220 |
+| `SHARED_MID_FADE_M` | drawn.rs:56 | drawn.rs:100-105, :219-220; polylines_tests.rs:850, :904, :993, :999, :1015, :1027 |
+| `sample_mid` | polylines.rs:81 | polylines.rs:1077 |
+| `shared_mid` point column | polylines.rs:54, :105 | railPolylines.ts:202-217 (`mid`) to `a_rail_off`: rendererShaders.ts:354, :499-500; drawnJoins.ts:77-78; pick.ts:218-219; oneWayMarks.ts:475; tests polylines_tests.rs:899-900, :931, :1022-1029 |
+| `PAIR_LIMIT_M` | polylines.rs:554 | polylines.rs:627 (`pair_fits`); mend_tests.rs:731, :782, :833; polylines_tests.rs:289 |
+| `pair_fits` | polylines.rs:619 | polylines.rs:857 (`stroke_groups`) |
+| `lineSpreadPx` | strokeWidth.ts:153, :158 | bandConstants.ts:481, :485 (`lineShiftPx`); drawnJoins.ts:74; rendererShaders.ts:304; strokeWidth.test.ts:92, :205, :227-228, :587, :763-764, :779, :1044; bandConstants.test.ts:180, :234 |
+| `lineShiftPx` | bandConstants.ts:467, :483 | rendererShaders.ts:354, :1561; drawnJoins.ts:78; pick.ts:218-219; oneWayMarks.ts:475; networkEval.ts:351 |
+| `draw_params` | snapshot.rs:267 | trackStrokes.ts:424 `setDrawParams`; clock.worker.ts:285 |
+
+## Deletes
+- L1: `sample_mid`'s `two_track` and `rail_off`; `end_meets_double` (folded into `end_double`); the "-off_at" doc wording.
+- L2: `PAIR_LIMIT_M` and its `TRACK_PITCH_MAX_M + PLATFORM_STRIP_M` sum (the `TRACK_PITCH_MAX_M` and `PLATFORM_STRIP_M`
+  imports in polylines.rs go if nothing else there reads them).
+
+## What the player will see
+- L1: at middle zooms a line on a double left off its centre line (after deleting two tracks of a quad, or through a station
+  spread) covers both its tracks instead of only one; no sideways jog where a single meets a double at a station edge, as
+  at Venezia Mestre; Line 2 at Amir Timur draws on both tracks. Ordinary doubles look exactly as now.
+- L2: on a double wider than 7 m (island stations, her 12 m Tashkent double) each track's line stays on its own track; at
+  middle zooms the line reaches from rail to rail instead of one line width between them, and zoomed in it is a line on each
+  track. 4 m doubles are unchanged.
+- One changelog fix item per landing (map), no new player text.
+
+## Not asked for
+- Should a line cover the whole width of its rail, not only the rail's middle line, at middle zooms? Today's proof (and
+  this plan) count a rail covered when its middle line is inside the stroke; covering the full rail would make every double
+  a little wider at z15-16.
+- Idea, no question needed: with the L2 floor, two single rows draw exactly a pair stroke's outline at every lane (the T-7025
+  test shows it), so pair strokes could go entirely. That would delete `stroke_groups`' pairing, `sample_mid` and the pair
+  allowance in the drawn check. Too big for this task (ribbons, crossover absorption and the pale band read pair rows); worth
+  its own refactor task.
+
+## Edit time
+- No whole-world scans. L1 adds one partner `off_at` per sampled point on doubles and a node lookup per row end on singles,
+  in `line_polylines_by`, which already runs per changed line. L2 adds one `max` in the shader and nothing per edit.
+
+## Derived state
+- None. Everything is worked out from the stored tracks on each read.
+
+## Production files
+- L1: `sim/src/track/drawn.rs#shared_mid_at#end_meets_double#line_chainages#double_mid_from`,
+  `sim/src/track/wasm/polylines.rs#sample_into#sample_mid#line_polylines`,
+  `sim/src/track/wasm/polylines_tests.rs#t7025_rows_send_shared_middle#t7087_crossover_row_sends_host_middle#t7147_off_centre_double_draws_on_its_middle#t7147_station_single_pulls_to_the_double_it_meets`,
+  `docs/track-rules.md`.
+- L2: `sim/src/track/params.rs#PAIR_COVER_M`, `sim/src/track/wasm/polylines.rs#PAIR_LIMIT_M#pair_fits`,
+  `sim/src/track/wasm/snapshot.rs#draw_params`, `app/src/map/strokeWidth.ts#lineSpreadPx#LINE_SPREAD_GLSL`,
+  `app/src/map/strokeWidth.test.ts#*`, `sim/src/track/wasm/polylines_tests.rs#t6004_pushed_apart_double_is_one_stroke_on_the_middle`,
+  `sim/src/track/wasm/mend_tests.rs#t6592_real_saves_two_track_strokes`, `docs/track-rules.md`.
+- Read only: `net/conns.rs` `linked_ends`, `compile.rs` `crossover`, `app/src/map/bandConstants.ts` `lineShiftPx`.
+
+## Done, fixtures, budget
+- Both: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`; the same with
+  `t5531_real_saves_hold_invariants -- --ignored --nocapture` and `t6592_real_saves_two_track_strokes -- --ignored --nocapture`
+  (new I5 breaks there are real: report them); `npm run check --prefix trainworld/app`;
+  `npm --prefix trainworld/app run test:ts -- src/map/strokeWidth.test.ts` (and `bandConstants.test.ts`,
+  `drawnJoins.test.ts`); `agent_cargo.py wasm`; `node trainworld/checks/gates.mjs --change fix`.
+- Game run, her saves (docs/test-scenes.md "Her saves"; add both rows if missing):
+  `artifacts/trainworld/scratch/d-tash/trainsworld-tashkent-day-1.save` (Amir Timur, Mirabad junction node 1, Mirabad SW
+  end) and `artifacts/trainworld/scratch/orchestrator/na-1219/north-america-day-861.save` (Venezia Mestre, pieces 8113/8111).
+  Zoom sweep every 0.2 from z14 to z18 at each spot, one sheet per spot, master's frames beside them.
+- Stop rules, against master's banners on the same saves in the same run (Line 5 at Mestre 16.00 px, Line 2 at Mirabad SW
+  4.00 px): L1 is done when both are gone and no new drawn gap or parted rails appears; if one stays, stop and report its
+  pieces and the two ends' `shared_mid`. L2 is done when the Mirabad junction sweep shows Line 2 on each of piece 0's tracks
+  with no Y, and the strokeWidth proofs pass.
+- Budget: "Trip figures, sim" without `--full` (no routes or capacity move) plus one game run for the sweep; no benchmarks.
+
+## Estimate and builder
+- Similar: T-7025 (same functions, +263 -98 lines, 115 min with three reviews), T-7087 (+118 -28, 93 min).
+- L1: about 140 lines, **70-80 min**, Gemini Neon.
+- L2: about 90 lines plus the shader twin and test, **55-65 min**, Gemini Neon (check worker_allowlist.py allows its
+  `test:ts` form; if not, Claude Sonnet).
+
+VERDICT: simplest (for these two landings; dropping pair strokes entirely would be simpler still, as its own refactor)

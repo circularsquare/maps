@@ -304,7 +304,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7122 [P2] {L:edit-speed} Long lines and long deletes don't freeze the game
   - Context: 3 reports, 12-18 and 12-19: a line over 600 km crashes the game, deleting a long track hangs until reload, and a very large blueprint can't be built. Box-select crash is already fixed (T-6880). Reach: few to some.
   - Goal: A 600 km line, a long track delete and a large blueprint finish without freezing.
-- T-7139 [P2] {L:edit-speed} {goal:P1} Stop clicks skip line-end tries that can't win
+- T-7139 [P2] {L:edit-speed} {goal:P1} Stop clicks skip line-end tries that can't win (taking, 2026-12-19, agent t7139)
   - Context: An easy Seoul stop click (a station the line already runs through) takes 0.5-2.5 s. 76-85% of that is trying the stop as a new end at each end of the line, unbounded and with a turnback plan, while every other gap gets a floor check first. Design: notes/T-7139-shortcuts.md.
   - Goal: Easy stop adds on Seoul are faster, with every pick and route the same as today.
   - Other: Plan: notes/T-7139-plan.md
@@ -379,10 +379,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
   - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
   - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
-- T-7145 [P2] {L:small-fixes} Settings sections over two rows fold with an arrow
+- T-7145 [P2] {L:small-fixes} Settings sections over two rows fold with an arrow (taking, 2026-12-19, agent t7145)
   - Context: Her 12-19: 'i would like all the settings sections that have more than 2 rows to be collapsible with a dropdown arrow on the top right of the section.' After T-7144, which moves rows between sections.
   - Goal: Every settings section with more than two rows folds and unfolds from an arrow at its top right.
-- T-7153 [P1] {L:small-fixes} A line that isn't running says why in its panel
+- T-7153 [P1] {L:small-fixes} A line that isn't running says why in its panel (taking, 2026-12-19, agent t7153)
   - Context: Her 12-19: 'it just doesn't run and i can't tell why. it doesn't say anywhere on the line panel. it should at least say line broken / reasons.' Today the panel explains only a broken line; a line with no trains, one stop, or not built gets a faded bullet. Lands before T-7152, which makes lines without a route common.
   - Goal: Any line that isn't running shows one top row in its panel with the reason: broken (and where), not built, one stop, or no trains at this level.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
@@ -750,6 +750,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7148 [P1] {L:map-look} The drawn gap banner counts only gaps a player sees
   - Context: From T-7138: Line 4 at Mestre (2 px) is noise: a single inside a pair stroke's ink, with no allowance for a pair end. Count a drawn gap only past max(1 px, a quarter line width), give pair ends their allowance, and put banner rows in the diagnostics export. She has raised banners six times since 12-13.
   - Goal: Banners on her saves name only gaps she can see on the map, and her diagnostics download lists them.
+- T-7156 [P1] {L:map-look} {after:T-7147} Wide doubles draw a line on each track
+  - Context: Second landing of T-7147's plan (notes/T-7147-plan.md, L2). Her 12-19: 'one stroke per track if they would not cover the track visually'. A pair stroke only up to 7 m apart (PAIR_COVER_M), the double's spread never narrower than its rails; fixes Tashkent's Y at Mirabad. Rewords rules E19 and R38 (her ask).
+  - Goal: Her Tashkent save draws a line on each track of the 12 m double at Mirabad, with no Y at the junction, at z14-18.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
