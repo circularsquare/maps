@@ -1,5 +1,7 @@
 # T-7119 plan: express trains keep the through track at passing stations
 
+**Call made mid-build, 12-19 18:28 (orchestrator, to t7119):** review findings: artifacts/trainworld/claude-reviews/t7119-code-written.md (Opus, VERDICT: PASS on the code). One finding to fix: t7119_express_keeps_the_through_track passes on master in all four cases, so it doesn't prove the fix. Add a case (or change the scene's setup, keeping every assert) where the passing route wins master's old tie, using the shape the review names; show it fails on master (stash nothing: check by temporarily setting BEND_TIE_S to 0 in your tree, run that one test, then restore it) and passes with the fix. Then run your full tests (agent_cargo.py test --full), fix your own code if anything fails; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. Then the gates, and report.
+
 Written 12-19 against master 44ce0832b. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 Nothing was reproduced: the code shows the cause. Reports read: 1797462276-36e775ca (express passes on the siding side),
 1797362072-7436f09f (passing tracks do nothing), 1797480134-7e02593f (no overtake in one direction), 1797694413-8d136827
