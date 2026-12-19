@@ -13141,8 +13141,7 @@
     "gate_sha": {
      "json_sha256": "73e198ffe646cf52a26241ce1d7b422e02e4fff5e73ef2f4b24d125ead9789dd",
      "bin_sha256": "baa5f1e6a61e19da4fc6d336be11b61bd1569ccb66b592976c9c23cf8251135a"
-    },
-    "claim": "20261219-164619"
+    }
    }
   },
   {
@@ -16300,8 +16299,7 @@
     "gate_sha": {
      "json_sha256": "8e0c40a7aece3e8c89cc976ca530490f3ec1dc390bd4806633f525b1c718fc4f",
      "bin_sha256": "c9db0c481a50e407615ecd5a34369c2faa47dc8c31b61f9424ee3f6df7bae31b"
-    },
-    "claim": "20261219-164619"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -33927,8 +33925,7 @@
     "gate_sha": {
      "json_sha256": "ef232e505e91522a420d33a21dacc9a7f4d757927b6ff20d3c78cb2e0b69e4e4",
      "bin_sha256": "8fac04206f18332444272323ac126bdda2ad073a3c7373adf9f402701f59b463"
-    },
-    "claim": "20261219-164619"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -341765,8 +341762,7 @@
     "gate_sha": {
      "json_sha256": "feb7796662f54be3a31fe8ecd062abcdcfc73983b4d999dc02239590978e16bf",
      "bin_sha256": "b87827a08cb127af727267141ca06a4d73ad3644b2c4a5d0ab296555971eb86a"
-    },
-    "claim": "20261219-164619"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-2697: the dry points lie in sabkha and seasonal wadis OSM maps as water (Abu Dhabi's Al Dhafra coast, the Hejaz and Najd wadis)"
