@@ -598,15 +598,10 @@ impl TrackApi {
 /// Cars the running lines need: each line's busiest schedule's trains times its cars (T-028).
 /// Ordinary cars, then high-speed ones (T-817), then buses (T-1464), then boats (T-2193), then trams (T-2926).
 pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
-    cars_needed_with(w, &mut None)
-}
-
-/// `cars_needed` with the track limits the weekend counts read shared through `most` (T-4299).
-pub(super) fn cars_needed_with(w: &TrackWorld, most: &mut lines::Limits) -> [u32; FLEETS] {
     let mut out = [0; FLEETS];
     // T-3521: a train runs on whichever kind of day needs the most at any level
     let mut weekend = vec![0u32; w.svc.lines.len()];
-    for (l, c) in w.weekend_own_in(most) {
+    for (l, c) in w.weekend_own() {
         // (T-3542: at the places its rows use)
         let used = ROW_PLACES[w.net.rows(l) - ROWS_MIN];
         if let Some(x) = weekend.get_mut(l) { *x = used.iter().map(|&k| c[k]).max().unwrap_or(0); }

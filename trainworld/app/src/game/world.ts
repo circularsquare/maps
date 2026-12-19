@@ -281,7 +281,7 @@ export function weekendHeadwayAt(headwayS: number, share: number, trip: number):
  * the weekdays' (Shift, Ctrl). It steps from `shown`, the headway the row shows (the rate settled
  * for weekends, which a full track or held trains make longer than the round trip over the count):
  * from the shorter one, + could land below what is shown and read backwards. */
-export function restHeadwayStep(n: number, dir: number, trip: number, limitS: number, loop: boolean, shown: number): { to: number; h: number } | null {
+export function restHeadwayStep(n: number, dir: number, trip: number, loop: boolean, shown: number): { to: number; h: number } | null {
   if (!(trip > 0) || dir === 0) return null;
   const up = dir > 0;
   const now = shown > 0 ? shown : n > 0 ? trip / n : 0;
@@ -289,7 +289,7 @@ export function restHeadwayStep(n: number, dir: number, trip: number, limitS: nu
   if (up && now >= HEADWAY_MAX_S) return n > 0 ? { to: 0, h: 0 } : null;
   const h = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
   if (h <= 0 || h === now) return null;
-  return { to: autoTrainsFor(trip, h, limitS, loop), h };
+  return { to: autoTrainsFor(trip, h, loop), h };
 }
 
 /** Run every line's weekends at `share` percent of its weekdays, counts set by hand dropped: one
@@ -428,17 +428,12 @@ export function nextHeadway(s: number, dir: number, trip: number, minutes = 1): 
   const down = s <= 60 ? Math.round(s / 2) : Math.max(60, (whole ? near - 1 : Math.floor(m)) * k * 60);
   return Math.min(s, Math.max(floor || 60, down));
 }
-/** The fewest trains that keep a headway over a round trip, as the sim works it out; with the
- * line's shortest headway `limitS`, no more than fit when the headway asks that limit (T-679,
- * T-6138, `clamp_auto`). A loop (T-798) keeps it each way over half its round trip with half its trains. */
-export function autoTrainsFor(roundTripS: number, headwayS: number, limitS = 0, loop = false): number {
+/** The fewest trains that keep a headway over a round trip, as the sim works it out (`fleet_for`),
+ * with no track-limit clamp. A loop (T-798) keeps it each way over half its round trip with half its trains. */
+export function autoTrainsFor(roundTripS: number, headwayS: number, loop = false): number {
   const h = headwayS > 0 ? Math.max(headwayS, headwayFloor(roundTripS)) : 0;
-  if (loop) return 2 * autoTrainsFor(roundTripS / 2, h, limitS);
-  const want = h > 0 && roundTripS > 0 ? Math.ceil(roundTripS / (h * AUTO_SLACK) - 1e-6) : 0;
-  if (!(want > 0) || !(limitS > 0) || !Number.isFinite(limitS)) return want;
-  const asks = 3600 / h, mostTph = 3600 / limitS;
-  if (asks < mostTph - 1e-6 || asks > mostTph * AUTO_SLACK) return want;
-  return Math.min(want, Math.max(1, Math.floor(roundTripS / limitS + 1e-6)));
+  if (loop) return 2 * autoTrainsFor(roundTripS / 2, h);
+  return h > 0 && roundTripS > 0 ? Math.ceil(roundTripS / (h * AUTO_SLACK) - 1e-6) : 0;
 }
 /** `AUTO_SLACK` in sim/src/track/world.rs */
 export const AUTO_SLACK = 1.005;
@@ -464,7 +459,7 @@ function headwayOfTrains(st: LineStats, trip: number, k: number): number {
   const exact = Math.ceil(trip / k);
   for (const step of [60, 30, 10, 5]) {
     const h = Math.ceil(exact / step) * step;
-    if (autoTrainsFor(trip, h, 0, loopHalves(st)) === k) return h;
+    if (autoTrainsFor(trip, h, loopHalves(st)) === k) return h;
   }
   return exact;
 }
@@ -566,7 +561,7 @@ function rowHeadwayTrains(id: LineId, secs: readonly number[], was: readonly num
   for (let i = 0; i < secs.length; i++) {
     if (secs[i] === was?.[i]) out.push(r.trains[i]);
     else if (secs[i] * AUTO_SLACK < lim[i]) return null;
-    else out.push(autoTrainsFor(r.roundTrip[i], secs[i], lim[i], loopHalves(st)));
+    else out.push(autoTrainsFor(r.roundTrip[i], secs[i], loopHalves(st)));
   }
   return out;
 }
@@ -719,18 +714,18 @@ function setRowWeekendHeadway(id: LineId, row: number, to: number, h: number, mo
 /** Step the headway a line's weekend count gives in row `row` (`dir` 1 longer, -1 shorter), by the weekdays' headway
  * steps (`nextHeadway`), to the count that keeps it at the weekdays' round trip `trip` (`autoTrainsFor`), and sends the
  * headway with them so the weekends run it (T-3557). */
-export function stepRowWeekendHeadway(id: LineId, row: number, dir: number, trip: number, limitS: number, loop: boolean, most: number, shown: number): boolean {
+export function stepRowWeekendHeadway(id: LineId, row: number, dir: number, trip: number, loop: boolean, most: number, shown: number): boolean {
   const n = rowWeekendShown(id)?.counts[row];
-  const step = n === undefined ? null : restHeadwayStep(n, dir, trip, limitS, loop, shown);
+  const step = n === undefined ? null : restHeadwayStep(n, dir, trip, loop, shown);
   return step !== null && setRowWeekendHeadway(id, row, step.to, step.h, most);
 }
 /** A weekend headway typed in minutes in row `row`: it runs that headway (to 5 s, as the weekdays'), with
  * the count it needs; 0 or less is no service. Weekends store a count with the headway, so with the round
  * trip unknown only a typed 0 goes through. */
-export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, trip: number, limitS: number, loop: boolean, most: number): boolean {
+export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, trip: number, loop: boolean, most: number): boolean {
   const h = headwayFromMinutes(minutes, trip);
   if (h === null || (h && !(trip > 0))) return false;
-  const to = autoTrainsFor(trip, h, limitS, loop);
+  const to = autoTrainsFor(trip, h, loop);
   return setRowWeekendHeadway(id, row, to, h, most);
 }
 

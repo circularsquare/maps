@@ -37,7 +37,7 @@ pub use remap::JoinPart;
 pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
-pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};
+pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
 use settle::{PaceIn, OWN_END_ROUNDS, SETTLED};
 #[cfg(test)]

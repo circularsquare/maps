@@ -187,8 +187,7 @@ fn t3521_a_headway_weekend_rounds_down_to_a_minute() {
     let week = a.w.net.line_trains[id as usize].unwrap();
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
     let trip = a.w.svc.lines[id as usize].round_trip;
-    let most = a.w.svc.cap.line_limits(&a.w.net);
-    let want: Vec<f64> = (0..3).map(|row| { let lev = ROW_SLOT[row]; crate::track::world::clamp_auto(auto_trains(trip[lev], 240), trip[lev], 240, most[id as usize][lev].0).min(week[row]) as f64 }).collect();
+    let want: Vec<f64> = (0..3).map(|row| auto_trains(trip[ROW_SLOT[row]], 240).min(week[row]) as f64).collect();
     assert_eq!(weekend_of(&a, id), want);
     assert!(want.iter().zip(week).all(|(w, k)| *w <= k as f64), "{want:?} on weekends, {week:?} on weekdays: never more under 100%");
 }

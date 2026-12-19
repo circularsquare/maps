@@ -203,35 +203,21 @@ pub(crate) const AUTO_SLACK: f64 = 1.005;
 const MAX_VEHICLES: u32 = include!("../../../../app/src/game/maxVehicles.json");
 
 /// The trains a line needs to keep a headway over its round trip, `each` ways round it (2 on a loop
-/// run both ways), no more than fit under `most_tph` when the headway asks that limit (`clamp_auto`), with a chosen slack over
-/// `headway_s` (T-5039: `1.0` where a headway line is timed with another at passing stations, so
-/// neither stretches and drifts off the other). A headway under what `MAX_VEHICLES` give, as one kept
-/// while the line grew, runs as that one (`headwayFloor` in the app's game/world.ts).
-pub fn fleet_for(round_trip_s: f64, each: u32, headway_s: u32, slack: f64, most_tph: f64) -> u32 {
+/// run both ways), with no track-limit clamp and a chosen slack over `headway_s` (T-5039: `1.0`
+/// where a headway line is timed with another at passing stations, so neither stretches and drifts
+/// off the other). A headway under what `MAX_VEHICLES` give, as one kept while the line grew, runs
+/// as that one (`headwayFloor` in the app's game/world.ts).
+pub fn fleet_for(round_trip_s: f64, each: u32, headway_s: u32, slack: f64) -> u32 {
     if headway_s == 0 || !(round_trip_s > 0.0) { return 0; }
     let h = headway_s.max((round_trip_s / MAX_VEHICLES as f64).ceil() as u32);
     let t = round_trip_s / each as f64;
-    each * clamp_auto((t / (h as f64 * slack) - 1e-6).ceil().max(0.0) as u32, t, h, most_tph)
+    each * (t / (h as f64 * slack) - 1e-6).ceil().max(0.0) as u32
 }
 
 /// The fewest whole trains that keep a headway of `headway_s` over a round trip of `trip_s`
 /// (T-625); a headway of 0 is no service.
 pub fn auto_trains(trip_s: f64, headway_s: u32) -> u32 {
-    fleet_for(trip_s, 1, headway_s, AUTO_SLACK, f64::INFINITY)
-}
-
-/// T-679: `want` trains for a headway of `headway_s`, clamped to the whole trains that fit when the
-/// line's track takes at most `most_tph` trains an hour and the headway asks that limit or up to
-/// `AUTO_SLACK` over it: run at that rate, rounding up would cross the limit and hold a train out.
-/// At least one train runs. A slower headway needs no clamp, since a headway line runs only the
-/// trains its headway needs and the one over waits at the ends (T-2607, T-6138). A headway well
-/// past the limit keeps its count, so the trains that do not fit wait at the ends and the panel warns.
-pub fn clamp_auto(want: u32, trip_s: f64, headway_s: u32, most_tph: f64) -> u32 {
-    let asks = 3600.0 / headway_s as f64;
-    if want == 0 || !(most_tph > 0.0) || !most_tph.is_finite() || asks < most_tph - 1e-6 || asks > most_tph * AUTO_SLACK {
-        return want;
-    }
-    want.min(((most_tph * trip_s / 3600.0 + 1e-6).floor() as u32).max(1))
+    fleet_for(trip_s, 1, headway_s, AUTO_SLACK)
 }
 
 // One step beyond what fits leaves the first held train visible, in pairs on a two-way loop.
@@ -632,12 +618,12 @@ impl TrackWorld {
     }
 
     /// T-625: each headway line's counts, the fewest trains that keep its headway over the round
-    /// trip as it stands. `last`: no further rounds follow, so only counts that come down are taken
-    /// (a count that keeps rising round after round is on shared track that fills up).
+    /// trip as it stands, with no track-limit clamp. `last`: no further rounds follow, so only counts
+    /// that come down are taken (a count that keeps rising round after round is on shared track that
+    /// fills up).
     fn auto_counts(&mut self, last: bool) -> bool {
         let lines: Vec<usize> = (0..self.net.line_count()).filter(|&l| self.net.auto_of(l).is_some() && self.settled_line(l) && self.in_scope(l)).collect();
         let mut moved = false;
-        let most = self.svc.cap.line_limits(&self.net);
         let timed = super::overtake::passing_timed(&self.net, &self.svc.cap);
         for l in lines {
             let (Some(auto), Some(old)) = (self.net.auto_of(l), self.net.trains_of(l)) else { continue };
@@ -653,7 +639,7 @@ impl TrackWorld {
                 // T-3542: a row over several slots takes the most any of them needs
                 let want = slots.iter().map(|&lev| {
                     let slack = if timed[l][lev] { 1.0 } else { AUTO_SLACK };
-                    fleet_for(trip[lev], each, auto[k], slack, most[l][lev].0)
+                    fleet_for(trip[lev], each, auto[k], slack)
                 }).max().unwrap_or(0);
                 if want < old[k] || !last { counts[k] = want; }
             }
@@ -666,8 +652,9 @@ impl TrackWorld {
     }
 
     /// T-625: drop from each headway line the whole trains that wait at the ends because the track
-    /// they use is full (`short` as in `TrackApi::waiting`). Over-full track (other lines' rates
-    /// past its capacity) keeps them, held out of service (T-752).
+    /// they use is full, trimming to the whole trains that fit plus any part train (`ceil(fit / each) * each`)
+    /// so shorter headways below the limit never give fewer trains (T-7137). Over-full track (other
+    /// lines' rates past its capacity) keeps them, held out of service (T-752).
     fn trim_auto(&mut self) -> bool {
         let lines: Vec<usize> = (0..self.net.line_count()).filter(|&l| self.net.line_auto[l].is_some() && self.settled_line(l) && self.in_scope(l)).collect();
         let mut trimmed = false;
@@ -676,16 +663,18 @@ impl TrackWorld {
             let Some(mut counts) = self.net.trains_of(l) else { continue };
             let empty = match self.switching { Some((s, e)) if s == l as u32 => e, Some(_) | None => [true; 5] };
             let trip = self.drawn_trip(l);
+            let each = if self.svc.lines[l].paired() { 2 } else { 1 };
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| empty[*k]) {
-                // T-3542: a row over several slots keeps what its busiest needs: the fewest any of
-                // them leaves waiting (none where its track is over full)
-                let held = slots.iter().map(|&lev| {
-                    if worst[l][lev].0 > 2.0 - FULL_RHO { return 0; }
-                    let short = self.net.running_trains(l, lev, trip[lev]) - self.net.line_tph[l][lev] as f64 * trip[lev] / 3600.0;
-                    let held = if short > 0.01 { short.floor() as u32 } else { 0 };
-                    if self.svc.lines[l].paired() { held & !1 } else { held }
-                }).min().unwrap_or(0);
-                if held > 0 { counts[k] -= held.min(counts[k]); trimmed = true; }
+                // T-3542: a row over several slots keeps what its busiest needs (none trimmed where
+                // its track is over full)
+                let n = counts[k];
+                let keep = slots.iter().map(|&lev| {
+                    if worst[l][lev].0 > 2.0 - FULL_RHO { return n; }
+                    let fit = self.net.line_tph[l][lev] as f64 * trip[lev] / 3600.0;
+                    if self.net.running_trains(l, lev, trip[lev]) - fit <= 1e-4 { return n; }
+                    n.min(each * (fit / each as f64 - 1e-6).ceil().max(0.0) as u32)
+                }).max().unwrap_or(n);
+                if keep < n { counts[k] = keep; trimmed = true; }
             }
             self.net.set_trains_of(l, Some(counts));
         }
@@ -701,8 +690,25 @@ impl TrackWorld {
 
     /// T-3542: `weekend_counts` at the line's five places (`params::places`).
     pub fn weekend_places(&self, l: usize) -> Option<[u32; 5]> {
-        let mut most = None;
-        self.weekend_counts_in(l, &mut most)
+        if self.net.daily_of(l).is_some() {
+            return None;
+        }
+        let t = self.net.trains_of(l)?;
+        // a headway line runs its weekend headway even on its weekday count of trains, which then
+        // stand longer at the ends
+        let own_headway = match (self.weekend_auto(l), self.net.auto_of(l)) {
+            (Some(a), Some(b)) => !self.net.same_places(l, a, b),
+            (a, b) => a.is_some() != b.is_some(),
+        };
+        let ls = self.svc.lines.get(l);
+        let c = self.net.weekend_places_by(l, |slots, h| {
+            // a loop's two directions each keep the headway with half its trains (T-798); a row
+            // over several slots takes the most any of them needs (T-3542)
+            let ls = ls?;
+            let each = if ls.paired() { 2 } else { 1 };
+            Some(slots.iter().map(|&lev| fleet_for(ls.round_trip[lev], each, h, AUTO_SLACK)).max().unwrap_or(0))
+        })?;
+        (!self.net.same_places(l, c, t) || own_headway).then_some(c)
     }
 
     /// T-3456: the service holding capacity and profiles for weekdays or weekends (`svc_rest` when weekends settled on their own).
@@ -720,32 +726,6 @@ impl TrackWorld {
             (false, true) => cap.line_limits(&self.net),
             (false, false) => cap.line_limits_lone(&self.net, false),
         }
-    }
-
-    /// `weekend_places` with the track's weekend limits per line (`weekend_limits`) worked out once into `most`
-    /// for every line after it.
-    pub(crate) fn weekend_counts_in(&self, l: usize, most: &mut Option<Vec<[(f64, u32); SLOTS]>>) -> Option<[u32; 5]> {
-        if self.net.daily_of(l).is_some() {
-            return None;
-        }
-        let t = self.net.trains_of(l)?;
-        // a headway line runs its weekend headway even on its weekday count of trains, which then
-        // stand longer at the ends
-        let own_headway = match (self.weekend_auto(l), self.net.auto_of(l)) {
-            (Some(a), Some(b)) => !self.net.same_places(l, a, b),
-            (a, b) => a.is_some() != b.is_some(),
-        };
-        let ls = self.svc.lines.get(l);
-        let c = self.net.weekend_places_by(l, |slots, h| {
-            // a loop's two directions each keep the headway with half its trains (T-798), and no
-            // more than the track lets run, as the weekdays' (`auto_counts`); a row over several
-            // slots the most any of them needs (T-3542)
-            let ls = ls?;
-            let each = if ls.paired() { 2 } else { 1 };
-            let most = most.get_or_insert_with(|| self.weekend_limits(true));
-            Some(slots.iter().map(|&lev| fleet_for(ls.round_trip[lev], each, h, AUTO_SLACK, most.get(l).map_or(f64::INFINITY, |m| m[lev].0))).max().unwrap_or(0))
-        })?;
-        (!self.net.same_places(l, c, t) || own_headway).then_some(c)
     }
 
     /// `Network::weekend_auto`.
@@ -774,17 +754,12 @@ impl TrackWorld {
 
     /// T-3521: each line's weekend counts where they differ from its weekday ones (`weekend_counts`).
     pub fn weekend_own(&self) -> Vec<(usize, [u32; 5])> {
-        self.weekend_own_in(&mut None)
-    }
-
-    /// `weekend_own` with the track limits shared through `most` (T-4299: once a model state, `wasm/kept.rs`).
-    pub(crate) fn weekend_own_in(&self, most: &mut Option<Vec<[(f64, u32); SLOTS]>>) -> Vec<(usize, [u32; 5])> {
         if !self.net.any_weekend() {
             return vec![];
         }
         (0..self.net.line_count())
             .filter(|&l| self.net.line_ok(l as u32) && self.svc.lines.get(l).is_some_and(|s| s.ok))
-            .filter_map(|l| self.weekend_counts_in(l, most).map(|c| (l, c)))
+            .filter_map(|l| self.weekend_places(l).map(|c| (l, c)))
             .collect()
     }
 

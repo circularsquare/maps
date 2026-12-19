@@ -129,7 +129,7 @@ function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: numbe
 }
 
 function rowLimit(n: number, cap: number, trip: number, h: number | null, limit: Limit | null, v: Vehicle, fullTip?: string) {
-  const full = fullTip !== undefined || n >= cap;
+  const full = fullTip !== undefined || (h === null && n >= cap);
   const held = limit !== null && (h === null
     ? n > 0 && n - trip / limit.s > 0.01
     : h > 0 && h * AUTO_SLACK < limit.s);
@@ -143,13 +143,12 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
   const f = rowsFigs(st);
   const trip = f.trip[lev];
   const limit = limits[lev] ?? null;
-  const lim = limit?.s ?? 0;
   const loop = loopHalves(st);
   // T-1276: a headway or count still on its way to the worker (an edit takes seconds on a big
   // network) shows the other cell as it will be, not the world's from an edit or two before
   const autoPending = auto ? auto.map((s, i) => s !== f.autoSettled?.[i]) : null;
   const counts = auto
-    ? f.settled.map((n, i) => (autoPending![i] ? autoTrainsFor(f.trip[i], auto[i], limits[i]?.s ?? 0, loop) : n))
+    ? f.settled.map((n, i) => (autoPending![i] ? autoTrainsFor(f.trip[i], auto[i], loop) : n))
     : (rowTrainsShown(l.id) ?? f.settled);
   const countPending = !auto && counts[lev] !== f.settled[lev];
   // T-3521: a weekday change buys or frees only past the weekends' trains
@@ -198,8 +197,8 @@ function LevelCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Line
       </td>
       <td class={warning}>
         {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.headwayLabel")} value={headwayText(auto[lev])} onStep={(s) => stepRowHeadway(l.id, lev, s)}
-          tipDown={fullTip ?? changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip), lim, loop), st, others)}
-          tipUp={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip), lim, loop), st, others)}
+          tipDown={fullTip ?? changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip), loop), st, others)}
+          tipUp={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip), loop), st, others)}
           type={{ text: auto[lev] ? String(+(auto[lev] / 60).toFixed(2)) : "0", set: (v) => { const s = headwayFromMinutes(v, trip); if (s === null) return false; return setRowHeadway(l.id, lev, s); }, tip: waitTip }} />)}
       </td>
     </>
@@ -226,9 +225,8 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
   const { full, limited, waitTip } = rowLimit(n, most, trip, auto ? h : null, limit, v);
   const warning = limited ? "bad" : undefined;
   if (auto) {
-    const lim = limit?.s ?? 0;
     const stepTip = (dir: number) => {
-      const s = restHeadwayStep(n, dir, trip, lim, loop, h);
+      const s = restHeadwayStep(n, dir, trip, loop, h);
       return s === null ? undefined : changeTip(counts, lev, Math.min(s.to, most), st, week);
     };
     return (
@@ -242,9 +240,9 @@ function WeekendCells({ l, st, lev, auto, limits, caps }: { l: LineInput; st: Li
         <td class={warning}>
           <Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.weekendHeadwayLabel")}
             value={headwayText(h)}
-            onStep={(s) => stepRowWeekendHeadway(l.id, lev, s, trip, lim, loop, most, h)}
+            onStep={(s) => stepRowWeekendHeadway(l.id, lev, s, trip, loop, most, h)}
             tipDown={stepTip(-1)} tipUp={stepTip(1)}
-            type={{ text: h ? String(+(h / 60).toFixed(2)) : "0", set: (x) => { typeRowWeekendHeadway(l.id, lev, x, trip, lim, loop, most); } }} />
+            type={{ text: h ? String(+(h / 60).toFixed(2)) : "0", set: (x) => { typeRowWeekendHeadway(l.id, lev, x, trip, loop, most); } }} />
         </td>
       </>
     );

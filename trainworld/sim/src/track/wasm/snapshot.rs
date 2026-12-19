@@ -104,9 +104,7 @@ impl TrackApi {
     }
 
     fn advance_stamps(&mut self, a: &mut Ahead, limit: usize) {
-        let mut most = self.kept.take_limits();
-        self.stamped(a, &mut most, limit);
-        self.kept.put_limits(most);
+        self.stamped(a, limit);
     }
     /// T-1382: the nodes whose station name was set or cleared since the last call, ascending, or
     /// `[u32::MAX]` when the caller knows none of them (a new network).

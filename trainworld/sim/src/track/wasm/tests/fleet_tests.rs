@@ -10,41 +10,40 @@ fn auto_trains_is_the_fewest_that_hold_the_headway() {
 }
 
 /// T-5702: a headway under what the most vehicles give (a line that grew under it, a weekend share
-/// over 100%) runs as the floor, a loop's two ways together, at the track's limit too.
+/// over 100%) runs as the floor, a loop's two ways together.
 #[test]
 fn auto_trains_never_pass_the_vehicle_cap() {
-    use crate::track::world::{clamp_auto, fleet_for, AUTO_SLACK};
+    use crate::track::world::{fleet_for, AUTO_SLACK};
     assert_eq!(auto_trains(1563.0, 1), auto_trains(1563.0, 2), "the floor is 2 s here");
     assert!(auto_trains(5_000_000.0, 1) <= 1000);
-    assert!(fleet_for(5_000_000.0, 2, 1, AUTO_SLACK, f64::INFINITY) <= 1000);
-    assert!(fleet_for(2000.0005, 1, 1, 1.0, f64::INFINITY) <= 1000, "just over a whole floor, timed");
-    // 1800 trains an hour is a 2 s limit: the 1 s headway runs as the floor, which is at it
-    assert_eq!(fleet_for(1563.0, 1, 1, AUTO_SLACK, 1800.0), clamp_auto(auto_trains(1563.0, 2), 1563.0, 2, 1800.0));
+    assert!(fleet_for(5_000_000.0, 2, 1, AUTO_SLACK) <= 1000);
+    assert!(fleet_for(2000.0005, 1, 1, 1.0) <= 1000, "just over a whole floor, timed");
+    assert_eq!(fleet_for(1563.0, 1, 1, AUTO_SLACK), auto_trains(1563.0, 2));
 }
 
+/// T-7137: shorter headways never take fewer trains, for any round trip, loop pairing, or slack.
 #[test]
-fn clamp_auto_binds_only_at_the_limit() {
-    use crate::track::world::clamp_auto;
-    // a 4 minute limit (15 trains an hour) on a 2,000 s round trip: 8 trains fit, 9 do not
-    assert_eq!(auto_trains(2000.0, 240), 9);
-    assert_eq!(clamp_auto(9, 2000.0, 240, 15.0), 8, "at the limit, the count that fits");
-    assert_eq!(clamp_auto(auto_trains(2000.0, 239), 2000.0, 239, 15.0), 8, "half a percent under is still the limit");
-    assert_eq!(clamp_auto(auto_trains(2000.0, 238), 2000.0, 238, 15.0), 9, "past the slack the count is the player's");
-    assert_eq!(clamp_auto(17, 2000.0, 120, 15.0), 17, "well under: unclamped, so the panel warns");
-    assert_eq!(clamp_auto(auto_trains(2000.0, 300), 2000.0, 300, 15.0), 7, "a slower headway is untouched");
-    assert_eq!(clamp_auto(auto_trains(2400.0, 240), 2400.0, 240, 15.0), 10, "an exact fit keeps its last train");
-    // T-6138: a short line slower than its limit keeps the trains its headway needs, though they
-    // would pass the limit run back to back (T-6118's merge: 3 fit under 13.73 an hour)
-    assert_eq!(clamp_auto(auto_trains(1011.0, 320), 1011.0, 320, 13.73), 4, "under the limit: unclamped");
-    // lines with one or two trains
-    assert_eq!(clamp_auto(auto_trains(300.0, 240), 300.0, 240, 15.0), 1, "two would cross the limit");
-    assert_eq!(clamp_auto(1, 200.0, 240, 15.0), 1, "at least one train runs");
-    assert_eq!(clamp_auto(1, 900.0, 1800, 15.0), 1);
-    assert_eq!(clamp_auto(2, 900.0, 450, 15.0), 2);
-    // nothing limits the line, or no room is left: no clamp
-    assert_eq!(clamp_auto(9, 2000.0, 240, f64::INFINITY), 9);
-    assert_eq!(clamp_auto(9, 2000.0, 240, 0.0), 9);
-    assert_eq!(clamp_auto(0, 2000.0, 0, 15.0), 0);
+fn fleet_never_drops_as_headway_shortens() {
+    use crate::track::world::{fleet_for, AUTO_SLACK};
+    // Adapazari Line 5 rush (2795.17 s round trip, two-way lasso, 8 min headway)
+    assert_eq!(fleet_for(2795.17, 2, 480, AUTO_SLACK), 6);
+    // Former at-limit cases: unclamped
+    assert_eq!(fleet_for(2000.0, 1, 240, AUTO_SLACK), 9);
+    assert_eq!(fleet_for(2000.0, 1, 239, AUTO_SLACK), 9);
+    assert_eq!(fleet_for(300.0, 1, 240, AUTO_SLACK), 2);
+    for trip_i in (300..=6000).step_by(300) {
+        let trip = trip_i as f64;
+        for each in [1, 2] {
+            for slack in [AUTO_SLACK, 1.0] {
+                let mut prev = u32::MAX;
+                for h in 1..=14400 {
+                    let n = fleet_for(trip, each, h, slack);
+                    assert!(n <= prev, "trip={trip} each={each} slack={slack} h={h}: {n} > {prev}");
+                    prev = n;
+                }
+            }
+        }
+    }
 }
 
 /// A 6 km double-track line between two dead-end termini with terminals, turning in 420 s: each terminus
@@ -100,22 +99,77 @@ fn a_headway_at_the_track_limit_holds_no_train_out() {
     assert_eq!(a.set_train_counts(id, up, 1, 1), 0, "{}", a.issues());
     assert!(a.line_held(id)[0] > 0.0, "rounding up crosses the limit");
 
-    // a headway typed at the limit takes the trains that fit, and none waits (the switch to
-    // headways first, which keeps the trains, T-752)
+    // a headway typed at the limit takes its headway's count, runs the typed headway, and holds no
+    // whole train out (the switch to headways first, which keeps the trains, T-752)
     assert_eq!(a.set_auto_headway(id, 300, 480, 0), 0, "{}", a.issues());
     assert_eq!(a.w.svc.lines[id as usize].trains[0], up, "the switch keeps the trains");
     assert_eq!(a.set_auto_headway(id, 240, 480, 0), 0, "{}", a.issues());
     let s = &a.w.svc.lines[id as usize];
-    assert_eq!(s.trains[0], up - 1, "clamped at the limit");
-    assert!(s.round_trip[0] / s.trains[0] as f64 >= 240.0 - 1e-6, "the real headway is just over the typed one");
+    assert_eq!(s.trains[0], up, "at the limit, the headway's count");
+    let run_h = 3600.0 / a.w.net.line_tph[id as usize][0] as f64;
+    assert!((run_h - 240.0).abs() < 0.01, "the real headway is the typed 240 s: {run_h}");
     assert_eq!(s.trains[1], auto_trains(s.round_trip[1], 480), "a headway over the limit is untouched");
-    assert!(a.line_held(id).chunks(service::HELD_STRIDE).all(|r| r[..service::HELD_LIMIT].iter().all(|&v| v == 0.0)), "no train held out: {:?}", a.line_held(id));
+    let held = a.line_held(id);
+    assert!(held.chunks(service::HELD_STRIDE).all(|r| r[0] < 1.0), "no whole train held out: {held:?}");
+    assert!(240.0 * crate::track::world::AUTO_SLACK >= limit[0], "row is not red at the limit");
+    assert_eq!(held[service::HELD_CAP] as u32, up, "manual cap equals count at the limit (rowLimit applies cap only to manual rows)");
     assert_eq!(a.line_auto(id), vec![240.0, 480.0, 0.0], "the typed headway stays");
+
+    // fine-stepped sweep below the limit (every second from 240 s down 70 s): trim_auto never drops trains
+    let mut prev = s.trains[0];
+    for h in (170..=240).rev() {
+        assert_eq!(a.set_auto_headway(id, h, 480, 0), 0, "{}", a.issues());
+        let n = a.w.svc.lines[id as usize].trains[0];
+        assert!(n >= prev, "four_minute_line dropped at h={h}: {n} < {prev}");
+        prev = n;
+    }
 
     // well under the limit the count is the player's, and the panel warns
     assert_eq!(a.set_auto_headway(id, 120, 480, 0), 0, "{}", a.issues());
     assert!(a.w.svc.lines[id as usize].trains[0] >= up, "the whole trains that wait are dropped, the last part train is not");
     assert!(a.line_held(id)[0] > 0.0, "trains held out at 2:00 against a 4:00 limit");
+}
+
+/// T-7137: on a two-way balloon like Adapazari Line 5, stepping every row's headway down through
+/// its track limit (including every second for 60 s below it) never drops settled trains on
+/// weekdays or weekends.
+#[test]
+fn a_balloon_never_drops_trains_as_headway_shortens() {
+    let (w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
+    let mut a = api();
+    a.w = w;
+    a.set_cash(6000.0);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s, m, k, m, s], 2, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Balloon".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(id, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = id as usize;
+    assert!(a.w.svc.lines[l].paired(), "two-way balloon pairs its trains");
+    let lim = a.line_held(id)[service::HELD_LIMIT];
+    assert!(lim > 60.0 && lim.is_finite(), "balloon has a finite limit: {lim}");
+
+    let lim_s = lim.round() as u32;
+    let mut steps = vec![lim_s + 240, lim_s + 120, lim_s + 60, lim_s + 10];
+    steps.extend((lim_s.saturating_sub(60)..=lim_s).rev());
+    // First call switches to headways (T-752 keeps trains); 150% weekend share ensures weekend_places
+    // is always Some and its weekend headway also crosses the track limit.
+    assert_eq!(a.set_auto_headway(id, steps[0], steps[0], steps[0]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_share(id, 150), 0, "{}", a.issues());
+    let mut prev_wk = [0u32; SLOTS];
+    let mut prev_we = [0u32; 5];
+    for h in steps {
+        assert_eq!(a.set_auto_headway(id, h, h, h), 0, "{}", a.issues());
+        let wk = a.w.svc.lines[l].trains;
+        let we = a.w.weekend_places(l).expect("150% weekend share has own weekend places");
+        for s in 0..SLOTS {
+            assert!(wk[s] >= prev_wk[s], "weekday slot {s} dropped at h={h} (lim={lim:.1}): {} < {}", wk[s], prev_wk[s]);
+        }
+        for p in 0..5 {
+            assert!(we[p] >= prev_we[p], "weekend place {p} dropped at h={h} (lim={lim:.1}): {} < {}", we[p], prev_we[p]);
+        }
+        prev_wk = wk;
+        prev_we = we;
+    }
 }
 
 /// T-2935: the dot marks trains held back only when a whole train is out of service.

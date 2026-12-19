@@ -7,7 +7,6 @@ use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{RunStop, Runs};
 use crate::track::vias::Via;
 use super::*;
-pub(super) use super::schedule::Limits;
 use crate::track::net::{app_entry, Extra};
 
 /// T-2987: the lowest speed limit a rail line can be given, km/h.

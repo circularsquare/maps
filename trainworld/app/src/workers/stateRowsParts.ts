@@ -243,8 +243,8 @@ export function periodsOf(a: TrackApi, id: number, rowWeekend: ArrayLike<number>
   return { tphP, periods, periodsOwn, hours, hoursOwn, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend) } };
 }
 
-/** T-4149: `TrackApi.line_weekends` of these lines, by id: each line's `line_weekend` and `line_row_weekend`. One call
- * for all: each of those alone works out every line's track limits, a pass over the whole network. */
+/** T-4149: `TrackApi.line_weekends` of these lines, by id: each line's `line_weekend` and `line_row_weekend`
+ * fetched in one WASM call. */
 export function weekendsOf(a: TrackApi, ids: readonly number[]): Map<number, [Float64Array, Float64Array]> {
   const out = new Map<number, [Float64Array, Float64Array]>();
   if (!ids.length) return out;

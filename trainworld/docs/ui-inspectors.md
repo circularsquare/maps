@@ -375,15 +375,12 @@ purpose filter the purpose drawn is ringed in the bar.
   Ctrl-click for 20 min" [T-1888]; a click on the number types it in minutes, 0 for none, anything shorter than the
   shortest headway giving that) and the trains column the count it gives, 10 px clear of the stepper [T-1159]; while a
 headway or count is still on its way to the worker (an edit takes seconds on a big network), the other
-cell shows what it gives (the headway's count by `autoTrainsFor` with the level's limit, a count's
-headway over the round trip), and the muted running headway waits for the edit, so stepping fast never
+cell shows what it gives (the headway's count by `autoTrainsFor`, a count's
+headway over the round trip), so stepping fast never
 shows an earlier edit's figures [T-1276]; each button's hover names the train
   count it leads to and, on a running line, the cars it buys at the car price, takes from the
-  depot, or frees [T-631]; a line whose track holds it just over the headway set shows the headway
-  it runs at, muted, left of the stepper, with a hover naming what limits it as the capacity alerts
-  name it ("Terminus at West takes one train every 4m00s at most, so 8 trains run every 4m07s",
-  from `TrackApi.line_held`) [T-679]; a headway shorter than that limit, or by hand more
-  trains than fit, is red, with the same hover; an edit refused for cash shakes its control for
+  depot, or frees [T-631]; a headway shorter than the track's limit, or by hand more
+  trains than fit, is red, with a hover naming what limits it (from `TrackApi.line_held`); an edit refused for cash shakes its control for
   300 ms and paints the level's train count red until the cash covers it or another edit to the
   line goes through (`refusedRaise` in `game/world.ts`) [T-625]; hovering High, Medium or Low gives that
   level's times of day in the line's local time, the same every kind of day (T-2335), from the period table in

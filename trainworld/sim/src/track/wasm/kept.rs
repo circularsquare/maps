@@ -13,10 +13,9 @@
 //! what adding every record's part afresh gives: `TrackApi::kept_check` compares the two. The state's first read also
 //! compares every line's money numbers (`LineMoney`) and the passages and buildings, a net for a change nothing named:
 //! one it catches is a namer missing (`unnamed`, which the check reports). What is still worked out
-//! whole on a change is said where it is: the lines' money (a pass over the lines), the track limits the weekend
-//! counts read (`Capacity::line_limits`, once a change), the flat crossings, passages and station buildings.
+//! whole on a change is said where it is: the lines' money (a pass over the lines), the flat crossings,
+//! passages and station buildings.
 
-use super::lines::Limits;
 use super::*;
 use crate::track::net::{app_entry, with_part, PathEntry, Spreads};
 use crate::track::timing::PROFILE_VARS;
@@ -146,12 +145,11 @@ pub(super) struct Kept {
     own: Fx,
     at_ports: Fx,
     cost: [Fx; 2],
-    /// moves on whenever a refresh found anything named: the lines' money and the track limits are of one model state
+    /// moves on whenever a refresh found anything named: the lines' money is of one model state
     pub(super) gen: u64,
     fleet: [u32; FLEETS],
     /// per kind of day (`DAY_ROWS`) and period, the running cost an hour (`running_cost_period`)
     running: [f64; DAY_ROWS * 5],
-    limits: Option<(u64, Vec<[(f64, u32); SLOTS]>)>,
     /// the shares, for the hours a day of each period they were asked with
     hours: Vec<f64>,
     share: Vec<Fx>,
@@ -207,7 +205,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], limits: None, hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
     }
 }
 
@@ -966,29 +964,13 @@ impl Kept {
     }
 
     fn fleets_and_running(&mut self, w: &TrackWorld, run_factor: &[f64]) {
-        let mut most = self.take_limits();
-        self.fleet = cars_needed_with(w, &mut most);
-        self.put_limits(most);
+        self.fleet = cars_needed(w);
         let mut running = [0.0; DAY_ROWS * 5];
         for (k, r) in running.iter_mut().enumerate() {
             let row = (k / 5).min(DAY_ROWS - 1);
             *r = super::money::running_cost_with(w, run_factor, row, w.net.period_slot()[k % 5], f64::NAN);
         }
         self.running = running;
-    }
-
-    /// The track limits (`Capacity::line_limits`) as worked out for this model state (`gen`), None until a weekend count
-    /// asks: at most once a state. To be handed back with `put_limits`.
-    pub(super) fn take_limits(&mut self) -> Limits {
-        match self.limits.take() {
-            Some((g, v)) if g == self.gen => Some(v),
-            _ => None,
-        }
-    }
-    pub(super) fn put_limits(&mut self, most: Limits) {
-        if let Some(v) = most {
-            self.limits = Some((self.gen, v));
-        }
     }
 
     fn meta_all(&mut self, w: &TrackWorld) {

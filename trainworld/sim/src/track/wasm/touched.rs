@@ -98,7 +98,7 @@ pub(super) struct Ahead {
 impl TrackApi {
     /// T-4113: a line's stamp: everything the clock worker reads of its row, phase tables and drawn rows
     /// (workers/stateRows.ts `heavy`, its own calls, `line_phases`, `line_polylines_of` — the worker's kept rows), so equal stamps are equal rows.
-    fn line_stamp(&self, l: u32, most: &mut super::lines::Limits) -> (u64, Vec<f64>) {
+    fn line_stamp(&self, l: u32) -> (u64, Vec<f64>) {
         #[cfg(test)]
         crate::track::scans::count("line_stamp", 1);
         let mut h = StampHash::default();
@@ -113,9 +113,9 @@ impl TrackApi {
             self.line_stop_s(l, 0), self.line_stop_s(l, 1), self.line_stretch_speeds(l), self.line_water_m(l), self.passed_stations(l), self.line_reversals(l),
             self.line_end_turns(l), self.line_stop_ways(l), self.line_stop_runs(l), self.line_one_stops(l), self.line_stop_only(l), self.line_exact(l), self.line_visits(l), self.line_auto(l),
             self.line_fast(l), self.line_tram(l), self.line_loop(l), self.line_one_way(l), self.line_limit(l),
-            self.line_fare_dist(l), self.line_weekend_in(l, most), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
+            self.line_fare_dist(l), self.line_weekend(l), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
             self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l), self.line_row_trains(l),
-            self.line_row_weekend_in(l, most));
+            self.line_row_weekend(l));
         let rows = self.line_polylines_of(&[l]);
         s!(rows);
         self.stamp_phases(l, &mut h);
@@ -163,20 +163,20 @@ impl TrackApi {
 
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
-    pub(super) fn stamped(&self, a: &mut Ahead, most: &mut super::lines::Limits, limit: usize) {
+    pub(super) fn stamped(&self, a: &mut Ahead, limit: usize) {
         if self.stamps_off {
             a.out.clone_from(&a.noted);
             return;
         }
         if a.noted.first() == Some(&u32::MAX) {
             if a.out.is_empty() {
-                a.now = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l, most).map(|x| x.0))).collect();
+                a.now = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l).map(|x| x.0))).collect();
                 a.out.push(u32::MAX);
             }
             return;
         }
         for &l in a.noted.iter().skip(a.now.len()).take(limit) {
-            let live = self.live_stamp(l, most);
+            let live = self.live_stamp(l);
             let s = live.as_ref().map(|x| x.0);
             if s.is_none() || self.stamps.get(l as usize).copied().flatten() != s {
                 a.out.push(l);
@@ -221,8 +221,8 @@ impl TrackApi {
     }
 
     /// a live train line's stamp; none for a bus or ferry line (whose rows read more) or a line gone
-    fn live_stamp(&self, l: u32, most: &mut super::lines::Limits) -> Option<(u64, Vec<f64>)> {
-        (self.w.net.line_ok(l) && !self.is_bus(l) && !self.is_ferry(l)).then(|| self.line_stamp(l, most))
+    fn live_stamp(&self, l: u32) -> Option<(u64, Vec<f64>)> {
+        (self.w.net.line_ok(l) && !self.is_bus(l) && !self.is_ferry(l)).then(|| self.line_stamp(l))
     }
 }
 
