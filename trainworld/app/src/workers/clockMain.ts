@@ -761,7 +761,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
       meta,
       ...tables,
     },
-    money: moneyState(),
+    moneyBody: moneyState(),
     ...(movePlanRows?.length ? { movePlanRows } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
@@ -865,7 +865,7 @@ function postRows(s: ClockState, t0: number) {
 export const rowsCanGo = () => !!posted.net;
 /** the parts of a state that can change between a follow-up's pieces without an edit: the cash and the money record
  * (the money tick, demand's money results) */
-const nowMoney = () => ({ cash: cs.api!.cash(), money: moneyState() });
+const nowMoney = () => ({ cash: cs.api!.cash(), moneyBody: moneyState() });
 
 /** `service`: only the service changed (a train count, T-229) or a name (T-3803): the renderer's buffers are not
  * built again, which was about half the edit's time on New York's real network.

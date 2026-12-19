@@ -39,7 +39,8 @@ import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, 
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
-import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
+import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
+import { regionEntries } from "./ledgerStore";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";

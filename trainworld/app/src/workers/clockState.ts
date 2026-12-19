@@ -15,9 +15,10 @@ import { kindOfIn, rowOfDay, rowOfIn, type DayRow, type HolidayData } from "../g
 import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
-import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
+import { NEW_LINE_CARS, START_CLOCK, type GameMode, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
 import type { ClockDelivery, FromClock, ToClock } from "./protocol";
 import { LINE_COL } from "./infoRows";
+import { ledgerDays } from "./ledgerStore";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
 export const SAMPLE_STEP = 50;
@@ -26,10 +27,6 @@ export const SNAPSHOT_DEBOUNCE_MS = 500;
 /** Autosave (T-029): this long after the last one if anything changed, wall ms; at once after a
  * construct or other paid edit, and when the page is hidden. */
 export const AUTOSAVE_MS = 60_000;
-/** Days of money kept in the ledger (every one, for the History chart's all time: T-2143; old ones folded by month,
- * `foldLedger`), and hours in the hourly one (T-447). */
-export const LEDGER_DAYS = Infinity;
-export const LEDGER_HOURS = 48;
 /** T-3521, T-3542: each period on each kind of day, weekdays' first, then weekends' (`TrackApi.running_cost_period`). */
 export const TEN = Array.from({ length: 2 * PERIODS.length }, (_, k) => k);
 
@@ -268,7 +265,7 @@ export function loanOp(op: { op: "borrow"; amount: number } | { op: "repay" }): 
   if (mode === "sandbox") return 1;
   if (op.op === "borrow") {
     if (cs.loan || !LOAN_AMOUNTS.includes(op.amount)) return 1;
-    if (!loanAllowed(op.amount, loanProfit(cs.ledger, ledgerDay(moneyNow())))) return 1;
+    if (!loanAllowed(op.amount, loanProfit(ledgerDays(), ledgerDay(moneyNow())))) return 1;
     cs.loan = newLoan(op.amount);
     a.set_cash(a.cash() + op.amount);
   } else {
@@ -373,8 +370,6 @@ export const cs = {
   firstBuiltAt: null as [number, number] | null,
   moneyLag: 0,
   lineFirstStops: new Map<number, [number, number] | null>(),
-  ledger: [] as DayLedger[],
-  hourLedger: [] as HourLedger[],
   incomePerHour: DAY_KINDS.map(() => PERIODS.map(() => 0)),
   lineIncome: new Map<number, number[][]>(),
   ridesPerHour: DAY_KINDS.map(() => PERIODS.map(() => 0)),

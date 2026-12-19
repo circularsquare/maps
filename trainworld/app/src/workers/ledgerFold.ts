@@ -17,21 +17,35 @@ export const monthIndex = (d: number): number => Math.floor((d - 1 + DAY1_OF_YEA
 /** Monday-to-Sunday weeks from game day `first` to `last`, both counted. */
 export const weeksSpanned = (first: number, last: number): number => Math.floor((last - weekdayOf(last) - (first - weekdayOf(first))) / 7) + 1;
 
+export interface Folded {
+  grown: number[];
+  removed: number[];
+}
+
 /** Fold `list`'s days before `today - DAYS_KEPT` into one entry per month, in place, once its own entries span more
  * weeks than the chart has columns (the chart reaches at least its last entry, so it groups by month). A folded entry
- * keeps its month's earliest day, so the chart's first day stays. */
-export function foldLedger(list: DayLedger[], today: number): void {
-  if (list.length < 2 || weeksSpanned(list[0].day, list[list.length - 1].day) <= HISTORY_COLS) return;
+ * keeps its month's earliest day, so the chart's first day stays. Returns the days grown and removed, or null when
+ * nothing folded. */
+export function foldLedger(list: DayLedger[], today: number): Folded | null {
+  if (list.length < 2 || weeksSpanned(list[0].day, list[list.length - 1].day) <= HISTORY_COLS) return null;
   const cut = today - DAYS_KEPT;
   const out: DayLedger[] = [];
+  let grown: number[] | null = null, removed: number[] | null = null;
   let i = 0;
   // (never the last entry: a region quiet since keeps where its chart ends)
   for (; i < list.length - 1 && list[i].day < cut; i++) {
     const e = list[i], into = out[out.length - 1];
-    if (into && monthIndex(into.day) === monthIndex(e.day)) addFolded(into, e);
-    else out.push(e);
+    if (into && monthIndex(into.day) === monthIndex(e.day)) {
+      addFolded(into, e);
+      (removed ??= []).push(e.day);
+      if (!grown || grown[grown.length - 1] !== into.day) (grown ??= []).push(into.day);
+    } else out.push(e);
   }
-  if (out.length < i) list.splice(0, i, ...out);
+  if (out.length < i) {
+    list.splice(0, i, ...out);
+    return { grown: grown!, removed: removed! };
+  }
+  return null;
 }
 
 function addFolded(to: DayLedger, e: DayLedger) {

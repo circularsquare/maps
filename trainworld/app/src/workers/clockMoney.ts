@@ -4,27 +4,23 @@ import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { PERIODS } from "../game/periods";
 import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
-import { foldLedger } from "./ledgerFold";
 import { kindOfIn, rowOfDay, rowOfIn, type DayRow } from "../game/holidayCalendar";
 import { type KindOf } from "../game/moneyTiming";
 import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
-import type { MoneyState, RegionNow } from "./protocol";
+import type { MoneyBody, MoneyState, RegionNow } from "./protocol";
+import { dayEntry, entryIn, hourEntry, ledgerDays, ledgerHours, ledgerRegions, LEDGER_HOURS, regionEntries, replaceLedgers } from "./ledgerStore";
 import { saves } from "./slots";
 import { followUpState } from "./clockFollowUp";
 import { game } from "./clockMain";
 import { kept } from "./clockPanic";
 import { moneyPost, postCfg } from "./clockPost";
 import { workedInputs } from "./clockWorked";
-import { copyOf, costHour, cs, dayShift, fareHour, gameNow, heldCharges, holidayData, hourShape, kindOfLine, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, mode, moneyNow, NP, peakC, rideHour, rowOfLine, runTail, send, syncHolidays, TEN } from "./clockState";
+import { copyOf, costHour, cs, dayShift, fareHour, gameNow, holidayData, hourShape, kindOfLine, ledgerDay, lineCountries, mode, moneyNow, NP, peakC, rideHour, rowOfLine, runTail, send, syncHolidays, TEN } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
 export { gameNow, moneyNow };
-
-/** T-531: each region's ledgers, kept as the network's (a zone id; "" outside every zone or not yet
- * placed, so the regions add up to the network) */
-export let regions = new Map<string, { days: DayLedger[]; hours: HourLedger[] }>();
 
 /** the cash and today's fares last sent in a "cash" message */
 let sentCash = NaN, sentFares = NaN;
@@ -36,35 +32,6 @@ let sentCash = NaN, sentFares = NaN;
  * before anything they change is drawn. */
 export function serviceLeadS(): number {
   return Math.min(2, 0.25 + (2 * followUpState.serviceEditMs) / 1000);
-}
-
-/** The entry for `key` in a ledger kept in order of `at`, made if missing (in its place, so a day or
- * hour is never listed twice, T-488); the ledger keeps the newest `cap`. */
-function entryIn<T extends { fares: number; running: number; trains: number; build: number; rides?: number }>(list: T[], at: (e: T) => number, key: number, make: () => T, cap: number): T {
-  let i = list.length;
-  while (i > 0 && at(list[i - 1]) > key) i--;
-  if (i > 0 && at(list[i - 1]) === key) return list[i - 1];
-  const e = make();
-  list.splice(i, 0, e);
-  if (list.length > cap) list.splice(0, list.length - cap);
-  return e;
-}
-
-/** Game day `day`'s ledger entry; the ledger keeps LEDGER_DAYS days. */
-export function dayEntry(day: number): DayLedger {
-  return dayIn(cs.ledger, day);
-}
-
-/** Day `day`'s entry in a day ledger, made if missing; a new day folds the ledger's old days (T-3757) */
-function dayIn(list: DayLedger[], day: number): DayLedger {
-  const n = list.length, e = entryIn(list, (d) => d.day, day, () => newDay(day), LEDGER_DAYS);
-  if (list.length > n) foldLedger(list, day);
-  return e;
-}
-
-/** The hour's entry in the hourly ledger (T-447); it keeps LEDGER_HOURS hours. */
-export function hourEntry(hour: number): HourLedger {
-  return entryIn(cs.hourLedger, (d) => d.hour, hour, () => newHour(hour), LEDGER_HOURS);
 }
 
 /** T-4272: the trains bought once what answered edits owed was worked out (`TrackApi::take_trains_bought`: line and US$M
@@ -88,15 +55,6 @@ export function bookTrains(bought: ArrayLike<number>) {
 }
 /** `TrackApi::take_bought_vehicle`'s codes */
 const BOUGHT_VEHICLE: readonly (Vehicle | undefined)[] = [undefined, "train", "tram", "bus", "boat"];
-/** T-531: a region's entries for game day `day` and hour `hour`, made if missing. */
-export function regionEntries(zone: string, day: number, hour: number): [DayLedger, HourLedger] {
-  let r = regions.get(zone);
-  if (!r) regions.set(zone, (r = { days: [], hours: [] }));
-  return [
-    dayIn(r.days, day),
-    entryIn(r.hours, (d) => d.hour, hour, () => newHour(hour), LEDGER_HOURS),
-  ];
-}
 
 /** T-2787: each line's recent days of money, US$M: [day, fares, running cost] per day, oldest first,
  * the day now last. A forecast is not kept, these are what settling paid. Saved in `SaveHeader.lineDays`. */
@@ -152,7 +110,7 @@ function dropOldLineDays(today: number) {
 /** T-531: every region's today and this hour that has an entry today. */
 function regionNow(): RegionNow {
   const day = ledgerDay(moneyNow()), hour = Math.floor(moneyNow() / 3600), out: RegionNow = {};
-  for (const [k, r] of regions) {
+  for (const [k, r] of ledgerRegions()) {
     const d = r.days[r.days.length - 1], h = r.hours[r.hours.length - 1];
     if (d?.day === day) out[k] = { today: { ...d }, hour: h?.hour === hour ? { ...h } : newHour(hour) };
   }
@@ -197,16 +155,6 @@ function regionHour(t: number, rl: ReturnType<typeof regionLines>): Map<string, 
   return out;
 }
 
-/** T-531: a region's saved ledgers, as `mergeLedger` makes the network's. */
-export function loadRegions(saved: SaveHeader["regions"]) {
-  regions = new Map(Object.entries(saved ?? {}).map(([k, r]) => [k, { days: mergeLedger(r.ledger, (d) => d.day), hours: mergeLedger(r.hours, (d) => d.hour) }]));
-  heldCharges.clear();
-}
-
-export function savedRegions(copy: <T extends object>(e: T) => T = (e) => ({ ...e })): NonNullable<SaveHeader["regions"]> {
-  return Object.fromEntries([...regions].map(([k, r]) => [k, { ledger: r.days.map(copy), hours: r.hours.map(copy) }]));
-}
-
 /** An entry as the save keeps it (T-567): money to the dollar and rides to a tenth, which the
  * charts cannot tell from the full figures and which gzips to about 60% of them. */
 export function rounded<T extends object>(e: T): T {
@@ -217,21 +165,6 @@ export function rounded<T extends object>(e: T): T {
   return out as T;
 }
 
-/** A saved ledger in order with one entry per day or hour: saves written before T-488 can list a
- * day twice, the second time empty, which merging adds back where it belongs. */
-export function mergeLedger<T extends { fares: number; running: number; trains: number; build: number; upkeep?: number; loan?: number; interest?: number; rides?: number; points?: number }>(list: T[] | undefined, at: (e: T) => number): T[] {
-  const by = new Map<number, T>();
-  for (const old of list ?? []) {
-    // T-2022: a save's interest is its loan payments
-    const { interest, ...e } = old as T;
-    if (interest) (e as T).loan = (e.loan ?? 0) + interest;
-    const k = at(e as T), d = by.get(k);
-    if (!d) by.set(k, { ...e, rides: e.rides ?? 0, points: e.points ?? 0 } as T);
-    else { addEntry(d, e); if (e.loan) d.loan = (d.loan ?? 0) + e.loan; d.trains += e.trains; d.build += e.build; }
-  }
-  return [...by.values()].sort((a, b) => at(a) - at(b));
-}
-
 /** A load settles again from the save's clock, so what the loaded ledgers hold after it leaves them
  * and its net comes back into the cash; edits' charges stay, on the clock's day and hour. Such
  * entries come from a clock pulled back (T-488, minutes) or, before T-715, a clock of the game open
@@ -240,7 +173,8 @@ export function mergeLedger<T extends { fares: number; running: number; trains: 
  * days kept over the same worked out again. Returns US$M. */
 export function unsettleAfter(clockT: number): number {
   const D = ledgerDay(clockT), H = Math.floor(clockT / 3600);
-  const last = cs.hourLedger[cs.hourLedger.length - 1];
+  const netDays = ledgerDays(), netHours = ledgerHours();
+  const last = netHours[netHours.length - 1];
   if (!last || last.hour <= H) return 0;
   const groups = localGroups();
   const costAt = (h: number) => groups.reduce((s, g) => s + g.costs.reduce((x, c) => x + costHour(c.run, h * 3600 + g.shift, c.tail, c.rowOf), 0), 0);
@@ -253,7 +187,7 @@ export function unsettleAfter(clockT: number): number {
     }
     return c;
   };
-  const whole = cs.ledger.filter((d) => d.day > D && d.day < ledgerDay(last.hour * 3600));
+  const whole = netDays.filter((d) => d.day > D && d.day < ledgerDay(last.hour * 3600));
   const kept = whole.reduce((s, d) => s + d.running, 0), again = whole.reduce((s, d) => s + replay(d.day * 86400 - dayShift, (d.day + 1) * 86400 - dayShift), 0);
   const times = kept > 0 && again > 0 ? kept / again : 1;
   const full = costAt(last.hour) * times;
@@ -262,7 +196,7 @@ export function unsettleAfter(clockT: number): number {
   // T-867: upkeep drains evenly, so its hours since the clock are worked out again the same way
   const upHour = upkeepPerHour(), upEnd = last.hour * 3600 + 3600 * (upHour > 0 ? Math.min(1, (last.upkeep ?? 0) / upHour) : 0);
   const upBack = upHour * Math.min(366 * 24, Math.max(0, upEnd - clockT) / 3600);
-  const trim = (days: DayLedger[], hours: HourLedger[]) => {
+  const trim = (days: readonly DayLedger[], hours: readonly HourLedger[]) => {
     const later = days.filter((d) => d.day > D), laterH = hours.filter((e) => e.hour > H);
     const today = laterH.filter((e) => ledgerDay(e.hour * 3600) === D);
     const fares = [...later, ...today].reduce((s, e) => s + e.fares, 0);
@@ -273,14 +207,14 @@ export function unsettleAfter(clockT: number): number {
       const trains = from.reduce((s, e) => s + e.trains, 0), build = from.reduce((s, e) => s + e.build, 0);
       if (trains || build) { const e = entryIn(list, at, key, make, cap); e.trains += trains; e.build += build; }
     };
-    carry(keep.days, later, (x) => x.day, D, () => newDay(D), LEDGER_DAYS);
+    carry(keep.days, later, (x) => x.day, D, () => newDay(D), Infinity);
     carry(keep.hours, laterH, (x) => x.hour, H, () => newHour(H), LEDGER_HOURS);
     return { ...keep, fares };
   };
-  const net = trim(cs.ledger, cs.hourLedger);
-  cs.ledger = net.days;
-  cs.hourLedger = net.hours;
-  for (const [k, r] of regions) { const t = trim(r.days, r.hours); regions.set(k, { days: t.days, hours: t.hours }); }
+  const net = trim(netDays, netHours);
+  const nextRegions = new Map<string, { days: DayLedger[]; hours: HourLedger[] }>();
+  for (const [k, r] of ledgerRegions()) { const t = trim(r.days, r.hours); nextRegions.set(k, { days: t.days, hours: t.hours }); }
+  replaceLedgers(net.days, net.hours, nextRegions);
   return back + upBack - net.fares;
 }
 
@@ -293,25 +227,7 @@ function upkeepNow(): MoneyState["upkeep"] {
   return { track: u[1], stations: u[2], km: u[3], count: u[4], buses: u[5] ?? 0, busKm: u[6] ?? 0, ports: u[7] ?? 0, portCount: u[8] ?? 0, upgrades: u[9] ?? 0 };
 }
 
-/** T-4149: the last copy made of each ledger entry, given again while the entry is as it was: the money record's unchanged
- * entries are then the same objects state after state, which the post's diff passes by identity (`moneyPost`), and
- * which are never changed (the worker changes its own entries, and makes a new copy once one differs). */
-const entryCopies = new WeakMap<object, object>();
-function keptCopy<T extends object>(e: T): T {
-  const c = entryCopies.get(e) as T | undefined;
-  if (c && sameShallow(c, e)) return c;
-  const n = { ...e };
-  entryCopies.set(e, n);
-  return n;
-}
-function sameShallow(a: object, b: object): boolean {
-  const ka = Object.keys(a), kb = Object.keys(b);
-  if (ka.length !== kb.length) return false;
-  for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i] || !Object.is((a as Record<string, unknown>)[ka[i]], (b as Record<string, unknown>)[kb[i]])) return false;
-  return true;
-}
-
-export function moneyState(): MoneyState {
+export function moneyState(): MoneyBody {
   const a = cs.api!;
   dayEntry(ledgerDay(moneyNow()));
   hourEntry(Math.floor(moneyNow() / 3600));
@@ -348,9 +264,6 @@ export function moneyState(): MoneyState {
     loan: cs.loan && { ...cs.loan },
     fares: { ...cs.fares },
     runningPerHour: PERIODS.map((_, p) => a.running_cost_period(p)),
-    ledger: cs.ledger.map(keptCopy),
-    hours: cs.hourLedger.map(keptCopy),
-    regions: savedRegions(keptCopy),
     lineDays: savedLineDays(),
     stars: Object.fromEntries(cs.stars),
     goals: Object.fromEntries(cs.goals),
@@ -362,8 +275,9 @@ export function moneyState(): MoneyState {
 
 export function sendMoney() {
   const m = moneyState();
+  const days = ledgerDays();
   sentCash = m.cash;
-  sentFares = m.ledger[m.ledger.length - 1]?.fares ?? NaN;
+  sentFares = days[days.length - 1]?.fares ?? NaN;
   send({ kind: "money", ...moneyPost(m) });
 }
 

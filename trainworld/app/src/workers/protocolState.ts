@@ -12,6 +12,7 @@ import type { PlatformSpan } from "../map/stationGeometry";
 import type { RunRows } from "../map/runRows";
 import type { DiagramGraph } from "../diagram/graph";
 import type { ValuePatch } from "./valuePatch";
+import type { LedgerChanges } from "./ledgerStore";
 import type { NetworkSnapshot } from "./protocolDemand";
 import type { WorkedFigures } from "./protocolWorked";
 
@@ -556,11 +557,16 @@ export interface EditTouched {
   phases: number[];
 }
 
-/** T-3803: the money record (the last one posted is `base`) as its changes (workers/valuePatch.ts), null when none */
+/** Worker-side money record without the three ledgers (workers/ledgerStore.ts posts those as keyed changes). */
+export type MoneyBody = Omit<MoneyState, "ledger" | "hours" | "regions">;
+
+/** T-3803: the money record (the last one posted is `base`) as its changes (workers/valuePatch.ts), null when none,
+ * plus the ledgers' own keyed changes (workers/ledgerStore.ts). */
 export interface MoneyPatch {
   base: number;
   serial: number;
   patch: ValuePatch | null;
+  ledgers?: LedgerChanges;
 }
 
 export interface ClockState {
@@ -642,6 +648,8 @@ export interface ClockState {
   wide?: boolean;
   /** absent as posted when `moneyPatch` carries it: the client puts it back before anything reads the state */
   money?: MoneyState;
+  /** the clock worker only: the money record without its ledgers until `postState` attaches `money` or `moneyPatch` */
+  moneyBody?: MoneyBody;
   /** T-3803: the money record's serial (`money` posted whole), or its changes from the last one posted */
   moneySerial?: number;
   moneyPatch?: MoneyPatch;

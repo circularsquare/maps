@@ -335,10 +335,12 @@ Web first, so it can be shared as a link.
   patches' ids (`noteSide`), so its diff and grids go by those ids too. The demand layers keep each line's numbers per
   demand view, and the trains' fill per line table row from the last layers where its line's numbers and samples'
   stretches are the same; only the changed rows are written to the GPU [T-4284].
-  The money record goes with each state and "money" message the same way, as its changes from the last one posted
-  (`moneyPatch`, `workers/valuePatch.ts`: key by key, entry by entry; a patch made against a record the page does not
-  hold asks for a whole state), since whole it was about 2 MB on the biggest saves, nearly all of it the regions'
-  ledgers [T-3803]. The waiting rooms and car parks are placed again only for the complexes whose stations, the
+  The money record goes with each state and "money" message the same way: its non-ledger fields as changes from the last
+  one posted (`moneyPatch`, `workers/valuePatch.ts`: key by key, entry by entry; a patch made against a record the page
+  does not hold asks for a whole state) [T-3803], and the network and per-region day/hour ledgers alongside them as
+  keyed changes (`put` / `drop` by day or hour) from `workers/ledgerStore.ts` (whole lists only on the first post, load,
+  or whole-state recovery), so hourly and edit posts send only the ledger entries written, folded or dropped since the
+  last post [T-7129]. The waiting rooms and car parks are placed again only for the complexes whose stations, the
   segments in the grid cells their search read, the station buildings, or a room or lot placed before them near their
   tries changed (`map/facilityPlace.ts` `FacilityCache`, in the network cache) [T-3803].
   The worker itself reads from the track model only the rows an edit changed: it keeps the last

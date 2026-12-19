@@ -8,7 +8,6 @@ import { hexOf } from "../game/palette";
 import { loanFromSave, loanToSave } from "../game/loan";
 import { shapesFrom } from "../game/lineShape";
 import { SHADES } from "../game/shadeTable";
-import { foldLedger } from "./ledgerFold";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
@@ -21,9 +20,10 @@ import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockF
 import { settleOwedNow } from "./clockFollowUp";
 import { openNetwork } from "./clockGround";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
-import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, regions, rounded, savedLineDays, savedRegions, settle, todayState, unsettleAfter } from "./clockMoney";
+import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
+import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
-import { copyOf, cs, dayPinned, dayShift, frameSpec, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
+import { copyOf, cs, dayPinned, dayShift, frameSpec, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { runningRelease } from "../game/release";
 import { LEGACY_04_LEVEL } from "./cloud";
@@ -32,7 +32,7 @@ import { LEGACY_04_LEVEL } from "./cloud";
 function header(m: typeof kept = null): SaveHeader {
   const a = cs.api!;
   const fleetBus = m ? m.fleetBus : a.fleet_bus(), fleetBusArt = m ? m.fleetBusArt : a.fleet_bus_art(), fleetFerry = m ? m.fleetFerry : a.fleet_ferry(), fleetFerrySmall = m ? m.fleetFerrySmall : a.fleet_ferry_small(), fleetFerryLarge = m ? m.fleetFerryLarge : a.fleet_ferry_large(), fleetTram = m ? m.fleetTram : a.fleet_tram();
-  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), fleet: m?.fleet ?? a.fleet(), fleetFast: m?.fleetFast ?? a.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetBusArt ? { fleetBusArt } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), ledger: cs.ledger.map(rounded), hours: cs.hourLedger.map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
+  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), fleet: m?.fleet ?? a.fleet(), fleetFast: m?.fleetFast ?? a.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetBusArt ? { fleetBusArt } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(a), cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}) };
 }
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
@@ -377,12 +377,8 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   goneLineFares.clear();
   tidyStationFares(a);
   setStartZone(h.start, h.dayShift); // before the ledgers, whose days follow its local time
-  cs.ledger = mergeLedger(h.ledger, (d) => d.day);
-  cs.hourLedger = mergeLedger(h.hours, (d) => d.hour);
-  loadRegions(h.regions);
-  // T-3757: a save from before the fold shrinks here and at its next save
-  foldLedger(cs.ledger, ledgerDay(h.clock));
-  for (const r of regions.values()) foldLedger(r.days, ledgerDay(h.clock));
+  loadLedgers(h, ledgerDay(h.clock));
+  heldCharges.clear();
   loadLineDays(h.lineDays, ledgerDay(h.clock));
   cs.stars = new Map(Object.entries(h.stars ?? {}));
   cs.goals = new Map(Object.entries(h.goals ?? {}));
@@ -459,9 +455,8 @@ export async function newGame(spec?: NewGameSpec) {
   a.set_fleet_bus(0);
   a.set_fleet_ferry(0);
   a.set_fleet_tram(0);
-  cs.ledger = [];
-  cs.hourLedger = [];
-  loadRegions(undefined);
+  clearLedgers();
+  heldCharges.clear();
   loadLineDays(undefined, 0);
   cs.stars = new Map();
   cs.goals = new Map();

@@ -14,7 +14,8 @@ import { cutLines } from "../diagram/cut";
 import { StrokeSender, strokesOfPieces, type BendRange, type StrokeKind, type StrokeMode } from "../map/strokePost";
 import { NO_CITIES } from "./saveFile";
 import { StateRows, weekendsOf } from "./stateRows";
-import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPatch, MoneyState } from "./protocol";
+import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyBody, MoneyPatch, MoneyState } from "./protocol";
+import { snapshotLedgers, takeLedgerChanges, withLedgers } from "./ledgerStore";
 import { diffValue } from "./valuePatch";
 import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
@@ -173,32 +174,35 @@ export function postWhole() {
   moneyHeld = null;
 }
 
-/** T-3803: the money record as last posted (a copy of its own, so nothing the worker changes in place reaches it) and
- * its serial. The record goes with every state and "money" message as its changes from that one: whole, it was about
- * 2 MB on a 2,647-station save (the regions' ledgers), 35-65 ms of structured clone a post there. */
-let moneyHeld: MoneyState | null = null;
+/** T-3803: the money record's non-ledger body as last posted (a copy of its own, so nothing the worker changes in place
+ * reaches it) and its serial. Ledgers go alongside it as keyed changes from `ledgerStore.ts`. */
+let moneyHeld: MoneyBody | null = null;
 let moneySerial = 0;
-/** T-4149: the record as held for the next diff. Its ledgers (`ledger`, `hours`, `regions`, `lineDays`) are held as they
- * are: arrays made anew for each record, of entries never changed once made (`moneyState`'s kept copies), so the
- * next diff passes the unchanged ones by identity. The rest is copied: it can share parts the worker changes in place. */
-const HELD_AS_THEY_ARE = new Set(["ledger", "hours", "regions", "lineDays"]);
-function heldMoney(m: MoneyState): MoneyState {
+/** `lineDays` is made anew per record; the rest is copied since it can share parts the worker changes in place. */
+const HELD_AS_THEY_ARE = new Set(["lineDays"]);
+function heldMoney(m: MoneyBody): MoneyBody {
   const rest: Record<string, unknown> = {}, src = m as unknown as Record<string, unknown>;
   for (const k of Object.keys(src)) if (!HELD_AS_THEY_ARE.has(k)) rest[k] = src[k];
   const copy = structuredClone(rest), out: Record<string, unknown> = {};
   // (in the record's own key order, so the next diff finds the same keys)
   for (const k of Object.keys(src)) out[k] = HELD_AS_THEY_ARE.has(k) ? src[k] : copy[k];
-  return out as unknown as MoneyState;
+  return out as unknown as MoneyBody;
 }
-export function moneyPost(m: MoneyState): { money: MoneyState; moneySerial: number; checkMoney?: undefined } | { money: undefined; moneyPatch: MoneyPatch; checkMoney?: MoneyState } {
+export function moneyPost(m: MoneyBody): { money: MoneyState; moneySerial: number; checkMoney?: undefined } | { money: undefined; moneyPatch: MoneyPatch; checkMoney?: MoneyState } {
   if (!moneyHeld) {
     moneyHeld = heldMoney(m);
-    return { money: m, moneySerial: ++moneySerial };
+    const { whole } = takeLedgerChanges(true);
+    return { money: withLedgers(m, whole), moneySerial: ++moneySerial };
   }
   const patch = diffValue(moneyHeld, m);
   if (patch) moneyHeld = heldMoney(m);
+  const ledgers = takeLedgerChanges(false);
   const base = moneySerial;
-  return { money: undefined, moneyPatch: { base, serial: ++moneySerial, patch }, ...(postCfg.patchMode === "check" ? { checkMoney: m } : {}) };
+  return {
+    money: undefined,
+    moneyPatch: { base, serial: ++moneySerial, patch, ...(ledgers ? { ledgers } : {}) },
+    ...(postCfg.patchMode === "check" ? { checkMoney: withLedgers(m, snapshotLedgers()) } : {}),
+  };
 }
 
 /** Only the sample tables can be updated in place between posts. */
@@ -469,6 +473,8 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   Object.assign(s, localLoads());
   const read = s.rowsRead;
   delete s.rowsRead;
+  const body = s.moneyBody!;
+  delete s.moneyBody;
   if (!posted.edgeIds.length && !posted.nodeIds.length && !posted.lineIds.length) {
     rowsDelta(s.edges, posted.edges, posted.edgeIds);
     rowsDelta(s.nodes, posted.nodes, posted.nodeIds);
@@ -477,7 +483,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
     posted.read = read === undefined ? undefined : read + 1;
     listsPosted(s);
     workedState(s, null);
-    send({ kind: "state", state: { ...s, ...moneyPost(s.money!), touched: touchedAll() } }, transfer);
+    send({ kind: "state", state: { ...s, ...moneyPost(body), touched: touchedAll() } }, transfer);
     return;
   }
   const t0 = performance.now();
@@ -496,7 +502,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   const full = postCfg.patchMode === "check" ? { edges: s.edges, nodes: s.nodes, lines: s.lines } : undefined;
   const touched = touchedOf(s, de, dn, dl);
   workedState(s, { edges: [...de.rows.map((r) => r.id), ...de.gone], nodes: [...dn.rows.map((r) => r.id), ...dn.gone] });
-  const t1 = performance.now(), money = moneyPost(s.money!), t2 = performance.now();
+  const t1 = performance.now(), money = moneyPost(body), t2 = performance.now();
   // T-4149: the post's parts, for the edit's answer
   cs.timing.pRows = t1 - t0; cs.timing.pMoney = t2 - t1;
   const delta = { edges: { ids: de.ids, rows: de.rows }, nodes: { ids: dn.ids, rows: dn.rows }, lines: { ids: dl.ids, rows: dl.rows } };

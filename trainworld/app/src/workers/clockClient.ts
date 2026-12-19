@@ -37,6 +37,7 @@ import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
 import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
+import { applyLedgerChanges, withLedgers } from "./ledgerStore";
 import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
@@ -733,8 +734,10 @@ export class ClockClient {
     const p = x.moneyPatch;
     if (p) {
       if (this.money?.serial !== p.base) return false;
-      // (a new record each time, as when it came whole)
-      x.money = p.patch ? applyPatch(this.money.m, p.patch) : { ...this.money.m };
+      // Read prior ledgers from `this.money.m` (not `applyPatch`'s output, which drops keys omitted by `p.keys`).
+      const prev = this.money.m;
+      const body = p.patch ? applyPatch(prev, p.patch) : prev;
+      x.money = withLedgers(body, applyLedgerChanges(prev, p.ledgers));
       this.money = { serial: p.serial, m: x.money };
       delete x.moneyPatch;
     } else if (x.money) this.money = { serial: x.moneySerial ?? NaN, m: x.money };
