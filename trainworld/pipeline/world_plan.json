@@ -14623,7 +14623,7 @@
    "order": 146,
    "id": "fai",
    "name": "Faisalabad",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PAK"
@@ -14670,7 +14670,6 @@
     "run_batch": "20261219-110628",
     "built": "2026-12-19T11:17:28",
     "shipped": "2026-11-20T10:19:55",
-    "claim": "20261219-110628",
     "steps": {
      "build": 54.2,
      "stations": 4.7,
@@ -14683,7 +14682,18 @@
      "json_sha256": "b47307ead7eec2688a0aa5cc7418ebce7629c89b72fc206df125eadca4154438",
      "bin_sha256": "c32a69b39ac2c43ca02e9d35108f06cebbcd4156d80af64bc1e26ebd0f011a49"
     },
-    "built_on": "8b0a6a3f32efa0c0"
+    "built_on": "8b0a6a3f32efa0c0",
+    "claim": "20261219-130239",
+    "gated": "2026-12-19T13:07:03",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 7551.86083984375"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "b47307ead7eec2688a0aa5cc7418ebce7629c89b72fc206df125eadca4154438",
+     "bin_sha256": "c32a69b39ac2c43ca02e9d35108f06cebbcd4156d80af64bc1e26ebd0f011a49"
+    }
    }
   },
   {
@@ -400940,7 +400950,7 @@
    "id": "txl",
    "name": "TAXILA",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PAK"
@@ -400986,7 +400996,6 @@
     "run_batch": "20261219-110628",
     "built": "2026-12-19T11:17:07",
     "shipped": "2026-11-20T10:20:27",
-    "claim": "20261219-110628",
     "steps": {
      "build": 39.1,
      "stations": 1.3,
@@ -400999,7 +401008,19 @@
      "json_sha256": "41ef2ef482a0843cb77533489e19fc11903fadb7d893a81701e027d21b79f322",
      "bin_sha256": "308f49e9d13f819e068a7190cf3b4c74ac8c4dfcf619be3c8789f4e4e84a6902"
     },
-    "built_on": "de8a420bf8b4b6d0"
+    "built_on": "de8a420bf8b4b6d0",
+    "claim": "20261219-130239",
+    "gated": "2026-12-19T13:07:03",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6406.431640625",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "41ef2ef482a0843cb77533489e19fc11903fadb7d893a81701e027d21b79f322",
+     "bin_sha256": "308f49e9d13f819e068a7190cf3b4c74ac8c4dfcf619be3c8789f4e4e84a6902"
+    }
    }
   },
   {
@@ -403857,7 +403878,7 @@
    "id": "mwh",
    "name": "MIRWAH",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PAK"
@@ -403901,7 +403922,6 @@
     "run_batch": "20261219-110628",
     "built": "2026-12-19T11:17:14",
     "shipped": "2026-11-20T10:21:02",
-    "claim": "20261219-110628",
     "steps": {
      "build": 37.3,
      "stations": 3.9,
@@ -403914,7 +403934,19 @@
      "json_sha256": "4c0cba5c73dea73ef8087e37cf1f69c70f7fa5d8678a8b46b48e7095f15377f9",
      "bin_sha256": "1d77f149b90ff2a8e527af769a189d8aad73de93aa1ffbd24a956eb503de96d9"
     },
-    "built_on": "3dd589c10e622558"
+    "built_on": "3dd589c10e622558",
+    "claim": "20261219-130239",
+    "gated": "2026-12-19T13:07:03",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "4c0cba5c73dea73ef8087e37cf1f69c70f7fa5d8678a8b46b48e7095f15377f9",
+     "bin_sha256": "1d77f149b90ff2a8e527af769a189d8aad73de93aa1ffbd24a956eb503de96d9"
+    }
    }
   },
   {
