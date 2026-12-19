@@ -9,7 +9,8 @@
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
-//        --rest names the open tasks holding the rest), then tools/close_check.py (T-5851: Neon, or Claude Opus when Neon
+//        --rest names the open tasks holding the rest), then tools/close_check.py alongside preparation, joined before
+//        landing.lock (reuses a passing draft on an unchanged tree, otherwise Neon, or Claude Opus when Neon
 //        fails, reads goal, report, notes and diff; --rest tells the close check which open tasks hold the rest; "not done"
 //        refuses except for an approved goal trade; both failing refuses unless --no-close-check; its answer ends the archive line); finish, land and
 //        remove refuse while a worker runs in the tree; each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
@@ -30,7 +31,7 @@
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/, held saves for load changes, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
+// files, the pipeline's unit tests for pipeline/, eight held saves for load changes, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
@@ -48,7 +49,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
-import { parseApproval, preparePins, saveLoadReason } from './held-saves.mjs';
+import { LANDING, parseApproval, preparePins, saveLoadReason } from './held-saves.mjs';
+import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
@@ -673,7 +675,7 @@ const touchesSim = (files) => files.some((f) => f.startsWith('trainworld/sim/'))
 const rustStep = (root) => ['rust tests', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'test', '--full', '--force'], root];
 function previewHeldSaves(dir) {
   const reason = saveLoadReason(dir, git(dir, 'merge-base', 'master', 'HEAD'));
-  if (reason) console.log(`would run the held-saves check: ${reason}`);
+  if (reason) console.log(`would run the held-saves check on its ${LANDING.length} landing saves: ${reason}`);
 }
 
 function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
@@ -684,8 +686,8 @@ function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same la
   if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
   const root = path.join(dir, 'trainworld');
   let publish;
-  const review = output => { publish = preparePins(dir, pins, args, output, requireLanding); };
-  const [result] = runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs')], root, review]], dir, [], base);
+  const review = output => { publish = preparePins(dir, pins, args, output, requireLanding, 'landing'); };
+  const [result] = runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs'), '--landing'], root, review]], dir, [], base);
   if (pins.length && !publish) throw new Error('No held save changes to approve. Drop the approvals and their --why.');
   return { result, publish };
 }
@@ -1523,14 +1525,6 @@ function doneArgs(s, t, tree) {
   return a;
 }
 
-// T-5851: an outside reviewer's done / not done for one --task, before landing; the archive line carries its sentence.
-function closeCheckArgs(s, t, tree) {
-  const a = [path.join(maps, 'trainworld', 'tools', 'close_check.py'), t, '--tree', tree];
-  for (const key of ['notes', 'rest', 'goal-ok']) if (s[key] != null) a.push('--' + key, s[key]);
-  if (s['no-close-check']) a.push('--skip', s['no-close-check']);
-  return a;
-}
-
 // One tree's part of a finish command line; exits 2 on a usage error, before anything is changed.
 function parseFinish(args) {
   const [name, ...rest] = args;
@@ -1600,11 +1594,7 @@ function parseFinish(args) {
     if (isArchived(t)) continue;
     const r = spawnSync(pythonExe(), doneArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });   // not-done guard, --rest
     if (r.status !== 0) bad(`${who} --task ${t} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
-    const c = spawnSync(pythonExe(), closeCheckArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });
-    if (c.status !== 0) bad(`${who} --task ${t} refused: ${`${c.stdout ?? ''}${c.stderr ?? ''}`.trim()}`);
-    o.closeCheck[t] = c.stdout.trim().split('\n').pop();
-    if (o['goal-ok']) o.message += `\n\n${t}: ${o.closeCheck[t]}`;
-    console.log(`${t}: ${o.closeCheck[t]}`);
+    o.closeCheck[t] = null;
   }
   return o;
 }
@@ -1613,7 +1603,7 @@ function parseFinish(args) {
 // under landing.lock until its commit is in, sim/-free ones first (their checks meet the main tree's bindings while those are
 // fresh); the WASM is rebuilt once after the last landing, also when a later tree failed; then each landed tree is removed and its
 // tasks archived.
-function finishRound(specs) {
+async function finishRound(specs) {
   const dry = specs.some((s) => s.dry);
   const names = specs.map((s) => s.name);
   if (new Set(names).size !== names.length) { console.error('a tree is named twice in the round'); process.exit(2); }
@@ -1641,41 +1631,45 @@ function finishRound(specs) {
   const failAt = (s, step, e) => { failed = { s, step, e }; };
 
   // 1-2 per tree: changelog parked, landed, items moved (lock-order and handoff handled by runLandingRound).
-  runLandingRound(order, {
-    names, dry,
-    prepare: (s) => {
-      let step = 0;
-      try {
-        const cl = treeChangelog(s.dir);
-        const parked = readPending(s.dir).length;
-        const fresh = cl.exists && cl.differs ? cl.items.length : 0;
-        if (dry) {
-          if (!s.skipChecks && s.sim) previewHeldSaves(s.dir);
-          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', s.gate)} (on the tree as it is; the landing runs them again after the rebase)`);
-          step = 1;
-          line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
-        } else {
-          step = 1;
-          if (cl.exists && cl.differs) parkChangelog(s.dir, cl);
-          line(s, 1, fresh || parked ? `changelog: ${fresh + parked} item(s) parked, moved to the main tree once master has the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}` : 'changelog: tree untouched');
-        }
-        step = 2;
-        const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
-        if (pre.error) throw new Error(pre.error);
-        for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
-        if (dry) {
-          const refusal = jobRefusal(pre.tw);
-          if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
-          const wikiTrig = wikiTriggers(s.dir, pre.tw);
-          const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
-          line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
-          line(s, 2, `so far ${dayLine(readLedger(ledgerPath(maps)))}`);
-          return;
-        }
+  await startCloseChecks(order, maps, pythonExe());
+  for (const s of order) {
+    let step = 0;
+    try {
+      const cl = treeChangelog(s.dir);
+      const parked = readPending(s.dir).length;
+      const fresh = cl.exists && cl.differs ? cl.items.length : 0;
+      if (dry) {
+        if (!s.skipChecks && s.sim) previewHeldSaves(s.dir);
+        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', s.gate)} (on the tree as it is; the landing runs them again after the rebase)`);
+        step = 1;
+        line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
+      } else {
+        step = 1;
+        if (cl.exists && cl.differs) parkChangelog(s.dir, cl);
+        line(s, 1, fresh || parked ? `changelog: ${fresh + parked} item(s) parked, moved to the main tree once master has the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}` : 'changelog: tree untouched');
+      }
+      step = 2;
+      const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
+      if (pre.error) throw new Error(pre.error);
+      for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
+      if (!dry) {
         s.mainWasm = wantsMainWasm(pre.tw, s.skipChecks);
         testBeforeLock(s.dir, pre.tw, s.skipChecks, s);
-      } catch (e) { failAt(s, step, e); return { stop: true }; }
-    },
+      }
+      await joinCloseChecks(s, tell);
+      if (dry) {
+        const refusal = jobRefusal(pre.tw);
+        if (refusal) { console.log(`      WARNING ${refusal}`); warn(refusal); }
+        const wikiTrig = wikiTriggers(s.dir, pre.tw);
+        const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
+        line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
+        line(s, 2, `so far ${dayLine(readLedger(ledgerPath(maps)))}`);
+      }
+    } catch (e) { failAt(s, step, e); break; }
+  }
+  if (failed) await Promise.all(order.flatMap(s => s.reviews.map(r => r.exited)));
+  else runLandingRound(order, {
+    names, dry,
     onTree: (s, { simOwed, acquireLanding }) => {
       let step = 2;
       let simChanged = false;
@@ -1917,7 +1911,7 @@ if (cmd === 'new') {
   const parts = [[]];
   for (const a of [name, ...rest]) { if (a === '--and') parts.push([]); else parts[parts.length - 1].push(a); }
   if (parts.some((p) => !p.length || p[0] === undefined)) { console.error('finish <name> "<sentence>" ... [--and <name2> "<sentence>" ...]'); process.exit(2); }
-  finishRound(parts.map(parseFinish));
+  return finishRound(parts.map(parseFinish));
 } else if (cmd === 'continue') {
   // T-4760: the tool path for what a stopped landing (or the tree's own merge of master) left: agents and the orchestrator never
   // need a git commit or rebase --continue of their own.
@@ -1984,4 +1978,4 @@ if (cmd === 'new') {
 }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

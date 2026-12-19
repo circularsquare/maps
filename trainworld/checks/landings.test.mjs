@@ -8,6 +8,31 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ffMerge, notesOnly, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
+import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
+
+test('close checks accept early answers, record goal trades and refuse a crash despite a stale pass', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'close-round-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const tools = path.join(root, 'trainworld/tools'), folder = path.join(root, 'artifacts/trainworld/gemini');
+  for (const dir of [tools, folder]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'close-third-T-3-result.json'), '{"code":0,"message":"old"}');
+  fs.writeFileSync(path.join(tools, 'close_check.py'), `
+    const args = process.argv, result = args[args.indexOf('--result') + 1];
+    if (args.includes('T-3')) process.exit(1);
+    const message = args.includes('--skip') ? 'skipped' : args[args.indexOf('--goal-ok') + 1];
+    require('node:fs').writeFileSync(result, JSON.stringify({ code: 0, message }));
+  `);
+  const first = { dir: root, name: 'first', closeCheck: { 'T-1': null }, 'no-close-check': 'test' };
+  const second = { dir: root, name: 'second', closeCheck: { 'T-2': null }, 'goal-ok': 'approved', message: 'land' };
+  const third = { dir: root, name: 'third', closeCheck: { 'T-3': null } };
+  await startCloseChecks([first, second, third], root, process.execPath);
+  const lines = [], tell = line => lines.push(line);
+  await joinCloseChecks(first, tell);
+  await joinCloseChecks(second, tell);
+  assert.deepEqual(lines, ['T-1: skipped', 'T-2: approved']);
+  assert.equal(second.message, 'land\n\nT-2: approved');
+  await assert.rejects(joinCloseChecks(third, tell), /T-3 refused: no close check result/);
+});
 
 test('landing checks survive only documentation and notes across the entire move', () => {
   const docs = ['trainworld/notes/asks.json', 'trainworld/docs/map.svg', 'trainworld/wiki/read/index.html',

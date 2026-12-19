@@ -1,5 +1,5 @@
 // Save conversions and repairs must preserve rail length and running routes, and leave no diagonal links, on every held save.
-// node trainworld/checks/held-saves.mjs [--new <track WASM directory>] [--root <held folder>]
+// node trainworld/checks/held-saves.mjs [--landing] [--new <track WASM directory>] [--root <held folder>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 // pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
 import { execFileSync, fork } from 'node:child_process';
@@ -282,7 +282,22 @@ export function checkPinSource(wasm) {
 }
 
 const heldRoot = () => join(maps(), 'artifacts/trainworld/held-saves');
-export const verdict = (root, hash, bytes, check) => join(root, 'verdicts', [hash, sha(bytes), sha(readFileSync(check))].join('-') + '.json');
+// Cover the loader's level bands with short saves that still have running lines.
+export const LANDING = [
+  'trainsworld-game-day-212.save',
+  'trainsworld-new-york-day-1.save',
+  'trainsworld-helsinki-day-5.save',
+  'trainsworld-helsinki-day-77.save',
+  'trainsworld-new-york-boblovespi-day-489.save',
+  'trainsworld-helsinki-day-99.save',
+  'trainsworld-shanghai-metro-reality-dalex-day-8.save',
+  'trainsworld-helsinki-day-121.save',
+];
+
+export function verdict(root, hash, bytes, check, set = 'all') {
+  const key = [hash, sha(bytes), sha(readFileSync(check))].join('-');
+  return join(root, 'verdicts', key + (set === 'all' ? '' : '-' + set) + '.json');
+}
 
 function publish(root, wasm, hash, ref, approvals) {
   const keep = join(root, 'wasm-' + hash);
@@ -364,11 +379,11 @@ export function approveFailures(saves, failures, pins, finish) {
 }
 
 // The verdict belongs to the rebased tree. Keep approvals in memory until its fast-forward succeeds.
-export function preparePins(dir, pins, finish, output, requireLanding) {
+export function preparePins(dir, pins, finish, output, requireLanding, set = 'all') {
   const root = heldRoot(), reference = join(root, 'reference.json');
   const wasm = join(dir, 'trainworld/app/src/wasm/track');
   const hash = sha(readFileSync(join(wasm, 'sim_bg.wasm'))), bytes = readFileSync(reference);
-  const memo = verdict(root, hash, bytes, join(dir, 'trainworld/checks/held-saves.mjs'));
+  const memo = verdict(root, hash, bytes, join(dir, 'trainworld/checks/held-saves.mjs'), set);
   if (!output.endsWith(memo)) throw new Error('No matching held-save verdict for this build and reference.');
   const ref = JSON.parse(bytes);
   approveFailures(ref.saves, JSON.parse(readFileSync(memo)), pins, finish);
@@ -394,10 +409,11 @@ function parseRailLosses(tokens) {
 export function parseHeldArgs(argv) {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals, tokens } = parseArgs({ args: argv, allowPositionals: true, tokens: true, options: {
-    'rail-loss': multiple,
+    'rail-loss': multiple, landing: { type: 'boolean' },
     root: string, new: string, wasm: string, why: string, lines: string, stopped: string, all: { type: 'boolean' }, rail: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
+  if (pin && args.landing) throw new Error('pin cannot be combined with --landing');
   const modes = [args.all, args.rail, args['rail-loss'].length, args.lines != null, args.stopped != null, args.add.length || args['add-list'].length].filter(Boolean);
   if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
@@ -420,8 +436,8 @@ async function main() {
   const { saves } = ref;
   if (args['add-list'].length !== args.from.length) throw new Error('Each --add-list needs a --from folder');
   const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
-  let names = Object.keys(saves), approval = {};
-  const missing = names.filter(name => saves[name].railMetres == null);
+  let names = args.landing ? LANDING : Object.keys(saves), approval = {};
+  const missing = names.filter(name => saves[name]?.railMetres == null);
   if (args.rail) {
     if (!missing.length) return console.log('No missing rail totals');
     names = missing;
@@ -435,7 +451,7 @@ async function main() {
   for (const name of names) if (!Object.hasOwn(saves, name)) throw new Error('Unknown held save: ' + name);
   if (!names.length) throw new Error('No saves to check or add');
   if (!pin) for (const name of missing) console.warn(name + ': no pinned rail total');
-  const memo = pin ? null : verdict(root, hash, bytes, script);
+  const memo = pin ? null : verdict(root, hash, bytes, script, args.landing ? 'landing' : 'all');
   const cached = memo && existsSync(memo);
   const failures = cached ? JSON.parse(readFileSync(memo))
     : await run(names, saves, folder, wasm, pin && !reviews.length && approval);

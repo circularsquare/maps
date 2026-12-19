@@ -86,6 +86,12 @@ test('preparing a pin leaves the reference alone until publication under the loc
   writeFileSync(memo, JSON.stringify([{ save, id: '93', route: { stops: 3, length: 700, runs: [[], []] } }]));
   let locked = false;
   const pin = { ...parseLines(save + ':93'), why: 'approved reroute' };
+  const landing = verdict(held, createHash('sha1').update('build').digest('hex'), bytes, check, 'landing');
+  assert.notEqual(landing, memo);
+  writeFileSync(landing, readFileSync(memo));
+  const review = output => preparePins(tree, [pin], ['t6544'], output, () => {}, 'landing');
+  assert.throws(() => review(memo), /No matching/);
+  assert.equal(typeof review(landing), 'function');
   const publish = preparePins(tree, [pin], ['t6544'], memo, () => assert.ok(locked, 'no lock'));
   assert.throws(publish, /no lock/);
   assert.equal(readFileSync(file, 'utf8'), bytes);
@@ -185,4 +191,9 @@ for (const [head, expected] of [
   const reason = saveLoadReason(dir, head + '^', head);
   if (expected instanceof RegExp) assert.match(reason, expected);
   else assert.equal(reason, expected);
+});
+
+test('landing selection is read-only', () => {
+  assert.equal(parseHeldArgs(['--landing']).args.landing, true);
+  assert.throws(() => parseHeldArgs(['pin', '--wasm', 'main', '--all', '--why', 'approved', '--landing']), /--landing/);
 });

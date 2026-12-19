@@ -33,14 +33,21 @@ speed, loading or memory; and before a publish. At release, pause new agents; sm
    `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
    skill's checks. Clear the list after the publish.
    Generate the translation job with `trainworld/tools/brief.py --kind translate --tree <release-tree>` and never rebase that tree.
-2. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
+2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
+   Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
+   `node trainworld/checks/held-saves.mjs` (all 40 saves, about 10 minutes). Use the main tree's WASM.
+   Run `node trainworld/checks/agent-tree.mjs wasm` first if a rebuild is owed.
+   Both checks block publish. File a fix task for a failure. For an approved change, use
+   `node trainworld/checks/held-saves.mjs pin --wasm trainworld/app/src/wasm/track` with
+   `--lines`, `--stopped` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
+3. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree
    (agent-tree style), never checked out in the main tree: run_commit.py refuses any branch but master there, so every freeze and queue job
    would stop committing. Release fixes are code only; game json (freeze.GAME files) changes only through freezes. Right after the cut, set
    the branch's game json to the release freeze (master's may come from a newer one, and snap8800 refuses the mismatch):
    `venv\Scripts\python.exe -I trainworld/pipeline/run_commit.py sync "<tree> on its release freeze" --root <tree>/trainworld --freeze <stamp> --force`
    (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
-3. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+4. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
 
 ## Publishing and servers
 

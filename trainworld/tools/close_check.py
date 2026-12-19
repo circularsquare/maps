@@ -14,20 +14,25 @@ done --close-check. Only --goal-ok with her answered ask accepts a regression. O
 with --rest, which adds those open tasks' goals to the brief. If both reviewers fail, --skip "<why>" records why.
 """
 import argparse
+import glob
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import date, datetime, timezone
-import glob
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "board"))
+sys.path.append(os.path.join(HERE, "..", "pipeline"))
 import asks  # noqa: E402
 import reports  # noqa: E402
 import goals  # noqa: E402
+import shared_lock  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -38,9 +43,22 @@ TIMEOUT = "10m"
 PATCH_SPEC = ["--", "trainworld", ":(exclude,glob)trainworld/app/src/game/*.json"]
 
 
-def git(tree, *args):
+def git(tree, *args, env=None):
     return subprocess.run(["git", "-C", tree, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          creationflags=CREATE_NO_WINDOW, check=True).stdout
+                          creationflags=CREATE_NO_WINDOW, check=True, env=env).stdout
+
+
+def tree_state(tree):
+    """Hash the reviewed paths without staging anything in the worker's index."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+        git(tree, "read-tree", "HEAD", env=env)
+        git(tree, "add", "-A", *PATCH_SPEC, env=env)
+        return git(tree, "write-tree", "--prefix=trainworld/", env=env).strip()
+
+
+def write_json(path, **data):
+    shared_lock.write_atomic(path, json.dumps(data))
 
 
 def write_patch(tree, path, rev):
@@ -247,7 +265,7 @@ REVIEWERS = [("Neon", neon), ("Claude Opus", opus)]
 
 
 def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None,
-          draft=None, builder=None):
+          draft=None, builder=None, on_asking=None):
     """Draft checks reserve exit 1 for a reviewer's refusal. Exit 2 lets the landing retry a failed check."""
     if draft and not tasks.fate_done(tasks.read(draft)[0]):
         return 0, "Close check: not run (Fate is not done)."
@@ -259,6 +277,14 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     name = os.path.basename(os.path.normpath(tree))
     gem = os.path.join(maps, "artifacts", "trainworld", "gemini")
     os.makedirs(gem, exist_ok=True)
+    record = Path(gem) / f"close-{name}-{tid}-draft.json"
+    if draft:
+        record.unlink(missing_ok=True)
+        state = tree_state(tree)
+    elif rest is None and goal_ok is None and record.is_file():
+        saved = json.loads(record.read_text(encoding="utf-8"))
+        if saved["state"] == tree_state(tree):
+            return 0, saved["message"] + " (on the worker's report; tree unchanged)"
     suffix = "-draft" if draft else ""
     patch = os.path.join(gem, f"close-{name}-{tid}{suffix}.patch")
     brief = os.path.join(gem, f"close-{name}-{tid}-brief{suffix}.md")
@@ -279,6 +305,8 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest, draft=draft)
     except tasks.PlanError as exc:
         return (2 if draft else 1), str(exc)
+    if on_asking:
+        on_asking()
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
     order = list(reviewers) if reviewers is not None else reviewers_for(builder if draft else cw and cw[0], bool(draft or cw))
     if draft:
@@ -294,7 +322,10 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         by = who if not failed else f"{who}, {order[0][0]} failed"
         ans, findings = answer
         if ans == "done":
-            return 0, " ".join([f"Close check ({by}): done.", *findings])
+            message = " ".join([f"Close check ({by}): done.", *findings])
+            if draft:
+                write_json(record, state=state, message=message)
+            return 0, message
         if draft:
             return 1, f"{tid}: the close check ({by}) on the draft says {ans}"
         if REGRESSION.fullmatch(ans):
@@ -318,6 +349,7 @@ def main(argv=None):
     ap.add_argument("id")
     ap.add_argument("--tree", required=True, help="the worktree folder whose landing is checked")
     ap.add_argument("--notes")
+    ap.add_argument("--result", type=Path, help="publish brief readiness and the final answer for finish")
     ap.add_argument("--draft", help="worker report to check once before handback")
     ap.add_argument("--builder", choices=("gemini", "claude", "codex"))
     ap.add_argument("--rest", help="open tasks holding the rest: their goals go into the brief as evidence (\"not done\" still refuses)")
@@ -330,7 +362,10 @@ def main(argv=None):
     if a.draft and any(v is not None for v in (a.rest, a.skip, a.goal_ok)):
         ap.error("--draft cannot be combined with --rest, --skip or --goal-ok")
     code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip, goal_ok=a.goal_ok,
-                      draft=a.draft, builder=a.builder)
+                      draft=a.draft, builder=a.builder,
+                      on_asking=(lambda: write_json(a.result, state="asking")) if a.result else None)
+    if a.result:
+        write_json(a.result, code=code, message=msg)
     print(msg)
     return code
 

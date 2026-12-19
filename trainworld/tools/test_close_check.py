@@ -3,6 +3,7 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_close_check.py
 """
+import json
 import os
 import subprocess
 import sys
@@ -77,6 +78,46 @@ class CloseCheck(unittest.TestCase):
     def check(self, reviewers=None, rest=None, skip=None, notes=None, goal_ok=None, **kwargs):
         return close_check.check(self.r, "T-7", str(self.tree), notes=notes, rest=rest, skip=skip, reviewers=reviewers,
                                  maps=str(self.maps), today=date(2026, 12, 8), goal_ok=goal_ok, **kwargs)
+
+    def test_result_reports_readiness_then_printed_answer_or_early_exit(self):
+        result = self.maps / "close-result.json"
+
+        def run(brief, patch, out):
+            self.assertEqual(json.loads(result.read_text()), {"state": "asking"})
+            answering(answer, self.log)(brief, patch, out)
+
+        for answer, args, expected in [
+            ("done", [], 0), ("not done: missing link", [], 1),
+            (None, ["--skip", "test"], 0), (None, ["--goal-ok", "unanswered"], 1),
+        ]:
+            with mock.patch.object(close_check, "REVIEWERS", [("Neon", run)]), \
+                    mock.patch.object(close_check, "write_json", wraps=close_check.write_json) as write, \
+                    mock.patch("builtins.print") as printed:
+                code = close_check.main(["T-7", "--tree", str(self.tree), "--result", str(result), *args])
+                self.assertEqual(code, expected)
+                self.assertEqual(write.call_count, 2 if answer else 1)
+                self.assertEqual(json.loads(result.read_text()), {"code": code, "message": printed.call_args.args[0]})
+        self.assertEqual(len(self.log), 2)
+
+    def test_done_draft_only_covers_same_tree_and_question(self):
+        draft = self.maps / "report-draft.md"
+        draft.write_text("Fate: done", encoding="utf-8")
+        reviewers = [("Neon", answering("done", self.log))]
+        code, message = self.check(reviewers, draft=draft, builder="codex")
+        self.assertEqual(code, 0)
+        root = self.tree / "trainworld"
+        (root / "app/src/game/registry.json").write_text("{}")
+        self.assertEqual(self.check(reviewers), (0, message + " (on the worker's report; tree unchanged)"))
+        self.assertEqual(len(self.log), 1)
+        self.check(reviewers, rest="T-8")
+        self.assertEqual(len(self.log), 2)
+        (root / "a.py").write_text("x = 3\n")
+        self.check(reviewers)
+        self.assertEqual(len(self.log), 3)
+        (root / "a.py").write_text("x = 2\n")
+        (root / "extra.py").write_text("pass\n")
+        self.check(reviewers)
+        self.assertEqual(len(self.log), 4)
 
     def test_draft_skips_left_and_does_not_retry_failed_reviewer(self):
         draft = self.maps / "report-draft.md"

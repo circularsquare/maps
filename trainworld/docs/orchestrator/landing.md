@@ -51,8 +51,9 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs` before the lock and check its verdict
-  again after rebase. Dry runs print the trigger. A refusal lists losses, affected lines and the full verdict file. Compare
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on eight saves before
+  the lock and check that set's verdict again after rebase. Release prep checks all 40. Dry runs print the trigger.
+  A refusal lists losses, affected lines and the verdict file. Compare
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
   from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes,
   retry the printed `finish` command with `--pin "<held.save>:<id,id,...>" --why "<decision and reason>"` per save.
@@ -75,13 +76,17 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **Not done stops it**: `--task` is refused before anything changes while the worker's report ends `Fate: left: ...` (older reports: a line
   starting "Not done") or the task's notes have a "not done" heading. Land with `--left T-x "<what is left>"`, or file the rest and add
   `--rest T-y` (the archive line names it).
-- **The close check**: each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading the goal, newest worker report, later agent reports, notes and diff;
-  when the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
+- **The close check** starts for every open `--task` once finish validates the round. It runs alongside preparation.
+  All answers must pass before the first lock. A refusal can leave a tree rebased and its changelog parked for retry.
+  `tools/close_check.py` asks Neon (Opus when Neon fails) to read the goal, newest worker report, later agent reports, notes and diff.
+  When the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
   added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` blocks landing (`--rest T-y`
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
   `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file
   without the flag.
-  The runner asks the other model to check the first `Fate: done` draft once per task per run, and landing still runs the full check even if the draft reviewer failed.
+  The runner asks the other model to check the first `Fate: done` draft once per task per run. Finish reuses a pass
+  while trainworld/ is unchanged (including untracked files, excluding copied game JSON). A changed tree, failed
+  draft check, `--rest` or `--goal-ok` requires a fresh review.
   Only for a `further away` verdict, pass `finish --goal-ok <ask id>` with her answered ask approving the trade. The archive and commit record the id.
 - **A not-done refusal is answered, never routed around**: do the rest, or file each unfinished item as its own task for `--rest`; never
   `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report
