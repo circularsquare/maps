@@ -6,8 +6,16 @@ artifacts/trainworld (574 logs since 12-12), the close-check files of 12-18, and
 Orchestrator's calls 12-18, folded in: (1) the landing check stays blocking (8 named saves before the commit, all 40
 at release prep, the `--pin`/`--stopped`/`--rail-loss` flow kept); (2) the close check runs in the background from
 finish's start and is waited on before landing.lock; (3) the light agent WASM builds skip wasm-opt (in this build);
-(4) the full Rust suite stays at landing; "only changed modules" is written below as an optional stage 2 for Anita,
-not in this build.
+(4) Anita 23:45: "yes, lets do 8 chosen saves" and "i think running only the related parts tests is probably fine
+and will save time overall": the landing runs only the changed modules' tests when the worker's own full suite passed
+and master's sim/ changes since don't touch the tree's files; the full suite runs at release prep and whenever files
+overlap. (5) Her close-check question: finish reuses the worker's draft verdict (T-7083's report gate) when the tree
+is unchanged since; it asks again only if the tree changed after the report. **This plan lands after T-7083**, which
+is in its tree (t7083) and edits close_check.py `check` too. Neon's plan check (notes/T-7085-check.md), every point checked against the code and taken: a stop
+rule against master's figure in the same run; `check` gets the hook, since `write_brief` runs inside it; no hang on
+answers that come before any brief, and old result files deleted first; close checks start in `finishRound` after
+its validation, not in `parseFinish`; the dry run waits before printing the message; the new set arguments default
+to `all`.
 
 ## Where a landing's time goes today
 
@@ -37,9 +45,12 @@ Her questions, answered plainly:
 
 ## Simplest model and invariant
 
-- **Invariant: before landing.lock, a landing has passed the close check, the Rust tests on what lands, and a fixed
-  set of 8 held saves; before a publish, all 40 held saves pass on the release commit.** The close check starts when
-  finish starts and runs beside everything else. Agents' WASM is built without wasm-opt; what ships is built with it.
+- **Invariant: before landing.lock, a landing has passed a close check of its tree as it is, the Rust tests of what
+  it could break, and a fixed set of 8 held saves; before a publish, the full Rust suite and all 40 held saves pass
+  on the release commit.** "What it could break": the tree's changed modules when its worker's full suite passed and
+  master's sim/ changes since touch none of its files; else everything. A close check of the same tree state is
+  asked once: the worker's draft verdict stands while the tree is unchanged. The close check starts when finish
+  starts and runs beside everything else. Agents' WASM is built without wasm-opt; what ships is built with it.
 - **What protects players stays:** a save that stops loading is still caught before a publish (all 40 at release
   prep), and at landing the 8 cover every save level band the loader branches on, including the old track model.
 - **Nothing simpler keeps the landing check blocking.** The tree WASM build cannot run beside the Rust tests: both
@@ -67,24 +78,53 @@ with real lines. No held save sits in 73-79 or above 93.
   - `LANDING` (new, exported): the 8 file names above, one comment line on why (one per level band).
   - `parseHeldArgs`: a `--landing` boolean; refused with `pin`.
   - `main`: with `--landing`, `names` is `LANDING` (an unknown name throws, as today).
-  - `verdict`: a fifth argument, the set (`all` or `landing`); the landing set's file name ends `-landing`, so a
-    landing verdict is never read as a full one.
-  - `preparePins`: takes the set and builds the same verdict name.
+  - `verdict`: a fifth argument, the set, default `all` (so today's callers and tests keep working); `landing`
+    makes the file name end `-landing`, so a landing verdict is never read as a full one.
+  - `preparePins`: a sixth argument, the set, default `all`; builds the same verdict name.
 - **checks/agent-tree.mjs**
   - `heldSaves`: runs held-saves.mjs `--landing` and passes `landing` to `preparePins`.
   - `previewHeldSaves`: "would run the held-saves check on its 8 landing saves: <reason>".
-  - `startCloseChecks` (new, from `parseFinish` after the not-done guard): per `--task`, starts close_check.py in the
-    background with `--result <file>` (stdout and stderr to a log beside it), then waits until that file says
-    `asking`, so the patch and brief are written before finish touches the tree (WIP commit, rebase).
-  - `joinCloseChecks` (new, at the end of `prepare` in `finishRound`, dry runs too): waits for each result; `code 1`,
-    or a process gone with no result, fails that tree with today's refusal text. Sets `closeCheck[t]` and the
-    `--goal-ok` line in the message as `parseFinish` does now. All prepares run before the first landing
-    (`runLandingRound`), so a refusal still lands nothing; it can leave the tree rebased and its changelog parked,
-    which the next finish handles as today.
-  - `parseFinish`: the `spawnSync` of close_check.py goes; it calls `startCloseChecks`. Every tree of a round now
-    asks at once instead of in turn.
-- **tools/close_check.py `main`:** `--result <file>`: writes `{"state": "asking"}` once `write_brief` returns, then
-  `{"code": n, "message": "..."}` at the end, each through a temp file and `os.replace`. Without it, unchanged.
+  - `startCloseChecks` (new, called in `finishRound` right after its per-tree validation loop: duplicate names, tree
+    folder, `cwdInside`, `inProgress`, pins without sim/; so a usage or validation exit, in `parseFinish` or there,
+    leaves no close check running): per `--task` of every tree, deletes any old result file, starts close_check.py
+    in the background with `--result <file>` (stdout and stderr to a log beside it), then waits until the file has
+    `state: asking` or a `code`, or the process has exited. Then the patch and brief are written before finish
+    touches the tree (WIP commit, rebase), and `--no-close-check`, a bad `--goal-ok` or a PlanError (which answer
+    before any brief) cannot hang it.
+  - `joinCloseChecks` (new, in `prepare`): on the real path after `testBeforeLock`; on the dry path before the
+    `land ...` line that prints `s.message`, so a `--goal-ok` line shows there. Waits for each result; `code 1`, or a
+    process gone with no result, fails that tree with today's refusal text. Sets `closeCheck[t]` and the `--goal-ok`
+    line in the message as `parseFinish` does now. All prepares run before the first landing (`runLandingRound`), so a
+    refusal still lands nothing; it can leave the tree rebased and its changelog parked, which the next finish handles
+    as today.
+  - `parseFinish`: the `spawnSync` of close_check.py goes (the not-done guard, `tasks.py done --dry-run`, stays).
+    Every tree of a round now asks at once instead of in turn.
+  - `rustStep(root, scope)`: `--full --force` as now, or `--force` alone (agent_cargo's changed-modules run,
+    `test_plan`/`changed_test_filters`, which already falls back to the full suite when a change reaches every test).
+  - `rustScope` (new, in `testBeforeLock` after `stageLanding`, before `rebaseOnto`): `changed` when `agent_cargo.py
+    tested` passes on the tree as it is (the worker's full suite passed on this exact sim/), and no file under
+    trainworld/sim/ that the tree changes was changed on master between the tree's merge base and the landing base;
+    sim/Cargo.toml, Cargo.lock and build.rs on master count as touching every file. Else `full`. Stored on the spec
+    with that merge base; the log line says which and why.
+  - `quickChecks` and `landTree`: take the scope. Under the lock, a sim/ unchanged since the pre-lock pass skips the
+    Rust step (the changed-modules run writes no stamp, so it would run again); a moved master works the scope out
+    again from the stored merge base.
+- **tools/agent_cargo.py:** `tested` (new command beside `checked`): exit 0 when the tw-sim-tested stamp holds
+  `sim_tree()` now, else 1. `--tree` as for the others.
+- **tools/close_check.py:**
+  - `write_brief` is called inside `check`, so `check` gains an `on_asking` callback, called once `write_brief`
+    returns; `main` gains `--result <file>`, passes a callback that writes `{"state": "asking"}`, and writes
+    `{"code": n, "message": "..."}` for every return of `check` (the skip, goal-ok, reuse and PlanError ones too), each
+    through a temp file and `os.replace`. Without `--result`, unchanged.
+  - `tree_state(tree)` (new): the git tree hash of trainworld/ as it is now (temporary index: `read-tree HEAD`,
+    `add -A` with `PATCH_SPEC`, `write-tree`, as agent_cargo's `sim_tree` does for sim/). Untracked files count;
+    game json does not.
+  - `check`, draft path (T-7083's `--draft`): on a "done" answer, also writes
+    `artifacts/trainworld/gemini/close-<tree>-<id>-draft.json` with the tree state and the message.
+  - `check`, landing path: without `--rest` and `--goal-ok` (the draft check refuses both, so its verdict can't cover
+    them), when that file exists and its state equals `tree_state(tree)` now, returns 0 with its message plus "(on
+    the worker's report; tree unchanged)", asking no one. Any change to the tree since (code, notes, a rebase) asks
+    again as today.
 - **app/package.json `wasm:agent:track`, `wasm:agent:demand`:** wasm-pack gains `--no-opt`. These are the light agent
   builds only: a tree's `agent_cargo.py wasm` (workers' game runs, and a landing's tree build for held saves or the
   app/ typecheck) and the main tree's rebuild after each sim/ landing (`agent-tree.mjs rebuildWasm`). In T-6488's log
@@ -96,10 +136,19 @@ with real lines. No held save sits in 73-79 or above 93.
   skill (.claude/skills/publish/SKILL.md, a new step before the smoke: `node trainworld/checks/held-saves.mjs` from the
   maps root on master's main-tree WASM, `agent-tree.mjs wasm` first if a rebuild is owed, about 10 min, started early
   in the background; a failure gets a fix task or a `held-saves.mjs pin --wasm trainworld/app/src/wasm/track --lines
-  or --stopped or --rail-loss --why`, and the publish waits for it); trainworld/CLAUDE.md "Old saves test only
-  conversion" (the landing runs the 8, release prep all 40); agent-tree.mjs header comment (held saves line).
+  or --stopped or --rail-loss --why`, and the publish waits for it). The same step runs the full Rust suite on master
+  (`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, about 8 min, beside the held saves); a
+  failure is a fix task and the publish waits. trainworld/CLAUDE.md "Old saves test only conversion" (the landing
+  runs the 8, release prep all 40) and the budget table's sim row (the landing runs the changed modules' tests after a
+  worker's full pass, the full suite when files overlap; release prep runs it all); agent-tree.mjs header comment
+  (held saves and Rust test lines); landing.md "The close check" (a worker's draft verdict stands while the tree is
+  unchanged).
 
 ## Readers, from a search (owner in brackets)
+
+Searched on master 71e2ec2d1. T-7081 (planned, not on master yet) changes agent-tree.mjs `endLanding` and
+snap_wasm.py `main`; this plan touches neither, and a light build with `--no-opt` still writes no `full.json`, so
+T-7081's light/full test is unchanged. The line numbers below shift once it lands; the function names hold.
 
 - `verdict` [held-saves.mjs]: held-saves.mjs:285 (def), :371 (preparePins), :438 (main); held-saves.test.mjs:9, :85,
   :98, :108.
@@ -112,12 +161,25 @@ with real lines. No held save sits in 73-79 or above 93.
 - close_check.py command line [close_check.py]: agent-tree.mjs:1590; board/build.py:334-358 (`_review_items` finds
   live close_check.py processes by command line; `--result` changes nothing there); T-7083's planned runner call
   (passes no `--result`); test_close_check.py:76-77 (calls `check`, not `main`).
+- `check` / `write_brief` [close_check.py]: `write_brief` at close_check.py:271 inside `check`; `check` from `main`
+  :312 and test_close_check.py:77. The early returns before the brief: :247-250 (goal-ok, skip), :272-273 (PlanError).
+- `rustStep` [agent-tree.mjs]: :673 (def), :700 (`quickChecks`), :987 (`testBeforeLock`). `testBeforeLock`: :978,
+  :1663 (finish), :1878 (the `land` command: no spec, so always `full`, as today).
+- tw-sim-tested stamp [agent_cargo.py]: `TESTED` :95, `stamp_matches` :553, written after a passing full run
+  :1659-1661, read to skip a repeat :1571; `checked` :567 and its command :1525 (the pattern `tested` copies);
+  `test_plan` :952-962 (`changed_test_filters` :857, None means the full suite).
+- The draft verdict [close_check.py, in tree t7083 until T-7083 lands]: close_check.py:249-312 (`check` with
+  `draft`), gemini_agent.py:637-667 (`draft_hold`, which writes only its marker lines today, so the tree state has to
+  be written by `check`, the one owner of verdicts).
+- `finishRound` stages [agent-tree.mjs]: the validation loop :1607-1617; dry `prepare` prints `s.message` at :1658 and
+  returns at :1660; the real path's `testBeforeLock` at :1663; `finishRound(parts.map(parseFinish))` at :1907.
 - `wasm:agent*` scripts [app/package.json]: agent_cargo.py:1248-1255 (`wasm_script`), :1666-1670; agent-tree.mjs:1289
   (`rebuildWasm`); tools/snap_wasm.py:5 (docstring naming the light build). Names unchanged, so no reader changes.
 
 ## Deletes
 
 - The `spawnSync` close check loop body in `agent-tree.mjs` `parseFinish`, replaced by `startCloseChecks`.
+- The fixed `--full` in `rustStep`, replaced by the scope.
 - Nothing else goes: the `--pin`, `--stopped` and `--rail-loss` flow stays, now over the 8 saves.
 
 ## What the player will see
@@ -129,7 +191,9 @@ on all 40 before each publish, as today. No track rule rows added or removed.
 
 **Edit time:** not the game's. **Derived state:** verdict files gain a `-landing` twin (a cache keyed by build,
 reference and check, as now); one result file per close check, written once
-(`artifacts/trainworld/gemini/close-<tree>-<id>-result.json`).
+(`artifacts/trainworld/gemini/close-<tree>-<id>-result.json`); one draft record per done draft verdict
+(`close-<tree>-<id>-draft.json`), which is never refreshed: it is compared with the tree's state, and a different
+state means ask again. The Rust scope is worked out at each landing, not stored.
 
 ## Tests (what each must show)
 
@@ -137,64 +201,78 @@ reference and check, as now); one result file per close check, written once
   verdict names differ for the same build; `preparePins` with `landing` accepts a `-landing` memo and refuses a full
   one. That every `LANDING` name is in the real reference.json is shown by the done run, not a unit test.
 - test_close_check.py: `main` with `--result` and a fake reviewer writes `asking` before the reviewer is called and
-  then the code and message it printed; a refusal writes code 1.
+  then the code and message it printed; a refusal writes code 1; `--skip` and an unanswered `--goal-ok` write their
+  code with no `asking` first. A done draft writes the draft record; the landing check then answers from it with no
+  reviewer called while the tree is unchanged, and calls the reviewer after one file in the tree is edited, after an
+  untracked file is added, and when `--rest` is given.
+- test_agent_cargo.py: `tested` exits 0 when the stamp holds the current sim/ hash and 1 after a sim/ edit (copy the
+  `.sim-tree` stamp test's temp tree).
+- agent-tree's scope has no unit test (finish isn't unit-tested); the dry runs below show it.
 
 ## Done command
 
 - `node --test trainworld/checks/held-saves.test.mjs`
 - `venv/Scripts/python.exe -m unittest trainworld/tools/test_close_check.py`
-- `node trainworld/checks/held-saves.mjs --landing` on the main tree: 8 saves, 0 failures, under 1 min.
+- On the main tree's WASM, in one run: `node trainworld/checks/held-saves.mjs --landing --root <scratch copy of the
+  held folder>` then the same without `--landing` (master's 40), so neither reads a cached verdict. Both times and
+  both failure lists in the report; the 8-save run is shorter and every failure it shows is in the 40-save list.
 - `node trainworld/checks/agent-tree.mjs finish <a sim tree touching the load path> "..." --task T-x --outcome "..."
-  --dry-run`: prints the close check's answer after the quick checks and the 8-save preview line.
+  --dry-run`: prints the close check's answer and the `--goal-ok` line before the `land` line, and the 8-save
+  preview line. The same with `--no-close-check "test"` returns at once (no wait on an `asking` that never comes).
+- Rust scope, in the builder's tree with a small sim/ change, against master's full run in the same run: after
+  `agent_cargo.py test --full` passes, the finish dry run says "changed modules"; after one more sim/ edit, or with
+  master changing one of the tree's sim/ files, it says "full suite" and why. The real landing's changed-modules run
+  takes less time than the full run its worker just did, both in the report.
 - `node trainworld/checks/gates.mjs --change tooling`. Budget row: none of the game rows. Fixtures: the temp roots in
   held-saves.test.mjs (`preparePins` test) and the fake reviewers in test_close_check.py (`answering`).
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm --all` in the builder's tree: no "Optimizing wasm
-  binaries" line, the build minutes and both sim_bg.wasm sizes in the report (master's figure: T-6488's 4.3 and 1.8 min);
-  then one `play.mjs` game load on that build (the App logic row: one game run).
-- Stop rule: the first real load-path landing after this lands shows the close check line before the Rust tests
-  end, and its held-saves step under 1 min, against T-6488's 0.7 and 10.4 min in the same log format.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm --all` in the builder's tree twice, back to back:
+  first with master's package.json scripts, then with `--no-opt`. Both builds' minutes and sim_bg.wasm sizes in the
+  report; the second has no "Optimizing wasm binaries" line. Then one `play.mjs` game load on the second build (the
+  App logic row: one game run).
+- Stop rule, each against master's figure in the same run: the 8-save run takes less time than the 40-save run and
+  shows no failure the 40 don't; the `--no-opt` build takes less time than master's. In the first real load-path
+  landing's log, the close check's answer is in before its Rust tests end.
 
 ## Production files
 
 - trainworld/checks/held-saves.mjs#LANDING#parseHeldArgs#main#verdict#preparePins
-- trainworld/checks/agent-tree.mjs#heldSaves#previewHeldSaves#startCloseChecks#joinCloseChecks#parseFinish#finishRound
-- trainworld/tools/close_check.py#main
+- trainworld/checks/agent-tree.mjs#heldSaves#previewHeldSaves#startCloseChecks#joinCloseChecks#parseFinish#finishRound#rustStep#rustScope#testBeforeLock#quickChecks#landTree
+- trainworld/tools/close_check.py#main#check#tree_state
+- trainworld/tools/agent_cargo.py#tested#main
 - trainworld/app/package.json (the two `wasm:agent:*` scripts)
-- Tests: trainworld/checks/held-saves.test.mjs, trainworld/tools/test_close_check.py
+- Tests: trainworld/checks/held-saves.test.mjs, trainworld/tools/test_close_check.py, trainworld/tools/test_agent_cargo.py
 - Docs: trainworld/docs/orchestrator/landing.md, trainworld/docs/orchestrator/publish.md, trainworld/CLAUDE.md,
   .claude/skills/publish/SKILL.md (outside trainworld/: the orchestrator's own edit at landing)
 
 ## What it saves, estimate, builder
 
-Expected minutes per landing kind after this build (finish start to commit; today's median in brackets):
-- **No sim/ change** (UI, text, CSS, tools, docs): about 2 (2). Nothing to cut: typecheck 4 s plus the close check.
-- **sim/, not the load path:** about 7-9 (8-9). The close check's 0.7 min is hidden behind the full Rust tests (median
-  8.3, T-6488's 5.7). The main tree's WASM rebuild after the commit drops from about 5 min to 2-3 without wasm-opt, so
-  the whole finish goes from 13.4 to about 10-11.
-- **sim/, load path:** about 10-13 (22.9; T-6488 24.5). Rust tests 5.7-8.3, tree WASM about 3 (was 4.9-6.3), 8 saves
-  under 1, lock and commit 0.6. T-6488's shape comes out at about 10 (60% off, 14.5 of 24.5 min).
-- The 10-minute goal holds for load-path landings at T-6488's test time, not at the median; the 5-minute goal for sim/
-  landings needs stage 2 below.
+Expected minutes per landing kind after this build (finish start to commit; today's median in brackets). "Changed
+modules" means the worker's full suite passed and master's sim/ since touches none of the tree's files; "full"
+otherwise.
+- **No sim/ change** (UI, text, CSS, tools, docs): about 1 when the worker's draft verdict stands, about 2 when the
+  tree changed after the report and the reviewer is asked again (2).
+- **sim/, not the load path:** changed modules about 5-7, full about 7-9 (8-9). The changed-modules run still builds
+  the whole crate's test binary (about 3.5 of T-6488's 5.7 min), so it saves the test run itself, about 1.5-2 min.
+  The main tree's WASM rebuild after the commit drops from about 5 min to 2-3, so the whole finish goes from 13.4 to
+  about 8-10.
+- **sim/, load path:** changed modules about 9-11, full about 10-13 (22.9; T-6488 24.5). Tree WASM about 3 (was
+  4.9-6.3), 8 saves under 1, lock and commit 0.6. T-6488's shape comes out at about 8.5 (65% off, 16 of 24.5 min).
+- The 10-minute goal holds for load-path landings on the changed-modules path. The 5-minute goal for sim/ landings is
+  still out of reach: the test binary's build alone is about 3.5 min.
+- Today most sim/ workers run the changed-modules tests, not `--full` (the full suite is asked for only when a change
+  moves routes or capacity), so many landings will still take the full path. See the first idea below.
 
-About 125 lines added, 15 removed. Similar tooling: T-6707 (close_check, +41/-28, 36 min), T-6643 (+89/-5, 50 min).
-**45-60 minutes of one agent, Astra** (the recent close_check and finish work was Astra's).
-
-## Stage 2, optional, for Anita to switch on (not in this build)
-
-Ask Anita: keep the full Rust suite at every sim/ landing (her 12-08 rule for changes that move routes or capacity),
-or let the landing run less when the worker's full run already passed?
-- **(a) Only the changed modules' tests:** when the worker's full suite passed on its own sim/ (agent_cargo's
-  tw-sim-tested stamp for that hash) and master's sim/ changes since the merge base touch none of the tree's files,
-  the landing runs `agent_cargo.py test` without `--full` (the tests of the modules the tree changed) on the rebased
-  tree. Saves only about 1-2 min: the test build still compiles the whole sim crate (about 3.5 of T-6488's 5.7 min).
-- **(b) Compile check only** under the same condition: about 0.8 min instead of 5.7-8.3, so a sim/ landing commits in
-  about 2-3 min and a load-path one in about 5-6. This is the one that reaches 5 minutes. The risk both share: two
-  trees whose tests pass apart and fail together reach master, caught by the next full run (the next landing that
-  does run it, or release prep).
-- Either is one switch in `agent-tree.mjs` `rustStep` plus a check of the stamp and of master's files since the merge
-  base; its own task, about 30 min.
+About 200 lines added, 15 removed. Similar tooling: T-6707 (close_check, +41/-28, 36 min), T-6643 (+89/-5, 50 min).
+**60-80 minutes of one agent, Astra** (the recent close_check and finish work was Astra's), inside one worker run.
+It starts after T-7083 lands. If it runs long, the split by landing is: (1) held saves, wasm-opt, the background
+close check and its reuse; (2) the Rust scope.
 
 ## Further ideas (not in this build)
+
+- Sim/ briefs could ask the worker for one `agent_cargo.py test --full` as its last step before reporting. That is
+  about 6-8 min of the worker's time (no one waits on it), and the landing then takes the changed-modules path.
+- Compile check only (no tests) on the same condition as the changed-modules run would get sim/ landings to about 2-3
+  min; she chose the changed modules' tests.
 
 - Running the 8 saves after the commit instead of before is simpler (no tree WASM build before the lock, no pin flow in
   finish); the orchestrator kept the blocking check (12-18).
