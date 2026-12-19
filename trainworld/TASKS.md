@@ -726,18 +726,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7064 [P3] {L:map-look} Attraction icons by kind
   - Context: Her 12-18: 'would be nice to get more icons, they currently all get the museum lookin icon. we could draw liek church/mosque/temple icons or park icons or whatever other categories we have.' Which kinds the attractions data holds is world data's to say.
   - Goal: Each attraction kind the data holds (places of worship, parks, museums and so on) has its own map icon.
-- T-7067 [P2] {L:map-look} Select and track placement menus tidied (taking, 2026-12-18, agent t7067)
-  - Context: Her 12-18 list with screenshots, verbatim in notes/T-7067.md: mode icons instead of words in both menus, fewer buttons in the select menu (no Add a track, Clear, 1/2/3 tracks or Construct price; Enable or Disable only), icons for Construct, Speed limit and Copy, a two-row layout, and a narrower window with a max width.
-  - Goal: The select and track placement menus match her list: icons not words, fewer buttons, narrower windows.
-  - Other: notes/T-7067.md
 - T-7082 [P2] {L:map-look} {goal:L4} Partner platform ways come from the sim (taking, 2026-12-18, agent t7082)
   - Context: At a Terminal where trains turn on both platforms, the map makes up a 50 m crossover for a train on the other platform (her 12-18 Middleton screenshot, Leeds day-26 save, line 19). The sim already picks that platform (EndAlt) but never says which track such a train runs. Landing 1 of notes/T-7082-plan.md, about 100 min, Neon.
   - Goal: For every Terminal end that turns on both platforms, the sim sends the partner train's way in and way out as points, and each turning end's throat length.
   - Other: notes/T-7082-plan.md; notes/T-7082-diagnosis.md
-- T-7084 [P2] {L:map-look} A line keeps its outside spacing through a station box (taking, 2026-12-18, agent t7084)
-  - Context: Her 12-18 screenshots: a double's line jumps to the box sides inside an island station, then back. Drawing only: the box's thinned width also feeds the line's spread (rendererShaders.ts loneW, about :416), so the edges move out. Pass the uncapped width there; the box only thins strokes. Keeps her a-2026-12-18-31 mid-zoom look. After tdraw.
-  - Goal: A line enters, crosses and leaves a station box with no sideways jump at any zoom.
-  - Other: notes/station-box-lines-2026-12-18.md
 - T-7086 [P2] {L:map-look} {after:T-7082} {goal:L4} Trains on the other platform follow the real track
   - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
   - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
@@ -746,6 +738,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
+- T-7090 [P2] {L:map-look} False drawn-gap warning on her Leeds save after T-7029
+  - Context: T-7084's worker on master (after T-7029's fix): her Leeds day-26 save (artifacts/trainworld/scratch/t7082/fetched/) opens with 'I5 drawn gap, since opening: 2 places, worst 8.12 px, line 10 Line 11' at -1.5411, 53.7889, pieces 122-128 and 126-122, run 0, pair, banded. Diagnose first: a real drawn gap or the check measuring wrong.
+  - Goal: Her Leeds save opens with no I5 warning, or the gap it names is fixed on the map.
+- T-7091 [P2] {L:map-look} High speed's middle turns solid early in the parting
+  - Context: Her 12-18 23:41: 'the fading from white line in the middle to solid in the middle needs to happen more before the tracks start thinning. like maybe fade the solid in the middle in the first 25% of the fade.' Landing 1 of the T-7025 top block: HSR_SOLID_BY = 0.25 on the three t fades, about 20 min, app.
+  - Goal: On high speed track the middle is solid by a quarter of the way through the parting, before the tracks thin.
+  - Other: notes/T-7025-plan.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -939,6 +938,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7026 [P2] {L:track-rework} Terminal button says when a missing crossover stops it
   - Context: Her 12-18 on E30: 'can explainon the terminal button tooltip that it's not actually operating since the crossover is missing.' After T-7005, a Terminal with a missing scissors leg turns trains on one platform at 15/h. Its button's hover says so. Draft: 'A crossover is missing, so trains turn back on one platform'. About 30 min.
   - Goal: A player sees from the Terminal button's hover why their Terminal turns trains on one platform.
+- T-7089 [P1] {L:track-rework} {goal:T6} Turning capacity counts only built throat crossovers
+  - Context: 0.5.0.4 release review, second pass (artifacts/trainworld/gemini/rel0504b-tracknet.md, unverified): a running line turning back at a built multi-track terminal gets 2-platform turning and platform spreading over a blueprint crossover not built or paid for. Network::end_turn checks built_only on the platform piece but not on throat_scissors / throat_branch (net/turn_end.rs ~277, T-7005). Check it against the code first. About 30 min, Neon.
+  - Goal: A terminal turns trains on both platforms only over crossovers that are built.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1155,13 +1157,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-7085 [P1] {L:checks} Landings take minutes, not half an hour
+- T-7085 [P1] {L:checks} Landings take minutes, not half an hour (taking, 2026-12-18, agent t7085)
   - Context: Her 12-18 23:12: 'we need to cut this down. we shouldn't need to test 40 saves.' T-6488's landing: close check ~3 min, then full Rust tests ~6 min, then 40 held saves ~15 min, one after another. Landing 1 of notes/T-7085-plan.md: 8 held saves at landing, all 40 at release prep; light WASM without wasm-opt; the close check in the background, reusing the worker's draft verdict. About 60 min, Astra.
   - Goal: A landing that touches the load path takes about 10 minutes, not 25; one with no sim change, about 1-2.
-  - Other: notes/T-7085-plan.md
-- T-7088 [P2] {L:checks} {after:T-7085} Landings rerun only the changed sim modules' tests
-  - Context: Her 12-18 23:45: 'running only the related parts tests is probably fine and will save time overall.' Landing 2 of notes/T-7085-plan.md: when the worker's full suite passed on its exact sim/ and master changed none of its sim/ files, the landing runs only those modules' tests; full suite at release prep. Waits on the cross-area break count (artifacts/trainworld/scratch/xbreak/result.md).
-  - Goal: A sim landing with no overlap saves the full suite's rerun, about 2 min, and the full suite still runs before every publish.
   - Other: notes/T-7085-plan.md
 
 ## Waits on a rebuild
