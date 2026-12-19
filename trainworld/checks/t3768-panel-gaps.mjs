@@ -167,7 +167,7 @@ function settingsGaps() {
   const rows = [];
   const add = (el) => {
     if (!el.checkVisibility()) return;
-    if (el.matches('.checks, .stack, [data-search-group]')) { for (const c of el.children) add(c); return; }
+    if (el.matches('.settings-sec, .checks, .stack, [data-search-group]')) { for (const c of el.children) add(c); return; }
     const r = el.getBoundingClientRect();
     if (r.height > 0) rows.push({ el, top: r.top, bottom: r.bottom });
   };
@@ -248,7 +248,7 @@ for (const s of SIZES) {
         await page.setViewportSize({ width: s.size[0], height: s.size[1] });
       } else {
         // the Game section, where the running side and the sandbox button are
-        await page.evaluate(() => [...document.querySelectorAll('.settings-list > .h')].find((h) => h.textContent.trim() === 'Game')?.scrollIntoView({ block: 'start' }));
+        await page.evaluate(() => [...document.querySelectorAll('.settings-list .h')].find((h) => h.textContent.trim() === 'Game')?.scrollIntoView({ block: 'start' }));
         await page.waitForTimeout(300);
         await g.shot(name, { element: '#dock .pane' });
       }

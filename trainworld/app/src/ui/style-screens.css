@@ -473,7 +473,7 @@ html.ui-hidden .ui-hint.on { display: block; }
 svg { direction: ltr; }
 :root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
 :root[dir="rtl"] svg.rtl-chevron { transform: rotate(180deg); }
-:root[dir="rtl"] :is(.chevron.open, .help-q.open, .cl-toggle.open, .changelog-sec.open) svg.rtl-chevron { transform: rotate(90deg); }
+:root[dir="rtl"] :is(.chevron.open, .help-q.open, .cl-toggle.open, .changelog-sec.open, .settings-sec-h.open) svg.rtl-chevron { transform: rotate(90deg); }
 
 /* dock, tabs, topbar, inspector */
 :root[dir="rtl"] #dock { border-right: 0; border-left: 1px solid var(--rule); }

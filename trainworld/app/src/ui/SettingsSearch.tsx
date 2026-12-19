@@ -47,8 +47,21 @@ const norm = (s: string) => normalise(s.normalize("NFKC"));
 
 const OUT = "data-search-out";
 const FIRST = "data-search-first";
-/** Containers whose children are the rows; `data-search-alone` also keeps its rows out of the section above. */
+const SEARCHING = "data-searching";
+const SEC = ".settings-sec"; // i18n-ignore: CSS selector
+/** Containers whose children are the rows. */
 const GROUP = ".checks, .stack, .shape-grid, [data-search-group]"; // i18n-ignore: CSS selector
+
+/** The leaf rows inside a section or container, flattening GROUP wrappers and skipping headings and dialogs. */
+export function settingRows(el: Element): Element[] {
+  const out: Element[] = [];
+  for (const c of el.children) {
+    if (c.matches("dialog, .h")) continue;
+    if (c.matches(GROUP)) out.push(...settingRows(c));
+    else out.push(c);
+  }
+  return out;
+}
 
 /** The text a reader sees in `el`, its pieces spaced apart, with the names of icon buttons and selects. */
 function shownText(el: Element): string {
@@ -66,7 +79,11 @@ function shownText(el: Element): string {
 export function filterSettings(list: HTMLElement, query: string): boolean {
   for (const el of list.querySelectorAll(`[${OUT}], [${FIRST}]`)) el.removeAttribute(OUT), el.removeAttribute(FIRST);
   const words = norm(query).split(" ").filter(Boolean);
-  if (!words.length) return true;
+  if (!words.length) {
+    list.removeAttribute(SEARCHING);
+    return true;
+  }
+  list.setAttribute(SEARCHING, "");
   const aliases = ALIASES.map(([label, alias]) => [norm(t(label)), norm(`${t(alias)} ${en[alias]} ${en[label]}`)] as const);
   const hay = (el: Element) => {
     const labels = new Set<string>();
@@ -99,26 +116,29 @@ export function filterSettings(list: HTMLElement, query: string): boolean {
     }
     return any;
   };
-  // sections: the rows from one heading to the next; rows before the first heading or from a `data-search-alone`
-  // one on have none
-  let head: Element | null = null, run: Element[] = [], any = false;
-  const close = () => {
-    const shown = rows(run, head ? hay(head) : "");
-    if (head && !shown) head.setAttribute(OUT, "");
-    any ||= shown;
-  };
+  // each `.settings-sec` is one section (its `.h` the heading, the rest its rows); any other child of the list is
+  // searched alone with no heading
+  let any = false;
   for (const el of list.children) {
-    if (el.matches(".h")) { close(); head = el; run = []; }
-    else if (el.hasAttribute("data-search-alone")) { close(); head = null; run = [el]; }
-    else run.push(el);
+    if (el.matches(SEC)) {
+      const head = el.querySelector(":scope > .h");
+      const body = [...el.children].filter((c) => c !== head);
+      const shown = rows(body, head ? hay(head) : "");
+      if (!shown) {
+        el.setAttribute(OUT, "");
+        if (head) head.setAttribute(OUT, "");
+      }
+      any ||= shown;
+    } else {
+      any ||= rows([el], "");
+    }
   }
-  close();
   // the first row shown sits right under the box, as the tab's first row does
   let first: Element | null = list.firstElementChild;
   while (first) {
     if (first.hasAttribute(OUT)) { first = first.nextElementSibling; continue; }
     first.setAttribute(FIRST, "");
-    if (!first.matches(GROUP)) break;
+    if (!first.matches(GROUP) && !first.matches(SEC)) break;
     first = first.firstElementChild;
   }
   return any;

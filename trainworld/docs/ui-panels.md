@@ -665,7 +665,9 @@ text (labels, options, icon buttons' names), section heading or keywords do not 
 accents and full-width letters; a matched heading shows its whole section, a matched row its heading; "No settings
 match" when none. Keywords are a short list per labelled row or heading (`ALIASES`), in English and the player's
 language, both always searched; a new setting needs no entry to be found by its label. Esc or clearing the box
-shows the tab as it was.
+shows the tab as it was. Every section with more than two rows folds and unfolds from its heading or its right-end
+arrow (`ui/SettingsSection.tsx`, T-7145), remembered per browser (`foldedSettings`), with every section showing while
+searching.
 
 `ui/SettingsTab.tsx`, remembered per browser, in order: two icon buttons at the top, Help (a plain "?",
 opens the [Help](#help) panel) and, when accounts are on, Account or Sign in (the person icon, the account

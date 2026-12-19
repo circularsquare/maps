@@ -17,6 +17,7 @@ import { Community, ShareDialog } from "./Community";
 import { FlagSetting } from "./Flag";
 import { Modal } from "./Modal";
 import { Icon } from "./widgets";
+import { SettingsSection } from "./SettingsSection";
 import "./account.css";
 
 declare const google: any;
@@ -235,13 +236,14 @@ export function AccountSection() {
   if (accountState.value !== "on") return null;
   const a = session.value?.account;
   const who = loginText();
-  return <>
-    <div class="h">{t("accountPanel.account")}</div>
-    <div class="game-mode">
-      <span>{who}</span>
-      <button class={"btn text" + (accountOpen.value ? " on" : "")} onClick={() => (accountOpen.value = !accountOpen.peek())}>{a ? t("accountPanel.accountSettings") : t("accountPanel.signIn")}</button>
-    </div>
-  </>;
+  return (
+    <SettingsSection title="accountPanel.account">
+      <div class="game-mode">
+        <span>{who}</span>
+        <button class={"btn text" + (accountOpen.value ? " on" : "")} onClick={() => (accountOpen.value = !accountOpen.peek())}>{a ? t("accountPanel.accountSettings") : t("accountPanel.signIn")}</button>
+      </div>
+    </SettingsSection>
+  );
 }
 
 let mounted = false;

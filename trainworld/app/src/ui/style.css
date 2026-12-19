@@ -760,13 +760,23 @@ body.resizing, body.resizing * { user-select: none; }
 .stack { display: grid; justify-items: start; gap: 6px; }
 /* T-3768: the settings (the tab, and the start menu's) are a column with one gap between rows, so a new row is
    spaced with no margin of its own; a heading has more room above it than below */
-.settings-list, .settings-list [data-search-group], .start-settings { --row-gap: 8px; display: flex; flex-direction: column; gap: var(--row-gap); }
+.settings-list, .settings-sec, .settings-list [data-search-group], .start-settings { --row-gap: 8px; display: flex; flex-direction: column; gap: var(--row-gap); }
 /* a dialog drawn in the list (the running side's list) keeps the margin that centres it */
-:is(.settings-list, .settings-list [data-search-group], .start-settings) > :where(:not(dialog)) { margin-top: 0; margin-bottom: 0; }
-.settings-list > .h { margin: calc(14px - var(--row-gap)) 0 calc(4px - var(--row-gap)); }
-.settings-list > :is(.group, .stepper) { align-self: flex-start; }
+:is(.settings-list, .settings-sec, .settings-list [data-search-group], .start-settings) > :where(:not(dialog)) { margin-top: 0; margin-bottom: 0; }
+.settings-sec > .h { margin: calc(14px - var(--row-gap)) 0 calc(4px - var(--row-gap)); }
+.settings-sec > :is(.group, .stepper) { align-self: flex-start; }
 /* T-2942: the superholiday days belong to the day row above them */
-.settings-list > .day-super { margin-top: calc(2px - var(--row-gap)); }
+.settings-sec > .day-super { margin-top: calc(2px - var(--row-gap)); }
+/* T-7145: sections with more than two rows fold from their heading and right-end chevron; search overrides folds */
+.settings-sec-h { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: start; cursor: pointer; align-items: center; }
+.settings-sec-h:focus-visible { color: var(--accent); }
+@media (hover: hover) { .settings-sec-h:hover { color: var(--accent); } }
+.settings-sec-h > svg.rtl-chevron { margin-inline-start: auto; width: 12px; height: 12px; flex: none; color: var(--muted); transition: transform .12s; }
+.settings-sec-h.open > svg.rtl-chevron { transform: rotate(90deg); }
+.settings-list:not([data-searching]) .settings-sec[data-folded] > :not(.h):not(dialog) { display: none; }
+.settings-list:not([data-searching]) .settings-sec[data-folded] > .h { margin-bottom: 0; }
+.settings-list[data-searching] .settings-sec-h { pointer-events: none; cursor: default; }
+.settings-list[data-searching] .settings-sec-h > svg { display: none; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .check input { appearance: none; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin: 0; flex: none;
                border: 1px solid var(--rule); background: var(--bg); display: grid; place-items: center; }

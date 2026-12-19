@@ -70,6 +70,8 @@ export interface DisplaySettings {
   stationUse: StationUseMode;
   /** T-1448: the map's upper left rows folded down to their icon ("bubbles", "stations", "track") */
   foldedRows: MapRow[];
+  /** T-7145: heading message keys of folded Settings sections (over two rows) */
+  foldedSettings: string[];
   /** T-686: sound at stations (a chime for an arriving train, pops for riders getting on and off),
    * from the zoom where platforms are drawn; the volume, 0-1 */
   sound: boolean;
@@ -192,6 +194,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   realStations: false,
   stationUse: "none",
   foldedRows: [],
+  foldedSettings: [],
   sound: true,
   soundVolume: 0.6,
   faces: true,
@@ -319,6 +322,9 @@ if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migrated
 if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
 if (!STATION_NAME_LANGS.includes(migratedDisplay.stationNameLang as StationNameLang)) delete migratedDisplay.stationNameLang;
 if (!PLACE_LINE_ORDERS.includes(migratedDisplay.placeLineOrder as PlaceLineOrder)) delete migratedDisplay.placeLineOrder;
+if (migratedDisplay.foldedSettings !== undefined && !(Array.isArray(migratedDisplay.foldedSettings) && migratedDisplay.foldedSettings.every((k) => typeof k === "string"))) {
+  delete migratedDisplay.foldedSettings;
+}
 // T-1244: Traffic, the default until T-1101, was stored with everything else; Elevation and Max speed stay
 const trackColour = (saved.v ?? 1) < 10
   ? oldDisplay?.trackColour === "height" || oldDisplay?.trackColour === "speed" ? oldDisplay.trackColour : DEFAULT_DISPLAY.trackColour
