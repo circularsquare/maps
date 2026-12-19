@@ -11,7 +11,7 @@ import { complexOf } from "../../game/complexView";
 import { stationDemand } from "../../game/demand";
 import { countryAt, rowIn } from "../../game/holidays";
 import { shapeOf } from "../../game/lineShapeState";
-import { runsOf, runStops } from "../../game/lineRuns";
+import { runStops } from "../../game/lineRuns";
 import { stationNodes } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
@@ -21,7 +21,7 @@ import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../g
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { natural, sortByLine } from "../../game/placeLineOrder";
 import { modeOf } from "../../game/vehicle";
-import { linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
+import { linesAtMap, linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
@@ -153,8 +153,11 @@ export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: num
 }
 
 export function* linesAt(w: WorldView, ids: ReadonlySet<string>) {
-  for (const l of w.save.lines) {
-    if (runsOf(l.stops, w.lineStats[l.id]).some(id => ids.has(id))) yield l;
+  const atMap = linesAtMap(w), seen = new Set<string>();
+  for (const id of ids) for (const l of atMap.get(id) ?? []) {
+    if (seen.has(l.id)) continue;
+    seen.add(l.id);
+    yield l;
   }
 }
 

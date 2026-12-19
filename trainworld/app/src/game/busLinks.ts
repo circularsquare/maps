@@ -7,6 +7,8 @@
 
 import { DEMAND_MERGE_M } from "./complexes";
 import { M_PER_DEG, metresBetween } from "./frame";
+import { runsOf } from "./lineRuns";
+import { linesAtMap, linesById } from "./stops";
 import type { ClockBus } from "../workers/protocol";
 import type { LineInput, StationInput, WorldView } from "./types";
 import { checkPatches, sameBuilt, worldDiff } from "./worldDiff";
@@ -137,14 +139,12 @@ function placesKept(was: NonNullable<typeof lastPlaces>, w: WorldView): boolean 
   const d = worldDiff(was.w, w);
   if (!d) return false;
   if (d.lines.size) {
-    const lines = new Map<string, LineInput[]>();
-    for (const l of [...was.w.save.lines, ...w.save.lines]) if (d.lines.has(l.id)) (lines.get(l.id) ?? lines.set(l.id, []).get(l.id)!).push(l);
+    const oldLines = linesById(was.w), newLines = linesById(w);
+    const reached = (wv: WorldView, l: LineInput | undefined) => new Set(l ? runsOf(l.stops, wv.lineStats[l.id]).filter((s) => was.at.has(s)) : []);
     for (const id of d.lines) {
       if (was.w.lineStats[id]?.bus || w.lineStats[id]?.bus) return false;
       // (T-4150 stage 2: a train line reaches the places only through the stations it stops at within the reach)
-      const [x, y] = lines.get(id) ?? [];
-      const reached = (l: LineInput | undefined) => new Set(l?.stops.filter((s) => was.at.has(s)) ?? []);
-      const rx = reached(x), ry = reached(y);
+      const rx = reached(was.w, oldLines.get(id)), ry = reached(w, newLines.get(id));
       if (rx.size !== ry.size || [...rx].some((s) => !ry.has(s))) return false;
     }
   }
@@ -176,14 +176,12 @@ export function busPlaces(w: WorldView): BusPlaces {
 function buildPlaces(w: WorldView, every = false): { out: BusPlaces; reach: Map<number, LL[]>; at: Set<string> } {
   type Node = { stop?: PlaceStop; station?: string; p: LL; lines: string[] };
   const nodes: Node[] = [];
-  const trainAt = new Map<string, string[]>(), busLines = new Set<string>();
+  const busLines = new Set<string>();
   for (const l of w.save.lines) {
     const b = w.lineStats[l.id]?.bus;
-    if (b) {
-      if (b.ferry) continue;
-      busLines.add(l.id);
-      for (const s of b.stops) nodes.push({ stop: { id: s.id, line: l.num, lineId: l.id, lng: s.lng, lat: s.lat, station: s.station, built: b.built }, p: stopPlace(s), lines: [l.id] });
-    } else for (const st of new Set(l.stops)) (trainAt.get(st) ?? trainAt.set(st, []).get(st)!).push(l.id);
+    if (!b || b.ferry) continue;
+    busLines.add(l.id);
+    for (const s of b.stops) nodes.push({ stop: { id: s.id, line: l.num, lineId: l.id, lng: s.lng, lat: s.lat, station: s.station, built: b.built }, p: stopPlace(s), lines: [l.id] });
   }
   const out: BusPlaces = { places: [], placeOf: new Map(), links: [] };
   const reach = new Map<number, LL[]>(), at = new Set<string>();
@@ -206,7 +204,8 @@ function buildPlaces(w: WorldView, every = false): { out: BusPlaces; reach: Map<
       }
     }
   }
-  for (const st of w.save.stations) if (every || at.has(st.id)) nodes.push({ station: st.id, p: [st.lng, st.lat], lines: trainAt.get(st.id) ?? [] });
+  const atMap = linesAtMap(w);
+  for (const st of w.save.stations) if (every || at.has(st.id)) nodes.push({ station: st.id, p: [st.lng, st.lat], lines: (atMap.get(st.id) ?? []).filter((l) => !w.lineStats[l.id]?.bus).map((l) => l.id) });
   const grid = new Map<number, number[]>();
   nodes.forEach((n, i) => {
     const r = rowOf(n.p[1]), k = cellKey(r, colOf(n.p[0], r));

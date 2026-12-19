@@ -10,7 +10,7 @@ import { cancelLink, disconnect, fromBusStop, linking, startConnect } from "../.
 import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
-import { linesById, stationsById, stopLabel } from "../../game/world";
+import { linesAtMap, linesById, stationsById, stopLabel } from "../../game/world";
 import { live } from "../../map/live";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { Actions, Chip } from "../widgets";
@@ -39,13 +39,8 @@ export function openPlace(pl: BusPlace | null, stations: string[]) {
   live.overlay?.invalidate();
 }
 
-/** The lines stopping at a train station, by id. */
-export function linesAtStation(w: WorldView, id: string): string[] {
-  return w.save.lines.filter((l) => l.stops.includes(id)).map((l) => l.id);
-}
-
-/** A train station's lines as a place's, for its chips. */
-const stationLines = (w: WorldView, id: string) => placeLines(w, { stops: [], stations: [id], lines: linesAtStation(w, id), walks: [] });
+/** A train station's lines, sorted for its chips. */
+const stationLines = (w: WorldView, id: string) => sortLines(linesAtMap(w).get(id) ?? []);
 
 /** One end of a connection as a row shows it: its name, its lines, and the panel a click opens. */
 interface End { name: string; lines: LineInput[]; open: () => void }

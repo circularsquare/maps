@@ -15,7 +15,7 @@ import type { PlaceFound } from "./placeSearch";
 import { matchScore, normalise, PLACE_WEIGHT } from "./nameMatch";
 import { compass } from "./places";
 import type { LineInput, StationId } from "./types";
-import { world } from "./world";
+import { linesAtMap, world } from "./world";
 
 export type SearchHit =
   | {
@@ -82,17 +82,10 @@ export function search(query: string, found?: { q: string; hits: readonly PlaceF
       if (g) g.push(s);
       else groups.set(k, [s]);
     }
-    const linesAt = new Map<StationId, LineInput[]>();
-    if (groups.size) {
-      for (const l of w.save.lines) for (const s of new Set(l.stops)) {
-        const at = linesAt.get(s);
-        if (at) at.push(l);
-        else linesAt.set(s, [l]);
-      }
-    }
+    const linesAt = groups.size ? linesAtMap(w) : null;
     for (const g of groups.values()) {
-      const lines = [...new Map(g.flatMap((s) => linesAt.get(s.id) ?? []).map((l) => [l.id, l])).values()];
-      const target = [...g].sort((a, b) => (linesAt.get(b.id)?.length ?? 0) - (linesAt.get(a.id)?.length ?? 0) || Number(b.built) - Number(a.built))[0];
+      const lines = [...new Map(g.flatMap((s) => linesAt!.get(s.id) ?? []).map((l) => [l.id, l])).values()];
+      const target = [...g].sort((a, b) => (linesAt!.get(b.id)?.length ?? 0) - (linesAt!.get(a.id)?.length ?? 0) || Number(b.built) - Number(a.built))[0];
       const lng = g.reduce((t, s) => t + s.lng, 0) / g.length, lat = g.reduce((t, s) => t + s.lat, 0) / g.length;
       const boardings = g.reduce((t, s) => t + (stationDemand(s.id)?.boardings ?? 0), 0);
       scored.push({

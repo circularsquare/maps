@@ -7,17 +7,16 @@ import { effect } from "@preact/signals";
 import { t } from "../../i18n";
 import { busPlaces, type BusPlace, type BusPlaces } from "../../game/busLinks";
 import { metresBetween } from "../../game/frame";
-import type { LineInput } from "../../game/types";
 import { count, length } from "../../game/format";
 import { selection } from "../../game/ui";
-import { today, useToday } from "../../game/today";
-import { busStopsById, edit, stationNames, stationsById, world } from "../../game/world";
+import { lineBoardingsAt, today, useToday } from "../../game/today";
+import { busStopsById, edit, linesAtMap, stationNames, stationsById, world } from "../../game/world";
 import { locateStation } from "../locate";
 import { RENAME_KEY } from "../toolKeys";
 import { Built, Chip, Icon } from "../widgets";
 import { BoardingsToday, Waiting } from "./StationInspector";
 import { NameEdit } from "./NameEdit";
-import { BusStopConnections, linesAtStation, openPlace, placeLines, placeName } from "./BusConnections";
+import { BusStopConnections, openPlace, placeLines, placeName } from "./BusConnections";
 import { sortByLine, sortLines } from "../../game/placeLineOrder";
 
 /** A stop placed again by an edit is found again this near where it was, ground m. */
@@ -57,9 +56,8 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
   const me = pl?.stops.find((s) => String(s.id) === stop);
   if (!pl || !me) return null;
   const lines = placeLines(w, pl);
-  // a line's visits to this place: its stops here, a bus line's and a train line's at its stations
-  const ids = new Set([...pl.stops.map((s) => String(s.id)), ...pl.stations]);
-  const visits = (l: LineInput) => l.stops.flatMap((x, i) => (ids.has(x) ? [i] : []));
+  // stops and stations at this place, for boardings of both bus and train lines
+  const stopIds = [...new Set([...pl.stops.map((s) => String(s.id)), ...pl.stations])];
   const day = today.value;
   const known = lines.some((l) => day.has(l.id));
   const stations = stationsById(w);
@@ -95,7 +93,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
       <Built built={me.built} />
       <div class="h">{t("stationInspector.lines")}{known && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}</div>
       <ul class="rows pick">
-        {sortByLine(lines.map((l) => ({ l, b: visits(l).reduce((n, i) => n + (day.get(l.id)?.stops[i] ?? 0), 0) })), (x) => x.l, (x) => x.b).map(({ l, b }) => {
+        {sortByLine(lines.map((l) => ({ l, b: stopIds.reduce((n, id) => n + lineBoardingsAt(day.get(l.id), id), 0) })), (x) => x.l, (x) => x.b).map(({ l, b }) => {
           return (
             <li onClick={() => (selection.value = { kind: "line", line: l.id })}>
               <Chip line={l} />
@@ -105,7 +103,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
           );
         })}
       </ul>
-      {known && <BoardingsToday lines={lines} at={visits} />}
+      {known && <BoardingsToday lines={lines} stations={stopIds} />}
       <Waiting node={Number(stop)} lines={lines} />
       {walks.length > 0 && (
         <>
@@ -113,7 +111,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
           <ul class="rows pick">
             {walks.map((x) => {
               const other = x.place >= 0 ? p.places[x.place] : null;
-              const chips = other ? placeLines(w, other) : sortLines(x.stations.flatMap((id) => placeLines(w, { stops: [], stations: [id], lines: linesAtStation(w, id), walks: [] })));
+              const chips = other ? placeLines(w, other) : sortLines([...new Set(x.stations.flatMap((id) => linesAtMap(w).get(id) ?? []))]);
               const label = other ? placeName(w, other) : stations.get(x.stations[0])?.name ?? "";
               const seen = new Set<string>();
               const shown = chips.filter((l) => !seen.has(l.name) && !!seen.add(l.name));

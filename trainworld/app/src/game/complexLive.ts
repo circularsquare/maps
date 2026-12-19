@@ -4,8 +4,9 @@
 
 import { clock } from "./clock";
 import { crowdAt, platformRoom, QUEUE_STRIDE } from "./boarding";
+import { run0Stop, runStops } from "./lineRuns";
 import type { LineId, LineInput, StationId, StationInput } from "./types";
-import { stationNames, stationsById, world } from "./world";
+import { linesAtMap, stationNames, stationsById, world } from "./world";
 import { live } from "../map/live";
 
 /** One line and direction's riders on one platform now. */
@@ -39,20 +40,18 @@ export interface ComplexNow {
   key: string;
 }
 
-/** Which way line `l`'s run `run` passes station `s` (its stop `k`): +1 along the station's heading,
- * -1 against it, from where the previous stop (or the next, at the first) lies. */
-function runDir(l: LineInput, run: number, k: number, s: StationInput, byId: Map<StationId, StationInput>): number {
-  const stops = l.stops, n = stops.length;
-  // run 0 travels stop 0 to n - 1, run 1 back
-  const prev = run === 0 ? k - 1 : k + 1, next = run === 0 ? k + 1 : k - 1;
+/** Which way a run (`stops` in travel order) passes station `s` (its stop `k`): +1 along the station's
+ * heading, -1 against it, from where the previous stop (or the next, at the first) lies. */
+function runDir(stops: readonly StationId[], run: number, k: number, s: StationInput, byId: Map<StationId, StationInput>): number {
+  const n = stops.length;
   const ux = Math.cos(s.heading), uy = Math.sin(s.heading);
   const along = (j: number) => {
     const o = j >= 0 && j < n ? byId.get(stops[j]) : undefined;
     return o ? (o.x - s.x) * ux + (o.y - s.y) * uy : NaN;
   };
-  const p = along(prev);
+  const p = k >= 0 ? along(k - 1) : NaN;
   if (Number.isFinite(p) && Math.abs(p) > 1) return p < 0 ? 1 : -1;
-  const q = along(next);
+  const q = k >= 0 ? along(k + 1) : NaN;
   if (Number.isFinite(q) && Math.abs(q) > 1) return q > 0 ? 1 : -1;
   return run === 0 ? 1 : -1;
 }
@@ -73,11 +72,11 @@ export function waitToward(qs: QueueNow[]): { to: string; count: number }[] {
 export function complexNow(members: StationId[]): ComplexNow | null {
   const w = world.value, r = live.overlay?.renderer, net = r?.net;
   if (!w || !r || !net) return null;
-  const inside = new Set(members);
   const byId = stationsById(w);
   const names = stationNames(w);
   const byNum = new Map(members.map((m) => [byId.get(m)?.num, m]));
-  const lines = new Map(w.save.lines.filter((l) => !w.lineStats[l.id]?.bus && l.stops.some((st) => inside.has(st))).map((l) => [l.id, l]));
+  const atMap = linesAtMap(w), lines = new Map<LineId, LineInput>();
+  for (const m of members) for (const l of atMap.get(m) ?? []) if (!w.lineStats[l.id]?.bus) lines.set(l.id, l);
   const now = clock.now();
   const queues: QueueNow[] = [];
   const platforms = new Map<StationId, ComplexPlatform>();
@@ -91,12 +90,16 @@ export function complexNow(members: StationId[]): ComplexNow | null {
       const line = String(b.queues[base + 1]), run = b.queues[base + 2], l = lines.get(line), s = byId.get(station);
       if (!l || !s) continue;
       // a line stopping here twice (T-797): the visit at the queue's offset along run 0
-      const offs = w.lineStats[line]?.stopS[0] ?? [];
-      let k = l.stops.indexOf(station);
-      for (let j = k + 1; j < l.stops.length; j++)
-        if (l.stops[j] === station && Math.abs((offs[j] ?? Infinity) - b.queues[base + 3]) < Math.abs((offs[k] ?? Infinity) - b.queues[base + 3])) k = j;
+      const st = w.lineStats[line], stops = runStops(l.stops, st?.backRun, run);
+      const offs0 = st?.stopS[0] ?? [], qOff = b.queues[base + 3];
+      const offAt = (j: number) => { const r0 = run === 0 ? j : run0Stop(l.stops, st?.backRun, j); return r0 >= 0 ? (offs0[r0] ?? Infinity) : Infinity; };
+      let k = stops.indexOf(station);
+      if (k >= 0 && qOff >= 0) {
+        for (let j = k + 1; j < stops.length; j++)
+          if (stops[j] === station && Math.abs(offAt(j) - qOff) < Math.abs(offAt(k) - qOff)) k = j;
+      }
       const c = crowdAt(b, q, t);
-      queues.push({ station, line, run, dir: runDir(l, run, k, s, byId), waiting: c.waiting, to: names.get(run === 0 ? l.stops[l.stops.length - 1] : l.stops[0]) ?? "", leftBehind: c.leftBehind });
+      queues.push({ station, line, run, dir: runDir(stops, run, k, s, byId), waiting: c.waiting, to: names.get(stops[stops.length - 1]) ?? "", leftBehind: c.leftBehind });
     }
     for (const m of members) {
       const qs = queues.filter((x) => x.station === m);
