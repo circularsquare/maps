@@ -1,0 +1,26 @@
+VERDICT: simplest
+- Widening [world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L392-L395) `StopMemo` to keep `price_slots`'s already-computed price and `route_on_track` answer on `pick` and folding `refused` into one `CommitOutcome` (`Refused` | `Accepted`) reuses L1's single invalidation point ([kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L485-L497), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L42)) instead of adding a versioned network route cache.
+- Storing applied ops and placed turnbacks on `DryRun` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1214)) captures the exact op `dry_commit` applied without threading return values through ~20 `commit_runs`/`commit_line` callers.
+
+2. edit time ok
+- Removes repeat `route_on_track` in `commit_order_body` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1142)), repeat `choose_runs_in` in `quickest_runs`'s `current_best` ([order_table.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/order_table.rs#L451-L460)), and repeat `lay_line` on accepted clicks after hover.
+- Adds only storing the winning route/price on `pick`, one `CommitKey` compare per fresh `commit_order`, and one `Op` clone per dry `dry_commit`. No whole-world scan and no cache skipped.
+
+3. derived state: `StopMemo` pick's price/route and outcome in [world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L392-L395) (same lifetime as L1: cleared by `note_model_change` at [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L486) and [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L42)); `DryRun` applied ops/turnbacks in [edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1214) (scoped to one `dry()` call).
+
+4. visible: as asked
+- No new UI, text, or behavior change; accepted stop clicks after hover skip re-laying crossovers and hovers/clicks skip the duplicate pick route search.
+
+4b. limits: ok
+- No fixed speed or memory stop rules (Seoul probe compares before vs after in the same session; answers and Asia sweep compare against master). Removes no penalty, rule, or test limit. Adds/rewrites 0 track rule rows (only updates R36's Check cell at [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L159)).
+
+5. gaps: three small fixes before/during build:
+- **`quickest_runs` pick key ([order_table.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/order_table.rs#L448-L460)):** the plan matches the pick only on `(same line, equal runs)`. Because `set_auto_crossovers` ([crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1751-L1753)) does not call `note_model_change`, and `commit_line` callers ([lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L962), [lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1240)) can pass `d` with modified `dwell_s`/`turnaround_s`/`only`/`via` while `d.runs` matches, the hit must also check `key.turnbacks == auto` and `net.line_data(id).as_ref() == Some(&base)` (matching `best_runs`'s `d0`).
+- **Per-op `placed` in `DryRun` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1173-L1176), [edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1214)):** store placed turnbacks per applied op (parallel to `undo`/`ops`, e.g. one entry per `dry_commit`) so `step`/`take_back` pops an op's turnbacks together with its `undo` and `op`.
+- **Real-click `Bound::Check` comparison ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1101-L1126)):** if `hit.op` is an `Op::Batch` where `sketch_cleanup_turnbacks` rejoined a piece after `lay_line`'s `Op::Line`, the batch's `Op::Line` can differ from post-commit `net.line_data(id)`; compare post-commit `line_data(id)` against a dry application of `hit.op` (or compare `hit.op` in dry mode).
+- Readers, deletes, fixture ([stop_edit_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L383-L401)), done command, and pricing/charging (replay goes through `run_line_turnbacks_core`'s `commit` under `with_detour_offer`, falling back to `commit_order_body` on non-zero return such as money short on `EditKind::Priced`) all check out against master. (Minor wording slip in Readers line 74: `:861` `price_slots` produces the known answer, only `:1142` passes it.)
+
+6. goal P1 still untrue: Seoul stop clicks without a hover first still run 3-4 capped searches in `price_slots` for rival end-moving slots, and `quickest_runs` still takes ~1 s on Seoul L15 Yongsan; held by T-6972 (and the follow-up tasks the plan names for end-moving slot pricing and `quickest_runs`).
+goals: none further away (adds no refusal, rollback, or undone edit; a replay the real commit won't take falls back to master's full path).
+
+CHECK: PASS WITH FIXES
