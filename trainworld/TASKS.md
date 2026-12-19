@@ -304,6 +304,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Opus read-and-probe design round first; about 1.2 s off Daebang's click.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
+- T-7122 [P2] {L:edit-speed} Long lines and long deletes don't freeze the game
+  - Context: 3 reports, 12-18 and 12-19: a line over 600 km crashes the game, deleting a long track hangs until reload, and a very large blueprint can't be built. Box-select crash is already fixed (T-6880). Reach: few to some.
+  - Goal: A 600 km line, a long track delete and a large blueprint finish without freezing.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -360,6 +363,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again
   - Context: Three older parts of checks/t3169-flyover-speed.mjs fail in T-7113's tree (its new bar layout parts pass): two curve labels show 61 and 118 km/h against the 80 km/h flyover tag, and a built high-speed flyover makes no new edges. Unknown whether master fails the same; run it there first. About 30 min, Astra.
   - Goal: The check passes on master, or its stale parts match today's flyover rules
+- T-7116 [P3] {L:small-fixes} On-track check passes on Tallinn's long ferry
+  - Context: checks/t4075-on-track.mjs fails only its precision part on Tallinn's line 9, a 4622 km ferry whose points sit about 9,000 km from the save's anchor, where float32 steps are about 0.5 m (short max 0.433 m, long residual 0.125 m). Found by T-6477's worker; not caused by it. A player sees nothing; the check is noise.
+  - Goal: The check passes on Tallinn with every line still checked, by fixing the precision or judging far ferries in local float64
+- T-7124 [P2] {L:small-fixes} Movement reasons graph colors in every language
+  - Context: 1 report, 12-17 (Spanish): the movement-reasons graph has no colors outside English. Every non-English player sees it when they open that graph. Reach: many of the non-English players.
+  - Goal: The movement-reasons graph shows its colors in every language.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -399,6 +408,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5504 [P2] {L:solve-speed} Fix Belgrade split-pool thread skew in demand workers
   - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
+- T-7127 [P3] {L:solve-speed} Figures vanish and panel error after a trip update
+  - Context: 1 report each, no steps: figures stop showing after a trip update (12-15), and 'this panel cannot be shown because of an error' (12-17). Reach: few. Cannot act without a save or diagnostics; ask both players.
+  - Goal: Figures and panels keep showing after a trip update.
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -629,6 +641,9 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
+- T-7119 [P2] {L:passing-tracks} Passing tracks work again in 0.5
+  - Context: About 5 reports 12-15 to 12-18, one with video: express trains ignore the passing track, slow down passing through, or take the siding side. 3 more ask for a passing track at one-way single-track stations. Repeat of T-4369 (closed 11-29, before 0.5 rebuilt passing tracks). T-6195 covers only crossovers. Reach: some.
+  - Goal: An express uses the passing track at full speed, and a one-way single-track station can get one.
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
   - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
@@ -666,8 +681,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
 - T-6365 [P2] {L:community} Stats page shows plays by game version
-  - Context: Her 12-12: 'could we record for like twstats what version people are playing on?' The server already counts plays by build per day (playtime.json, trainworld_playtime.go) but /trainworld/stats doesn't return them and twstats doesn't show them. Name each build by its release where builds.json knows it. Server deploy waits for her yes.
-  - Goal: twstats shows each day's plays per game version
+  - Context: Her 12-12: 'could we record for like twstats what version people are playing on?'; again 12-19: beta vs 0.4, 'not urgent'. The server already counts plays by build per day (playtime.json, trainworld_playtime.go), but /trainworld/stats doesn't return them. Name builds by release via builds.json. Server deploy waits for her yes.
+  - Goal: twstats shows each day's plays per game version, with beta and live 0.4 totals side by side
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -733,6 +748,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of notes/T-6525-plan.md, about 65 min, Neon. Her 12-14: 'not letting passengers ever pay more than x dollars per point.' Her limit: 500 dollars plus 5 per km, 'just a sanity check'.
   - Goal: Every trip's fare is at most the limit, in choice and income; ordinary games don't change
   - Other: notes/T-6525-plan.md, notes/T-6525-check.md
+- T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
+  - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
+  - Goal: Lines with different fares keep their own fares where they meet at a station.
 - T-4248 [P4] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -817,7 +835,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language (taking, 2026-12-19, agent rel0504)
+- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language
   - Context: Release sweep for beta 0.5.0.4 on the release branch tw/rel0504 at the tested commit 3cf521f8d: translate every key node trainworld/checks/i18n.mjs --stale lists as missing or stale, in every language. No code. About 30 min, Neon.
   - Goal: i18n.mjs --stale is clean on tw/rel0504.
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
@@ -900,6 +918,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused
   - Context: Her 12-19 on Platz der Luftbruecke (scratch/orchestrator/berlin-1219/sharp-station-split.png): 'should probably not allow this sharp of a thing in the future, we can just refuse the station. i think a little bit of extra sharp slope is fine but this is really sharp.' A new refusal (Track goals 4, 9); her words are the yes. Needs a plan naming the limit.
   - Goal: A station whose platforms would bend this sharply where a double splits is refused with a message; mildly sharp ones still build
+- T-7117 [P3] {L:track-rework} {after:T-7112} Setting a single track one-way carries on past a crossover
+  - Context: After T-7112 the automatic direction runs through a crossover end, but a direction the player sets still stops there, so one rail can end up with two directions. Her 12-19: 'i just want things to work without me thinking about it so much.' Same step as T-7112's run_through. About 40 min, Neon.
+  - Goal: Setting a direction on a single sets the whole rail the player sees, through crossover ends, never past a fork or station
+- T-7118 [P1] {L:track-rework} Connected track judged as not joined
+  - Context: About 12 reports, 8+ players, 12-15 to 12-18 on 0.5.0.3: a line says no route, or a loop won't close, on track that looks joined. Redrawing sometimes fixes it; one says it happens on big networks at four-track to two-track joins. Repeat of T-4223, T-6073, T-6544. Reach: many. No cause found; needs a player's save first.
+  - Goal: A line runs and a loop closes on track that looks joined, with no redrawing.
+- T-7120 [P2] {L:track-rework} One-way stops with alight-only platforms, routing and arrows
+  - Context: About 11 reports, 6+ players, 12-14 to 12-18: riders board on an alight-only platform, the one-way station routing penalty returns after unpausing, and arrows stay after one-way is turned off. T-3711 (2026-11-18) describes no penalty, so it reads as a bug. Reach: some. Needs a save.
+  - Goal: Alight-only platforms take no boarders, routing at one-way stops stays the same after unpausing, and arrows go when one-way is turned off.
+- T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
+  - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
+  - Goal: At a switchback station every train leaves the way it came in and none vanishes.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -935,6 +965,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
+- T-7121 [P1] {L:accounts-server} A save that returns to the menu on opening
+  - Context: 2 reports, 12-18 and 12-19: the game sends the player back to the menu when they open it, and after a crash the 0.5 page won't open the game. Reach: few, but the save is lost. The saves can come from the server (T-6547 route).
+  - Goal: Both players' saves open, and the cause is found and fixed.
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -1245,6 +1278,9 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Split from T-3033. Pakistan's plan edit is done (Shah Kot, 342k, from Faisalabad to Safdarabad). Waves t3033-pk-w1 (fai) and -w2 (sdy) are held: the join needs every row of their solve unit in the run's rows.
   - Goal: fai and sdy rebuilt and shipped, with no split row left in Pakistan.
   - Other: split from T-3033 (her 12-10); plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
+- T-7123 [P3] {L:region-redraws} Four zone fixes in Madrid west, Uzbekistan, Dazhou and Chicago
+  - Context: 4 reports from 4 players, 12-14 to 12-18: Madrid's west edge (Peguerinos, El Pimpollar) is in no zone, Almalyk is split and part of Samarkand is missing, Dazhou and Dachuan are one city, Chicago and Lake County are separate. T-3843 and T-5059 are nearest and name none. Reach: few each.
+  - Goal: Each of the four places is in the zone players expect.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.

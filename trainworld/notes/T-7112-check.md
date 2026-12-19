@@ -1,0 +1,28 @@
+VERDICT: simplest
+Both root faults are fixed at their source with no post-edit repair or extra state: `ways.rs` lets single-track runs continue past a crossover node instead of splitting and voting two-way, and `stubturn.rs` deletes `stub_track` so `stub_at`/`stub_walk` accept any rail/tram track (`count > 0`) as `stub_for_walk` already assumes ([ways.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ways.rs#L352-L381), [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L193-L256)).
+
+2. edit time ok
+`past_crossover` does a few local link lookups at 3-end nodes reached by `run_through`/`single_junction`/`flip_reversals`. Removing `stub_track` lets `stub_walk` traverse two-way singles to the next station, end, or fork inside `track_part`'s connected component ([net/derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L240-L241), [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L307-L382)); no whole-world scan inside a stop/pair/line loop and no cache skipped (worth watching the landing perf ledger on two-way single-track saves like Melbourne, as the plan notes).
+
+3. derived state: none
+`edge_infer` and `StubTurns` are already derived by `derive_ways` and `update_stub_turns` (checked by `assert_eq!(self.stubs, self.compile_stub_turns())` at [net/derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L407)); only the derivation rule changes.
+
+4. visible: as asked
+Lines turn back over manual or automatic crossovers between split singles (two-way or one-way), and drawing/deleting a crossover no longer flips automatic one-way singles to two-way; old saves with crossover-flipped automatic singles re-derive on load (gated by `held-saves.mjs`). No new UI or player text.
+
+4b. limits: ok
+No fixed speed or memory stop rules. Removes `stub_track`'s one-way-single restriction ([stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L193-L195)), noting what it held up (edit time in T-6822, while keeping busways excluded via `line_slots(e, false).len() > 0`). Zero track-rule rows added, removed, or reworded (only Code/Check columns on R12, R55, R73, R80 in [docs/track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L69-L142)).
+
+5. gaps: two logic fixes needed before build
+- **Readers, fixtures, done command verified:** `git grep` matches the plan's reader lists for `stub_crossover`, `stub_track`, `run_through`, `single_junction`, `run_group`, `run_ends`, and `flip_reversals`; `one_way_legs` stays as a wrapper so its 9 callers stay green; both Berlin saves exist in `artifacts/trainworld/scratch/p7112/` and [export.py](file:///C:/Users/anita/projects/maps/trainworld/tools/opensource/export.py#L50) excludes `checks/fixtures/`; done command includes `--full`, `t7112`, `held-saves.mjs`, and `gates.mjs --change fix`.
+- **Fix 1 — `stubs_use_single` breaks arrival-flavour stub turns over two-way singles ([stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L386-L419)):** The plan only specifies the `NeedsSingle` (far-flavour) branch. For an arrival-flavour path `D_in -> flip(D_in) -> flip(S_in) -> xo` (walked in reverse by [net/cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L949) and [net/validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L534)), when `p = flip(S_in)` (a two-way single) and `q = xo`, both `single` and `next_single` are true so `if single` (`:399`) preempts `else if next_single` (`:404`) and never enters `Walk::HasSingle`; then at `p = flip(D_in), q = flip(S_in)`, `next_single` is true with `stub_w(p, q) == None`, which resets `walk` to `Normal` (`:405`), enters `NeedsSingle` (`:414`), and fails at `turns_back` (`:407`). Handle both directions symmetrically: set `HasSingle` whenever `stub_w(p, q).is_some() || stub_shunt_out_ok(p, q)` (even when `single` is true), and keep `HasSingle` across `next_single` when `stub_move_ok(p, q)` is true.
+- **Fix 2 — `crossover_across` "share no piece" test misclassifies passing loops / single-track bypasses ([ways.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ways.rs#L511-L554)):** In a 1-piece passing loop `A -- N0 -- (B | C) -- N1 -- D`, `B`'s linked pieces are `A` and `D` (`A != D`), and in a 2-piece bypass beside a side platform (`A -- N0 -- (B | C1 -- [station] -- C2) -- N1 -- D`, the `T-3672` `group_ways` case), neither the linked pieces (`A`, `D`) nor the continuing pieces (`C1`, `C2`) share any piece, yet `stub_crossover(B, 0)` is true. `B` would read as `crossover_across` and flip two-way. Tighten `crossover_across` (e.g., reject when walking plain 2-end single continuations from the two ends' other sides meets, or require the two ends not to belong to the same bypass loop).
+
+6. goals: none further away
+`T-7112` carries no goal tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L900). For the goals the plan cites:
+- goal T2 still untrue: non-crossover branches still alter automatic single ways (held by nobody; noted in plan "Not asked for"), though crossovers between singles now obey T2.
+- goal T3 still untrue: other open track-rework tasks hold remaining turnback cases, though split-singles turnbacks now obey T3.
+- goal T8 still untrue: 0 rules removed here.
+No goal in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L1-L44) is made less true (no new refusals, rollbacks, or rule rows).
+
+CHECK: PASS WITH FIXES

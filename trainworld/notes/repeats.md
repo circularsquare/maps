@@ -247,3 +247,9 @@ meanwhile.
   (`manual-crossover.png`, `no-room-friesenstrasse.png`).
 - Claimed fixes: T-6889 (12-17, "her Friesenstrasse test and the full suite pass").
 - Why it didn't hold: not yet known; T-7112's diagnosis reads it from the code and her save first.
+
+## Connected track judged as not joined (T-7118)
+
+- Reports: 12-15 to 12-19 feedback box and Discord, about 12 reports, 8+ players, 0.5.0.3: a line says no route, or a loop won't close, on track that looks joined. Sweep: artifacts/trainworld/scratch/fb1219/sweep.md.
+- Claimed fixes: T-4223, T-6073, T-6544 (loop closing); T-6515 only shows where a route breaks. Open: T-7118 [P1].
+
