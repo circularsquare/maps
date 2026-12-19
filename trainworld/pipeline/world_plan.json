@@ -374900,7 +374900,7 @@
    "id": "ase",
    "name": "Anse a Galets",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "HTI"
@@ -374941,7 +374941,6 @@
    "run": {
     "run_batch": "20261219-180839",
     "built": "2026-12-19T18:18:18",
-    "claim": "20261219-180839",
     "rebuilt_from": "parked",
     "steps": {
      "build": 28.9,
@@ -374967,9 +374966,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "740f827871e37c8c6be0947cd8d99f2552e88343f6cefdd8fc86b512341fff97",
-     "bin_sha256": "4c44351407a5702dbb4f05dbc555b07c24b8770398d2b2f040a1ae1043242b06"
-    }
+     "json_sha256": "91e822281cd758687c28805612690546f1fe45df1887ab543392e8fc78d1a1bf",
+     "bin_sha256": "ce411cd518b70f0e42d1f100b276d4e6666feb5cbaeb236f46d3af46e40b9a87"
+    },
+    "claim": "20261219-182922",
+    "shipped": "2026-12-19T18:48:58"
    },
    "gate_relax": {
     "top_zone_jobs_share": "island's only town: the top 2 km square is Anse-a-Galets (0.43), no zone within the 10 km water rule to merge into (T-3754)"
