@@ -122,11 +122,87 @@ fn t6283_table_hops_match_the_router() {
     pair_scenes(check_pairs);
 }
 
-// The NYC cold build searches forward only, so each row comes from one search.
-pub(in crate::track::wasm) fn check_cold_rows(table: &HopTable) {
-    let mut rows = HashMap::new();
-    for &(from, (station, _), _) in table.times.keys() {
-        rows.entry(from).or_insert_with(HashSet::new).insert(station);
+#[test]
+fn t7101_far_hop_searches_its_heading_once() {
+    let (mut a, id, stops, _) = city_loop(true);
+    HopTable::prepare(&mut a.w, id, &stops, f64::INFINITY);
+    let mut results = vec![];
+    let mut max_added = 0usize;
+    {
+        let net = &a.w.net;
+        let table = a.w.order_table.as_deref_mut().unwrap();
+        for &x in &stops {
+            for side in 0..2 {
+                let before = table.searches;
+                let mut row = vec![];
+                for &y in &stops {
+                    if y == x { continue; }
+                    for to_side in 0..2 {
+                        for fresh in [false, true] {
+                            let t = table.hop(net, (x, side), (y, to_side), fresh, f64::INFINITY);
+                            row.push(((x, side), (y, to_side), fresh, t));
+                        }
+                    }
+                }
+                let added = table.searches - before;
+                assert!(added <= 1, "heading ({x}, {side}) searched {added} times on demand");
+                max_added = max_added.max(added);
+                let after = table.searches;
+                for &(from, to, fresh, t) in &row {
+                    assert_eq!(table.hop(net, from, to, fresh, f64::INFINITY), t);
+                }
+                assert_eq!(table.searches, after, "repeat queries for ({x}, {side}) searched again");
+                results.extend(row);
+            }
+        }
     }
-    assert_eq!(rows.values().map(HashSet::len).max(), Some(NEAREST));
+    assert_eq!(max_added, 1, "expected at least one heading to run an on-demand search");
+
+    // Every cached answer equals what a fresh table gives.
+    let (mut fresh_a, fresh_id, fresh_stops, _) = city_loop(true);
+    assert_eq!(fresh_stops, stops);
+    for &(from, to, fresh, expected) in &results {
+        fresh_a.w.order_table = None;
+        HopTable::prepare(&mut fresh_a.w, fresh_id, &fresh_stops, f64::INFINITY);
+        let net = &fresh_a.w.net;
+        let table = fresh_a.w.order_table.as_deref_mut().unwrap();
+        let actual = table.hop(net, from, to, fresh, f64::INFINITY);
+        assert_eq!(actual, expected, "hop {from:?} -> {to:?} fresh={fresh}");
+    }
+
+    // A tight radius records misses so unreachable hops never trigger repeat searches.
+    let min_t = results.iter().map(|r| r.3).filter(|t| t.is_finite()).fold(f64::INFINITY, f64::min);
+    let max_t = results.iter().map(|r| r.3).filter(|t| t.is_finite()).fold(0.0_f64, f64::max);
+    let tight = (min_t + max_t) * 0.5;
+    fresh_a.w.order_table = None;
+    HopTable::prepare(&mut fresh_a.w, fresh_id, &fresh_stops, tight);
+    let net = &fresh_a.w.net;
+    let table = fresh_a.w.order_table.as_deref_mut().unwrap();
+    let mut saw_miss = false;
+    for &x in &fresh_stops {
+        for side in 0..2 {
+            let before = table.searches;
+            for &y in &fresh_stops {
+                if y == x { continue; }
+                for to_side in 0..2 {
+                    for fresh in [false, true] {
+                        let got = table.hop(net, (x, side), (y, to_side), fresh, tight);
+                        if !got.is_finite() { saw_miss = true; }
+                    }
+                }
+            }
+            assert!(table.searches - before <= 1, "tight radius ({x}, {side}) searched more than once");
+            let after = table.searches;
+            for &y in &fresh_stops {
+                if y == x { continue; }
+                for to_side in 0..2 {
+                    for fresh in [false, true] {
+                        let _ = table.hop(net, (x, side), (y, to_side), fresh, tight);
+                    }
+                }
+            }
+            assert_eq!(table.searches, after, "tight radius repeat queries for ({x}, {side}) searched again");
+        }
+    }
+    assert!(saw_miss, "expected at least one hop to miss under tight radius {tight}");
 }

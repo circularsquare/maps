@@ -89,9 +89,9 @@ impl HopTable {
                 }
             }
             for side in 0..2 {
-                table.search(net, (n, side), false, &stations, limit, None);
+                table.search(net, (n, side), false, &stations, limit, Some(NEAREST));
                 if warm || !net.line_ok(line) || !net.line_stops(line).contains(&n) {
-                    table.search(net, (n, side), true, &stations, limit, None);
+                    table.search(net, (n, side), true, &stations, limit, Some(NEAREST));
                 }
             }
         }
@@ -110,33 +110,25 @@ impl HopTable {
     pub(super) fn hop(&mut self, net: &Network, from: Heading, to: Heading, fresh: bool, limit: f64) -> f64 {
         let pair = (from, to, fresh);
         if !self.times.contains_key(&pair) && self.misses.get(&pair).is_none_or(|&old| old < limit) {
-            // An unreachable heading exhausts the radius. Keep all the other answers it proved too.
             let stops = std::mem::take(&mut self.stations);
-            self.search(net, from, false, &stops, limit, Some(pair));
-            if !self.times.contains_key(&pair) {
-                for &n in &stops {
-                    for side in 0..2 {
-                        for f in [false, true] {
-                            self.misses.entry((from, (n, side), f)).and_modify(|x| *x = x.max(limit)).or_insert(limit);
-                        }
-                    }
-                }
-            }
+            self.search(net, from, false, &stops, limit, None);
             self.stations = stops;
         }
         self.times.get(&pair).copied().filter(|&t| t <= limit).unwrap_or(f64::INFINITY)
     }
 
-    fn search(&mut self, net: &Network, start: Heading, reverse: bool, stops: &HashSet<u32>, limit: f64, target: Option<Hop>) {
+    fn search(&mut self, net: &Network, start: Heading, reverse: bool, stops: &HashSet<u32>, limit: f64, cap: Option<usize>) {
         use Reversal::*;
-        let nearby = NEAREST.min(stops.len() - usize::from(stops.contains(&start.0)));
-        if nearby == 0 { return; }
+        let others = stops.len() - usize::from(stops.contains(&start.0));
+        if others == 0 { return; }
+        let cap = cap.map(|c| c.min(others));
         #[cfg(test)]
         { self.searches += 1; }
         let tram = self.key.1;
         let mut queue = BinaryHeap::new();
         let mut seen = HashSet::new();
         let mut reached = HashSet::new();
+        let mut capped = false;
         // Positive seconds have the same order as their bits.
         for p in entries(net, start.0, reverse, tram) {
             if heading(net, p, reverse) == Some(start) {
@@ -155,7 +147,10 @@ impl HopTable {
                     if turned != Paid { self.times.entry((from, to, true)).or_insert(time); }
                     if turned != Included { self.times.entry((from, to, false)).or_insert(time); }
                     reached.insert(n);
-                    if target.map_or(reached.len() >= nearby, |pair| self.times.contains_key(&pair)) { break; }
+                    if cap.is_some_and(|c| reached.len() >= c) {
+                        capped = true;
+                        break;
+                    }
                 }
             }
             let turn = net.turn_end(n).then_some(self.key.2.change_ends(false));
@@ -188,6 +183,20 @@ impl HopTable {
                 for prev in entries(net, n, true, tram) { successors(prev, Some(p)); }
             } else {
                 successors(p, None);
+            }
+        }
+        if !capped {
+            // A search that stopped short of its cap ran out to the radius or ran dry; record every unreached pair as a miss.
+            for &n in stops {
+                for side in 0..2 {
+                    let (from, to) = if reverse { ((n, side), start) } else { (start, (n, side)) };
+                    for f in [false, true] {
+                        let pair = (from, to, f);
+                        if !self.times.contains_key(&pair) {
+                            self.misses.entry(pair).and_modify(|x| *x = x.max(limit)).or_insert(limit);
+                        }
+                    }
+                }
             }
         }
     }
