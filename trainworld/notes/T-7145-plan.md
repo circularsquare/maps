@@ -2,6 +2,8 @@
 
 **Call made mid-build, her 12-19:** "clicking a sections heading can fold it yes." The heading words fold and unfold the section as well as the arrow. The two ideas (double-click to fold all, Performance folded for new players) are not built. T-7146: "no mute key".
 
+**Call made mid-build, 12-19 11:43 (orchestrator, to t7145):** Visual review needs more views (artifacts/trainworld/review/t7145-visual-review.md): take a top and a bottom screenshot of Settings (or one full height) with Demand bubbles and Map folded and Show or Game open with its down arrow, save them to artifacts/trainworld/review/t7145-top.png and t7145-bottom.png, check them yourself, and report the paths. No code changes unless a screenshot shows a fault.
+
 Her words: notes/T-7144.md (12-19), "i'd like all the settings sections that have more than 2 rows to be collapsible
 with a dropdown arrow on the top right of the section." Planned against the layout T-7144 leaves
 (notes/T-7144-plan.md), {after:T-7144}. Written against master 034b0ae41. Paths are under `trainworld/app/src/`
