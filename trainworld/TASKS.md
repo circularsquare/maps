@@ -304,6 +304,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7122 [P2] {L:edit-speed} Long lines and long deletes don't freeze the game
   - Context: 3 reports, 12-18 and 12-19: a line over 600 km crashes the game, deleting a long track hangs until reload, and a very large blueprint can't be built. Box-select crash is already fixed (T-6880). Reach: few to some.
   - Goal: A 600 km line, a long track delete and a large blueprint finish without freezing.
+- T-7139 [P2] {L:edit-speed} {goal:P1} A stop click searches only near the new stop
+  - Context: Seoul stop clicks and hovers take 3-7 s: each of up to 16 places in the stop order gets a route search over the whole line, 2-2.7 million states in all (notes/T-7103.md). Goal P1: the wait grows with what the edit touches. Design round: can a new stop keep the line's route and search only between its neighbours?
+  - Goal: A stop click on Seoul searches in proportion to the stretch it changes, with every pick and route the same as today
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -919,7 +922,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7112 [P1] {L:track-rework} Lines turn back on a crossover between split singles (taking, 2026-12-19, agent t7112)
   - Context: Repeat (notes/repeats.md 'Turnback between two singles past a split'): on 0.5.0.4 at Berlin's Friesenstrasse a line ignores her manually placed crossover between the two singles, and with it deleted says 'No room for a turnback crossover'. T-6889 claimed this fixed on 12-17. Diagnosis first, on her save, of why T-6889's test missed her case.
   - Goal: On her Berlin save the line turns back on her crossover, and lays one itself when it's deleted
-- T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused
+- T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused (taking, 2026-12-19, agent t7114)
   - Context: Her 12-19 on Platz der Luftbruecke (scratch/orchestrator/berlin-1219/sharp-station-split.png): 'should probably not allow this sharp of a thing in the future, we can just refuse the station. i think a little bit of extra sharp slope is fine but this is really sharp.' A new refusal (Track goals 4, 9); her words are the yes. Needs a plan naming the limit.
   - Goal: A station whose platforms would bend this sharply where a double splits is refused with a message; mildly sharp ones still build
 - T-7117 [P3] {L:track-rework} {after:T-7112} Setting a single track one-way carries on past a crossover
