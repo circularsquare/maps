@@ -62,8 +62,23 @@ meeting other track has a stored pair; one owner (the joint's pairs, one writer)
 
 Needed: a save where a line says "No track joins" at a four-track to two-track joint, with the two station names,
 best one first opened from 0.4 or 0.5.0.2. Probe: list that joint's ends and pairs, and check whether the outer quad
-tracks have none. All six box reporters were signed in (1797336051 and 1797395674 synced), so the T-6547 route
-(`restore_game.py fetch`) could get one without asking anyone. Reading a player's game is Anita's call.
+tracks have none. Line Anita can paste: "could you send me the save where it says no track joins (Save, then
+Download), with the names of the two stations either side, and say if that save started in 0.4 or an earlier 0.5?"
 
-Line Anita can paste: "could you send me the save where it says no track joins (Save, then Download), with the
-names of the two stations either side, and say if that save started in 0.4 or an earlier 0.5?"
+## Round 2 (12-19): fetched saves and a probe on master's WASM
+
+- **Player saves** (T-6547 fetch, deleted after): 1797336051's Kansai game (saved 12-19, level 94): 72 lines, none
+  broken, so the player has fixed it since. 1797395674's Tobu game (saved 12-16, 5 h after the report): 223 lines, one
+  broken, Ryomo Line, Shin-Maebashi to Maebashi, `route_faults` reason 2 (one-way single run the wrong way), not missing
+  track. That report is about single-track direction at a junction (T-7117, T-7128 area), none of writers 1-4.
+- **Held and her saves** (42 loaded; Korea and game-day-324 skipped as 8-minute loads): no line breaks with missing
+  track (reason 1) anywhere. 15 reason 3 (can't turn back), 2 reason 2; 212 not running with no named fault. As
+  expected: loading mends every line that ran, so an orphan end only bites the next line drawn through it.
+  Script and output: `artifacts/trainworld/scratch/d7118/faults.mjs`, `sumfaults.txt`.
+- **Not done: counting ends with ids and no pair.** Master's WASM exports no joint pairs or per-end moves
+  (`track_rows`, `loose_track_ends` and `nodes_info` don't carry them). A throwaway Rust probe test in an agent tree
+  was refused by auto mode. Either needs her OK: a small read-only export (`unpaired_ends`, about 20 lines in
+  `wasm/snapshot.rs`) or that probe tree. With either, the count per held save plus a before and after on the 0.4 and
+  0.5.0.2 held saves would show writer 1 directly.
+- **No "No track joins" spot reproduced**, so no writer is pinned to a real case yet. Reproducing one needs a line
+  drawn through a four-to-two joint of an old held save, which needs the export first to find the orphaned joints.
