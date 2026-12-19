@@ -101,6 +101,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7110 [P2] {L:world-tooling} Solver settles units with many capped columns (taking, 2026-12-19, agent t7110)
   - Context: India's Maharashtra unit settles only just: 90 steps, 0.48% against the 0.5% limit (scratch, 12-19); a first scratch try did not settle by step 110. Many columns sit at the 20x pull cap (jan 51% of jobs) and the capped set changes step to step, so joint_gravity's Anderson history keeps undoing itself. Proposed: clear it when the capped set changes.
   - Goal: Units like Maharashtra settle well inside the limit and step cap, so India's and later solves don't fail on them.
+- T-7158 [P3] {L:world-tooling} Attractions people can't visit drop out
+  - Context: A player said Syonan Jinja (ruins of a 1945-destroyed shrine in a nature reserve) gets 411k visits a year. Page views give visits to closed or off-limits places Wikidata hasn't marked: Jurong Bird Park (closed 2023) 684k, The Istana 1.04M. Her 12-19: low prio.
+  - Goal: Page-view attractions need an OSM feature that is open: closed, demolished or private ones drop out.
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -379,12 +382,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
   - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
   - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
-- T-7145 [P2] {L:small-fixes} Settings sections over two rows fold with an arrow (taking, 2026-12-19, agent t7145)
-  - Context: Her 12-19: 'i would like all the settings sections that have more than 2 rows to be collapsible with a dropdown arrow on the top right of the section.' After T-7144, which moves rows between sections.
-  - Goal: Every settings section with more than two rows folds and unfolds from an arrow at its top right.
-- T-7153 [P1] {L:small-fixes} A line that isn't running says why in its panel (taking, 2026-12-19, agent t7153)
-  - Context: Her 12-19: 'it just doesn't run and i can't tell why. it doesn't say anywhere on the line panel. it should at least say line broken / reasons.' Today the panel explains only a broken line; a line with no trains, one stop, or not built gets a faded bullet. Lands before T-7152, which makes lines without a route common.
-  - Goal: Any line that isn't running shows one top row in its panel with the reason: broken (and where), not built, one stop, or no trains at this level.
+- T-7159 [P1] {L:small-fixes} The line panel alerts only for broken lines
+  - Context: Her 12-19 on T-7153's three new reasons (two stops, not constructed, no trains set): 'these are all obvious and dont need separate alerts. i just want alerts for actual hard things liek broken track.' Drop those three rows and their strings; keep idleWhy as the one test for the faded bullet. About 15 minutes.
+  - Goal: The line panel shows an alert only for a broken line; the faded bullet still marks every line that isn't running.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -744,7 +744,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7146 [P2] {L:map-look} One volume slider for every sound; the Sound toggle goes
   - Context: Her 12-19: remove the Sound toggle and 'just let volume slider drop to 0 which should do the same thing', and 'have the volume slider affect all sounds (including the ui click sounds)'. The slider sits in its own section with Volume in bold. After T-7144 (same panel).
   - Goal: Volume at 0 silences every sound, UI clicks included, and there is no separate Sound toggle.
-- T-7147 [P1] {L:map-look} Lines drawn on a double's centre line, not its tracks
+- T-7147 [P1] {L:map-look} Lines drawn on a double's centre line, not its tracks (taking, 2026-12-19, agent t7147)
   - Context: shared_mid_at and sample_mid take a piece's centre line as the double's middle (T-7025). Mestre: a 16 m jog at a station edge (notes/T-7138-diagnosis.md). Tashkent: doubles at -6/-2 m draw lines on the bottom track only, and a 12 m double draws one stroke between its rails (notes/tashkent-junction-2026-12-19.md). Fix: one middle, the mean of the two rails the line runs on; her 12-19: one stroke per track once one stroke wouldn't cover both.
   - Goal: Her Tashkent save draws Line 2 on both tracks at Amir Timur at z15-18 with no Y at the Mirabad junction, Mestre has no jog, and no drawn-gap banner shows.
 - T-7148 [P1] {L:map-look} The drawn gap banner counts only gaps a player sees
@@ -968,7 +968,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions
   - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
   - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
-- T-7152 [P1] {L:track-rework} {after:T-7153} An exact stop click always adds the stop
+- T-7152 [P1] {L:track-rework} An exact stop click always adds the stop
   - Context: Her 12-19: 'always just add the stop and then say if it breaks stuff. it should never refuse for no route to this platform. it can refuse for one way track wrong way'. The grey arrow is a dry run of a different edit; zoomed-out stops have no platform, so they light both directions and share numbers. notes/exact-stops-add-2026-12-19.md.
   - Goal: A stop click adds the stop in the direction it names, refused only for wrong-way one-way track; a stop with no platform yet never shares a number.
   - Other: notes/T-7152.md (her approved rule wording and calls)
