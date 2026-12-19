@@ -44,7 +44,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    trainworld orch 0 asks her in the morning whether NYC's rebuilt data ships in 0.5.0.4 ahead of the US solve. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
    rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
-   plan's 10 units, northeast now named hfd-us-northeast); runs after India, needs 43 GB free (26.9 at 08:35; pre-T6992
+   plan's 10 units, northeast now named hfd-us-northeast); HELD `--until v0.5.0.4` at trainworld orch 4's ask (she playtests NYC on 8800; lift early if it says she's done), needs 43 GB free (26.9 at 08:35; pre-T6992
    goes after India's approval, keep pre-T6814). Tell trainworld orch when done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
