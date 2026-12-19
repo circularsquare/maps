@@ -1,5 +1,7 @@
 # T-5456 L3b plan: the two laps of an end loop are spaced evenly on the stem
 
+**Call made mid-build, 12-19 03:23 (orchestrator, to t6545):** Orchestrator 0: the watch saw 3 runs of your t6545_ tests without a pass. Stop rerunning. Read the code path the failing test drives and write in notes/T-6545.md which is wrong, the test's setup, your change, or the plan's assumption (it is 5 days old), with the line that proves it. Fix that one thing and run once more. If it still fails, report Fate: left with that reasoning instead of trying again.
+
 Read only, 2026-12-14, against master 694901340; nothing run. Sim paths are under `trainworld/sim/src/track/` unless they start with `sim/`. After notes/T-5456-L3-plan.md.
 
 ## The fault
