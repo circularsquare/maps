@@ -31,8 +31,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    ended. **India (T-6992) prepared** by Opus helper (scratch/t6992prep: t6992-in-job.json, kit india.ps1/.cmd,
    one job replacing the 12 held India jobs, which get dropped first; IN 5 and IN 0.5 lines given, not applied;
    scratch fit 2.48/0.191/5.94 -> 2.25/0.149/3.15, expected, will end fit held until `fit_board.py yes IN`; about
-   8 h). Maharashtra's unit didn't settle in the scratch solve: the helper is testing it alone the live way before
-   I queue. Then Pakistan (add mwh's rebuild), SA, BR, HT, CA.
+   8 h). Maharashtra's unit settles alone the live way only just (90 steps, 0.48%); solver fix T-7110 handed to
+   trainworld. **India QUEUED 12-19 ~02:14**: 12 held jobs dropped, t6992-in added, IN 5 and IN 0.5 in borders.json
+   (571acf0ab), runner bohc91wpi (log scratch/orchestrator/rq-run-in.log), queue cores 6; waiting on machine cores
+   (trainworld's Rust builds). At its end: fit board (expect held; `fit_board.py yes IN` if as scratch), close
+   T-6054, India parts of T-5571/T-5059, T-6992; if Maharashtra fails, wait for T-7110 then `-From solve`. Then
+   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
