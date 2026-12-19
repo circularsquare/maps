@@ -173,3 +173,42 @@ Blind railfan audit (gemini_audit.py --no-tools, artifacts/trainworld/gemini/rai
 
 Neon pass 1 (artifacts/trainworld/gemini/b0502-changelog-pass1.md): 20 fixes and repeats folded or hidden, 15 small track fixes grouped under c656, c587 shown again (T-6336 landed again). 0.5.0.1's published wording copied into next.json for 17 items that still read as new.
 Blind reader (b0502-railfan-out.md), then 33 lines reworded by the orchestrator (scratch/orchestrator/cl0502-pass3.json). 47 new lines shown, 7 highlights. T-6462 and T-6201 add their own if they make it.
+
+## 0.5.0.3 hotfix review (2026-12-15)
+
+Neon pass 1, blind reader pass 2, targeted fixes pass 3 (briefs and outputs in artifacts/trainworld/gemini/cl-*.md).
+- Hidden: c666 and c667 (T-6554), folded into c668 (adding or deleting a track moving or overlapping neighbours).
+- Reworded: c658-c665, c668, c669. No highlights (10 lines, flat list). No edited items touched.
+- Blind reader: asked for plainer c663 (long-running games) and a better order (save fixes first); kept area order.
+- Commits with no item, left for the orchestrator to judge: f15fd829f (T-6512, refused dead line / bus stop on rail line could stop the sim), 8f6aa86d9 (T-6550, false track gaps far from the save's start).
+- The start-menu line still reads "update v0.5.0.2: ..." and needs setting for 0.5.0.3.
+
+## 2026-12-15, 0.5.0.3 release pass (helper rel0503prep, release 70fdbab1d)
+
+All 14 items in next.json landed before the cut (9a1e5d8fc), so all ship; none edited by Anita. Briefs, outputs and
+ops: artifacts/trainworld/gemini/rel0503-cl-*.
+- Pass 1 (Neon): c669 hidden (T-6551's old-save passing loop at two-platform terminals: too subtle, and T-6617 still
+  loses Polska's passing track); 5 reworded (c659, c660, c662, c668, c671); c658 moved from community to bug (a save
+  fix, not accounts); track fixes ordered with c668 first; no group, no highlights (11 lines, flat list).
+- Pass 2 (blind reader): PASS WITH FIXES: flagged c661 ("point" reads as a switch), c660 (what is switched), c668
+  (reads as adjectives), c665 (how you save during a load); wanted save fixes higher (kept area order).
+- Pass 3 (Neon, c668 adjusted by the helper so it isn't only at stations): 4 reworded (c660 drops the switching part).
+- Result: 11 shown, 3 hidden (c666, c667, c669). No item for T-6604 (fixes T-6551's unreleased turnback loss).
+
+## 2026-12-18, 0.5.0.4 release pass (helper rel0504prep, reviewed e5758c889)
+
+Items c672 to c788 (117) went through the passes; none had Anita's `edited` wording. Briefs, outputs and ops:
+artifacts/trainworld/gemini/rel0504-cl-*. Final preview: rel0504-cl-preview3.md. The start-menu line is not set (still "update v0.5.0.2: ...").
+- Pass 1 (Neon): 45 hidden in all (2 were hidden already): speed items folded into four lines (previews, loading sooner, stop edits, panning), exact-stops way-back fixes folded into c772, T-6668 old-save lines into c781, T-6900 and T-6318 pairs folded, fixes of unreleased work hidden (c726, c739, c720, c780), c709 hidden (only behind localExtras). Two collapsed groups: "track bug fixes" (c789) and "map bug fixes" (c790). 8 highlights.
+- Pass 2 (blind reader): PASS WITH FIXES: "bundle", "joints", "set to A", "lay" for crossovers, "open lines", "passed stops" flagged; loop and terminal fixes sat in track; wanted the old-save change in the highlights.
+- Pass 3 (Neon, then adjusted by the helper): 12 rewords, c781 reworded shorter and highlighted, c787 reworded to "clicking a city bubble shows its trips to other cities right away, while calculating trips" and taken out of the highlights (c696 and c677 moved to scheduling, c741 into the track fixes group). Kept the game's "A" as is; "passed stations" kept.
+- Result before later landings: 74 lines shown plus 2 groups, 45 hidden, 8 highlights. c791 (Snap beside track spacing, still raw wording) and c792 landed after the reviewed commit and were not passed; the next pass must cover them.
+- Not changed: no memory claim in the list.
+
+## 2026-12-19, 0.5.0.4 second pass (helper cl0504, items c793 to c833)
+
+41 items landed after the 12-18 pass (c791 and c792 had only been given a pass-1 touch). Briefs, outputs and ops: artifacts/trainworld/gemini/rel0504b-*. None had Anita's `edited` wording.
+- Pass 1 (Neon, rel0504b-ops1.json): 17 hidden or folded (high-speed look churn T-7091, T-7028, T-7004, T-6967, T-6998, T-7021, T-7008, T-7029; hover/tooltip detail c810; follow-ups folded into c675, c683, c770, c771, c785, c813, c814), 12 kept at top level, 8 under "track bug fixes", 4 under "map bug fixes". Highlight c785 swapped for c793 (18,000 more attractions).
+- Pass 2 (blind reader): PASS WITH FIXES: "v0.4 turning", "one-way blocks", "open lines", c791 wording, the 10% line, group "keep a single line"; wanted Syria/Lebanon/Jordan highlighted and five turnback/capacity items out of the fix group.
+- Pass 3 (written by the helper, rel0504b-ops3.json): 9 rewords; c791 moved into the track fixes group; c768, c731, c704 moved to top level in Track. Kept "v0.4 turning" (approved term). Not highlighted: Syria/Lebanon/Jordan (8 highlights already).
+- Result: 100 shown (incl. 2 collapsed groups), 62 hidden, 8 highlights: c781, c758, c715, c680, c675, c793, c699, c745. Final preview: rel0504b-preview3.md. The start-menu line is still "update v0.5.0.2: ...".
