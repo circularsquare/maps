@@ -1,5 +1,7 @@
 # T-7166 plan: players add and remove line palette colors
 
+Orchestrator calls (recorded): (1) auto-pick for new lines keeps the built-in `LINE_PALETTE`; (2) no "Reset to defaults" control. "Not asked for" 1 and 2 below are answered by these.
+
 Does what she asked (12-19): a + square and an x square in the picker's swatch grid, same shape as the swatches. No goal is touched (no refusal, rollback or undone edit). No track-rule rows added or removed.
 
 ## 1. Model
@@ -14,7 +16,8 @@ Does what she asked (12-19): a + square and an x square in the picker's swatch g
 ## 2. Behavior
 
 - **+** (`.swatch` shape, 24px, a "+" glyph in place of a color) adds the picker's current color (the hex shown) to the end of the list. A color already in the list is not added twice (the + does nothing). No cap beyond the grid wrapping.
-- **x** (same shape, an "x" glyph) arms removal. While armed: the x square takes the `.on` accent border, every swatch gets a dashed outline or the cursor shows a cross (CSS only, one class `removing` on `.cpick-presets`). Clicking a swatch removes that color and **ends the mode (one removal)**. Clicking x again, or pressing Escape, cancels. Why one removal: her words are "you can click any other palette color to remove it"; simplest to state and a stray click later can't delete anything. If she wants several in a row she clicks x again.
+- **x** (same shape, an "x" glyph) arms removal. While armed: the x square takes the `.on` accent border, every swatch gets a dashed outline or the cursor shows a cross (CSS only, one class `removing` on `.cpick-presets`). Clicking a swatch removes that color and **ends the mode (one removal)**. Clicking x again cancels. No Escape handler (check item, verified: LineTitle.tsx:95 and GroupInspector.tsx:92 close the whole editor on a capture-phase Escape unless the target is in `.name-edit`, so an Escape in the picker would close the editor; x again is enough). Why one removal: her words are "you can click any other palette color to remove it"; simplest to state and a stray click later can't delete anything. If she wants several in a row she clicks x again.
+- Load validation: in ui.ts, next to the `foldedSettings` check (line ~325), keep `saved.palette` only if it is an array of `#rrggbb` strings (lowercased); else `null` (defaults). `[]` is valid.
 - Armed mode also ends when the picker closes (it is local `useState` in `ColourPicker`, nothing stored).
 - Defaults are removable like any color (her words). There is no "restore defaults" control (see "Not asked for" 2).
 - **Every color removed**: the row shows only + and x. x does nothing and is dimmed (`disabled`) when the list is empty. + still works. The stored value is `[]`, which is kept (not read as "defaults"), so an emptied palette stays empty after reload. The hue strip, area and hex box are unaffected, so a color can always be picked.
@@ -74,7 +77,11 @@ Both in `i18n/messages/en.json` (and `i18n/context.json` entry) with the usual t
 - `trainworld/app/src/ui/inspector/GroupInspector.tsx#GroupInspector`
 - `trainworld/app/src/ui/style-main.css` (`.cpick-presets` armed class, `.swatch.add`, `.swatch.rm`, disabled)
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
-- Docs: the wiki/doc line for the picker if one names the swatches (`docs/ui-panels.md` grep "swatch"; edit only if it lists them).
+- Docs: `trainworld/docs/ui-inspectors.md` (line ~315, "the palette swatches": add the + and x squares and the stored palette). Not ui-panels.md (check item, verified).
+
+## Check items not taken
+
+None; all three taken (Escape: dropped the handler; doc file: ui-inspectors.md; load validation: added).
 
 ## 10. Tests, done command, estimate
 
