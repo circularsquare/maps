@@ -45,7 +45,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
    **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
    72 steps, Maharashtra 57 -> 50 on today's inputs (the 90 was older inputs), per-pack commuters within 9e-5; pairs
-   up to 3.4% (Japan). Tree t7110 is trainworld orch 12's to land (its demand suite still unrun).
+   up to 3.4% (Japan). LANDED a874ae3b0 (trainworld orch 14); each country's next solve takes it (SA's job froze sim before it; HT's will have it).
 4. **US (T-6814).** 12-19: NYC riders check done by trainworld (review/riders-20261218-224530-nyc.md): rail 12.01M ->
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    Her answer 12-19 (via trainworld orch 4): "yes NYC rebuild with no cut is ifne though im confused why we didnt have the rest of us rebuilt with it", so NYC ships in 0.5.0.4. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
