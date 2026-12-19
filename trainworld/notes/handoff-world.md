@@ -37,6 +37,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (trainworld's Rust builds). At its end: fit board (expect held; `fit_board.py yes IN` if as scratch), close
    T-6054, India parts of T-5571/T-5059, T-6992; if Maharashtra fails, wait for T-7110 then `-From solve`. Then
    prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA. India STARTED 02:46 (kit log artifacts/trainworld/t6992-run.log).
+   Disk under 30 GB (12-19 03:50): after India is approved, drop data/work/pre-T6992 (about 12.9 GB unique).
    **T-7110 real-unit checks are mine** (trainworld orch 0 asked; it lands on my verdict, keeps tree t7110): when the
    world cores free (after India), resume the India-prep helper (it knows scratch/t6992prep/mumstage.py) on t7110's
    build against the done-when at the top of notes/T-7110-plan.md.
