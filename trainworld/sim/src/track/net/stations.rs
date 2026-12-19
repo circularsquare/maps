@@ -213,7 +213,7 @@ impl Network {
             geom::pos_at(pieces, along.s(len).clamp(0.0, len)).2
         };
         let along = one_for_travel(th);
-        let w = self.slot_way(piece, slot);
+        let w = self.laid_way(piece, slot);
         match (w & WAY_AB != 0, w & WAY_BA != 0) {
             (true, false) => along,
             (false, true) => 3 - along,

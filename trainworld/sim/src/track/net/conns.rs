@@ -9,7 +9,7 @@
 //! in any order need no carrying, and such pairs are left out when a save is written (`live_conns`).
 
 use super::*;
-use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::params::TRACK_PITCH_M;
 use crate::track::tracks::{Join, Tracks};
 
@@ -1588,14 +1588,12 @@ impl Network {
     }
 
     pub(in crate::track) fn partner_way(&self, end: usize, (e, w, slot): (u32, usize, usize)) -> u8 {
-        let recs = self.edge_recs[e as usize].recs();
-        let way = recs[slot].way;
-        let way = if recs.len() == 1 {
+        let t = &self.edge_recs[e as usize];
+        let way = if t.recs().len() == 1 {
+            let way = t.recs()[slot].way;
             if way == WAY_AB || way == WAY_BA { way } else { 0 }
-        } else if way != 0 {
-            way
         } else {
-            default_way(recs.len(), slot, self.right_hand)
+            t.way(slot, self.right_hand)
         };
         Self::oriented_way(way, end == w)
     }

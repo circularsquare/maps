@@ -51,6 +51,26 @@ fn t6108_wide_track_keeps_its_way_after_edits() {
             assert_eq!(a.w.net.slot_ways(p)[slots[i]], WAY_BA, "rh {rh}: linked single leaves {p} westbound");
         }
     }
+
+    // T-7054: `Tracks::new` derives default partners from `compile::default_way` via `Tracks::pairs` for every count.
+    for n in 1u8..=16 {
+        let t = Tracks::new(n);
+        assert!(t.valid(), "n={n}: valid");
+        let partners: Vec<Option<u8>> = t.recs().iter().map(|r| r.partner).collect();
+        for rh in [true, false] {
+            let mut repaired = t.clone();
+            repaired.repair(rh);
+            let rep_partners: Vec<Option<u8>> = repaired.recs().iter().map(|r| r.partner).collect();
+            assert_eq!(partners, rep_partners, "n={n} rh={rh}: Tracks::new matches repair");
+        }
+    }
+    let p = |n: u8| Tracks::new(n).recs().iter().map(|r| r.partner).collect::<Vec<_>>();
+    assert_eq!(p(1), vec![None]);
+    assert_eq!(p(2), vec![Some(1), Some(0)]);
+    assert_eq!(p(3), vec![Some(2), Some(1), Some(0)]);
+    assert_eq!(p(4), vec![Some(3), Some(2), Some(1), Some(0)]);
+    assert_eq!(p(5), vec![Some(1), Some(0), Some(2), Some(4), Some(3)]);
+    assert_eq!(p(6), vec![Some(1), Some(0), Some(3), Some(2), Some(5), Some(4)]);
 }
 
 /// T-4980, T-5062: on a 4-track piece, placing one platform by pointer picks the track under the pointer directly
@@ -77,6 +97,75 @@ fn t4980_one_platform_pick_on_quad_reads_slot_way() {
             assert_ne!(sd.one, 0, "rh {rh} slot {slot}: derived one-track way");
             assert_ne!(ways[slot] & Network::platform_way(along, (sd.one - 1) as usize), 0, "rh {rh} slot {slot}: derived way {} matches slot way {}", sd.one, ways[slot]);
         }
+    }
+}
+
+/// T-7054: a single platform on a held track (loop widened before Construct) keeps its track's laid way across
+/// blueprint, save/load, and Construct; a 3-track middle (laid two-way) keeps master's four pinned directions.
+#[test]
+fn t7054_held_track_platform_keeps_its_way() {
+    let setup = |rh: bool, sides: &[i32]| -> (TrackApi, u32, usize, u8) {
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let s0 = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+        assert_eq!(a.add_station(2, s0, 2000.0, 0.0, 300, "Loop".into()), 0, "{}", a.issues());
+        let loop_st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
+        let (e, _) = a.w.net.anchor_of(loop_st).unwrap();
+        assert_eq!(a.remove_station(loop_st), 0, "{}", a.issues());
+        let key = a.w.net.edge_recs[e as usize].recs().iter().find(|r| !r.planned).unwrap().key;
+        for &side in sides {
+            assert_eq!(a.add_track(&[e], side), 0, "rh={rh} side={side}: {}", a.issues());
+        }
+        let slot = a.w.net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+        assert!(a.w.net.edge_recs[e as usize].holds(slot), "rh={rh} sides={sides:?}: old track stays held");
+        let want_way = if rh { WAY_AB } else { WAY_BA };
+        (a, e, slot, want_way)
+    };
+
+    for rh in [true, false] {
+        // 1. Widened to 3 tracks (held at slot 1, own laid way != default_way(3, 1)), 6 tracks (held at slot 1,
+        //    old half-split wrong), and 6 tracks with a left track added (held at slot 2, own laid way != default_way(6, 2)).
+        for sides in [&[1][..], &[1, 1, 1, 1][..], &[-1, 1, 1, 1][..]] {
+            let (mut a, e, slot, want_way) = setup(rh, sides);
+            let want_one = if want_way == WAY_AB { 1 } else { 2 };
+            let mid = a.w.net.edge_len[e as usize] * 0.5;
+            let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
+            let k = kk(a.w.net.frame().scaled(), y);
+            let off_y = a.w.net.edge_recs[e as usize].slot_off_m(slot) * k;
+            assert_eq!(a.add_station_as(3, e, x, y, 100, "Held".into(), super::stations::TEMPLATE_SINGLE, 1, x, y + off_y), 0, "rh={rh} sides={sides:?}: {}", a.issues());
+            let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
+            let bp_one = a.w.net.station_one(st);
+            assert_eq!(bp_one, want_one, "rh={rh} sides={sides:?}: blueprint station_one matches laid way");
+
+            // Save & load while still held preserves station_one.
+            let mut b = api(rh);
+            assert!(b.load(&a.save()), "rh={rh} sides={sides:?}: load");
+            assert!(b.w.net.edge_recs[e as usize].holds(slot), "rh={rh} sides={sides:?}: loaded still held");
+            assert_eq!(b.w.net.station_one(st), bp_one, "rh={rh} sides={sides:?}: loaded station_one unchanged");
+
+            // Construct keeps station_one and matches the constructed slot's running way.
+            assert_eq!(a.construct_all(), 0, "rh={rh} sides={sides:?}: {}", a.issues());
+            assert_eq!(a.w.net.station_one(st), bp_one, "rh={rh} sides={sides:?}: constructed station_one unchanged");
+            assert_eq!(a.w.net.slot_ways(e)[slot], want_way, "rh={rh} sides={sides:?}: constructed slot_way");
+        }
+    }
+
+    // 2. 3-track middle (laid two-way): pinned master values for (east/west, rh true/false) stay unchanged on saves.
+    for (x0, x1, rh, pinned) in [
+        (0.0, 3000.0, true, 2u8),
+        (0.0, 3000.0, false, 1u8),
+        (3000.0, 0.0, true, 1u8),
+        (3000.0, 0.0, false, 2u8),
+    ] {
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 3, false), 0, "{}", a.issues());
+        let e = piece(&a, node_near(&a, x0, 0.0), node_near(&a, x1, 0.0));
+        let mid = a.w.net.edge_len[e as usize] * 0.5;
+        let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
+        assert_eq!(a.add_station_as(3, e, x, y, 100, "Mid".into(), super::stations::TEMPLATE_SINGLE, 1, x, y), 0, "{}", a.issues());
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
+        assert_eq!(a.w.net.station_one(st), pinned, "x0={x0} x1={x1} rh={rh}: 3-track middle keeps master direction");
     }
 }
 

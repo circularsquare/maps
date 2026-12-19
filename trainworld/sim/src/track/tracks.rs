@@ -200,43 +200,39 @@ impl Tracks {
     }
 
     /// `n` tracks (1 to 16) with the defaults: keys in slot order, every way unset and every join `Auto`, partners
-    /// as `default_way` lays the ways (doubles side by side, 4 tracks 0-3 and 1-2 for `left, left, right, right`, and
-    /// for odd `n >= 3` the middle track its own partner).
+    /// derived from `default_way` through `Tracks::pairs`.
     pub fn new(n: u8) -> Tracks {
-        let partner = |k: u8| match n {
-            1 => None,
-            4 => Some(3 - k),
-            _ if n % 2 == 1 => {
-                let mid = n / 2;
-                if k == mid {
-                    Some(mid)
-                } else {
-                    let idx = if k > mid { k - 1 } else { k };
-                    let pidx = idx ^ 1;
-                    Some(if pidx >= mid { pidx + 1 } else { pidx })
-                }
+        let mut t = Tracks(
+            (0..n).map(|k| TrackRec { key: k, way: 0, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }).collect(),
+            vec![],
+            false,
+            vec![],
+        );
+        if n >= 2 {
+            let ways = t.ways(true);
+            for (s, o) in t.pairs(&ways).into_iter().enumerate() {
+                t.0[s].partner = o.map(|j| t.0[j].key);
             }
-            _ => Some(k ^ 1),
-        };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }).collect(), vec![], false, vec![])
+        }
+        t
+    }
+
+    /// Slot `slot`'s laid way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s.
+    pub fn way(&self, slot: usize, right_hand: bool) -> u8 {
+        let w = self.0[slot].way;
+        if w != 0 { w } else { default_way(self.0.len(), slot, right_hand) }
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
     /// way needs the network (`Network::slot_ways`).
     pub fn ways(&self, right_hand: bool) -> Vec<u8> {
-        let n = self.0.len();
-        self.0.iter().enumerate().map(|(s, t)| if t.way != 0 { t.way } else { default_way(n, s, right_hand) }).collect()
+        (0..self.0.len()).map(|s| self.way(s, right_hand)).collect()
     }
 
     /// Each slot's running way (`WAY_*`) on a piece of two or more tracks: laid way, or both ways while held until
     /// Construct (`holds`).
     pub fn run_ways(&self, right_hand: bool) -> Vec<u8> {
-        let n = self.0.len();
-        self.0
-            .iter()
-            .enumerate()
-            .map(|(s, t)| if self.holds(s) { WAY_AB | WAY_BA } else if t.way != 0 { t.way } else { default_way(n, s, right_hand) })
-            .collect()
+        (0..self.0.len()).map(|s| if self.holds(s) { WAY_AB | WAY_BA } else { self.way(s, right_hand) }).collect()
     }
 
     /// Ways and partners as the model holds them, run whenever tracks are laid or ways change (`set_edge`). A bundle's

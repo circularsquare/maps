@@ -4,6 +4,12 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::PlatformAt;
 
+/// Default running way (`compile::default_way`: 1 a to b, 2 b to a, 3 both) for slot `slot` of an `n`-track bundle.
+#[wasm_bindgen]
+pub fn default_track_way(n: usize, slot: usize, right_hand: bool) -> u8 {
+    crate::track::compile::default_way(n, slot, right_hand)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// An edge's one-way flag as the player set it: 0 not set, 1 a to b only, 2 b to a only, 3 both

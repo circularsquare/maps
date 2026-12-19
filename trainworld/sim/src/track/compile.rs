@@ -324,11 +324,11 @@ impl Network {
         t.run_ways(self.right_hand)
     }
 
-    /// Way (`WAY_*`) of one `slot` on piece `e` (`slot_ways(e)[slot]` without allocating).
-    pub fn slot_way(&self, e: u32, slot: usize) -> u8 {
+    /// Laid way (`WAY_*`) of one `slot` on piece `e` (single track's from `edge_way`; on 2+ tracks `Tracks::way`,
+    /// ignoring `holds`).
+    pub fn laid_way(&self, e: u32, slot: usize) -> u8 {
         let t = &self.edge_recs[e as usize];
-        let recs = t.recs();
-        let n = recs.len();
+        let n = t.recs().len();
         if slot >= n {
             return 0;
         }
@@ -339,11 +339,16 @@ impl Network {
                 _ => WAY_AB | WAY_BA,
             };
         }
-        if t.holds(slot) {
+        t.way(slot, self.right_hand)
+    }
+
+    /// Way (`WAY_*`) of one `slot` on piece `e` (`slot_ways(e)[slot]` without allocating).
+    pub fn slot_way(&self, e: u32, slot: usize) -> u8 {
+        let t = &self.edge_recs[e as usize];
+        if slot < t.recs().len() && t.recs().len() > 1 && t.holds(slot) {
             return WAY_AB | WAY_BA;
         }
-        let r = &recs[slot];
-        if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }
+        self.laid_way(e, slot)
     }
 
     /// Piece `e` of two or more tracks runs ways other than the running side's (`Tracks::own_ways`).
