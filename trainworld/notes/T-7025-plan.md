@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 02:11 (orchestrator, to t7025):** Orchestrator 0: review findings: artifacts/trainworld/claude-reviews/t7025-code.md (FAIL). Fix all five: (1) the shared field holds ribbon metres and double metres and the shader can't tell them apart when bands fold or are off: give the outside-ribbon term its own source so it never reads ribbon metres; (2) trains on ribbon lines must not move against master; (3) Traffic view hover and click must stay on ribbon lines; (4) picking and chevrons use the shader's exact width rule; (5) keep the 30 m fade points out of Rail::chainages (it feeds chords, crossings and gaps): a sampling-only helper for sample_into and mid_chainages. No width changes. Then rerun your checks, redo the zoom sheet, and report. If a fix would change a rule the plan sets, stop and ask with question.py instead.
 
+**Call made mid-build, 12-19 02:43 (orchestrator, to t7025):** Orchestrator 0: re-review FAIL, two findings (artifacts/trainworld/claude-reviews/t7025-code2.md): (1) the one-way arrows' width misses LINE_K, so arrows drift off their singles at mid zoom: take the width from the same helper the shader uses; (2) the double shift picks its blend weight by testing midPx !== 0, a new special case: use the band's own line count instead. Fix both at the root, rerun checks and the zoom sheet (include a one-way single), and report.
+
 ## Design round d7025, 12-19 (Opus planner; replaces the 12-18 re-plan below)
 Read only. Master e45406ac9 (code), her split shot on the 8800 build 9943e350e served from my own port 6157. Her words:
 23:41 (a-2026-12-18-50, "i want it to be fixed ... why did shifting the endpoint of the single tracks not work? ...
