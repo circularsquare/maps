@@ -1,41 +1,53 @@
-**Plan check: T-7031 (Neon plan, `trainworld/notes/T-7031-plan.md`). CHECK: FAIL.** The plan fixes a cause that isn't what made T-6574's landing fail. A much smaller fix in one file covers the real cause.
+**Plan check of T-7031** (the revised plan is `trainworld/notes/T-7031-plan.md`)
 
-**What actually failed.** The finish log is `artifacts/trainworld/finish-t6574-20261218T233733.log`.
-- Lines 462-466: master moved, by notes only. `landTree` already copes with that. It printed "master moved from a210d0c82 to ce94bd64b: only notes or docs, keeping checks", rebased, and went again without counting an attempt (`trainworld/checks/agent-tree.mjs:1034`, `:1045`, `:1008-1011`).
-- Lines 473-480: the second `git merge --ff-only` failed with `Unable to create '.../.git/index.lock': File exists`. Some other git process held the main tree's index lock at that moment.
-- Master had not moved at that point. So `agent-tree.mjs:1075` took the not-moved branch, found no blockers, and failed at `:1084` with "git refused for another reason; land again".
-- The fault is a merge that is not retried when the main index is briefly locked. Master moving was not the problem; the existing notes-only retry handled it.
+The earlier check (`HEAD:trainworld/notes/T-7031-check.md`) failed the first plan and asked for a bounded retry on `.git/index.lock` in `landTree`. The revised plan does exactly that: it changes one function in `trainworld/checks/agent-tree.mjs` and adds one test file. Checked against the code on master:
 
-**Problems with the plan as written:**
-- **It doesn't cover the real cause.** Any git process that writes the main tree's index takes `index.lock` and can still break the merge. That includes the orchestrator's `git add`, `checks/keep_hunks.py` staging (which the plan runs outside the lock: plan line 27, `docs/orchestrator/landing.md:44`), `git stash` and a Gemini orchestrator's raw `git commit`. The plan wraps only commits, and only those that go through the new command.
-- **It blocks commits during merge windows** (plan lines 26-27).
-  - `commitOnMaster` calls `holdLanding([])`. `takeLock` then fails at once on a window (`agent-tree.mjs:1163`), and a window lasts up to 120 minutes (`:20`).
-  - Today an orchestrator commit during a window is harmless: notes-only moves are re-used without redoing the checks.
-  - Under the plan, the orchestrator can't commit plans for up to two hours.
-  - `add_plan_call` refuses too, so a mid-build call never reaches the task's plan on master, where the close check reads it (`docs/orchestrator/agents.md:39`).
-- **It blocks the orchestrator for a long time.**
-  - `landing.lock` stays held through the quick checks, the held-saves check, sometimes full Rust tests, and across the remaining trees of a multi-tree round (`agent-tree.mjs:1051-1057`, `:1174-1176`). That can run 10-30 minutes.
-  - `say` and `resume` would block for up to 30 minutes (plan line 17).
-  - The new `agent-tree.mjs commit` would outlast the 2-minute default tool timeout. If the tool kills it, the `process.on('exit')` release never runs and the lock is left behind until the dead-pid check clears it.
-- **It is bigger than the problem.** It touches 8 files: a new CLI subcommand, moving `landing_lock` into `shared_lock.py`, rewiring `tasks.py`, a new commit rule in `landing.md`, and three test files. The real failure needs a bounded retry in one function.
+- **Cause.** The only merge into the main tree is `agent-tree.mjs:1074`. When that merge fails and master hasn't moved, the code falls through to `:1084` ("git refused for another reason"). The plan's `ffMerge` replaces exactly that `try`/`catch`.
+- **Master moving.** On `moved` the plan keeps `previous = base; continue` (`:1075-1077`). That reaches the existing notes-only re-use (`:1034`, `:1045`, `notesOnlyMove` at `:1008-1011`) without spending an attempt.
+- **Earlier gaps.** All five are closed:
+  - The cause is now the right one.
+  - No commit waits on `landing.lock`, so merge windows no longer block orchestrator or `add_plan_call` commits.
+  - Nothing blocks `say` or `resume`.
+  - Every writer to the main index is covered (`git add`, `keep_hunks.py`, `git stash`, raw Gemini commits), because the merge itself retries.
+  - The worker may run both done commands: `node_test_form` at `tools/worker_allowlist.py:208-210` matches `node --test trainworld/checks/landings.test.mjs`.
 
-**Verdicts, one per question:**
-1. simpler exists: in `landTree` (`trainworld/checks/agent-tree.mjs:1074-1084`), when the ff merge fails, master is unchanged and git's error names `index.lock`, wait a few seconds and retry the merge a bounded number of times. If the other process was a commit, master has moved by the next try, and the existing notes-only re-use rebases without redoing the checks. That is one file and one test, and it covers every writer to the main index. No new commit command, no lock in `tasks.py`, and no merge-window regression.
-2. edit time ok: tooling only.
-3. derived state: none.
-4. visible: as asked (nothing a player sees).
-5. limits: ok. No speed or memory numbers, and nothing removed. The plan's new 30-minute wait in `say` and `resume` is a new blocking limit on the orchestrator, covered under gaps.
-6. gaps:
-   - The cause is wrong (the log lines above).
-   - Merge windows now refuse orchestrator commits and plan-call commits.
-   - Long blocking in `say`, `resume` and the new commit command, plus the Bash timeout leaving a held lock.
-   - `keep_hunks.py`, `git add` and raw Gemini commits are not covered.
-   - The plan never says whether the worker may run its own done commands (`tools/worker_allowlist.py` is not checked).
-   - The readers list is otherwise complete against my search: `run_commit.py` and `tasks.add_plan_call` are the only automated commit paths on master.
-   - Goals: the task has no goal tag, so none apply.
+**Answers:**
 
-VERDICT: FAIL - redo simpler: retry `git merge --ff-only` in `landTree` when it fails on a transient `.git/index.lock` while master is unchanged (bounded, a few seconds apart), and lean on the existing notes-only re-use for any commit that lands meanwhile.
+1.
+VERDICT: simplest
+The plan is the bounded retry the earlier check named. A git merge that fast-forwards takes the index lock before it updates anything, so a lock failure leaves nothing half-done and retrying is safe. Deleting the lock file is correctly left out.
 
-simpler exists: a bounded index.lock retry of the ff merge in `trainworld/checks/agent-tree.mjs` landTree (one file, one test), in place of routing every commit through `landing.lock`.
+2. edit time ok
+Tooling only. The worst case is about 5 × 2-3 s of waiting while `landing.lock` is held, and only when the index is locked.
 
-CHECK: FAIL
+3. derived state: none
+
+4. visible: as asked
+Players see nothing.
+
+4b. limits: ok
+No speed or memory numbers, nothing removed, no track rule rows.
+
+5. gaps: 4 small fixes, listed below.
+   - **The task text no longer matches.** T-7031's title and Goal (`trainworld/TASKS.md:1167-1169`) still say "Commits on master wait while a landing holds its lock" and "...wait for landing.lock". The orchestrator should rewrite both to the new invariant, something like "A landing's merge waits out a brief index lock instead of failing". Otherwise the close check judges the task against a design that was dropped.
+   - **Test setup.**
+     - The ff-merge tests need a branch called `master`, since `ffMerge` reads `rev-parse master`. The current tests create repos with a bare `git init -q` (`landings.test.mjs:30`, `:65`), which names the branch after the machine's default. Use `git init -q -b master` in the new tests.
+     - Tests 1, 2 and 4 make commits, so they need `-c user.name=t -c user.email=t@t` or local config. The existing tests never commit, so there is nothing to copy for this.
+     - Test 2 should move master from the `onRetry` or `sleep` hook the plan already provides.
+   - **Error output in `land` mode.** When `LOG` is unset, `gitLoud` runs git with `stdio: 'inherit'` (`agent-tree.mjs:97`), so the caught error carries no stderr. `ffMerge` must capture stderr to see the `index.lock` text, and must then print it itself, or a `land` failure loses git's message. The plan covers this for `LOG`; the builder should also echo the output when `LOG` is unset.
+   - **Same rule, third copy.** The same index.lock retry already exists twice in Python: `pipeline/run_commit.py:157-161` and `:399-401` (6 tries, 2 s apart), and `tools/tasks.py:440-447`. The new JS copy is fine, since the languages differ. It should use the same 6 tries and 2 s, and the builder's report should name the copies so the code health review can file a fold (trainworld/CLAUDE.md "One copy per rule").
+   - **Readers.** These match my search: `landTree` is defined at `:1023` and its single merge is at `:1074`. Nothing else in `checks/` imports or copies that merge. No doc quotes the "refused for another reason" message, so nothing else needs changing.
+   - **Other items.** No new mode, option or setting, so the run-the-whole-suite-with-it-on step doesn't apply. No edit pricing is involved. The plan doesn't touch anything T-6017 changes.
+
+6. goals: none further away
+T-7031 has no goal tag. This change adds no refusal or rollback a player could meet; it removes a landing failure, so Track 4 and Track 9 are unaffected.
+
+**Fixes for the builder's brief:**
+1. The orchestrator rewrites T-7031's title and Goal to the index-lock retry.
+2. The new tests use `git init -q -b master` and set a commit identity.
+3. `ffMerge` prints git's captured error in `land` mode as well as writing it to `LOG`.
+4. Use 6 tries 2 s apart to match `run_commit.py` and `tasks.py`, and name those copies in the report.
+
+The tools I had here couldn't write files (Write is disabled), so this check is only in this reply. Whoever saves it as `trainworld/notes/T-7031-check.md` should copy it from here.
+
+CHECK: PASS WITH FIXES

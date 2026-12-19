@@ -1,57 +1,48 @@
-The plan is sound in outline, but it needs fixes before launch. Two of them matter most:
+I went through the revised T-7030 plan against the code on master. The earlier check's six fixes are all in. Three new gaps came up, so the result is pass with fixes.
 
-- **Too many build checks.** The plan checks the build three ways, and one of those checks reads a value the game doesn't have. The entry bundle name alone is enough.
-- **The failing path stays unguarded.** The run that went wrong was bench2's scratch probe, and the plan changes nothing that makes the next probe safer.
+**Earlier gaps, each closed:**
+- **Build check:** now the entry bundle name alone. The `build.json` fetch and `tw.version` are gone (plan lines 11 and 24).
+- **One stamp reader:** `readDistIdentity` replaces `perf_bench.mjs:721-725` and the inline read at `edit_bench.mjs:1157`.
+- **T-7011 rerun brief:** named as a caller, and `resolveProfileFrames` is dropped (plan lines 14 and 59).
+- **Server CLI:** prints a `127.0.0.1` URL, and the port probe is kept only as a backstop. The three missing readers are now listed (plan lines 47-50).
+- **`r1`:** `fps_bench` keeps its own `r1` (`fps_bench.mjs:49`), so its JSON still writes `null`.
+- **Path check:** `safePath` (`fps_bench.mjs:124-130`) replaces `static-serve.mjs:25`. The `dist2` case is in unit test 2.
+- **Commands:** allowed by the allowlist: `node --test` at `worker_allowlist.py:210`, `node --check` at `:365`, `checks/*.mjs` at `:287-289`.
 
-**1. Simpler model.** One identity signal is enough: the page's entry bundle name, compared with `dist/index.html`. The name is content-hashed, and a Vite dev page has no `assets/index-*.js`, so it gets refused anyway.
-- `window.tw?.version` does not exist. The `tw` object at `trainworld/app/src/main.ts:1144` has no `version`. `VERSION` only lives in `app/src/game/buildInfo.ts:11`. So the plan's "refuses `version === "dev"`" check can never fire.
-- `fetch('./build.json')` from the page adds a request that `perf_bench` counts. Its `onRequest` (`tools/perf_bench.mjs:240-243`) adds to `st.bytes` and `st.requests`, so every run would differ slightly from the baseline. On a dev server the same fetch gets a non-JSON reply.
-- `readDistIdentity` would be a second reader of `build.json`/`perf-build.json`. `perf_bench.mjs:722-723` already reads them. Keep one reader in `bench_gate.mjs` and have `perf_bench` use it.
+VERDICT: simplest
+- One shared serve, verify and source-map module, used by the three bench tools. The check reads only `document.scripts`. A built dist's entry is `./assets/index-B9doxZ6K.js` (`perfbench/dist/b-master-e27bec4/index.html:29`), which a Vite dev page never has.
+- On the edge: writing its own source-map decoder (VLQ: the compact encoding source maps use for positions) adds about 50 lines. It is still simpler than adding a dependency.
 
-VERDICT: simpler exists: the identity check is the bundle name alone (drop the `build.json` fetch and `tw.version`), with one shared reader of the dist's stamp files.
+edit time ok
+- No app or sim code changes. The source-map decode runs in Node after a run.
 
-**2. Edit time.** No app or sim code changes. The source-map decode runs only in Node, after a run.
+derived state: none
+- The stamp files and maps are read from disk and cached for one process. The port check is live.
 
-VERDICT: edit time ok
+visible: as asked
+- Hidden maps exist only in `perf_bench` scratch dists. `deploy.py` builds don't change.
 
-**3. Derived state.** Source maps are read from disk and cached for the length of one process only. The port check is live.
+limits: ok
+- `duration > 50` is the long-frame cut the task's Goal names, not a pass mark. No penalty, rule or test limit is removed. No track rule rows are added or changed.
 
-VERDICT: derived state: none
+gaps: the `perf_bench` ledger label gets overwritten; the AWS edit bench keeps the fixed-port pattern; the optional stamp file isn't stated
+- **Ledger rows get the wrong label.** `perf_bench run` spreads the stamp into every ledger row after the label: `{ date, label, ...info, ... }` (`perf_bench.mjs:777`). Today `buildInfo` returns only `{ build, commit, wasm }` (`:724`). Swapped in as written, `readDistIdentity` also returns `label`, `bundle` and `version`, so `perf-build.json`'s label replaces the `--label` given on the command line. That breaks `perf_bench published <label>`, which matches on `r.label` (`:841`), and changes the labels the baseline and trend tables show (`:786`, `:675`).
+  - Fix: `run` and `compare` take only `{ build, commit, wasm }`, plus `bundle` if it is wanted on purpose. Never the stamp's `label`.
+- **The AWS edit bench still has the T-7011 failure shape.** The plan's readers list says `bench.sh:88` "fails fast if 6158 is busy". It doesn't.
+  - `bench.sh:88` starts `static-serve.mjs $d 6158 &` in the background, so a failed bind stops nothing.
+  - `:91` then runs `edit_bench --url http://127.0.0.1:6158/`, and the `--url` path has no page check.
+  - Also, the usage line at `edit_bench.mjs:6` still suggests `--url http://localhost:PORT/`.
+  - Fix: change `bench.sh:88-92` to `REQLOG=… edit_bench.mjs --dist $d …`, which serves on a free port and checks the page. `serveStatic` already reads `REQLOG` by default (`static-serve.mjs:17`). Change the usage line to `127.0.0.1`. Add `bench.sh` to the plan's files and to its readers table.
+- **`perf-build.json` must be optional.** `fps_bench` takes any dist. A plain `vite build` writes only `build.json` (`vite.config.ts:266`); only `perf_bench build` writes `perf-build.json` (`perf_bench.mjs:228`).
+  - The plan says only that a missing entry bundle throws.
+  - Fix: state that missing stamp files give nulls, as `buildInfo` does today (`:722-723`), and cover that in unit test 3.
+- **Real source maps are only tested on a synthetic file.** The unit tests use a hand-made map, and nothing runs the mapper on a real build's `.js.map` files.
+  - Likely fine: `vite.config.ts:338` rewrites chunk code without a map, but pads it to the same length, so positions hold.
+  - Fix: name where it is first checked. The T-7011 rerun builder (or the first `perf_bench build` after landing) resolves one long frame in the page bundle and one in a worker bundle to a `src/*.ts` file before relying on the mapper.
+- **Nit:** the plan cites `worker_allowlist.py` line 289 for `gates.mjs`. That line is the `checks/*.mjs` list (`:287-289`), so the command is allowed, only the reason is cited wrong.
+- **No conflict with T-6017:** its plan touches none of these tools.
 
-**4. Visible.** Nothing a player sees. Hidden maps exist only in `perf_bench` scratch dists, and `deploy.py` builds are not affected.
-
-VERDICT: visible: as asked
-
-**5. Limits.** No fixed speed or memory stop rule. `duration > 50` is the long-frame threshold the task's Goal names, not a pass mark. Nothing is removed.
-
-VERDICT: limits: ok
-
-**6. Gaps.**
-- **The failing path is not covered.** bench2's fault was a scratch server and URL, not the in-tree tools:
-  - `artifacts/trainworld/scratch/bmaster/b2/run.mjs:22` used `TW_URL=http://localhost:${port}`.
-  - `b2/serve.mjs:34` was its own server.
-  - `b2/probe.mjs:52` read `meta[name=build]`.
-  - `perf_bench` and `edit_bench --dist` already bind port 0 on `127.0.0.1` and open that URL (`static-serve.mjs:42`, `edit_bench.mjs:1190-1191`). `perf_bench`'s Chrome also maps every other host to NOTFOUND (`perf_bench.mjs:481`). Neither could have hit Vite.
-  - The plan's invariant says "any scratch probe" goes through `serveBenchDist`, but nothing enforces that. T-7011's next step (diagnosis step 4: pan-z10-clock on asianita-day633, owners found by source map) has no in-tree tool, so it will be another scratch probe.
-  - `resolveProfileFrames` has no in-tree caller. A search finds no `Profiler.` use in `tools/` or `checks/`.
-  - Fix: either bring in the plan's own "idea for later" (`fps_bench --scenario pan-z10-clock` plus CDP profile), or say in the plan that the T-7011 rerun brief must use `serveBenchDist`, `verifyPage` and `createSourceMapper`. Name the T-7011 rerun brief as a reader.
-- **`assertPortFree` on both 127.0.0.1 and ::1 is on the edge.** It only matters for the CLI's fixed-port use:
-  - `tools/aws/userdata/bench.sh:88`, `docs/adding-a-city-by-hand.md:282`, `checks/startup-timing.mjs:2`, `checks/t3160-phone-start.mjs:3`.
-  - The plan's reader list misses the last three.
-  - The root fix is cheaper: have the CLI (`static-serve.mjs:48`) print `http://127.0.0.1:<port>/` so nobody opens `localhost`. Keep the probe only as a backstop. It probes and then binds, so a narrow race between the two steps remains. That's acceptable.
-- **`r1` swap changes `fps_bench` output.**
-  - `fps_bench.mjs:49`'s `r1` returns `null` for anything that is not a finite number.
-  - `bench_gate.mjs:37`'s `r1` returns `undefined` unchanged, so JSON drops the key instead of writing `null`.
-  - Either keep `fps_bench`'s version or check that the JSON's readers can handle a missing key.
-- **The `fallbackDir` path check is weaker than the one it replaces.**
-  - `static-serve.mjs:25` checks `file.startsWith(root)` with no separator, so `dist2` passes a check against root `dist`.
-  - `fps_bench`'s `safePath` (`fps_bench.mjs:124-130`, `root + sep`) is stricter.
-  - Move `safePath` over and use it for both folders, instead of "the same root-prefix guard".
-- **Done command.** `node --test` and `gates.mjs --change tooling` were not checked against `tools/worker_allowlist.py`, because this check is read-only. The orchestrator should confirm. A synthetic temp-dir fixture is right for tooling, and no scene from the library is needed.
-- **Goals.** No goal tag on T-7030 (line `edit-speed`). The Goal sentence becomes true only for scratch runs once the first gap above is closed.
-
-VERDICT: gaps: the scratch or T-7011-rerun path stays unguarded; `window.tw.version` does not exist; the `build.json` fetch skews `perf_bench`'s request and byte counts; the CLI fixed-port readers are missing from the list; the `r1` swap changes output; the `fallbackDir` path check is weak.
-
-VERDICT: simpler exists: identity is the entry bundle name alone; the CLI prints a 127.0.0.1 URL (the port probe becomes a backstop); either the T-7011 scenario moves in-tree or `resolveProfileFrames` is dropped and the rerun brief is named as its caller
+goals: none further away
+- T-7030 has no goal tag; `{L:edit-speed}` is its line, not a goal. It changes tooling only, and no goal in GOALS.md mentions benchmarks.
 
 CHECK: PASS WITH FIXES
