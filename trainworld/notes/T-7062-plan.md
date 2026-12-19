@@ -1,5 +1,7 @@
 # T-7062 plan: the old node station builder is deleted (track-simplify)
 
+**Call made mid-build, 12-19 05:10 (orchestrator, to t7062):** Review: artifacts/trainworld/claude-reviews/t7062-code.md, VERDICT PASS; fix any non-blocking findings it lists. Then run the full suite (agent_cargo.py test --full), the landing's gates (gates.mjs --change delete), and report with Fate. A test that fails: fix your own code and carry on; ask before you change a test's expected result, loosen or skip a check, or change a rule (moves only from END_PAD's 3 m are allowed, listed old -> new).
+
 **Calls made while L1-L4 were built (orchestrator 0, 12-19), for the deletion landing:**
 - At a 2-port node the piece a station lands on comes from edge-id order (stations.rs about :440) and the caller's pointer is ignored; let the pointer pick the piece, as the player's does (T-7096 review, artifacts/trainworld/claude-reviews/t7096-code.md).
 - StationJunction (T-7093) and StationFamily (T-7095) are now reached only from an old save's node station; decide whether each stays.
