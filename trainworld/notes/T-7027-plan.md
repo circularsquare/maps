@@ -1,5 +1,7 @@
 # T-7027 plan: tapered segments are exact at their own ends (with T-7028 in the same tree)
 
+**Call made mid-build, 12-18 19:05 (orchestrator, to tdraw):** Thanks, T-7027 and T-7028 are in. Next in this same tree: T-7029. Your brief is C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\tdraw-brief-2.md; read it and its plan (trainworld/notes/T-7029-plan.md with the check fixes at its top), build it, and report at Code written.
+
 This task is landing 1 of notes/T-7025-plan.md, and T-7028 is its landing 3. Read those two sections there, and the calls at
 that plan's top (her 12-18 "keep this drawing code simpel and reuse things where possible"). This file only gives the
 launch its file list and the order of work in the shared tree.
