@@ -1,5 +1,7 @@
 # T-7137 plan: fewer minutes between trains never means fewer trains
 
+**Call made mid-build, 12-19 10:40 (orchestrator, to t7137):** Review findings: artifacts/trainworld/claude-reviews/t7137-code.md; fix them, run your full tests (agent_cargo.py test --full, since this moves capacity) and report. Mid-build calls on its two PLAN CHANGEs, from her 12-19 words 'we should never have train count go down when headway goes down': (1) a headway at the limit runs as typed with no red row: rowLimit's full applies only to hand-set rows (h === null) or a refused raise, in LevelCells and WeekendCells alike, and a test asserts the cap sits above the count at the limit. (2) trim_auto becomes monotone: trim to min(n, the whole trains that fit plus the part train), so the doc line 'A shorter headway never gives fewer trains' holds below the limit too; add a fine-stepped test (every second from the limit down 60 s) on four_minute_line and the balloon. Also fix finding 3's two test faults and finding 4's stale comment; leave finding 5 (rest_fleet fold) as a note in your report. Ask before changing any other test's expected result.
+
 Planner d7137, 2026-12-19, against master a4dbddad8. Rewritten after Neon's check (notes/T-7137-check.md), which I
 checked claim by claim and found right. Cause and figures: notes/T-7137-diagnosis.md. Nothing here was run.
 Folded the plan check's four fixes, 12-19.
