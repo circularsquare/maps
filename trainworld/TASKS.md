@@ -745,6 +745,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Each attraction kind the data holds (places of worship, parks, museums and so on) has its own map icon.
 
 ## Track and trains
+- T-7067 [P2] {L:map-look} Select and track placement menus tidied
+  - Context: Her 12-18 list with screenshots, verbatim in notes/T-7067.md: mode icons instead of words in both menus, fewer buttons in the select menu (no Add a track, Clear, 1/2/3 tracks or Construct price; Enable or Disable only), icons for Construct, Speed limit and Copy, a two-row layout, and a narrower window with a max width.
+  - Goal: The select and track placement menus match her list: icons not words, fewer buttons, narrower windows.
+  - Other: notes/T-7067.md
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
