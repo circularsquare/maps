@@ -40,8 +40,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    Her answer 12-19 (via trainworld orch 4): "yes NYC rebuild with no cut is ifne though im confused why we didnt have the rest of us rebuilt with it", so NYC ships in 0.5.0.4. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
    rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
-   plan's 10 units, northeast now named hfd-us-northeast); HELD `--until v0.5.0.4` at trainworld orch 4's ask (she playtests NYC on 8800; lift early if it says she's done), disk fine (53 GB; keep pre-T6814).
-   Runner ended 08:28 (nothing to start): start it again when lifting. Tell trainworld orch when done. NYC real-save check to her
+   plan's 10 units, northeast now named hfd-us-northeast); STARTED 09:23 on her "also feel free to start us rebuild. im done playtesting" (runner bljeeszr4, log
+   scratch/orchestrator/rq-run-us.log; about 4.5 h); keep pre-T6814 until approved. A China pair check (bei-gua,
+   sha-gua before/after) runs read-only in a helper (scratchpad cnpairs) for her question. Tell trainworld orch when done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
 6. **Overpass** down all day (23:50 still). Light check, now by hand at wakeups (orch 18's hourly one stopped): artifacts/trainworld/scratch/orchestrator/overpass_ping.py.
