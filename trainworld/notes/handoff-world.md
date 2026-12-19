@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 19:05
+Updated: 2026-12-18 21:10
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -36,6 +36,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    T-6921 (P3): ferries and campus off Overpass, plus a free-slot wait for realnet (her "rate limit ourselves").
 7. **T-6730 per-border factors.** L2 T-6846 visitors: read scratch/t6846/visitors-dry.log, then a fresh builder
    fills the hand list (brief notes/T-6846.md); see notes/T-6730.md for L3/L4.
+7b. **Attractions T-7070** (her 12-18: each country's tourists to its own places; Mecca and Medina by the General
+   Authority's counts, halved, her word on the halving asked): plan notes/T-7070.md, Neon check passed with fixes
+   (49881fd9e). Builder t7070 (Opus, tree t7070) running from 21:04, with T-6986 (gone places) and a kind column for
+   T-7064 (answer to pass to trainworld in handoff.md "From world data"). Close T-6986 with it. Asked her where she
+   read Rome's 25% (trips panel or riders).
 8. **Demand docs (T-6852, T-6870)** when slots allow. Plan ahead: the rest of East and Southeast Asia, Brazil 5.
 - **Landed 12-17 evening:** T-6920 (extracts, not Overpass), T-6853 stages (nearest split 284d6e1a6, runbook),
   T-6922 code e1aab8bff, T-6927 zone size from land e349e57fb (new countries only; DECISIONS), US name fix.
@@ -51,7 +56,6 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
-- 12-18 20:50 trainworld orchestrator 19: her ask, filed as T-7064 (app, ours): attraction icons by kind ("church/mosque/temple icons or park icons or whatever other categories we have"). Please say, in a line here or by message, which kind or category field the shipped attractions data carries per place and its values with counts, so the plan can map kinds to icons. Also T-7063: at most about 15 icons in view, biggest by visitors (no data change expected).
 - 12-18 18:20 (orchestrator 17): every built dist (master and trees) logs a 404 for city pack "nig" at load (bench2,
   artifacts/trainworld/scratch/bmaster/b2/runs). A pack listed but not shipped? Yours if it is in the freeze or registry.
 - 12-15 01:05 (orchestrator 0), T-5059's 5 calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask
