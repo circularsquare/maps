@@ -14,8 +14,11 @@
 
 import { signal } from "@preact/signals";
 import type { LineShape } from "./lineShape";
+import { inkOn } from "./palette";
 
 export type BulletSize = "" | "sm" | "lg";
+/** Widest single-line SVG bullet per size (px); wider symbols wrap in HTML so a name beside them stays readable. */
+export const BULLET_WRAP_W: Record<BulletSize, number> = { "": 64, sm: 56, lg: 104 };
 /** The chip's font size, height and side padding by size, as style.css sets them. */
 const FONT_PX: Record<BulletSize, number> = { "": 12, sm: 12, lg: 18 };
 const HEIGHT: Record<BulletSize, number> = { "": 20, sm: 16, lg: 30 };
@@ -238,15 +241,7 @@ export function bulletDraw(b: BulletText, shape: LineShape): BulletDraw {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** The bullet as a DOM node (for the map's tags and hovers, which are not Preact and not zoomed). */
-export function bulletNode(text: string, size: BulletSize, shape: LineShape = "circle"): Node {
-  const b0 = bulletText(text, size);
-  if (!b0) {
-    const s = document.createElement("span");
-    s.textContent = text;
-    return s;
-  }
-  const b = bulletDraw(b0, shape);
+function bulletSvg(text: string, b: BulletDraw): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.style.width = b.w + "px";
   svg.style.height = b.h + "px";
@@ -271,5 +266,30 @@ export function bulletNode(text: string, size: BulletSize, shape: LineShape = "c
   t.textContent = text;
   svg.append(outline, t);
   return svg;
+}
+
+/** The bullet as a DOM node (for plain-DOM markers that style their own wrapper, e.g. map/stopMarkers.ts). */
+export function bulletNode(text: string, size: BulletSize, shape: LineShape = "circle"): Node {
+  const b0 = bulletText(text, size);
+  if (!b0) {
+    const s = document.createElement("span");
+    s.textContent = text;
+    return s;
+  }
+  return bulletSvg(text, bulletDraw(b0, shape));
+}
+
+/** A plain-DOM `.chip` bullet matching ui/widgets.tsx `Chip`: wraps in HTML above `BULLET_WRAP_W`. */
+export function bulletChip(text: string, size: BulletSize, colour: string, shape?: LineShape, extraClass = ""): HTMLSpanElement {
+  const b0 = shape ? bulletText(text, size) : null, b = b0 && shape ? bulletDraw(b0, shape) : null;
+  const wrap = !!b && b.w > BULLET_WRAP_W[size];
+  const c = document.createElement("span");
+  c.className = "chip" + (size ? " " + size : "") + (shape === "square" ? " square" : "") + (shape === "outline" ? " ring" : "") + (wrap ? " wrap" : "") + (extraClass ? " " + extraClass : ""); // i18n-ignore (CSS)
+  c.style.setProperty("--c", colour);
+  c.style.setProperty("--ct", inkOn(colour));
+  if (wrap) c.style.setProperty("--chip-max", BULLET_WRAP_W[size] + "px");
+  if (b && !wrap) c.append(bulletSvg(text, b));
+  else c.append(Object.assign(document.createElement("span"), { textContent: text }));
+  return c;
 }
 

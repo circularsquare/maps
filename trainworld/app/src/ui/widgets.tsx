@@ -7,7 +7,7 @@ import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
 import { MODES } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
-import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
+import { BULLET_WRAP_W, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
@@ -26,8 +26,6 @@ export { Icon };
  * except `plain` (the selected line's own panel, a search row that is the line). `pick` replaces
  * the selecting. `gone`: hidden but keeping its space (a station row's bullets past its "+", T-530). */
 /** `rim`: a thin rim in the page's colour around the bullet, so bullets drawn over each other read as many (T-3817). */
-/** T-7141: widest single-line SVG bullet per size (px); wider symbols wrap in HTML so a name beside them stays readable. */
-const BULLET_WRAP_W: Record<BulletSize, number> = { "": 64, sm: 56, lg: 104 };
 
 export function Chip({ line, size = "", plain, pick, gone, tip, rim }: { line: LineInput; size?: BulletSize; plain?: boolean; pick?: (l: LineInput) => void; gone?: boolean; tip?: string; rim?: boolean }) {
   const click = plain ? undefined : (e: MouseEvent) => {

@@ -12,7 +12,7 @@ import { trainsNowAt } from "../../game/lineRunning";
 import { stopKey } from "../../game/complexView";
 import { busPlaces, placeRowKey } from "../../game/busLinks";
 import { BAR, CHIP, CHIP_GAP, CHIP_W, groupLayout, pathPlaces, PITCH, type GroupLayout } from "../../game/groupLayout";
-import { bulletDraw, bulletText } from "../../game/bullet";
+import { BULLET_WRAP_W, bulletDraw, bulletText } from "../../game/bullet";
 import { shapeOf } from "../../game/lineShapeState";
 import { groupAllStops, groupBullet, groupHover, groupLabel, groupMeta, groupName, lineGroups } from "../../game/lineGroups";
 import { GroupParent } from "./LineGroup";
@@ -161,7 +161,7 @@ export function GroupInspector({ group }: { group: number }) {
   const at = stopsById(w);
   const ups = ls.map((l) => { const p = l.stops; return drawnReversed(at.get(p[0]), at.get(p[p.length - 1]), p.length > 2 && p[0] === p[p.length - 1]); });
   // T-2016: each line's bullet width, so a two-character pill sits as snugly beside its neighbours
-  const chipW = ls.map((l) => { const b = bulletText(l.letter, "sm"); return b ? bulletDraw(b, shapeOf(l.id)).w : CHIP_W; });
+  const chipW = ls.map((l) => { const b = bulletText(l.letter, "sm"); return b ? Math.min(bulletDraw(b, shapeOf(l.id)).w, BULLET_WRAP_W.sm) : CHIP_W; });
   const sig = JSON.stringify([all, ins, [...crossN], ups, chipW]);
   if (kept?.sig !== sig) kept = { sig, lay: groupLayout(ins, { all, transfer: (k) => (crossN.get(k) ?? 0) > 0, crossings: (k) => crossN.get(k) ?? 0, reversed: (k) => ups[k], chipW: (k) => chipW[k] }) };
   const lay = kept.lay;

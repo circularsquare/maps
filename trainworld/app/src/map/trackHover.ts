@@ -48,7 +48,7 @@ import type { CrowdedStretch } from "../game/boarding";
 import { loadText } from "../game/today";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
-import { chip, kids, elevationFact, factRow, lineBullet, lineBullets, speedFact, trackCountIcon, trainSpeedFact, wayArrow } from "./trackTagRows";
+import { chip, kids, elevationFact, factRow, lineBullets, lineNameRow, speedFact, trackCountIcon, trainSpeedFact, wayArrow } from "./trackTagRows";
 import { stretchLoad, tripsLanded } from "./stretchLoad";
 import { crowdColour, profitColour } from "../game/palette";
 import { directionRgb } from "./directionColour";
@@ -129,11 +129,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
 }
 
 /** T-2007: a line's bullet, then its name, on one row. */
-function named(l: LineInput): HTMLDivElement {
-  const d = factRow(lineBullet(l), Object.assign(document.createElement("span"), { textContent: l.name }));
-  d.style.gap = "5px";
-  return d;
-}
+const named = (l: LineInput): HTMLDivElement => lineNameRow(l);
 
 /** A running bus or ferry line's rows on the stretch between its stops under the pointer, as a rail
  * line's tag and the track's say them: in Profit the stretch's money first (`profitRows`), then its

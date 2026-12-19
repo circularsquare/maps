@@ -42,7 +42,7 @@ import { topSeg } from "./pick";
 import { hidden } from "./visibility";
 import { headingAtPlane } from "./halfDot";
 import { namedBusStops, rightHand, stationsById } from "../game/world";
-import { factRow, headingChevron, lineBullet } from "./trackTagRows";
+import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
 import { ARROW_SPREAD, ARROW_ZOOM, ONE_WAY_STEP_M, oneWayEvery } from "./oneWayMarks";
 import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks";
@@ -1334,12 +1334,7 @@ function stretchOf(stops: number[], s: number): number {
 function nameRow(w: WorldView, line: number, deg: number | null = null): HTMLElement | string {
   const l = w.save.lines.find((x) => x.num === line);
   if (!l) return t("busLayer.line", { num: line });
-  const name = Object.assign(document.createElement("span"), { textContent: l.name });
-  const bullet = lineBullet(l, true);
-  if (deg === null) return factRow(bullet, name);
-  const held = Object.assign(document.createElement("span"), { className: "bullet-heading" });
-  held.append(bullet, headingChevron(l.colour, deg));
-  return factRow(held, name);
+  return lineNameRow(l, true, deg);
 }
 
 /** The dock's bus or ferry icon at the tag's icon size, ending a line's name row. */

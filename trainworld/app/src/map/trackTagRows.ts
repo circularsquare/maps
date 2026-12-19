@@ -4,12 +4,12 @@
 import { t, tRich } from "../i18n";
 import type { ComponentChild, ComponentChildren } from "preact";
 import { distance, levelLabel, moneyShort, speed } from "../game/format";
-import { bulletNode } from "../game/bullet";
+import { bulletChip } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { describeIssues } from "../game/issues";
 import { idleLines } from "../game/lineRunning";
 import { sortLines } from "../game/placeLineOrder";
-import { inkOn, levelColour, rgb, speedColour, TRACK_TYPE_COLOURS } from "../game/palette";
+import { levelColour, rgb, speedColour, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode, type BuildKind } from "../game/buildMode";
 import { BASE_M_PER_KM, trackMult } from "../ui/trackPrice";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
@@ -225,12 +225,18 @@ export function roadFact(ground: ArrayLike<number> | undefined, groundKm: number
 
 /** One line bullet: the markup and CSS of ui/widgets.tsx's Chip (a tag is plain DOM, not Preact). */
 export function lineBullet(l: LineInput, small = false): HTMLSpanElement {
-  const c = document.createElement("span");
-  c.className = (small ? "chip sm" : "chip") + (shapeOf(l.id) === "outline" ? " ring" : "") + (idleLines.peek().has(l.id) ? " idle" : "");
-  c.style.setProperty("--c", l.colour);
-  c.style.setProperty("--ct", inkOn(l.colour));
-  c.append(bulletNode(l.letter, small ? "sm" : "", shapeOf(l.id)));
-  return c;
+  return bulletChip(l.letter, small ? "sm" : "", l.colour, shapeOf(l.id), idleLines.peek().has(l.id) ? "idle" : "");
+}
+
+/** A hover row of a line's bullet (plus optional direction chevron) beside its name. */
+export function lineNameRow(l: LineInput, small = false, deg: number | null = null): HTMLDivElement {
+  const bullet = lineBullet(l, small);
+  const lead = deg === null ? bullet : Object.assign(document.createElement("span"), { className: "bullet-heading" });
+  if (deg !== null) lead.append(bullet, headingChevron(l.colour, deg));
+  const name = Object.assign(document.createElement("span"), { className: "tag-line-name", textContent: l.name });
+  const row = factRow(lead, name);
+  row.classList.add("tag-line-row");
+  return row;
 }
 
 /** A row of line bullets. */

@@ -788,6 +788,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 /* T-732: what else is under a resting pointer, under the hover tag; its entries take clicks */
 .rest-list { z-index: 6; pointer-events: auto; padding: 1px 0; }
 .rest-entry { display: flex; gap: 5px; align-items: center; padding: 1px 4px; cursor: pointer; }
+.rest-entry > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rest-entry:hover { background: var(--tint); }
 /* a station's mark in the list, a small platform box */
 .rest-stn { flex: none; box-sizing: border-box; width: 16px; height: 10px;
@@ -796,6 +797,9 @@ html.no-blueprints .stn-label.plan { display: none; }
 .rest-bub { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0 2px; border-radius: 50%;
             border: 1.5px solid var(--map-ink); background: color-mix(in srgb, var(--map-ink) 15%, transparent); }
 .tag-facts { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+/* keep a bullet + name row side by side inside narrow hover tags so the name wraps beside the bullet rather than below it */
+.tag-facts.tag-line-row { flex-wrap: nowrap; gap: 5px; }
+.tag-line-name { min-width: 0; overflow-wrap: anywhere; }
 /* a ridership circle's two parts in its tag (T-1448), each after a dot in its map colour */
 .tag-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .tag-fact { display: inline-flex; flex: none; gap: 3px; align-items: center; white-space: nowrap; }

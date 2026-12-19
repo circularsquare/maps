@@ -55,7 +55,7 @@ import { activeCity } from "../game/cities";
 import { zoneAt } from "../game/zones";
 import { complexTip, type TipLine } from "../map/networkTips";
 import { dailyRiders } from "../map/trackHover";
-import { factRow, lineBullet } from "../map/trackTagRows";
+import { lineNameRow } from "../map/trackTagRows";
 import { sortLines } from "../game/placeLineOrder";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
 import { MODE_BY_KEY, modeShown, ROUTE_MODE_KEYS } from "../game/modes";
@@ -595,8 +595,7 @@ function selectedNodes(s: Shown, on: { lines: number[]; node: number }): number[
 /** A line's tag on the diagram: the map's for a line (map/trackHover.ts `lineTip`), on the stretch
  * between the stops either side of the pointer. */
 function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
-  const name = factRow(lineBullet(l), Object.assign(document.createElement("span"), { textContent: l.name }));
-  name.style.gap = "5px";
+  const name = lineNameRow(l);
   const status = world.peek()?.lineStats[l.id]?.status;
   if (status === "planned") return [name, t("trackHover.notRunningYet")];
   if (status === "broken") return [name, t("trackHover.notRunning")];
@@ -1289,11 +1288,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     } else if (s && w && hit && "thin" in hit) {
       // a bus or ferry line: the map's bullet and name
       const num = s.d.thin![hit.thin].id, l = w.save.lines.find((x) => x.num === num);
-      if (l) {
-        const row = factRow(lineBullet(l), Object.assign(document.createElement("span"), { textContent: l.name }));
-        row.style.gap = "5px";
-        lines = [row];
-      }
+      if (l) lines = [lineNameRow(l)];
     }
     if (!lines) {
       if (tagShown) (tag.style.display = "none"), (tagShown = false);

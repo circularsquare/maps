@@ -103,10 +103,9 @@ function waitRow(bullet: HTMLElement | null, label: string, count: string, full:
   c.textContent = count;
   c.style.whiteSpace = "nowrap";
   if (full) c.style.color = "var(--bad)";
-  const l = Object.assign(document.createElement("span"), { textContent: label });
-  l.style.minWidth = "0";
+  const l = Object.assign(document.createElement("span"), { className: "tag-line-name", textContent: label });
   const d = factRow(...(bullet ? [bullet] : []), ...(label ? [l] : []), c);
-  d.style.gap = "5px";
+  d.classList.add("tag-line-row");
   return d;
 }
 

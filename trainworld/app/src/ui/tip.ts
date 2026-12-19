@@ -11,9 +11,8 @@
 
 import { h, type ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { inkOn } from "../game/palette";
 import { isLineShape, type LineShape } from "../game/lineShape";
-import { bulletNode } from "../game/bullet";
+import { bulletChip } from "../game/bullet";
 import { hoverHeld, isModifierKey } from "../game/blurHold";
 import { mobileDevice } from "../workers/deviceMemory";
 
@@ -142,19 +141,15 @@ function lineEl(line: string): HTMLElement {
   for (let i = 0; i < parts.length; i += 4) {
     if (parts[i]) appendWithKeys(d, parts[i]);
     if (i + 3 >= parts.length) break;
-    const s = document.createElement(parts[i + 1] ? "span" : "i");
     if (parts[i + 1]) {
-      s.className = "chip sm tip-chip"; // i18n-ignore (CSS)
-      s.style.setProperty("--c", parts[i + 2]);
-      s.style.setProperty("--ct", inkOn(parts[i + 2]));
       const shape = parts[i + 3];
-      if (isLineShape(shape)) s.append(bulletNode(parts[i + 1], "sm", shape));
-      else s.textContent = parts[i + 1];
+      d.append(bulletChip(parts[i + 1], "sm", parts[i + 2], isLineShape(shape) ? shape : undefined, "tip-chip")); // i18n-ignore (CSS)
     } else {
+      const s = document.createElement("i");
       s.className = "tip-swatch";
       s.style.background = parts[i + 2];
+      d.append(s);
     }
-    d.append(s);
   }
   return d;
 }
