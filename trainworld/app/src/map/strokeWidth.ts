@@ -2,7 +2,7 @@
 // line spacing term (`lineGrowth`, `lineSpreadPx`), and high-speed lines' white centre share (T-6967), the one owner
 // of the rule (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the
 // view) and the zoom, never by how many tracks its piece has. STROKE_VS takes the scales and spread from here; every
-// CPU reader of a drawn width calls the helpers.
+// CPU reader of a drawn width calls the helpers. WIDTH_CHANGES lists where a lone line can change width along its way.
 
 import { interp } from "./gl";
 
@@ -115,6 +115,40 @@ export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
     fields: ["drawn", "w", "cw", "innerGap", "wire", "flags"],
   },
 ];
+export interface WidthCase {
+  lane: number;
+  G: number;
+  loneW: number;
+  cap: number;
+  planned: boolean;
+}
+export const WIDTH_CHANGES: readonly {
+  readonly key: string;
+  readonly reason: string;
+  readonly predicate: (c: WidthCase) => boolean;
+}[] = [
+  {
+    key: "parting",
+    reason: "A double grows into two separate tracks close up (T-6998).",
+    predicate: ({ lane, G, loneW }) => lane > 0 && lineGrowth(G, loneW) > 0,
+  },
+  {
+    key: "coverTracks",
+    reason: "The stroke widens to keep both rails inside it at islands and their approaches (T-6900).",
+    predicate: ({ lane, G, loneW }) => lane * G > loneW,
+  },
+  {
+    key: "stationBox",
+    reason: "The station box limits the width of the line through it (T-236).",
+    predicate: ({ cap }) => cap > 0,
+  },
+  {
+    key: "plannedDouble",
+    reason: "A planned line fills the blueprint middle across both tracks (T-331).",
+    predicate: ({ planned, lane }) => planned && lane > 0,
+  },
+];
+
 /** A piece of `n` tracks `track` wide drawn as one stroke: what its tracks cover at their true spacing `G` (same units) */
 export const pieceOuterPx = (track: number, G: number, n: number) => track + (n - 1) * G;
 /** Double-track spread growth (0-1) as 4 m on screen (`G`) runs from 4/7 of `partAt` to all of it. */

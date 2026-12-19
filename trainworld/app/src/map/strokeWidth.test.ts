@@ -5,11 +5,11 @@
 // track lies at its true offset at every zoom, a double's two 2 m either side of its middle, drawn exactly as two single
 // tracks there would be. The rule is run from the shader's own source, not a copy.
 // Run with: npx vite-node src/map/strokeWidth.test.ts
-import { LANE_ONE } from "./networkTypes";
+import { F_PAIR_XO, LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
@@ -768,11 +768,10 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
       u_band: bandOn, bandEnd: () => ({ x: 0, w: 0, z: zLoss }),
     })!;
     const what = `${kind.name} ${sv.name} mute=${mute} cap=${cap} lane=${lane} z=${zoom}`;
-    const one = mk(0), pair = mk(lane);
+    const pair = mk(lane);
     assert(near(pair.pairW, spread), `${what}: shader pairW ${pair.pairW} != ${spread}`);
     const expectedW = Math.max(1, oneW + spread);
     assert(near(pair.w, expectedW), `${what}: double w ${pair.w} != ${expectedW}`);
-    if (G <= (4 / 7) * loneW && g <= loneW) assert(near(spread, 0) && near(pair.w, one.w), `${what}: double differs from single before growth`);
     if (cap === 0) assert(pair.w / 2 >= g / 2 - 1e-6, `${what}: rails outside stroke (${pair.w / 2} < ${g / 2})`);
     for (const bs of [0.5, 1]) {
       const rib = mk(lane, bs, 1 - BAND_SHARE);
@@ -786,6 +785,35 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
   }
 }
 console.log(`strokeWidth: ${spreadCases} double-track spread invariant cases; ok`);
+
+// A planned single fills the blueprint middle. Neither the high-speed fill nor a second parted track draws a single.
+const usedChanges = new Set<string>();
+let widthCases = 0;
+for (const kind of kinds) for (const planned of [false, true]) for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+  for (let i = 180; i <= 400; i++) {
+    const zoom = i / 20, { gap: G, t, grow: z, share } = laneState(zoom);
+    const width = lineRampPx(zoom, 1, 1), bp = bpRailsPx(width, 1), apart = t > 0;
+    const modes = laneModes(apart, planned ? "band" : "line");
+    const draw = (lane: number, flags: number, cap: number, mode: number) => drawnOf({
+      ...env({ kind: 1, traffic: 0, z, flags, lane, mode, t, G, width, bp, blueprint: planned, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
+      u_mute: { x: mute }, sel, u_cap: cap, u_width: { x: width, y: sel ? 2 : 0, z: share * G },
+    });
+    const single = draw(0, 0, 0, planned && apart ? 2 : 0);
+    const what = `${kind.name} z=${zoom} planned=${planned} mute=${mute} sel=${sel}`;
+    assert(single, `${what}: plain single culled`);
+    for (const lane of [0, 0.5, 1, 2.5, 5]) for (const flags of [0, F_PAIR_XO]) for (const cap of [0, 4]) for (const mode of modes) {
+      const drawn = draw(lane, flags, cap, mode);
+      if (!drawn) continue;
+      widthCases++;
+      if (near(drawn.w, single.w)) continue;
+      const changes = WIDTH_CHANGES.filter(d => d.predicate({ lane, G, loneW: single.lineWidth, cap, planned }));
+      assert(changes.length, `${what} lane=${lane} flags=${flags} cap=${cap} mode=${mode}: width ${drawn.w} differs from single ${single.w}; add an entry to WIDTH_CHANGES with its reason (a visible one goes to Anita first), or draw it at the single-track width`);
+      for (const change of changes) usedChanges.add(change.key);
+    }
+  }
+}
+for (const change of WIDTH_CHANGES) assert(usedChanges.has(change.key), `Unused WIDTH_CHANGES entry: ${change.key}`);
+console.log(`strokeWidth: one width along a line's way in ${widthCases} drawn cases, ${usedChanges.size} named exceptions; ok`);
 
 // T-6998 L2: CPU and GLSL lineWidthEased twins agree.
 for (const baseW of [2, 8.58, 25]) for (const lt of [1, 6]) for (const muteW of [1, MUTE![0]]) for (const extra of [0, 2]) for (const t of [0, 0.5, 1]) for (const cap of [0, 4]) {

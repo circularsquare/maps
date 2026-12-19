@@ -119,6 +119,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 ### Widths and double track
 
+For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the current exceptions to a uniform width along the route (tracks parting close up, covering widely spaced rails, narrowing through station boxes and filling the blueprint on planned double track).
+
 - **Widths** [T-191, T-205, T-1821]: a line is 1.1 px at zoom 9, 5.1 at 12 and 8.6 at 15 (linear
   between, held outside; `LINE_PX`: 0.85, 3.9 and 6.6 times `LINE_VIEW_WIDTH` 1.3; the Traffic view
   scales its widths by 0.85 / 1.3, so they stay where they were); bare track 0.4, 1.8 and 3; a casing 0.6-2.4 px wider (white, near-black #141517 in
