@@ -33,10 +33,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    **Pakistan (T-6993) PREPARED 12-19** (helper a373374a5d99b0434): job scratch/t6993prep/t6993-pk-job.json (id
    t6993-pk, kit pakistan.ps1/.cmd), replaces t3033-pk-w1/w2, t4366-mwh-plan, t5571-pk-w1/w2 (drop first); waves
    fai,txl,mwh / sdy,isl / mcf, then solve kar-pk (one unit) and freeze; about 3 h. Scratch fit 2.47/0.150/4.20 ->
-   2.33/0.122/2.30 (expect held: between -45%). Settled 141 steps. BLOCKED: World Bank API 502 for every PK query
-   (rural share SP.RUR.TOTL.ZS, no cache at data/raw/tier0/worldbank_PK_SP.RUR.TOTL.ZS.json); retry when the US
-   solve ends, else her download. borders.json at queue time: "PK": 5 in commute_reach_km, "PK": 0.5 in
-   vulnerable_at_home. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
+   2.33/0.122/2.30 (expect held: between -45%). Settled 141 steps. QUEUED 11:15: the World Bank API still 502s
+   for PK, so the cache was written from its bulk CSV (India's values match the API's exactly; PK rural 60.5%, 2025);
+   PK 5 and PK 0.5 in borders.json (18f12ff43); five held jobs dropped; runner bvwmjk4s0 (log
+   scratch/orchestrator/rq-run-pk.log), waiting on 3 free cores. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
    No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
    **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
    US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
@@ -45,8 +45,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    Her answer 12-19 (via trainworld orch 4): "yes NYC rebuild with no cut is ifne though im confused why we didnt have the rest of us rebuilt with it", so NYC ships in 0.5.0.4. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
    rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
-   plan's 10 units, northeast now named hfd-us-northeast); STARTED 09:23 on her "also feel free to start us rebuild. im done playtesting" (runner bljeeszr4, log
-   scratch/orchestrator/rq-run-us.log; about 4.5 h); keep pre-T6814 until approved. A China pair check (bei-gua,
+   plan's 10 units, northeast now named hfd-us-northeast); DONE 11:02 (freeze 20261219-110022, 10 units passed): trips 3.152 -> 3.160, far 0.234 -> 0.219,
+   between 4.21 -> 3.64 (NHTS 3.13/0.262, ACS 3.31), unheld, accepted. After-checks (plan section 5: headers,
+   airports, hospitals pool, water) in a Sonnet helper (scratchpad t6814after). Told trainworld orch 10 (NYC figure
+   diffs; riders check on her NYC save asked). Left after the checks: plan's Deletes (code, docs) as a builder,
+   pre-T6814 delete, close T-6814; T-1933, T-203, T-3568 notes. c853 widened to the US. A China pair check (bei-gua,
    sha-gua before/after) runs read-only in a helper (scratchpad cnpairs) for her question. Tell trainworld orch when done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
