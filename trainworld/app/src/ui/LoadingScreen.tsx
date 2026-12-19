@@ -187,7 +187,8 @@ function startWatchdog() {
     const m = Math.round(limit / 60_000), mins = m >= 1 ? t("loadingScreen.minutes", { count: m }) : t("loadingScreen.seconds", { count: Math.round(limit / 1000) });
     // T-4072: where it stuck, for the report (the clock worker's step before its game is in, else the load's last)
     const step = started ? loadStepNow() : clockStepNow();
-    loadCannotFinish(t(started ? "loadingScreen.demandTimeout" : "loadingScreen.simTimeout", { time: mins }) + (step ? ` (${step})` : ""), !started); // i18n-ignore: the step is for the report
+    const report = `${started ? "demand" : "clock"} load quiet${step ? `, step ${step}` : ""}`; // i18n-ignore
+    loadCannotFinish(t(started ? "loadingScreen.demandTimeout" : "loadingScreen.simTimeout", { time: mins }) + (step ? ` (${step})` : ""), !started, report); // i18n-ignore: the step is for the report
   }, WATCH_MS);
   window.addEventListener("error", (e) => {
     if (setupFinished || startupFailed) return;
@@ -196,7 +197,7 @@ function startWatchdog() {
     // T-4073: the graphics were lost while the page started (Safari after its GPU process went down: every WebGL
     // answer is null, so a shader "fails"): the graphics' failure, not the page's
     if (reason?.includes(GL_LOST) || contextsLost() || !freshContextWorks()) graphicsLostAtStart(reason);
-    else loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true);
+    else loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw: ${reason}`); // i18n-ignore
   });
 }
 /** the page's setup already failed (only its first error is the cause) */

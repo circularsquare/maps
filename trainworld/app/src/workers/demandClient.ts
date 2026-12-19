@@ -424,6 +424,21 @@ export class DemandClient {
     return this.waiting ? Math.max(this.waiting.arrivedAt, lastStep()) : null;
   }
 
+  /** T-7172: fixed-word English description of what the demand pool is waiting on (game/figuresStopped.ts) */
+  quietWhat(): string {
+    if (this.packs.oldestDownload() !== null) return "waiting on a download"; // i18n-ignore
+    let solving = false;
+    let newest: { at: number; kind: string } | undefined;
+    for (let k = 0; k < this.workers.length; k++) {
+      if (this.solver.inUnit[k]) solving = true;
+      const h = this.solver.heard[k];
+      if (h && (!newest || h.at > newest.at)) newest = h;
+    }
+    if (solving) return newest ? `worker in a solve, last message ${newest.kind}` : "worker in a solve"; // i18n-ignore
+    if (newest) return `workers idle, last message ${newest.kind}`; // i18n-ignore
+    return "workers silent"; // i18n-ignore
+  }
+
   /** T-325: whether a load needs a solve to finish: at startup, in a game load's hold, or when a
    * city of it must be covered by the solves (not a zone opened bare) and has no figures on the map yet. */
   jobNeedsSolve(job: LoadJob): boolean {
@@ -541,7 +556,7 @@ export class DemandClient {
   }
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
-  fail(why: string, updated = false) {
+  fail(why: string, updated = false, report?: string) {
     if (!this.status.startsWith("failed")) this.statusBefore = this.status;
     this.status = "failed: " + why;
     demandUpdating.value = false;
@@ -562,7 +577,7 @@ export class DemandClient {
     this.pub.pushed.clear();
     zoneLoads.value = new Map();
     console.error("demand:", why);
-    loadFailed(why, false, updated);
+    loadFailed(why, false, updated, report);
   }
 
 
@@ -736,6 +751,7 @@ let client: DemandClient | null = null;
 /** T-3313: the pool's state for a feedback report ("" before it starts) */
 export const demandDiagnosis = () => client?.diagnosis() ?? "";
 export const demandStuckSince = () => client?.stuckSince() ?? null;
+export const demandQuietWhat = () => client?.quietWhat() ?? "pool not started"; // i18n-ignore
 /** T-3329, T-3757: MB of WASM memory each solving worker and the aux worker hold; null before the pool starts */
 export function demandWorkersWasmMB(): { solving: number[]; aux: number } | null {
   if (!client) return null;
@@ -764,7 +780,7 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   NEW_GAME = newGame;
   SAVED_GAME = !newGame;
   const c = (client = new DemandClient(city));
-  onLoadStop((why) => c.fail(why));
+  onLoadStop((why, report) => c.fail(why, false, report));
   onLoadStuck(() => c.memCtrl.restartStuck()); // T-3781
   setDownloadProbe(() => c.packs.oldestDownload()); // T-2756
   setUnitQuietProbe(() => c.solver.unitQuietMs()); // T-4343

@@ -98,8 +98,11 @@ export const startup = signal<"loading" | "ready" | "failed">("loading");
 /** T-318: nothing needs demand now: the view is over dead space and no built station reaches a
  * zone. Nothing loads, no card or status says "Loading data", and the clock is not held for it. */
 export const demandIdle = signal(false);
+const failure = signal<{ shown: string; report: string } | null>(null);
 /** Why demand could not load (the pool is stopped); null while it works. */
-export const loadFailure = signal<string | null>(null);
+export const loadFailure = computed(() => failure.value?.shown ?? null);
+/** T-7172: English failure line for crash counts (same write as `loadFailure`, never translated). */
+export const loadFailureReport = computed(() => failure.value?.report ?? null);
 /** T-484, T-492: zones whose pack could not be downloaded or opened, with why and whether it is tried
  * again. Demand carries on without them (workers/demandClient.ts); a zone leaves once its pack opens. */
 export const zoneFailures = signal<ReadonlyMap<CityId, string>>(new Map());
@@ -464,8 +467,8 @@ export function reloadForRetry() {
 /** T-3933: a load whose demand failed in the page's sight (not the tab dying): game/oomRetry.ts may take the failure over
  * (true) and open the game again in a fresh page when it ran out of memory (`memory`); once it has, every later failure
  * on the way out too */
-let onLoadFail: ((why: string, memory: boolean) => boolean) | null = null;
-export const handleLoadFail = (f: (why: string, memory: boolean) => boolean) => { onLoadFail = f; };
+let onLoadFail: ((why: string, memory: boolean, report?: string) => boolean) | null = null;
+export const handleLoadFail = (f: (why: string, memory: boolean, report?: string) => boolean) => { onLoadFail = f; };
 if (typeof addEventListener === "function") addEventListener("pagehide", () => { if (!leavingForRetry) setLoadFlag(false); });
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
@@ -486,10 +489,10 @@ effect(() => {
 
 /** Demand could not load (`updated`: because the game was published again since this tab opened). At startup the loading screen says so and offers a way on; later the
  * clock is released at once, since there is no result to wait for. `retried`: T-3933's retry already passed on it. */
-export function loadFailed(why: string, retried = false, updated = false) {
-  if (!retried && mark && !mark.playing && onLoadFail?.(why, isMemoryFailure(why))) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
+export function loadFailed(why: string, retried = false, updated = false, report?: string) {
+  if (!retried && mark && !mark.playing && onLoadFail?.(why, isMemoryFailure(why), report)) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
-  loadFailure.value = why;
+  failure.value = { shown: why, report: report ?? why };
   endConverting();
   loadProgress.value = null;
   cardDismissed.value = false;
@@ -557,8 +560,8 @@ export const unitQuietMs = () => unitQuietProbe();
 
 /** T-950: the demand pool's own stop (workers/demandClient.ts), so a failure found outside it ends
  * its work too */
-let stopDemand: ((why: string) => void) | null = null;
-export function onLoadStop(f: (why: string) => void) { stopDemand = f; }
+let stopDemand: ((why: string, report?: string) => void) | null = null;
+export function onLoadStop(f: (why: string, report?: string) => void) { stopDemand = f; }
 /** T-3781: the demand pool's restart of a load that stopped moving (once; false when it cannot) */
 let restartStuck: (() => boolean) | null = null;
 export function onLoadStuck(f: () => boolean) { restartStuck = f; }
@@ -573,11 +576,11 @@ export function loadStuck(): boolean {
 export const gameFailed = signal(false);
 /** T-950: a load can never finish (the clock worker did not start, the page's setup threw, or the
  * watchdog found nothing moving): the failure screen goes up in place of the card. */
-export function loadCannotFinish(why: string, game = false) {
+export function loadCannotFinish(why: string, game = false, report?: string) {
   if (game) gameFailed.value = true;
   if (loadFailure.peek()) return;
-  if (stopDemand) stopDemand(why);
-  else loadFailed(why);
+  if (stopDemand) stopDemand(why, report);
+  else loadFailed(why, false, false, report);
 }
 
 /** T-3307: this browser has no WebGL2, so the map cannot start. The failure screen says what to do and has no

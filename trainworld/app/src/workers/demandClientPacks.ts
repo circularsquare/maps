@@ -250,7 +250,7 @@ export class DemandClientPacks {
       if (!reached?.size) return;
       // T-4744: the start menu judged the zones the stations are in; these are the zones the workers will hold
       const refused = memoryRefusal([...reached]);
-      if (refused) return this.h.fail(refusedWhy(refused.text));
+      if (refused) return this.h.fail(refusedWhy(refused.text), false, "memory check refused, too many zones"); // i18n-ignore
       if (this.h.levels.lod === "auto" && !this.h.levels.lodZones) this.h.levels.initFine([...this.withoutBroken(new Set(reached))]);
       // T-3373: a big save's pool is cut before its packs open, by their estimate
       const need = memoryNeed([...reached]);

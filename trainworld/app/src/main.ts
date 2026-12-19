@@ -119,7 +119,7 @@ import { ToolNotes } from "./ui/ToolNotes";
 import { DemandStopped } from "./ui/DemandStopped";
 import { NewVersion } from "./ui/NewVersion";
 import { FiguresStopped } from "./ui/FiguresStopped";
-import { figuresPeaks, figuresStopped, watchFigures } from "./game/figuresStopped";
+import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
 import { InvariantPill } from "./ui/InvariantPill";
 import { INVARIANTS_ON, invariantBreaks } from "./game/runtimeInvariants";
@@ -155,7 +155,7 @@ import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSn
 import { openingFrom } from "./workers/clockSaves";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
 import { language, t } from "./i18n";
-import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
+import { demandQuietWhat, demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
@@ -210,13 +210,14 @@ if (!hasWasmSimd()) {
 const lastDied = lastLoadDied();
 const urlChoice = lastDied ? retryDiedLoad() : choiceFromUrl();
 if (urlChoice) openingFrom(urlChoice);
-if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true);
+if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died last time, out of memory"); // i18n-ignore
 setFilesGate(workerFilesIn); // T-4725
 // T-4725: an error while the game starts (a worker the browser refuses, say) ends the load with its message at once,
 // not after the loading card's quiet time with the wrong cause
 const startFailed = (err: unknown) => {
   console.error(err);
-  loadCannotFinish(t("loadingScreen.pageStopped", { reason: err instanceof Error ? err.message : String(err) }), true);
+  const reason = err instanceof Error ? err.message : String(err);
+  loadCannotFinish(t("loadingScreen.pageStopped", { reason }), true, `page setup threw: ${reason}`); // i18n-ignore
 };
 // Demand pool (T-026) first: its downloads and pack opening are the longest part of startup, so
 // they start before the map is set up (T-172). The clock worker's network snapshots go to
@@ -406,7 +407,7 @@ setClockDiagnosis(() => client.diagnosis()); // T-3313: for feedback reports
 const retryDownloads = () => { retryPackDownloads(); retryGround(); };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") retryDownloads(); });
 window.addEventListener("online", retryDownloads);
-watchFigures(() => client.unansweredSince(), demandStuckSince); // T-3314
+watchFigures(() => client.unansweredSince(), demandStuckSince, () => client.unansweredWhat(), demandQuietWhat); // T-3314, T-7172
 // T-895, T-1196: a game opened from the saves panel (the page reloaded into it) fits its network
 if (urlChoice?.slot || (urlChoice?.pending && !urlChoice.game)) client.fitNextGame();
 // T-2142: a new game starts paused, a sandbox too (the tutorial's last step is the play button); a
@@ -1152,7 +1153,7 @@ if (DEBUG) {
     startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
     invariants: () => invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] })),
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
-    figures: { peaks: figuresPeaks, stopped: figuresStopped }, // T-3314: the longest quiet seen, and the notice's signal
+    figures: { peaks: figuresPeaks, stopped: figuresStopped, why: figuresWhy }, // T-3314, T-7172: the longest quiet seen, and the notice's signals
     soundLog, noticeLog, map, overlay, renderer, labels, capacity, clock, world, selection, singleStation, complexOf, display, shade, tools, client, checkPrecision, moneyState, incomeByDay, lastSaved, pick, tripAt, lineRunFactor,
     profiles: PROFILES, // T-3542: a trip's profile index, for checks (map/profiles.ts)
     fareZoneTool, // T-3740: its draw and last numbers, for checks

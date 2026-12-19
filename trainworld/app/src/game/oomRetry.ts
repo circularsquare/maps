@@ -69,14 +69,14 @@ export function retryDiedLoad(): GameChoice | null {
 const SAVE_WAIT_MS = 30_000; // a big save written short of memory can take many seconds
 export function retryLoadsInPage(save: () => Promise<void>, stay: () => void) {
   let reloading = false;
-  handleLoadFail((why, memory) => {
+  handleLoadFail((why, memory, report) => {
     if (reloading) return true; // (another worker's failure on the way out)
     const d = memory ? loadInHand() : null;
     if (!d || !retryPlan(d)) return false;
     reloading = true;
     keepLoadForRetry(true);
     let ended = false;
-    const giveUp = (because: string) => { if (ended) return; ended = true; no(because); reloading = false; keepLoadForRetry(false); stay(); loadFailed(why, true); };
+    const giveUp = (because: string) => { if (ended) return; ended = true; no(because); reloading = false; keepLoadForRetry(false); stay(); loadFailed(why, true, false, report); };
     const timer = setTimeout(() => giveUp("its game was not saved in time"), SAVE_WAIT_MS);
     void save().then(() => {
       clearTimeout(timer);

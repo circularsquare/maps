@@ -367,6 +367,12 @@ export class ClockClient {
   unansweredSince(): number | null {
     return this.sent.values().next().value?.at ?? null;
   }
+  /** T-7172: fixed-word English description of the oldest unanswered clock message (game/figuresStopped.ts) */
+  unansweredWhat(): string {
+    const first = this.sent.values().next().value;
+    if (!first) return "nothing unanswered"; // i18n-ignore
+    return `unanswered ${first.what}${this.sent.size > 1 ? ", others waiting" : ""}`; // i18n-ignore
+  }
   private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }]>();
   private previews = new Newest<{ msg: (seq: number) => ToClock; ghostWaits: boolean }, [a: PreviewAnswer]>();
   private pickReads = new WeakMap<object, Newest<PickRequest, [Float64Array | null]>>();
@@ -573,8 +579,9 @@ export class ClockClient {
     this.startState = "failed";
     // A leave queued behind a failed start may never get a worker reply.
     const error = kind === "timeout" ? `${t("clockClient.startTimeout")} (${why})` : t("clockClient.cannotStart", { why }); // i18n-ignore: the reason is for the report
+    const report = kind === "timeout" ? `clock worker start timed out: ${why}` : `clock worker did not start: ${why}`; // i18n-ignore
     this.finishLeave(error);
-    loadCannotFinish(error, true);
+    loadCannotFinish(error, true, report);
   }
 
   constructor(cityId = HOME_CITY) {
